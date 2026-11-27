@@ -50,8 +50,7 @@ pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
 pnpm format       # write formatting with oxfmt
 pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
-pnpm typecheck    # tsrs build mode checks every TypeScript project reference
-pnpm effect:check # strict Effect diagnostics across the same projects
+pnpm typecheck    # TypeScript and strict Effect diagnostics across all project references
 pnpm test         # Vitest (add --run for a single run)
 ```
 
