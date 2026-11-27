@@ -1,15 +1,15 @@
-import { GetHealth } from "#queries/GetHealth"
-import { Component } from "@effect/ui"
-import { Html } from "@effect/ui/html"
-import { Layer, Schema } from "effect"
-import { AsyncResult } from "effect/reactivity"
-import { Api } from "./services/Api.ts"
+import { GetHealth } from "#queries/GetHealth";
+import { Component } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Layer, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Api } from "./services/Api.ts";
 
 export const AppNoDeps = Html.component({
   name: "App",
   model: Schema.Struct({}),
   message: Schema.Never,
-  queries: { health: { query: GetHealth, args: () => ({}) } }
+  queries: { health: { query: GetHealth, args: () => ({}) } },
 }).make({
   init: () => ({}),
   update: ($) => $.model,
@@ -20,12 +20,12 @@ export const AppNoDeps = Html.component({
         AsyncResult.match(h.queries.health, {
           onInitial: () => "Connecting…",
           onFailure: () => "Server unavailable",
-          onSuccess: ({ value }) => `Connected · ${value.database}`
-        })
-      )
-    )
-})
+          onSuccess: ({ value }) => `Connected · ${value.database}`,
+        }),
+      ),
+    ),
+});
 
 export const App = AppNoDeps.pipe(
-  Component.provide(GetHealth.layer.pipe(Layer.provide(Api.layer)))
-)
+  Component.provide(GetHealth.layer.pipe(Layer.provide(Api.layer))),
+);

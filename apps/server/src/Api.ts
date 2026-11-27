@@ -1,31 +1,32 @@
-import { FridgedoorApi } from "@fridgedoor/domain/Api"
-import { DatabaseUnavailable, Health } from "@fridgedoor/domain/Health"
-import { Effect, Layer } from "effect"
-import { HttpServer } from "effect/http"
-import { HttpApiBuilder } from "effect/http-api"
-import { SqlClient } from "effect/sql"
+import { FridgedoorApi } from "@fridgedoor/domain/Api";
+import { DatabaseUnavailable, Health } from "@fridgedoor/domain/Health";
+import { Effect, Layer } from "effect";
+import { HttpServer } from "effect/http";
+import { HttpApiBuilder } from "effect/http-api";
+import { SqlClient } from "effect/sql";
 
 const SystemHandlers = HttpApiBuilder.group(
   FridgedoorApi,
   "system",
-  Effect.fn(function*(handlers) {
-    const sql = yield* SqlClient.SqlClient
+  Effect.fn(function* (handlers) {
+    const sql = yield* SqlClient.SqlClient;
+
     const database = sql.onDialectOrElse({
       pg: () => "pg" as const,
-      orElse: () => "sqlite" as const
-    })
+      orElse: () => "sqlite" as const,
+    });
+
     return handlers.handle(
       "health",
-      Effect.fn("system.health")(function*() {
-        yield* sql`SELECT 1`.pipe(
-          Effect.mapError(() => new DatabaseUnavailable())
-        )
-        return new Health({ status: "ok", database })
-      })
-    )
-  })
-)
+      Effect.fn("system.health")(function* () {
+        yield* sql`SELECT 1`.pipe(Effect.mapError(() => new DatabaseUnavailable()));
+
+        return new Health({ status: "ok", database });
+      }),
+    );
+  }),
+);
 
 export const ApiLive = HttpApiBuilder.layer(FridgedoorApi).pipe(
-  Layer.provide([SystemHandlers, HttpServer.layerServices])
-)
+  Layer.provide([SystemHandlers, HttpServer.layerServices]),
+);

@@ -1,8 +1,8 @@
 {
   "name": "@fridgedoor/web",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
-  "version": "0.0.0",
   "imports": {
     "#components/*": "./src/components/*.ts",
     "#queries/*": "./src/queries/*.ts"

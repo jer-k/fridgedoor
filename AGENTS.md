@@ -46,14 +46,23 @@ Tooling is pinned in `mise.toml` (Node 26, pnpm 12). Run them from the repo root
 ```sh
 pnpm install
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
-pnpm check        # tsc -b across every project (TypeScript 7 + Effect LSP)
-pnpm test         # vitest (add --run for a single run)
-pnpm lint         # oxlint + dprint; `pnpm lint-fix` formats
+pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
+pnpm format       # write formatting with oxfmt
+pnpm format:check # verify formatting with oxfmt
+pnpm lint         # oxlint, including the anti-slop rules
+pnpm typecheck    # tsrs build mode checks every TypeScript project reference
+pnpm effect:check # strict Effect diagnostics across the same projects
+pnpm test         # Vitest (add --run for a single run)
 ```
 
-Before you call work done, run `pnpm check`, `pnpm test --run` and `pnpm lint`.
+Before you call work done, run `pnpm check`.
 
 ## Conventions
+
+- **Code quality**: `oxlint.config.ts` enables both the general and Effect
+  anti-slop plugins. Their source, provenance and rule tests live in
+  `tools/oxlint/anti-slop/`. Vitest runs the rule tests in the `anti-slop`
+  project.
 
 - **Database portability**: code outside `apps/server/src/Database.ts`
   depends only on `SqlClient`. Write SQL that runs on both SQLite and

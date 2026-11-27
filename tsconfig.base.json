@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "include": [],
   "compilerOptions": {
-    // Project references: `pnpm check` runs `tsc -b`, which writes only
+    // Project references: `pnpm typecheck` runs `tsrs -b`, which writes only
     // declarations to build/ (gitignored). Vite and Node run the .ts sources.
     "composite": true,
     "incremental": true,
@@ -28,16 +28,36 @@
     "skipLibCheck": true,
     "noErrorTruncation": true,
     "types": [],
-    "plugins": [{
-      "name": "@effect/language-service",
-      "namespaceImportPackages": ["effect", "@effect/*"],
-      "diagnosticSeverity": {
-        "unstableApiUsage": "off",
-        "experimentalApiUsage": "off"
-      },
-      "includeSuggestionsInTsc": false,
-      "ignoreEffectWarningsInTscExitCode": true,
-      "ignoreEffectErrorsInTscExitCode": false
-    }]
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "namespaceImportPackages": ["effect", "@effect/*"],
+        "diagnosticSeverity": {
+          // Effect UI and the server use the v4 HTTP and reactivity modules.
+          "unstableApiUsage": "off",
+          // Effect UI uses experimental framework APIs.
+          "experimentalApiUsage": "off",
+          // Shared app schemas can distinguish instances from plain values.
+          "schemaClassMissingBrand": "warning",
+          // Yield typed errors directly in generators.
+          "unnecessaryFailYieldableError": "warning",
+          // Run an effect to its Exit in one step.
+          "runOfExitToRunExit": "warning",
+          // Choose number schemas with the intended constraints.
+          "schemaNumber": "warning",
+          // Keep the input type when decoding a schema.
+          "preferTypedSchemaDecoder": "warning",
+          // Use Effect.void for effects that succeed with void.
+          "effectSucceedWithVoid": "warning",
+          // Combine consecutive pipe chains.
+          "unnecessaryPipeChain": "warning",
+          // Handle several tagged errors with catchTags.
+          "multipleCatchTag": "warning"
+        },
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": true,
+        "ignoreEffectErrorsInTscExitCode": false
+      }
+    ]
   }
 }
