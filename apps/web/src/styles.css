@@ -1,0 +1,18 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  min-height: 100dvh;
+  padding: 2rem;
+  box-sizing: border-box;
+}
+
+.status {
+  opacity: 0.7;
+}

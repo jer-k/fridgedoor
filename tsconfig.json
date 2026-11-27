@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.base.json",
+  "files": [],
+  "references": [
+    { "path": "packages/domain" },
+    { "path": "apps/server" },
+    { "path": "apps/web" },
+    { "path": "tsconfig.tooling.json" }
+  ]
+}

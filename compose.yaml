@@ -1,0 +1,16 @@
+# Optional: a local Postgres for developing and testing against `pg`.
+#   docker compose up -d postgres
+#   DATABASE_URL=postgres://fridgedoor:fridgedoor@localhost:5432/fridgedoor pnpm dev
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: fridgedoor
+      POSTGRES_PASSWORD: fridgedoor
+      POSTGRES_DB: fridgedoor
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+volumes:
+  postgres:
