@@ -192,6 +192,9 @@ catalogs:
     '@effect/sql-sqlite-node':
       specifier: ^4.1.7
       version: 4.1.7
+    '@effect/tsgo':
+      specifier: 0.74.0
+      version: 0.74.0
     '@effect/ui':
       specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2
       version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2
@@ -227,6 +230,9 @@ importers:
 
   .:
     devDependencies:
+      '@effect/tsgo':
+        specifier: 'catalog:'
+        version: 0.74.0
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)))
@@ -236,9 +242,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
-      '@yielded/effect-tsrs':
-        specifier: 0.2.3
-        version: 0.2.3
       effect:
         specifier: 'catalog:'
         version: 4.1.7
@@ -251,9 +254,6 @@ importers:
       oxlint:
         specifier: ^1.95.0
         version: 1.95.0
-      tsrs:
-        specifier: 0.20.1-ts7.1.0-beta
-        version: 0.20.1-ts7.1.0-beta
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -337,6 +337,45 @@ packages:
     resolution: {integrity: sha512-xefsa1OXteTe4zJBFt0ze0B0lE7kHq6OYtyqqgACv8CzwEhuGw/0HDLrms3FbEr2ZDJn8t+HGtUQAjO5dvfcpA==}
     peerDependencies:
       effect: ^4.1.7
+
+  '@effect/tsgo-darwin-arm64@0.74.0':
+    resolution: {integrity: sha512-mj/oHjushK3lEZCaZR+UJbeMAsawneMP3UwTa6v2aae5hf9L0TdZMthBRu6BZGBnM9GrK1ytMVW0Cm/NqwRh8A==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@effect/tsgo-darwin-x64@0.74.0':
+    resolution: {integrity: sha512-shfWpYxAmLUqmvZ+ed5fcO2C/oB5e4bj3qLHrKpdJgqdwHEEHFB/nB1i9ukcHNDntHhlQP5b/0KcmkFIU0Vmvg==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@effect/tsgo-linux-arm64@0.74.0':
+    resolution: {integrity: sha512-sPi3/rwiVrFV4mLza57UHxYAiSdKDUY/t7fbrmKEnfRSTHVI00Pbl2kf7S/ZwgXKqCyrHxGKNGTzB6mDrmcSNA==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@effect/tsgo-linux-arm@0.74.0':
+    resolution: {integrity: sha512-OshVflnHys+9G0iXo6ch3R2fJVbbAslrdEfQE0LFO9F2wFEDE610+0ppJFxDr5MtAWJK9rMiWuFltb7+Eff1dw==}
+    cpu: [arm]
+    os: [linux]
+
+  '@effect/tsgo-linux-x64@0.74.0':
+    resolution: {integrity: sha512-vSMPlMRkCwH9MhkofuNniAAi11KIQB7DbNRPiOKHbY1cLn1k5JS6NqWq+g1nBwPaX3kSVnU2xwXCzvmZGgVfRA==}
+    cpu: [x64]
+    os: [linux]
+
+  '@effect/tsgo-win32-arm64@0.74.0':
+    resolution: {integrity: sha512-m1VYKI3/66qNAhZySqvTfJKp+w710gbG2SSorHn1JzezYYfu0pqYYPJ6O7faHXSlEB6Yj5qx+KwyrOIHZbiApg==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@effect/tsgo-win32-x64@0.74.0':
+    resolution: {integrity: sha512-NmKmpDYheDfAGhnQU9sQoQgEw8DKe1+DPvD0ZkuulfkjewFL/9ciYrjPmrXCeinuv/HotshtqcbtO5U3bklevg==}
+    cpu: [x64]
+    os: [win32]
+
+  '@effect/tsgo@0.74.0':
+    resolution: {integrity: sha512-fW1UWyvJ8LheNuovvEbmdNovSYXH1h8LikN7dDABBG3Otd8XUmnd+9UXAfMyIhykKuZO/o+rl3q4UnnAXycT3g==}
+    hasBin: true
 
   '@effect/ui-devtools@https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2':
     resolution: {integrity: sha512-/OzPn9UtrDBjM7EvxZaanoVy7v/YmfKhBCm/4iINBSKoKZZN76IruKCsaucAmu7T8H3+0b+0y89Je4ExACPJeA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2}
@@ -771,52 +810,6 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
-  '@tsrs/darwin-arm64@0.20.1-ts7.1.0-beta':
-    resolution: {integrity: sha512-35FzlwW1basYFfHM4aEXD9ix/BJ7xfBM4/k0CLnooHVYKELg279gK5peLGQzI7IuTMWlwxt8IB9MRKT7GfKWXA==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@tsrs/darwin-x64@0.20.1-ts7.1.0-beta':
-    resolution: {integrity: sha512-WvAYTRLKEMin3yJOxnER6DHOv9Bkgy6Cua+aZPoI8S/D8gR3x2ZR/NdF9mozwPxaK2PdsZPVZTJpTaJmiGf1AA==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [darwin]
-
-  '@tsrs/linux-arm64-gnu@0.20.1-ts7.1.0-beta':
-    resolution: {integrity: sha512-VznDJaK3ddbR13fjSYmOPXINGsyKSQkQDsGpSvt33hjumsiHY9N7awR4de+Pk+gtmUv9ylkJnruiLQdt1LDEiw==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [glibc]
-
-  '@tsrs/linux-arm64-musl@0.20.1-ts7.1.0-beta':
-    resolution: {integrity: sha512-AEj++EKJ+ZlRLWdFtYopctph5klOpUtZ+ehiezsrgMr/GP118E0H+5ux1vg1FM20jbAipNxecPg/311MOzN/fw==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [linux]
-    libc: [musl]
-
-  '@tsrs/linux-x64-gnu@0.20.1-ts7.1.0-beta':
-    resolution: {integrity: sha512-DhRKQrdKmY20gdl/I2aNAAwTH1+CKs1SpUoE/Xsxd/AoNpGqU+KKOGZaX1aWDgff3GTdAnK1fhQItSdz5jqp0A==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [glibc]
-
-  '@tsrs/linux-x64-musl@0.20.1-ts7.1.0-beta':
-    resolution: {integrity: sha512-DoqErlQkQioKYunFyl6nUXWR1kjerqoRV56dggx7qMKvauSZMGkjBQ2Za4tmnISIn4BiJBOyZa/SYc0wfnxDpA==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [linux]
-    libc: [musl]
-
-  '@tsrs/win32-x64@0.20.1-ts7.1.0-beta':
-    resolution: {integrity: sha512-hQ98/ViclULVELy4bsFHlWM1PsR2K/ohuPVxx2H9wg1iJ/Rhfezdo3lXB3rq7x+NyYMXIBHX7c51ztA74VytPQ==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [win32]
-
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
@@ -968,54 +961,6 @@ packages:
 
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
-
-  '@yielded/effect-tsrs-darwin-arm64@0.2.3':
-    resolution: {integrity: sha512-wfzYR0qEXUm6zJA0+hEwQGkYphhPahuzD3yrJ1s/SGV/b8b5Zv7ZzV6xHUolDI5AcuqNE9Kxji8VI0knebfhGA==}
-    cpu: [arm64]
-    os: [darwin]
-    deprecated: |-
-      Deprecated in favor of official @effect/tsgo (https://github.com/Effect-TS/tsgo) which ships first-party tsrs support
-          (effect-tsgo tsrs).
-
-  '@yielded/effect-tsrs-darwin-x64@0.2.3':
-    resolution: {integrity: sha512-CP8tmyZx4eZcQn1K1AUMV5g2E6EB0EA6zKZ/otYqQ/Sh5RX/TKC2GX/x93UJiAaCCAuG1eAQ63ZQRx6ACKkfSw==}
-    cpu: [x64]
-    os: [darwin]
-    deprecated: |-
-      Deprecated in favor of official @effect/tsgo (https://github.com/Effect-TS/tsgo) which ships first-party tsrs support
-          (effect-tsgo tsrs).
-
-  '@yielded/effect-tsrs-linux-arm64@0.2.3':
-    resolution: {integrity: sha512-zXXYAymwF6DQMiEXygA/AVv6mWC2gpFET0UzkUIzn+QRwnEIq9RF05SNwMr6CpiAJxGQcsaB+p/U49DdsYIlDA==}
-    cpu: [arm64]
-    os: [linux]
-    deprecated: |-
-      Deprecated in favor of official @effect/tsgo (https://github.com/Effect-TS/tsgo) which ships first-party tsrs support
-          (effect-tsgo tsrs).
-
-  '@yielded/effect-tsrs-linux-x64@0.2.3':
-    resolution: {integrity: sha512-R/peZOwSG1pDX9VOqWEEVBslGYqA2kwemWo+ik81AHeuI3BdC2r8vu6DX8uUmZuw+HG6GUdfJjlZl+828DUkiA==}
-    cpu: [x64]
-    os: [linux]
-    deprecated: |-
-      Deprecated in favor of official @effect/tsgo (https://github.com/Effect-TS/tsgo) which ships first-party tsrs support
-          (effect-tsgo tsrs).
-
-  '@yielded/effect-tsrs-win32-x64@0.2.3':
-    resolution: {integrity: sha512-ev+HHGlKelDaw9sMtQEkYJE2N1tg8dC/9EwTslVvt22XtD/VQhkXFjAlLTIxEO3xZzXiQsdFHWb8RX+CJLF8FQ==}
-    cpu: [x64]
-    os: [win32]
-    deprecated: |-
-      Deprecated in favor of official @effect/tsgo (https://github.com/Effect-TS/tsgo) which ships first-party tsrs support
-          (effect-tsgo tsrs).
-
-  '@yielded/effect-tsrs@0.2.3':
-    resolution: {integrity: sha512-UKEo439hWTpRuFJFjqHpNas3Z1ZVxYV6Mg/A1k3B1lH8PF11JGXKT8Ja+yAa73QDPuFxNFMCQErFUCOSw7wQwQ==}
-    engines: {node: '>=22.14'}
-    deprecated: |-
-      Deprecated in favor of official @effect/tsgo (https://github.com/Effect-TS/tsgo) which ships first-party tsrs support
-          (effect-tsgo tsrs).
-    hasBin: true
 
   assertion-error@2.0.1:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
@@ -1229,11 +1174,6 @@ packages:
     resolution: {integrity: sha512-jBrmx4lYmaC9k/mgPbylxs7kBUxHtD8256up+HjLaDFfXScKJQyil+SWXSvhAtT7XHo+yTVlpB81PGmHP8oLSQ==}
     engines: {node: ^20.0.0 || >=22.0.0}
 
-  tsrs@0.20.1-ts7.1.0-beta:
-    resolution: {integrity: sha512-9BiTYTorhgJTEjlJmU0yy14wx2kJBbPIE5aSQjZ3G1cDKZFWRRThAASNlwt870EN1oiuiibxdjxxoIW3jBRDBg==}
-    engines: {node: '>=16.20.0'}
-    hasBin: true
-
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -1379,6 +1319,37 @@ snapshots:
   '@effect/sql-sqlite-node@4.1.7(effect@4.1.7)':
     dependencies:
       effect: 4.1.7
+
+  '@effect/tsgo-darwin-arm64@0.74.0':
+    optional: true
+
+  '@effect/tsgo-darwin-x64@0.74.0':
+    optional: true
+
+  '@effect/tsgo-linux-arm64@0.74.0':
+    optional: true
+
+  '@effect/tsgo-linux-arm@0.74.0':
+    optional: true
+
+  '@effect/tsgo-linux-x64@0.74.0':
+    optional: true
+
+  '@effect/tsgo-win32-arm64@0.74.0':
+    optional: true
+
+  '@effect/tsgo-win32-x64@0.74.0':
+    optional: true
+
+  '@effect/tsgo@0.74.0':
+    optionalDependencies:
+      '@effect/tsgo-darwin-arm64': 0.74.0
+      '@effect/tsgo-darwin-x64': 0.74.0
+      '@effect/tsgo-linux-arm': 0.74.0
+      '@effect/tsgo-linux-arm64': 0.74.0
+      '@effect/tsgo-linux-x64': 0.74.0
+      '@effect/tsgo-win32-arm64': 0.74.0
+      '@effect/tsgo-win32-x64': 0.74.0
 
   '@effect/ui-devtools@https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.4.0))(@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7))(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)':
     dependencies:
@@ -1599,27 +1570,6 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@tsrs/darwin-arm64@0.20.1-ts7.1.0-beta':
-    optional: true
-
-  '@tsrs/darwin-x64@0.20.1-ts7.1.0-beta':
-    optional: true
-
-  '@tsrs/linux-arm64-gnu@0.20.1-ts7.1.0-beta':
-    optional: true
-
-  '@tsrs/linux-arm64-musl@0.20.1-ts7.1.0-beta':
-    optional: true
-
-  '@tsrs/linux-x64-gnu@0.20.1-ts7.1.0-beta':
-    optional: true
-
-  '@tsrs/linux-x64-musl@0.20.1-ts7.1.0-beta':
-    optional: true
-
-  '@tsrs/win32-x64@0.20.1-ts7.1.0-beta':
-    optional: true
-
   '@types/chai@5.2.3':
     dependencies:
       '@types/deep-eql': 4.0.2
@@ -1709,29 +1659,6 @@ snapshots:
       vite: 8.4.0(@types/node@26.6.11)
 
   '@vitest/spy@5.1.2': {}
-
-  '@yielded/effect-tsrs-darwin-arm64@0.2.3':
-    optional: true
-
-  '@yielded/effect-tsrs-darwin-x64@0.2.3':
-    optional: true
-
-  '@yielded/effect-tsrs-linux-arm64@0.2.3':
-    optional: true
-
-  '@yielded/effect-tsrs-linux-x64@0.2.3':
-    optional: true
-
-  '@yielded/effect-tsrs-win32-x64@0.2.3':
-    optional: true
-
-  '@yielded/effect-tsrs@0.2.3':
-    optionalDependencies:
-      '@yielded/effect-tsrs-darwin-arm64': 0.2.3
-      '@yielded/effect-tsrs-darwin-x64': 0.2.3
-      '@yielded/effect-tsrs-linux-arm64': 0.2.3
-      '@yielded/effect-tsrs-linux-x64': 0.2.3
-      '@yielded/effect-tsrs-win32-x64': 0.2.3
 
   assertion-error@2.0.1: {}
 
@@ -1938,16 +1865,6 @@ snapshots:
       picomatch: 4.0.7
 
   tinypool@2.2.0: {}
-
-  tsrs@0.20.1-ts7.1.0-beta:
-    optionalDependencies:
-      '@tsrs/darwin-arm64': 0.20.1-ts7.1.0-beta
-      '@tsrs/darwin-x64': 0.20.1-ts7.1.0-beta
-      '@tsrs/linux-arm64-gnu': 0.20.1-ts7.1.0-beta
-      '@tsrs/linux-arm64-musl': 0.20.1-ts7.1.0-beta
-      '@tsrs/linux-x64-gnu': 0.20.1-ts7.1.0-beta
-      '@tsrs/linux-x64-musl': 0.20.1-ts7.1.0-beta
-      '@tsrs/win32-x64': 0.20.1-ts7.1.0-beta
 
   typescript@7.0.2:
     optionalDependencies:

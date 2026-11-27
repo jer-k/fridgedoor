@@ -10,21 +10,19 @@
     "lint": "oxlint .",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "typecheck": "tsrs -b tsconfig.json",
-    "effect:check": "effect-tsrs diagnostics --strict -p tsconfig.json",
+    "typecheck": "effect-tsgo tsrs -b tsconfig.json",
     "test": "vitest",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm effect:check && pnpm test --run"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test --run"
   },
   "devDependencies": {
+    "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
     "@oxlint/plugins": "1.88.0",
     "@types/node": "catalog:",
-    "@yielded/effect-tsrs": "0.2.3",
     "effect": "catalog:",
     "happy-dom": "catalog:",
     "oxfmt": "^0.72.0",
     "oxlint": "^1.95.0",
-    "tsrs": "0.20.1-ts7.1.0-beta",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

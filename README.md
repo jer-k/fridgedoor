@@ -20,8 +20,8 @@ locally.
 ## Code quality
 
 Run `pnpm check` from the repo root before submitting changes. It runs
-`pnpm format:check` (oxfmt), `pnpm lint` (oxlint), `pnpm typecheck` (tsrs),
-`pnpm effect:check` (strict Effect diagnostics), and `pnpm test --run` (Vitest).
+`pnpm format:check` (oxfmt), `pnpm lint` (oxlint), `pnpm typecheck` (TypeScript
+and strict Effect diagnostics via Effect TSGo), and `pnpm test --run` (Vitest).
 Use `pnpm format` to apply formatting. The general and Effect anti-slop rules
 and their tests live in [tools/oxlint/anti-slop](tools/oxlint/anti-slop).
 

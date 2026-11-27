@@ -13,6 +13,7 @@ catalog:
   "@effect/platform-node": ^4.1.7
   "@effect/sql-pg": ^4.1.7
   "@effect/sql-sqlite-node": ^4.1.7
+  "@effect/tsgo": 0.74.0
   "@effect/vitest": ^4.1.7
   "@types/node": ^26.6.11
   happy-dom: ^21.0.4

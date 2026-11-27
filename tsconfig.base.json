@@ -2,8 +2,8 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "include": [],
   "compilerOptions": {
-    // Project references: `pnpm typecheck` runs `tsrs -b`, which writes only
-    // declarations to build/ (gitignored). Vite and Node run the .ts sources.
+    // Project references emit declarations to build/ (gitignored).
+    // Vite and Node run the .ts sources.
     "composite": true,
     "incremental": true,
     "emitDeclarationOnly": true,
@@ -55,7 +55,8 @@
           "multipleCatchTag": "warning"
         },
         "includeSuggestionsInTsc": false,
-        "ignoreEffectWarningsInTscExitCode": true,
+        // Fail the build on Effect warnings while preserving their severity.
+        "ignoreEffectWarningsInTscExitCode": false,
         "ignoreEffectErrorsInTscExitCode": false
       }
     ]
