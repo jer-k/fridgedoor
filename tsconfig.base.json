@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "include": [],
+  "compilerOptions": {
+    // Project references: `pnpm check` runs `tsc -b`, which writes only
+    // declarations to build/ (gitignored). Vite and Node run the .ts sources.
+    "composite": true,
+    "incremental": true,
+    "emitDeclarationOnly": true,
+    "outDir": "${configDir}/build/tsc",
+    "rootDir": "${configDir}",
+    "target": "ES2024",
+    "module": "NodeNext",
+    "moduleDetection": "force",
+    "verbatimModuleSyntax": true,
+    "rewriteRelativeImportExtensions": true,
+    // Node runs the server's .ts directly, so only erasable syntax is allowed.
+    "erasableSyntaxOnly": true,
+    "allowJs": false,
+    // @effect/ui needs both of these.
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noErrorTruncation": true,
+    "types": [],
+    "plugins": [{
+      "name": "@effect/language-service",
+      "namespaceImportPackages": ["effect", "@effect/*"],
+      "diagnosticSeverity": {
+        "unstableApiUsage": "off",
+        "experimentalApiUsage": "off"
+      },
+      "includeSuggestionsInTsc": false,
+      "ignoreEffectWarningsInTscExitCode": true,
+      "ignoreEffectErrorsInTscExitCode": false
+    }]
+  }
+}

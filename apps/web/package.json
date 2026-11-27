@@ -1,0 +1,27 @@
+{
+  "name": "@fridgedoor/web",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "imports": {
+    "#components/*": "./src/components/*.ts",
+    "#queries/*": "./src/queries/*.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@effect/ui": "catalog:",
+    "@effect/ui-kit": "catalog:",
+    "@fridgedoor/domain": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/ui-devtools": "catalog:",
+    "@types/node": "catalog:",
+    "vite": "catalog:"
+  }
+}

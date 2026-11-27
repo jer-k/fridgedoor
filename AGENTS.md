@@ -1,0 +1,83 @@
+# fridgedoor
+
+A home hub for a household's calendar, plans and chores. It runs in a
+browser, on a phone or tablet, and full screen on a wall-mounted display.
+Every device shares one server, so they all see the same data.
+
+## Stack
+
+- **Effect v4** (`effect@4.x`) everywhere. v4 differs a lot from v3: module
+  paths (`effect/http`, `effect/http-api`, `effect/sql`), `Context.Service`
+  in place of `Context.Tag`, capitalized `Config.String`/`Config.Port`,
+  `Schema.TaggedError`, and more. **Never write Effect code from memory of v3.**
+  Check the installed source in `node_modules/effect/src` first.
+- **Effect UI** (`@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools`) for
+  the web app. It is an Elm-architecture framework, experimental and changing
+  daily. **Before writing UI code, read
+  `apps/web/node_modules/@effect/ui/AGENTS.md`** (the guide for the exact
+  snapshot installed) and the package sources beside it. ui-kit's headless
+  components (Calendar, DatePicker, Dialog, Drawer, Tabs, SortableList,
+  VirtualList, …) are documented in
+  `apps/web/node_modules/@effect/ui-kit/README.md`.
+- The **server** is an Effect `HttpApi` on Node 26, which runs the `.ts`
+  sources directly by stripping types.
+- The **database** is SQLite (`node:sqlite`) or Postgres, chosen at runtime by
+  `DATABASE_URL`.
+
+## Layout
+
+```text
+packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
+apps/server       HttpApi handlers, SqlClient layer, migrations
+apps/web          Effect UI app (Vite)
+```
+
+- `@fridgedoor/domain` has no build step. Import it by subpath, as in
+  `@fridgedoor/domain/Api`. Only `effect` goes in it: no Node, DOM or UI code.
+- In `apps/web`, follow Effect UI's "Organizing an app" section: `queries/`,
+  `components/`, `pages/` mirroring URLs, and feature folders holding their
+  own services and components. Commands live in the file of the component
+  that runs them.
+
+## Commands
+
+Tooling is pinned in `mise.toml` (Node 26, pnpm 12). Run them from the repo root:
+
+```sh
+pnpm install
+pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
+pnpm check        # tsc -b across every project (TypeScript 7 + Effect LSP)
+pnpm test         # vitest (add --run for a single run)
+pnpm lint         # oxlint + dprint; `pnpm lint-fix` formats
+```
+
+Before you call work done, run `pnpm check`, `pnpm test --run` and `pnpm lint`.
+
+## Conventions
+
+- **Database portability**: code outside `apps/server/src/Database.ts`
+  depends only on `SqlClient`. Write SQL that runs on both SQLite and
+  Postgres, and use `sql.onDialectOrElse` only where they truly differ.
+  Migrations live in `apps/server/src/migrations/index.ts`. Append new ones
+  and never edit one that has shipped. Server tests run against every
+  configured dialect: SQLite always, Postgres when `TEST_DATABASE_URL` is set
+  (`docker compose up -d postgres`).
+- **Effect UI naming**: follow the guide's naming table. Messages are past-tense
+  facts (`ClickedAddChore`), not commands (`AddChore`). Components export
+  `X` (Layers provided) and `XNoDeps` (for tests).
+- **Tests**: put Effect UI tests next to the component (`X.story.test.ts`,
+  `X.scene.test.ts`), and server tests in `apps/server/test`. Use
+  `@effect/vitest`.
+- **Devices**: design for touch first and large targets, readable from across
+  a room. The UI must work in portrait and landscape, and be usable without a
+  keyboard. The wall display runs unattended for days, so avoid memory leaks
+  and keep Subscriptions gated on the Model.
+- **Effect UI pin**: every `@effect/ui*` package comes from the same
+  pkg.pr.new commit through the `catalog:` in `pnpm-workspace.yaml`. Bump
+  every SHA together, then re-read the shipped `AGENTS.md` for API changes.
+
+## DevTools
+
+`pnpm dev` starts the Effect UI DevTools on http://127.0.0.1:4774, with an MCP
+server at `/mcp`. Agents can use it to read the message log and dispatch
+messages to the running app.

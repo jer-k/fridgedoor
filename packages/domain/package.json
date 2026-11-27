@@ -1,0 +1,13 @@
+{
+  "name": "@fridgedoor/domain",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "Schemas, errors and the HttpApi contract shared by the web app and the server",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  }
+}

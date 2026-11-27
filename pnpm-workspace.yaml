@@ -1,0 +1,31 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Effect UI is not on npm yet. Every @effect/ui* package must come from the same
+# snapshot commit, or the peers fail to resolve. Bump all four SHAs together.
+catalog:
+  "@effect/ui": https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2
+  "@effect/ui-kit": https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2
+  "@effect/ui-devtools": https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2
+  effect: ^4.1.7
+  "@effect/platform-browser": ^4.1.7
+  "@effect/platform-node": ^4.1.7
+  "@effect/sql-pg": ^4.1.7
+  "@effect/sql-sqlite-node": ^4.1.7
+  "@effect/vitest": ^4.1.7
+  "@effect/tsgo": ^0.74.0
+  "@types/node": ^26.6.11
+  happy-dom: ^21.0.4
+  typescript: ^7.0.2
+  vite: ^8.4.0
+  vitest: ^5.1.2
+
+# pnpm holds back versions newer than its minimum release age. Effect ships
+# often and we track it closely, so its packages are exempt.
+minimumReleaseAgeExclude:
+  - effect
+  - "@effect/*"
+
+allowBuilds:
+  dprint: true
