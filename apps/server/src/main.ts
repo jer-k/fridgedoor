@@ -1,19 +1,18 @@
-import { NodeHttpServer, NodeRuntime } from "@effect/platform-node"
-import { Config, Effect, Layer } from "effect"
-import { HttpRouter } from "effect/http"
-import { createServer } from "node:http"
-import { ApiLive } from "./Api.ts"
-import { DatabaseLive } from "./Database.ts"
+import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { Config, Effect, Layer } from "effect";
+import { HttpRouter } from "effect/http";
+import { createServer } from "node:http";
+import { ApiLive } from "./Api.ts";
+import { DatabaseLive } from "./Database.ts";
 
 const HttpLive = Layer.unwrap(
-  Effect.gen(function*() {
-    const port = yield* Config.Port("PORT").pipe(Config.withDefault(3000))
-    return NodeHttpServer.layer(createServer, { port })
-  })
-)
+  Effect.gen(function* () {
+    const port = yield* Config.Port("PORT").pipe(Config.withDefault(3000));
 
-const Main = HttpRouter.serve(ApiLive).pipe(
-  Layer.provide([DatabaseLive, HttpLive])
-)
+    return NodeHttpServer.layer(createServer, { port });
+  }),
+);
 
-Layer.launch(Main).pipe(NodeRuntime.runMain)
+const Main = HttpRouter.serve(ApiLive).pipe(Layer.provide([DatabaseLive, HttpLive]));
+
+Layer.launch(Main).pipe(NodeRuntime.runMain);

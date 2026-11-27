@@ -17,4 +17,12 @@ default. To use Postgres, set `DATABASE_URL` (see
 `apps/server/.env.example`). `docker compose up -d postgres` starts one
 locally.
 
+## Code quality
+
+Run `pnpm check` from the repo root before submitting changes. It runs
+`pnpm format:check` (oxfmt), `pnpm lint` (oxlint), `pnpm typecheck` (tsrs),
+`pnpm effect:check` (strict Effect diagnostics), and `pnpm test --run` (Vitest).
+Use `pnpm format` to apply formatting. The general and Effect anti-slop rules
+and their tests live in [tools/oxlint/anti-slop](tools/oxlint/anti-slop).
+
 See [AGENTS.md](AGENTS.md) for the project layout, commands and conventions.
