@@ -29,7 +29,7 @@ app.
   | `@fridgedoor/calendar`         | Event model, recurrence, time zones, series edits |
   | `@fridgedoor/calendar/ics`     | ICS parse and serialize                           |
   | `@fridgedoor/calendar/layout`  | Month weeks, overlap columns, agenda grouping     |
-  | `@fridgedoor/calendar/ui`      | Headless Effect UI views                          |
+  | `@fridgedoor/calendar/ui`      | Headless Effect UI views, plus `ui/styles.css`    |
   | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests           |
 
   `@effect/ui` is an optional peer dependency that only `ui` uses. An oxlint
@@ -200,6 +200,31 @@ Can run in parallel with phase 3.
   - A mini-month navigator built on ui-kit's `Calendar`
   - Tap-to-select a slot and an event, emitted as events for the app to
     handle
+- **Styling contract.** The views stay headless, and the styling hooks are
+  public API from the start, so a theme can change without breaking
+  consumers:
+  - A root `data-fridgedoor-calendar` attribute with `data-view`, and a stable
+    `data-part` on every part (`day-cell`, `time-slot`, `event`,
+    `overflow-trigger`, `now-line`, …).
+  - Independent state flags, because states overlap: `data-today`,
+    `data-selected`, `data-outside-month`, …
+  - CSS custom properties under `--fd-calendar-*`, for surface, text, muted
+    text, grid line, focus ring, today, selected, now-line, radius, font size,
+    minimum target size and slot height. Each event also gets
+    `--fd-calendar-event-accent`/`-bg`/`-text`, which fridgedoor sets from
+    the member colour.
+- **Default theme:** `@fridgedoor/calendar/ui/styles.css`, opt-in.
+  - Plain CSS scoped to the calendar root, keyed on the data attributes and
+    variables above. No Tailwind, so npm consumers need no build setup.
+  - Light and dark, plus a `wall` density with larger type.
+  - 44px minimum touch targets.
+  - Checked in portrait and landscape, with dense overlaps and overflow.
+  - Possibly later: a small adapter that maps
+    [effectcn](https://www.effectcn.com)'s Tailwind tokens (`--background`,
+    `--ring`, …) onto ours, and a shadcn-style registry entry. Both wait
+    until they've been tested in a plain Effect UI app. effectcn's own source
+    has no confirmed licence and doesn't type-check against our Effect UI
+    pin, so it is a reference only.
 - **Tests and review:**
   - Stories and Scenes for every view
   - Cases for each notable state: empty, dense overlaps, multi-day, DST

@@ -31,6 +31,20 @@ export default defineConfig({
       specifier: "./tools/oxlint/anti-slop/effect/index.ts",
     },
   ],
+  overrides: [
+    {
+      files: ["packages/calendar/src/**/*.ts"],
+      rules: {
+        // A future src/ui/** override may allow @effect/ui imports.
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [{ regex: "^(@fridgedoor/|@effect/ui|node:|/)|(^|/)\\.\\.(/|$)" }],
+          },
+        ],
+      },
+    },
+  ],
   rules: {
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-array-filter-map": "error",
