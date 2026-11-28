@@ -8,6 +8,7 @@
     "./*": "./src/*.ts"
   },
   "dependencies": {
+    "@fridgedoor/calendar": "workspace:*",
     "effect": "catalog:"
   }
 }

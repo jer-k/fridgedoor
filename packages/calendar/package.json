@@ -7,13 +7,19 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./model": "./src/model-entry.ts",
     "./ics": "./src/ics.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./sql": "./src/sql/index.ts"
   },
   "dependencies": {
     "effect": "catalog:",
     "ical.js": "2.2.1",
     "rrule-temporal": "2.3.0",
     "timezones-ical-library": "3.0.0"
+  },
+  "devDependencies": {
+    "@effect/sql-pg": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:"
   }
 }

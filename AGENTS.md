@@ -27,14 +27,14 @@ Every device shares one server, so they all see the same data.
 ## Layout
 
 ```text
-packages/calendar Calendar model, recurrence, series edits and ICS interchange
+packages/calendar Calendar model, recurrence, series edits, ICS interchange and SQL store
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 apps/server       HttpApi handlers, SqlClient layer, migrations
 apps/web          Effect UI app (Vite)
 ```
 
 - `@fridgedoor/domain` has no build step. Import it by subpath, as in
-  `@fridgedoor/domain/Api`. Only `effect` goes in it: no Node, DOM or UI code.
+  `@fridgedoor/domain/Api`. It uses Effect and the pure calendar model. Keep it free of Node, DOM and UI code.
 - In `apps/web`, follow Effect UI's "Organizing an app" section: `queries/`,
   `components/`, `pages/` mirroring URLs, and feature folders holding their
   own services and components. Commands live in the file of the component
@@ -66,8 +66,10 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 ## Conventions
 
 - **Calendar library**: keep `packages/calendar` independent of fridgedoor and
-  free of I/O, Node and UI APIs. Its wire model uses plain JSON. Temporal is
-  required only when expanding recurrence or editing a series.
+  free of Node and UI APIs. The root and ICS exports are pure and use a plain
+  JSON model. The `@fridgedoor/calendar/sql` subpath persists that model
+  through Effect's `SqlClient`. SQL drivers belong to the server and may be
+  used by the calendar package's integration tests.
 
 - **Code quality**: `oxlint.config.ts` enables both the general and Effect
   anti-slop plugins. Their source, provenance and rule tests live in
@@ -77,11 +79,16 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 - **Database portability**: code outside `apps/server/src/Database.ts`
   depends only on `SqlClient`. Write SQL that runs on both SQLite and
   Postgres, and use `sql.onDialectOrElse` only where they truly differ.
-  Migrations live in `apps/server/src/migrations/index.ts`. Append new ones
-  and never edit one that has shipped. Server tests run against every
-  configured dialect: SQLite always, plus Postgres when `TEST_DATABASE_URL`
-  points to a running test database. E2E uses a temporary SQLite file by
-  default and uses Postgres when `TEST_DATABASE_URL` is set.
+  Calendar migrations live in `packages/calendar/src/sql/migrations.ts`
+  and use the validated calendar prefix (default `calendar_`, configured
+  for the server through `CALENDAR_TABLE_PREFIX`). Their history lives in
+  `<prefix>migrations`. App migrations live in
+  `apps/server/src/migrations/index.ts` and use `fridgedoor_` for all app
+  tables, including `fridgedoor_migrations`. Pass table names through the
+  SQL client's identifier escaping. Append migrations to each set and
+  preserve shipped migrations. Store and server tests run on SQLite and
+  also on Postgres when `TEST_DATABASE_URL` is set. E2E uses a temporary
+  SQLite file by default or the configured Postgres database.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).

@@ -1,4 +1,20 @@
+import { Occurrence, TimeZone } from "@fridgedoor/calendar/model";
+import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import {
+  CalendarErrors,
+  CalendarWrite,
+  Change,
+  EditSeries,
+  Id,
+  Member,
+  MemberDetails,
+  OccurrenceQuery,
+  Series,
+  StoredCalendar,
+  StoredEvent,
+  Version,
+} from "./Calendar.ts";
 import { DatabaseUnavailable, Health } from "./Health.ts";
 
 export class SystemGroup extends HttpApiGroup.make("system").add(
@@ -8,5 +24,129 @@ export class SystemGroup extends HttpApiGroup.make("system").add(
   }),
 ) {}
 
+const memberParams = { memberId: Id };
+
+const calendarParams = { calendarId: Id };
+
+const eventParams = { calendarId: Id, uid: Id };
+
+const precondition = { version: Version };
+
+const ics = Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/calendar" }));
+
+export class MembersGroup extends HttpApiGroup.make("members").add(
+  HttpApiEndpoint.get("list", "/api/members", { success: Schema.Array(Member) }),
+  HttpApiEndpoint.get("get", "/api/members/:memberId", {
+    params: memberParams,
+    success: Member,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("create", "/api/members", {
+    payload: Schema.Struct({ id: Id, ...MemberDetails.fields }),
+    success: Member.pipe(HttpApiSchema.status(201)),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/members/:memberId", {
+    params: memberParams,
+    payload: Schema.Struct({ ...MemberDetails.fields, ...precondition }),
+    success: Member,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/members/:memberId", {
+    params: memberParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: CalendarErrors,
+  }),
+) {}
+
+export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
+  HttpApiEndpoint.get("list", "/api/calendars", { success: Schema.Array(StoredCalendar) }),
+  HttpApiEndpoint.get("get", "/api/calendars/:calendarId", {
+    params: calendarParams,
+    success: StoredCalendar,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("create", "/api/calendars", {
+    payload: CalendarWrite,
+    success: StoredCalendar.pipe(HttpApiSchema.status(201)),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/calendars/:calendarId", {
+    params: calendarParams,
+    payload: StoredCalendar,
+    success: StoredCalendar,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId", {
+    params: calendarParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("importIcs", "/api/calendars/:calendarId/import", {
+    params: calendarParams,
+    query: precondition,
+    payload: ics,
+    success: Schema.Struct({ imported: Schema.Int, version: Version }),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("exportIcs", "/api/calendars/:calendarId/feed.ics", {
+    params: calendarParams,
+    success: ics,
+    error: CalendarErrors,
+  }),
+) {}
+
+export class EventsGroup extends HttpApiGroup.make("events").add(
+  HttpApiEndpoint.get("list", "/api/calendars/:calendarId/events", {
+    params: calendarParams,
+    success: Schema.Array(StoredEvent),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("get", "/api/calendars/:calendarId/events/:uid", {
+    params: eventParams,
+    success: StoredEvent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("create", "/api/calendars/:calendarId/events", {
+    params: calendarParams,
+    payload: Series,
+    success: StoredEvent.pipe(HttpApiSchema.status(201)),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/calendars/:calendarId/events/:uid", {
+    params: eventParams,
+    payload: StoredEvent,
+    success: StoredEvent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId/events/:uid", {
+    params: eventParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("edit", "/api/calendars/:calendarId/events/:uid/edit", {
+    params: eventParams,
+    payload: Schema.Struct({ ...precondition, timeZone: TimeZone, edit: EditSeries }),
+    success: Schema.Array(StoredEvent),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("occurrences", "/api/occurrences", {
+    query: OccurrenceQuery,
+    success: Schema.Array(Occurrence),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("changes", "/api/changes", {
+    success: HttpApiSchema.StreamSse({ data: Change, keepAlive: "15 seconds" }),
+  }),
+) {}
+
 /** The contract between `@fridgedoor/server` and every client. */
-export class FridgedoorApi extends HttpApi.make("fridgedoor").add(SystemGroup) {}
+export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
+  SystemGroup,
+  MembersGroup,
+  CalendarsGroup,
+  EventsGroup,
+) {}

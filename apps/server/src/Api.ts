@@ -5,6 +5,9 @@ import { HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
+import { CalendarsHandlers, EventsHandlers, MembersHandlers } from "./CalendarApi.ts";
+import { Household } from "./Household.ts";
+
 const SystemHandlers = HttpApiBuilder.group(
   FridgedoorApi,
   "system",
@@ -28,5 +31,12 @@ const SystemHandlers = HttpApiBuilder.group(
 );
 
 export const ApiLive = HttpApiBuilder.layer(FridgedoorApi).pipe(
-  Layer.provide([SystemHandlers, HttpServer.layerServices]),
+  Layer.provide([
+    SystemHandlers,
+    CalendarsHandlers,
+    EventsHandlers,
+    MembersHandlers,
+    HttpServer.layerServices,
+  ]),
+  Layer.provide(Household.layer),
 );

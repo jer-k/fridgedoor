@@ -278,6 +278,9 @@ importers:
       '@effect/sql-sqlite-node':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)
+      '@fridgedoor/calendar':
+        specifier: workspace:*
+        version: link:../../packages/calendar
       '@fridgedoor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -327,9 +330,19 @@ importers:
       timezones-ical-library:
         specifier: 3.0.0
         version: 3.0.0
+    devDependencies:
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)
+      '@effect/sql-sqlite-node':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)
 
   packages/domain:
     dependencies:
+      '@fridgedoor/calendar':
+        specifier: workspace:*
+        version: link:../calendar
       effect:
         specifier: 'catalog:'
         version: 4.1.7

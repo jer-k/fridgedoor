@@ -33,14 +33,57 @@ export default defineConfig({
   ],
   overrides: [
     {
-      files: ["packages/calendar/src/**/*.ts"],
+      files: ["packages/domain/**", "apps/web/**"],
       rules: {
-        // A future src/ui/** override may allow @effect/ui imports.
+        // The future /layout and /ui subpaths will also be allowed here.
         "no-restricted-imports": [
           "error",
           {
-            patterns: [{ regex: "^(@fridgedoor/|@effect/ui|node:|/)|(^|/)\\.\\.(/|$)" }],
+            patterns: [
+              {
+                regex: "^@fridgedoor/calendar(?:$|/(?:sql|ics|testing)(?:/|$))",
+                message: "Use @fridgedoor/calendar/model in the domain and browser.",
+              },
+            ],
           },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/src/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex:
+                  "^(@fridgedoor/|@effect/(ui|sql-)|node:|effect/(sql|reactivity)(/|$)|/)|(^|/)\\.\\.(/|$)",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/src/sql/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              { regex: "^(@fridgedoor/|@effect/(ui|sql-)|node:|/)|(^|/)\\.\\./\\.\\.(/|$)" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/test/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [{ regex: "^(@fridgedoor/|@effect/ui|/)" }] },
         ],
       },
     },
