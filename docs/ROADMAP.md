@@ -1,0 +1,276 @@
+# Roadmap
+
+fridgedoor is built in phases. Each phase ends with something verified and
+mergeable. Phases 0–2 are the foundation. Phases 3 and 4 depend only on
+phase 2 and can run in parallel. Phase 5 brings everything together into the
+app.
+
+```text
+0 Verification harness
+└─ 1 Calendar core (model, RRULE, ICS)
+   └─ 2 Server: persistence and API
+      ├─ 3 External calendars (ICS feeds, Google, iCloud)
+      └─ 4 Calendar UI (layout engine and views)
+         └─ 5 App integration and wall display
+            └─ 6 Later
+```
+
+## Principles
+
+- **The calendar is a library first.** All calendar code lives in one
+  workspace package, `packages/calendar`, which knows nothing about
+  households, chores or fridgedoor. It will move to a standalone repo and npm
+  later, so it may not import from `apps/*` or `packages/domain`. Like
+  `effect` and `@effect/ui`, it is one package with subpath exports, so a
+  server never loads UI code:
+
+  | Export                         | Contents                                          |
+  | ------------------------------ | ------------------------------------------------- |
+  | `@fridgedoor/calendar`         | Event model, recurrence, time zones, series edits |
+  | `@fridgedoor/calendar/ics`     | ICS parse and serialize                           |
+  | `@fridgedoor/calendar/layout`  | Month weeks, overlap columns, agenda grouping     |
+  | `@fridgedoor/calendar/ui`      | Headless Effect UI views                          |
+  | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests           |
+
+  `@effect/ui` is an optional peer dependency that only `ui` uses. An oxlint
+  `no-restricted-imports` override enforces this boundary, the way
+  `@effect/ui` keeps the DOM out of its core. `packages/domain` holds
+  fridgedoor's own Schemas and the HttpApi contract, and builds on the
+  calendar package.
+
+- **iCalendar-shaped from day one.** The model follows RFC 5545 concepts:
+  `UID`, `DTSTART` with a `TZID`, `RRULE`/`RDATE`/`EXDATE`, overrides keyed
+  by `RECURRENCE-ID`, and `SEQUENCE`. Google and iCloud can then round-trip
+  without lossy mapping.
+- **Time is wall-clock plus zone.** A timed event stores its local start time
+  and IANA time zone, never only an instant. All-day events are dates, not
+  midnights. Temporal is the date engine (native in Node 26). The browser
+  gets expanded occurrences from the server, so it doesn't need Temporal.
+- **Recurrence is expanded on the server.** Clients ask for the occurrences
+  in a range. Only the server reasons about rules and exceptions.
+- **Every phase proves itself.** Each one adds to `pnpm verify` (see phase 0)
+  and doesn't merge until it passes.
+
+## Testing ladder
+
+| Layer     | Tool                                          | Covers                                                      |
+| --------- | --------------------------------------------- | ----------------------------------------------------------- |
+| Pure      | Vitest + fast-check                           | Recurrence, DST, ICS round-trips, layout maths              |
+| Story     | `@effect/ui/testing` `Story`                  | A component's `update`: messages in, Model and Commands out |
+| Scene     | `HtmlScene`                                   | A component's view: clicks and typing, rendered output      |
+| Play      | `HtmlPlay` on `TestHost`                      | Real runtime, children, Layers, router, `TestClock`         |
+| Server    | `@effect/vitest` + `NodeHttpServer.layerTest` | API on SQLite, and on Postgres when available               |
+| Sync      | Fake provider servers                         | Google and CalDAV protocol behaviour, with no real network  |
+| E2E       | Playwright (Chromium + WebKit)                | The real built app against a real server                    |
+| Workbench | `*.cases.ts` at `/__workbench/`               | Visual review of named states (our Storybook)               |
+
+## Phase 0: Verification harness
+
+Lands before any feature, so every later phase plugs into it.
+
+- `pnpm verify`: runs `pnpm check`, then builds the web app, starts the server
+  on a throwaway SQLite database, serves the build and runs Playwright. It
+  also runs on Postgres when `TEST_DATABASE_URL` is set, or starts one with
+  Docker when it can.
+- Playwright projects: Chromium and WebKit, at tablet portrait and landscape
+  sizes and a wall-display size, with touch emulation. The first spec is a
+  smoke test of today's app: it loads, and the health status shows the database.
+- Seed fixtures: a `seed` script the E2E run uses to load known data.
+- Effect UI workbench enabled in `apps/web/vite.config.ts`, plus a
+  `App.cases.ts` to prove it.
+- GitHub Actions: `pnpm verify` on every PR and on `main`, with a Postgres
+  service container.
+- Add fast-check as a dev dependency for later phases.
+
+**Done when** `pnpm verify` passes locally and in CI on both databases, and a
+deliberately broken assertion makes it fail.
+
+## Phase 1: Calendar core
+
+`packages/calendar` is pure and has no I/O.
+
+- **Model** (Effect Schemas):
+  - Calendar.
+  - Event: UID, title, description, location, start/end as zoned date-time
+    or all-day date, duration, status, sequence and timestamps.
+  - Recurrence: RRULE, RDATE and EXDATE.
+  - Overrides keyed by the original occurrence (`RECURRENCE-ID`), including
+    cancelled occurrences.
+  - Occurrence: a concrete instance with its source event and original
+    start.
+  - Fields for opaque provider metadata (source, external id, etag), so
+    sync code has somewhere to keep it.
+- **Recurrence engine:**
+  - Expand an event into its occurrences in a range, applying EXDATEs,
+    RDATEs and overrides.
+  - Count and UNTIL limits, with an upper bound for infinite series.
+  - Built on `rrule-temporal`, behind our own interface, so the library can
+    be swapped.
+- **Series edits** as pure functions:
+  - edit or cancel one occurrence
+  - edit "this and following", which splits the series and ends the
+    original with UNTIL
+  - edit the whole series, keeping overrides that still match
+- **ICS:**
+  - Parse VCALENDAR/VEVENT/VTIMEZONE into the model with `ical.js`.
+  - Serialize the model back to ICS.
+  - Unsupported properties are preserved, not dropped.
+- **Tests:**
+  - fast-check properties: occurrences are in order, inside the range, and
+    keep their wall-clock time across DST.
+  - Explicit cases for the March and November transitions and the repeated
+    hour, plus a non-US time zone.
+  - Fixture corpus in `packages/calendar/test/fixtures/` of real ICS exports
+    from Google, iCloud and Outlook, each round-tripped.
+
+**Done when** the fixture corpus round-trips, the DST properties hold, and the
+package imports nothing from fridgedoor.
+
+## Phase 2: Server persistence and API
+
+- Portable migrations for these tables:
+  - members (name and colour)
+  - calendars, each with an owner member, a colour and a source:
+    `local` / `ics` / `google` / `caldav`
+  - events
+  - recurrence overrides
+  - per-calendar sync state
+- HttpApi contract in `packages/domain`:
+  - CRUD for members, calendars and events
+  - `GET /api/occurrences?from&to&calendars&members`, expanded on the server
+  - series edit endpoints with scope `this` / `following` / `all`
+  - ICS import (upload) and an ICS export feed per calendar
+- Optimistic concurrency: writes carry the event's `sequence`/etag, and a
+  stale write returns 409.
+- Change notifications: a stream endpoint (SSE or similar) that clients use
+  to refetch. The web app later reads it with `Query.StreamService`.
+- **Tests:** every endpoint runs on SQLite and Postgres. Series edits
+  round-trip through the API.
+
+**Done when** the API serves correct occurrences for repeating events with
+overrides on both databases.
+
+## Phase 3: External calendars
+
+Can run in parallel with phase 4.
+
+- **3a: ICS subscriptions (read-only).** Subscribe to a feed URL (Google's
+  secret address, iCloud's public link, Outlook's published calendar). The
+  server polls on a schedule, sending `ETag`/`If-Modified-Since`, and upserts
+  by UID, removing events that disappear. Tested against a local fake feed
+  server.
+- **3b: Google two-way sync.**
+  - Sign-in: OAuth with offline access.
+  - Initial full sync, then incremental sync with `syncToken`. Page to the
+    end before storing the token. A 410 response wipes the store and runs a
+    full resync.
+  - Push channels trigger incremental syncs and are renewed before they
+    expire.
+  - Local writes are pushed with etag preconditions.
+  - A documented conflict policy, e.g. the provider wins and the local edit
+    is kept as a conflict copy.
+  - Tested against a fake Google Calendar server that simulates paging,
+    deletions, 410s and etag conflicts.
+- **3c: iCloud two-way sync (CalDAV)**, if chosen (see open decisions). Use an
+  app-specific password, `sync-collection` (RFC 6578) with ETags, and a fake
+  CalDAV server in tests.
+
+**Done when** each provider passes its fake-server suite, and one manual sync
+against a real account works (recorded in the PR).
+
+## Phase 4: Calendar UI
+
+Can run in parallel with phase 3.
+
+- **Layout engine** in `@fridgedoor/calendar/layout` (pure):
+  - the weeks of a month for a locale's first weekday
+  - packing overlapping timed events into columns
+  - the all-day and multi-day event strip
+  - "+N more" overflow per day
+  - grouping the agenda by day
+- **Headless views** in `@fridgedoor/calendar/ui`, following ui-kit's style
+  (parts, ARIA, keyboard navigation, no styling):
+  - Agenda / Today
+  - Week and Day time grid, with a now-line and scroll-to-now
+  - Month grid with event chips and overflow
+  - A mini-month navigator built on ui-kit's `Calendar`
+  - Tap-to-select a slot and an event, emitted as events for the app to
+    handle
+- **Tests and review:**
+  - Stories and Scenes for every view
+  - Cases for each notable state: empty, dense overlaps, multi-day, DST
+    day, all-day only
+  - Every Case visible in the workbench
+
+**Done when** every view has Story, Scene and Case coverage, and the layout
+maths has property tests.
+
+## Phase 5: App integration and wall display
+
+- Pages for Today, Week and Month, with routing and URL state (date and
+  view).
+- Filter by member.
+- Event colours come from the member.
+- Create and edit happen in a `Drawer`:
+  - `DatePicker` and time fields
+  - an RRULE editor covering the common presets plus custom rules
+  - edit-scope prompt for repeating events
+- Settings for members, calendars and subscriptions, including connecting a
+  Google account.
+- **Wall display mode:**
+  - full screen, large type
+  - rolls over to the new day at midnight
+  - live updates from the change stream
+  - wake-lock groundwork
+  - stays stable when left running for days
+- **E2E tests:**
+  - Playwright flows on tablet and wall sizes: create a repeating event,
+    edit one occurrence, change view.
+  - A soak spec: advance the clock past midnight and a DST change, and
+    check that memory stays flat.
+
+**Done when** `pnpm verify` covers these flows on Chromium and WebKit.
+
+## Phase 6: Later
+
+- Drag to move and resize events
+- Reminders and notifications
+- Per-member column view
+- Chores, meal plans and lists
+- Photo and night mode
+- PWA install
+- fridgedoor as a CalDAV server, so phones and desktop apps sync natively
+  (iOS Calendar, DAVx⁵ on Android, Thunderbird). Phase 2's ICS feed already
+  gives read-only phone subscriptions.
+- Extracting `packages/calendar` into its own repo and publishing it
+
+## Prior art
+
+[Kinwall](https://github.com/JohnDuprey/kinwall) is a mature, AGPL-licensed,
+self-hosted family wall calendar and household organizer built with Hono and
+React. We use it **only as a product reference**: read its README, docs and
+`SPEC.md` for features and UX, but never copy, port or paraphrase its source
+code into fridgedoor. fridgedoor is built from scratch on Effect.
+
+Ideas worth taking from it:
+
+- ICS edge cases for the phase 1 fixture corpus: a `TZID` with no matching
+  `VTIMEZONE`, all-day events read in the host's time zone, and very
+  long-running series.
+- Deterministic occurrence ids, so local overrides (members, categories) on
+  synced events survive a resync, per occurrence and per series.
+- Wall-display behaviour: drift back to today after interaction, a night
+  mode (dim clock or photo slideshow), and pairing a screen with a code or QR.
+- Parents sign in with passkeys; wall screens and kids' tablets pair and never
+  see settings.
+- API-first: the UI is one client of a documented API, alongside automations.
+
+## Open decisions
+
+- **iCloud:** two-way via CalDAV (phase 3c), or read-only ICS feeds only?
+- **Google sign-in for self-hosting:** Google only redirects OAuth to `https`
+  or `localhost`, so each install needs its own OAuth client and an https
+  origin (for example Tailscale HTTPS). Check whether Google's
+  limited-input device flow allows calendar scopes, which would avoid this.
+- **Package names** for the calendar packages, decided when they're
+  extracted.
