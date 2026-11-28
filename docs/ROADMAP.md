@@ -27,7 +27,9 @@ app.
   | Export                         | Contents                                          |
   | ------------------------------ | ------------------------------------------------- |
   | `@fridgedoor/calendar`         | Event model, recurrence, time zones, series edits |
+  | `@fridgedoor/calendar/model`   | Browser-safe Schemas, types and tagged errors     |
   | `@fridgedoor/calendar/ics`     | ICS parse and serialize                           |
+  | `@fridgedoor/calendar/sql`     | Portable migrations, versioned store, changes     |
   | `@fridgedoor/calendar/layout`  | Month weeks, overlap columns, agenda grouping     |
   | `@fridgedoor/calendar/ui`      | Headless Effect UI views, plus `ui/styles.css`    |
   | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests           |
@@ -35,8 +37,9 @@ app.
   `@effect/ui` is an optional peer dependency that only `ui` uses. An oxlint
   `no-restricted-imports` override enforces this boundary, the way
   `@effect/ui` keeps the DOM out of its core. `packages/domain` holds
-  fridgedoor's own Schemas and the HttpApi contract, and builds on the
-  calendar package.
+  fridgedoor's own Schemas and the HttpApi contract. The domain and browser
+  import calendar Schemas from `@fridgedoor/calendar/model`, which keeps
+  recurrence and ICS dependencies off the client.
 
 - **iCalendar-shaped from day one.** The model follows RFC 5545 concepts:
   `UID`, `DTSTART` with a `TZID`, `RRULE`/`RDATE`/`EXDATE`, overrides keyed
@@ -132,24 +135,32 @@ package imports nothing from fridgedoor.
 
 ## Phase 2: Server persistence and API
 
-- Portable migrations for these tables:
-  - members (name and colour)
-  - calendars, each with an owner member, a colour and a source:
-    `local` / `ics` / `google` / `caldav`
-  - events
-  - recurrence overrides
-  - per-calendar sync state
-- HttpApi contract in `packages/domain`:
-  - CRUD for members, calendars and events
-  - `GET /api/occurrences?from&to&calendars&members`, expanded on the server
-  - series edit endpoints with scope `this` / `following` / `all`
-  - ICS import (upload) and an ICS export feed per calendar
-- Optimistic concurrency: writes carry the event's `sequence`/etag, and a
-  stale write returns 409.
-- Change notifications: a stream endpoint (SSE or similar) that clients use
-  to refetch. The web app later reads it with `Query.StreamService`.
-- **Tests:** every endpoint runs on SQLite and Postgres. Series edits
-  round-trip through the API.
+- `@fridgedoor/calendar/sql` persists calendars, master events, overrides and
+  per-calendar sync state using `SqlClient`. It expands candidate series
+  through the calendar engine after filtering by the master's bounds or the
+  patched bounds of active overrides. Calendar, event and override JSON uses
+  the same Schemas on reads and writes.
+- The server runs calendar and app migrations at startup. Calendar tables use
+  `CALENDAR_TABLE_PREFIX` (default `calendar_`) and keep their own migration
+  history. The `fridgedoor_` tables hold members and calendar ownership and
+  source (`local`, `ics`, `google` or `caldav`).
+- The HttpApi serves member, calendar and event CRUD, and expands
+  `GET /api/occurrences?from&to&timeZone&calendars&members`. The bounds are
+  instants, the read time zone is required, and optional calendar and member
+  filters intersect.
+- Series edits support `this`, `following` and `all`. A `this` edit with a
+  null patch cancels that occurrence. Splitting and replacing overrides happen
+  in one transaction.
+- `POST /api/calendars/:calendarId/import` accepts one VCALENDAR as
+  `text/calendar` and upserts by UID. `GET /api/calendars/:calendarId/feed.ics`
+  serializes the stored calendar.
+- Writes compare opaque versions and return 409 on conflict. The calendar
+  version also changes when one of its events or its sync state changes.
+- `GET /api/changes` streams `ready` and `changed` SSE messages. Clients can
+  refetch on either message. The stream publishes after successful commits.
+- **Tests:** store and HTTP integration tests run on SQLite and on Postgres
+  when configured. They cover prefix isolation, overrides, all edit scopes,
+  stale writes, rollback, ICS round-trips and SSE.
 
 **Done when** the API serves correct occurrences for repeating events with
 overrides on both databases.
@@ -302,4 +313,5 @@ Ideas worth taking from it:
   origin (for example Tailscale HTTPS). Check whether Google's
   limited-input device flow allows calendar scopes, which would avoid this.
 - **Package names** for the calendar packages, decided when they're
-  extracted.
+  extracted. We own the `@fridgedoor` npm scope, so `@fridgedoor/calendar`
+  is available.

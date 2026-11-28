@@ -237,6 +237,44 @@ export function applyPatch(event: Event, patch: OccurrencePatch): Event {
   return { ...event, ...patch };
 }
 
+/** Check explicit starts and ends without traversing a recurrence rule. */
+export function validateSeriesTimes(
+  event: Event,
+  overrides: ReadonlyArray<Override>,
+  zone: string,
+): Result.Result<void, RecurrenceError> {
+  try {
+    makeOccurrence(event, event.start, undefined, undefined, zone, recurrenceKey(event.start));
+    const periods = new Map<string, RDatePeriod>();
+
+    const dates = event.rdates ?? [];
+
+    for (const date of dates) {
+      if (isPeriod(date)) periods.set(recurrenceKey(date.start), date);
+    }
+
+    for (const date of dates) {
+      const start = rdateStart(date);
+      const key = recurrenceKey(start);
+      makeOccurrence(event, start, undefined, periods.get(key), zone, key);
+    }
+
+    for (const override of overrides) {
+      if (override.cancelled || override.patch?.status === "cancelled") continue;
+      const key = recurrenceKey(override.recurrenceId);
+      makeOccurrence(event, override.recurrenceId, override, periods.get(key), zone, key);
+    }
+
+    return Result.succeed(undefined);
+  } catch (error) {
+    if (error instanceof RecurrenceError) return Result.fail(error);
+
+    if (error instanceof RangeError)
+      return Result.fail(new RecurrenceError({ message: error.message }));
+    throw error;
+  }
+}
+
 function makeOccurrence(
   event: Event,
   recurrenceId: TimeValue,
@@ -325,7 +363,7 @@ export function endAt(
   );
 }
 
-function lookbackSeconds(event: Event, zone: string): number {
+export function lookbackSeconds(event: Event, zone: string): number {
   if (event.end !== undefined && !isDateValue(event.start)) {
     return Math.max(
       0,
