@@ -26,3 +26,7 @@ Use `pnpm format` to apply formatting. The general and Effect anti-slop rules
 and their tests live in [tools/oxlint/anti-slop](tools/oxlint/anti-slop).
 
 See [AGENTS.md](AGENTS.md) for the project layout, commands and conventions.
+
+## License
+
+[MIT](LICENSE)
