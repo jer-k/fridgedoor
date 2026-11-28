@@ -2,19 +2,19 @@ import type { EditError } from "@fridgedoor/calendar";
 import type { IcsError } from "@fridgedoor/calendar/ics";
 import type { NotFound as StoreNotFound, StaleWrite } from "@fridgedoor/calendar/sql";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
-import { FridgedoorApi } from "@fridgedoor/domain/Api";
+import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
   CalendarFeedUnavailable,
   Conflict,
   IcsUploadTooLarge,
   InvalidCalendarRequest,
   NotFound,
-} from "@fridgedoor/domain/Calendar";
+} from "@fridgedoor/domain/calendar";
 import { ByteSize, Config, Effect, Predicate, Schema } from "effect";
 import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type SqlError } from "effect/sql";
-import { Household } from "./Household.ts";
+import { Household } from "./household.ts";
 
 type StoreError =
   | EditError

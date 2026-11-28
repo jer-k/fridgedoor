@@ -25,6 +25,7 @@ export default defineConfig({
     "tools/oxlint/anti-slop/**",
   ],
   jsPlugins: [
+    { name: "fridgedoor", specifier: "./tools/oxlint/fridgedoor/index.ts" },
     { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
     {
       name: "anti-slop-effect",
@@ -33,9 +34,20 @@ export default defineConfig({
   ],
   overrides: [
     {
+      files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
+      rules: {
+        "unicorn/filename-case": ["error", { case: "kebabCase", multipleFileExtensions: false }],
+      },
+    },
+    {
+      files: ["packages/*/src/**"],
+      rules: {
+        "fridgedoor/require-export-jsdoc": "error",
+      },
+    },
+    {
       files: ["packages/domain/**", "apps/web/**"],
       rules: {
-        // The future /layout and /ui subpaths will also be allowed here.
         "no-restricted-imports": [
           "error",
           {
@@ -89,6 +101,7 @@ export default defineConfig({
     },
   ],
   rules: {
+    "fridgedoor/no-inline-comments": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",

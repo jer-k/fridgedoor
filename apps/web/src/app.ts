@@ -1,9 +1,9 @@
-import { GetHealth } from "#queries/GetHealth";
+import { GetHealth } from "#queries/get-health";
 import { Component } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Api } from "./services/Api.ts";
+import { Api } from "./services/api.ts";
 
 export const AppNoDeps = Html.component({
   name: "App",

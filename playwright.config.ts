@@ -24,7 +24,6 @@ const projects: Project[] = browsers.flatMap((browserName) =>
   })),
 );
 
-// Add visual baselines in a later phase and generate them in CI for consistent fonts.
 export default defineConfig({
   testDir: "./e2e",
   reporter: [["list"], ["html", { open: "never" }]],

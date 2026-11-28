@@ -34,8 +34,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: "fridgedoor-lint",
+          globals: true,
+          include: ["tools/oxlint/fridgedoor/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "anti-slop",
-          // Oxlint's RuleTester registers cases through Vitest's globals.
           globals: true,
           include: ["tools/oxlint/anti-slop/**/*.test.ts"],
         },

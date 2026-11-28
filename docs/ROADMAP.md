@@ -77,12 +77,13 @@ Lands before any feature, so every later phase plugs into it.
 - Playwright projects: Chromium and WebKit, at tablet portrait and landscape
   sizes and a wall-display size, with touch emulation. The first spec is a
   smoke test of today's app: it loads, and the health status shows the database.
+  Generate future visual baselines in CI so screenshots use consistent fonts.
   Visual baselines come in a later phase and will be generated in CI so the
   fonts match.
 - Add an E2E seed script when specs need application data. The health smoke
   test runs against the migrated database.
 - Effect UI workbench enabled in `apps/web/vite.config.ts`, plus a
-  `App.cases.ts` to prove it.
+  `app.cases.ts` to prove it.
 - GitHub Actions: `pnpm verify` on every PR and on `main`, with separate SQLite
   and Postgres jobs. The Postgres job starts a service container.
 - Add fast-check as a dev dependency for later phases.

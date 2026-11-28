@@ -31,6 +31,7 @@ import {
   zoned,
 } from "./time.ts";
 
+/** Half-open instant range. String endpoints require an offset. The optional result limit is capped at MAX_OCCURRENCES. */
 export interface ExpandRange {
   readonly from: Temporal.Instant | string;
   readonly to: Temporal.Instant | string;
@@ -39,6 +40,7 @@ export interface ExpandRange {
   readonly timeZone: string;
 }
 
+/** Half-open YYYY-MM-DD range measured from the start of each date in the specified read zone. */
 export interface DateRange {
   readonly from: string;
   readonly to: string;
@@ -46,11 +48,27 @@ export interface DateRange {
   readonly limit?: number;
 }
 
+/** Invalid recurrence or time input, or a recurrence traversal or output limit reached before expansion finished. */
 export type ExpansionError = RecurrenceError | OccurrenceLimitExceeded;
 
+/** Default and maximum number of occurrences returned by one expansion. */
 export const MAX_OCCURRENCES = 10_000;
 
-/** Expand occurrences overlapping the half-open range, or fail without returning partial results. */
+/**
+ * Expand a master and its overrides into occurrences overlapping [from, to),
+ * sorted by actual start. The read zone resolves all-day and floating times.
+ * Recurrence errors and limit failures return no partial results.
+ *
+ * @example
+ * import { expand } from "@fridgedoor/calendar";
+ * import { event } from "@fridgedoor/calendar/testing";
+ *
+ * const result = expand(event({ rrule: { freq: "DAILY", count: 3 } }), [], {
+ *   from: "2026-01-01T00:00:00Z",
+ *   to: "2026-01-03T00:00:00Z",
+ *   timeZone: "UTC",
+ * });
+ */
 export function expand(
   event: Event,
   overrides: ReadonlyArray<Override>,
@@ -71,6 +89,7 @@ function dateBoundary(value: string, zone: string): Temporal.Instant {
   return parseTimeInput(() => date.toZonedDateTime(zone)).toInstant();
 }
 
+/** Expand overlaps between the starts of two local dates. The exclusive end date and date or floating occurrences use the supplied zone. */
 export function expandDates(
   event: Event,
   overrides: ReadonlyArray<Override>,
@@ -185,6 +204,7 @@ function expandInRange(
   );
 }
 
+/** Resolve EXDATEs to original slot keys, including UTC aliases for zoned starts shifted through a gap. */
 export function exclusionKeys(event: Event, zone: string): ReadonlySet<string> {
   const keys = new Set<string>();
 
@@ -199,7 +219,10 @@ export function exclusionKeys(event: Event, zone: string): ReadonlySet<string> {
   return keys;
 }
 
-/** Find the source start, independent of EXDATE and override state. */
+/**
+ * Resolve an original start before applying exclusions or overrides.
+ * A UTC RECURRENCE-ID can identify a zoned slot by its shifted instant after a spring gap.
+ */
 export function findOriginal(
   event: Event,
   recurrenceId: TimeValue,
@@ -217,7 +240,6 @@ export function findOriginal(
 
   if (candidate !== undefined) return candidate;
 
-  // A UTC RECURRENCE-ID may be the resolved instant of a shifted zoned slot.
   if (
     !comparableTimedValue(recurrenceId, event.start) ||
     !isGapProjection(at, zoneOf(event.start, zone))
@@ -229,6 +251,7 @@ export function findOriginal(
   );
 }
 
+/** Merge occurrence details into a master’s event fields. A patched end or duration replaces either inherited end specification. */
 export function applyPatch(event: Event, patch: OccurrencePatch): Event {
   const { end: _end, duration: _duration, ...fields } = event;
 
@@ -322,6 +345,7 @@ function makeOccurrence(
   };
 }
 
+/** Compute the end at a new start. Explicit timed ends carry elapsed duration forward, while nominal days and weeks follow the local calendar. */
 export function endAt(
   event: Pick<Event, "start" | "end" | "duration">,
   start: TimeValue,
@@ -363,6 +387,7 @@ export function endAt(
   );
 }
 
+/** Estimate a conservative duration in seconds for finding starts before a window whose occurrences can still overlap it. */
 export function lookbackSeconds(event: Event, zone: string): number {
   if (event.end !== undefined && !isDateValue(event.start)) {
     return Math.max(

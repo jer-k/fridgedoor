@@ -31,6 +31,7 @@ function upper(value: TimeValue) {
   return instant(value, "UTC").epochMilliseconds + (isReadZoneTime(value) ? day : 0);
 }
 
+/** Parse instant endpoints and validate ordering, read zone and positive integer limit before querying SQL bounds. */
 export function validateRange(range: ExpandRange) {
   return Effect.try({
     try: () => {
@@ -63,7 +64,11 @@ export function validateRange(range: ExpandRange) {
   });
 }
 
-/** Conservative master bounds for all read zones. */
+/**
+ * Bound possible master occurrences in epoch milliseconds across read zones.
+ * Rule starts begin at DTSTART on the wall axis. A plain RDATE can move the
+ * master's nominal duration to another zone, so allow for changes in elapsed time.
+ */
 export function eventBounds(event: Event) {
   return Effect.try({
     try: () => {
@@ -85,7 +90,6 @@ export function eventBounds(event: Event) {
             (isFloatingValue(start) || isFloatingValue(date.end) ? 2 * day : 0)
           : upper(start) + duration;
 
-        // Master duration is reused at RDATEs, which may have a different zone.
         const allowance = !isPeriod(date) && event.duration?.match(/[DW]/) ? 2 * day : 0;
         lastEnd = Math.max(lastEnd, end + allowance);
       }
@@ -94,7 +98,6 @@ export function eventBounds(event: Event) {
 
       if (rule === undefined) return { startBound, endBound: Math.min(maxInstant, lastEnd) };
 
-      // Rule starts are at or after DTSTART on the wall axis.
       const neutralStart = wall(event.start).toZonedDateTime("UTC").epochMilliseconds;
       const offset = isUtcValue(event.start) ? 0 : day;
       startBound = Math.min(startBound, neutralStart - offset);
@@ -126,6 +129,7 @@ export function eventBounds(event: Event) {
   });
 }
 
+/** Compute an upper bound in epoch milliseconds. Each floating reference endpoint can move by up to a day from UTC. Nominal days and weeks also vary in elapsed length across zone transitions. */
 function occurrenceEndBound(
   source: Pick<Event, "start" | "end" | "duration">,
   start: TimeValue,
@@ -135,13 +139,11 @@ function occurrenceEndBound(
   const end = upper(endAt(source, start, "UTC", duration));
 
   if (source.end !== undefined && duration === undefined) {
-    // Each floating reference endpoint can move by up to one day from UTC.
     return end + (isFloatingValue(source.start) || isFloatingValue(source.end) ? 2 * day : 0);
   }
 
   if (isDateValue(start)) return end;
 
-  // The elapsed length of nominal days or weeks can vary with zone transitions.
   const nominal = (duration ?? source.duration)?.match(/[DW]/);
 
   if (!nominal) return end;
@@ -151,7 +153,12 @@ function occurrenceEndBound(
   return end + (alternateZone ? 4 * day : 0);
 }
 
-/** Resolve patched times, retaining conservative instant bounds for read-zone-dependent times. */
+/**
+ * Bound active overrides in epoch milliseconds across read zones. Without a
+ * patched start, a matching original resolves to the RECURRENCE-ID instant.
+ * Aliases near a gap can depend on the read zone. A lookup that exceeds its
+ * work budget still permits a write by considering the possible durations.
+ */
 export function overrideBounds(event: Event, entries: ReadonlyArray<Override>, timeZone: string) {
   return Effect.try({
     try: () => {
@@ -166,7 +173,6 @@ export function overrideBounds(event: Event, entries: ReadonlyArray<Override>, t
         if (cancelled || patch?.status === "cancelled") continue;
 
         const key = recurrenceKey(recurrenceId);
-        // A matching original resolves to the same start instant as the recurrence ID.
         const start = patch?.start ?? recurrenceId;
         const startBound = lower(start);
 
@@ -184,7 +190,6 @@ export function overrideBounds(event: Event, entries: ReadonlyArray<Override>, t
           try {
             original = findOriginal(event, recurrenceId, timeZone) ?? recurrenceId;
           } catch (error) {
-            // Keep the override writable even when a rule exceeds the lookup budget.
             if (!(error instanceof OccurrenceLimitExceeded)) throw error;
             unresolved = true;
           }
@@ -194,7 +199,6 @@ export function overrideBounds(event: Event, entries: ReadonlyArray<Override>, t
         const source = periods.get(key) ?? periods.get(originalKey) ?? event;
         let endBound = occurrenceEndBound(source, patch?.start ?? original, patch?.duration);
 
-        // RECURRENCE-ID aliases around a gap can depend on the read zone.
         const zoneDependentAlias =
           isFloatingValue(recurrenceId) ||
           isFloatingValue(event.start) ||

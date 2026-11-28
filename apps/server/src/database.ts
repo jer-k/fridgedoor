@@ -8,11 +8,7 @@ import { dirname } from "node:path";
 import { migrations } from "./migrations/index.ts";
 
 /**
- * `DATABASE_URL` picks the database. A `postgres://` or `postgresql://` URL
- * connects to Postgres; anything else is a SQLite file path, `:memory:`
- * included. Code outside this module depends only on `SqlClient`, so it must
- * stay portable across both dialects: reach for `sql.onDialectOrElse` when
- * they genuinely differ.
+ * SQLite file path or `:memory:`. Use a `postgres://` or `postgresql://` URL for Postgres.
  */
 export const DatabaseUrl = Config.String("DATABASE_URL").pipe(
   Config.withDefault("./data/fridgedoor.db"),

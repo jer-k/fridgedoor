@@ -16,9 +16,10 @@ import {
   StoredCalendar,
   StoredEvent,
   Version,
-} from "./Calendar.ts";
-import { DatabaseUnavailable, Health } from "./Health.ts";
+} from "./calendar.ts";
+import { DatabaseUnavailable, Health } from "./health.ts";
 
+/** System health endpoint. A failed database probe returns HTTP 503. */
 export class SystemGroup extends HttpApiGroup.make("system").add(
   HttpApiEndpoint.get("health", "/api/health", {
     success: Health,
@@ -36,6 +37,7 @@ const precondition = { version: Version };
 
 const ics = Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/calendar" }));
 
+/** Household member endpoints with version-checked updates and deletion. */
 export class MembersGroup extends HttpApiGroup.make("members").add(
   HttpApiEndpoint.get("list", "/api/members", { success: Schema.Array(Member) }),
   HttpApiEndpoint.get("get", "/api/members/:memberId", {
@@ -62,6 +64,7 @@ export class MembersGroup extends HttpApiGroup.make("members").add(
   }),
 ) {}
 
+/** Calendar metadata, membership associations and text/calendar import and export endpoints. */
 export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   HttpApiEndpoint.get("list", "/api/calendars", { success: Schema.Array(StoredCalendar) }),
   HttpApiEndpoint.get("get", "/api/calendars/:calendarId", {
@@ -100,6 +103,7 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   }),
 ) {}
 
+/** Series management, occurrence expansion and a streamed change feed. */
 export class EventsGroup extends HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("list", "/api/calendars/:calendarId/events", {
     params: calendarParams,
@@ -145,7 +149,7 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
   }),
 ) {}
 
-/** The contract between `@fridgedoor/server` and every client. */
+/** Shared HTTP contract for health, household members, calendar data and change notifications. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   MembersGroup,

@@ -1,11 +1,11 @@
 import { Calendar } from "@fridgedoor/calendar/model";
 import { CalendarStore, NotFound as StoreNotFound, calendarTables } from "@fridgedoor/calendar/sql";
-import { Conflict, NotFound } from "@fridgedoor/domain/Calendar";
-import type { CalendarSource, MemberDetails } from "@fridgedoor/domain/Calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import type { CalendarSource, MemberDetails } from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
-import { CalendarNamespace } from "./Database.ts";
+import { CalendarNamespace } from "./database.ts";
 import { membersTable, ownersTable } from "./migrations/index.ts";
 
 interface MemberRow extends MemberDetails {

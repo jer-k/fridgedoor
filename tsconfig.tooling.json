@@ -1,7 +1,13 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "./tsconfig.base.json",
-  "include": ["oxlint.config.ts", "vitest.config.ts", "playwright.config.ts", "e2e"],
+  "include": [
+    "oxlint.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "e2e",
+    "tools/oxlint/fridgedoor"
+  ],
   "compilerOptions": {
     "types": ["node"],
     "outDir": "build/tsc-tooling"

@@ -176,8 +176,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     if (row === undefined) return yield* missingCalendarWrite(id);
   }, write);
 
-  // The calendar version protects aggregate writes (import and deletion)
-  // against concurrent edits, including writes to different events.
+  /** Rotate the calendar version on child writes so an import or deletion using an older precondition conflicts even if another event was edited. */
   const touchCalendar = Effect.fn(function* (id: string, expected?: string) {
     const version = newVersion();
 
@@ -198,8 +197,8 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     FROM ${events} e LEFT JOIN ${overrides} o ON o.calendar_id = e.calendar_id AND o.uid = e.uid
   `;
 
+  /** Read calendar metadata, masters and overrides in one statement so ICS export sees a single snapshot during concurrent writes. */
   const calendarSeries = Effect.fn(function* (calendarId: string) {
-    // Read masters, overrides and the calendar together in one snapshot.
     const rows = yield* sql<{
       readonly calendar_data: string;
       readonly calendar_id: string;
@@ -378,8 +377,8 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     return [yield* saveSeries(result, true, timeZone)];
   }, write);
 
+  /** Use one bound JSON value to keep large caller-supplied ID lists below either SQL dialect's parameter limit. */
   const selectCalendarIds = (ids: ReadonlyArray<string>) => {
-    // Bind one JSON value even for large sets of caller-supplied IDs.
     const json = JSON.stringify(ids);
 
     return sql.onDialectOrElse({
@@ -388,6 +387,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     });
   };
 
+  /** Load every override for each candidate series so expansion can suppress an original slot even when its override moved outside the window. */
   const occurrences = Effect.fn(function* (
     input: ExpandRange,
     calendarScope?: ReadonlyArray<string> | Statement.Fragment,
@@ -410,8 +410,6 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     const from = range.from.epochMilliseconds;
     const to = range.to.epochMilliseconds;
 
-    // Select candidate IDs first, then fetch every override for those series.
-    // An override outside the range can still move an original slot out of it.
     const rows = yield* sql<SeriesRow>`
       WITH ${selected} candidates AS (
         SELECT calendar_id, uid FROM ${events}
@@ -444,6 +442,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     );
   });
 
+  /** Preserve calendar metadata on detached-only imports because these feeds can contain just one occurrence change. */
   const importIcs = Effect.fn(function* (calendarId: string, expected: string, text: string) {
     const document = yield* Effect.fromResult(parseForImport(text));
     const [source] = document.calendars;
@@ -454,7 +453,6 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
 
     const calendar = yield* touchCalendar(calendarId, expected);
 
-    // A detached-only import patches events without replacing calendar metadata.
     if (
       source.extra !== undefined &&
       (document.events.length > 0 || document.detached.length === 0)
@@ -478,7 +476,6 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
       const orphans = detached.get(uid) ?? [];
       const previous = current?.value.event;
 
-      // A previously imported standalone occurrence is still detached.
       const previousMaster = previous?.extra?.properties?.some(([name]) => name === "recurrence-id")
         ? undefined
         : previous;
@@ -608,14 +605,29 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
   };
 });
 
+/** Persist calendar masters, overrides and provider state through SqlClient. Version tokens protect conditional writes, and change notifications are local to the process. */
 export class CalendarStore extends Context.Service<
   CalendarStore,
   Effect.Success<ReturnType<typeof makeStore>>
 >()("@fridgedoor/calendar/sql/CalendarStore") {
+  /**
+   * Build the store with a supplied SqlClient and an already migrated namespace.
+   * An invalid prefix fails with InvalidTablePrefix.
+   *
+   * @example
+   * import { CalendarStore, migrateCalendar } from "@fridgedoor/calendar/sql";
+   * import { Layer } from "effect";
+   *
+   * const options = { tablePrefix: "household_" };
+   * const store = CalendarStore.layer(options).pipe(
+   *   Layer.provide(Layer.effectDiscard(migrateCalendar(options))),
+   * );
+   */
   static layer(options: CalendarSqlOptions = {}) {
     return Layer.effect(CalendarStore, makeStore(options));
   }
 
+  /** Apply pending migrations for the namespace before opening the store. */
   static layerMigrated(options: CalendarSqlOptions = {}) {
     return CalendarStore.layer(options).pipe(
       Layer.provide(Layer.effectDiscard(migrateCalendar(options))),

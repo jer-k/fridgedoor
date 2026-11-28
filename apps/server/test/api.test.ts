@@ -3,23 +3,23 @@ import { assert, describe, layer } from "@effect/vitest";
 import { parse } from "@fridgedoor/calendar/ics";
 import { calendarTables } from "@fridgedoor/calendar/sql";
 import { calendar, event, utc } from "@fridgedoor/calendar/testing";
-import { FridgedoorApi } from "@fridgedoor/domain/Api";
+import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
   CalendarFeedUnavailable,
   Conflict,
   IcsUploadTooLarge,
   InvalidCalendarRequest,
   NotFound,
-} from "@fridgedoor/domain/Calendar";
-import type { DatabaseDialect } from "@fridgedoor/domain/Health";
+} from "@fridgedoor/domain/calendar";
+import type { DatabaseDialect } from "@fridgedoor/domain/health";
 import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient, Statement } from "effect/sql";
-import { ApiLive } from "../src/Api.ts";
+import { ApiLive } from "../src/api.ts";
 import { ownersTable } from "../src/migrations/index.ts";
-import { layerUrl } from "../src/Database.ts";
+import { layerUrl } from "../src/database.ts";
 
 const tablePrefix = "api_test_calendar_";
 
@@ -53,8 +53,6 @@ const TestServer = (url: string, statements: string[]) => {
   );
 };
 
-// Server tests run against every database we support. Postgres joins when
-// TEST_DATABASE_URL is set, e.g. against `docker compose up -d postgres`.
 const pgUrl = process.env["TEST_DATABASE_URL"];
 
 const databases: ReadonlyArray<{ dialect: DatabaseDialect; url: string }> = [

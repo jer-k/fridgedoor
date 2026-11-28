@@ -1,17 +1,21 @@
 import { Effect, Schema } from "effect";
 import { Migrator, SqlClient } from "effect/sql";
 
+/** Select an isolated table namespace and migration history. The default prefix is calendar_. */
 export interface CalendarSqlOptions {
   readonly tablePrefix?: string;
 }
 
+/** SQL namespace prefix of up to 32 lowercase letters, digits or underscores, starting with a letter. */
 export const TablePrefix = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,31}$/));
 
+/** The configured calendar table prefix is outside the supported identifier syntax. */
 export class InvalidTablePrefix extends Schema.TaggedError<
   InvalidTablePrefix,
   { readonly brand: unique symbol }
 >()("InvalidTablePrefix", { prefix: Schema.String }) {}
 
+/** Derive calendar table, migration and index names after validating the prefix. */
 export const calendarTables = Effect.fn(function* (options: CalendarSqlOptions = {}) {
   const prefix = options.tablePrefix ?? "calendar_";
 
@@ -28,6 +32,7 @@ export const calendarTables = Effect.fn(function* (options: CalendarSqlOptions =
   };
 });
 
+/** Apply pending calendar migrations through SqlClient using the selected namespace’s own migration history. */
 export const migrateCalendar = Effect.fn(function* (options: CalendarSqlOptions = {}) {
   const names = yield* calendarTables(options);
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();

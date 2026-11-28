@@ -2,8 +2,8 @@ import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { Config, Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
 import { createServer } from "node:http";
-import { ApiLive } from "./Api.ts";
-import { DatabaseLive } from "./Database.ts";
+import { ApiLive } from "./api.ts";
+import { DatabaseLive } from "./database.ts";
 
 const HttpLive = Layer.unwrap(
   Effect.gen(function* () {
