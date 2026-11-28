@@ -13,14 +13,18 @@
     "format:check": "oxfmt --check .",
     "typecheck": "effect-tsgo tsrs -b tsconfig.json",
     "test": "vitest",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test --run"
+    "test:e2e": "playwright test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test --run",
+    "verify": "pnpm check && pnpm build && pnpm test:e2e"
   },
   "devDependencies": {
     "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
     "@oxlint/plugins": "1.88.0",
+    "@playwright/test": "^1.65.1",
     "@types/node": "catalog:",
     "effect": "catalog:",
+    "fast-check": "^4.11.0",
     "happy-dom": "catalog:",
     "oxfmt": "^0.72.0",
     "oxlint": "^1.95.0",
