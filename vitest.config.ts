@@ -13,6 +13,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: "@fridgedoor/calendar",
+          root: "packages/calendar",
+          include: ["test/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "@fridgedoor/server",
           root: "apps/server",
           include: ["test/**/*.test.ts"],

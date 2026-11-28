@@ -27,6 +27,7 @@ Every device shares one server, so they all see the same data.
 ## Layout
 
 ```text
+packages/calendar Calendar model, recurrence, series edits and ICS interchange
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 apps/server       HttpApi handlers, SqlClient layer, migrations
 apps/web          Effect UI app (Vite)
@@ -63,6 +64,10 @@ Install E2E browsers with `pnpm exec playwright install chromium webkit`.
 Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 
 ## Conventions
+
+- **Calendar library**: keep `packages/calendar` independent of fridgedoor and
+  free of I/O, Node and UI APIs. Its wire model uses plain JSON. Temporal is
+  required only when expanding recurrence or editing a series.
 
 - **Code quality**: `oxlint.config.ts` enables both the general and Effect
   anti-slop plugins. Their source, provenance and rule tests live in

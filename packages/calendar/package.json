@@ -1,0 +1,19 @@
+{
+  "name": "@fridgedoor/calendar",
+  "version": "0.0.0",
+  "private": true,
+  "description": "iCalendar model, recurrence expansion, series editing and ICS interchange",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ics": "./src/ics.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "effect": "catalog:",
+    "ical.js": "2.2.1",
+    "rrule-temporal": "2.3.0",
+    "timezones-ical-library": "3.0.0"
+  }
+}
