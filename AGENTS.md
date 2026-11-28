@@ -47,6 +47,8 @@ Tooling is pinned in `mise.toml` (Node 26, pnpm 12). Run them from the repo root
 pnpm install
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
 pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
+pnpm verify       # check, build, and run E2E
+pnpm test:e2e     # Playwright against the existing production build
 pnpm format       # write formatting with oxfmt
 pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
@@ -54,7 +56,11 @@ pnpm typecheck    # TypeScript and strict Effect diagnostics across all project 
 pnpm test         # Vitest (add --run for a single run)
 ```
 
-Before you call work done, run `pnpm check`.
+Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
+
+Run `pnpm dev:web` to browse component cases at http://localhost:5173/__workbench/.
+Install E2E browsers with `pnpm exec playwright install chromium webkit`.
+Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 
 ## Conventions
 
@@ -68,14 +74,17 @@ Before you call work done, run `pnpm check`.
   Postgres, and use `sql.onDialectOrElse` only where they truly differ.
   Migrations live in `apps/server/src/migrations/index.ts`. Append new ones
   and never edit one that has shipped. Server tests run against every
-  configured dialect: SQLite always, Postgres when `TEST_DATABASE_URL` is set
-  (`docker compose up -d postgres`).
+  configured dialect: SQLite always, plus Postgres when `TEST_DATABASE_URL`
+  points to a running test database. E2E uses a temporary SQLite file by
+  default and uses Postgres when `TEST_DATABASE_URL` is set.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).
 - **Tests**: put Effect UI tests next to the component (`X.story.test.ts`,
-  `X.scene.test.ts`), and server tests in `apps/server/test`. Use
-  `@effect/vitest`.
+  `X.scene.test.ts`, `X.play.test.ts`) and keep workbench cases there too
+  (`X.cases.ts`). Put server tests in `apps/server/test` and use `@effect/vitest`
+  for UI and server tests. Put Playwright specs in `e2e/` and use role or text
+  locators.
 - **Devices**: design for touch first and large targets, readable from across
   a room. The UI must work in portrait and landscape, and be usable without a
   keyboard. The wall display runs unattended for days, so avoid memory leaks

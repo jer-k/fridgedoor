@@ -20,6 +20,8 @@ export default defineConfig({
     "**/build/**",
     "**/coverage/**",
     "**/dist/**",
+    "playwright-report/**",
+    "test-results/**",
     "tools/oxlint/anti-slop/**",
   ],
   jsPlugins: [

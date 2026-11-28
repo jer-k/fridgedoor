@@ -70,20 +70,24 @@ Lands before any feature, so every later phase plugs into it.
 
 - `pnpm verify`: runs `pnpm check`, then builds the web app, starts the server
   on a throwaway SQLite database, serves the build and runs Playwright. It
-  also runs on Postgres when `TEST_DATABASE_URL` is set, or starts one with
-  Docker when it can.
+  uses a running Postgres database when `TEST_DATABASE_URL` is set.
 - Playwright projects: Chromium and WebKit, at tablet portrait and landscape
   sizes and a wall-display size, with touch emulation. The first spec is a
   smoke test of today's app: it loads, and the health status shows the database.
-- Seed fixtures: a `seed` script the E2E run uses to load known data.
+  Visual baselines come in a later phase and will be generated in CI so the
+  fonts match.
+- Add an E2E seed script when specs need application data. The health smoke
+  test runs against the migrated database.
 - Effect UI workbench enabled in `apps/web/vite.config.ts`, plus a
   `App.cases.ts` to prove it.
-- GitHub Actions: `pnpm verify` on every PR and on `main`, with a Postgres
-  service container.
+- GitHub Actions: `pnpm verify` on every PR and on `main`, with separate SQLite
+  and Postgres jobs. The Postgres job starts a service container.
 - Add fast-check as a dev dependency for later phases.
 
 **Done when** `pnpm verify` passes locally and in CI on both databases, and a
 deliberately broken assertion makes it fail.
+
+Completion is pending the first passing CI run on both databases.
 
 ## Phase 1: Calendar core
 
