@@ -87,7 +87,7 @@ Lands before any feature, so every later phase plugs into it.
 **Done when** `pnpm verify` passes locally and in CI on both databases, and a
 deliberately broken assertion makes it fail.
 
-Completion is pending the first passing CI run on both databases.
+**Status: done.** CI passed on SQLite and Postgres, with Chromium and WebKit at every size ([#1](https://github.com/jer-k/fridgedoor/pull/1)).
 
 ## Phase 1: Calendar core
 
