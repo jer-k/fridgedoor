@@ -352,12 +352,18 @@ function readEvent(
   return Event.make(event);
 }
 
+interface DetachedEvent {
+  readonly standalone: Event;
+  readonly entry: IcsOverride;
+}
+
 function readCalendar(
   component: Component,
   index: number,
   calendars: Calendar[],
   events: Event[],
   overrides: IcsOverride[],
+  detached: DetachedEvent[] | undefined,
 ): void {
   const reader = new Reader(component);
 
@@ -416,19 +422,36 @@ function readCalendar(
   for (const child of children) {
     const uid = propertyText(child[1], "uid");
 
-    const isOverride =
-      uid !== undefined && masters.has(uid) && child[1].some(([name]) => name === "recurrence-id");
-
+    const hasRecurrenceId = child[1].some(([name]) => name === "recurrence-id");
+    const isOverride = uid !== undefined && masters.has(uid) && hasRecurrenceId;
     const item = readEvent(child, id, zones, !isOverride);
 
     if ("override" in item) overrides.push(item);
-    else events.push(item);
+    else if (detached !== undefined && hasRecurrenceId) {
+      const entry = readEvent(child, id, zones, false);
+
+      if ("override" in entry) detached.push({ standalone: item, entry });
+    } else events.push(item);
   }
 }
 
 /** Decode one or more VCALENDAR objects. A TZID with neither a known name nor
  * a VTIMEZONE definition is treated as UTC. */
 export function parse(text: string): Result.Result<IcsDocument, IcsError> {
+  return parseDocument(text);
+}
+
+/** Keep both interpretations of a detached VEVENT so imports can match stored masters. */
+export function parseForImport(text: string) {
+  const detached: DetachedEvent[] = [];
+
+  return Result.map(parseDocument(text, detached), (document) => ({ ...document, detached }));
+}
+
+function parseDocument(
+  text: string,
+  detached?: DetachedEvent[],
+): Result.Result<IcsDocument, IcsError> {
   try {
     const decoded = decodeComponents(parseCalendarText(text.replace(/^\uFEFF/, "")));
     const components = isComponent(decoded) ? [decoded] : decoded;
@@ -438,7 +461,7 @@ export function parse(text: string): Result.Result<IcsDocument, IcsError> {
 
     for (const component of components) {
       if (component[0] !== "vcalendar") throw new IcsError({ message: "Expected VCALENDAR" });
-      readCalendar(component, calendars.length, calendars, events, overrides);
+      readCalendar(component, calendars.length, calendars, events, overrides, detached);
     }
 
     if (calendars.length === 0) throw new IcsError({ message: "Expected VCALENDAR" });
@@ -555,7 +578,14 @@ function eventProperties(uid: string, details: OccurrencePatch): Property[] {
 }
 
 function extraComponents(extra: Extra | undefined): Component[] {
-  return extra?.components?.map((text) => decodeComponent(ICAL.parse(text))) ?? [];
+  return extra?.components?.map((text) => decodeComponent(parseCalendarText(text))) ?? [];
+}
+
+/** Check preserved properties and component text with the same codec as export. */
+export function validateIcsExtra(extra: Extra | undefined): void {
+  if (extra === undefined) return;
+
+  writeComponent(["vcalendar", extra.properties ?? [], extraComponents(extra)], []);
 }
 
 function eventComponent(event: Event): Component {

@@ -147,13 +147,19 @@ package imports nothing from fridgedoor.
 - The HttpApi serves member, calendar and event CRUD, and expands
   `GET /api/occurrences?from&to&timeZone&calendars&members`. The bounds are
   instants, the read time zone is required, and optional calendar and member
-  filters intersect.
+  filters intersect. Each filter accepts up to 200 IDs. Calendar reads join the
+  owner and source in the same statement as the calendar and version.
 - Series edits support `this`, `following` and `all`. A `this` edit with a
   null patch cancels that occurrence. Splitting and replacing overrides happen
   in one transaction.
 - `POST /api/calendars/:calendarId/import` accepts one VCALENDAR as
-  `text/calendar` and upserts by UID. `GET /api/calendars/:calendarId/feed.ics`
-  serializes the stored calendar.
+  `text/calendar` and atomically upserts masters by UID and detached overrides
+  by recurrence key. Detached occurrences without a master become standalone
+  events. Omitted UIDs and override keys are retained. Detached-only imports
+  preserve calendar metadata. `CALENDAR_ICS_MAX_BYTES` defaults to 10 MiB.
+  Uploads above the limit receive a typed 413 before parsing or version checks.
+  Writes reject invalid preserved ICS with 400. `GET /api/calendars/:calendarId/feed.ics`
+  serializes the stored calendar and returns a typed 500 for unreadable feeds.
 - Writes compare opaque versions and return 409 on conflict. The calendar
   version also changes when one of its events or its sync state changes.
 - `GET /api/changes` streams `ready` and `changed` SSE messages. Clients can

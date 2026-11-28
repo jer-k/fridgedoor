@@ -56,12 +56,14 @@ export const EditSeries = Schema.Union([
   Schema.Struct({ scope: Schema.Literal("all"), patch: SeriesPatch }),
 ]);
 
+const OccurrenceFilter = Schema.Array(Id).check(Schema.isMaxLength(200));
+
 export const OccurrenceQuery = Schema.Struct({
   from: Schema.String,
   to: Schema.String,
   timeZone: TimeZone,
-  calendars: Schema.optionalKey(Schema.Array(Id)),
-  members: Schema.optionalKey(Schema.Array(Id)),
+  calendars: Schema.optionalKey(OccurrenceFilter),
+  members: Schema.optionalKey(OccurrenceFilter),
 });
 
 export const Change = Schema.Literals(["ready", "changed"]);
@@ -80,6 +82,16 @@ export class InvalidCalendarRequest extends Schema.TaggedError<
   InvalidCalendarRequest,
   { readonly brand: unique symbol }
 >()("InvalidCalendarRequest", { message: Schema.String }) {}
+
+export class IcsUploadTooLarge extends Schema.TaggedError<
+  IcsUploadTooLarge,
+  { readonly brand: unique symbol }
+>()("IcsUploadTooLarge", { limit: Schema.Int }) {}
+
+export class CalendarFeedUnavailable extends Schema.TaggedError<
+  CalendarFeedUnavailable,
+  { readonly brand: unique symbol }
+>()("CalendarFeedUnavailable", {}) {}
 
 export const CalendarErrors = [
   NotFound.pipe(HttpApiSchema.status(404)),

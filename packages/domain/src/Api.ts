@@ -3,10 +3,12 @@ import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import {
   CalendarErrors,
+  CalendarFeedUnavailable,
   CalendarWrite,
   Change,
   EditSeries,
   Id,
+  IcsUploadTooLarge,
   Member,
   MemberDetails,
   OccurrenceQuery,
@@ -89,12 +91,12 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
     query: precondition,
     payload: ics,
     success: Schema.Struct({ imported: Schema.Int, version: Version }),
-    error: CalendarErrors,
+    error: [...CalendarErrors, IcsUploadTooLarge.pipe(HttpApiSchema.status(413))],
   }),
   HttpApiEndpoint.get("exportIcs", "/api/calendars/:calendarId/feed.ics", {
     params: calendarParams,
     success: ics,
-    error: CalendarErrors,
+    error: [...CalendarErrors, CalendarFeedUnavailable.pipe(HttpApiSchema.status(500))],
   }),
 ) {}
 

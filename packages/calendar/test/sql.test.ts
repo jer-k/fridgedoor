@@ -4,6 +4,7 @@ import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Layer, Redacted, Result, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, Statement, type SqlError } from "effect/sql";
+import { IcsError, parse, serialize } from "../src/ics.ts";
 import { RDatePeriod } from "../src/model.ts";
 import {
   CalendarStore,
@@ -204,6 +205,194 @@ describe.each(databases)("calendar/sql ($dialect)", ({ client }) => {
 
         const current = yield* store.getCalendar(id);
         yield* store.deleteCalendar(id, current.version);
+      }),
+    );
+
+    it.effect("imports detached occurrences without replacing their stored master", () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const agenda = calendar({ id, extra: { properties: [["x-local", {}, "text", "keep"]] } });
+        yield* store.createCalendar(agenda);
+
+        const master = event({ calendarId: id, rrule: { freq: "DAILY", count: 3 } });
+        const first = { recurrenceId: master.start, cancelled: false, patch: { title: "First" } };
+        const second = utc("2026-01-02T09:00:00Z");
+        const moved = utc("2026-01-02T11:00:00Z");
+        yield* store.createEvent({
+          event: master,
+          overrides: [first, { recurrenceId: second, cancelled: true }],
+        });
+
+        const unrelated = event({
+          calendarId: id,
+          uid: "unrelated",
+          start: utc("2026-03-01T09:00:00Z"),
+        });
+
+        yield* store.createEvent({ event: unrelated, overrides: [] });
+
+        const current = yield* store.getCalendar(id);
+
+        const detached = {
+          calendarId: id,
+          uid: master.uid,
+          override: { recurrenceId: second, cancelled: false, patch: { start: moved } },
+        };
+
+        const payload = serialize({ calendars: [agenda], events: [], overrides: [detached] });
+        const result = yield* store.importIcs(id, current.version, payload);
+        assert.strictEqual(result.imported, 1);
+
+        const stored = yield* store.getEvent(id, master.uid);
+        assert.deepEqual(stored.value.event, master);
+        assert.deepInclude(stored.value.overrides, first);
+        assert.deepEqual((yield* store.getCalendar(id)).value, agenda);
+
+        const expanded = yield* store.occurrences(
+          { from: "2026-01-01T00:00:00Z", to: "2026-01-04T00:00:00Z", timeZone: "UTC" },
+          [id],
+        );
+
+        assert.deepEqual(
+          expanded.map((item) => item.start),
+          [master.start, moved, utc("2026-01-03T09:00:00Z")],
+        );
+
+        const refresh = yield* store.importIcs(
+          id,
+          result.version,
+          serialize({
+            calendars: [agenda],
+            events: [{ ...master, title: "Refreshed" }],
+            overrides: [
+              { ...detached, override: { ...detached.override, patch: { title: "Second" } } },
+            ],
+          }),
+        );
+
+        const refreshed = yield* store.getEvent(id, master.uid);
+        assert.strictEqual(refreshed.value.event.title, "Refreshed");
+        assert.deepInclude(refreshed.value.overrides, first);
+        assert.strictEqual(refreshed.value.overrides[1]?.patch?.title, "Second");
+        assert.deepEqual((yield* store.getEvent(id, unrelated.uid)).value.event, unrelated);
+
+        const orphanIcs = serialize({
+          calendars: [agenda],
+          events: [],
+          overrides: [{ ...detached, uid: "orphan" }],
+        });
+
+        const invalid = serialize({
+          calendars: [agenda],
+          events: [{ ...master, title: "Rolled back" }],
+          overrides: [
+            { ...detached, uid: "orphan" },
+            {
+              ...detached,
+              uid: "orphan",
+              override: { ...detached.override, recurrenceId: master.start },
+            },
+          ],
+        });
+
+        const error = yield* store.importIcs(id, refresh.version, invalid).pipe(Effect.flip);
+        assert.strictEqual(error._tag, "RecurrenceError");
+        assert.deepEqual(yield* store.getEvent(id, master.uid), refreshed);
+        assert.strictEqual((yield* store.getCalendar(id)).version, refresh.version);
+
+        const orphan = yield* store.importIcs(id, refresh.version, orphanIcs);
+        const repeat = yield* store.importIcs(id, orphan.version, orphanIcs);
+        const standalone = yield* store.getEvent(id, "orphan");
+        assert.deepEqual(standalone.value.event.start, moved);
+        assert.deepEqual(standalone.value.overrides, []);
+
+        yield* store.deleteCalendar(id, repeat.version);
+      }),
+    );
+
+    it.effect(
+      "rejects invalid preserved ICS on writes and reports bad stored feeds as typed errors",
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const store = yield* CalendarStore;
+          const names = yield* calendarTables(options);
+          const id = SecureRandom.uuidV4Unsafe();
+          const agenda = calendar({ id });
+          const extra = { components: ["garbage"] };
+
+          assert.instanceOf(
+            yield* store.createCalendar({ ...agenda, extra }).pipe(Effect.flip),
+            IcsError,
+          );
+          const created = yield* store.createCalendar(agenda);
+          assert.instanceOf(
+            yield* store.updateCalendar({ ...agenda, extra }, created.version).pipe(Effect.flip),
+            IcsError,
+          );
+
+          const master = event({ calendarId: id });
+          assert.instanceOf(
+            yield* store
+              .createEvent({ event: { ...master, extra }, overrides: [] })
+              .pipe(Effect.flip),
+            IcsError,
+          );
+          assert.instanceOf(
+            yield* store
+              .createEvent({
+                event: master,
+                overrides: [{ recurrenceId: master.start, cancelled: false, patch: { extra } }],
+              })
+              .pipe(Effect.flip),
+            IcsError,
+          );
+          assert.deepEqual(yield* store.getCalendar(id), created);
+          assert.deepEqual(yield* store.listEvents(id), []);
+          const exported = yield* store.exportIcs(id);
+          assert.strictEqual((yield* Effect.fromResult(parse(exported))).calendars[0]?.id, id);
+
+          yield* sql`UPDATE ${sql(names.calendars)} SET data = ${JSON.stringify({ ...agenda, extra })} WHERE id = ${id}`;
+          assert.instanceOf(yield* store.exportIcs(id).pipe(Effect.flip), IcsError);
+          yield* store.deleteCalendar(id, created.version);
+        }),
+    );
+
+    it.effect("filters by a large set of calendar IDs with global ordering and limits", () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const firstId = SecureRandom.uuidV4Unsafe();
+        const secondId = SecureRandom.uuidV4Unsafe();
+        yield* store.createCalendar(calendar({ id: firstId }));
+        yield* store.createCalendar(calendar({ id: secondId }));
+
+        const early = event({ calendarId: firstId });
+        const late = event({ calendarId: secondId, start: utc("2026-01-02T09:00:00Z") });
+        yield* store.createEvent({ event: early, overrides: [] });
+        yield* store.createEvent({ event: late, overrides: [] });
+
+        const ids = [
+          secondId,
+          ...Array.from({ length: 34_000 }, (_, index) => `missing-${index}`),
+          firstId,
+          firstId,
+        ];
+
+        const range = { from: "2026-01-01T00:00:00Z", to: "2026-01-03T00:00:00Z", timeZone: "UTC" };
+
+        const expanded = yield* store.occurrences(range, ids);
+        assert.deepEqual(
+          expanded.map(({ start }) => start),
+          [early.start, late.start],
+        );
+        const limited = yield* store.occurrences({ ...range, limit: 1 }, ids).pipe(Effect.flip);
+        assert.strictEqual(limited._tag, "OccurrenceLimitExceeded");
+
+        for (const id of [firstId, secondId]) {
+          const current = yield* store.getCalendar(id);
+          yield* store.deleteCalendar(id, current.version);
+        }
       }),
     );
 

@@ -84,7 +84,8 @@ history. Append new migration IDs and preserve shipped migrations.
   contains its master `event` and `overrides`. Creation requires an unused ID
   or UID. Updates and deletes take the current opaque version. A duplicate
   creation or stale write fails with `StaleWrite` and a missing row with
-  `NotFound`.
+  `NotFound`. Invalid preserved ICS in a calendar, event or override fails
+  with `IcsError` and rolls back the write.
 - `occurrences(range, calendarIds?)` accepts the same instant range and read
   zone as `expand`. The store filters by calendar and conservative time
   bounds, then uses the recurrence engine. A series qualifies when its master
@@ -93,15 +94,24 @@ history. Append new migration IDs and preserve shipped migrations.
   moved or cancelled in the window. Cancelled overrides have null bounds.
   Floating and all-day times use conservative bounds across read zones.
   Infinite series have no end bound. COUNT rules beyond the bound calculation's
-  work budget use the maximum supported instant.
+  work budget use the maximum supported instant. Explicit IDs use one SQL
+  binding regardless of list size. A host can instead supply a
+  `SqlClient` fragment that selects calendar IDs as an `id` column, so a
+  database-derived filter runs in the candidate query.
 - `editSeries(calendarId, uid, version, timeZone, edit)` applies one scope
   (`this`, `cancel`, `following` or `all`) atomically and returns the
   resulting versioned series. Splits return the shortened original first.
-- `importIcs(calendarId, version, text)` upserts the UIDs in one VCALENDAR
-  and replaces their stored overrides. It returns the new calendar version.
-  `exportIcs(calendarId)` serializes the master events and overrides.
+- `importIcs(calendarId, version, text)` atomically upserts one VCALENDAR.
+  Masters replace the stored master for the same UID. Detached occurrences
+  patch a master from the document or the store, replacing overrides with
+  the same recurrence key. A detached occurrence without a master is stored
+  as a standalone event. Omitted UIDs and override keys are retained, including
+  in full-feed imports. Detached-only documents preserve calendar metadata.
+  The result returns the count of affected UIDs and the new calendar version.
   Event and sync-state writes also rotate the calendar version, so a
   concurrent write invalidates an older import or delete precondition.
+- `exportIcs(calendarId)` serializes the stored masters and overrides and
+  fails with `IcsError` if stored data cannot be serialized.
 - `getSyncState` returns the versioned cursor, provider etag and last sync
   time, or null if uninitialized. `putSyncState` takes the expected version,
   with null meaning creation.
@@ -109,3 +119,7 @@ history. Append new migration IDs and preserve shipped migrations.
   `changed` after committed writes. Consecutive notifications may coalesce.
   `notifyChange` lets a host publish the same signal for its own mutations.
   Clients can refetch on initial connection and reconnection.
+
+For the fridgedoor HTTP API, `CALENDAR_ICS_MAX_BYTES` sets the maximum
+`text/calendar` upload size in bytes (default 10 MiB). Larger uploads receive 413. The `calendars` and `members` occurrence query filters each accept up
+to 200 IDs and intersect when both are present.

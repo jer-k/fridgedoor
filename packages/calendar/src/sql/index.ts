@@ -1,12 +1,13 @@
 import { Context, Effect, Layer, Match, PubSub, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { SqlClient } from "effect/sql";
+import { SqlClient, Statement } from "effect/sql";
 import { cancelOccurrence, editAll, editFollowing, editOccurrence } from "../edits.ts";
 import type { EditedSeries } from "../edits.ts";
-import { parse, serialize } from "../ics.ts";
+import { IcsError, parseForImport, serialize, validateIcsExtra } from "../ics.ts";
 import {
   Calendar,
   Event,
+  type Extra,
   OccurrenceLimitExceeded,
   Override,
   RecurrenceError,
@@ -58,6 +59,15 @@ const readOverride = Schema.decodeSync(OverrideJson);
 const writeOverride = Schema.encodeEffect(OverrideJson);
 
 const newVersion = SecureRandom.uuidV4Unsafe;
+
+const tryIcs = <A>(operation: () => A) =>
+  Effect.try({
+    try: operation,
+    catch: (error) =>
+      new IcsError({ message: error instanceof Error ? error.message : "Invalid iCalendar data" }),
+  });
+
+const validateExtra = (extra: Extra | undefined) => tryIcs(() => validateIcsExtra(extra));
 
 function decodeCalendar(row: DataRow): Versioned<Calendar> {
   return { value: readCalendar(row.data), version: row.version };
@@ -123,6 +133,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
   const createCalendar = Effect.fn(function* (value: Calendar) {
     const { id } = value;
     const data = yield* writeCalendar(value);
+    yield* validateExtra(value.extra);
     const version = newVersion();
 
     const [row] = yield* sql`
@@ -144,6 +155,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
   const updateCalendar = Effect.fn(function* (value: Calendar, expected: string) {
     const { id } = value;
     const data = yield* writeCalendar(value);
+    yield* validateExtra(value.extra);
     const version = newVersion();
 
     const [row] = yield* sql`
@@ -214,7 +226,10 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
       }
     }
 
-    return { calendar: readCalendar(first.calendar_data), series: decodeSeries(entries) };
+    return yield* tryIcs(() => ({
+      calendar: readCalendar(first.calendar_data),
+      series: decodeSeries(entries),
+    }));
   });
 
   const listEvents = (calendarId: string) =>
@@ -248,6 +263,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     const { event, overrides: entries } = value;
     const { calendarId, uid } = event;
     const data = yield* writeEvent(event);
+    yield* validateExtra(event.extra);
     yield* Effect.fromResult(validateSeriesTimes(event, entries, timeZone));
     const bounds = yield* overrideBounds(event, entries, timeZone);
     const { startBound, endBound } = yield* eventBounds(event);
@@ -278,6 +294,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
         return yield* new RecurrenceError({ message: "Duplicate override recurrence key" });
       keys.add(key);
       const data = yield* writeOverride(entry);
+      yield* validateExtra(entry.patch?.extra);
       const bound = bounds.get(key);
       yield* sql`
         INSERT INTO ${overrides} (calendar_id, uid, recurrence_key, start_bound, end_bound, data)
@@ -361,16 +378,34 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     return [yield* saveSeries(result, true, timeZone)];
   }, write);
 
+  const selectCalendarIds = (ids: ReadonlyArray<string>) => {
+    // Bind one JSON value even for large sets of caller-supplied IDs.
+    const json = JSON.stringify(ids);
+
+    return sql.onDialectOrElse({
+      pg: () => sql`SELECT json_array_elements_text(${json}::json) AS id`,
+      orElse: () => sql`SELECT value AS id FROM json_each(${json})`,
+    });
+  };
+
   const occurrences = Effect.fn(function* (
     input: ExpandRange,
-    calendarIds?: ReadonlyArray<string>,
+    calendarScope?: ReadonlyArray<string> | Statement.Fragment,
   ) {
     const range = yield* validateRange(input);
 
-    if (range.from.equals(range.to) || calendarIds?.length === 0) return [];
+    if (range.from.equals(range.to)) return [];
+
+    const scope = Statement.isFragment(calendarScope)
+      ? calendarScope
+      : calendarScope === undefined
+        ? undefined
+        : selectCalendarIds(calendarScope);
+
+    const selected = scope === undefined ? sql`` : sql`selected_calendars AS (${scope}),`;
 
     const filter =
-      calendarIds === undefined ? sql`1 = 1` : sql`calendar_id IN ${sql.in(calendarIds)}`;
+      scope === undefined ? sql`1 = 1` : sql`calendar_id IN (SELECT id FROM selected_calendars)`;
 
     const from = range.from.epochMilliseconds;
     const to = range.to.epochMilliseconds;
@@ -378,7 +413,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     // Select candidate IDs first, then fetch every override for those series.
     // An override outside the range can still move an original slot out of it.
     const rows = yield* sql<SeriesRow>`
-      WITH candidates AS (
+      WITH ${selected} candidates AS (
         SELECT calendar_id, uid FROM ${events}
         WHERE ${filter} AND start_bound <= ${to} AND (end_bound IS NULL OR end_bound >= ${from})
         UNION
@@ -410,55 +445,101 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
   });
 
   const importIcs = Effect.fn(function* (calendarId: string, expected: string, text: string) {
-    const document = yield* Effect.fromResult(parse(text));
+    const document = yield* Effect.fromResult(parseForImport(text));
     const [source] = document.calendars;
 
     if (source === undefined || document.calendars.length !== 1) {
       return yield* new RecurrenceError({ message: "Import requires one VCALENDAR" });
     }
 
-    if (new Set(document.events.map((event) => event.uid)).size !== document.events.length) {
-      return yield* new RecurrenceError({ message: "Duplicate event UID in import" });
-    }
-
     const calendar = yield* touchCalendar(calendarId, expected);
 
-    // Preserve imported calendar-level properties and VTIMEZONE components.
-    if (source.extra !== undefined) {
+    // A detached-only import patches events without replacing calendar metadata.
+    if (
+      source.extra !== undefined &&
+      (document.events.length > 0 || document.detached.length === 0)
+    ) {
       const data = yield* writeCalendar({ ...calendar.value, extra: source.extra });
+      yield* validateExtra(source.extra);
       yield* sql`UPDATE ${calendars} SET data = ${data} WHERE id = ${calendarId}`;
     }
 
-    const byUid = new Map<string, Override[]>();
+    const masters = new Map(document.events.map((event) => [event.uid, event]));
+    const detached = Map.groupBy(document.detached, ({ entry }) => entry.uid);
+    const overridesByUid = Map.groupBy(document.overrides, ({ uid }) => uid);
 
-    for (const entry of document.overrides) {
-      const group = byUid.get(entry.uid);
+    const uids = new Set([...masters.keys(), ...detached.keys()]);
 
-      if (group === undefined) byUid.set(entry.uid, [entry.override]);
-      else group.push(entry.override);
-    }
+    for (const uid of uids) {
+      const current = yield* getEvent(calendarId, uid).pipe(
+        Effect.catchTag("NotFound", () => Effect.succeed(undefined)),
+      );
 
-    for (const event of document.events) {
+      const orphans = detached.get(uid) ?? [];
+      const previous = current?.value.event;
+
+      // A previously imported standalone occurrence is still detached.
+      const previousMaster = previous?.extra?.properties?.some(([name]) => name === "recurrence-id")
+        ? undefined
+        : previous;
+
+      const master = masters.get(uid) ?? previousMaster;
+
+      if (master === undefined) {
+        const [orphan, duplicate] = orphans;
+
+        if (orphan === undefined || duplicate !== undefined) {
+          return yield* new RecurrenceError({
+            message: "Duplicate standalone event UID in import",
+          });
+        }
+
+        yield* saveSeries(
+          { event: { ...orphan.standalone, calendarId }, overrides: [] },
+          true,
+          calendar.value.timeZone,
+        );
+        continue;
+      }
+
+      const merged = new Map<string, Override>();
+
+      for (const entry of current?.value.overrides ?? []) {
+        merged.set(recurrenceKey(entry.recurrenceId), entry);
+      }
+
+      for (const { override } of overridesByUid.get(uid) ?? []) {
+        merged.set(recurrenceKey(override.recurrenceId), override);
+      }
+
+      for (const {
+        entry: { override },
+      } of orphans) {
+        merged.set(recurrenceKey(override.recurrenceId), override);
+      }
+
       yield* saveSeries(
-        { event: { ...event, calendarId }, overrides: byUid.get(event.uid) ?? [] },
+        { event: { ...master, calendarId }, overrides: [...merged.values()] },
         true,
         calendar.value.timeZone,
       );
     }
 
-    return { imported: document.events.length, version: calendar.version };
+    return { imported: uids.size, version: calendar.version };
   }, write);
 
   const exportIcs = Effect.fn(function* (calendarId: string) {
     const { calendar, series } = yield* calendarSeries(calendarId);
 
-    return serialize({
-      calendars: [calendar],
-      events: series.map(({ value }) => value.event),
-      overrides: series.flatMap(({ value }) =>
-        value.overrides.map((override) => ({ calendarId, uid: value.event.uid, override })),
-      ),
-    });
+    return yield* tryIcs(() =>
+      serialize({
+        calendars: [calendar],
+        events: series.map(({ value }) => value.event),
+        overrides: series.flatMap(({ value }) =>
+          value.overrides.map((override) => ({ calendarId, uid: value.event.uid, override })),
+        ),
+      }),
+    );
   });
 
   const getSyncState = Effect.fn(function* (calendarId: string) {

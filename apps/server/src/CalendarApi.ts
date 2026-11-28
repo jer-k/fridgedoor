@@ -3,8 +3,15 @@ import type { IcsError } from "@fridgedoor/calendar/ics";
 import type { NotFound as StoreNotFound, StaleWrite } from "@fridgedoor/calendar/sql";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/Api";
-import { Conflict, InvalidCalendarRequest, NotFound } from "@fridgedoor/domain/Calendar";
-import { Effect, type Schema } from "effect";
+import {
+  CalendarFeedUnavailable,
+  Conflict,
+  IcsUploadTooLarge,
+  InvalidCalendarRequest,
+  NotFound,
+} from "@fridgedoor/domain/Calendar";
+import { ByteSize, Config, Effect, Predicate, Schema } from "effect";
+import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type SqlError } from "effect/sql";
 import { Household } from "./Household.ts";
@@ -62,34 +69,17 @@ export const CalendarsHandlers = HttpApiBuilder.group(
     const household = yield* Household;
     const sql = yield* SqlClient.SqlClient;
 
+    const uploadLimit = yield* Config.schema(
+      Schema.Int.check(Schema.isGreaterThan(0)),
+      "CALENDAR_ICS_MAX_BYTES",
+    ).pipe(Config.withDefault(10 * 1024 * 1024));
+
+    const maxBodySize = ByteSize.bytes(uploadLimit);
+
     return handlers
-      .handle("list", () =>
-        Effect.gen(function* () {
-          const calendars = yield* store.listCalendars().pipe(Effect.orDie);
-          const owners = yield* household.listOwners();
-
-          return calendars.map((calendar) => {
-            const owner = owners.get(calendar.value.id);
-
-            return {
-              ...calendar,
-              source: owner?.source ?? "local",
-              ownerId: owner?.member_id ?? null,
-            };
-          });
-        }),
-      )
+      .handle("list", () => household.listCalendars())
       .handle("get", ({ params: { calendarId } }) =>
-        Effect.gen(function* () {
-          const calendar = yield* store.getCalendar(calendarId).pipe(mapStoreErrors);
-          const owner = yield* household.ownerFor(calendarId);
-
-          return {
-            ...calendar,
-            source: owner?.source ?? "local",
-            ownerId: owner?.member_id ?? null,
-          };
-        }),
+        household.getCalendar(calendarId).pipe(mapStoreErrors),
       )
       .handle("create", ({ payload: { value, source, ownerId } }) =>
         sql
@@ -126,10 +116,43 @@ export const CalendarsHandlers = HttpApiBuilder.group(
           )
           .pipe(Effect.catchTag("SqlError", Effect.die)),
       )
-      .handle("importIcs", ({ params, payload, query }) =>
-        store.importIcs(params.calendarId, query.version, payload).pipe(mapStoreErrors),
+      .handleRaw("importIcs", ({ params, request, query }) =>
+        Effect.gen(function* () {
+          const [contentType] = request.headers["content-type"]?.split(";", 1) ?? [];
+
+          if (contentType?.trim().toLowerCase() !== "text/calendar") {
+            return HttpServerResponse.text("Expected text/calendar", { status: 415 });
+          }
+
+          if (Number(request.headers["content-length"]) > uploadLimit) {
+            return yield* new IcsUploadTooLarge({ limit: uploadLimit });
+          }
+
+          const text = yield* request.text.pipe(
+            Effect.provideService(HttpIncomingMessage.MaxBodySize, maxBodySize),
+            Effect.mapError(({ reason }) =>
+              Predicate.isTagged(reason, "RequestParseError") && reason.reason === "BodyTooLarge"
+                ? new IcsUploadTooLarge({ limit: uploadLimit })
+                : new InvalidCalendarRequest({ message: "Could not read the ICS upload" }),
+            ),
+          );
+
+          return yield* store
+            .importIcs(params.calendarId, query.version, text)
+            .pipe(mapStoreErrors);
+        }),
       )
-      .handle("exportIcs", ({ params }) => store.exportIcs(params.calendarId).pipe(mapStoreErrors));
+      .handle("exportIcs", ({ params }) =>
+        store
+          .exportIcs(params.calendarId)
+          .pipe(
+            Effect.mapError((error) =>
+              Predicate.isTagged(error, "NotFound")
+                ? new NotFound({ id: error.id })
+                : new CalendarFeedUnavailable(),
+            ),
+          ),
+      );
   }),
 );
 
@@ -177,20 +200,14 @@ export const EventsHandlers = HttpApiBuilder.group(
           .editSeries(params.calendarId, params.uid, version, timeZone, command)
           .pipe(mapStoreErrors);
       })
-      .handle("occurrences", ({ query }) =>
-        Effect.gen(function* () {
-          const { calendars, members, from, to, timeZone } = query;
-          let calendarIds = calendars;
+      .handle("occurrences", ({ query }) => {
+        const { calendars, members, from, to, timeZone } = query;
 
-          if (members !== undefined) {
-            const owned = yield* household.calendarsFor(members);
-            calendarIds =
-              calendars === undefined ? owned : calendars.filter((id) => owned.includes(id));
-          }
+        const scope =
+          members === undefined ? calendars : household.calendarsFor(members, calendars);
 
-          return yield* store.occurrences({ from, to, timeZone }, calendarIds).pipe(mapStoreErrors);
-        }),
-      )
+        return store.occurrences({ from, to, timeZone }, scope).pipe(mapStoreErrors);
+      })
       .handle("changes", () => Effect.succeed(store.changes));
   }),
 );

@@ -1,22 +1,57 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { parse } from "@fridgedoor/calendar/ics";
+import { calendarTables } from "@fridgedoor/calendar/sql";
 import { calendar, event, utc } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/Api";
-import { Conflict, NotFound } from "@fridgedoor/domain/Calendar";
+import {
+  CalendarFeedUnavailable,
+  Conflict,
+  IcsUploadTooLarge,
+  InvalidCalendarRequest,
+  NotFound,
+} from "@fridgedoor/domain/Calendar";
 import type { DatabaseDialect } from "@fridgedoor/domain/Health";
-import { Effect, Layer, Stream } from "effect";
+import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { HttpRouter } from "effect/http";
+import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { SqlClient, Statement } from "effect/sql";
 import { ApiLive } from "../src/Api.ts";
+import { ownersTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/Database.ts";
 
-const TestServer = (url: string) =>
-  HttpRouter.serve(ApiLive, { disableListenLog: true, disableLogger: true }).pipe(
-    Layer.provide(layerUrl(url)),
+const tablePrefix = "api_test_calendar_";
+
+const uploadLimit = 1024;
+
+const occurrenceRange = {
+  from: "2026-01-01T00:00:00Z",
+  to: "2026-01-03T00:00:00Z",
+  timeZone: "UTC",
+};
+
+const TestServer = (url: string, statements: string[]) => {
+  const collect: Statement.Transformer = (statement) =>
+    Effect.sync(() => {
+      const [query] = statement.compile();
+      statements.push(query);
+
+      return statement;
+    });
+
+  return HttpRouter.serve(ApiLive, {
+    disableListenLog: true,
+    disableLogger: true,
+    middleware: Effect.provideService(Statement.CurrentTransformer, collect),
+  }).pipe(
+    Layer.provide(
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ CALENDAR_ICS_MAX_BYTES: uploadLimit })),
+    ),
+    Layer.provideMerge(layerUrl(url, tablePrefix)),
     Layer.provideMerge(NodeHttpServer.layerTest),
   );
+};
 
 // Server tests run against every database we support. Postgres joins when
 // TEST_DATABASE_URL is set, e.g. against `docker compose up -d postgres`.
@@ -28,7 +63,9 @@ const databases: ReadonlyArray<{ dialect: DatabaseDialect; url: string }> = [
 ];
 
 describe.each(databases)("$dialect", ({ dialect, url }) => {
-  layer(TestServer(url))((it) => {
+  const statements: string[] = [];
+
+  layer(TestServer(url, statements))((it) => {
     it.effect("reports a healthy database", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
@@ -104,6 +141,234 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           NotFound,
         );
       }),
+    );
+
+    it.effect("reads each calendar and its owner together in one SQL statement", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const calendarId = SecureRandom.uuidV4Unsafe();
+        const params = { calendarId };
+
+        const member = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Owner", colour: "purple" },
+        });
+
+        const initial = yield* client.calendars.create({
+          payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+        });
+
+        const current = yield* client.calendars.update({
+          params,
+          payload: {
+            ...initial,
+            value: { ...initial.value, name: "Renamed" },
+            ownerId: member.id,
+            source: "ics",
+          },
+        });
+
+        statements.length = 0;
+        assert.deepEqual(yield* client.calendars.get({ params }), current);
+        assert.lengthOf(statements, 1);
+        assert.match(statements[0] ?? "", /LEFT JOIN "fridgedoor_calendar_owners"/);
+
+        statements.length = 0;
+        assert.deepInclude(yield* client.calendars.list(), current);
+        assert.lengthOf(statements, 1);
+        assert.match(statements[0] ?? "", /LEFT JOIN "fridgedoor_calendar_owners"/);
+
+        yield* client.calendars.remove({ params, query: { version: current.version } });
+        yield* client.members.remove({
+          params: { memberId: member.id },
+          query: { version: member.version },
+        });
+      }),
+    );
+
+    it.effect("rejects occurrence filters with more than 200 calendar or member IDs", () =>
+      Effect.gen(function* () {
+        const http = yield* HttpClient.HttpClient;
+        const ids = Array.from({ length: 201 }, (_, index) => String(index));
+
+        for (const filter of ["calendars", "members"]) {
+          const request = HttpClientRequest.get("/api/occurrences", {
+            urlParams: { ...occurrenceRange, [filter]: ids },
+          });
+
+          const response = yield* http.execute(request);
+          assert.strictEqual(response.status, 400);
+
+          const atLimit = HttpClientRequest.setUrlParams(request, {
+            ...occurrenceRange,
+            [filter]: ids.slice(0, 200),
+          });
+
+          assert.strictEqual((yield* http.execute(atLimit)).status, 200);
+        }
+      }),
+    );
+
+    it.effect("expands occurrences for a member who owns 34,000 calendars", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const { calendars } = yield* calendarTables({ tablePrefix });
+
+        const member = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Owner", colour: "purple" },
+        });
+
+        const prefix = member.id + "-";
+        const calendarId = prefix + "34000";
+        const template = JSON.stringify(calendar({ id: "CALENDAR_ID" }));
+
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* sql`
+            WITH RECURSIVE ids(id) AS (
+              SELECT 1 UNION ALL SELECT id + 1 FROM ids WHERE id < 34000
+            )
+            INSERT INTO ${sql(calendars)} (id, data, version)
+            SELECT ${prefix} || CAST(id AS TEXT),
+              REPLACE(${template}, 'CALENDAR_ID', ${prefix} || CAST(id AS TEXT)), 'initial'
+            FROM ids
+          `;
+            yield* sql`
+            INSERT INTO ${sql(ownersTable)} (namespace, calendar_id, member_id, source)
+            SELECT ${tablePrefix}, id, ${member.id}, 'local' FROM ${sql(calendars)}
+            WHERE id LIKE ${prefix + "%"}
+          `;
+          }),
+        );
+
+        yield* Effect.gen(function* () {
+          const master = event({ calendarId });
+          yield* client.events.create({
+            params: { calendarId },
+            payload: { event: master, overrides: [] },
+          });
+          const query = { ...occurrenceRange, members: [member.id] };
+          const found = yield* client.events.occurrences({ query });
+          assert.deepEqual(
+            found.map(({ event }) => event.calendarId),
+            [calendarId],
+          );
+          assert.deepEqual(
+            yield* client.events.occurrences({ query: { ...query, calendars: ["missing"] } }),
+            [],
+          );
+        }).pipe(
+          Effect.ensuring(
+            sql
+              .withTransaction(
+                Effect.gen(function* () {
+                  yield* sql`DELETE FROM ${sql(ownersTable)} WHERE namespace = ${tablePrefix} AND member_id = ${member.id}`;
+                  yield* sql`DELETE FROM ${sql(calendars)} WHERE id LIKE ${prefix + "%"}`;
+                }),
+              )
+              .pipe(Effect.orDie),
+          ),
+        );
+
+        yield* client.members.remove({
+          params: { memberId: member.id },
+          query: { version: member.version },
+        });
+      }),
+    );
+
+    it.effect(
+      "limits fixed-length and chunked ICS uploads by bytes before parsing or checking the version",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const http = yield* HttpClient.HttpClient;
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const params = { calendarId };
+
+          const created = yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "ics", ownerId: null },
+          });
+
+          const oversized = "é".repeat(uploadLimit / 2 + 1);
+          const stale = { version: "stale" };
+
+          const fixed = yield* client.calendars
+            .importIcs({
+              params,
+              query: stale,
+              payload: oversized,
+            })
+            .pipe(Effect.flip);
+
+          assert.instanceOf(fixed, IcsUploadTooLarge);
+          assert.strictEqual(fixed.limit, uploadLimit);
+
+          const encoder = new TextEncoder();
+
+          const chunks = Stream.make(
+            encoder.encode(oversized.slice(0, 400)),
+            encoder.encode(oversized.slice(400)),
+          );
+
+          const chunked = HttpClientRequest.post(`/api/calendars/${calendarId}/import`, {
+            urlParams: stale,
+          }).pipe(
+            HttpClientRequest.bodyStream(chunks, { contentType: "text/calendar; charset=utf-8" }),
+          );
+
+          const response = yield* http.execute(chunked);
+          assert.strictEqual(response.status, 413);
+          const error = yield* Schema.decodeUnknownEffect(IcsUploadTooLarge)(yield* response.json);
+          assert.strictEqual(error.limit, uploadLimit);
+          assert.deepEqual(yield* client.calendars.get({ params }), created);
+
+          const head =
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:small-upload\r\nDTSTART:20260101T090000Z\r\nSUMMARY:";
+
+          const tail = "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+          const payload = head + "x".repeat(uploadLimit - head.length - tail.length - 1) + tail;
+          assert.strictEqual(encoder.encode(payload).byteLength, uploadLimit - 1);
+
+          const imported = yield* client.calendars.importIcs({
+            params,
+            query: { version: created.version },
+            payload,
+          });
+
+          assert.strictEqual(imported.imported, 1);
+          yield* client.calendars.remove({ params, query: { version: imported.version } });
+        }),
+    );
+
+    it.effect(
+      "maps invalid preserved ICS writes to 400 and malformed stored feeds to a typed 500",
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const { calendars } = yield* calendarTables({ tablePrefix });
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const params = { calendarId };
+          const value = calendar({ id: calendarId });
+          const payload = { value, source: "ics" as const, ownerId: null };
+          const invalid = { ...value, extra: { components: ["garbage"] } };
+
+          assert.instanceOf(
+            yield* client.calendars
+              .create({ payload: { ...payload, value: invalid } })
+              .pipe(Effect.flip),
+            InvalidCalendarRequest,
+          );
+          const created = yield* client.calendars.create({ payload });
+          assert.include(yield* client.calendars.exportIcs({ params }), "BEGIN:VCALENDAR");
+          yield* sql`UPDATE ${sql(calendars)} SET data = ${JSON.stringify(invalid)} WHERE id = ${calendarId}`;
+          assert.instanceOf(
+            yield* client.calendars.exportIcs({ params }).pipe(Effect.flip),
+            CalendarFeedUnavailable,
+          );
+          yield* client.calendars.remove({ params, query: { version: created.version } });
+        }),
     );
 
     it.effect("serves overrides and all edit scopes with optimistic versions", () =>

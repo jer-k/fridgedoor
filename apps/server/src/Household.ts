@@ -1,9 +1,10 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
+import { Calendar } from "@fridgedoor/calendar/model";
+import { CalendarStore, NotFound as StoreNotFound, calendarTables } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/Calendar";
 import type { CalendarSource, MemberDetails } from "@fridgedoor/domain/Calendar";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { SqlClient, SqlError } from "effect/sql";
+import { SqlClient, SqlError, type Statement } from "effect/sql";
 import { CalendarNamespace } from "./Database.ts";
 import { membersTable, ownersTable } from "./migrations/index.ts";
 
@@ -12,16 +13,29 @@ interface MemberRow extends MemberDetails {
   readonly version: string;
 }
 
-interface OwnerRow {
-  readonly calendar_id: string;
+interface CalendarRow {
+  readonly data: string;
+  readonly version: string;
   readonly member_id: string | null;
-  readonly source: CalendarSource;
+  readonly source: CalendarSource | null;
 }
+
+const decodeCalendar = Schema.decodeEffect(Schema.fromJsonString(Calendar));
+
+const readCalendar = ({ data, version, member_id, source }: CalendarRow) =>
+  Effect.map(decodeCalendar(data), (value) => ({
+    value,
+    version,
+    ownerId: member_id,
+    source: source ?? "local",
+  }));
 
 const makeHousehold = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
+  const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
+  const calendars = sql(names.calendars);
   const members = sql(membersTable);
   const owners = sql(ownersTable);
 
@@ -106,32 +120,37 @@ const makeHousehold = Effect.gen(function* () {
     Effect.catchTag("SqlError", Effect.die),
   );
 
-  const listOwners = () =>
-    sql<OwnerRow>`
-      SELECT calendar_id, member_id, source FROM ${owners} WHERE namespace = ${namespace}
-    `.pipe(
-      Effect.map((rows) => new Map(rows.map((row) => [row.calendar_id, row]))),
+  const calendarRows = () => sql`
+    SELECT c.data, c.version, o.member_id, o.source
+    FROM ${calendars} c LEFT JOIN ${owners} o
+      ON o.calendar_id = c.id AND o.namespace = ${namespace}
+  `;
+
+  const listCalendars = () =>
+    sql<CalendarRow>`${calendarRows()} ORDER BY c.id`.pipe(
+      Effect.flatMap((rows) => Effect.forEach(rows, readCalendar)),
       Effect.orDie,
     );
 
-  const ownerFor = (calendarId: string) =>
-    sql<OwnerRow>`
-      SELECT calendar_id, member_id, source FROM ${owners}
-      WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
-    `.pipe(
-      Effect.map((rows) => rows[0]),
-      Effect.orDie,
-    );
+  const getCalendar = Effect.fn(function* (id: string) {
+    const [row] = yield* sql<CalendarRow>`${calendarRows()} WHERE c.id = ${id}`;
 
-  const calendarsFor = (memberIds: ReadonlyArray<string>) => {
-    if (memberIds.length === 0) return Effect.succeed([]);
+    if (row === undefined) return yield* new StoreNotFound({ id });
 
-    return sql<Pick<OwnerRow, "calendar_id">>`
-      SELECT calendar_id FROM ${owners} WHERE namespace = ${namespace} AND member_id IN ${sql.in(memberIds)}
-    `.pipe(
-      Effect.map((rows) => rows.map((row) => row.calendar_id)),
-      Effect.orDie,
-    );
+    return yield* readCalendar(row);
+  });
+
+  const calendarsFor = (
+    memberIds: ReadonlyArray<string>,
+    calendarIds?: ReadonlyArray<string>,
+  ): Statement.Fragment => {
+    const selected =
+      calendarIds === undefined ? sql`` : sql`AND ${sql.in("calendar_id", calendarIds)}`;
+
+    return sql`
+      SELECT calendar_id AS id FROM ${owners}
+      WHERE namespace = ${namespace} AND ${sql.in("member_id", memberIds)} ${selected}
+    `;
   };
 
   const setOwner = (calendarId: string, memberId: string | null, source: CalendarSource) =>
@@ -158,8 +177,8 @@ const makeHousehold = Effect.gen(function* () {
     createMember,
     updateMember,
     deleteMember,
-    listOwners,
-    ownerFor,
+    listCalendars,
+    getCalendar,
     calendarsFor,
     setOwner,
     removeOwner,

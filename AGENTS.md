@@ -89,6 +89,12 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   preserve shipped migrations. Store and server tests run on SQLite and
   also on Postgres when `TEST_DATABASE_URL` is set. E2E uses a temporary
   SQLite file by default or the configured Postgres database.
+- **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload limit in
+  bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
+  `calendars` or `members` filter. ICS import atomically upserts masters and
+  merges detached overrides by recurrence key. Missing UIDs and override
+  keys are retained. Detached-only imports preserve calendar metadata, and
+  detached events without a master are stored standalone.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).
