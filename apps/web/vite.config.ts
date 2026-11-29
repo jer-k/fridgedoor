@@ -11,8 +11,16 @@ export default defineConfig(({ mode }) => ({
     DevToolsVite.plugin({
       port: mode === "workbench-test" ? 4775 : undefined,
       workbench: {
-        cases: ["/src/**/*.cases.ts", "../../packages/calendar/src/ui/**/*.cases.ts"],
-        setup: ["/src/styles.css", "@fridgedoor/calendar/ui/styles.css"],
+        cases: [
+          "/src/**/*.cases.ts",
+          "../../packages/calendar/src/ui/**/*.cases.ts",
+          "../../packages/carousel/src/**/*.cases.ts",
+        ],
+        setup: [
+          "/src/styles.css",
+          "@fridgedoor/calendar/ui/styles.css",
+          "@fridgedoor/carousel/pager/styles.css",
+        ],
       },
     }),
   ],

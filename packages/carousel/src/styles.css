@@ -1,0 +1,41 @@
+[data-pager-viewport] {
+  overflow: clip;
+  touch-action: pan-y pinch-zoom;
+}
+
+[data-pager-viewport][data-orientation="vertical"] {
+  touch-action: pan-x pinch-zoom;
+}
+
+[data-pager-viewport] > [data-part="track"] {
+  --pager-movement: 0%;
+  --pager-settle-duration: 0ms;
+  --pager-resistance: 0;
+  --pager-page-offset: 0%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  block-size: 100%;
+  transform: translateX(var(--pager-movement));
+  transition: transform var(--pager-settle-duration) ease-out;
+}
+
+[data-pager-viewport][data-orientation="vertical"] > [data-part="track"] {
+  transform: translateY(var(--pager-movement));
+}
+
+[data-pager-viewport] > [data-part="track"] > [data-part="page"] {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  translate: var(--pager-page-offset, 0%) 0;
+}
+
+[data-pager-viewport][data-orientation="vertical"] > [data-part="track"] > [data-part="page"] {
+  translate: 0 var(--pager-page-offset, 0%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pager-viewport] > [data-part="track"] {
+    transition-duration: 0ms;
+  }
+}

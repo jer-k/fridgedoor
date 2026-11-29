@@ -1,0 +1,24 @@
+{
+  "name": "@fridgedoor/carousel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Headless swipe paging for Effect UI",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./pager": "./src/pager.ts",
+    "./pager/styles.css": "./src/styles.css"
+  },
+  "devDependencies": {
+    "@effect/ui": "catalog:",
+    "@effect/ui-kit": "catalog:",
+    "@effect/vitest": "catalog:",
+    "effect": "catalog:",
+    "fast-check": "^4.11.0"
+  },
+  "peerDependencies": {
+    "@effect/ui": "catalog:",
+    "@effect/ui-kit": "catalog:",
+    "effect": "catalog:"
+  }
+}

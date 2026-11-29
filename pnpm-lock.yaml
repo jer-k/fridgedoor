@@ -299,6 +299,9 @@ importers:
       '@fridgedoor/calendar':
         specifier: workspace:*
         version: link:../../packages/calendar
+      '@fridgedoor/carousel':
+        specifier: workspace:*
+        version: link:../../packages/carousel
       '@fridgedoor/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -346,6 +349,24 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)))
+
+  packages/carousel:
+    devDependencies:
+      '@effect/ui':
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7)
+      '@effect/ui-kit':
+        specifier: 'catalog:'
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)))
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
 
   packages/domain:
     dependencies:
