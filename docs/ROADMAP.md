@@ -244,8 +244,10 @@ coverage for those views.
 - **Swipe paging.** Use the headless Pager in `@fridgedoor/carousel/pager` for
   day, week and month navigation. The headless Carousel in
   `@fridgedoor/carousel/carousel` shares its gesture engine and supports
-  responsive strips and looping fade slideshows. Use its fade mode for the
-  wall-display photo frame.
+  responsive strips, free dragging, automatic height and looping fade
+  slideshows. Use fade mode for the wall-display photo frame and the
+  headless Lightbox in `@fridgedoor/carousel/lightbox` for opening and
+  zooming photos in a modal.
 - **Default theme:** `@fridgedoor/calendar/ui/styles.css`, opt-in.
   - Plain CSS scoped to the calendar root, keyed on the data attributes and
     variables above. No Tailwind, so npm consumers need no build setup.

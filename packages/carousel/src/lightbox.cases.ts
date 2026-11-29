@@ -1,0 +1,148 @@
+import { UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Case } from "@effect/ui/testing";
+import { Schema } from "effect";
+import { Lightbox, LightboxProps } from "./lightbox.ts";
+
+const photos = [
+  { id: "Dunes", width: 2400, height: 1600, sky: "#fcaa74", ground: "#a4494a" },
+  { id: "Glacier", width: 1600, height: 2400, sky: "#cbe9ec", ground: "#335f82" },
+  { id: "Pines", width: 2300, height: 1700, sky: "#d2d9ab", ground: "#294d43" },
+];
+
+const artwork = photos.map(
+  ({ width, height, sky, ground }) =>
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100" fill="${sky}"/><circle cx="68" cy="23" r="8" fill="#fff9cf"/><path d="M0 74L22 46 40 64 57 44 100 68V100H0Z" fill="${ground}"/></svg>`,
+    ),
+);
+
+const button = {
+  minInlineSize: "44px",
+  minBlockSize: "44px",
+  paddingInline: "12px",
+  background: "#fff",
+  color: "#181818",
+  borderRadius: "6px",
+};
+
+const CaseProps = Schema.Struct({
+  ...LightboxProps.fields,
+  hideSecond: Schema.optional(Schema.Boolean),
+});
+
+const GalleryMessage = UiSchema.TaggedEnum({
+  OpenedPhoto: { index: Schema.Int },
+  PagedPhoto: { index: Schema.Int },
+  ClosedPhoto: { reason: Schema.String },
+});
+
+/** Localized photo data shared by the workbench and component tests. */
+export const galleryProps = {
+  open: false,
+  index: 0,
+  slides: photos.map(({ id, width, height }) => ({ id, width, height })),
+  label: "Family photos",
+  carouselRoleDescription: "photo carousel",
+  slideRoleDescription: "photo",
+  closeLabel: "Close viewer",
+  previousLabel: "Previous photo",
+  nextLabel: "Next photo",
+  zoomInLabel: "Zoom in",
+  zoomOutLabel: "Zoom out",
+} satisfies LightboxProps;
+
+const LightboxExample = Html.component({
+  name: "LightboxExample",
+  props: CaseProps,
+  model: Schema.Struct({ open: Schema.Boolean, index: Schema.Int, closedBy: Schema.String }),
+  message: GalleryMessage,
+}).make({
+  init: ({ props }) => ({ open: props.open, index: props.index, closedBy: "" }),
+  update: {
+    OpenedPhoto: ($, { index }) => $.evolve({ open: true, index, closedBy: "" }),
+    PagedPhoto: ($, { index }) => $.evolve({ index }),
+    ClosedPhoto: ($, { reason }) => $.evolve({ open: false, closedBy: reason }),
+  },
+  view: (h, model) => {
+    const image = (index: number) =>
+      h.img.attrs({ src: artwork[index], alt: photos[index]?.id, draggable: "false" });
+
+    return Lightbox(h, {
+      props: { ...h.props, open: model.open, index: model.index },
+      onEmit: {
+        RequestedOpen: ({ index }) => GalleryMessage.OpenedPhoto({ index }),
+        RequestedIndex: ({ index }) => GalleryMessage.PagedPhoto({ index }),
+        RequestedClose: ({ reason }) => GalleryMessage.ClosedPhoto({ reason }),
+      },
+      view: (lightbox) =>
+        h.div.children(
+          h.section
+            .attr("aria-label", "Photo thumbnails")
+            .style({ display: "flex", gap: "12px", margin: "24px" })
+            .children(
+              photos.map(({ id }, index) =>
+                index === 1 && h.props.hideSecond
+                  ? undefined
+                  : lightbox
+                      .trigger(id)(h.button.key(id))
+                      .style({
+                        ...button,
+                        overflow: "hidden",
+                        padding: "0",
+                        inlineSize: "min(24vw, 160px)",
+                        blockSize: "120px",
+                      })
+                      .children(
+                        image(index).style({
+                          inlineSize: "100%",
+                          blockSize: "100%",
+                          objectFit: "cover",
+                        }),
+                      ),
+              ),
+            ),
+          h.p.children(model.closedBy ? "Closed by " + model.closedBy : ""),
+          lightbox.root(h.dialog)?.children(
+            lightbox.backdrop(h.div),
+            lightbox.popup(h.div).children(
+              h.div.style({ display: "flex", gap: "8px", flexWrap: "wrap" }).children(
+                lightbox.close(h.button).style(button).children("Close"),
+                lightbox.previous(h.button).style(button).children("Previous"),
+                lightbox.next(h.button).style(button).children("Next"),
+                lightbox.zoomIn(h.button).style(button).children("+"),
+                lightbox.zoomOut(h.button).style(button).children("−"),
+                lightbox
+                  .announcer(h.p)
+                  .style({ color: "#fff" })
+                  .children(
+                    lightbox.announcedIndex === null
+                      ? ""
+                      : "Photo " + (lightbox.announcedIndex + 1) + " of " + photos.length,
+                  ),
+              ),
+              lightbox.carousel.root(h.section).children(
+                lightbox.carousel.viewport(h.div).children(
+                  lightbox.carousel.track(h.div).children(
+                    lightbox.slides.map(({ id, index, slide, zoomable, near }) =>
+                      slide(h.div.key(id))
+                        .attr("aria-label", id)
+                        .children(zoomable(h.div).children(near ? image(index) : undefined)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+    });
+  },
+});
+
+/** Thumbnail grid and mixed-orientation photo viewer workbench cases. */
+export const LightboxCases = Case.make(LightboxExample, {
+  gallery: { props: galleryProps },
+  "portrait-and-landscape": { props: { ...galleryProps, open: true, index: 1 } },
+  "missing-trigger": { props: { ...galleryProps, hideSecond: true } },
+});
