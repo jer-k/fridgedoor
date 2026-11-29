@@ -53,7 +53,7 @@ const staticWorkbench: Plugin = {
     return [
       ...setup.map((path) => `import ${JSON.stringify(path)};`),
       'import { DevTools } from "@effect/ui-devtools";',
-      `DevTools.attach({ fields: ${JSON.stringify(fields)} });`,
+      `DevTools.attach({ fields: ${JSON.stringify(fields)}, panel: !new URLSearchParams(location.search).has("bare") });`,
       `void DevTools.workbench(import.meta.glob(${JSON.stringify(cases)}));`,
     ].join("\n");
   },

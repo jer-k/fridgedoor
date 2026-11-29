@@ -25,3 +25,10 @@ test("the static workbench lists cases and opens a case by its URL", async ({ pa
   await expect(page.getByTitle("Effect UI inspector")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("the static workbench hides the inspector for a bare case URL", async ({ page }) => {
+  await page.goto("/__workbench/PagerExample/rtl?bare");
+
+  await expect(page.locator("[data-workbench-ready]")).toBeVisible();
+  await expect(page.getByTitle("Effect UI inspector")).toHaveCount(0);
+});

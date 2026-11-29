@@ -16,7 +16,7 @@
     "test": "vitest",
     "test:e2e": "playwright test",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test --run",
-    "verify": "pnpm check && pnpm build && pnpm build:workbench && pnpm test:e2e"
+    "verify": "pnpm check && pnpm build && pnpm test:e2e"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",

@@ -58,7 +58,7 @@ const workbenchServer = {
 };
 
 const staticWorkbenchServer = {
-  command: `pnpm --filter @fridgedoor/web preview --host 127.0.0.1 --port ${staticWorkbenchPort} --strictPort --mode workbench-static`,
+  command: `pnpm build:workbench && pnpm --filter @fridgedoor/web preview --host 127.0.0.1 --port ${staticWorkbenchPort} --strictPort --mode workbench-static`,
   url: staticWorkbenchURL,
 };
 

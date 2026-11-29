@@ -49,8 +49,8 @@ Tooling is pinned in `mise.toml` (Node 26, pnpm 12). Run them from the repo root
 pnpm install
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
 pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
-pnpm verify       # check, build the app and workbench, and run E2E
-pnpm test:e2e     # Playwright against the existing app and workbench builds
+pnpm verify       # check, build, and run E2E
+pnpm test:e2e     # Playwright E2E (build the app first when running app specs)
 pnpm format       # write formatting with oxfmt
 pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
