@@ -1,4 +1,4 @@
-import type { Component } from "@effect/ui";
+import type { Component, View } from "@effect/ui";
 import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Case } from "@effect/ui/testing";
@@ -28,6 +28,8 @@ export function PagerMarkup<M>(
   h: Html.Tags<M>,
   pager: Component.Headless.Parts<typeof Pager>,
   orientation: "horizontal" | "vertical" = "horizontal",
+  pageContent?: (index: number) => View.Input<M, never>,
+  viewportHeight = "min(56vh, 520px)",
 ) {
   return pager
     .root(h.section)
@@ -48,47 +50,54 @@ export function PagerMarkup<M>(
       pager
         .viewport(h.div)
         .attrs({ role: "group", "aria-label": "Calendar pages" })
-        .style({ height: "min(56vh, 520px)", border: "1px solid currentColor" })
+        .style({ height: viewportHeight, border: "1px solid currentColor" })
         .children(
           pager.track(h.div).children(
             pager.pages.map(({ index, page }) =>
-              page(h.article.key(String(index)))
-                .style({
-                  display: "grid",
-                  gridTemplateRows: "auto minmax(0, 1fr)",
-                  background: "Canvas",
-                  color: "CanvasText",
-                  userSelect: "none",
-                })
-                .children(
-                  h.h2
-                    .style({
-                      margin: "0",
-                      padding: "20px 16px",
-                      fontSize: "clamp(24px, 4vw, 40px)",
-                    })
-                    .children(dateLabel(index)),
-                  h.div
-                    .attrs({ role: "region", "aria-label": "Daily schedule" })
-                    .style({
-                      overflowY: orientation === "horizontal" ? "auto" : "clip",
-                      touchAction: orientation === "horizontal" ? "pan-y pinch-zoom" : undefined,
-                    })
-                    .children(
-                      h.ol.style({ listStyle: "none", padding: "0 16px", margin: "0" }).children(
-                        hours.map((label) =>
-                          h.li
-                            .key(label)
-                            .style({
-                              minHeight: "52px",
-                              borderBlockStart: "1px solid currentColor",
-                              paddingBlock: "8px",
-                            })
-                            .children(label),
+              page(h.article.key(String(index))).children(
+                h.div
+                  .style({
+                    display: "grid",
+                    height: "100%",
+                    gridTemplateRows: "auto minmax(0, 1fr)",
+                    background: "Canvas",
+                    color: "CanvasText",
+                    userSelect: "none",
+                  })
+                  .children(
+                    h.h2
+                      .style({
+                        margin: "0",
+                        padding: "20px 16px",
+                        fontSize: "clamp(24px, 4vw, 40px)",
+                      })
+                      .children(dateLabel(index)),
+                    pageContent?.(index) ??
+                      h.div
+                        .attrs({ role: "region", "aria-label": "Daily schedule" })
+                        .style({
+                          overflowY: orientation === "horizontal" ? "auto" : "clip",
+                          touchAction:
+                            orientation === "horizontal" ? "pan-y pinch-zoom" : undefined,
+                        })
+                        .children(
+                          h.ol
+                            .style({ listStyle: "none", padding: "0 16px", margin: "0" })
+                            .children(
+                              hours.map((label) =>
+                                h.li
+                                  .key(label)
+                                  .style({
+                                    minHeight: "52px",
+                                    borderBlockStart: "1px solid currentColor",
+                                    paddingBlock: "8px",
+                                  })
+                                  .children(label),
+                              ),
+                            ),
                         ),
-                      ),
-                    ),
-                ),
+                  ),
+              ),
             ),
           ),
         ),
@@ -105,21 +114,59 @@ export function PagerMarkup<M>(
     );
 }
 
-const ExampleMessage = UiSchema.TaggedEnum({ RequestedDay: { index: Schema.Int } });
+const ExampleMessage = UiSchema.TaggedEnum({
+  RequestedDay: { index: Schema.Int },
+  ClickedEvent: {},
+});
+
+const ExampleProps = Schema.Struct({
+  ...PagerProps.fields,
+  interactive: Schema.optional(Schema.Boolean),
+  viewportHeight: Schema.optional(Schema.String),
+});
+
+function eventControls(h: Html.Tags<typeof ExampleMessage.Type>, clicks: number) {
+  return h.div
+    .style({ display: "grid", alignContent: "start", justifyContent: "center", gap: "8px" })
+    .children(
+      h.button
+        .attr("type", "button")
+        .style({ minHeight: "48px" })
+        .on("click", ExampleMessage.ClickedEvent())
+        .children("Open event"),
+      h.p(`Event clicks: ${clicks}`),
+      h.input.attrs({ "aria-label": "Event name" }),
+      h.textarea.attrs({ "aria-label": "Event notes" }),
+      h.select.attrs({ "aria-label": "Event type" }).children(h.option("Appointment")),
+      h.div
+        .attrs({ role: "textbox", "aria-label": "Event description", contenteditable: "true" })
+        .children("Description"),
+    );
+}
 
 const PagerExample = Html.component({
   name: "PagerExample",
-  props: PagerProps,
-  model: Schema.Struct({ index: Schema.Int }),
+  props: ExampleProps,
+  model: Schema.Struct({ index: Schema.Int, clicks: Schema.Int }),
   message: ExampleMessage,
 }).make({
-  init: ({ props }) => ({ index: props.index }),
-  update: { RequestedDay: ($, { index }) => $.evolve({ index }) },
+  init: ({ props }) => ({ index: props.index, clicks: 0 }),
+  update: {
+    RequestedDay: ($, { index }) => $.evolve({ index }),
+    ClickedEvent: ($) => $.evolve({ clicks: (clicks) => clicks + 1 }),
+  },
   view: (h, model) =>
     Pager(h, {
       props: { ...h.props, index: model.index },
       onEmit: { RequestedPage: ({ index }) => ExampleMessage.RequestedDay({ index }) },
-      view: (pager) => PagerMarkup(h, pager, h.props.orientation),
+      view: (pager) =>
+        PagerMarkup(
+          h,
+          pager,
+          h.props.orientation,
+          h.props.interactive ? () => eventControls(h, model.clicks) : undefined,
+          h.props.viewportHeight,
+        ),
     }),
 });
 
@@ -130,4 +177,39 @@ export const PagerCases = Case.make(PagerExample, {
   vertical: { props: { ...dayProps, orientation: "vertical" } },
   rtl: { props: { ...dayProps, direction: "rtl" } },
   mouse: { props: { ...dayProps, mouse: true } },
+  interactive: { props: { ...dayProps, interactive: true } },
+});
+
+const NestedPagerExampleMessage = UiSchema.TaggedEnum({ RequestedDay: { index: Schema.Int } });
+
+const NestedPagerExample = Html.component({
+  name: "NestedPagerExample",
+  props: PagerProps,
+  model: Schema.Struct({ index: Schema.Int }),
+  message: NestedPagerExampleMessage,
+}).make({
+  init: ({ props }) => ({ index: props.index }),
+  update: { RequestedDay: ($, { index }) => $.evolve({ index }) },
+  view: (h, { index }) =>
+    Pager(h, {
+      props: { ...h.props, index },
+      onEmit: { RequestedPage: ({ index }) => NestedPagerExampleMessage.RequestedDay({ index }) },
+      view: (pager) =>
+        PagerMarkup(h, pager, "horizontal", (day) =>
+          PagerExample(h, {
+            key: String(day),
+            props: {
+              ...dayProps,
+              label: "Vertical calendar",
+              orientation: "vertical",
+              viewportHeight: "min(29vh, 260px)",
+            },
+          }),
+        ),
+    }),
+});
+
+/** A horizontal Pager with an independent vertical Pager on each page. */
+export const NestedPagerCases = Case.make(NestedPagerExample, {
+  nested: { props: { ...dayProps, mouse: true } },
 });
