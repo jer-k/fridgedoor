@@ -16,6 +16,17 @@ const devtoolsPort = (mode: string) => {
   return mode === "workbench-test" ? 4775 : undefined;
 };
 
+/**
+ * Workbench case modules. They are also dependency-scan entries, so a cold
+ * dev server optimizes every dependency they import before the first page
+ * loads, rather than re-optimizing and reloading open pages mid-test.
+ */
+const workbenchCases = [
+  "src/**/*.cases.ts",
+  "../../packages/calendar/src/ui/**/*.cases.ts",
+  "../../packages/carousel/src/**/*.cases.ts",
+];
+
 export default defineConfig(({ mode }) => ({
   cacheDir: cacheDirs.get(mode) ?? "node_modules/.vite",
   plugins: [
@@ -24,11 +35,7 @@ export default defineConfig(({ mode }) => ({
       dispatch: true,
       fields: ["reason", "index", "step", "motion", "playing"],
       workbench: {
-        cases: [
-          "/src/**/*.cases.ts",
-          "../../packages/calendar/src/ui/**/*.cases.ts",
-          "../../packages/carousel/src/**/*.cases.ts",
-        ],
+        cases: workbenchCases.map((glob) => (glob.startsWith("src/") ? `/${glob}` : glob)),
         setup: [
           "/src/styles.css",
           "@fridgedoor/calendar/ui/styles.css",
@@ -40,7 +47,10 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ],
-  optimizeDeps: { include: ["@effect/ui-devtools", "@effect/ui/testing"] },
+  optimizeDeps: {
+    entries: ["index.html", ...workbenchCases],
+    include: ["@effect/ui-devtools", "@effect/ui/testing"],
+  },
   server: {
     host: true,
     proxy,

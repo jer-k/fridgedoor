@@ -1,0 +1,53 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  static:
+    name: Static
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  test:
+    name: Test (${{ matrix.database }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, pg]
+    services:
+      postgres:
+        image: ${{ matrix.database == 'pg' && 'postgres:18' || '' }}
+        env:
+          POSTGRES_USER: fridgedoor
+          POSTGRES_PASSWORD: fridgedoor
+          POSTGRES_DB: fridgedoor_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fridgedoor -d fridgedoor_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - name: Configure Postgres
+        if: matrix.database == 'pg'
+        run: echo "TEST_DATABASE_URL=postgresql://fridgedoor:fridgedoor@127.0.0.1:5432/fridgedoor_test" >> "$GITHUB_ENV"
+      - run: pnpm test --run

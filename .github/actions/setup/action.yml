@@ -1,0 +1,35 @@
+name: Setup
+description: Install the pinned toolchain and workspace dependencies, and optionally Playwright browsers.
+
+inputs:
+  browsers:
+    description: Space-separated Playwright browsers to install, or empty for none.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@v4
+
+    - name: Locate pnpm store
+      id: pnpm-store
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v5
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - if: inputs.browsers != ''
+      uses: actions/cache@v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ inputs.browsers }}-${{ hashFiles('pnpm-lock.yaml') }}
+    - name: Install Playwright browsers
+      if: inputs.browsers != ''
+      shell: bash
+      run: pnpm exec playwright install --with-deps ${{ inputs.browsers }}
