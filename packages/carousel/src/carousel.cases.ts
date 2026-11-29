@@ -191,7 +191,7 @@ const CarouselExample = Html.component({
                       const flexBasis =
                         layout === "loop" || layout === "variable" ? flexible[layout] : undefined;
 
-                      return slide(h.article.key(id))
+                      return slide(h.div.key(id))
                         .attr("aria-label", id)
                         .style({ flexBasis })
                         .children(

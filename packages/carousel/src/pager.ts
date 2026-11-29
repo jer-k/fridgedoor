@@ -30,7 +30,7 @@ export const PagerNoDeps = PagerDef.make({
       );
 
     return {
-      root: p.part(["div", "section", "article", "main"], (b) =>
+      root: p.part(["div", "section", "article"], (b) =>
         b
           .attrs({
             role: "region",
@@ -105,7 +105,7 @@ export const PagerNoDeps = PagerDef.make({
       previous: control("previous", -1, atStart),
       next: control("next", 1, atEnd),
       announcedIndex: model.announced === props.index ? model.announced : null,
-      announcer: p.part((b) =>
+      announcer: p.part(["div", "p", "section", "span"], (b) =>
         b.attrs({
           "data-part": "announcer",
           role: "status",

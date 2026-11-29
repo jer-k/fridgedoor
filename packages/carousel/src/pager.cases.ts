@@ -74,7 +74,11 @@ export function PagerMarkup<M>(
                       .children(dateLabel(index)),
                     pageContent?.(index) ??
                       h.div
-                        .attrs({ role: "region", "aria-label": "Daily schedule" })
+                        .attrs({
+                          role: "region",
+                          "aria-label": "Daily schedule",
+                          tabindex: orientation === "horizontal" ? "0" : undefined,
+                        })
                         .style({
                           overflowY: orientation === "horizontal" ? "auto" : "clip",
                           touchAction:
@@ -125,6 +129,11 @@ const ExampleProps = Schema.Struct({
   viewportHeight: Schema.optional(Schema.String),
 });
 
+const eventFieldSize = {
+  minBlockSize: "44px",
+  minInlineSize: "44px",
+};
+
 function eventControls(h: Html.Tags<typeof ExampleMessage.Type>, clicks: number) {
   return h.div
     .style({ display: "grid", alignContent: "start", justifyContent: "center", gap: "8px" })
@@ -135,11 +144,15 @@ function eventControls(h: Html.Tags<typeof ExampleMessage.Type>, clicks: number)
         .on("click", ExampleMessage.ClickedEvent())
         .children("Open event"),
       h.p(`Event clicks: ${clicks}`),
-      h.input.attrs({ "aria-label": "Event name" }),
-      h.textarea.attrs({ "aria-label": "Event notes" }),
-      h.select.attrs({ "aria-label": "Event type" }).children(h.option("Appointment")),
+      h.input.attrs({ "aria-label": "Event name" }).style(eventFieldSize),
+      h.textarea.attrs({ "aria-label": "Event notes" }).style(eventFieldSize),
+      h.select
+        .attrs({ "aria-label": "Event type" })
+        .style(eventFieldSize)
+        .children(h.option("Appointment")),
       h.div
         .attrs({ role: "textbox", "aria-label": "Event description", contenteditable: "true" })
+        .style(eventFieldSize)
         .children("Description"),
     );
 }
