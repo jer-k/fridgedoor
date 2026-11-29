@@ -1,10 +1,45 @@
-import { Dialog } from "@effect/ui-kit";
+import { Dialog, DialogTrigger } from "@effect/ui-kit";
+import type { DialogTriggerElement, DialogTriggerPress } from "@effect/ui-kit";
 import type { View } from "@effect/ui";
 import { Carousel } from "./carousel.ts";
 import { LightboxDef, LightboxMessage, lightboxBehavior, lightboxIndex } from "./lightbox-state.ts";
 import { TrackLightbox } from "./track-lightbox.ts";
 
 export { LightboxEvents, LightboxProps, LightboxSlide } from "./lightbox-state.ts";
+
+const externalTriggerId = (lightboxId: string, slideId: string) =>
+  `lightbox-trigger:${encodeURIComponent(lightboxId)}:${encodeURIComponent(slideId)}`;
+
+/** A thumbnail button for a Lightbox rendered elsewhere. Pass the reported press to its openedFrom prop. */
+export function LightboxTrigger<Msg, R = never>(
+  h: { readonly button: DialogTriggerElement<Msg> },
+  options: {
+    readonly element?: DialogTriggerElement<Msg, R>;
+    readonly props: {
+      readonly lightboxId: string;
+      readonly slideId: string;
+      readonly open: boolean;
+      readonly finalFocus?: boolean;
+    };
+    readonly onPress: (press: {
+      readonly slideId: string;
+      readonly method: DialogTriggerPress["method"];
+    }) => NoInfer<Msg>;
+  },
+): DialogTriggerElement<Msg, R> {
+  const { lightboxId, slideId, open, finalFocus } = options.props;
+  const element: DialogTriggerElement<Msg, R> = options.element ?? h.button;
+
+  return DialogTrigger(h, {
+    element: element.attrs({
+      id: externalTriggerId(lightboxId, slideId),
+      "data-part": "trigger",
+      "data-final-focus": finalFocus ? lightboxId : undefined,
+    }),
+    props: { popupId: lightboxId, open },
+    onPress: ({ method }) => options.onPress({ slideId, method }),
+  });
+}
 
 /** Headless modal photo viewer composed from Dialog and Carousel. */
 export const LightboxNoDeps = LightboxDef.make({
@@ -13,8 +48,13 @@ export const LightboxNoDeps = LightboxDef.make({
     const { props } = p;
     const index = props.open ? lightboxIndex(props) : (model.presented ?? lightboxIndex(props));
     const slide = props.slides[index] ?? null;
-    const origin = model.origin ?? slide?.id;
+    const external = props.id !== undefined && props.openedFrom !== undefined;
+    const origin = (external ? props.openedFrom?.slideId : model.origin) ?? slide?.id;
     const triggerId = (id: string) => p.id("trigger", id);
+
+    const thumbnailId = (id: string) =>
+      external && props.id !== undefined ? externalTriggerId(props.id, id) : triggerId(id);
+
     const zoom = model.zoom?.id === slide?.id ? model.zoom : null;
 
     const action = (part: "zoom-in" | "zoom-out", label: string, disabled: boolean) =>
@@ -32,8 +72,8 @@ export const LightboxNoDeps = LightboxDef.make({
           index,
           count: props.slides.length,
           slide,
-          openTrigger: origin === undefined ? null : triggerId(origin),
-          closeTrigger: slide === null ? null : triggerId(slide.id),
+          openTrigger: origin === undefined ? null : thumbnailId(origin),
+          closeTrigger: slide === null ? null : thumbnailId(slide.id),
           pending: model.pending,
           maxZoom: props.maxZoom,
           shortcut: model.shortcut,
@@ -52,8 +92,10 @@ export const LightboxNoDeps = LightboxDef.make({
 
     return p.child(Dialog, {
       props: {
+        id: props.id,
         open: props.open,
-        triggerId: origin === undefined ? null : triggerId(origin),
+        openMethod: external ? props.openedFrom?.method : undefined,
+        triggerId: origin === undefined ? null : thumbnailId(origin),
         holdExit: model.presented !== null && !model.exitReady,
         forceRenderBackdrop: true,
       },
@@ -82,7 +124,9 @@ export const LightboxNoDeps = LightboxDef.make({
             <B extends View.PartTarget<"button">>(element: B): ReturnType<B["attr"]> => {
               const button = element.attr("id", triggerId(id)).attr("data-part", "trigger");
 
-              return dialog.trigger(slide?.id === id ? dialog.finalFocus(button) : button);
+              return dialog.trigger(
+                !external && slide?.id === id ? dialog.finalFocus(button) : button,
+              );
             },
           close: <B extends View.PartTarget<"button">>(element: B): ReturnType<B["attr"]> =>
             dialog.close(element.attr("aria-label", props.closeLabel).attr("data-part", "close")),

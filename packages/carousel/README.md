@@ -336,7 +336,7 @@ the same slide-repositioning principle documented by [Embla](https://www.embla-c
 # Lightbox
 
 `@fridgedoor/carousel/lightbox` exports `Lightbox`, `LightboxNoDeps`,
-`LightboxProps`, `LightboxSlide` and `LightboxEvents`. The Lightbox composes
+`LightboxTrigger`, `LightboxProps`, `LightboxSlide` and `LightboxEvents`. The Lightbox composes
 the UI Kit Dialog and the Carousel. The consumer controls which photo is
 open and renders the thumbnails and full-size images. Import
 `@fridgedoor/carousel/lightbox/styles.css` for the optional layout, including
@@ -424,10 +424,41 @@ supplied CSS, the popup has two rows, one for controls and the other for
 the Carousel. Keep the Carousel track directly inside its viewport and
 each `zoomable` directly inside its slide.
 
+### Thumbnails rendered elsewhere
+
+Use `LightboxTrigger` for a thumbnail outside the Lightbox view, for example
+in a separate Carousel. Give the Lightbox a unique `id` and use it as
+`lightboxId` on each trigger. Draw one external trigger per slide ID.
+
+```ts
+LightboxTrigger(h, {
+  props: {
+    lightboxId: "family-photos",
+    slideId: photo.id,
+    open: model.open && model.openedFrom?.slideId === photo.id,
+    finalFocus: model.index === photoIndex,
+  },
+  onPress: ({ slideId, method }) => GalleryMessage.PressedThumbnail({ slideId, method }),
+}).children(thumbnail);
+```
+
+On that message, resolve `slideId` to the current index, open the Lightbox,
+and pass `{ slideId, method }` as `openedFrom`. Keep it through the close
+animation. Clear it when opening through an in-view trigger or when opening
+without a thumbnail. The opening animation uses the pressed thumbnail and
+the closing animation uses the external thumbnail for the current slide.
+Set `finalFocus` on that thumbnail to return focus there. The original
+external trigger is the fallback.
+
+`lightbox.trigger(id)` remains available for thumbnails rendered in its
+view. This part handles the request, pressed thumbnail, and focus directly
+through the composed Dialog.
+
 ## Props and events
 
 | Prop                                                                      | Meaning                                                                                                                                 |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `openedFrom`                                                        | Optional Dialog ID and external thumbnail press used for opening, animating and restoring focus.                                        |
 | `open`, `index`                                                           | Controlled visibility and zero-based photo position.                                                                                    |
 | `slides`                                                                  | Stable IDs and positive natural pixel sizes as `{ id, width, height }`.                                                                 |
 | `maxZoom`                                                                 | Optional maximum scale, at least `1`. The default is natural width divided by fitted width, with a minimum of `2` and a maximum of `4`. |

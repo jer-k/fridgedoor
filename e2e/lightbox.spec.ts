@@ -13,8 +13,8 @@ async function gallery(page: Page, variant = "gallery") {
   };
 }
 
-async function openGallery(page: Page) {
-  const result = await gallery(page);
+async function openGallery(page: Page, variant?: string) {
+  const result = await gallery(page, variant);
   await result.thumbnail("Dunes").click();
   await expect(result.dialog.getByRole("button", { name: "Close viewer" })).toBeVisible();
   await expect(result.dialog).not.toHaveAttribute("data-lightbox-transition");
@@ -72,46 +72,55 @@ async function photoTransition(page: Page, before: () => Promise<void>, phase: s
   return capture;
 }
 
-test("the image animates from the pressed thumbnail and back to the current thumbnail", async ({
-  page,
-}) => {
-  const { thumbnail, dialog } = await gallery(page);
-  const original = (await thumbnail("Glacier").boundingBox())!;
-
-  const opening = await photoTransition(
+for (const variant of ["gallery", "thumbnail-strip"]) {
+  test(`${variant} animates from the pressed thumbnail and back to the current thumbnail`, async ({
     page,
-    () => thumbnail("Glacier").dispatchEvent("click"),
-    "opening",
-  );
+  }) => {
+    const { thumbnail, dialog } = await gallery(page, variant);
+    const original = (await thumbnail("Glacier").boundingBox())!;
 
-  expect(opening.x).toBeCloseTo(original.x, 0);
-  expect(opening.y).toBeCloseTo(original.y, 0);
-  expect(opening.width).toBeCloseTo(original.width, 0);
-  expect(opening.height).toBeCloseTo(original.height, 0);
-  await expect(dialog).not.toHaveAttribute("data-lightbox-transition");
+    const opening = await photoTransition(
+      page,
+      () => thumbnail("Glacier").dispatchEvent("click"),
+      "opening",
+    );
 
-  const next = dialog.getByRole("button", { name: "Next photo" });
-  await next.click();
-  await expect(dialog.getByRole("status")).toHaveText("Photo 3 of 3");
-  await expect(dialog.getByRole("region")).not.toHaveAttribute("data-settling");
+    expect(opening.x).toBeCloseTo(original.x, 0);
+    expect(opening.y).toBeCloseTo(original.y, 0);
+    expect(opening.width).toBeCloseTo(original.width, 0);
+    expect(opening.height).toBeCloseTo(original.height, 0);
+    await expect(dialog).not.toHaveAttribute("data-lightbox-transition");
 
-  const closingTarget = (await page
-    .getByRole("button", { name: "Pines", includeHidden: true })
-    .boundingBox())!;
+    if (variant === "thumbnail-strip") {
+      await expect(dialog).toHaveAttribute("id", "family-lightbox");
+      await expect(
+        page.getByRole("button", { name: "Glacier", includeHidden: true }),
+      ).toHaveAttribute("aria-controls", "family-lightbox");
+    }
 
-  const closing = await photoTransition(
-    page,
-    () => dialog.getByRole("button", { name: "Close viewer" }).dispatchEvent("click"),
-    "closing",
-  );
+    const next = dialog.getByRole("button", { name: "Next photo" });
+    await next.click();
+    await expect(dialog.getByRole("status")).toHaveText("Photo 3 of 3");
+    await expect(dialog.getByRole("region")).not.toHaveAttribute("data-settling");
 
-  expect(closing.x).toBeCloseTo(closingTarget.x, 0);
-  expect(closing.y).toBeCloseTo(closingTarget.y, 0);
-  expect(closing.width).toBeCloseTo(closingTarget.width, 0);
-  expect(closing.height).toBeCloseTo(closingTarget.height, 0);
-  await expect(dialog).toHaveCount(0);
-  await expect(thumbnail("Pines")).toBeFocused();
-});
+    const closingTarget = (await page
+      .getByRole("button", { name: "Pines", includeHidden: true })
+      .boundingBox())!;
+
+    const closing = await photoTransition(
+      page,
+      () => dialog.getByRole("button", { name: "Close viewer" }).dispatchEvent("click"),
+      "closing",
+    );
+
+    expect(closing.x).toBeCloseTo(closingTarget.x, 0);
+    expect(closing.y).toBeCloseTo(closingTarget.y, 0);
+    expect(closing.width).toBeCloseTo(closingTarget.width, 0);
+    expect(closing.height).toBeCloseTo(closingTarget.height, 0);
+    await expect(dialog).toHaveCount(0);
+    await expect(thumbnail("Pines")).toBeFocused();
+  });
+}
 
 test("escape, close button and backdrop dismiss, with fallback focus and reduced motion", async ({
   page,
@@ -359,5 +368,115 @@ test("200 open and close cycles keep node and listener counts flat", async ({
     await expect(trigger).toBeFocused();
   } finally {
     await client?.detach();
+  }
+});
+
+test("cancelling a zoomed pan leaves the next Close tap active", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Touch cancellation requires Chromium CDP");
+  const { dialog } = await openGallery(page);
+  await dialog.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => zoomOf(dialog)).toBeGreaterThan(1);
+  const { x, y } = await centerOf(photoOf(dialog));
+  const client = await page.context().newCDPSession(page);
+
+  try {
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x + 80, y }],
+    });
+    await expect
+      .poll(() =>
+        photoOf(dialog).evaluate((node) =>
+          Number.parseFloat(node.style.getPropertyValue("--lightbox-pan-x")),
+        ),
+      )
+      .toBeGreaterThan(0);
+    await client.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await dialog.getByRole("button", { name: "Close viewer" }).tap();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("Closed by button")).toBeVisible();
+  } finally {
+    await client.detach();
+  }
+});
+
+test("a horizontal wheel over a button cannot page a zoomed photo", async ({ page }) => {
+  const { dialog } = await openGallery(page, "interactive-photo");
+  await dialog.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => zoomOf(dialog)).toBeGreaterThan(1);
+  await page.clock.install();
+  const button = dialog.getByRole("button", { name: "Photo action 0" });
+  const width = (await viewportOf(dialog).boundingBox())!.width;
+
+  await button.dispatchEvent("wheel", { deltaX: width * 0.6, bubbles: true, cancelable: true });
+  await expect(dialog.getByRole("region")).not.toHaveAttribute("data-swiping");
+  await page.clock.runFor(150);
+  await expect(dialog.getByRole("group", { name: "Dunes" })).toHaveAttribute("data-selected", "");
+  await button.tap();
+  await expect(dialog.getByRole("button", { name: "Photo action 1" })).toBeVisible();
+});
+
+test("a horizontal touch swipe starting on a button cannot page a zoomed photo", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Touch swipe requires Chromium CDP");
+  const { dialog } = await openGallery(page, "interactive-photo");
+  await dialog.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => zoomOf(dialog)).toBeGreaterThan(1);
+  const button = dialog.getByRole("button", { name: "Photo action 0" });
+  const { x, y } = await centerOf(button);
+  const width = (await viewportOf(dialog).boundingBox())!.width;
+  const client = await page.context().newCDPSession(page);
+
+  try {
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x - width * 0.5, y }],
+    });
+    await expect(dialog.getByRole("region")).not.toHaveAttribute("data-swiping");
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(dialog.getByRole("group", { name: "Dunes" })).toHaveAttribute("data-selected", "");
+  } finally {
+    await client.detach();
+  }
+});
+
+test("a two-finger pinch keeps zooming after a third finger lifts", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Three-finger touch requires Chromium CDP");
+  const { dialog } = await openGallery(page);
+  const { x, y } = await centerOf(photoOf(dialog));
+  const client = await page.context().newCDPSession(page);
+
+  const pair = (half: number) => [
+    { x: x - half, y, id: 0 },
+    { x: x + half, y, id: 1 },
+  ];
+
+  const third = { x, y: y + 90, id: 2 };
+
+  try {
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pair(40) });
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [...pair(40), third],
+    });
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [...pair(52), third],
+    });
+    await expect.poll(() => zoomOf(dialog)).toBeCloseTo(1.3, 1);
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [third] });
+    await client.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pair(72) });
+    await expect.poll(() => zoomOf(dialog)).toBeCloseTo(1.8, 1);
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(dialog.getByRole("group", { name: "Dunes" })).toHaveAttribute("data-selected", "");
+  } finally {
+    await client.detach();
   }
 });

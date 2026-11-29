@@ -1,6 +1,6 @@
 import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { DialogDismissReason } from "@effect/ui-kit";
+import { DialogDismissReason, DialogInteraction } from "@effect/ui-kit";
 import { Schema } from "effect";
 import { CarouselEvents } from "./carousel-state.ts";
 
@@ -20,6 +20,8 @@ export type LightboxSlide = typeof LightboxSlide.Type;
 
 /** Controlled modal and selection state, natural photo sizes and localized labels. */
 export const LightboxProps = Schema.Struct({
+  id: Schema.optional(Schema.String),
+  openedFrom: Schema.optional(Schema.Struct({ slideId: Schema.String, method: DialogInteraction })),
   open: Schema.Boolean,
   index: Schema.Natural,
   slides: Schema.Array(LightboxSlide),

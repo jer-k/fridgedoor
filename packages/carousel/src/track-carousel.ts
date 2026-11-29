@@ -380,12 +380,15 @@ function trackCarousel(
     frame = view.requestAnimationFrame(advance);
   };
 
+  const gesturesDisabled = () => node.hasAttribute("data-carousel-gestures-disabled");
+
   const swipe = trackSwipe(node, view, {
     horizontal,
     size: () => size,
     mouse: () => configured().mouse === true,
     wheel: () => configured().wheel !== false,
     blocked: () =>
+      gesturesDisabled() ||
       releaseSpeed !== null ||
       size === 0 ||
       document.hidden ||
@@ -415,7 +418,7 @@ function trackCarousel(
       changedMotion("swiping");
     },
     move: ({ last }) => {
-      if (fading()) return;
+      if (fading() || gesturesDisabled()) return;
       const next = gestureBase - last.position * sign();
 
       if (free()) {
@@ -432,6 +435,12 @@ function trackCarousel(
     },
     cancel: () => settle(0),
     release: (gesture, speed) => {
+      if (gesturesDisabled()) {
+        settle(0);
+
+        return;
+      }
+
       if (free() && gesture.kind === "swipe") {
         coast(-speed * sign());
 

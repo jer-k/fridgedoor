@@ -69,11 +69,20 @@ export function lightboxGestures(
   let pan = center;
   let dismiss = 0;
   let drag: Drag | null = null;
-  let mode: "pending" | "horizontal" | "pinch" | "drag" | "blocked" = "pending";
-  let pinch: { focal: Point; distance: number; scale: number; pan: Point } | null = null;
+  let mode: "pending" | "horizontal" | "drag" | "blocked" = "pending";
+
+  let pinch: {
+    first: Pointer;
+    second: Pointer;
+    focal: Point;
+    distance: number;
+    scale: number;
+    pan: Point;
+  } | null = null;
+
   let tap: { at: Point; time: number } | null = null;
   let lastTouch = -Infinity;
-  let suppressClick = false;
+  let suppressClickFor: number | null = null;
   let frame: number | undefined;
   let wheelEnd: number | undefined;
 
@@ -113,6 +122,7 @@ export function lightboxGestures(
       String(Math.min(1, dismiss / (photo.viewport.height * 0.6))),
     );
     popup.toggleAttribute("data-zoomed", scale > 1);
+    viewport.toggleAttribute("data-carousel-gestures-disabled", scale > 1);
   };
 
   const report = () => {
@@ -124,7 +134,7 @@ export function lightboxGestures(
     stop();
     clearPointers();
     tap = null;
-    suppressClick = false;
+    suppressClickFor = null;
     scale = 1;
     pan = center;
     dismiss = 0;
@@ -282,15 +292,22 @@ export function lightboxGestures(
     event.target.closest("[data-swipe-ignore], " + editable + ", button, a") === null;
 
   const down = (event: PointerEvent) => {
-    if (!hit(event) || event.button !== 0 || photo === null) return;
+    if (event.button !== 0) return;
     const touch = event.pointerType === "touch";
 
-    if (!touch || event.isPrimary) {
+    if (event.isPrimary) {
+      suppressClickFor = null;
       clearPointers();
-      suppressClick = false;
     }
 
-    if (pointers.size === 0 && touch && !event.isPrimary) return;
+    if (
+      !hit(event) ||
+      photo === null ||
+      pinch !== null ||
+      mode === "blocked" ||
+      (pointers.size === 0 && touch && !event.isPrimary)
+    )
+      return;
 
     stop();
 
@@ -303,11 +320,12 @@ export function lightboxGestures(
 
       if (first === undefined || second === undefined) return;
 
-      mode = "pinch";
+      mode = "blocked";
       dismiss = 0;
       tap = null;
-      suppressClick = true;
       pinch = {
+        first,
+        second,
         focal: relativeTo(midpoint(first.at, second.at), photo.viewport),
         distance: Math.max(1, distance(first.at, second.at)),
         scale,
@@ -327,10 +345,8 @@ export function lightboxGestures(
     if (pointer === undefined || photo === null) return;
     pointer.at = pointerAt(event);
 
-    if (mode === "pinch" && pinch !== null) {
-      const [first, second] = pointers.values();
-
-      if (first === undefined || second === undefined) return;
+    if (pinch !== null) {
+      const { first, second } = pinch;
       const focal = relativeTo(midpoint(first.at, second.at), photo.viewport);
       scale = clampPosition((pinch.scale * distance(first.at, second.at)) / pinch.distance, {
         min: 1,
@@ -362,7 +378,7 @@ export function lightboxGestures(
 
       beginDrag(scale > 1 ? "pan" : "dismiss", pointer);
       capture(pointer.id);
-      suppressClick = true;
+      suppressClickFor = pointer.id;
       tap = null;
     }
 
@@ -382,9 +398,10 @@ export function lightboxGestures(
 
     if (pointer.touch) lastTouch = event.timeStamp;
 
-    if (mode === "pinch") {
+    if (cancelled && suppressClickFor === pointer.id) suppressClickFor = null;
+
+    if (pinch !== null) {
       pinch = null;
-      mode = "blocked";
       report();
     } else if (mode === "drag") {
       finishDrag(event.timeStamp, cancelled);
@@ -397,13 +414,15 @@ export function lightboxGestures(
 
         if (tap !== null && event.timeStamp - tap.time < 330 && distance(at, tap.at) < 28) {
           tap = null;
-          suppressClick = true;
+          suppressClickFor = pointer.id;
           toggle(at);
         } else {
           tap = { at, time: event.timeStamp };
         }
       }
     }
+
+    if (!cancelled && mode === "blocked") suppressClickFor = pointer.id;
 
     if (pointers.size === 0) clearPointers();
   };
@@ -413,8 +432,13 @@ export function lightboxGestures(
   };
 
   const click = (event: MouseEvent) => {
-    if (!suppressClick || event.detail === 0) return;
-    suppressClick = false;
+    if (
+      suppressClickFor === null ||
+      event.detail === 0 ||
+      (event instanceof PointerEvent && event.pointerId !== suppressClickFor)
+    )
+      return;
+    suppressClickFor = null;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -498,6 +522,7 @@ export function lightboxGestures(
     shortcut,
     dispose: () => {
       listening.abort();
+      viewport.removeAttribute("data-carousel-gestures-disabled");
       stop();
       clearPointers();
     },
