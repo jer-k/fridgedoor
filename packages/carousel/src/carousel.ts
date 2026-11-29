@@ -97,13 +97,7 @@ export const CarouselNoDeps = CarouselDef.make({
             }),
           ),
       ),
-      track: p.part((b) =>
-        b.attrs({
-          "data-part": "track",
-          "aria-live": playing ? "off" : "polite",
-          "aria-atomic": "false",
-        }),
-      ),
+      track: p.part((b) => b.attr("data-part", "track")),
       slides: props.slides.map(({ id }, slideIndex) => {
         const selected = slideIndex === index;
         const inView = visible.has(slideIndex);
@@ -136,6 +130,7 @@ export const CarouselNoDeps = CarouselDef.make({
                   id: slideId(id),
                   role: "tabpanel",
                   "aria-labelledby": tabId(id),
+                  tabindex: stops[slot] === slideIndex ? "0" : "-1",
                 })
               : b,
           ),

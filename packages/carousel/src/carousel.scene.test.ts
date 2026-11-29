@@ -38,13 +38,17 @@ it.effect("renders measured slide and indicator semantics through headless parts
               .children(
                 carousel.tabs.map(({ id, indicator }) => indicator(h.button.key(id)).children(id)),
               ),
+            carousel.announcer(h.p).children("Dunes"),
           ),
     });
 
     s.expectMount(
       TrackCarousel({ props, direction: "ltr", revision: 0, rotationBlocked: false, intent: null }),
     );
-    s.expect(part("track")).toHaveAttributes({ "aria-live": "off" });
+    s.expect(Locator.attr("aria-live", "off")).toHaveCount(1);
+    s.expect(Locator.attr("aria-atomic", "true")).toHaveCount(1);
+    s.expect(part("track")).toHaveAttributes({ "aria-live": false, "aria-atomic": false });
+    s.expect(part("announcer")).toHaveAttributes({ role: "status", "aria-live": "off" });
     s.expect(part("rotation")).toHaveAttributes({ "aria-label": "Pause", type: "button" });
     s.expect(Locator.attr("aria-label", "Dunes")).toHaveAttributes({
       "data-selected": "",
@@ -58,6 +62,10 @@ it.effect("renders measured slide and indicator semantics through headless parts
       inert: "",
     });
     s.expect(Locator.attr("role", "tabpanel")).toHaveCount(6);
+    s.expect(Locator.inside(Locator.attr("data-selected"), part("panel"))).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
     s.expect(Locator.attr("data-carousel-index", "0")).toHaveAttributes({
       "aria-selected": "true",
       role: "tab",

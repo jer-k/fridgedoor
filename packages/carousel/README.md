@@ -161,6 +161,13 @@ Carousel(h, {
     carousel.root(h.section).children(
       carousel.previous(h.button).children("Previous photo"),
       carousel.next(h.button).children("Next photo"),
+      carousel.indicators(h.div).children(
+        carousel.tabs.map(({ id, index, indicator }) =>
+          indicator(h.button.key(id))
+            .attr("aria-label", photos[index].alt)
+            .children(String(index + 1)),
+        ),
+      ),
       carousel
         .viewport(h.div)
         .style({ blockSize: "24rem" })
@@ -179,13 +186,7 @@ Carousel(h, {
             ),
           ),
         ),
-      carousel.indicators(h.div).children(
-        carousel.tabs.map(({ id, index, indicator }) =>
-          indicator(h.button.key(id))
-            .attr("aria-label", photos[index].alt)
-            .children(String(index + 1)),
-        ),
-      ),
+      carousel.announcer(h.p).children(photos[carousel.selectedIndex]?.alt),
     ),
 });
 ```
@@ -198,6 +199,17 @@ slide `flex-basis` to a length, percentage or container-query value to show
 several or use variable widths. Give vertical and fade viewports a definite
 block size. Keep viewport and track padding and borders at zero, and
 apply decorative transforms inside each slide.
+
+Use tens to low hundreds of slides. Each slide has a DOM wrapper, and both
+measurement on resize and position updates on animation frames do work
+proportional to the number of slides. For a large photo library, pass a
+small sliding window around the current photo, for example in fade mode.
+Keep the original photo IDs as keys, pass the selected photo's position
+within the window as `index`, and add the window's starting offset to
+each requested index. Advance the window and index together. Include the
+outgoing photo if it should remain visible during a fade. When the window
+moves around the same selected ID, the Carousel keeps that selection
+without starting another transition. See the `fade-window` workbench case.
 
 ## Props and events
 
@@ -228,12 +240,14 @@ Wheel bursts use their accumulated distance to choose a stop.
 `RequestedRotation` carries `{ playing, reason }` with reason `"button"`,
 `"focus"`, `"reduced-motion"` or `"end"`. Pass the accepted value back as
 `playing`. Place the rotation button before the other controls in tab
-order. Keyboard focus entering the region stops playback, and the rotation
-button releases that stop. Reduced motion stops initial playback and
-makes manual navigation immediate. A non-looping slideshow requests a stop
-at its final snap. An automatic stop disarms the timer immediately.
-Hover and document visibility pause silently and begin a fresh interval on
-resume. A gesture or settle also disarms the timer until motion ends.
+order. Moving keyboard focus to a carousel control or slide panel stops
+playback, and the rotation button releases that stop. Reduced motion
+stops playback whenever it is enabled or the preference changes to reduce.
+Manual navigation is immediate under reduced motion. A non-looping
+slideshow requests a stop at its final snap. An automatic stop disarms the
+timer immediately. Hover, a hidden document, and a viewport that collapses
+to zero size pause silently and begin a fresh interval on resume. A gesture
+or settle also disarms the timer until motion ends.
 
 ## Snaps and wrapping
 
@@ -266,28 +280,31 @@ value when true.
 | Part                             | Contract                                                                                                                                                                                                                                                                                                        |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `root`                           | Named region. Carries `data-orientation`, `data-transition`, `data-swiping`, `data-settling`, `data-playing`, `data-at-start`, `data-at-end` and `data-loop`.                                                                                                                                                   |
-| `viewport`, `track`              | Input viewport and moving slide container. The viewport also carries orientation and transition. The track is polite when paused and has `aria-live="off"` while playing.                                                                                                                                       |
+| `viewport`, `track`              | Input viewport and moving slide container. The viewport also carries orientation and transition.                                                                                                                                                                                                                |
 | `slides[].slide`                 | Group with consumer role description and name. Exposes `selected`, `inView` and `near` as booleans in the closure and as `data-selected`, `data-in-view` and `data-near` attributes. Fully off-screen slides are inert and hidden to assistive technology. In fade mode only the selected slide is interactive. |
-| `slides[].panel`                 | Inner `tabpanel` for each indicator's representative slide when `indicatorsLabel` is supplied. The group wrapper still carries the slide semantics.                                                                                                                                                             |
+| `slides[].panel`                 | Inner `tabpanel` for each indicator's representative slide when `indicatorsLabel` is supplied. The active tab’s panel has `tabindex="0"`. Place the tablist before the viewport in DOM order so Tab reaches the panel. The group wrapper still carries the slide semantics.                                     |
 | `previous`, `next`, `rotation`   | Native buttons. Navigation disables at finite bounds. Supply names for previous and next, and render consumer action text using `carousel.playing` for rotation.                                                                                                                                                |
 | `indicators`, `tabs[].indicator` | Named tablist with one native tab per distinct stop. Tabs identify the slides they control and use roving focus. Arrow keys follow orientation and RTL, with Home and End for the first and last tabs.                                                                                                          |
-| `announcer`                      | Optional atomic status region for a consumer-provided message, for example one based on `carousel.selectedIndex`.                                                                                                                                                                                               |
+| `announcer`                      | Optional atomic status region for a concise consumer-provided message, for example the selected photo’s title. It is the only live region, polite while paused and off during playback.                                                                                                                         |
 
-| CSS variable                 | Set on | Meaning                                                                                                                  |
-| ---------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `--carousel-movement`        | Track  | Current physical translation in CSS pixels.                                                                              |
-| `--carousel-settle-duration` | Track  | Settling duration in milliseconds. Slide mode advances the transform on animation frames. Fade mode transitions opacity. |
-| `--carousel-loop-offset`     | Slide  | Physical repositioning across the seam in CSS pixels.                                                                    |
-| `--carousel-fade-progress`   | Slide  | Target opacity in fade mode.                                                                                             |
+| CSS variable                 | Set on     | Meaning                                                                                                                                                                                                                                                 |
+| ---------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--carousel-movement`        | Track      | Current physical translation in CSS pixels.                                                                                                                                                                                                             |
+| `--carousel-settle-duration` | Fade track | CSS opacity transition duration. The mount sets 260 ms (0 ms while the document is hidden), and the stylesheet disables motion for reduced motion. The fade bookkeeping timer uses the built-in 260 ms duration. This variable is unused in slide mode. |
+| `--carousel-loop-offset`     | Slide      | Physical repositioning across the seam in CSS pixels.                                                                                                                                                                                                   |
+| `--carousel-fade-progress`   | Slide      | Target opacity in fade mode.                                                                                                                                                                                                                            |
 
 The optional stylesheet clips the viewport, permits perpendicular panning
 and pinch zoom, and scopes variables to each track and slide. If supplying
 your own layout, apply movement and loop offsets on the configured axis
 and keep slide boxes measurable. Avoid adding a CSS transform transition
-to the frame-driven slide track.
+to the frame-driven slide track. Slide mode settles over 120–260 ms
+based on release speed. While settling it updates the track translation
+and slide offsets together on animation frames using cached geometry, so
+moves across the loop seam stay covered. The frame loop stops at rest.
 
-The workbench includes photo, fade, responsive card, looping, RTL,
-vertical, centered variable-width, synced-thumbnail and nested Pager cases.
+The workbench includes photo, fade, fade window, responsive card, looping,
+RTL, vertical, centered variable-width, synced-thumbnail and nested Pager cases.
 See the [WAI-ARIA carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/)
 for guidance on names, rotation and indicator controls. The slide loop uses
 the same slide-repositioning principle documented by [Embla](https://www.embla-carousel.com/docs/v8/api/options#loop).

@@ -9,7 +9,6 @@
 
 [data-carousel-viewport] > [data-part="track"] {
   --carousel-movement: 0px;
-  --carousel-settle-duration: 260ms;
   --carousel-loop-offset: 0px;
   --carousel-fade-progress: 0;
   display: flex;
@@ -35,6 +34,7 @@
 }
 
 [data-carousel-viewport][data-transition="fade"] > [data-part="track"] {
+  --carousel-settle-duration: 260ms;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   transform: none;

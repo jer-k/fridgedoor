@@ -24,36 +24,55 @@ const controls = {
 
 const ExampleProps = Schema.Struct({
   ...CarouselProps.fields,
-  layout: Schema.optional(Schema.Literals(["cards", "loop", "variable", "synced"])),
+  layout: Schema.optional(Schema.Literals(["cards", "loop", "variable", "synced", "window"])),
 });
 
 const Message = UiSchema.TaggedEnum({
   RequestedSlide: { index: Schema.Int },
   RequestedPlayback: { playing: Schema.Boolean },
   RequestedStrip: { index: Schema.Int },
+  RecenteredWindow: {},
 });
 
 const CarouselExample = Html.component({
   name: "CarouselExample",
   props: ExampleProps,
-  model: Schema.Struct({ index: Schema.Int, stripIndex: Schema.Int, playing: Schema.Boolean }),
+  model: Schema.Struct({
+    index: Schema.Int,
+    stripIndex: Schema.Int,
+    playing: Schema.Boolean,
+    windowBefore: Schema.Int,
+  }),
   message: Message,
 }).make({
-  init: ({ props }) => ({ index: props.index, stripIndex: 0, playing: props.playing ?? false }),
+  init: ({ props }) => ({
+    index: props.index,
+    stripIndex: 0,
+    playing: props.playing ?? false,
+    windowBefore: 1,
+  }),
   update: {
     RequestedSlide: ($, { index }) => $.evolve({ index }),
+    RecenteredWindow: ($) => $.evolve({ windowBefore: 1 - $.model.windowBefore }),
     RequestedStrip: ($, { index }) => $.evolve({ stripIndex: index }),
     RequestedPlayback: ($, { playing }) => $.evolve({ playing }),
   },
   view: (h, model) => {
     const { layout, ...props } = h.props;
 
+    const start =
+      layout === "window"
+        ? Math.max(0, Math.min(model.index - model.windowBefore, props.slides.length - 3))
+        : 0;
+
+    const slides = layout === "window" ? props.slides.slice(start, start + 3) : props.slides;
+
     return h.div.children(
       Carousel(h, {
         key: "photos",
-        props: { ...props, index: model.index, playing: model.playing },
+        props: { ...props, slides, index: model.index - start, playing: model.playing },
         onEmit: {
-          RequestedIndex: ({ index }) => Message.RequestedSlide({ index }),
+          RequestedIndex: ({ index }) => Message.RequestedSlide({ index: start + index }),
           RequestedRotation: ({ playing }) => Message.RequestedPlayback({ playing }),
         },
         view: (carousel) =>
@@ -81,7 +100,27 @@ const CarouselExample = Html.component({
                       .children(carousel.playing ? props.pauseLabel : props.playLabel),
                 carousel.previous(h.button).style(controls).children("Previous photo"),
                 carousel.next(h.button).style(controls).children("Next photo"),
+                layout === "window"
+                  ? h.button
+                      .style(controls)
+                      .attr("type", "button")
+                      .on("click", Message.RecenteredWindow())
+                      .children("Recenter photo window")
+                  : undefined,
               ),
+              props.indicatorsLabel === undefined
+                ? undefined
+                : carousel
+                    .indicators(h.div)
+                    .style({ display: "flex", flexWrap: "wrap", gap: "6px" })
+                    .children(
+                      carousel.tabs.map(({ indicator, id, index, selected }) =>
+                        indicator(h.button.key(id))
+                          .attr("aria-label", id)
+                          .style({ ...controls, fontWeight: selected ? "bold" : "normal" })
+                          .children(String(start + index + 1)),
+                      ),
+                    ),
               carousel
                 .viewport(h.div)
                 .attrs({ role: "group", "aria-label": "Photos", "data-carousel-example": layout })
@@ -92,7 +131,7 @@ const CarouselExample = Html.component({
                 .children(
                   carousel.track(h.div).children(
                     carousel.slides.map(({ id, index, slide, panel, near }) => {
-                      const [sky, land, shade] = palettes[index % palettes.length]!;
+                      const [sky, land, shade] = palettes[(start + index) % palettes.length]!;
 
                       const flexible = {
                         loop: "calc(100% / 3)",
@@ -103,7 +142,7 @@ const CarouselExample = Html.component({
                         layout === "loop" || layout === "variable" ? flexible[layout] : undefined;
 
                       return slide(h.article.key(id))
-                        .attr("aria-label", names[index])
+                        .attr("aria-label", id)
                         .style({ flexBasis })
                         .children(
                           panel(h.div)
@@ -121,29 +160,16 @@ const CarouselExample = Html.component({
                             .children(
                               h.h2
                                 .style({ margin: "0", fontSize: "clamp(1.2rem, 4cqi, 2.2rem)" })
-                                .children(names[index]),
+                                .children(id),
                             ),
                         );
                     }),
                   ),
                 ),
-              props.indicatorsLabel === undefined
-                ? undefined
-                : carousel
-                    .indicators(h.div)
-                    .style({ display: "flex", flexWrap: "wrap", gap: "6px" })
-                    .children(
-                      carousel.tabs.map(({ indicator, id, index, selected }) =>
-                        indicator(h.button.key(id))
-                          .attr("aria-label", names[index])
-                          .style({ ...controls, fontWeight: selected ? "bold" : "normal" })
-                          .children(String(index + 1)),
-                      ),
-                    ),
               carousel
                 .announcer(h.p)
                 .style({ margin: "0" })
-                .children(names[carousel.selectedIndex]),
+                .children(slides[carousel.selectedIndex]?.id),
             ),
       }),
       layout !== "synced"
@@ -231,6 +257,10 @@ const slideshowProps = {
 export const CarouselCases = Case.make(CarouselExample, {
   photo: { props: photoProps },
   fade: { props: slideshowProps },
+  "fade-paused": { props: { ...slideshowProps, playing: false } },
+  "fade-window": { props: { ...photoProps, layout: "window", transition: "fade" } },
+  "loop-three": { props: { ...photoProps, slides: photoProps.slides.slice(0, 3), loop: true } },
+  "catch-settle": { props: { ...photoProps, layout: "synced", mouse: true, skipSnaps: true } },
   "fade-finite": { props: { ...slideshowProps, loop: false } },
   cards: { props: { ...photoProps, layout: "cards", slidesToScroll: "auto" } },
   loop: {

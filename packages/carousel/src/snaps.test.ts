@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import fc from "fast-check";
 import {
+  directionalDestination,
   intersects,
   measureSnaps,
   rebasePosition,
@@ -123,7 +124,7 @@ describe("carousel geometry", () => {
     const snaps = measureSnaps(boxesOf([100, 100, 100, 100, 100]), 100, options).snaps;
 
     const release = {
-      slot: 0,
+      origin: 0,
       snaps,
       period: 0,
       size: 100,
@@ -138,5 +139,31 @@ describe("carousel geometry", () => {
     expect(releaseSnap({ ...release, fade: true })).toBe(1);
     expect(releaseSnap({ ...release, speed: 0 })).toBe(0);
     expect(releaseSnap({ ...release, movement: -30, speed: 0, period: 500 })).toBe(4);
+  });
+
+  it("projects from the snap nearest the visual gesture origin, including across the seam", () => {
+    const snaps = measureSnaps(boxesOf([100, 100, 100, 100, 100, 100]), 100, options).snaps;
+
+    const release = {
+      origin: 12,
+      snaps,
+      period: 0,
+      size: 100,
+      movement: 30,
+      speed: 0,
+      fade: false,
+      skipSnaps: false,
+    };
+
+    expect(releaseSnap(release)).toBe(1);
+    expect(releaseSnap({ ...release, origin: 612, period: 600 })).toBe(1);
+    expect(releaseSnap({ ...release, origin: -90, period: 600 })).toBe(0);
+  });
+
+  it("advances from the unwrapped destination through a seam in either direction", () => {
+    expect(directionalDestination(200, 200, 0, 1, 300)).toBe(300);
+    expect(directionalDestination(300, 0, 100, 1, 300)).toBe(400);
+    expect(directionalDestination(-200, 100, 0, -1, 300)).toBe(-300);
+    expect(directionalDestination(-300, 0, 200, -1, 300)).toBe(-400);
   });
 });

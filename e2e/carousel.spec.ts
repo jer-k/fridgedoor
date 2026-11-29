@@ -73,6 +73,29 @@ test("a short mouse drag springs back and a longer drag moves one photo", async 
   await expect(root.getByRole("status")).toHaveText("Glacier");
 });
 
+test("catching a long settle before the first snap releases from the visible slide", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "catch-settle");
+  await page
+    .getByRole("region", { name: "Thumbnails" })
+    .getByRole("button", { name: "Salt flats" })
+    .dispatchEvent("click");
+  await expect(root.getByRole("status")).toHaveText("Salt flats");
+  await expect(root).toHaveAttribute("data-settling", "");
+  await expect(viewport.getByRole("group", { name: "Dunes" })).toHaveAttribute("data-in-view", "");
+
+  await drag(page, viewport, "mouse", -0.3);
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  await page.clock.runFor(300);
+  await expect(viewport.getByRole("group", { name: "Glacier" })).toHaveAttribute(
+    "data-in-view",
+    "",
+  );
+});
+
 for (const variant of ["mouse", "skip-snaps"]) {
   test(`a flick respects skipSnaps in the ${variant} case`, async ({ page }) => {
     const { root, viewport } = await openCarousel(page, variant);
@@ -140,8 +163,9 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
     const track = element.firstElementChild;
     const previous = root?.querySelector<HTMLButtonElement>('[data-part="previous"]');
     const next = root?.querySelector<HTMLButtonElement>('[data-part="next"]');
+    const status = root?.querySelector('[role="status"]');
 
-    if (!track || !previous || !next) throw new Error("Missing carousel parts");
+    if (!track || !previous || !next || !status) throw new Error("Missing carousel parts");
     const frame = () => new Promise(requestAnimationFrame);
     let largestGap = 0;
     const positions: number[] = [];
@@ -164,9 +188,18 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
       largestGap = Math.max(largestGap, right - edge);
     };
 
-    for (const button of [previous, next, previous]) {
+    for (const [button, selection] of [
+      [previous, "Headland"],
+      [next, "Dunes"],
+      [previous, "Headland"],
+    ] as const) {
       button.click();
-      await frame();
+
+      do {
+        await frame();
+        measure();
+      } while (status.textContent !== selection);
+
       await frame();
       await frame();
       positions.push(track.getBoundingClientRect().left - element.getBoundingClientRect().left);
@@ -217,6 +250,126 @@ test("keyboard and touch choose indicators with roving focus", async ({ page }) 
   await expect(canyon).toHaveAttribute("aria-selected", "true");
   await dunes.tap();
   await expect(dunes).toHaveAttribute("aria-selected", "true");
+});
+
+for (const direction of ["Next", "Previous"]) {
+  test(`rapid ${direction} presses keep traveling in one direction through the loop seam`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date(0) });
+    await page.clock.pauseAt(new Date(100));
+    const { root, viewport } = await openCarousel(page, "loop-three");
+    await expect(root).toHaveAttribute("data-loop", "");
+    const button = root.getByRole("button", { name: direction + " photo" });
+
+    const names =
+      direction === "Next" ? ["Glacier", "Pines", "Dunes"] : ["Pines", "Glacier", "Dunes"];
+
+    for (const name of names) {
+      await button.dispatchEvent("click");
+      await expect(root.getByRole("status")).toHaveText(name);
+    }
+
+    const sign = direction === "Next" ? -1 : 1;
+    let previous = 0;
+
+    for (let frame = 0; frame < 17; frame++) {
+      await page.clock.runFor(16);
+
+      const { movement, gap, width } = await viewport.evaluate((element) => {
+        const track = element.querySelector<HTMLElement>('[data-part="track"]')!;
+        const { left, right, width } = element.getBoundingClientRect();
+
+        const slides = Array.from(track.children, (slide) => slide.getBoundingClientRect()).sort(
+          (a, b) => a.left - b.left,
+        );
+
+        let edge = left;
+        let gap = 0;
+
+        for (const slide of slides) {
+          if (slide.right <= edge || slide.left >= right) continue;
+          gap = Math.max(gap, slide.left - edge);
+          edge = slide.right;
+        }
+
+        return {
+          movement: parseFloat(track.style.getPropertyValue("--carousel-movement")),
+          gap: Math.max(gap, right - edge),
+          width,
+        };
+      });
+
+      expect(gap).toBeLessThan(0.5);
+
+      if (frame < 16) {
+        expect(sign * movement).toBeGreaterThan(previous);
+        previous = sign * movement;
+      } else {
+        expect(previous).toBeGreaterThan(2.99 * width);
+        expect(movement).toBe(0);
+      }
+    }
+
+    await expect(root).not.toHaveAttribute("data-settling");
+  });
+}
+
+test("the selected indicator tabs to its caption panel and keyboard focus stops rotation", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "fade");
+  const status = root.getByRole("status");
+  await expect(status).toHaveAttribute("aria-live", "off");
+  await expect(root.locator("[aria-live]")).toHaveCount(1);
+  const tab = root.getByRole("tab", { name: "Dunes" });
+  await tab.focus();
+  await expect(status).toHaveAttribute("aria-live", "polite");
+  await root.getByRole("button", { name: "Play slideshow" }).dispatchEvent("click");
+  await expect(status).toHaveAttribute("aria-live", "off");
+  await expect(tab).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(viewport.getByRole("tabpanel", { name: "Dunes" })).toBeFocused();
+  await expect(status).toHaveAttribute("aria-live", "polite");
+  await page.clock.runFor(2500);
+  await expect(status).toHaveText("Dunes");
+});
+
+test("a fade window advances with the index and recentering preserves the selected fade", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "fade-window");
+  const next = root.getByRole("button", { name: "Next photo" });
+  const recenter = root.getByRole("button", { name: "Recenter photo window" });
+  const pines = viewport.getByRole("group", { name: "Pines", includeHidden: true });
+  await expect(viewport.locator("[data-part=slide]")).toHaveCount(3);
+  await pines.evaluate((element) => element.setAttribute("data-test-original", ""));
+  await next.dispatchEvent("click");
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  await page.clock.runFor(260);
+
+  await next.dispatchEvent("click");
+  await expect(root.getByRole("status")).toHaveText("Pines");
+  await expect(root.getByRole("tab", { name: "Dunes" })).toHaveCount(0);
+  await expect(root.getByRole("tab", { name: "Headland" })).toBeVisible();
+  await expect(root).toHaveAttribute("data-settling", "");
+  await page.clock.runFor(150);
+  await recenter.dispatchEvent("click");
+  await expect(root.getByRole("tab", { name: "Glacier" })).toHaveCount(0);
+  await expect(pines).toHaveAttribute("data-test-original", "");
+  await expect(pines).toHaveAttribute("data-selected", "");
+  await page.clock.runFor(110);
+  await expect(root).not.toHaveAttribute("data-settling");
+
+  await recenter.dispatchEvent("click");
+  await expect(root.getByRole("tab", { name: "Glacier" })).toBeVisible();
+  await expect(pines).toHaveAttribute("data-test-original", "");
+  await expect(pines).toHaveAttribute("data-selected", "");
+  await expect(root).not.toHaveAttribute("data-settling");
 });
 
 test("fade rotation pauses on hover and hidden documents and stops on keyboard focus", async ({
@@ -279,6 +432,70 @@ test("reduced motion stops initial playback and eliminates the fade transition",
   await expect(selected).toHaveCSS("transition-duration", "0s");
   await expect(selected).toHaveCSS("opacity", "1");
   await expect(root).not.toHaveAttribute("data-settling");
+});
+
+test("reduced motion stops playback enabled after mounting and reacts to media changes", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root } = await openCarousel(page, "fade-paused");
+  const play = root.getByRole("button", { name: "Play slideshow" });
+  await play.dispatchEvent("click");
+  await expect(play).toBeVisible();
+  await page.clock.runFor(2500);
+  await expect(root.getByRole("status")).toHaveText("Dunes");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await play.dispatchEvent("click");
+  await expect(root).toHaveAttribute("data-playing", "");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(play).toBeVisible();
+  await page.clock.runFor(2500);
+  await expect(root.getByRole("status")).toHaveText("Dunes");
+});
+
+test("a collapsed carousel suspends rotation and starts a fresh interval when shown", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "fade");
+  const status = root.getByRole("status");
+
+  const resize = await viewport.evaluateHandle(
+    (element) =>
+      new Promise<(collapsed: boolean) => Promise<void>>((ready) => {
+        let onResize = () => ready(setCollapsed);
+        const observer = new ResizeObserver(() => onResize());
+
+        const setCollapsed = (collapsed: boolean) =>
+          new Promise<void>((resolve) => {
+            onResize = () => {
+              if (!collapsed) observer.disconnect();
+              resolve();
+            };
+
+            element.style.display = collapsed ? "none" : "";
+          });
+
+        observer.observe(element);
+      }),
+  );
+
+  const setCollapsed = (collapsed: boolean) =>
+    resize.evaluate((set, value) => set(value), collapsed);
+
+  await page.clock.runFor(500);
+  await setCollapsed(true);
+  await page.clock.runFor(2500);
+  await expect(status).toHaveText("Dunes");
+  await setCollapsed(false);
+  await page.clock.runFor(999);
+  await expect(status).toHaveText("Dunes");
+  await page.clock.runFor(1);
+  await expect(status).toHaveText("Glacier");
 });
 
 test("a wall-display slideshow keeps its nodes and model-driven flags through 500 rotations", async ({

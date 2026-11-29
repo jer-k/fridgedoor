@@ -86,6 +86,19 @@ export function nearestCopy(offset: number, reference: number, period: number): 
   return period > 0 ? offset + Math.round((reference - offset) / period) * period : offset;
 }
 
+/** Advance from an unwrapped snap to its destination in the requested direction. */
+export function directionalDestination(
+  from: number,
+  previousOffset: number,
+  nextOffset: number,
+  step: number,
+  period: number,
+) {
+  const delta = nextOffset - previousOffset;
+
+  return from + delta + (delta * step < 0 ? step * period : 0);
+}
+
 /** Move a slide by whole periods, with its seam outside the viewport. */
 export function slideShift(box: SlideBox, position: number, size: number, period: number) {
   const center = (box.start + box.end) / 2;
@@ -108,7 +121,7 @@ export function resistedOffset(position: number, min: number, max: number, size:
 }
 
 interface Release {
-  readonly slot: number;
+  readonly origin: number;
   readonly snaps: readonly Snap[];
   readonly period: number;
   readonly size: number;
@@ -120,7 +133,19 @@ interface Release {
 
 /** Project a release in its logical direction, choosing the closest eligible stop. */
 export function releaseSnap(release: Release) {
-  const { slot, snaps, period, size, movement, speed, skipSnaps, fade } = release;
+  const { origin, snaps, period, size, movement, speed, skipSnaps, fade } = release;
+  let slot = 0;
+  let closest = Infinity;
+
+  snaps.forEach(({ offset }, index) => {
+    const distance = Math.abs(nearestCopy(offset, origin, period) - origin);
+
+    if (distance < closest) {
+      slot = index;
+      closest = distance;
+    }
+  });
+
   const flick = Math.abs(speed) >= 0.5;
   const step = Math.sign(flick ? speed : movement);
   const adjacent = stepSnap(slot, step, snaps.length, period > 0);
