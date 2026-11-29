@@ -2,6 +2,7 @@ import {
   CarouselDef,
   CarouselMessage,
   carouselBehavior,
+  followsHeight,
   selectedIndex,
   stopsOf,
 } from "./carousel-state.ts";
@@ -84,6 +85,7 @@ export const CarouselNoDeps = CarouselDef.make({
           .attrs({
             "data-part": "viewport",
             "data-carousel-viewport": "",
+            "data-auto-height": flag(followsHeight(props)),
             "data-orientation": orientation,
             "data-transition": transition,
           })

@@ -7,6 +7,7 @@ import {
   CarouselEvents,
   CarouselMessage,
   carouselBehavior,
+  followsHeight,
 } from "./carousel-state.ts";
 
 const StoryCarousel = CarouselDef.make({ ...carouselBehavior, view: (h) => h.div });
@@ -64,3 +65,10 @@ it.effect("requests an off-snap selection once a free glide rests, except in fad
     expect(s.model.revision).toBe(1);
   }),
 );
+
+it("keeps auto height scoped to horizontal slide mode", () => {
+  expect(followsHeight({ ...photoProps, autoHeight: true })).toBe(true);
+  expect(followsHeight({ ...photoProps, autoHeight: true, orientation: "vertical" })).toBe(false);
+  expect(followsHeight({ ...photoProps, autoHeight: true, transition: "fade" })).toBe(false);
+  expect(followsHeight(photoProps)).toBe(false);
+});

@@ -23,6 +23,7 @@ export const CarouselProps = Schema.Struct({
   slidesToScroll: Schema.optional(Schema.Union([Positive, Schema.Literal("auto")])),
   transition: Schema.optional(Schema.Literals(["slide", "fade"])),
   loop: Schema.optional(Schema.Boolean),
+  autoHeight: Schema.optional(Schema.Boolean),
   dragFree: Schema.optional(Schema.Boolean),
   skipSnaps: Schema.optional(Schema.Boolean),
   playing: Schema.optional(Schema.Boolean),
@@ -44,6 +45,10 @@ export const CarouselProps = Schema.Struct({
 
 /** The Carousel's controlled props. */
 export type CarouselProps = typeof CarouselProps.Type;
+
+/** Whether the viewport follows the height of its visible slides. */
+export const followsHeight = (props: CarouselProps) =>
+  props.autoHeight === true && props.orientation !== "vertical" && props.transition !== "fade";
 
 /** Navigation and playback changes for the consumer to accept. */
 export const CarouselEvents = UiSchema.TaggedEnum({

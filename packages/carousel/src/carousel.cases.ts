@@ -34,6 +34,7 @@ const Message = UiSchema.TaggedEnum({
   RequestedPlayback: { playing: Schema.Boolean },
   RequestedStrip: { index: Schema.Int },
   RecenteredWindow: {},
+  LoadedTallImage: {},
 });
 
 const CarouselExample = Html.component({
@@ -44,6 +45,7 @@ const CarouselExample = Html.component({
     stripIndex: Schema.Int,
     playing: Schema.Boolean,
     windowBefore: Schema.Int,
+    loaded: Schema.Boolean,
   }),
   message: Message,
 }).make({
@@ -52,10 +54,12 @@ const CarouselExample = Html.component({
     stripIndex: 0,
     playing: props.playing ?? false,
     windowBefore: 1,
+    loaded: false,
   }),
   update: {
     RequestedSlide: ($, { index }) =>
       $.evolve({ index, stripIndex: $.props.layout === "free-strip" ? index : $.model.stripIndex }),
+    LoadedTallImage: ($) => $.evolve({ loaded: true }),
     RecenteredWindow: ($) => $.evolve({ windowBefore: 1 - $.model.windowBefore }),
     RequestedStrip: ($, { index }) =>
       $.evolve({
@@ -107,6 +111,12 @@ const CarouselExample = Html.component({
                       .children(carousel.playing ? props.pauseLabel : props.playLabel),
                 carousel.previous(h.button).style(controls).children("Previous photo"),
                 carousel.next(h.button).style(controls).children("Next photo"),
+                props.autoHeight
+                  ? h.button
+                      .style(controls)
+                      .on("click", Message.LoadedTallImage())
+                      .children("Load taller photo")
+                  : undefined,
                 layout === "window"
                   ? h.button
                       .style(controls)
@@ -132,8 +142,11 @@ const CarouselExample = Html.component({
                 .viewport(h.div)
                 .attrs({ role: "group", "aria-label": "Photos", "data-carousel-example": layout })
                 .style({
-                  blockSize:
-                    props.orientation === "vertical" ? "min(55vh, 520px)" : "min(37vh, 420px)",
+                  blockSize: props.autoHeight
+                    ? undefined
+                    : props.orientation === "vertical"
+                      ? "min(55vh, 520px)"
+                      : "min(37vh, 420px)",
                 })
                 .children(
                   carousel.track(h.div).children(
@@ -154,7 +167,7 @@ const CarouselExample = Html.component({
                         .children(
                           panel(h.div)
                             .style({
-                              blockSize: "100%",
+                              blockSize: props.autoHeight ? 120 + index * 32 + "px" : "100%",
                               display: "grid",
                               alignContent: "end",
                               padding: "min(4vw, 32px)",
@@ -169,6 +182,18 @@ const CarouselExample = Html.component({
                                 .style({ margin: "0", fontSize: "clamp(1.2rem, 4cqi, 2.2rem)" })
                                 .children(id),
                             ),
+                          props.autoHeight && index === 1 && model.loaded
+                            ? h.img
+                                .attrs({
+                                  alt: "Loaded glacier artwork",
+                                  src:
+                                    "data:image/svg+xml," +
+                                    encodeURIComponent(
+                                      '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="96"><rect width="640" height="96" fill="#5da4c1"/></svg>',
+                                    ),
+                                })
+                                .style({ display: "block" })
+                            : undefined,
                         );
                     }),
                   ),
@@ -282,6 +307,7 @@ export const CarouselCases = Case.make(CarouselExample, {
   loop: {
     props: { ...photoProps, layout: "loop", loop: true, slidesToScroll: "auto", mouse: true },
   },
+  "auto-height": { props: { ...photoProps, autoHeight: true, mouse: true, skipSnaps: true } },
   "free-strip": { props: { ...photoProps, layout: "free-strip" } },
   "free-rail": {
     props: { ...photoProps, layout: "loop", loop: true, dragFree: true, mouse: true },

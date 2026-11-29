@@ -200,6 +200,13 @@ several or use variable widths. Give vertical and fade viewports a definite
 block size. Keep viewport and track padding and borders at zero, and
 apply decorative transforms inside each slide.
 
+With `autoHeight`, let the horizontal viewport take its block size from
+the optional stylesheet and give each slide its own intrinsic height.
+The existing resize observer picks up content changes, including lazy
+images. The viewport follows the tallest intersecting slide during a
+drag or settle. Consumers can add a `block-size` transition on the
+viewport, which costs layout on each animation frame.
+
 Use tens to low hundreds of slides. Each slide has a DOM wrapper, and both
 measurement on resize and position updates on animation frames do work
 proportional to the number of slides. For a large photo library, pass a
@@ -221,6 +228,7 @@ without starting another transition. See the `fade-window` workbench case.
 | `slidesToScroll`                                   | `1`                                  | Maximum number of slides per group, or `"auto"` to fit as many whole slides as possible.                                                        |
 | `transition`                                       | `"slide"`                            | Slide the track, or stack the slides and fade via opacity.                                                                                      |
 | `loop`                                             | `false`                              | Request wrapping. The effective state is exposed by `data-loop`.                                                                                |
+| `autoHeight`                                       | `false`                              | Follow the tallest currently visible slide. Vertical and fade carousels ignore it.                                                              |
 | `dragFree`                                         | `false`                              | Let pointer drags glide to a free resting position in slide mode. Fade ignores this option.                                                     |
 | `skipSnaps`                                        | `false`                              | When true, limit a release to one snap. Otherwise, a flick can move several snaps. Fade always requests one neighbour.                          |
 | `playing`, `interval`, `pauseOnHover`              | `false`, `5000`, `true`              | Controlled autoplay, delay in milliseconds and hover pause.                                                                                     |
@@ -300,6 +308,7 @@ value when true.
 | CSS variable                 | Set on     | Meaning                                                                                                                                                                                                                                                 |
 | ---------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--carousel-movement`        | Track      | Current physical translation in CSS pixels.                                                                                                                                                                                                             |
+| `--carousel-auto-height`     | Viewport   | Local block size in pixels when `data-auto-height` is set.                                                                                                                                                                                              |
 | `--carousel-settle-duration` | Fade track | CSS opacity transition duration. The mount sets 260 ms (0 ms while the document is hidden), and the stylesheet disables motion for reduced motion. The fade bookkeeping timer uses the built-in 260 ms duration. This variable is unused in slide mode. |
 | `--carousel-loop-offset`     | Slide      | Physical repositioning across the seam in CSS pixels.                                                                                                                                                                                                   |
 | `--carousel-fade-progress`   | Slide      | Target opacity in fade mode.                                                                                                                                                                                                                            |

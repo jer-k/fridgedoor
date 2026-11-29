@@ -16,6 +16,16 @@
   transform: translateX(var(--carousel-movement));
 }
 
+[data-carousel-viewport][data-auto-height] {
+  block-size: var(--carousel-auto-height, auto);
+  min-inline-size: 0;
+}
+
+[data-carousel-viewport][data-auto-height] > [data-part="track"] {
+  align-items: start;
+  block-size: auto;
+}
+
 [data-carousel-viewport][data-orientation="vertical"] > [data-part="track"] {
   flex-direction: column;
   transform: translateY(var(--carousel-movement));

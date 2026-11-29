@@ -92,3 +92,19 @@ it.effect("passes free-drag options to the measured viewport", () =>
     );
   }),
 );
+
+it.effect("enables auto height only for horizontal slide viewports", () =>
+  Effect.gen(function* () {
+    const props = { ...photoProps, autoHeight: true };
+
+    const s = yield* HtmlScene.make(CarouselNoDeps, props, {
+      elements: Html.vocabulary,
+      view: (carousel, h) => carousel.root(h.div).children(carousel.viewport(h.div)),
+    });
+
+    s.expectMount(
+      TrackCarousel({ props, direction: "ltr", revision: 0, rotationBlocked: false, intent: null }),
+    );
+    s.expect(part("viewport")).toHaveAttribute("data-auto-height", "");
+  }),
+);

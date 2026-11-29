@@ -1,6 +1,6 @@
 import { Mount } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
-import { CarouselMessage, CarouselProps } from "./carousel-state.ts";
+import { CarouselMessage, CarouselProps, followsHeight } from "./carousel-state.ts";
 import { axisSign, settleDuration } from "./gesture.ts";
 import { clampPosition, glide, rubberBand, unbandPosition } from "./internal/momentum.ts";
 import { isSwiping, trackSwipe } from "./internal/swipe.ts";
@@ -41,6 +41,7 @@ interface Slide {
   readonly id: string;
   readonly node: HTMLElement;
   readonly box: SlideBox;
+  readonly height: number;
   shift: number;
 }
 
@@ -54,6 +55,8 @@ interface Settle {
 const movementProperty = "--carousel-movement";
 
 const shiftProperty = "--carousel-loop-offset";
+
+const heightProperty = "--carousel-auto-height";
 
 const durationProperty = "--carousel-settle-duration";
 
@@ -102,6 +105,7 @@ function trackCarousel(
   let gestureBase = 0;
   let releaseSpeed: number | null = null;
   let frame: number | undefined;
+  let measureFrame: number | undefined;
   let animation: Settle | null = null;
   let gliding = false;
   let caught = false;
@@ -154,6 +158,7 @@ function trackCarousel(
     track.style.setProperty(movementProperty, (fade ? 0 : -next * axis) + "px");
 
     const visible: number[] = [];
+    let height = 0;
 
     slides.forEach((slide, index) => {
       const shift = fade ? 0 : slideShift(slide.box, next, size, geometry.period);
@@ -167,9 +172,18 @@ function trackCarousel(
         fade
           ? index === selected || fadingOut.has(slide.id)
           : intersects(slide.box, shift, next, size)
-      )
+      ) {
         visible.push(index);
+        height = Math.max(height, slide.height);
+      }
     });
+
+    if (followsHeight(configured())) {
+      const value = height + "px";
+
+      if (node.style.getPropertyValue(heightProperty) !== value)
+        node.style.setProperty(heightProperty, value);
+    }
 
     const key = visible.join(",");
 
@@ -488,7 +502,7 @@ function trackCarousel(
         ? { start: index, end: index + 1 }
         : { start: start - shift, end: start - shift + extent };
 
-      return { id: ids[index]!, node: child, shift, box };
+      return { id: ids[index]!, node: child, shift, box, height: bounds.height };
     });
 
     if (
@@ -611,11 +625,24 @@ function trackCarousel(
         show(from);
 
         if (motion === "settling") settle(0, false, destination);
+      } else if (followsHeight(props)) {
+        show(position);
       }
     }
   };
 
-  const observer = new ResizeObserver(() => measure(true));
+  const observer = new ResizeObserver(() => {
+    if (!followsHeight(configured())) {
+      measure(true);
+
+      return;
+    }
+
+    measureFrame ??= view.requestAnimationFrame(() => {
+      measureFrame = undefined;
+      measure(true);
+    });
+  });
 
   const mutations = new MutationObserver(() => measure(true));
 
@@ -742,6 +769,8 @@ function trackCarousel(
         previous.props.orientation !== next.props.orientation ||
         previous.props.transition !== next.props.transition;
 
+      const heightChanged = followsHeight(previous.props) !== followsHeight(next.props);
+
       const layoutChanged =
         previous.props.dragFree !== next.props.dragFree ||
         previous.props.align !== next.props.align ||
@@ -773,7 +802,10 @@ function trackCarousel(
         fadingOut.clear();
       }
 
+      if (heightChanged && !followsHeight(next.props)) node.style.removeProperty(heightProperty);
+
       if (axisChanged || layoutChanged) measure(false, axisChanged);
+      else if (heightChanged) measure(true);
 
       const previousId = previousSlides[selection]?.id;
       const indexChanged = selection !== current();
@@ -864,9 +896,12 @@ function trackCarousel(
       listening.abort();
       swipe.dispose();
       observer.disconnect();
+
+      if (measureFrame !== undefined) view.cancelAnimationFrame(measureFrame);
       mutations.disconnect();
       stop();
       view.clearTimeout(rotationTimer);
+      node.style.removeProperty(heightProperty);
       track.style.removeProperty(movementProperty);
       track.style.removeProperty(durationProperty);
 

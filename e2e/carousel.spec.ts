@@ -714,3 +714,28 @@ test("a free glide rebounds at a finite end and a new press catches motion in pl
   expect(await movementOf(viewport)).toBe(caught);
   await page.mouse.up();
 });
+
+test("auto height follows intersecting slides and handles an image loading without moving the track", async ({
+  page,
+}) => {
+  const { root, viewport } = await openCarousel(page, "auto-height");
+  await expect(viewport).toHaveCSS("height", "120px");
+  const box = (await viewport.boundingBox())!;
+  const x = box.x + box.width * 0.6;
+  const y = box.y + 60;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - box.width * 0.45, y);
+  await expect(viewport).toHaveCSS("height", "152px");
+  expect(await movementOf(viewport)).toBeCloseTo(-box.width * 0.45, 0);
+  await page.mouse.up();
+
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  await expect.poll(() => movementOf(viewport)).toBeCloseTo(-box.width, 0);
+  await expect(root).not.toHaveAttribute("data-settling");
+  const offset = await movementOf(viewport);
+
+  await root.getByRole("button", { name: "Load taller photo" }).click();
+  await expect(viewport).toHaveCSS("height", "248px");
+  expect(await movementOf(viewport)).toBe(offset);
+});
