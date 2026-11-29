@@ -3,7 +3,7 @@ import { HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { AgendaMarkup, multiDay } from "./agenda.cases.ts";
+import { AgendaMarkup, dstDay, multiDay } from "./agenda.cases.ts";
 import { AgendaEvents, AgendaNoDeps } from "./agenda.ts";
 
 const options = {
@@ -50,6 +50,41 @@ describe("Agenda parts", () => {
           "data-continues-after": false,
           style: /--fd-calendar-event-accent:.*--fd-calendar-event-bg:.*--fd-calendar-event-text:/,
         });
+    }),
+  );
+
+  it.effect("shows and announces both offsets when a timed event crosses the fold", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(AgendaNoDeps, dstDay, options);
+      const range = "1:50 AM GMT-7 – 1:10 AM GMT-8";
+
+      s.expect(Locator.text(range, { exact: true })).toHaveAttribute("data-part", "event-time");
+      s.expect(Locator.attr("aria-label", `${range}, Fall-back walk`)).toHaveCount(1);
+    }),
+  );
+
+  it.effect("exposes selected days and occurrences as pressed buttons", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(
+        AgendaNoDeps,
+        { ...multiDay, selectedDay: "2026-11-02", selectedOccurrence: birthdayTarget },
+        options,
+      );
+
+      s.expect(sunday).toHaveAttributes({
+        "aria-current": "date",
+        "aria-pressed": "false",
+        "data-selected": false,
+      });
+      s.expect(monday).toHaveAttributes({
+        "aria-current": false,
+        "aria-pressed": "true",
+        "data-selected": "",
+      });
+      s.expect(birthday).toHaveAttributes({ "aria-pressed": "true", "data-selected": "" });
+      s.expect(
+        Locator.attr("aria-label", "10:00 AM – 12:00 PM, Library volunteer shift"),
+      ).toHaveAttributes({ "aria-pressed": "false", "data-selected": false });
     }),
   );
 

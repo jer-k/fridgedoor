@@ -63,3 +63,22 @@ test("uses native Enter, Space and touch with roving focus", async ({ page }) =>
   await agenda.getByRole("button", { name: /Maya’s birthday/ }).tap();
   await expect(status).toHaveText("Maya’s birthday · 2026-11-01");
 });
+
+test("exposes selected days and occurrences as pressed buttons", async ({ page }) => {
+  await page.goto(`${workbenchURL}AgendaExample/multi-day?bare`);
+
+  const agenda = page.getByRole("region", { name: "Agenda" });
+
+  await expect(
+    agenda.getByRole("button", { name: "Monday, November 2, 2026", pressed: true }),
+  ).toBeVisible();
+  await expect(
+    agenda.getByRole("button", { name: "Sunday, November 1, 2026", pressed: false }),
+  ).toHaveAttribute("aria-current", "date");
+  await expect(
+    agenda.getByRole("button", { name: /Maya’s birthday/, pressed: true }),
+  ).toBeVisible();
+  await expect(
+    agenda.getByRole("button", { name: /Library volunteer shift/, pressed: false }),
+  ).toBeVisible();
+});

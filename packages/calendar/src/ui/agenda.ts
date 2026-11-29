@@ -40,16 +40,19 @@ function timeLabel(
   if (continuesAfter) return `${formatter.format(start)} – … · ${continues}`;
 
   const startLabel = formatter.format(start);
-  const endLabel = formatter.format(end);
-
-  if (startLabel !== endLabel) return `${startLabel} – ${endLabel}`;
 
   if (start === end) return startLabel;
 
-  const startWithOffset = offsetFormatter.format(start);
-  const endWithOffset = offsetFormatter.format(end);
+  const offset = (instant: number) =>
+    offsetFormatter.formatToParts(instant).find(({ type }) => type === "timeZoneName")?.value;
 
-  return startWithOffset === endWithOffset ? startLabel : `${startWithOffset} – ${endWithOffset}`;
+  if (offset(start) !== offset(end)) {
+    return `${offsetFormatter.format(start)} – ${offsetFormatter.format(end)}`;
+  }
+
+  const endLabel = formatter.format(end);
+
+  return startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 }
 
 /**
@@ -171,6 +174,7 @@ export const AgendaNoDeps = AgendaDef.make({
             "data-today": flag(isToday),
             "data-selected": flag(isSelected),
             "aria-current": isToday ? "date" : undefined,
+            "aria-pressed": String(isSelected),
             "aria-label": dateLabel,
           }),
           list: p.part("ul", (b) =>
@@ -184,6 +188,7 @@ export const AgendaNoDeps = AgendaDef.make({
             const { occurrence, allDay, continuesBefore, continuesAfter } = item;
             const target = occurrenceTarget(day, occurrence);
             const key = occurrenceKey(target);
+            const isSelected = key === selected;
             const time = timeLabel(item, formatter, offsetFormatter, props.labels);
             const title = occurrence.event.title;
             const colour = colours.get(identity(occurrence));
@@ -203,7 +208,8 @@ export const AgendaNoDeps = AgendaDef.make({
                   "data-all-day": flag(allDay),
                   "data-continues-before": flag(continuesBefore),
                   "data-continues-after": flag(continuesAfter),
-                  "data-selected": flag(key === selected),
+                  "data-selected": flag(isSelected),
+                  "aria-pressed": String(isSelected),
                   "aria-label": `${time}, ${title}`,
                 },
                 colour,

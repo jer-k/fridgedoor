@@ -82,8 +82,10 @@ const dense = exampleProps(
   park,
 );
 
-const dst = exampleProps(
+/** Agenda input covering both sides of the Los Angeles fall-back transition. */
+export const dstDay = exampleProps(
   timed("first-hour", "First 1:30 AM", "2026-11-01T08:30:00Z", "2026-11-01T08:45:00Z"),
+  timed("crosses-fold", "Fall-back walk", "2026-11-01T08:50:00Z", "2026-11-01T09:10:00Z"),
   timed("second-hour", "Second 1:30 AM", "2026-11-01T09:30:00Z", "2026-11-01T09:45:00Z"),
 );
 
@@ -170,8 +172,21 @@ const AgendaExample = Html.component({
 export const AgendaCases = Case.make(AgendaExample, {
   empty: { props: { agenda: exampleProps(), density: "standard" } },
   "dense-day": { props: { agenda: dense, density: "standard" } },
-  "multi-day": { props: { agenda: multiDay, density: "standard" } },
-  "dst-day": { props: { agenda: dst, density: "standard" } },
+  "multi-day": {
+    props: {
+      agenda: {
+        ...multiDay,
+        selectedDay: "2026-11-02",
+        selectedOccurrence: {
+          day: "2026-11-01",
+          calendarId: birthday.event.calendarId,
+          occurrenceId: birthday.id,
+        },
+      },
+      density: "standard",
+    },
+  },
+  "dst-day": { props: { agenda: dstDay, density: "standard" } },
   "all-day-only": { props: { agenda: exampleProps(visit, birthday), density: "standard" } },
   "wall-density": { props: { agenda: dense, density: "wall" } },
 });
