@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ],
+  optimizeDeps: { include: ["@effect/ui-devtools", "@effect/ui/testing"] },
   server: {
     host: true,
     proxy,
