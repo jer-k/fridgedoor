@@ -241,6 +241,9 @@ coverage for those views.
     minimum target size and slot height. Each event also gets
     `--fd-calendar-event-accent`/`-bg`/`-text`, which fridgedoor sets from
     the member colour.
+- **Swipe paging.** Use the headless Pager in `@fridgedoor/carousel/pager` for
+  day, week and month navigation. Build a photo Carousel on the same gesture
+  engine later, then use it for the wall display photo frame.
 - **Default theme:** `@fridgedoor/calendar/ui/styles.css`, opt-in.
   - Plain CSS scoped to the calendar root, keyed on the data attributes and
     variables above. No Tailwind, so npm consumers need no build setup.

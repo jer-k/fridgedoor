@@ -20,6 +20,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: "@fridgedoor/carousel",
+          root: "packages/carousel",
+          include: ["src/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "@fridgedoor/server",
           root: "apps/server",
           include: ["test/**/*.test.ts"],

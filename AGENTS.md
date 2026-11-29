@@ -28,6 +28,7 @@ Every device shares one server, so they all see the same data.
 
 ```text
 packages/calendar Calendar model, recurrence, ICS, SQL store, layout and headless views
+packages/carousel Headless swipe Pager and gesture math
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 apps/server       HttpApi handlers, SqlClient layer, migrations
 apps/web          Effect UI app (Vite)
@@ -72,6 +73,10 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   used only by `packages/calendar/src/ui`. The `@fridgedoor/calendar/sql`
   subpath persists the model through Effect's `SqlClient`. SQL drivers belong
   to the server and may be used by the calendar package's integration tests.
+
+- **Carousel library**: keep `packages/carousel` independent of fridgedoor and
+  browser-only. Its headless Pager and optional layout CSS are exported by
+  subpath.
 
 - **Filenames** use lowercase kebab-case for TypeScript and JavaScript. Use
   lowercase package subpaths and test suffixes such as `.scene.test.ts`.
