@@ -442,9 +442,12 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     );
   });
 
-  const readImport = Effect.fn(function* (text: string) {
+  const readImport = Effect.fn(function* (
+    text: string,
+    omitExtraValue?: (value: string) => boolean,
+  ) {
     const document = yield* Effect.flatMap(
-      tryIcs(() => parseForImport(text)),
+      tryIcs(() => parseForImport(text, omitExtraValue)),
       Effect.fromResult,
     );
 
@@ -654,8 +657,9 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     expectedState: string | null,
     state: SyncState,
     text?: string,
+    omitExtraValue?: (value: string) => boolean,
   ) {
-    const document = text === undefined ? undefined : yield* readImport(text);
+    const document = text === undefined ? undefined : yield* readImport(text, omitExtraValue);
     const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
 
     return yield* sql.withTransaction(

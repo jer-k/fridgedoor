@@ -1,4 +1,4 @@
-import { Clock, Effect, Predicate, Schema, Stream } from "effect";
+import { Clock, Effect, Predicate, Result, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, Url } from "effect/http";
 import { CalendarStore } from "./sql/index.ts";
 import type { SyncState, Versioned } from "./sql/index.ts";
@@ -53,6 +53,10 @@ const invalidUrl = () =>
 
 interface FeedUrl {
   readonly href: string;
+  readonly host: string;
+  readonly pathname: string;
+  readonly port: string;
+  readonly search: string;
   readonly protocol: string;
   readonly username: string;
   readonly password: string;
@@ -192,6 +196,46 @@ export const fetchIcsFeed = Effect.fn(
     ),
 );
 
+const decodedUrl = (value: string) =>
+  Result.getOrElse(
+    Result.try(() => decodeURIComponent(value)),
+    () => value,
+  );
+
+function feedReferences(configuredUrl: string, effectiveUrl: string) {
+  const variants = new Set<string>();
+
+  for (const address of new Set([configuredUrl, effectiveUrl])) {
+    const url: FeedUrl = Result.getOrThrow(Url.fromString(address));
+    const path = url.pathname.replace(/\/+$/, "");
+    const schemes = url.protocol === "https:" ? ["https:", "webcal:", "webcals:"] : [url.protocol];
+
+    const hosts =
+      url.port === ""
+        ? [url.host, `${url.host}:${url.protocol === "https:" ? 443 : 80}`]
+        : [url.host];
+
+    for (const scheme of schemes) {
+      for (const host of hosts) {
+        for (const suffix of [url.pathname, path, path + "/"]) {
+          const variant = `${scheme}//${host}${suffix}${url.search}`.toLowerCase();
+          variants.add(variant);
+          variants.add(decodedUrl(variant).toLowerCase());
+        }
+      }
+    }
+  }
+
+  const addresses = Array.from(variants);
+
+  return (value: string) => {
+    const normalized = value.replace(/\\([,;])/g, "$1").toLowerCase();
+    const decoded = decodedUrl(normalized).toLowerCase();
+
+    return addresses.some((url) => normalized.includes(url) || decoded.includes(url));
+  };
+}
+
 const storageError = () =>
   new IcsFeedError({ kind: "storage", message: "Could not store the feed sync result" });
 
@@ -221,6 +265,9 @@ export const applyIcsFeed = Effect.fn(function* (
         failureCount: 0,
       },
       response.kind === "snapshot" ? response.text : undefined,
+      response.kind === "snapshot"
+        ? feedReferences(response.configuredUrl, response.validators.effectiveUrl)
+        : undefined,
     )
     .pipe(
       Effect.catchIf(

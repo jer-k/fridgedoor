@@ -267,6 +267,67 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect("omits configured and redirected feed addresses from exported metadata", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const calendarId = SecureRandom.uuidV4Unsafe();
+        const params = { calendarId };
+        const configured = "https://source.example.test/hidden-source/feed.ics/?view=public";
+        const effective = "https://cdn.example.test/hidden-target/feed.ics?view=public";
+        fake.replies.set(configured, { kind: "redirect", location: effective });
+        fake.replies.set(effective, {
+          kind: "snapshot",
+          etag: '"metadata"',
+          body: ics(
+            `SOURCE:${effective}`,
+            "URL:webcal://source.example.test/hidden-source/feed.ics?view=public",
+            `X-FROM;X-SECRET="${configured}";X-KEEP=yes:Keep this property`,
+            'X-WR-CALNAME;X-ADDRESS="https://CDN.example.test:443/hidden-target/feed.ics/?view=public":Name',
+            "BEGIN:VJOURNAL",
+            "X-NOTE:Keep this component",
+            `X-FEED:Fetched from ${effective}`,
+            "END:VJOURNAL",
+            vevent(
+              "private-metadata",
+              "Visible event",
+              `X-ORIGIN:Fetched from ${configured}`,
+              "BEGIN:VALARM",
+              `X-FEED:${effective}`,
+              "X-NOTE:Keep this alarm",
+              "END:VALARM",
+            ),
+          ),
+        });
+
+        const created = yield* client.calendars.create({
+          payload: {
+            value: calendar({ id: calendarId }),
+            source: "ics",
+            ownerId: null,
+            url: configured,
+          },
+        });
+
+        const listed = yield* client.calendars.list();
+        const exported = (yield* client.calendars.exportIcs({ params })).replace(/\r?\n[ \t]/g, "");
+        const event = yield* client.events.get({ params: { ...params, uid: "private-metadata" } });
+        yield* client.calendars.remove({ params, query: { version: created.version } });
+
+        for (const output of [
+          JSON.stringify(created),
+          JSON.stringify(listed),
+          JSON.stringify(event),
+          exported,
+        ]) {
+          assert.notMatch(output, /hidden-source|hidden-target/);
+        }
+
+        assert.include(exported, "X-FROM;X-KEEP=yes:Keep this property");
+        assert.include(exported, "X-NOTE:Keep this component");
+        assert.include(exported, "X-NOTE:Keep this alarm");
+      }),
+    );
+
     it.effect("reads each calendar and its owner together in one SQL statement", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
