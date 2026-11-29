@@ -13,9 +13,15 @@ pnpm dev          # http://localhost:5173, also reachable on your LAN
 ```
 
 The server stores data in SQLite at `apps/server/data/fridgedoor.db` by
-default. To use Postgres, set `DATABASE_URL` (see
-`apps/server/.env.example`). `docker compose up -d postgres` starts one
-locally.
+default. Use `:memory:` for a temporary SQLite database. To develop against
+local Postgres, run `docker compose up -d postgres`, then set
+`DATABASE_URL=postgres://fridgedoor:fridgedoor@localhost:5432/fridgedoor`.
+Use the same URL for `TEST_DATABASE_URL` to run the Postgres integration tests.
+
+See `apps/server/.env.example` for the remaining server settings.
+`CALENDAR_TABLE_PREFIX` names the calendar store tables and their migration
+history. `CALENDAR_ICS_MAX_BYTES` limits ICS uploads in bytes and defaults
+to 10 MiB.
 
 ## Code quality
 

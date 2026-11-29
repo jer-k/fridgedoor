@@ -1,7 +1,7 @@
 import { Query } from "@effect/ui";
-import { DatabaseUnavailable, Health } from "@fridgedoor/domain/Health";
+import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
 import { Effect } from "effect";
-import { Api } from "../services/Api.ts";
+import { Api } from "../services/api.ts";
 
 export class GetHealth extends Query.Service<GetHealth>()("system/GetHealth", {
   success: Health,
@@ -12,11 +12,7 @@ export class GetHealth extends Query.Service<GetHealth>()("system/GetHealth", {
     Effect.gen(function* () {
       const api = yield* Api;
 
-      return () =>
-        api.system.health().pipe(
-          // A server that can't be reached reads as unavailable too.
-          Effect.mapError(() => new DatabaseUnavailable()),
-        );
+      return () => api.system.health().pipe(Effect.mapError(() => new DatabaseUnavailable()));
     }),
   );
 }

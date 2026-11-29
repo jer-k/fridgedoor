@@ -25,6 +25,7 @@ export default defineConfig({
     "tools/oxlint/anti-slop/**",
   ],
   jsPlugins: [
+    { name: "fridgedoor", specifier: "./tools/oxlint/fridgedoor/index.ts" },
     { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },
     {
       name: "anti-slop-effect",
@@ -33,19 +34,74 @@ export default defineConfig({
   ],
   overrides: [
     {
-      files: ["packages/calendar/src/**/*.ts"],
+      files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
       rules: {
-        // A future src/ui/** override may allow @effect/ui imports.
+        "unicorn/filename-case": ["error", { case: "kebabCase", multipleFileExtensions: false }],
+      },
+    },
+    {
+      files: ["packages/*/src/**"],
+      rules: {
+        "fridgedoor/require-export-jsdoc": "error",
+      },
+    },
+    {
+      files: ["packages/domain/**", "apps/web/**"],
+      rules: {
         "no-restricted-imports": [
           "error",
           {
-            patterns: [{ regex: "^(@fridgedoor/|@effect/ui|node:|/)|(^|/)\\.\\.(/|$)" }],
+            patterns: [
+              {
+                regex: "^@fridgedoor/calendar(?:$|/(?:sql|ics|testing)(?:/|$))",
+                message: "Use @fridgedoor/calendar/model in the domain and browser.",
+              },
+            ],
           },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/src/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex:
+                  "^(@fridgedoor/|@effect/(ui|sql-)|node:|effect/(sql|reactivity)(/|$)|/)|(^|/)\\.\\.(/|$)",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/src/sql/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              { regex: "^(@fridgedoor/|@effect/(ui|sql-)|node:|/)|(^|/)\\.\\./\\.\\.(/|$)" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/test/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [{ regex: "^(@fridgedoor/|@effect/ui|/)" }] },
         ],
       },
     },
   ],
   rules: {
+    "fridgedoor/no-inline-comments": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",

@@ -5,9 +5,12 @@
   "description": "Schemas, errors and the HttpApi contract shared by the web app and the server",
   "type": "module",
   "exports": {
-    "./*": "./src/*.ts"
+    "./api": "./src/api.ts",
+    "./calendar": "./src/calendar.ts",
+    "./health": "./src/health.ts"
   },
   "dependencies": {
+    "@fridgedoor/calendar": "workspace:*",
     "effect": "catalog:"
   }
 }

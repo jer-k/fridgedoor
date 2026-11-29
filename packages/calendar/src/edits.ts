@@ -22,24 +22,29 @@ import { ruleStarts } from "./rrule-adapter.ts";
 import { compact } from "./rrule.ts";
 import { compareStarts, instant, recurrenceKey, translatedStart, wall } from "./time.ts";
 
+/** Use this time zone to interpret date and floating times while finding and shifting original slots. */
 export interface EditOptions {
   readonly timeZone: string;
 }
 
+/** Split options with an optional distinct, nonempty UID for the resulting following series. */
 export interface FollowingOptions extends EditOptions {
   readonly newUid?: string;
 }
 
+/** Replacement master and complete override set to persist together. */
 export interface EditedSeries {
   readonly event: Event;
   readonly overrides: ReadonlyArray<Override>;
 }
 
+/** Result of splitting a series. The shortened original is absent when no slot precedes the split. */
 export interface FollowingEdit {
   readonly original?: EditedSeries;
   readonly following: EditedSeries;
 }
 
+/** Invalid input or occurrence identity, or a recurrence calculation that exceeds its budget. */
 export type EditError = ExpansionError | InvalidRecurrenceId;
 
 function runEdit<A>(run: () => A): Result.Result<A, EditError> {
@@ -72,6 +77,7 @@ function requireOccurrence(event: Event, recurrenceId: TimeValue, zone: string):
   throw new InvalidRecurrenceId({ recurrenceId });
 }
 
+/** Upsert a patch at the original recurrence ID and clear any prior cancellation. An excluded or missing slot returns InvalidRecurrenceId. */
 export function editOccurrence(
   event: Event,
   overrides: ReadonlyArray<Override>,
@@ -82,6 +88,7 @@ export function editOccurrence(
   return updateOccurrence(event, overrides, recurrenceId, patch, false, options);
 }
 
+/** Mark the original recurrence ID as cancelled while retaining prior patch details. An excluded or missing slot returns InvalidRecurrenceId. */
 export function cancelOccurrence(
   event: Event,
   overrides: ReadonlyArray<Override>,
@@ -137,7 +144,20 @@ export function editAll(
   return runEdit(() => revise(event, overrides, event.start, patch, options.timeZone));
 }
 
-/** Split at the original start, even if an override moved the actual occurrence. */
+/**
+ * Apply a patch from the selected original recurrence ID onward, even if that
+ * occurrence has moved. The shortened original is present only if a slot
+ * precedes the split. An excluded or missing slot returns InvalidRecurrenceId.
+ *
+ * @example
+ * import { editFollowing } from "@fridgedoor/calendar";
+ * import { event, utc } from "@fridgedoor/calendar/testing";
+ *
+ * const series = event({ rrule: { freq: "DAILY", count: 3 } });
+ * const result = editFollowing(series, [], utc("2026-01-02T09:00:00Z"), {
+ *   title: "New title from January 2",
+ * }, { timeZone: "UTC" });
+ */
 export function editFollowing(
   event: Event,
   overrides: ReadonlyArray<Override>,

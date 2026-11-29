@@ -21,25 +21,30 @@ import {
 import type { Extra, RDate, RRule, TimeValue } from "./model.ts";
 import { formatRRule, parseRRule } from "./rrule.ts";
 
+/** An invalid ICS document or model value that cannot be represented as ICS, with a diagnostic message. */
 export class IcsError extends Schema.TaggedError<IcsError, { readonly brand: unique symbol }>()(
   "IcsError",
   { message: Schema.String },
 ) {}
 
+/** Detached VEVENT associated with its calendar and master UID. */
 export const IcsOverride = Schema.Struct({
   calendarId: Schema.String,
   uid: Schema.String,
   override: Override,
 });
 
+/** Decoded ICS override keyed by calendar, series UID and original recurrence ID. */
 export type IcsOverride = typeof IcsOverride.Type;
 
+/** Calendar collection with event masters and detached occurrence overrides. */
 export const IcsDocument = Schema.Struct({
   calendars: Schema.Array(Calendar),
   events: Schema.Array(Event),
   overrides: Schema.Array(IcsOverride),
 });
 
+/** Decoded calendar interchange payload. Events and overrides refer to calendars by ID. */
 export type IcsDocument = typeof IcsDocument.Type;
 
 type Property = typeof ExtraProperty.Type;
@@ -58,7 +63,7 @@ const decodeComponents = Schema.decodeUnknownSync(
   Schema.Union([componentSchema, Schema.Array(componentSchema)]),
 );
 
-// ical.js uses plain Errors for these recurrence value conversions in its parser.
+/** Recognize malformed recurrence values because ical.js reports these parser failures as plain Errors. */
 const icalValueError =
   /^(?:Could not extract integer from "|invalid (?:frequency|WKST value|BYDAY value) "|BY[A-Z]+: invalid value ")/;
 
@@ -82,10 +87,10 @@ function propertyValue(property: Property | undefined): string | undefined {
   return value;
 }
 
+/** Decode escaped text in calendar-level X-properties when older producers omit VALUE=TEXT. */
 function calendarText(property: Property | undefined): string | undefined {
   const value = propertyValue(property);
 
-  // Older producers omit VALUE=TEXT on their calendar-level X-properties.
   if (property?.[2] !== "unknown") return value;
 
   return value?.replace(/\\([nN,;\\])/g, (match, escaped: string) =>
@@ -179,6 +184,7 @@ class Reader {
   }
 }
 
+/** Project explicit values in custom VTIMEZONEs to UTC because the model requires an IANA identifier for a zoned time. Interpret an unresolved TZID in UTC. */
 function readTime(property: Property, zones: ReadonlyMap<string, ICAL.Timezone>): TimeValue {
   const value = propertyValue(property);
 
@@ -199,8 +205,6 @@ function readTime(property: Property, zones: ReadonlyMap<string, ICAL.Timezone>)
 
   if (mapped !== undefined) return ZonedValue.make({ value, timeZone: mapped });
 
-  // A custom VTIMEZONE has no IANA representation. Resolve each explicit value
-  // to UTC using that definition. An unresolved TZID falls back to UTC.
   const { value: validated } = FloatingValue.make({ value });
 
   if (definition === undefined) return UtcValue.make({ value: `${validated}Z` });
@@ -291,6 +295,7 @@ function readRule(reader: Reader): RRule | undefined {
   return Result.getOrThrow(parseRRule(line.slice("RRULE:".length)));
 }
 
+/** Retain RECURRENCE-ID on standalone detached events so a later import can recognize them. Use it as DTSTART when the export omits DTSTART. */
 function readEvent(
   component: Component,
   calendarId: string,
@@ -328,8 +333,6 @@ function readEvent(
     };
   }
 
-  // Orphans retain their RECURRENCE-ID as an extra property and are displayed
-  // as standalone events, using it as DTSTART if the export omitted DTSTART.
   const orphanId = component[1].find(([name]) => name === "recurrence-id");
   const start = details.start ?? (orphanId === undefined ? undefined : readTime(orphanId, zones));
 
@@ -352,12 +355,18 @@ function readEvent(
   return Event.make(event);
 }
 
+interface DetachedEvent {
+  readonly standalone: Event;
+  readonly entry: IcsOverride;
+}
+
 function readCalendar(
   component: Component,
   index: number,
   calendars: Calendar[],
   events: Event[],
   overrides: IcsOverride[],
+  detached: DetachedEvent[] | undefined,
 ): void {
   const reader = new Reader(component);
 
@@ -416,19 +425,48 @@ function readCalendar(
   for (const child of children) {
     const uid = propertyText(child[1], "uid");
 
-    const isOverride =
-      uid !== undefined && masters.has(uid) && child[1].some(([name]) => name === "recurrence-id");
-
+    const hasRecurrenceId = child[1].some(([name]) => name === "recurrence-id");
+    const isOverride = uid !== undefined && masters.has(uid) && hasRecurrenceId;
     const item = readEvent(child, id, zones, !isOverride);
 
     if ("override" in item) overrides.push(item);
-    else events.push(item);
+    else if (detached !== undefined && hasRecurrenceId) {
+      const entry = readEvent(child, id, zones, false);
+
+      if ("override" in entry) detached.push({ standalone: item, entry });
+    } else events.push(item);
   }
 }
 
-/** Decode one or more VCALENDAR objects. A TZID with neither a known name nor
- * a VTIMEZONE definition is treated as UTC. */
+/**
+ * Decode one or more VCALENDAR objects, preserving unmodelled ICS fields.
+ * A TZID without a known name or VTIMEZONE definition is interpreted in UTC.
+ * Malformed calendar data returns IcsError.
+ *
+ * @example
+ * import { parse } from "@fridgedoor/calendar/ics";
+ *
+ * const result = parse([
+ *   "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Example//EN",
+ *   "BEGIN:VEVENT", "UID:meeting", "DTSTART:20260101T090000Z",
+ *   "DTSTAMP:20251201T000000Z", "END:VEVENT", "END:VCALENDAR", "",
+ * ].join("\r\n"));
+ */
 export function parse(text: string): Result.Result<IcsDocument, IcsError> {
+  return parseDocument(text);
+}
+
+/** Keep both interpretations of a detached VEVENT so imports can match stored masters. */
+export function parseForImport(text: string) {
+  const detached: DetachedEvent[] = [];
+
+  return Result.map(parseDocument(text, detached), (document) => ({ ...document, detached }));
+}
+
+function parseDocument(
+  text: string,
+  detached?: DetachedEvent[],
+): Result.Result<IcsDocument, IcsError> {
   try {
     const decoded = decodeComponents(parseCalendarText(text.replace(/^\uFEFF/, "")));
     const components = isComponent(decoded) ? [decoded] : decoded;
@@ -438,7 +476,7 @@ export function parse(text: string): Result.Result<IcsDocument, IcsError> {
 
     for (const component of components) {
       if (component[0] !== "vcalendar") throw new IcsError({ message: "Expected VCALENDAR" });
-      readCalendar(component, calendars.length, calendars, events, overrides);
+      readCalendar(component, calendars.length, calendars, events, overrides, detached);
     }
 
     if (calendars.length === 0) throw new IcsError({ message: "Expected VCALENDAR" });
@@ -555,7 +593,14 @@ function eventProperties(uid: string, details: OccurrencePatch): Property[] {
 }
 
 function extraComponents(extra: Extra | undefined): Component[] {
-  return extra?.components?.map((text) => decodeComponent(ICAL.parse(text))) ?? [];
+  return extra?.components?.map((text) => decodeComponent(parseCalendarText(text))) ?? [];
+}
+
+/** Check preserved properties and component text with the same codec as export. */
+export function validateIcsExtra(extra: Extra | undefined): void {
+  if (extra === undefined) return;
+
+  writeComponent(["vcalendar", extra.properties ?? [], extraComponents(extra)], []);
 }
 
 function eventComponent(event: Event): Component {
@@ -649,7 +694,18 @@ function serializeCalendar(calendar: Calendar, events: ReadonlyArray<Component>)
   return ["vcalendar", properties, [...children, ...events]];
 }
 
-/** Serialize with CRLF and UTF-8 line folding. A missing DTSTAMP uses the Unix epoch. */
+/**
+ * Encode calendars and their events as ICS with CRLF and folding at 75 UTF-8
+ * octets. A missing DTSTAMP uses the Unix epoch.
+ *
+ * @throws IcsError for invalid calendar references or unrepresentable ICS values.
+ *
+ * @example
+ * import { serialize } from "@fridgedoor/calendar/ics";
+ * import { calendar, event } from "@fridgedoor/calendar/testing";
+ *
+ * const text = serialize({ calendars: [calendar()], events: [event()], overrides: [] });
+ */
 export function serialize(document: IcsDocument): string {
   const grouped = new Map<string, Component[]>();
 

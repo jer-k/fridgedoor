@@ -6,7 +6,6 @@ coverage/
 /test-results/
 **/*.tsbuildinfo
 
-# Local data and secrets
 data/
 .env
 .env.*

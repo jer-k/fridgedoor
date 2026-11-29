@@ -11,6 +11,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
+    "@fridgedoor/calendar": "workspace:*",
     "@fridgedoor/domain": "workspace:*",
     "effect": "catalog:"
   }

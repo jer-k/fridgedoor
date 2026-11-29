@@ -4,7 +4,7 @@ import { TimeZone } from "./model.ts";
 
 const isTimeZone = Schema.is(TimeZone);
 
-// CLDR windowsZones.xml, territory 001 (the global default for each Windows ID).
+/** The CLDR windowsZones.xml territory 001 entries give the global default for each Windows ID. */
 const windowsZones = new Map([
   ["Dateline Standard Time", "Etc/GMT+12"],
   ["UTC", "UTC"],
@@ -51,6 +51,7 @@ const windowsZones = new Map([
   ["New Zealand Standard Time", "Pacific/Auckland"],
 ]);
 
+/** Resolve an IANA name, a common Windows ID or a slash-prefixed TZID. Return undefined for unknown names. */
 export function ianaZone(name: string): string | undefined {
   const mapped = windowsZones.get(name) ?? name.replace(/^\//, "");
 

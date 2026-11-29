@@ -1,9 +1,12 @@
-import { FridgedoorApi } from "@fridgedoor/domain/Api";
-import { DatabaseUnavailable, Health } from "@fridgedoor/domain/Health";
+import { FridgedoorApi } from "@fridgedoor/domain/api";
+import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
 import { Effect, Layer } from "effect";
 import { HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient } from "effect/sql";
+
+import { CalendarsHandlers, EventsHandlers, MembersHandlers } from "./calendar-api.ts";
+import { Household } from "./household.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
   FridgedoorApi,
@@ -28,5 +31,12 @@ const SystemHandlers = HttpApiBuilder.group(
 );
 
 export const ApiLive = HttpApiBuilder.layer(FridgedoorApi).pipe(
-  Layer.provide([SystemHandlers, HttpServer.layerServices]),
+  Layer.provide([
+    SystemHandlers,
+    CalendarsHandlers,
+    EventsHandlers,
+    MembersHandlers,
+    HttpServer.layerServices,
+  ]),
+  Layer.provide(Household.layer),
 );

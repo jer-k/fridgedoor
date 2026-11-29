@@ -1,6 +1,6 @@
 import { RRuleTemporal } from "rrule-temporal";
 import { OccurrenceLimitExceeded, isDateValue, isUtcValue } from "./model.ts";
-import type { Event, TimeValue } from "./model.ts";
+import type { Event, RRule, TimeValue } from "./model.ts";
 import { formatRRule } from "./rrule.ts";
 import { fromWall, instant, parseTimeInput, previousGapOffset, wall, zoneOf } from "./time.ts";
 
@@ -42,15 +42,7 @@ export function ruleStarts(
 
   if (Temporal.ZonedDateTime.compare(lower, before) > 0) return [];
 
-  const engine = new RRuleTemporal({
-    dtstart,
-    rruleString: `RRULE:${formatRRule(rule)}`,
-    temporal: Temporal,
-    includeDtstart: true,
-    maxIterations: workLimit,
-    maxCandidateEvaluations: workLimit,
-    cache: false,
-  });
+  const engine = makeEngine(rule, dtstart);
 
   try {
     const starts: TimeValue[] = [];
@@ -67,15 +59,45 @@ export function ruleStarts(
 
     return starts;
   } catch (error) {
-    if (
-      error instanceof Error &&
-      /maximum (?:iterations|candidate evaluations)/i.test(error.message)
-    ) {
+    if (error instanceof Error && isWorkLimit(error)) {
       throw new OccurrenceLimitExceeded({ limit: workLimit });
     }
 
     throw error;
   }
+}
+
+function makeEngine(rule: RRule, dtstart: Temporal.ZonedDateTime, budget = workLimit) {
+  return new RRuleTemporal({
+    dtstart,
+    rruleString: `RRULE:${formatRRule(rule)}`,
+    temporal: Temporal,
+    includeDtstart: true,
+    maxIterations: budget,
+    maxCandidateEvaluations: budget,
+    cache: false,
+  });
+}
+
+/** A bounded attempt to find a COUNT rule's last wall time on the neutral axis. */
+export function countedRuleEnd(event: Event): Temporal.ZonedDateTime | undefined {
+  const rule = event.rrule;
+
+  const budget = 10_000;
+
+  if (rule?.count === undefined || rule.count > budget) return undefined;
+
+  try {
+    return makeEngine(rule, wall(event.start).toZonedDateTime("UTC"), budget).all().at(-1);
+  } catch (error) {
+    if (error instanceof Error && (isWorkLimit(error) || error instanceof RangeError))
+      return undefined;
+    throw error;
+  }
+}
+
+function isWorkLimit(error: Error): boolean {
+  return /maximum (?:iterations|candidate evaluations)/i.test(error.message);
 }
 
 /**

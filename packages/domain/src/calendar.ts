@@ -1,0 +1,121 @@
+import {
+  Calendar,
+  Event,
+  OccurrencePatch,
+  Override,
+  SeriesPatch,
+  TimeValue,
+  TimeZone,
+} from "@fridgedoor/calendar/model";
+import { Schema } from "effect";
+import { HttpApiSchema } from "effect/http-api";
+
+/** Nonempty string identifying a member, calendar or event UID. */
+export const Id = Schema.String.check(Schema.isNonEmpty());
+
+/** Opaque nonempty revision token supplied with conditional writes. */
+export const Version = Schema.String.check(Schema.isNonEmpty());
+
+/** Editable member display name and colour. The display name must be nonempty. */
+export const MemberDetails = Schema.Struct({
+  name: Schema.String.check(Schema.isNonEmpty()),
+  colour: Schema.String,
+});
+
+/** Decoded member details for creating or updating a household member. */
+export type MemberDetails = typeof MemberDetails.Type;
+
+/** Household member response with identity, display details and current revision token. */
+export const Member = Schema.Struct({ id: Id, ...MemberDetails.fields, version: Version });
+
+/** Supported calendar origins in the API, including local data, ICS, Google and CalDAV. */
+export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav"]);
+
+/** Decoded source identifier persisted with household calendar metadata. */
+export type CalendarSource = typeof CalendarSource.Type;
+
+/** Calendar metadata and source association. A null owner means the calendar has no household member owner. */
+export const CalendarWrite = Schema.Struct({
+  value: Calendar,
+  source: CalendarSource,
+  ownerId: Schema.NullOr(Id),
+});
+
+/** Decoded calendar write payload, excluding the separate revision precondition. */
+export type CalendarWrite = typeof CalendarWrite.Type;
+
+/** Calendar metadata and ownership with the revision token for a later conditional write. */
+export const StoredCalendar = Schema.Struct({ ...CalendarWrite.fields, version: Version });
+
+/** Event master and complete set of exceptions keyed by their original recurrence times. */
+export const Series = Schema.Struct({ event: Event, overrides: Schema.Array(Override) });
+
+/** Stored series with the revision token needed to update, edit or delete it. */
+export const StoredEvent = Schema.Struct({ value: Series, version: Version });
+
+/** Series edit request. A null patch in scope this cancels the occurrence identified by its original start. */
+export const EditSeries = Schema.Union([
+  Schema.Struct({
+    scope: Schema.Literal("this"),
+    recurrenceId: TimeValue,
+    patch: Schema.NullOr(OccurrencePatch),
+  }),
+  Schema.Struct({
+    scope: Schema.Literal("following"),
+    recurrenceId: TimeValue,
+    patch: SeriesPatch,
+    newUid: Schema.optionalKey(Id),
+  }),
+  Schema.Struct({ scope: Schema.Literal("all"), patch: SeriesPatch }),
+]);
+
+const OccurrenceFilter = Schema.Array(Id).check(Schema.isMaxLength(200));
+
+/** Half-open instant query in the given read zone. Each optional calendar or member filter accepts up to 200 IDs. */
+export const OccurrenceQuery = Schema.Struct({
+  from: Schema.String,
+  to: Schema.String,
+  timeZone: TimeZone,
+  calendars: Schema.optionalKey(OccurrenceFilter),
+  members: Schema.optionalKey(OccurrenceFilter),
+});
+
+/** Feed signal indicating subscription readiness or a committed change that callers can refetch. */
+export const Change = Schema.Literals(["ready", "changed"]);
+
+/** HTTP 404 for an unknown resource, identified by its ID or UID. */
+export class NotFound extends Schema.TaggedError<NotFound, { readonly brand: unique symbol }>()(
+  "NotFound",
+  { id: Id },
+) {}
+
+/** HTTP 409 for a stale revision or an ID that is already in use. */
+export class Conflict extends Schema.TaggedError<Conflict, { readonly brand: unique symbol }>()(
+  "Conflict",
+  { id: Id },
+) {}
+
+/** HTTP 400 with a diagnostic for invalid calendar data or an unsupported operation. */
+export class InvalidCalendarRequest extends Schema.TaggedError<
+  InvalidCalendarRequest,
+  { readonly brand: unique symbol }
+>()("InvalidCalendarRequest", { message: Schema.String }) {}
+
+/** HTTP 413 reporting the configured maximum ICS upload size in bytes. */
+export class IcsUploadTooLarge extends Schema.TaggedError<
+  IcsUploadTooLarge,
+  { readonly brand: unique symbol }
+>()("IcsUploadTooLarge", { limit: Schema.Int }) {}
+
+/** HTTP 500 when a stored calendar cannot be exported as a text/calendar feed. */
+export class CalendarFeedUnavailable extends Schema.TaggedError<
+  CalendarFeedUnavailable,
+  { readonly brand: unique symbol }
+>()("CalendarFeedUnavailable", {}) {}
+
+/** Shared API mapping for missing resources, version conflicts and invalid calendar requests. */
+export const CalendarErrors = [
+  NotFound.pipe(HttpApiSchema.status(404)),
+  Conflict.pipe(HttpApiSchema.status(409)),
+  InvalidCalendarRequest.pipe(HttpApiSchema.status(400)),
+] as const;

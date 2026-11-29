@@ -1,8 +1,8 @@
-import { GetHealth } from "#queries/GetHealth";
+import { GetHealth } from "#queries/get-health";
 import { Case } from "@effect/ui/testing";
-import { DatabaseUnavailable, Health } from "@fridgedoor/domain/Health";
+import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
 import { Effect } from "effect";
-import { AppNoDeps } from "./App.ts";
+import { AppNoDeps } from "./app.ts";
 
 export const AppCases = Case.make(AppNoDeps, {
   "connected-sqlite": {

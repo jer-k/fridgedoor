@@ -10,7 +10,6 @@ export default defineConfig({
     DevToolsVite.plugin({ workbench: { cases: "/src/**/*.cases.ts", setup: "/src/styles.css" } }),
   ],
   server: {
-    // Listen on the LAN so a tablet can load the dev server.
     host: true,
     proxy,
   },
