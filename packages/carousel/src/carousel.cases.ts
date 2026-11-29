@@ -1,0 +1,284 @@
+import { UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Case } from "@effect/ui/testing";
+import { Schema } from "effect";
+import { Carousel, CarouselProps } from "./carousel.ts";
+import { Pager } from "./pager.ts";
+
+const names = ["Dunes", "Glacier", "Pines", "Headland", "Salt flats", "Canyon"];
+
+const palettes = [
+  ["#fcaa74", "#c95c45", "#83332f"],
+  ["#cbe9ec", "#5da4c1", "#335f82"],
+  ["#d2d9ab", "#73917b", "#294d43"],
+  ["#f0d6aa", "#39839a", "#17525c"],
+  ["#f3c8c8", "#b479ac", "#634c79"],
+  ["#ffcba1", "#a4494a", "#532841"],
+];
+
+const controls = {
+  minBlockSize: "44px",
+  minInlineSize: "44px",
+  padding: "8px 14px",
+};
+
+const ExampleProps = Schema.Struct({
+  ...CarouselProps.fields,
+  layout: Schema.optional(Schema.Literals(["cards", "loop", "variable", "synced"])),
+});
+
+const Message = UiSchema.TaggedEnum({
+  RequestedSlide: { index: Schema.Int },
+  RequestedPlayback: { playing: Schema.Boolean },
+  RequestedStrip: { index: Schema.Int },
+});
+
+const CarouselExample = Html.component({
+  name: "CarouselExample",
+  props: ExampleProps,
+  model: Schema.Struct({ index: Schema.Int, stripIndex: Schema.Int, playing: Schema.Boolean }),
+  message: Message,
+}).make({
+  init: ({ props }) => ({ index: props.index, stripIndex: 0, playing: props.playing ?? false }),
+  update: {
+    RequestedSlide: ($, { index }) => $.evolve({ index }),
+    RequestedStrip: ($, { index }) => $.evolve({ stripIndex: index }),
+    RequestedPlayback: ($, { playing }) => $.evolve({ playing }),
+  },
+  view: (h, model) => {
+    const { layout, ...props } = h.props;
+
+    return h.div.children(
+      Carousel(h, {
+        key: "photos",
+        props: { ...props, index: model.index, playing: model.playing },
+        onEmit: {
+          RequestedIndex: ({ index }) => Message.RequestedSlide({ index }),
+          RequestedRotation: ({ playing }) => Message.RequestedPlayback({ playing }),
+        },
+        view: (carousel) =>
+          carousel
+            .root(h.section)
+            .style({
+              display: "grid",
+              gap: "12px",
+              margin: "12px",
+              maxInlineSize: "940px",
+              minInlineSize: "260px",
+              inlineSize: layout === "cards" ? "min(85vw, 780px)" : "min(92vw, 940px)",
+              containerType: "inline-size",
+              containerName: "cards",
+              resize: layout === "cards" ? "horizontal" : undefined,
+              overflow: "hidden",
+            })
+            .children(
+              h.div.style({ display: "flex", flexWrap: "wrap", gap: "8px" }).children(
+                props.playLabel === undefined
+                  ? undefined
+                  : carousel
+                      .rotation(h.button)
+                      .style(controls)
+                      .children(carousel.playing ? props.pauseLabel : props.playLabel),
+                carousel.previous(h.button).style(controls).children("Previous photo"),
+                carousel.next(h.button).style(controls).children("Next photo"),
+              ),
+              carousel
+                .viewport(h.div)
+                .attrs({ role: "group", "aria-label": "Photos", "data-carousel-example": layout })
+                .style({
+                  blockSize:
+                    props.orientation === "vertical" ? "min(55vh, 520px)" : "min(37vh, 420px)",
+                })
+                .children(
+                  carousel.track(h.div).children(
+                    carousel.slides.map(({ id, index, slide, panel, near }) => {
+                      const [sky, land, shade] = palettes[index % palettes.length]!;
+
+                      const flexible = {
+                        loop: "calc(100% / 3)",
+                        variable: 34 + (index % 3) * 14 + "%",
+                      };
+
+                      const flexBasis =
+                        layout === "loop" || layout === "variable" ? flexible[layout] : undefined;
+
+                      return slide(h.article.key(id))
+                        .attr("aria-label", names[index])
+                        .style({ flexBasis })
+                        .children(
+                          panel(h.div)
+                            .style({
+                              blockSize: "100%",
+                              display: "grid",
+                              alignContent: "end",
+                              padding: "min(4vw, 32px)",
+                              boxSizing: "border-box",
+                              background: near
+                                ? `radial-gradient(ellipse at 68% 25%, #fff9cf 0 5%, transparent 16%), linear-gradient(155deg, ${sky} 40%, ${land} 41% 64%, ${shade} 65%)`
+                                : shade,
+                              color: "white",
+                            })
+                            .children(
+                              h.h2
+                                .style({ margin: "0", fontSize: "clamp(1.2rem, 4cqi, 2.2rem)" })
+                                .children(names[index]),
+                            ),
+                        );
+                    }),
+                  ),
+                ),
+              props.indicatorsLabel === undefined
+                ? undefined
+                : carousel
+                    .indicators(h.div)
+                    .style({ display: "flex", flexWrap: "wrap", gap: "6px" })
+                    .children(
+                      carousel.tabs.map(({ indicator, id, index, selected }) =>
+                        indicator(h.button.key(id))
+                          .attr("aria-label", names[index])
+                          .style({ ...controls, fontWeight: selected ? "bold" : "normal" })
+                          .children(String(index + 1)),
+                      ),
+                    ),
+              carousel
+                .announcer(h.p)
+                .style({ margin: "0" })
+                .children(names[carousel.selectedIndex]),
+            ),
+      }),
+      layout !== "synced"
+        ? undefined
+        : Carousel(h, {
+            key: "thumbnails",
+            props: {
+              ...props,
+              label: "Thumbnails",
+              indicatorsLabel: undefined,
+              index: model.stripIndex,
+              slidesToScroll: "auto",
+              mouse: true,
+            },
+            onEmit: {
+              RequestedIndex: ({ index }) => Message.RequestedStrip({ index }),
+              RequestedRotation: () => undefined,
+            },
+            view: (carousel) =>
+              carousel
+                .root(h.section)
+                .style({ maxInlineSize: "min(92vw, 940px)", margin: "12px" })
+                .children(
+                  carousel
+                    .viewport(h.div)
+                    .style({ blockSize: "100px" })
+                    .children(
+                      carousel.track(h.div).children(
+                        carousel.slides.map(({ id, index, slide }) =>
+                          slide(h.div.key(id))
+                            .style({
+                              flexBasis: "min(35%, 140px)",
+                              paddingInlineEnd: "6px",
+                              boxSizing: "border-box",
+                            })
+                            .children(
+                              h.button
+                                .style({
+                                  ...controls,
+                                  inlineSize: "100%",
+                                  blockSize: "100%",
+                                  background: palettes[index]![0],
+                                  color: "#222",
+                                })
+                                .attrs({
+                                  type: "button",
+                                  "aria-current": model.index === index ? "true" : undefined,
+                                })
+                                .on("click", Message.RequestedSlide({ index }))
+                                .children(names[index]),
+                            ),
+                        ),
+                      ),
+                    ),
+                  carousel.previous(h.button).style(controls).children("Previous thumbnails"),
+                  carousel.next(h.button).style(controls).children("Next thumbnails"),
+                ),
+          }),
+    );
+  },
+});
+
+/** Base photo props for the workbench and component tests. */
+export const photoProps = {
+  index: 0,
+  slides: names.map((id) => ({ id })),
+  label: "Photo carousel",
+  roleDescription: "carousel",
+  slideRoleDescription: "slide",
+  indicatorsLabel: "Choose photo",
+  keyboard: true,
+} satisfies CarouselProps;
+
+const slideshowProps = {
+  ...photoProps,
+  transition: "fade",
+  playing: true,
+  loop: true,
+  interval: 1000,
+  playLabel: "Play slideshow",
+  pauseLabel: "Pause slideshow",
+} satisfies CarouselProps;
+
+/** Carousel workbench variants with generated artwork. */
+export const CarouselCases = Case.make(CarouselExample, {
+  photo: { props: photoProps },
+  fade: { props: slideshowProps },
+  "fade-finite": { props: { ...slideshowProps, loop: false } },
+  cards: { props: { ...photoProps, layout: "cards", slidesToScroll: "auto" } },
+  loop: {
+    props: { ...photoProps, layout: "loop", loop: true, slidesToScroll: "auto", mouse: true },
+  },
+  rtl: { props: { ...photoProps, direction: "rtl" } },
+  vertical: { props: { ...photoProps, orientation: "vertical" } },
+  variable: { props: { ...photoProps, layout: "variable", align: "center" } },
+  synced: { props: { ...photoProps, layout: "synced" } },
+  mouse: { props: { ...photoProps, mouse: true, layout: "variable" } },
+  "skip-snaps": { props: { ...photoProps, mouse: true, layout: "variable", skipSnaps: true } },
+});
+
+const NestedMessage = UiSchema.TaggedEnum({ RequestedPage: { index: Schema.Int } });
+
+const CarouselInPager = Html.component({
+  name: "CarouselInPager",
+  props: ExampleProps,
+  model: Schema.Struct({ index: Schema.Int }),
+  message: NestedMessage,
+}).make({
+  init: () => ({ index: 0 }),
+  update: { RequestedPage: ($, { index }) => $.evolve({ index }) },
+  view: (h, { index }) =>
+    Pager(h, {
+      props: { index, min: 0, max: 2, mouse: true, label: "Outer Pager", roleDescription: "pager" },
+      onEmit: { RequestedPage: ({ index }) => NestedMessage.RequestedPage({ index }) },
+      view: (pager) =>
+        pager.root(h.section).children(
+          pager.next(h.button).style(controls).children("Next page"),
+          pager.viewport(h.div).children(
+            pager.track(h.div).children(
+              pager.pages.map(({ index, page }) =>
+                page(h.div.key(String(index))).children(
+                  h.h1("Page " + (index + 1)),
+                  CarouselExample(h, {
+                    key: String(index),
+                    props: { ...h.props, mouse: true },
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+    }),
+});
+
+/** A Carousel mounted inside each rendered Pager page. */
+export const CarouselInPagerCases = Case.make(CarouselInPager, {
+  nested: { props: photoProps },
+});
