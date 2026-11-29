@@ -77,3 +77,18 @@ it.effect("renders measured slide and indicator semantics through headless parts
     });
   }),
 );
+
+it.effect("passes free-drag options to the measured viewport", () =>
+  Effect.gen(function* () {
+    const props = { ...photoProps, dragFree: true };
+
+    const s = yield* HtmlScene.make(CarouselNoDeps, props, {
+      elements: Html.vocabulary,
+      view: (carousel, h) => carousel.root(h.div).children(carousel.viewport(h.div)),
+    });
+
+    s.expectMount(
+      TrackCarousel({ props, direction: "ltr", revision: 0, rotationBlocked: false, intent: null }),
+    );
+  }),
+);

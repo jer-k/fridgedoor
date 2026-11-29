@@ -2,12 +2,14 @@ import { Mount } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { CarouselMessage, CarouselProps } from "./carousel-state.ts";
 import { axisSign, settleDuration } from "./gesture.ts";
+import { clampPosition, glide, rubberBand, unbandPosition } from "./internal/momentum.ts";
 import { isSwiping, trackSwipe } from "./internal/swipe.ts";
 import {
   directionalDestination,
   intersects,
   measureSnaps,
   nearestCopy,
+  nearestSlide,
   rebasePosition,
   releaseSnap,
   resistedOffset,
@@ -21,7 +23,14 @@ const TrackArgs = Schema.Struct({
   direction: Schema.Literals(["ltr", "rtl"]),
   revision: Schema.Int,
   rotationBlocked: Schema.Boolean,
-  intent: Schema.NullOr(Schema.Struct({ from: Schema.Int, index: Schema.Int, step: Schema.Int })),
+  intent: Schema.NullOr(
+    Schema.Struct({
+      from: Schema.Int,
+      index: Schema.Int,
+      step: Schema.Int,
+      free: Schema.optional(Schema.Boolean),
+    }),
+  ),
 });
 
 type TrackArgs = typeof TrackArgs.Type;
@@ -94,6 +103,9 @@ function trackCarousel(
   let releaseSpeed: number | null = null;
   let frame: number | undefined;
   let animation: Settle | null = null;
+  let gliding = false;
+  let caught = false;
+  let freeRest = false;
   let fadeTimer: number | undefined;
   const fadingOut = new Set<string>();
   let rotationTimer: number | undefined;
@@ -105,6 +117,21 @@ function trackCarousel(
   const horizontal = () => configured().orientation !== "vertical";
   const sign = () => axisSign(horizontal() ? "horizontal" : "vertical", args.direction);
   const fading = () => configured().transition === "fade";
+  const free = () => !fading() && configured().dragFree === true;
+
+  const freeBounds = () => {
+    if (geometry.period > 0) return;
+
+    return configured().containScroll === false
+      ? { min: geometry.snaps[0]?.offset ?? 0, max: geometry.snaps.at(-1)?.offset ?? 0 }
+      : { min: 0, max: Math.max(0, (boxes.at(-1)?.end ?? 0) - size) };
+  };
+
+  const canGlide = () => {
+    const bounds = freeBounds();
+
+    return bounds === undefined || bounds.max > bounds.min;
+  };
 
   const looping = () =>
     (fading() ? configured().loop === true : geometry.period > 0) && geometry.snaps.length > 1;
@@ -175,6 +202,7 @@ function trackCarousel(
       document.hidden ||
       (configured().pauseOnHover !== false && hovered) ||
       size === 0 ||
+      caught ||
       motion !== "idle"
     )
       return;
@@ -210,6 +238,7 @@ function trackCarousel(
     if (frame !== undefined) view.cancelAnimationFrame(frame);
     frame = undefined;
     animation = null;
+    gliding = false;
     view.clearTimeout(fadeTimer);
     fadeTimer = undefined;
   };
@@ -233,6 +262,7 @@ function trackCarousel(
 
   const settle = (speed: number, fadeChanged = false, destination?: number) => {
     const fadePending = fadeTimer !== undefined;
+    freeRest = false;
     stop();
 
     if (swipe.prefersReducedMotion() || document.hidden || size === 0) {
@@ -284,21 +314,99 @@ function trackCarousel(
     frame = view.requestAnimationFrame(tick);
   };
 
+  const coast = (speed: number) => {
+    stop();
+    const bounds = freeBounds();
+
+    const finish = (rest: number) => {
+      stop();
+      freeRest = true;
+      show(rest);
+      const from = current();
+      const index = nearestSlide(boxes, rest, size, configured().align ?? "start", geometry.period);
+
+      if (from !== index) send(CarouselMessage.FinishedGlide({ from, index }));
+      changedMotion("idle");
+    };
+
+    if (swipe.prefersReducedMotion()) {
+      finish(bounds === undefined ? position : clampPosition(position, bounds));
+
+      return;
+    }
+
+    const path = glide(position, speed, size, bounds);
+
+    if (path.duration === 0) {
+      finish(path.at(0));
+
+      return;
+    }
+
+    const start = view.performance.now();
+
+    const advance = (now: number) => {
+      const elapsed = now - start;
+
+      if (elapsed >= path.duration || swipe.prefersReducedMotion()) {
+        finish(path.at(path.duration));
+
+        return;
+      }
+
+      show(path.at(elapsed));
+      frame = view.requestAnimationFrame(advance);
+    };
+
+    gliding = true;
+    changedMotion("settling");
+    frame = view.requestAnimationFrame(advance);
+  };
+
   const swipe = trackSwipe(node, view, {
     horizontal,
     size: () => size,
     mouse: () => configured().mouse === true,
     wheel: () => configured().wheel !== false,
     blocked: () =>
-      releaseSpeed !== null || size === 0 || geometry.snaps.length < 2 || document.hidden,
+      releaseSpeed !== null ||
+      size === 0 ||
+      document.hidden ||
+      (free() ? !canGlide() : geometry.snaps.length < 2),
+    candidate: () => {
+      if (!gliding) return;
+      stop();
+      caught = true;
+      freeRest = true;
+      changedMotion("idle");
+    },
+    abandoned: () => {
+      if (!caught) return;
+      caught = false;
+      const bounds = freeBounds();
+
+      if (bounds !== undefined && clampPosition(position, bounds) !== position) coast(0);
+      else armRotation();
+    },
     start: () => {
       if (!fading()) stop();
-      gestureBase = position;
+      caught = false;
+      freeRest = false;
+      const bounds = free() ? freeBounds() : undefined;
+      gestureBase = bounds === undefined ? position : unbandPosition(position, bounds, size);
       changedMotion("swiping");
     },
     move: ({ last }) => {
       if (fading()) return;
       const next = gestureBase - last.position * sign();
+
+      if (free()) {
+        const bounds = freeBounds();
+        show(bounds === undefined ? next : rubberBand(next, bounds, size));
+
+        return;
+      }
+
       const limit = geometry.snaps.at(-1)?.offset ?? 0;
       show(
         geometry.period ? next : resistedOffset(next, geometry.snaps[0]?.offset ?? 0, limit, size),
@@ -306,6 +414,12 @@ function trackCarousel(
     },
     cancel: () => settle(0),
     release: (gesture, speed) => {
+      if (free() && gesture.kind === "swipe") {
+        coast(-speed * sign());
+
+        return;
+      }
+
       releaseSpeed = speed;
 
       const next = releaseSnap({
@@ -343,6 +457,7 @@ function trackCarousel(
     if (nextSize === 0) {
       if (size > 0) {
         size = 0;
+        caught = false;
         swipe.clear();
         releaseSpeed = null;
         stop();
@@ -430,11 +545,36 @@ function trackCarousel(
 
     if (firstMeasurement || reset) {
       stop();
+      freeRest = false;
       show(target());
       changedMotion("idle");
     } else if (rebase) {
       if (motion === "idle") {
-        show(target());
+        const selected = slides[current()];
+        const bounds = freeBounds();
+
+        const rebased = unchanged
+          ? position
+          : rebasePosition(position, previousBoxes, boxes, previousPeriod, geometry.period);
+
+        const from = unchanged || bounds === undefined ? rebased : clampPosition(rebased, bounds);
+
+        if (
+          freeRest &&
+          (unchanged ||
+            (selected !== undefined &&
+              intersects(
+                selected.box,
+                slideShift(selected.box, from, size, geometry.period),
+                from,
+                size,
+              )))
+        ) {
+          show(from);
+        } else {
+          freeRest = false;
+          show(target());
+        }
 
         if (changed) armRotation();
       } else if (!unchanged && !fading()) {
@@ -446,13 +586,15 @@ function trackCarousel(
           geometry.period,
         );
 
+        const limits = free()
+          ? freeBounds()
+          : {
+              min: geometry.snaps[0]?.offset ?? 0,
+              max: geometry.snaps.at(-1)?.offset ?? 0,
+            };
+
         const from =
-          geometry.period > 0
-            ? resized
-            : Math.max(
-                geometry.snaps[0]?.offset ?? 0,
-                Math.min(geometry.snaps.at(-1)?.offset ?? 0, resized),
-              );
+          geometry.period > 0 || limits === undefined ? resized : clampPosition(resized, limits);
 
         gestureBase += from - position;
         const aimedAt = animation?.to;
@@ -555,11 +697,13 @@ function trackCarousel(
     if (fading()) fadeDuration();
 
     if (document.hidden) {
+      caught = false;
       swipe.clear();
       releaseSpeed = null;
       stop();
       fadingOut.clear();
-      show(target());
+
+      if (!freeRest) show(target());
       changedMotion("idle");
     } else {
       measure(true);
@@ -570,7 +714,7 @@ function trackCarousel(
   const reduced = () => {
     armRotation();
 
-    if (motion === "settling" && swipe.prefersReducedMotion()) settle(0);
+    if (!gliding && motion === "settling" && swipe.prefersReducedMotion()) settle(0);
   };
 
   root.addEventListener("keydown", keydown, { signal });
@@ -599,6 +743,7 @@ function trackCarousel(
         previous.props.transition !== next.props.transition;
 
       const layoutChanged =
+        previous.props.dragFree !== next.props.dragFree ||
         previous.props.align !== next.props.align ||
         previous.props.containScroll !== next.props.containScroll ||
         previous.props.slidesToScroll !== next.props.slidesToScroll ||
@@ -635,7 +780,26 @@ function trackCarousel(
       const selectionChanged = previousId !== configured().slides[current()]?.id;
       const acknowledged = previous.revision !== next.revision && releaseSpeed !== null;
 
-      if (axisChanged || layoutChanged || indexChanged || handsOff) swipe.clear();
+      if (axisChanged || layoutChanged || indexChanged || handsOff) {
+        caught = false;
+        swipe.clear();
+      }
+
+      const acceptedGlide =
+        freeRest &&
+        !axisChanged &&
+        !layoutChanged &&
+        previous.revision !== next.revision &&
+        next.intent?.free === true &&
+        next.intent.from === selection &&
+        next.intent.index === current();
+
+      if (acceptedGlide) {
+        show(position);
+        armRotation();
+
+        return;
+      }
 
       if (axisChanged) releaseSpeed = null;
 
@@ -648,7 +812,10 @@ function trackCarousel(
 
       if (
         !axisChanged &&
-        (selectionChanged || acknowledged || (isSwiping(gesture) && (handsOff || layoutChanged)))
+        (selectionChanged ||
+          acknowledged ||
+          (layoutChanged && gliding) ||
+          (isSwiping(gesture) && (handsOff || layoutChanged)))
       ) {
         const speed = releaseSpeed ?? 0;
         releaseSpeed = null;
@@ -685,7 +852,11 @@ function trackCarousel(
 
         settle(speed, selectionChanged, destination);
       } else if (rotationChanged || layoutChanged) {
-        if (layoutChanged && (fading() || motion === "idle")) show(target());
+        if (layoutChanged && (fading() || motion === "idle")) {
+          freeRest = false;
+          show(target());
+        }
+
         armRotation();
       }
     },

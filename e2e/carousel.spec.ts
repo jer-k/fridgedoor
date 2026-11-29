@@ -187,6 +187,9 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
     let largestGap = 0;
     const positions: number[] = [];
 
+    const position = () =>
+      track.getBoundingClientRect().left - element.getBoundingClientRect().left;
+
     const measure = () => {
       const { left, right } = element.getBoundingClientRect();
 
@@ -210,6 +213,7 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
       [next, "Dunes"],
       [previous, "Headland"],
     ] as const) {
+      const before = position();
       button.click();
 
       for (let count = 0; status.textContent !== selection; count++) {
@@ -218,9 +222,13 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
         measure();
       }
 
-      await frame();
-      await frame();
-      positions.push(track.getBoundingClientRect().left - element.getBoundingClientRect().left);
+      for (let count = 0; Math.abs(position() - before) < 0.01; count++) {
+        if (count === 60) throw new Error("Carousel did not begin moving toward " + selection);
+        await frame();
+        measure();
+      }
+
+      positions.push(position());
       measure();
     }
 
@@ -622,4 +630,87 @@ test("clicking a thumbnail updates the separate controlled main carousel", async
     "aria-current",
     "true",
   );
+});
+
+const movementOf = (viewport: Locator) =>
+  viewport.evaluate((element) =>
+    parseFloat(
+      element
+        .querySelector<HTMLElement>('[data-part="track"]')!
+        .style.getPropertyValue("--carousel-movement"),
+    ),
+  );
+
+test("free dragging glides off-snap and accepting the nearest photo keeps the resting offset", async ({
+  page,
+  browserName,
+}) => {
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  const box = (await viewport.boundingBox())!;
+
+  if (browserName === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    const x = box.x + box.width * 0.6;
+    const y = box.y + box.height / 2;
+    const time = Date.now() / 1000;
+
+    try {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+        timestamp: time,
+      });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x - 0.14 * box.width, y }],
+        timestamp: time + 0.016,
+      });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+        timestamp: time + 0.032,
+      });
+    } finally {
+      await session.detach();
+    }
+  } else {
+    await drag(page, viewport, "mouse", -0.72, true);
+  }
+
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  await expect(root).not.toHaveAttribute("data-settling");
+  const offset = await movementOf(viewport);
+  expect(offset).toBeLessThan(-box.width * 0.6);
+  expect(offset).toBeGreaterThan(-box.width * 0.95);
+
+  await root.getByRole("button", { name: "Next photo" }).click();
+  await expect(root.getByRole("status")).toHaveText("Pines");
+  await expect.poll(() => movementOf(viewport)).toBeCloseTo(-box.width * 2, 0);
+  await expect(root).not.toHaveAttribute("data-settling");
+});
+
+test("a free glide rebounds at a finite end and a new press catches motion in place", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  await drag(page, viewport, "mouse", 0.2);
+  await expect(root).toHaveAttribute("data-settling", "");
+  expect(await movementOf(viewport)).toBeGreaterThan(0);
+  await finishSettle(page, root);
+  expect(await movementOf(viewport)).toBe(0);
+
+  await drag(page, viewport, "mouse", -0.13);
+  await expect(root).toHaveAttribute("data-settling", "");
+  await page.clock.runFor(32);
+  const caught = await movementOf(viewport);
+  const box = (await viewport.boundingBox())!;
+  expect(caught).toBeLessThan(-box.width * 0.13);
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await finishSettle(page, root);
+  expect(await movementOf(viewport)).toBe(caught);
+  await page.mouse.up();
 });

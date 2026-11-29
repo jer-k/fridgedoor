@@ -47,3 +47,20 @@ describe("Carousel update", () => {
     }),
   );
 });
+
+it.effect("requests an off-snap selection once a free glide rests, except in fade mode", () =>
+  Effect.gen(function* () {
+    const props = { ...photoProps, dragFree: true };
+    const s = yield* Story.make(StoryCarousel, props);
+    s.send(CarouselMessage.FinishedGlide({ from: 0, index: 0 }));
+    expect(s.model.revision).toBe(0);
+    s.send(CarouselMessage.FinishedGlide({ from: 0, index: 2 })).emitted(
+      CarouselEvents.RequestedIndex({ index: 2, reason: "swipe" }),
+    );
+    expect(s.model.intent).toEqual({ from: 0, index: 2, step: 0, free: true });
+    s.props({ ...props, transition: "fade" }).send(
+      CarouselMessage.FinishedGlide({ from: 0, index: 1 }),
+    );
+    expect(s.model.revision).toBe(1);
+  }),
+);

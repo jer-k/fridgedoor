@@ -24,7 +24,9 @@ const controls = {
 
 const ExampleProps = Schema.Struct({
   ...CarouselProps.fields,
-  layout: Schema.optional(Schema.Literals(["cards", "loop", "variable", "synced", "window"])),
+  layout: Schema.optional(
+    Schema.Literals(["cards", "loop", "variable", "synced", "free-strip", "window"]),
+  ),
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -52,9 +54,14 @@ const CarouselExample = Html.component({
     windowBefore: 1,
   }),
   update: {
-    RequestedSlide: ($, { index }) => $.evolve({ index }),
+    RequestedSlide: ($, { index }) =>
+      $.evolve({ index, stripIndex: $.props.layout === "free-strip" ? index : $.model.stripIndex }),
     RecenteredWindow: ($) => $.evolve({ windowBefore: 1 - $.model.windowBefore }),
-    RequestedStrip: ($, { index }) => $.evolve({ stripIndex: index }),
+    RequestedStrip: ($, { index }) =>
+      $.evolve({
+        stripIndex: index,
+        index: $.props.layout === "free-strip" ? index : $.model.index,
+      }),
     RequestedPlayback: ($, { playing }) => $.evolve({ playing }),
   },
   view: (h, model) => {
@@ -172,7 +179,7 @@ const CarouselExample = Html.component({
                 .children(slides[carousel.selectedIndex]?.id),
             ),
       }),
-      layout !== "synced"
+      layout !== "synced" && layout !== "free-strip"
         ? undefined
         : Carousel(h, {
             key: "thumbnails",
@@ -182,6 +189,7 @@ const CarouselExample = Html.component({
               indicatorsLabel: undefined,
               index: model.stripIndex,
               slidesToScroll: "auto",
+              dragFree: layout === "free-strip",
               mouse: true,
             },
             onEmit: {
@@ -191,7 +199,10 @@ const CarouselExample = Html.component({
             view: (carousel) =>
               carousel
                 .root(h.section)
-                .style({ maxInlineSize: "min(92vw, 940px)", margin: "12px" })
+                .style({
+                  maxInlineSize: layout === "free-strip" ? "min(92vw, 560px)" : "min(92vw, 940px)",
+                  margin: "12px",
+                })
                 .children(
                   carousel
                     .viewport(h.div)
@@ -218,7 +229,12 @@ const CarouselExample = Html.component({
                                   type: "button",
                                   "aria-current": model.index === index ? "true" : undefined,
                                 })
-                                .on("click", Message.RequestedSlide({ index }))
+                                .on(
+                                  "click",
+                                  layout === "free-strip"
+                                    ? Message.RequestedStrip({ index })
+                                    : Message.RequestedSlide({ index }),
+                                )
                                 .children(names[index]),
                             ),
                         ),
@@ -266,6 +282,11 @@ export const CarouselCases = Case.make(CarouselExample, {
   loop: {
     props: { ...photoProps, layout: "loop", loop: true, slidesToScroll: "auto", mouse: true },
   },
+  "free-strip": { props: { ...photoProps, layout: "free-strip" } },
+  "free-rail": {
+    props: { ...photoProps, layout: "loop", loop: true, dragFree: true, mouse: true },
+  },
+  "free-drag": { props: { ...photoProps, dragFree: true, mouse: true } },
   rtl: { props: { ...photoProps, direction: "rtl" } },
   vertical: { props: { ...photoProps, orientation: "vertical" } },
   variable: { props: { ...photoProps, layout: "variable", align: "center" } },

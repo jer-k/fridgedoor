@@ -221,6 +221,7 @@ without starting another transition. See the `fade-window` workbench case.
 | `slidesToScroll`                                   | `1`                                  | Maximum number of slides per group, or `"auto"` to fit as many whole slides as possible.                                                        |
 | `transition`                                       | `"slide"`                            | Slide the track, or stack the slides and fade via opacity.                                                                                      |
 | `loop`                                             | `false`                              | Request wrapping. The effective state is exposed by `data-loop`.                                                                                |
+| `dragFree`                                         | `false`                              | Let pointer drags glide to a free resting position in slide mode. Fade ignores this option.                                                     |
 | `skipSnaps`                                        | `false`                              | When true, limit a release to one snap. Otherwise, a flick can move several snaps. Fade always requests one neighbour.                          |
 | `playing`, `interval`, `pauseOnHover`              | `false`, `5000`, `true`              | Controlled autoplay, delay in milliseconds and hover pause.                                                                                     |
 | `orientation`, `direction`                         | `"horizontal"`, inherited or `"ltr"` | Use `"vertical"` for up/down. Explicit direction overrides the nearest UI Kit `DirectionProvider`.                                              |
@@ -236,6 +237,15 @@ Update the controlled prop in the request handler to accept it. A gesture
 springs back if the prop stays unchanged. External index changes settle
 from the current visual position. Pointer flicks project recent velocity.
 Wheel bursts use their accumulated distance to choose a stop.
+
+With `dragFree`, a pointer release glides with friction and requests the
+slide nearest the alignment point when it comes to rest. Accept the
+`"swipe"` request in the same render to keep that resting position. Refusing
+the request retains the visual position and the controlled index. A new
+pointer press catches an active glide. Contained finite tracks rebound at
+the content edges, and looping tracks glide through the seam. Wheel,
+buttons, keyboard navigation, indicators and external selections still snap.
+Reduced motion clamps the release without animating the glide.
 
 `RequestedRotation` carries `{ playing, reason }` with reason `"button"`,
 `"focus"`, `"reduced-motion"` or `"end"`. Pass the accepted value back as

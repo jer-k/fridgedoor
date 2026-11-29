@@ -23,6 +23,7 @@ export const CarouselProps = Schema.Struct({
   slidesToScroll: Schema.optional(Schema.Union([Positive, Schema.Literal("auto")])),
   transition: Schema.optional(Schema.Literals(["slide", "fade"])),
   loop: Schema.optional(Schema.Boolean),
+  dragFree: Schema.optional(Schema.Boolean),
   skipSnaps: Schema.optional(Schema.Boolean),
   playing: Schema.optional(Schema.Boolean),
   interval: Schema.optional(Positive),
@@ -70,7 +71,14 @@ const CarouselModel = Schema.Struct({
   revision: Index,
   rotationBlocked: Schema.Boolean,
   focused: Schema.NullOr(Index),
-  intent: Schema.NullOr(Schema.Struct({ from: Index, index: Index, step: Schema.Int })),
+  intent: Schema.NullOr(
+    Schema.Struct({
+      from: Index,
+      index: Index,
+      step: Schema.Int,
+      free: Schema.optional(Schema.Boolean),
+    }),
+  ),
 });
 
 const Step = Schema.Literals([-1, 1]);
@@ -85,6 +93,7 @@ export const CarouselMessage = UiSchema.TaggedEnum({
   BlurredIndicators: {},
   ChoseIndicator: { index: Index },
   Navigated: { from: Index, index: Schema.NullOr(Index), reason: Reason, step: Schema.Int },
+  FinishedGlide: { from: Index, index: Index },
   InterruptedRotation: { reason: RotationStop },
   PressedRotation: {},
 });
@@ -177,6 +186,17 @@ export const carouselBehavior = {
 
       return valid ? next.emit(CarouselEvents.RequestedIndex({ index, reason })) : next;
     },
+    FinishedGlide: ($, { from, index }) =>
+      $.props.dragFree !== true ||
+      $.props.transition === "fade" ||
+      from !== selectedIndex($.props) ||
+      from === index ||
+      index >= $.props.slides.length
+        ? $.model
+        : $.evolve({
+            revision: $.model.revision + 1,
+            intent: { from, index, step: 0, free: true },
+          }).emit(CarouselEvents.RequestedIndex({ index, reason: "swipe" })),
     InterruptedRotation: ($, { reason }) => {
       if ($.props.playing !== true || $.model.rotationBlocked) return $.model;
 
