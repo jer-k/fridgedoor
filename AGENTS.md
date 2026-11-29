@@ -60,6 +60,12 @@ pnpm test         # Vitest (add --run for a single run)
 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
 
+CI runs the same steps as separate workflows. `check.yml` runs the static
+checks once and Vitest on SQLite and Postgres. `e2e.yml` shards the
+workbench specs by browser and runs the app specs (`smoke`, which uses the
+preview build, API and database) per database. Set `E2E_SUITE=components`
+or `E2E_SUITE=app` to run one group locally and start only its servers.
+
 Run `pnpm dev:web` to browse component cases at http://localhost:5173/__workbench/.
 Install E2E browsers with `pnpm exec playwright install chromium webkit`.
 Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.

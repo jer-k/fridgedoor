@@ -349,7 +349,8 @@ test("a fade window advances with the index and recentering preserves the select
 test("fade rotation pauses on hover and hidden documents and stops on keyboard focus", async ({
   page,
 }) => {
-  await page.clock.install();
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
   const { root, viewport } = await openCarousel(page, "fade");
   const status = root.getByRole("status");
   await viewport.hover();
