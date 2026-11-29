@@ -1,5 +1,7 @@
 const dayMilliseconds = 86_400_000;
 
+const offsetSampleStep = dayMilliseconds / 2;
+
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 function formatter(zone: string): Intl.DateTimeFormat {
@@ -55,31 +57,69 @@ export function addDays(day: string, days: number): string {
   return new Date(Date.parse(day) + days * dayMilliseconds).toISOString().split("T", 1)[0] ?? "";
 }
 
-/** Return the first instant of a local date, or the next date's start if the date was skipped. */
-export function dayStart(day: string, zone: string): number {
-  const midnight = Date.parse(day);
-  const before = midnight - dayMilliseconds;
-  const after = midnight + dayMilliseconds;
-  const wallAt = (instant: number) => Date.parse(wallTime(instant, zone));
-  const candidates: number[] = [];
+function utcOffset(instant: number, zone: string): number {
+  return Date.parse(wallTime(instant, zone)) - instant;
+}
 
-  for (const sample of [before, midnight, after]) {
-    const candidate = midnight - (wallAt(sample) - sample);
+function offsetChange(before: number, after: number, offset: number, zone: string): number {
+  let lower = before;
+  let upper = after;
 
-    if (wallAt(candidate) === midnight) candidates.push(candidate);
-  }
+  while (upper - lower > 1000) {
+    const middle = Math.floor((lower + upper) / 2000) * 1000;
 
-  if (candidates.length > 0) return Math.min(...candidates);
-
-  let lower = before / 1000;
-  let upper = after / 1000;
-
-  while (upper - lower > 1) {
-    const middle = Math.floor((lower + upper) / 2);
-
-    if (wallAt(middle * 1000) < midnight) lower = middle;
+    if (utcOffset(middle, zone) === offset) lower = middle;
     else upper = middle;
   }
 
-  return upper * 1000;
+  return upper;
+}
+
+/**
+ * Return the disjoint half-open instant intervals that map to a local date.
+ * Sample offsets every twelve hours and find each IANA transition to the second.
+ */
+export function dayIntervals(
+  day: string,
+  zone: string,
+): ReadonlyArray<{ readonly from: number; readonly to: number }> {
+  const midnight = Date.parse(day);
+  const nextMidnight = midnight + dayMilliseconds;
+  const windowStart = midnight - dayMilliseconds;
+  const windowEnd = nextMidnight + dayMilliseconds;
+  const intervals: Array<{ readonly from: number; readonly to: number }> = [];
+
+  const clip = (start: number, end: number, offset: number) => {
+    const from = Math.max(start, midnight - offset);
+    const to = Math.min(end, nextMidnight - offset);
+
+    if (from >= to) return;
+
+    const previous = intervals.at(-1);
+
+    if (previous?.to === from) intervals[intervals.length - 1] = { from: previous.from, to };
+    else intervals.push({ from, to });
+  };
+
+  let start = windowStart;
+  let offset = utcOffset(start, zone);
+
+  for (
+    let sample = windowStart + offsetSampleStep;
+    sample <= windowEnd;
+    sample += offsetSampleStep
+  ) {
+    const nextOffset = utcOffset(sample, zone);
+
+    if (nextOffset === offset) continue;
+
+    const transition = offsetChange(sample - offsetSampleStep, sample, offset, zone);
+    clip(start, transition, offset);
+    start = transition;
+    offset = nextOffset;
+  }
+
+  clip(start, windowEnd, offset);
+
+  return intervals;
 }

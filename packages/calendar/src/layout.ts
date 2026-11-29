@@ -1,4 +1,4 @@
-import { addDays, dayStart, localDay } from "./layout-dates.ts";
+import { addDays, dayIntervals, localDay } from "./layout-dates.ts";
 import type { Occurrence } from "./model-entry.ts";
 
 /** Sunday is 0, Saturday is 6. A supported locale's week rules take precedence. */
@@ -21,7 +21,7 @@ export interface LayoutItem {
   readonly continuesAfter: boolean;
 }
 
-/** A timed segment positioned in a day by elapsed minutes, including offset changes. */
+/** A timed segment positioned by elapsed minutes since the local date's first instant. */
 export interface DayColumn extends LayoutItem {
   readonly top: number;
   readonly height: number;
@@ -177,9 +177,15 @@ export function dayColumns(
   day: string,
   zone: string,
 ): ReadonlyArray<DayColumn> {
-  const from = dayStart(day, zone);
-  const to = dayStart(addDays(day, 1), zone);
-  const segments = occurrences.flatMap((occurrence) => timedSegment(occurrence, from, to) ?? []);
+  const intervals = dayIntervals(day, zone);
+  const first = intervals[0];
+
+  if (first === undefined) return [];
+
+  const segments = intervals.flatMap(({ from, to }) =>
+    occurrences.flatMap((occurrence) => timedSegment(occurrence, from, to) ?? []),
+  );
+
   segments.sort((a, b) => a.start - b.start || b.end - a.end || compareId(a, b));
   const result: DayColumn[] = [];
   let columns: TimedSegment[][] = [];
@@ -201,7 +207,7 @@ export function dayColumns(
       const { start, end, occupiedUntil: _occupiedUntil, ...item } = segment;
       result.push({
         ...item,
-        top: (start - from) / 60_000,
+        top: (start - first.from) / 60_000,
         height: (end - start) / 60_000,
         column,
         columnCount: columns.length,
@@ -251,6 +257,7 @@ export function allDayLanes(
   if (from === undefined || through === undefined) return { days: rangeDays, items: [] };
 
   const indices = new Map(rangeDays.map((day, index) => [day, index]));
+  let skippedColumns: number[] | undefined;
 
   const bars = occurrences.flatMap((occurrence) => {
     const dates = touchedDates(occurrence, zone);
@@ -262,7 +269,36 @@ export function allDayLanes(
 
     if (column === undefined || last === undefined || last < column) return [];
 
-    return { ...itemFor(occurrence, dates, from, through), column, columnSpan: last - column + 1 };
+    const item = itemFor(occurrence, dates, from, through);
+
+    const bar = (start: number, end: number) => ({
+      ...item,
+      column: start,
+      columnSpan: end - start + 1,
+      continuesBefore: item.continuesBefore || start > column,
+      continuesAfter: item.continuesAfter || end < last,
+    });
+
+    if (!("startInstant" in occurrence)) return [bar(column, last)];
+
+    skippedColumns ??= rangeDays.flatMap((day, index) =>
+      dayIntervals(day, zone).length === 0 ? [index] : [],
+    );
+
+    const parts = [];
+    let start = column;
+
+    for (const skipped of skippedColumns) {
+      if (skipped < start || skipped > last) continue;
+
+      if (start < skipped) parts.push(bar(start, skipped - 1));
+
+      start = skipped + 1;
+    }
+
+    if (start <= last) parts.push(bar(start, last));
+
+    return parts;
   });
 
   bars.sort((a, b) => a.column - b.column || b.columnSpan - a.columnSpan || compareId(a, b));
@@ -303,17 +339,17 @@ export function agendaGroups(
   zone: string,
 ): ReadonlyArray<AgendaGroup> {
   const groups = new Map<string, LayoutItem[]>();
-  const boundaries = new Map<string, number>();
+  const existingDays = new Map<string, boolean>();
 
-  const boundary = (day: string) => {
-    const cached = boundaries.get(day);
+  const exists = (day: string) => {
+    const cached = existingDays.get(day);
 
     if (cached !== undefined) return cached;
 
-    const start = dayStart(day, zone);
-    boundaries.set(day, start);
+    const present = dayIntervals(day, zone).length > 0;
+    existingDays.set(day, present);
 
-    return start;
+    return present;
   };
 
   for (const occurrence of occurrences) {
@@ -321,7 +357,7 @@ export function agendaGroups(
     const first = dates.first < range.from ? range.from : dates.first;
 
     for (let day = first; day < range.to && day <= dates.last; day = addDays(day, 1)) {
-      if ("startInstant" in occurrence && boundary(day) === boundary(addDays(day, 1))) continue;
+      if ("startInstant" in occurrence && !exists(day)) continue;
 
       const item = itemFor(occurrence, dates, day, day);
       const entries = groups.get(day);

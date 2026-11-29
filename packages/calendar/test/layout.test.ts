@@ -211,6 +211,25 @@ describe("dayColumns and agendaGroups", () => {
     ).toMatchObject([{ top: 90, height: 60 }]);
   });
 
+  it("clips both dates when the St. John’s fold crosses midnight", () => {
+    const zone = "America/St_Johns";
+    const rolledBack = timed(0, "2009-11-01T03:00:00Z", "2009-11-01T03:10:00Z");
+    const spanning = timed(1, "2009-11-01T02:29:00Z", "2009-11-01T03:31:00Z");
+
+    expect(dayColumns([rolledBack], "2009-10-31", zone)).toMatchObject([
+      { top: 1470, height: 10, continuesBefore: false, continuesAfter: false },
+    ]);
+    expect(dayColumns([rolledBack], "2009-11-01", zone)).toEqual([]);
+    expect(dayColumns([spanning], "2009-10-31", zone)).toMatchObject([
+      { top: 1439, height: 1, continuesBefore: false, continuesAfter: true },
+      { top: 1441, height: 59, continuesBefore: true, continuesAfter: true },
+    ]);
+    expect(dayColumns([spanning], "2009-11-01", zone)).toMatchObject([
+      { top: 0, height: 1, continuesBefore: true, continuesAfter: true },
+      { top: 60, height: 1, continuesBefore: true, continuesAfter: false },
+    ]);
+  });
+
   it("splits at midnight in a zone with a fractional-hour offset and flags continuations", () => {
     const occurrences = [timed(0, "2026-01-04T18:00:00Z", "2026-01-04T19:00:00Z"), allDay(1, 0, 2)];
     const zone = "Asia/Kathmandu";
@@ -239,11 +258,23 @@ describe("dayColumns and agendaGroups", () => {
     const apia = timed(1, "2011-12-30T09:00:00Z", "2011-12-30T11:00:00Z");
     const range = { from: "2011-12-29", to: "2012-01-01" };
 
-    expect(dayColumns([apia], "2011-12-30", "Pacific/Apia")).toEqual([]);
-    expect(agendaGroups([apia], range, "Pacific/Apia").map(({ day }) => day)).toEqual([
+    const zone = "Pacific/Apia";
+    const days = ["2011-12-29", "2011-12-30", "2011-12-31"];
+
+    expect(dayColumns([apia], "2011-12-30", zone)).toEqual([]);
+    expect(agendaGroups([apia], range, zone).map(({ day }) => day)).toEqual([
       "2011-12-29",
       "2011-12-31",
     ]);
+
+    const lanes = allDayLanes([apia], days, zone);
+
+    expect(lanes.items).toMatchObject([
+      { column: 0, columnSpan: 1, continuesBefore: false, continuesAfter: true },
+      { column: 2, columnSpan: 1, continuesBefore: true, continuesAfter: false },
+    ]);
+    expect(dayOverflow(lanes, 0).map(({ hiddenCount }) => hiddenCount)).toEqual([1, 0, 1]);
+    expect(dayOverflow(lanes, 1).map(({ visible }) => visible.length)).toEqual([1, 0, 1]);
   });
 });
 
