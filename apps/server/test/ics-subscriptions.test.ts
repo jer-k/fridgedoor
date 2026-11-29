@@ -255,6 +255,55 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
       }),
     );
 
+    it.effect("sends validators only to the exact URL that issued them", () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        yield* store.createCalendar(calendar({ id }));
+        yield* Effect.addFinalizer(() =>
+          store.getCalendar(id).pipe(
+            Effect.flatMap(({ version }) => store.deleteCalendar(id, version)),
+            Effect.ignore,
+          ),
+        );
+        const fake = makeFakeFeed();
+        const from = "https://ical.example.test/feed";
+        const a = "https://ical.example.test/a";
+        const b = "https://ical.example.test/b";
+        const other = "https://feeds.example.test/b";
+        const sync = syncIcsFeed(id, from, options).pipe(Effect.provide(fake.layer));
+
+        fake.replies.set(from, { kind: "redirect", location: "/a" });
+        fake.replies.set(a, snapshot('"shared"', vevent("a", "First resource")));
+        yield* sync;
+
+        fake.replies.set(from, { kind: "redirect", location: "/b" });
+        fake.replies.set(b, snapshot('"shared"', vevent("b", "Second resource")));
+        assert.isTrue((yield* sync).changed);
+        assert.isUndefined(fake.requests.at(-1)?.etag);
+        assert.isUndefined(fake.requests.at(-1)?.lastModified);
+        assert.deepEqual(
+          (yield* store.listEvents(id)).map(({ value }) => value.event.uid),
+          ["b"],
+        );
+
+        fake.replies.set(from, { kind: "redirect", location: other });
+        fake.replies.set(other, snapshot('"shared"', vevent("other", "Cross-origin resource")));
+        assert.isTrue((yield* sync).changed);
+        assert.isUndefined(fake.requests.at(-1)?.etag);
+
+        assert.isFalse((yield* sync).changed);
+        assert.deepEqual(
+          fake.requests.slice(-2).map(({ url, etag, lastModified }) => [url, etag, lastModified]),
+          [
+            [from, undefined, undefined],
+            [other, '"shared"', lastModified],
+          ],
+        );
+        assert.equal((yield* store.getSyncState(id))?.value.effectiveUrl, other);
+      }),
+    );
+
     it.effect(
       "polls at the configured interval, backs off, recovers, and stops when its scope closes",
       () =>

@@ -100,6 +100,7 @@ export const migrateCalendar = Effect.fn(function* (options: CalendarSqlOptions 
         const sync = sql(names.syncState);
 
         yield* sql`ALTER TABLE ${sync} ADD COLUMN last_modified TEXT`;
+        yield* sql`ALTER TABLE ${sync} ADD COLUMN effective_url TEXT`;
         yield* sql`ALTER TABLE ${sync} ADD COLUMN last_error TEXT`;
         yield* sql`ALTER TABLE ${sync} ADD COLUMN failure_count INTEGER NOT NULL DEFAULT 0`;
       }),

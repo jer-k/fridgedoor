@@ -12,13 +12,19 @@ export interface IcsFeedOptions {
 
 /** HTTP validators from the last successful response. */
 export interface IcsFeedValidators {
+  readonly effectiveUrl: string;
   readonly etag: string | null;
   readonly lastModified: string | null;
 }
 
 /** A new snapshot with its validators, or confirmation that the stored snapshot is current. */
 export type IcsFeedResponse =
-  | { readonly kind: "snapshot"; readonly text: string; readonly validators: IcsFeedValidators }
+  | {
+      readonly kind: "snapshot";
+      readonly text: string;
+      readonly configuredUrl: string;
+      readonly validators: IcsFeedValidators;
+    }
   | { readonly kind: "notModified" };
 
 /** A safe diagnostic suitable for storing or exposing without disclosing the feed address. */
@@ -47,7 +53,6 @@ const invalidUrl = () =>
 
 interface FeedUrl {
   readonly href: string;
-  readonly origin: string;
   readonly protocol: string;
   readonly username: string;
   readonly password: string;
@@ -134,6 +139,7 @@ const download = Effect.fn(function* (
     kind: "snapshot",
     text,
     validators: {
+      effectiveUrl: url,
       etag: response.headers.etag ?? null,
       lastModified: response.headers["last-modified"] ?? null,
     },
@@ -149,12 +155,20 @@ const networkError = () =>
  */
 export const fetchIcsFeed = Effect.fn(
   function* (address: string, options: IcsFeedOptions, validators?: IcsFeedValidators) {
-    let url = yield* parseFeedUrl(address);
+    const configuredUrl = (yield* parseFeedUrl(address)).href;
+    let url = configuredUrl;
 
     for (let hop = 0; ; hop++) {
-      const response = yield* download(url.href, options.maxBytes, validators);
+      const response = yield* download(
+        url,
+        options.maxBytes,
+        url === validators?.effectiveUrl ? validators : undefined,
+      );
 
-      if (response.kind !== "redirect") return response satisfies IcsFeedResponse;
+      if (response.kind === "snapshot")
+        return { ...response, configuredUrl } satisfies IcsFeedResponse;
+
+      if (response.kind === "notModified") return response;
 
       if (hop >= (options.maxRedirects ?? 5)) {
         return yield* new IcsFeedError({
@@ -163,11 +177,7 @@ export const fetchIcsFeed = Effect.fn(
         });
       }
 
-      const target = yield* parseUrl(response.location, url.href);
-
-      if (target.origin !== url.origin) validators = undefined;
-
-      url = target;
+      url = (yield* parseUrl(response.location, url)).href;
     }
   },
   (effect, _address, options, _validators?: IcsFeedValidators) =>
@@ -204,6 +214,7 @@ export const applyIcsFeed = Effect.fn(function* (
       {
         cursor: previous?.value.cursor ?? null,
         etag: validators?.etag ?? null,
+        effectiveUrl: validators?.effectiveUrl ?? null,
         lastModified: validators?.lastModified ?? null,
         lastSyncAt: new Date(time).toISOString(),
         lastError: null,
@@ -241,7 +252,9 @@ export const syncIcsFeed = Effect.fn(function* (
   return yield* fetchIcsFeed(
     url,
     options,
-    old === undefined ? undefined : { etag: old.etag, lastModified: old.lastModified },
+    old?.effectiveUrl == null
+      ? undefined
+      : { effectiveUrl: old.effectiveUrl, etag: old.etag, lastModified: old.lastModified ?? null },
   ).pipe(
     Effect.flatMap((response) => applyIcsFeed(calendarId, calendar.version, previous, response)),
     Effect.tapError((error) => {
@@ -251,6 +264,7 @@ export const syncIcsFeed = Effect.fn(function* (
         .applyIcsFeed(calendarId, calendar.version, previous?.version ?? null, {
           cursor: old?.cursor ?? null,
           etag: old?.etag ?? null,
+          effectiveUrl: old?.effectiveUrl ?? null,
           lastModified: old?.lastModified ?? null,
           lastSyncAt: old?.lastSyncAt ?? null,
           lastError: error.message,
@@ -265,4 +279,4 @@ export const syncIcsFeed = Effect.fn(function* (
         );
     }),
   );
-}, Effect.catchDefect(storageError));
+});

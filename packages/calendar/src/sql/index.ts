@@ -568,11 +568,12 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
       readonly cursor: string | null;
       readonly etag: string | null;
       readonly last_sync_at: string | null;
+      readonly effective_url: string | null;
       readonly last_modified: string | null;
       readonly last_error: string | null;
       readonly failure_count: number;
       readonly version: string;
-    }>`SELECT cursor, etag, last_sync_at, last_modified, last_error, failure_count, version
+    }>`SELECT cursor, etag, last_sync_at, last_modified, effective_url, last_error, failure_count, version
        FROM ${sync} WHERE calendar_id = ${calendarId}`;
 
     if (row === undefined) return null;
@@ -583,6 +584,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
         etag: row.etag,
         lastSyncAt: row.last_sync_at,
         lastModified: row.last_modified,
+        effectiveUrl: row.effective_url,
         lastError: row.last_error,
         failureCount: row.failure_count,
       },
@@ -602,6 +604,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
       etag,
       lastSyncAt,
       lastModified = null,
+      effectiveUrl = null,
       lastError = null,
       failureCount = 0,
     } = state;
@@ -609,20 +612,20 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     const rows =
       expected === null
         ? yield* sql`
-        INSERT INTO ${sync} (calendar_id, cursor, etag, last_sync_at, last_modified, last_error, failure_count, version)
-        VALUES (${calendarId}, ${cursor}, ${etag}, ${lastSyncAt}, ${lastModified}, ${lastError}, ${failureCount}, ${version})
+        INSERT INTO ${sync} (calendar_id, cursor, etag, last_sync_at, last_modified, effective_url, last_error, failure_count, version)
+        VALUES (${calendarId}, ${cursor}, ${etag}, ${lastSyncAt}, ${lastModified}, ${effectiveUrl}, ${lastError}, ${failureCount}, ${version})
         ON CONFLICT (calendar_id) DO NOTHING RETURNING calendar_id
       `
         : yield* sql`
         UPDATE ${sync} SET cursor = ${cursor}, etag = ${etag}, last_sync_at = ${lastSyncAt},
-          last_modified = ${lastModified}, last_error = ${lastError}, failure_count = ${failureCount}, version = ${version}
+          last_modified = ${lastModified}, effective_url = ${effectiveUrl}, last_error = ${lastError}, failure_count = ${failureCount}, version = ${version}
         WHERE calendar_id = ${calendarId} AND version = ${expected} RETURNING calendar_id
       `;
 
     if (rows.length === 0) return yield* new StaleWrite({ id: calendarId });
 
     return {
-      value: { cursor, etag, lastSyncAt, lastModified, lastError, failureCount },
+      value: { cursor, etag, lastSyncAt, lastModified, effectiveUrl, lastError, failureCount },
       version,
     };
   });

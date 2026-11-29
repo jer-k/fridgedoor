@@ -15,6 +15,7 @@ export interface SyncState {
   readonly cursor: string | null;
   readonly etag: string | null;
   readonly lastSyncAt: string | null;
+  readonly effectiveUrl?: string | null;
   readonly lastModified?: string | null;
   readonly lastError?: string | null;
   readonly failureCount?: number;
