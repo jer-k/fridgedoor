@@ -46,6 +46,7 @@ export interface Session {
   session: string;
   app: string;
   connected: boolean;
+  first?: number;
   last?: number;
 }
 

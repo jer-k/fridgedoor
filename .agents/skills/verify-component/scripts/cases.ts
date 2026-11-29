@@ -3,8 +3,7 @@ import { chromium, expect } from "@playwright/test";
 import { parseArgs } from "node:util";
 import { failCli, getInstance, workbenchUrl } from "./common.ts";
 
-async function main() {
-  const { values } = parseArgs({ options: { json: { type: "boolean" } } });
+export async function listCases() {
   const instance = getInstance();
   const browser = await chromium.launch();
 
@@ -21,10 +20,17 @@ async function main() {
     const cases = await main.getByRole("link").allTextContents();
 
     if (!cases.length) throw new Error("Expected at least one workbench case. Found none.");
-    console.log(values.json ? JSON.stringify(cases, null, 2) : cases.join("\n"));
+
+    return cases;
   } finally {
     await browser.close();
   }
 }
 
-await main().catch(failCli);
+async function main() {
+  const { values } = parseArgs({ options: { json: { type: "boolean" } } });
+  const cases = await listCases();
+  console.log(values.json ? JSON.stringify(cases, null, 2) : cases.join("\n"));
+}
+
+if (import.meta.main) await main().catch(failCli);

@@ -143,7 +143,8 @@ the page, focus, clock and media across commands. Its private `browser.ts
 --serve <socket>` invocation is started by `open`. Viewports are `tablet
 portrait` (default), `tablet landscape` and `wall display`, shared with E2E.
 Swipe supports `touch` (default) and `mouse` and takes a signed horizontal
-fraction of the target width. `--rest` pauses before release. `clock install`
+fraction of the target width. Use `--axis vertical` for a signed fraction
+of the target height. `--rest` pauses before release. `clock install`
 installs and pauses Playwright's clock. `settle` uses that clock and a target
 that signals settling with `data-settling`. Gesture, reduced-motion and
 settle helpers live in `e2e/support` so E2E and the skill drive the same input.
@@ -169,6 +170,83 @@ state at a retained entry in that session. The instance must be mounted at
 that entry. On a mismatch the commands report expected and found values and exit
 nonzero. `--out` saves the inspected frame or state even on a mismatch.
 `--json` prints the JSON result even when `--out` is supplied.
+
+### Probes
+
+Run the probes after `instance.ts launch`. Pass a case ID to open a fresh
+bare case, or omit it to inspect the open case. Use `--viewport "tablet
+portrait"`, `--viewport "tablet landscape"` or `--viewport "wall display"`
+to open at a specific size. New cases default to tablet portrait.
+
+```sh
+node "$verify/probe.ts" a11y CarouselExample/photo
+node "$verify/probe.ts" targets PagerExample/interactive --viewport "tablet landscape"
+node "$verify/probe.ts" viewports CarouselExample/photo
+node "$verify/probe.ts" log-health
+node "$verify/probe.ts" log-health CarouselExample/photo --gesture --role group --name Photos
+node "$verify/probe.ts" log-health PagerExample/vertical --gesture --role group --name "Calendar pages" --axis vertical --distance=-0.45 --max-messages 10
+node "$verify/probe.ts" all CarouselExample/photo
+node "$verify/probe.ts" all --all-cases
+node "$verify/probe.ts" all --all-cases --component CarouselExample --component CarouselInPager --component PagerExample --component NestedPagerExample
+```
+
+- `a11y` scans the document body with axe so it includes controls portaled
+  beside the case root. It excludes the workbench case index and the
+  DevTools overlay and highlight. It saves `axe.json` and `axe.aria.txt`.
+  It disables `html-has-lang`, `landmark-one-main` and
+  `page-has-heading-one` because document language, the main landmark and
+  the page heading belong to the host document.
+- `targets` samples the corners, edge midpoints and centre of a centred
+  44×44 CSS pixel square. The outer samples sit half a CSS pixel inside the
+  boundary. If Chromium routes a fractional edge sample to a box directly
+  beside the target, the probe rechecks the interior pixel. Each sample
+  must hit the enabled control or a descendant. When every miss falls
+  outside the nearest clipping ancestor, it reports `target-clipped` as a
+  warning with the ancestor and visible fraction. This keeps deliberately
+  partial slides visible in the report. A miss inside the clip still fails.
+  For a `clip-path`, the visible fraction is estimated with a sample grid.
+  The probe samples case-owned same-origin frames and records the
+  frame path and what each missed point hit. It scrolls targets into view
+  when the square extends outside a viewport. Unmeasurable targets and
+  cross-origin case frames report `INDETERMINATE` and fail unless accepted
+  explicitly in the feature map. Evidence includes `targets.json` and
+  cropped screenshots for missed hits.
+- `viewports` always opens a fresh case in each shared E2E viewport. It
+  checks that the case mounts and all its DevTools roots connect. It checks
+  `scrollWidth ≤ clientWidth` independently for the document and the
+  mounted case root. Descendant scrollers and carousel tracks can overflow
+  within their containers. Each viewport gets
+  its own run with `viewport.json` and `viewport.png` when the page renders.
+  A failed open attempts to capture `open-failed.png`. In `all`, `--viewport`
+  applies to the other probes.
+- `log-health` and `viewports` reconcile the page's current root set with
+  MCP at inspection time. Newly mounted roots are included, and a recorded
+  root that goes missing or disconnects fails the check. Failed or defected
+  Command runs and instance failure entries fail `log-health`.
+  Command interruptions are warnings. It saves `log-health.json`.
+- `log-health --gesture` and `all --gesture` add a touch swipe. Supply one
+  target with exact `--role` and `--name`, using `--name ''` when unnamed.
+  `--axis` defaults to `horizontal`. `--distance` defaults to `-0.45` and
+  accepts a nonzero signed fraction from −1 to 1 along that axis.
+  `--max-messages` is a nonnegative integer, default 10. The probe counts
+  logged Update entries across the case roots through 500 ms after
+  release. A baseline Photo carousel swipe logged 7 Updates (3 motion,
+  2 visibility, 1 navigation and 1 selection request). The cap leaves
+  room for a few incidental Updates while catching a burst of per-frame
+  sends on top of the normal swipe. Background Updates within the
+  measurement count too. Root-set changes and evicted log history fail the
+  measurement.
+- `--all-cases` uses the case list from `cases.ts`. Repeat `--component`
+  to restrict it to exact component names. When supplying a gesture in a
+  batch, the same role and name must resolve uniquely in every chosen case.
+  The batch prints its own evidence directory before the first open. Every
+  completed row is appended to `summary.jsonl` and reflected in the rewritten
+  `summary.json` and `summary.txt`. Only a finished batch marks the JSON
+  summary `complete: true`.
+
+Probes continue after individual failures and exit nonzero when any check
+fails. Warnings are reported in the evidence and summary. See the
+[feature map](features/README.md#probes) for accepted probe findings.
 
 Use pstack's `maintain-verification-skill` to keep the feature map aligned
 with the live Workbench as the components change.
