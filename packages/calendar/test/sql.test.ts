@@ -47,7 +47,7 @@ describe.each(databases)("calendar/sql ($dialect)", ({ client }) => {
         assert.isTrue(Result.isFailure(other));
         assert.deepEqual(yield* migrateCalendar(options), []);
         const migrations = yield* sql`SELECT migration_id FROM ${sql(names.migrations)}`;
-        assert.lengthOf(migrations, 1);
+        assert.lengthOf(migrations, 2);
 
         const master = event({
           calendarId: id,

@@ -1,0 +1,268 @@
+import { Clock, Effect, Predicate, Schema, Stream } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest, Url } from "effect/http";
+import { CalendarStore } from "./sql/index.ts";
+import type { SyncState, Versioned } from "./sql/index.ts";
+
+/** Limits for an entire fetch, including all redirect hops and the decoded body. */
+export interface IcsFeedOptions {
+  readonly maxBytes: number;
+  readonly timeoutMs?: number;
+  readonly maxRedirects?: number;
+}
+
+/** HTTP validators from the last successful response. */
+export interface IcsFeedValidators {
+  readonly etag: string | null;
+  readonly lastModified: string | null;
+}
+
+/** A new snapshot with its validators, or confirmation that the stored snapshot is current. */
+export type IcsFeedResponse =
+  | { readonly kind: "snapshot"; readonly text: string; readonly validators: IcsFeedValidators }
+  | { readonly kind: "notModified" };
+
+/** A safe diagnostic suitable for storing or exposing without disclosing the feed address. */
+export class IcsFeedError extends Schema.TaggedError<
+  IcsFeedError,
+  { readonly brand: unique symbol }
+>()("IcsFeedError", {
+  kind: Schema.Literals([
+    "url",
+    "network",
+    "http",
+    "tooLarge",
+    "timeout",
+    "redirect",
+    "parse",
+    "storage",
+  ]),
+  message: Schema.String,
+}) {}
+
+const invalidUrl = () =>
+  new IcsFeedError({
+    kind: "url",
+    message: "Expected an HTTP or HTTPS feed URL without credentials",
+  });
+
+interface FeedUrl {
+  readonly href: string;
+  readonly origin: string;
+  readonly protocol: string;
+  readonly username: string;
+  readonly password: string;
+  hash: string;
+}
+
+const parseUrl = Effect.fn(function* (address: string, base?: string) {
+  const url: FeedUrl = yield* Effect.fromResult(Url.fromString(address, base)).pipe(
+    Effect.mapError(invalidUrl),
+  );
+
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    url.username !== "" ||
+    url.password !== ""
+  ) {
+    return yield* invalidUrl();
+  }
+
+  url.hash = "";
+
+  return url;
+});
+
+const parseFeedUrl = (address: string) =>
+  parseUrl(address.trim().replace(/^webcals?:\/\//i, "https://"));
+
+/** Convert webcal and webcals links to HTTPS and validate the resulting address. */
+export const normalizeIcsFeedUrl = (address: string) =>
+  parseFeedUrl(address).pipe(Effect.map((url) => url.href));
+
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+
+const download = Effect.fn(function* (
+  url: string,
+  maxBytes: number,
+  validators: IcsFeedValidators | undefined,
+) {
+  const client = HttpClient.withScope(yield* HttpClient.HttpClient);
+  const headers = new Map([["accept", "text/calendar"]]);
+
+  if (validators?.etag != null) headers.set("if-none-match", validators.etag);
+
+  if (validators?.lastModified != null) headers.set("if-modified-since", validators.lastModified);
+
+  const response = yield* client.execute(HttpClientRequest.get(url, { headers }));
+
+  if (response.status === 304 && headers.size > 1) {
+    return { kind: "notModified" } as const;
+  }
+
+  if (redirectStatuses.has(response.status) && response.headers.location !== undefined) {
+    return { kind: "redirect", location: response.headers.location } as const;
+  }
+
+  if (response.status !== 200) {
+    return yield* new IcsFeedError({
+      kind: "http",
+      message: `Feed returned HTTP ${response.status}`,
+    });
+  }
+
+  const tooLarge = () =>
+    new IcsFeedError({ kind: "tooLarge", message: `Feed exceeds the ${maxBytes}-byte limit` });
+
+  if (Number(response.headers["content-length"]) > maxBytes) return yield* tooLarge();
+
+  let size = 0;
+
+  const text = yield* response.stream.pipe(
+    Stream.tap((chunk) => {
+      size += chunk.byteLength;
+
+      return size > maxBytes ? tooLarge() : Effect.void;
+    }),
+    Stream.decodeText(),
+    Stream.runFold(
+      () => "",
+      (body, chunk) => body + chunk,
+    ),
+  );
+
+  return {
+    kind: "snapshot",
+    text,
+    validators: {
+      etag: response.headers.etag ?? null,
+      lastModified: response.headers["last-modified"] ?? null,
+    },
+  } as const;
+}, Effect.scoped);
+
+const networkError = () =>
+  new IcsFeedError({ kind: "network", message: "Could not reach or read the feed" });
+
+/**
+ * Fetch a bounded ICS response through Effect HttpClient. Supply a transport
+ * that surfaces redirects to the caller. Manual mode is set for FetchHttpClient.
+ */
+export const fetchIcsFeed = Effect.fn(
+  function* (address: string, options: IcsFeedOptions, validators?: IcsFeedValidators) {
+    let url = yield* parseFeedUrl(address);
+
+    for (let hop = 0; ; hop++) {
+      const response = yield* download(url.href, options.maxBytes, validators);
+
+      if (response.kind !== "redirect") return response satisfies IcsFeedResponse;
+
+      if (hop >= (options.maxRedirects ?? 5)) {
+        return yield* new IcsFeedError({
+          kind: "redirect",
+          message: "Feed exceeded the redirect limit",
+        });
+      }
+
+      const target = yield* parseUrl(response.location, url.href);
+
+      if (target.origin !== url.origin) validators = undefined;
+
+      url = target;
+    }
+  },
+  (effect, _address, options, _validators?: IcsFeedValidators) =>
+    effect.pipe(
+      Effect.catchTag("HttpClientError", networkError),
+      Effect.timeoutOrElse({
+        duration: options.timeoutMs ?? 20_000,
+        orElse: () => new IcsFeedError({ kind: "timeout", message: "Feed request timed out" }),
+      }),
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+      Effect.withTracerEnabled(false),
+    ),
+);
+
+const storageError = () =>
+  new IcsFeedError({ kind: "storage", message: "Could not store the feed sync result" });
+
+/** Apply an already fetched snapshot or 304 and advance the last successful sync timestamp. */
+export const applyIcsFeed = Effect.fn(function* (
+  calendarId: string,
+  calendarVersion: string,
+  previous: Versioned<SyncState> | null,
+  response: IcsFeedResponse,
+) {
+  const store = yield* CalendarStore;
+  const time = yield* Clock.currentTimeMillis;
+  const validators = response.kind === "snapshot" ? response.validators : previous?.value;
+
+  return yield* store
+    .applyIcsFeed(
+      calendarId,
+      calendarVersion,
+      previous?.version ?? null,
+      {
+        cursor: previous?.value.cursor ?? null,
+        etag: validators?.etag ?? null,
+        lastModified: validators?.lastModified ?? null,
+        lastSyncAt: new Date(time).toISOString(),
+        lastError: null,
+        failureCount: 0,
+      },
+      response.kind === "snapshot" ? response.text : undefined,
+    )
+    .pipe(
+      Effect.catchIf(
+        (error) =>
+          !Predicate.isTagged(error, "SqlError") &&
+          !Predicate.isTagged(error, "NotFound") &&
+          !Predicate.isTagged(error, "StaleWrite"),
+        () =>
+          new IcsFeedError({
+            kind: "parse",
+            message: "Feed does not contain a valid iCalendar snapshot",
+          }),
+      ),
+      Effect.catchDefect(storageError),
+    );
+});
+
+/** Fetch and atomically apply a snapshot to an existing calendar. Record failed attempts without replacing events or validators. */
+export const syncIcsFeed = Effect.fn(function* (
+  calendarId: string,
+  url: string,
+  options: IcsFeedOptions,
+) {
+  const store = yield* CalendarStore;
+  const calendar = yield* store.getCalendar(calendarId);
+  const previous = yield* store.getSyncState(calendarId);
+  const old = previous?.value;
+
+  return yield* fetchIcsFeed(
+    url,
+    options,
+    old === undefined ? undefined : { etag: old.etag, lastModified: old.lastModified },
+  ).pipe(
+    Effect.flatMap((response) => applyIcsFeed(calendarId, calendar.version, previous, response)),
+    Effect.tapError((error) => {
+      if (!Predicate.isTagged(error, "IcsFeedError")) return Effect.void;
+
+      return store
+        .applyIcsFeed(calendarId, calendar.version, previous?.version ?? null, {
+          cursor: old?.cursor ?? null,
+          etag: old?.etag ?? null,
+          lastModified: old?.lastModified ?? null,
+          lastSyncAt: old?.lastSyncAt ?? null,
+          lastError: error.message,
+          failureCount: Math.min((old?.failureCount ?? 0) + 1, 2_147_483_647),
+        })
+        .pipe(
+          Effect.catchTags({
+            IcsError: storageError,
+            RecurrenceError: storageError,
+            SchemaError: storageError,
+          }),
+        );
+    }),
+  );
+}, Effect.catchDefect(storageError));

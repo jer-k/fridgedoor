@@ -34,18 +34,44 @@ export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav
 /** Decoded source identifier persisted with household calendar metadata. */
 export type CalendarSource = typeof CalendarSource.Type;
 
+/** Allowed poll interval in seconds for an ICS subscription. */
+export const PollIntervalSeconds = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 86_400 }),
+);
+
 /** Calendar metadata and source association. A null owner means the calendar has no household member owner. */
 export const CalendarWrite = Schema.Struct({
   value: Calendar,
   source: CalendarSource,
   ownerId: Schema.NullOr(Id),
+  url: Schema.optionalKey(Id),
+  pollIntervalSeconds: Schema.optionalKey(PollIntervalSeconds),
+  enabled: Schema.optionalKey(Schema.Boolean),
 });
 
 /** Decoded calendar write payload, excluding the separate revision precondition. */
 export type CalendarWrite = typeof CalendarWrite.Type;
 
+/** Calendar metadata and subscription edits with a revision precondition. */
+export const CalendarUpdate = Schema.Struct({ ...CalendarWrite.fields, version: Version });
+
+/** Public ICS subscription settings and status. Feed URLs may contain private tokens. */
+export const SubscriptionStatus = Schema.Struct({
+  enabled: Schema.Boolean,
+  pollIntervalSeconds: PollIntervalSeconds,
+  lastSyncAt: Schema.NullOr(Schema.String),
+  lastError: Schema.NullOr(Schema.String),
+  nextAttemptAt: Schema.NullOr(Schema.String),
+});
+
 /** Calendar metadata and ownership with the revision token for a later conditional write. */
-export const StoredCalendar = Schema.Struct({ ...CalendarWrite.fields, version: Version });
+export const StoredCalendar = Schema.Struct({
+  value: Calendar,
+  source: CalendarSource,
+  ownerId: Schema.NullOr(Id),
+  version: Version,
+  sync: Schema.optionalKey(SubscriptionStatus),
+});
 
 /** Event master and complete set of exceptions keyed by their original recurrence times. */
 export const Series = Schema.Struct({ event: Event, overrides: Schema.Array(Override) });
@@ -118,4 +144,22 @@ export const CalendarErrors = [
   NotFound.pipe(HttpApiSchema.status(404)),
   Conflict.pipe(HttpApiSchema.status(409)),
   InvalidCalendarRequest.pipe(HttpApiSchema.status(400)),
+] as const;
+
+/** HTTP 422 when the remote calendar could not be downloaded or parsed. */
+export class SubscriptionFeedError extends Schema.TaggedError<
+  SubscriptionFeedError,
+  { readonly brand: unique symbol }
+>()("SubscriptionFeedError", { message: Schema.String }) {}
+
+/** HTTP 403 when a caller tries to edit events in an ICS subscription. */
+export class ReadOnlyCalendar extends Schema.TaggedError<
+  ReadOnlyCalendar,
+  { readonly brand: unique symbol }
+>()("ReadOnlyCalendar", { id: Id }) {}
+
+/** Calendar errors for event and ICS upload mutations. */
+export const CalendarMutationErrors = [
+  ...CalendarErrors,
+  ReadOnlyCalendar.pipe(HttpApiSchema.status(403)),
 ] as const;

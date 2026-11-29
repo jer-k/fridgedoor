@@ -10,6 +10,8 @@ import {
   IcsUploadTooLarge,
   InvalidCalendarRequest,
   NotFound,
+  ReadOnlyCalendar,
+  SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
 import type { DatabaseDialect } from "@fridgedoor/domain/health";
 import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect";
@@ -18,8 +20,9 @@ import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient, Statement } from "effect/sql";
 import { ApiLive } from "../src/api.ts";
-import { ownersTable } from "../src/migrations/index.ts";
+import { ownersTable, subscriptionsTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/database.ts";
+import { googleUrl, ics, icloudUrl, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
 const tablePrefix = "api_test_calendar_";
 
@@ -31,7 +34,11 @@ const occurrenceRange = {
   timeZone: "UTC",
 };
 
-const TestServer = (url: string, statements: string[]) => {
+const TestServer = (
+  url: string,
+  statements: string[],
+  feeds: Layer.Layer<HttpClient.HttpClient>,
+) => {
   const collect: Statement.Transformer = (statement) =>
     Effect.sync(() => {
       const [query] = statement.compile();
@@ -45,6 +52,7 @@ const TestServer = (url: string, statements: string[]) => {
     disableLogger: true,
     middleware: Effect.provideService(Statement.CurrentTransformer, collect),
   }).pipe(
+    Layer.provide(feeds),
     Layer.provide(
       ConfigProvider.layer(ConfigProvider.fromUnknown({ CALENDAR_ICS_MAX_BYTES: uploadLimit })),
     ),
@@ -63,7 +71,9 @@ const databases: ReadonlyArray<{ dialect: DatabaseDialect; url: string }> = [
 describe.each(databases)("$dialect", ({ dialect, url }) => {
   const statements: string[] = [];
 
-  layer(TestServer(url, statements))((it) => {
+  const fake = makeFakeFeed();
+
+  layer(TestServer(url, statements, fake.layer))((it) => {
     it.effect("reports a healthy database", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
@@ -112,7 +122,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         const changed = yield* client.calendars.update({
           params,
-          payload: { ...created, value: { ...created.value, name: "Shared" }, source: "ics" },
+          payload: { ...created, value: { ...created.value, name: "Shared" }, source: "google" },
         });
 
         assert.deepEqual(yield* client.calendars.get({ params }), changed);
@@ -141,6 +151,122 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect("creates, refreshes, reconfigures and removes a read-only ICS subscription", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const sql = yield* SqlClient.SqlClient;
+        const calendarId = SecureRandom.uuidV4Unsafe();
+        const params = { calendarId };
+
+        const payload = {
+          value: calendar({ id: calendarId, name: "Household plans", colour: "#112233" }),
+          source: "ics" as const,
+          ownerId: null,
+          url: googleUrl,
+        };
+
+        fake.replies.set(googleUrl, { kind: "status", status: 404 });
+
+        const rejected = yield* client.calendars.create({ payload }).pipe(Effect.flip);
+        assert.instanceOf(rejected, SubscriptionFeedError);
+        assert.equal(rejected.message, "Feed returned HTTP 404");
+        assert.instanceOf(yield* client.calendars.get({ params }).pipe(Effect.flip), NotFound);
+
+        fake.replies.set(googleUrl, {
+          kind: "snapshot",
+          body: ics(vevent("meeting", "Original")),
+          etag: '"1"',
+        });
+
+        const created = yield* client.calendars.create({ payload });
+
+        assert.equal(created.value.name, payload.value.name);
+        assert.equal(created.value.colour, payload.value.colour);
+        assert.notProperty(created, "url");
+        assert.equal(created.sync?.pollIntervalSeconds, 900);
+        assert.isString(created.sync?.lastSyncAt);
+        assert.isString(created.sync?.nextAttemptAt);
+        assert.deepEqual(yield* client.calendars.get({ params }), created);
+        assert.deepInclude(yield* client.calendars.list(), created);
+
+        const eventParams = { calendarId, uid: "meeting" };
+        const entry = yield* client.events.get({ params: eventParams });
+
+        const forbidden = yield* Effect.all([
+          client.events
+            .create({ params, payload: { event: event({ calendarId }), overrides: [] } })
+            .pipe(Effect.flip),
+          client.events.update({ params: eventParams, payload: entry }).pipe(Effect.flip),
+          client.events
+            .remove({ params: eventParams, query: { version: entry.version } })
+            .pipe(Effect.flip),
+          client.events
+            .edit({
+              params: eventParams,
+              payload: {
+                version: entry.version,
+                timeZone: "UTC",
+                edit: { scope: "all", patch: { title: "Edit" } },
+              },
+            })
+            .pipe(Effect.flip),
+          client.calendars
+            .importIcs({ params, query: { version: created.version }, payload: ics() })
+            .pipe(Effect.flip),
+        ]);
+
+        for (const failure of forbidden) {
+          assert.instanceOf(failure, ReadOnlyCalendar);
+          assert.deepEqual(failure, new ReadOnlyCalendar({ id: calendarId }));
+        }
+
+        fake.replies.set(googleUrl, {
+          kind: "snapshot",
+          body: ics(vevent("meeting", "Refreshed")),
+          etag: '"2"',
+        });
+
+        const refreshed = yield* client.calendars.refresh({ params });
+
+        assert.notEqual(refreshed.version, created.version);
+        assert.equal(
+          (yield* client.events.get({ params: eventParams })).value.event.title,
+          "Refreshed",
+        );
+        assert.equal(fake.requests.at(-1)?.etag, '"1"');
+
+        const apple = icloudUrl.replace("webcal://", "https://");
+        fake.replies.set(apple, {
+          kind: "snapshot",
+          body: ics(vevent("new", "From iCloud")),
+          etag: '"2"',
+        });
+
+        const updated = yield* client.calendars.update({
+          params,
+          payload: { ...refreshed, url: icloudUrl, pollIntervalSeconds: 120, enabled: false },
+        });
+
+        assert.equal(fake.requests.at(-1)?.url, apple);
+        assert.isUndefined(fake.requests.at(-1)?.etag);
+        assert.equal(updated.sync?.pollIntervalSeconds, 120);
+        assert.isFalse(updated.sync?.enabled);
+        assert.isNull(updated.sync?.nextAttemptAt);
+        assert.deepEqual(
+          (yield* client.events.list({ params })).map(({ value }) => value.event.uid),
+          ["new"],
+        );
+        assert.equal((yield* client.calendars.refresh({ params })).version, updated.version);
+
+        yield* client.calendars.remove({ params, query: { version: updated.version } });
+
+        const rows = yield* sql`SELECT calendar_id FROM ${sql(subscriptionsTable)}
+          WHERE namespace = ${tablePrefix} AND calendar_id = ${calendarId}`;
+
+        assert.lengthOf(rows, 0);
+      }),
+    );
+
     it.effect("reads each calendar and its owner together in one SQL statement", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
@@ -161,7 +287,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             ...initial,
             value: { ...initial.value, name: "Renamed" },
             ownerId: member.id,
-            source: "ics",
+            source: "google",
           },
         });
 
@@ -285,7 +411,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           const params = { calendarId };
 
           const created = yield* client.calendars.create({
-            payload: { value: calendar({ id: calendarId }), source: "ics", ownerId: null },
+            payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
           });
 
           const oversized = "é".repeat(uploadLimit / 2 + 1);
@@ -349,7 +475,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           const calendarId = SecureRandom.uuidV4Unsafe();
           const params = { calendarId };
           const value = calendar({ id: calendarId });
-          const payload = { value, source: "ics" as const, ownerId: null };
+          const payload = { value, source: "local" as const, ownerId: null };
           const invalid = { ...value, extra: { components: ["garbage"] } };
 
           assert.instanceOf(
@@ -522,7 +648,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         const params = { calendarId };
 
         const initial = yield* client.calendars.create({
-          payload: { value: calendar({ id: calendarId }), source: "ics", ownerId: null },
+          payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
         });
 
         const payload = [
