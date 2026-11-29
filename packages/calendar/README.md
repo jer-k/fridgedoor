@@ -123,3 +123,122 @@ history. Append new migration IDs and preserve shipped migrations.
 For the fridgedoor HTTP API, `CALENDAR_ICS_MAX_BYTES` sets the maximum
 `text/calendar` upload size in bytes (default 10 MiB). Larger uploads receive 413. The `calendars` and `members` occurrence query filters each accept up
 to 200 IDs and intersect when both are present.
+
+## Layout
+
+Import the pure functions from `@fridgedoor/calendar/layout`. Use Gregorian
+`YYYY-MM-DD` dates, `YYYY-MM` months and IANA display zones. A date range has
+an inclusive `from` and exclusive `to`.
+
+Timed occurrences now include required `startInstant` and `endInstant` fields,
+serialized as second-precision UTC strings ending in `Z`. These resolve the
+actual `start` and `end` values, including overrides, floating read-zone
+interpretation, gaps and repeated hours. All-day occurrences carry date starts
+and ends. The HTTP response uses the same Occurrence schema. Both layout and UI
+use `Intl.DateTimeFormat` and standard JavaScript dates in the browser.
+
+| Function                                    | Result                                                                                                                                                                                                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `monthWeeks(month, options?)`               | Four to six complete, contiguous weeks with leading and trailing dates. Locale week information wins when available. Otherwise pass `weekStartsOn` (Sunday is 0) or use the Monday default.                                                                                |
+| `dayColumns(occurrences, day, zone)`        | Timed segments clipped to the local date, with `top` and `height` in elapsed minutes. Each connected overlap group packs left to right in the first free column. `columnCount` is the group's width and `columnSpan` expands to the right until another segment blocks it. |
+| `allDayLanes(occurrences, rangeDays, zone)` | A row of ascending, contiguous dates and first-fit lanes for all-day events and timed events touching multiple local dates, with a starting `column`, `columnSpan` and edge continuation flags per bar.                                                                    |
+| `dayOverflow(lanes, maxVisible)`            | Each row date's `visible` bars within the first `maxVisible` lanes and a `hiddenCount` for an overflow trigger.                                                                                                                                                            |
+| `agendaGroups(occurrences, range, zone)`    | Nonempty groups in date order. Each day's all-day entries sort first, then timed entries by actual start. Multi-day events appear on each occupied date with independent `continuesBefore` and `continuesAfter` flags.                                                     |
+
+Column and lane indexes start at zero. Positive-duration events use exclusive
+ends. An event ending at local midnight has no segment on the next day. A
+zero-duration event belongs to its start date and has zero height. It reserves
+its start instant for overlap packing. Elapsed times distinguish the two
+instances of a repeated local hour and skip a missing hour.
+
+## Headless Agenda
+
+Import `Agenda` from `@fridgedoor/calendar/ui`. This subpath requires the host
+to install the optional `@effect/ui` peer. It also exports `AgendaNoDeps` and
+the `AgendaProps`, `AgendaModel`, `AgendaMessage` and `AgendaEvents` schemas
+and types. Both component names refer to the same component because it needs
+no domain Layers.
+
+Pass occurrences as `{ occurrence, colour? }` entries. Colour accepts CSS hex
+notation. Supply the date `range`, display `zone`, formatting `locale` and a
+UTC `now` to decide which display date is today. Optional `selectedDay` and
+`selectedOccurrence` props control the selection flags. The optional `labels`
+object supplies localized `agenda`, `allDay` and `continues` strings. Handle
+`PressedDay({ day })` and `PressedOccurrence({ day, calendarId, occurrenceId })`
+in `onEmit`. Including the calendar and display day distinguishes repeated
+occurrence IDs from separate calendars and copies shown on successive dates.
+
+The `view: (agenda) => …` callback supplies all markup, as it does for Effect
+UI Kit components. Call a part with one of your own builders, apply classes
+or add attributes, and supply children. Give each date's list item the key
+`day.day` and each occurrence's row the key `item.key`.
+
+```ts
+view: (agenda) =>
+  agenda
+    .root(h.section.class("household-agenda"))
+    .children(
+      agenda.days.length === 0
+        ? agenda.empty(h.p).children("No events in this range.")
+        : agenda
+            .list(h.ul)
+            .children(
+              agenda.days.map((day) =>
+                day
+                  .group(h.li.key(day.day))
+                  .children(
+                    day.heading(h.h2).children(day.button(h.button).children(day.label)),
+                    day
+                      .list(h.ul)
+                      .children(
+                        day.items.map((item) =>
+                          item
+                            .row(h.li.key(item.key))
+                            .children(
+                              item
+                                .button(h.button)
+                                .children(
+                                  item.timePart(h.span).children(item.time),
+                                  item.titlePart(h.span).children(item.title),
+                                ),
+                            ),
+                        ),
+                      ),
+                  ),
+              ),
+            ),
+    );
+```
+
+Use native buttons for day and event activation. The day heading labels its
+event list. Agenda keeps one tab stop across its day and event buttons. Up and
+Down move in list order. Left and Right jump to the previous or next shown
+day's button. Home and End go to the first and last button. Moves stop at the
+edges. Enter and Space activate the focused button through native clicks.
+
+### Styling contract and default theme
+
+The root carries `data-fridgedoor-calendar` and `data-view="agenda"`. Stable
+`data-part` values are `root`, `day-list`, `empty`, `day`, `day-heading`,
+`day-button`, `event-list`, `event-row`, `event`, `event-time` and
+`event-title`. State attributes appear independently with empty values
+when true: `data-today`, `data-all-day`, `data-continues-before`,
+`data-continues-after`, `data-selected` and `data-focused`.
+
+Import `@fridgedoor/calendar/ui/styles.css` to opt in to the plain CSS theme.
+The theme follows `prefers-color-scheme`. Set `data-theme="light"` or
+`data-theme="dark"` on the root to override it. Set `data-density="wall"` for
+larger text, spacing and 56px targets. Standard targets are at least 44px.
+The theme exposes these custom properties:
+
+| Purpose           | Custom properties                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Surfaces and text | `--fd-calendar-surface`, `--fd-calendar-text`, `--fd-calendar-muted-text`, `--fd-calendar-grid-line`                                     |
+| State             | `--fd-calendar-focus-ring`, `--fd-calendar-today`, `--fd-calendar-selected`, `--fd-calendar-now-line`                                    |
+| Dimensions        | `--fd-calendar-radius`, `--fd-calendar-font-size`, `--fd-calendar-min-target-size`, `--fd-calendar-slot-height`, `--fd-calendar-spacing` |
+| Occurrence colour | `--fd-calendar-event-accent`, `--fd-calendar-event-bg`, `--fd-calendar-event-text`                                                       |
+
+Coloured event buttons set the three occurrence properties inline. The default
+background mixes 12% accent into the active surface and uses the theme's
+foreground for readable text. Slot height and the now-line colour are reserved
+for the time grid.

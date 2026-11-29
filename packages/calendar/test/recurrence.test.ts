@@ -109,7 +109,11 @@ describe("recurrence expansion", () => {
       "2026-11-01T08:30:00Z",
       "2026-11-02T09:30:00Z",
     ]);
-    expect(out[1]?.end).toEqual(utc("2026-11-01T09:30:00Z"));
+    expect(out[1]).toMatchObject({
+      startInstant: "2026-11-01T08:30:00Z",
+      endInstant: "2026-11-01T09:30:00Z",
+      end: utc("2026-11-01T09:30:00Z"),
+    });
   });
 
   it.each([

@@ -10,7 +10,10 @@
     "./model": "./src/model-entry.ts",
     "./ics": "./src/ics.ts",
     "./testing": "./src/testing.ts",
-    "./sql": "./src/sql/index.ts"
+    "./sql": "./src/sql/index.ts",
+    "./layout": "./src/layout.ts",
+    "./ui": "./src/ui/agenda.ts",
+    "./ui/styles.css": "./src/ui/styles.css"
   },
   "dependencies": {
     "effect": "catalog:",
@@ -20,6 +23,16 @@
   },
   "devDependencies": {
     "@effect/sql-pg": "catalog:",
-    "@effect/sql-sqlite-node": "catalog:"
+    "@effect/sql-sqlite-node": "catalog:",
+    "@effect/ui": "catalog:",
+    "@effect/vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@effect/ui": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@effect/ui": {
+      "optional": true
+    }
   }
 }

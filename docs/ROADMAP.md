@@ -204,6 +204,16 @@ against a real account works (recorded in the PR).
 
 Can run in parallel with phase 3.
 
+**4a is done.** The browser-safe layout engine, headless Agenda, and opt-in
+default theme are implemented. Layout has property and DST tests. Agenda has
+Story and Scene tests, six workbench cases, and Playwright coverage at the
+tablet portrait, tablet landscape and wall viewports.
+
+**4b remains.** Build the Week and Day time grid with a now-line, scroll-to-now
+and slot interaction, the Month grid with event chips and overflow, and the
+mini-month navigator on ui-kit's Calendar. Add Story, Scene and workbench
+coverage for those views.
+
 - **Layout engine** in `@fridgedoor/calendar/layout` (pure):
   - the weeks of a month for a locale's first weekday
   - packing overlapping timed events into columns
