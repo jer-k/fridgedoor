@@ -5,11 +5,24 @@ const proxy = {
   "/api": `http://localhost:${process.env["SERVER_PORT"] ?? 3000}`,
 };
 
+const cacheDirs = new Map([
+  ["workbench-test", "node_modules/.vite-workbench-test"],
+  ["verify", "node_modules/.vite-verify"],
+]);
+
+const devtoolsPort = (mode: string) => {
+  if (mode === "verify") return Number(process.env["VERIFY_DEVTOOLS_PORT"] ?? 4776);
+
+  return mode === "workbench-test" ? 4775 : undefined;
+};
+
 export default defineConfig(({ mode }) => ({
-  cacheDir: mode === "workbench-test" ? "node_modules/.vite-workbench-test" : "node_modules/.vite",
+  cacheDir: cacheDirs.get(mode) ?? "node_modules/.vite",
   plugins: [
     DevToolsVite.plugin({
-      port: mode === "workbench-test" ? 4775 : undefined,
+      port: devtoolsPort(mode),
+      dispatch: true,
+      fields: ["reason", "index", "step", "motion", "playing"],
       workbench: {
         cases: [
           "/src/**/*.cases.ts",

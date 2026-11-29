@@ -130,5 +130,7 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 ## DevTools
 
 `pnpm dev` starts the Effect UI DevTools on http://127.0.0.1:4774, with an MCP
-server at `/mcp`. Agents can use it to read the message log and dispatch
-messages to the running app.
+server at `/mcp`, registered as `effect-ui` in `.mcp.json`. Agents can use it
+to read the message log and dispatch messages to the running app, including
+the workbench cases. The `fields` set in `apps/web/vite.config.ts` show on
+timeline rows and can be used to filter entries.
