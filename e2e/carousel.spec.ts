@@ -641,6 +641,9 @@ const movementOf = (viewport: Locator) =>
     ),
   );
 
+/** Pointer events can quantize both endpoints of a fractional Playwright drag. */
+const pointerTolerance = 1.5;
+
 test("free dragging glides off-snap and accepting the nearest photo keeps the resting offset", async ({
   page,
   browserName,
@@ -727,7 +730,7 @@ test("auto height follows intersecting slides and handles an image loading witho
   await page.mouse.down();
   await page.mouse.move(x - box.width * 0.45, y);
   await expect(viewport).toHaveCSS("height", "152px");
-  expect(await movementOf(viewport)).toBeCloseTo(-box.width * 0.45, 0);
+  expect(Math.abs((await movementOf(viewport)) + box.width * 0.45)).toBeLessThan(pointerTolerance);
   await page.mouse.up();
 
   await expect(root.getByRole("status")).toHaveText("Glacier");
@@ -755,7 +758,7 @@ for (const [variant, renders, selection] of [
     await expect(advance).toBeEnabled();
     await expect(status).toHaveText("Dunes");
     const rest = await movementOf(viewport);
-    expect(rest).toBeCloseTo(-box.width * 0.7, 0);
+    expect(Math.abs(rest + box.width * 0.7)).toBeLessThan(pointerTolerance);
 
     for (let render = 1; render <= renders; render++) {
       await advance.click();
