@@ -205,7 +205,13 @@ node "$verify/probe.ts" all --all-cases --component CarouselExample --component 
   warning with the ancestor and visible fraction. This keeps deliberately
   partial slides visible in the report. A miss inside the clip still fails.
   For a `clip-path`, the visible fraction is estimated with a sample grid.
-  The probe samples case-owned same-origin frames and records the
+  A sample inside the target's own border box but cut away by its own
+  `border-radius` passes when it falls through to an ancestor, so an exactly
+  44 px rounded control conforms. Transformed targets get no such
+  allowance. A target whose nine samples all land in one open modal
+  `<dialog>` that does not contain it is skipped and counted as behind a
+  modal, because the dialog takes every press meant for it. Controls inside
+  the dialog are still measured. The probe samples case-owned same-origin frames and records the
   frame path and what each missed point hit. It scrolls targets into view
   when the square extends outside a viewport. Unmeasurable targets and
   cross-origin case frames report `INDETERMINATE` and fail unless accepted

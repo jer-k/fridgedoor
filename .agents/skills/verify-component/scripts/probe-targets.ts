@@ -370,7 +370,45 @@ async function measure(control: Locator) {
         return { ancestor: identify(ancestor), visibleFraction, approximate: false };
       };
 
+      const own = getComputedStyle(element);
+
+      const untransformed =
+        own.transform === "none" && own.rotate === "none" && own.scale === "none";
+
+      const corners = [
+        ["borderTopLeftRadius", rect.left, rect.top, 1, 1],
+        ["borderTopRightRadius", rect.right, rect.top, -1, 1],
+        ["borderBottomLeftRadius", rect.left, rect.bottom, 1, -1],
+        ["borderBottomRightRadius", rect.right, rect.bottom, -1, -1],
+      ] as const;
+
+      const length = (value: string, size: number) =>
+        value.endsWith("%") ? (Number.parseFloat(value) / 100) * size : Number.parseFloat(value);
+
+      /** A point inside the target's border box but cut away by its own rounded corner. */
+      const inRoundedCorner = (px: number, py: number) =>
+        untransformed &&
+        px >= rect.left &&
+        px < rect.right &&
+        py >= rect.top &&
+        py < rect.bottom &&
+        corners.some(([property, cornerX, cornerY, sx, sy]) => {
+          const [first = "0px", second = first] = own[property].split(/\s+/u);
+          const rx = Math.min(length(first, rect.width), rect.width / 2);
+          const ry = Math.min(length(second, rect.height), rect.height / 2);
+
+          if (!(rx > 0 && ry > 0)) return false;
+          const cx = cornerX + sx * rx;
+          const cy = cornerY + sy * ry;
+
+          if ((px - cx) * sx >= 0 || (py - cy) * sy >= 0) return false;
+
+          return ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2 > 1;
+        });
+
       const missSurfaces = new Set<(typeof surfaces)[number]>();
+      const missHits: (Element | null)[] = [];
+      const roundedCorners: { x: number; y: number }[] = [];
 
       for (const point of points) {
         const mapped = surfaces.map((surface) => ({
@@ -399,17 +437,63 @@ async function measure(control: Locator) {
           const hit = pick(doc, x, y);
 
           if (!belongsTo(hit, expected) && !hitsInteriorPixel(doc, hit, expected, x, y)) {
+            if (expected === element && hit && belongsTo(element, hit) && inRoundedCorner(x, y)) {
+              roundedCorners.push(point);
+              break;
+            }
+
             missSurfaces.add(surface);
+            missHits.push(hit);
             misses.push({ ...point, hit: hit ? identify(hit) : null, at: { x, y, url: doc.URL } });
             break;
           }
         }
       }
 
+      const matches = (node: Element, selector: string) => {
+        try {
+          return node.matches(selector);
+        } catch {
+          return false;
+        }
+      };
+
+      const modalOf = (hit: Element | null) => {
+        for (let owner = hit; owner; owner = parent(owner)) {
+          if (
+            owner.localName === "dialog" &&
+            owner.getAttribute("aria-modal") !== "false" &&
+            (owner.hasAttribute("open") ||
+              matches(owner, ":popover-open") ||
+              matches(owner, ":modal"))
+          )
+            return owner;
+        }
+
+        return null;
+      };
+
+      const blockers = missHits.map(modalOf);
+      const [blocker] = blockers;
+
+      if (
+        misses.length === points.length &&
+        blocker &&
+        blockers.every((modal) => modal === blocker) &&
+        !belongsTo(element, blocker)
+      )
+        return {
+          ...evidence,
+          misses: [],
+          indeterminate: undefined,
+          blockedBy: identify(blocker),
+          roundedCorners,
+        };
+
       const [surface] = missSurfaces;
       const clipping = surface && missSurfaces.size === 1 ? clipped(surface) : undefined;
 
-      return { ...evidence, misses, indeterminate: undefined, clipping };
+      return { ...evidence, misses, indeterminate: undefined, clipping, roundedCorners };
     },
     { native, roles, minimumTarget },
   );
@@ -481,6 +565,8 @@ export async function targets(page: Page, runDir: string, caseId: string): Promi
         continue;
       }
 
+      if ("blockedBy" in sample && sample.blockedBy) continue;
+
       if (!sample.misses.length) continue;
 
       const snapshot: { role?: string; name?: string }[] = await control
@@ -514,12 +600,14 @@ export async function targets(page: Page, runDir: string, caseId: string): Promi
     }
   }
 
+  const blocked = candidates.filter((sample) => "blockedBy" in sample && sample.blockedBy).length;
+
   if (!checks.some(({ status }) => status === "FAIL"))
     checks.unshift({
       rule: "target-size",
       status: "PASS",
       expected: "no unaccepted hit-test failures",
-      found: `${candidates.filter(({ indeterminate, misses }) => indeterminate === undefined && !misses.length).length} conforming targets`,
+      found: `${candidates.filter((sample) => sample.indeterminate === undefined && !sample.misses.length && !("blockedBy" in sample && sample.blockedBy)).length} conforming targets${blocked ? `, ${blocked} skipped behind a modal dialog` : ""}`,
       evidence,
     });
 
