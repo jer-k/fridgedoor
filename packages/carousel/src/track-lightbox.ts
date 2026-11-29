@@ -80,6 +80,7 @@ function trackLightbox(
   };
 
   const transition = (opening: boolean) => {
+    const origin = opening ? triggerRect(args.openTrigger) : undefined;
     const image = photo();
     const current = image?.getBoundingClientRect();
     const alpha = image === undefined ? "1" : view.getComputedStyle(image).opacity;
@@ -105,7 +106,7 @@ function trackLightbox(
 
       const element = photo();
       const parent = element?.parentElement?.getBoundingClientRect();
-      const target = triggerRect(opening ? args.openTrigger : args.closeTrigger);
+      const target = opening ? origin : triggerRect(args.closeTrigger);
 
       const fitted =
         args.slide === null ? undefined : fitSize(args.slide, viewport.getBoundingClientRect());

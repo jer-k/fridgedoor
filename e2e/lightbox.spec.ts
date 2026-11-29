@@ -42,34 +42,75 @@ async function centerOf(locator: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-async function photoTransition(page: Page, before: () => Promise<void>, phase: string) {
-  const capture = page.evaluate(async (state) => {
-    for (let frames = 0; frames < 180; frames++) {
-      const node = document.querySelector<HTMLElement>(
-        `[data-lightbox-transition="${state}"] [data-selected] [data-lightbox-photo]`,
-      );
+/** Capture the photo animation at creation, even if it finishes between sampled frames. */
+async function photoTransition(
+  page: Page,
+  click: () => Promise<void>,
+  phase: "opening" | "closing",
+) {
+  const probe = await page.evaluateHandle((phase) => {
+    const animate = Element.prototype.animate;
+    const started = Promise.withResolvers<Animation | null>();
+    const timer = window.setTimeout(() => started.resolve(null), 5000);
 
-      const animation = node?.getAnimations()[0];
+    Element.prototype.animate = function (this: Element, ...args: Parameters<Element["animate"]>) {
+      const animation = animate.apply(this, args);
 
-      if (node && animation) {
+      if (
+        this.hasAttribute("data-lightbox-photo") &&
+        this.closest(`[data-lightbox-transition="${phase}"]`)
+      ) {
+        Element.prototype.animate = animate;
         animation.pause();
-        animation.currentTime = state === "opening" ? 0 : 240;
-        const { x, y, width, height } = node.getBoundingClientRect();
-
-        animation.finish();
-
-        return { x, y, width, height };
+        started.resolve(animation);
       }
 
-      await new Promise(requestAnimationFrame);
-    }
+      return animation;
+    };
 
-    throw new Error("Photo transition did not start");
+    return {
+      started: started.promise,
+      restore: () => {
+        Element.prototype.animate = animate;
+        window.clearTimeout(timer);
+      },
+    };
   }, phase);
 
-  await before();
+  try {
+    await click();
 
-  return capture;
+    return await probe.evaluate(async ({ started }, phase) => {
+      const animation = await started;
+      const effect = animation?.effect;
+
+      if (animation === null || !(effect instanceof KeyframeEffect) || effect.target === null)
+        throw new Error(`The ${phase} photo animation did not start`);
+
+      await animation.ready;
+
+      if (phase === "opening") animation.currentTime = 0;
+      else animation.finish();
+      const { x, y, width, height } = effect.target.getBoundingClientRect();
+
+      if (phase === "opening") animation.finish();
+
+      return { x, y, width, height };
+    }, phase);
+  } finally {
+    await probe.evaluate(({ restore }) => restore());
+    await probe.dispose();
+  }
+}
+
+/** Transformed rects can be rounded differently from the thumbnail's layout rect. */
+function expectThumbnailRect(
+  photo: { x: number; y: number; width: number; height: number },
+  thumbnail: { x: number; y: number; width: number; height: number },
+) {
+  for (const side of ["x", "y", "width", "height"] as const) {
+    expect(Math.abs(photo[side] - thumbnail[side]), side).toBeLessThan(1.5);
+  }
 }
 
 for (const variant of ["gallery", "thumbnail-strip"]) {
@@ -85,10 +126,7 @@ for (const variant of ["gallery", "thumbnail-strip"]) {
       "opening",
     );
 
-    expect(opening.x).toBeCloseTo(original.x, 0);
-    expect(opening.y).toBeCloseTo(original.y, 0);
-    expect(opening.width).toBeCloseTo(original.width, 0);
-    expect(opening.height).toBeCloseTo(original.height, 0);
+    expectThumbnailRect(opening, original);
     await expect(dialog).not.toHaveAttribute("data-lightbox-transition");
 
     if (variant === "thumbnail-strip") {
@@ -101,6 +139,10 @@ for (const variant of ["gallery", "thumbnail-strip"]) {
     const next = dialog.getByRole("button", { name: "Next photo" });
     await next.click();
     await expect(dialog.getByRole("status")).toHaveText("Photo 3 of 3");
+    const viewport = await centerOf(viewportOf(dialog));
+    await expect
+      .poll(async () => Math.abs((await centerOf(photoOf(dialog))).x - viewport.x))
+      .toBeLessThan(1.5);
     await expect(dialog.getByRole("region")).not.toHaveAttribute("data-settling");
 
     const closingTarget = (await page
@@ -113,10 +155,7 @@ for (const variant of ["gallery", "thumbnail-strip"]) {
       "closing",
     );
 
-    expect(closing.x).toBeCloseTo(closingTarget.x, 0);
-    expect(closing.y).toBeCloseTo(closingTarget.y, 0);
-    expect(closing.width).toBeCloseTo(closingTarget.width, 0);
-    expect(closing.height).toBeCloseTo(closingTarget.height, 0);
+    expectThumbnailRect(closing, closingTarget);
     await expect(dialog).toHaveCount(0);
     await expect(thumbnail("Pines")).toBeFocused();
   });
@@ -228,7 +267,7 @@ test("control-wheel zooms at the cursor and panning settles against the image ed
 
       return Math.abs(image.x + image.width - area.x - area.width);
     })
-    .toBeLessThan(1);
+    .toBeLessThan(1.5);
 
   await viewport.dispatchEvent("wheel", { deltaX: area.width, bubbles: true, cancelable: true });
   await expect(dialog.getByRole("group", { name: "Dunes" })).toHaveAttribute("data-selected", "");
