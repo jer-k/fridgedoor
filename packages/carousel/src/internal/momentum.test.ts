@@ -41,6 +41,9 @@ describe("glide physics", () => {
     expect(motion.at(motion.duration)).toBe(100);
     expect(glide(-12, 0, 100, bounds).at(90)).toBeCloseTo(-3);
 
+    const leftward = glide(53, -0.6, 100, bounds);
+    expect(leftward.at(leftward.duration)).toBe(0);
+
     fc.assert(
       fc.property(
         fc.integer({ min: -50, max: 150 }),

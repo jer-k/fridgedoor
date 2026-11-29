@@ -58,12 +58,16 @@ export function glide(from: number, speed: number, size: number, bounds?: Bounds
   const outward = Math.sign(outside ? from - edge : landing - edge);
   const extra = outward * Math.min(size * 0.12, Math.max(0, outward * impactVelocity) * 45);
   const excess = from - startEdge;
+  const reboundDuration = impact + bounceTime;
 
   return {
-    duration: impact + bounceTime,
+    duration: reboundDuration,
     at: (time: number) => {
+      if (time >= reboundDuration) return edge;
+
       if (time <= impact) return from + distance(Math.max(0, time));
-      const progress = Math.min(1, (time - impact) / bounceTime);
+
+      const progress = (time - impact) / bounceTime;
 
       return edge + (excess + extra * 4 * progress) * (1 - progress) ** 2;
     },
