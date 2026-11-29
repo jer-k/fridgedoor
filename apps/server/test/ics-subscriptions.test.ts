@@ -351,7 +351,16 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
                 url: googleUrl,
               };
 
-              fake.replies.set(googleUrl, snapshot('"1"', recurring));
+              const feed = snapshot(
+                '"1"',
+                "X-FEED-NAME:Original metadata",
+                "BEGIN:VJOURNAL",
+                "X-JOURNAL:From the feed",
+                "END:VJOURNAL",
+                recurring,
+              );
+
+              fake.replies.set(googleUrl, feed);
 
               const created = yield* subscriptions.save(settings);
               assert.equal(yield* Queue.take(arrivals), googleUrl);
@@ -383,9 +392,25 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
                 1000,
               );
 
-              yield* advanceToPoll(created.sync?.nextAttemptAt);
+              const updated = yield* subscriptions.save(
+                { ...settings, pollIntervalSeconds: 20 },
+                created.version,
+              );
+
+              assert.equal(fake.requests.length, 1);
+              assert.equal(updated.sync?.pollIntervalSeconds, 20);
+              yield* advanceToPoll(updated.sync?.nextAttemptAt);
               yield* subscriptions.withPermit(Effect.void);
-              const healthy = yield* household.getCalendar(id);
+              assert.equal(fake.requests.at(-1)?.etag, '"1"');
+              const exported = yield* store.exportIcs(id);
+              assert.include(exported, "X-FEED-NAME:Original metadata");
+              assert.include(exported, "X-JOURNAL:From the feed");
+
+              const healthy = yield* subscriptions.save(
+                { ...settings, pollIntervalSeconds: 10 },
+                updated.version,
+              );
+
               fake.replies.set(googleUrl, { kind: "status", status: 500 });
 
               yield* advanceToPoll(healthy.sync?.nextAttemptAt);

@@ -85,7 +85,11 @@ const makeSubscriptions = Effect.gen(function* () {
   });
 
   const save = Effect.fn(function* (payload: CalendarWrite, expected?: string) {
-    const { value, ownerId } = payload;
+    const {
+      value: { extra: _submittedExtra, ...value },
+      ownerId,
+    } = payload;
+
     const id = value.id;
     const current = expected === undefined ? undefined : yield* household.getCalendar(id);
 
@@ -99,6 +103,8 @@ const makeSubscriptions = Effect.gen(function* () {
       return yield* new StaleWrite({ id });
     }
 
+    const extra = current?.value.extra;
+    const metadata = extra === undefined ? value : { ...value, extra };
     const previous = expected === undefined ? undefined : yield* find(id);
     const enabled = payload.enabled ?? (previous === undefined || previous.enabled === 1);
 
@@ -124,8 +130,8 @@ const makeSubscriptions = Effect.gen(function* () {
       Effect.gen(function* () {
         const calendar =
           expected === undefined
-            ? yield* store.createCalendar(value)
-            : yield* store.updateCalendar(value, expected);
+            ? yield* store.createCalendar(metadata)
+            : yield* store.updateCalendar(metadata, expected);
 
         yield* household.setOwner(id, ownerId, "ics");
 
