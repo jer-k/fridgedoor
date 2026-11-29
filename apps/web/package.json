@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:workbench": "vite build --mode workbench-static",
     "preview": "vite preview"
   },
   "dependencies": {

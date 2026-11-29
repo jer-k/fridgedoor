@@ -1,5 +1,6 @@
+import { fileURLToPath } from "node:url";
 import { DevToolsVite } from "@effect/ui-devtools/node";
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
 
 const proxy = {
   "/api": `http://localhost:${process.env["SERVER_PORT"] ?? 3000}`,
@@ -10,11 +11,7 @@ const cacheDirs = new Map([
   ["verify", "node_modules/.vite-verify"],
 ]);
 
-const devtoolsPort = (mode: string) => {
-  if (mode === "verify") return Number(process.env["VERIFY_DEVTOOLS_PORT"] ?? 4776);
-
-  return mode === "workbench-test" ? 4775 : undefined;
-};
+const fields = ["reason", "index", "step", "motion", "playing"];
 
 /**
  * Workbench case modules. They are also dependency-scan entries, so a cold
@@ -27,33 +24,77 @@ const workbenchCases = [
   "../../packages/carousel/src/**/*.cases.ts",
 ];
 
-export default defineConfig(({ mode }) => ({
-  cacheDir: cacheDirs.get(mode) ?? "node_modules/.vite",
-  plugins: [
-    DevToolsVite.plugin({
-      port: devtoolsPort(mode),
-      dispatch: true,
-      fields: ["reason", "index", "step", "motion", "playing"],
-      workbench: {
-        cases: workbenchCases.map((glob) => (glob.startsWith("src/") ? `/${glob}` : glob)),
-        setup: [
-          "/src/styles.css",
-          "@fridgedoor/calendar/ui/styles.css",
-          "@fridgedoor/carousel/pager/styles.css",
-          "@fridgedoor/carousel/carousel/styles.css",
-          "@fridgedoor/carousel/lightbox/styles.css",
-          "../../packages/carousel/src/carousel.cases.css",
-        ],
-      },
-    }),
-  ],
-  optimizeDeps: {
-    entries: ["index.html", ...workbenchCases],
-    include: ["@effect/ui-devtools", "@effect/ui/testing"],
+const workbenchSetup = [
+  "/src/styles.css",
+  "@fridgedoor/calendar/ui/styles.css",
+  "@fridgedoor/carousel/pager/styles.css",
+  "@fridgedoor/carousel/carousel/styles.css",
+  "@fridgedoor/carousel/lightbox/styles.css",
+  "../../packages/carousel/src/carousel.cases.css",
+];
+
+const workbenchClientId = normalizePath(
+  fileURLToPath(new URL("./workbench-client.js", import.meta.url)),
+);
+
+/** Use the web app as the module's base while Vite emits the workbench HTML at the site root. */
+const staticWorkbench: Plugin = {
+  name: "fridgedoor-static-workbench",
+  apply: "build",
+  resolveId(id) {
+    if (id === "/workbench-client.js") return workbenchClientId;
   },
-  server: {
-    host: true,
-    proxy,
+  load(id) {
+    if (id !== workbenchClientId) return;
+
+    const cases = workbenchCases.map((glob) => (glob.startsWith("src/") ? `./${glob}` : glob));
+    const setup = workbenchSetup.map((path) => (path.startsWith("/") ? `.${path}` : path));
+
+    return [
+      ...setup.map((path) => `import ${JSON.stringify(path)};`),
+      'import { DevTools } from "@effect/ui-devtools";',
+      `DevTools.attach({ fields: ${JSON.stringify(fields)} });`,
+      `void DevTools.workbench(import.meta.glob(${JSON.stringify(cases)}));`,
+    ].join("\n");
   },
-  preview: { proxy },
-}));
+};
+
+const devtoolsPort = (mode: string) => {
+  if (mode === "verify") return Number(process.env["VERIFY_DEVTOOLS_PORT"] ?? 4776);
+
+  return mode === "workbench-test" ? 4775 : undefined;
+};
+
+export default defineConfig(({ mode }) => {
+  if (mode === "workbench-static") {
+    return {
+      root: fileURLToPath(new URL("./workbench", import.meta.url)),
+      plugins: [staticWorkbench],
+      build: { outDir: "../dist-workbench", emptyOutDir: true },
+    };
+  }
+
+  return {
+    cacheDir: cacheDirs.get(mode) ?? "node_modules/.vite",
+    plugins: [
+      DevToolsVite.plugin({
+        port: devtoolsPort(mode),
+        dispatch: true,
+        fields,
+        workbench: {
+          cases: workbenchCases.map((glob) => (glob.startsWith("src/") ? `/${glob}` : glob)),
+          setup: workbenchSetup,
+        },
+      }),
+    ],
+    optimizeDeps: {
+      entries: ["index.html", ...workbenchCases],
+      include: ["@effect/ui-devtools", "@effect/ui/testing"],
+    },
+    server: {
+      host: true,
+      proxy,
+    },
+    preview: { proxy },
+  };
+});
