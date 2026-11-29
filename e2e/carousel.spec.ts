@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { workbenchURL } from "../playwright.config.ts";
 import { drag, finishSettle, setReducedMotion } from "./support/browser-interactions.ts";
 
@@ -95,10 +95,13 @@ test("cards snap by visible groups and resizing during a settle keeps the select
 test("looping keeps three slides' worth of viewport covered through wraps and rapid presses", async ({
   page,
 }) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
   const { root, viewport } = await openCarousel(page, "loop");
   await expect(root).toHaveAttribute("data-loop", "");
   const previous = root.getByRole("button", { name: "Previous photo" });
   const next = root.getByRole("button", { name: "Next photo" });
+  const status = root.getByRole("status");
 
   const box = await viewport.boundingBox();
 
@@ -111,86 +114,83 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
   await expect(root).toHaveAttribute("data-swiping", "");
   await expect(viewport.getByRole("group", { name: "Canyon" })).toHaveAttribute("data-in-view", "");
   await page.mouse.up();
-  await expect(root.getByRole("status")).toHaveText("Headland");
+  await expect(status).toHaveText("Headland");
   await next.tap();
-  await expect(root.getByRole("status")).toHaveText("Dunes");
-  await expect(root).not.toHaveAttribute("data-settling");
+  await expect(status).toHaveText("Dunes");
+  await finishSettle(page, root);
 
-  const coverage = await viewport.evaluate(async (element) => {
-    const root = element.closest("[data-carousel-root]");
-    const track = element.firstElementChild;
-    const previous = root?.querySelector<HTMLButtonElement>('[data-part="previous"]');
-    const next = root?.querySelector<HTMLButtonElement>('[data-part="next"]');
-    const status = root?.querySelector('[role="status"]');
+  let largestGap = 0;
 
-    if (!track || !previous || !next || !status) throw new Error("Missing carousel parts");
-    const frame = () => new Promise(requestAnimationFrame);
-    let largestGap = 0;
-    const positions: number[] = [];
+  const sample = async () => {
+    const { gap, offset, settling } = await viewport.evaluate((element) => {
+      const track = element.querySelector('[data-part="track"]');
 
-    const position = () =>
-      track.getBoundingClientRect().left - element.getBoundingClientRect().left;
-
-    const measure = () => {
+      if (!track) throw new Error("Carousel track is missing");
       const { left, right } = element.getBoundingClientRect();
 
-      const sorted = Array.from(track.children, (slide) => slide.getBoundingClientRect()).sort(
+      const slides = Array.from(track.children, (slide) => slide.getBoundingClientRect()).sort(
         (a, b) => a.left - b.left,
       );
 
       let edge = left;
+      let gap = 0;
 
-      for (const rect of sorted) {
-        if (rect.right <= edge || rect.left >= right) continue;
-        largestGap = Math.max(largestGap, rect.left - edge);
-        edge = rect.right;
+      for (const slide of slides) {
+        if (slide.right <= edge || slide.left >= right) continue;
+        gap = Math.max(gap, slide.left - edge);
+        edge = slide.right;
       }
 
-      largestGap = Math.max(largestGap, right - edge);
-    };
+      return {
+        gap: Math.max(gap, right - edge),
+        offset: track.getBoundingClientRect().left - left,
+        settling: element.closest("[data-carousel-root]")?.hasAttribute("data-settling") === true,
+      };
+    });
 
-    for (const [button, selection] of [
-      [previous, "Headland"],
-      [next, "Dunes"],
-      [previous, "Headland"],
-    ] as const) {
-      const before = position();
-      button.click();
+    largestGap = Math.max(largestGap, gap);
 
-      for (let count = 0; status.textContent !== selection; count++) {
-        if (count === 60) throw new Error("Carousel did not select " + selection);
-        await frame();
-        measure();
-      }
+    return { offset, settling };
+  };
 
-      for (let count = 0; Math.abs(position() - before) < 0.01; count++) {
-        if (count === 60) throw new Error("Carousel did not begin moving toward " + selection);
-        await frame();
-        measure();
-      }
+  const advanceFrame = async () => {
+    await page.clock.runFor(16);
 
-      positions.push(position());
-      measure();
-    }
+    return sample();
+  };
 
-    for (let count = 0; ; count++) {
-      if (count === 60) throw new Error("Carousel did not finish settling within 60 frames");
-      await frame();
-      measure();
+  const press = async (button: Locator, selection: string) => {
+    await button.dispatchEvent("click");
+    await expect(status).toHaveText(selection);
+    await expect(root).toHaveAttribute("data-settling", "");
 
-      if (!root?.hasAttribute("data-settling")) break;
-    }
+    return sample();
+  };
 
-    return { largestGap, positions };
-  });
+  const start = await sample();
+  expect((await press(previous, "Headland")).offset).toBe(start.offset);
+  const firstFrame = await advanceFrame();
+  const secondFrame = await advanceFrame();
+  expect(firstFrame.offset).toBeGreaterThan(start.offset);
+  expect(secondFrame.offset).toBeGreaterThan(firstFrame.offset);
+  expect(secondFrame.settling).toBe(true);
 
-  expect(coverage.largestGap).toBeLessThan(1);
-  expect(coverage.positions[0]).toBeGreaterThan(0);
-  await expect(root.getByRole("status")).toHaveText("Headland");
+  await press(next, "Dunes");
+  await advanceFrame();
+  expect((await advanceFrame()).settling).toBe(true);
+
+  let { settling } = await press(previous, "Headland");
+
+  for (let count = 0; settling && count < 60; count++) {
+    ({ settling } = await advanceFrame());
+  }
+
+  expect(settling, "Carousel did not finish settling within 60 frames").toBe(false);
+  expect(largestGap).toBeLessThan(1);
   await next.tap();
-  await expect(root.getByRole("status")).toHaveText("Dunes");
+  await expect(status).toHaveText("Dunes");
   await previous.tap();
-  await expect(root.getByRole("status")).toHaveText("Headland");
+  await expect(status).toHaveText("Headland");
 });
 
 test("vertical wheel and root arrows navigate in the measured axis", async ({ page }) => {
