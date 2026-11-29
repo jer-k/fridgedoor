@@ -38,6 +38,8 @@ interface SwipeOptions {
   readonly mouse: () => boolean;
   readonly wheel: () => boolean;
   readonly blocked: () => boolean;
+  readonly candidate?: () => void;
+  readonly abandoned?: () => void;
   readonly start: () => void;
   readonly move: (gesture: Gesture) => void;
   readonly cancel: () => void;
@@ -80,18 +82,34 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
   const cancel = () => {
     const g = clearGesture();
 
-    if (g === null || (g.kind === "swipe" && !g.active)) return;
+    if (g === null) return;
+
+    if (g.kind === "swipe" && !g.active) {
+      options.abandoned?.();
+
+      return;
+    }
+
     options.cancel();
   };
 
   const clearPendingPointer = () => {
-    if (gesture?.kind === "swipe" && !gesture.active) clearGesture();
+    if (gesture?.kind === "swipe" && !gesture.active) {
+      clearGesture();
+      options.abandoned?.();
+    }
   };
 
   const release = (time: number) => {
     const g = clearGesture();
 
-    if (g === null || (g.kind === "swipe" && !g.active)) return;
+    if (g === null) return;
+
+    if (g.kind === "swipe" && !g.active) {
+      options.abandoned?.();
+
+      return;
+    }
 
     const speed = velocity(g.baseline, g.last, time);
     options.release(g, speed);
@@ -146,6 +164,7 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
       baseline: start,
       last: start,
     };
+    options.candidate?.();
   };
 
   const pointerMove = (event: PointerEvent) => {
@@ -159,7 +178,7 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
 
     if (!g.active) {
       if (g.mouse && (event.buttons & 1) === 0) {
-        clearGesture();
+        clearPendingPointer();
 
         return;
       }
@@ -167,7 +186,7 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
       if (Math.max(Math.abs(along), Math.abs(across)) < slop) return;
 
       if (Math.abs(along) <= Math.abs(across) || selected()) {
-        clearGesture();
+        clearPendingPointer();
 
         return;
       }

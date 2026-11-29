@@ -187,6 +187,9 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
     let largestGap = 0;
     const positions: number[] = [];
 
+    const position = () =>
+      track.getBoundingClientRect().left - element.getBoundingClientRect().left;
+
     const measure = () => {
       const { left, right } = element.getBoundingClientRect();
 
@@ -210,6 +213,7 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
       [next, "Dunes"],
       [previous, "Headland"],
     ] as const) {
+      const before = position();
       button.click();
 
       for (let count = 0; status.textContent !== selection; count++) {
@@ -218,9 +222,13 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
         measure();
       }
 
-      await frame();
-      await frame();
-      positions.push(track.getBoundingClientRect().left - element.getBoundingClientRect().left);
+      for (let count = 0; Math.abs(position() - before) < 0.01; count++) {
+        if (count === 60) throw new Error("Carousel did not begin moving toward " + selection);
+        await frame();
+        measure();
+      }
+
+      positions.push(position());
       measure();
     }
 
@@ -622,4 +630,193 @@ test("clicking a thumbnail updates the separate controlled main carousel", async
     "aria-current",
     "true",
   );
+});
+
+const movementOf = (viewport: Locator) =>
+  viewport.evaluate((element) =>
+    parseFloat(
+      element
+        .querySelector<HTMLElement>('[data-part="track"]')!
+        .style.getPropertyValue("--carousel-movement"),
+    ),
+  );
+
+/** Pointer events can quantize both endpoints of a fractional Playwright drag. */
+const pointerTolerance = 1.5;
+
+test("free dragging glides off-snap and accepting the nearest photo keeps the resting offset", async ({
+  page,
+  browserName,
+}) => {
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  const box = (await viewport.boundingBox())!;
+
+  if (browserName === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    const x = box.x + box.width * 0.6;
+    const y = box.y + box.height / 2;
+    const time = Date.now() / 1000;
+
+    try {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+        timestamp: time,
+      });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x - 0.14 * box.width, y }],
+        timestamp: time + 0.016,
+      });
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+        timestamp: time + 0.032,
+      });
+    } finally {
+      await session.detach();
+    }
+  } else {
+    await drag(page, viewport, "mouse", -0.72, true);
+  }
+
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  await expect(root).not.toHaveAttribute("data-settling");
+  const offset = await movementOf(viewport);
+  expect(offset).toBeLessThan(-box.width * 0.6);
+  expect(offset).toBeGreaterThan(-box.width * 0.95);
+
+  await root.getByRole("button", { name: "Next photo" }).click();
+  await expect(root.getByRole("status")).toHaveText("Pines");
+  await expect.poll(() => movementOf(viewport)).toBeCloseTo(-box.width * 2, 0);
+  await expect(root).not.toHaveAttribute("data-settling");
+});
+
+test("a free glide rebounds at a finite end and a new press catches motion in place", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  await drag(page, viewport, "mouse", 0.2);
+  await expect(root).toHaveAttribute("data-settling", "");
+  expect(await movementOf(viewport)).toBeGreaterThan(0);
+  await finishSettle(page, root);
+  expect(await movementOf(viewport)).toBe(0);
+
+  await drag(page, viewport, "mouse", -0.13);
+  await expect(root).toHaveAttribute("data-settling", "");
+  await page.clock.runFor(32);
+  const caught = await movementOf(viewport);
+  const box = (await viewport.boundingBox())!;
+  expect(caught).toBeLessThan(-box.width * 0.13);
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await finishSettle(page, root);
+  expect(await movementOf(viewport)).toBe(caught);
+  await page.mouse.up();
+});
+
+test("auto height follows intersecting slides and handles an image loading without moving the track", async ({
+  page,
+}) => {
+  const { root, viewport } = await openCarousel(page, "auto-height");
+  await expect(viewport).toHaveCSS("height", "120px");
+  const box = (await viewport.boundingBox())!;
+  const x = box.x + box.width * 0.6;
+  const y = box.y + 60;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - box.width * 0.45, y);
+  await expect(viewport).toHaveCSS("height", "152px");
+  expect(Math.abs((await movementOf(viewport)) + box.width * 0.45)).toBeLessThan(pointerTolerance);
+  await page.mouse.up();
+
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  await expect.poll(() => movementOf(viewport)).toBeCloseTo(-box.width, 0);
+  await expect(root).not.toHaveAttribute("data-settling");
+  const offset = await movementOf(viewport);
+
+  await root.getByRole("button", { name: "Load taller photo" }).click();
+  await expect(viewport).toHaveCSS("height", "248px");
+  expect(await movementOf(viewport)).toBe(offset);
+});
+
+for (const [variant, renders, selection] of [
+  ["free-drag-delayed", 1, "Glacier"],
+  ["free-drag-deferred", 3, "Glacier"],
+  ["free-drag-refused", 3, "Dunes"],
+] as const) {
+  test(`${variant} preserves the off-snap rest through later renders`, async ({ page }) => {
+    const { root, viewport } = await openCarousel(page, variant);
+    const box = (await viewport.boundingBox())!;
+    const status = root.getByRole("status");
+    await drag(page, viewport, "mouse", -0.7, true);
+
+    const advance = root.getByRole("button", { name: /Advance swipe response/ });
+    await expect(advance).toBeEnabled();
+    await expect(status).toHaveText("Dunes");
+    const rest = await movementOf(viewport);
+    expect(Math.abs(rest + box.width * 0.7)).toBeLessThan(pointerTolerance);
+
+    for (let render = 1; render <= renders; render++) {
+      await advance.click();
+      await expect(advance).toHaveText("Advance swipe response " + render);
+      await expect(status).toHaveText(render < renders ? "Dunes" : selection);
+      await expect(root).not.toHaveAttribute("data-settling");
+      expect(await movementOf(viewport)).toBe(rest);
+    }
+  });
+}
+
+test("releasing a caught glide without a drag selects the nearest photo in place", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  const box = (await viewport.boundingBox())!;
+  await drag(page, viewport, "mouse", -0.55);
+  await expect(root).toHaveAttribute("data-settling", "");
+  const caught = await movementOf(viewport);
+  expect(caught / box.width).toBeCloseTo(-0.55, 2);
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await finishSettle(page, root);
+  await expect(root.getByRole("status")).toHaveText("Dunes");
+  await page.mouse.up();
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  expect(await movementOf(viewport)).toBe(caught);
+});
+
+test("resizing during a free glide selects the nearest photo at the rebased offset", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  const box = (await viewport.boundingBox())!;
+  await drag(page, viewport, "mouse", -0.55);
+  await expect(root).toHaveAttribute("data-settling", "");
+  const rest = await movementOf(viewport);
+  const width = box.width * 0.8;
+
+  await viewport.evaluate(
+    (element, width) =>
+      new Promise<void>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve();
+        });
+
+        observer.observe(element);
+        element.style.inlineSize = width + "px";
+      }),
+    width,
+  );
+  await finishSettle(page, root);
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  expect((await movementOf(viewport)) / width).toBeCloseTo(rest / box.width, 2);
 });

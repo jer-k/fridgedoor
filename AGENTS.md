@@ -28,7 +28,7 @@ Every device shares one server, so they all see the same data.
 
 ```text
 packages/calendar Calendar model, recurrence, ICS, SQL store, layout and headless views
-packages/carousel Headless Pager, Carousel and shared gestures
+packages/carousel Headless Pager, Carousel, Lightbox and shared gestures
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 apps/server       HttpApi handlers, SqlClient layer, migrations
 apps/web          Effect UI app (Vite)
@@ -75,8 +75,9 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   to the server and may be used by the calendar package's integration tests.
 
 - **Carousel library**: keep `packages/carousel` independent of fridgedoor and
-  browser-only. Its headless Pager and Carousel share a gesture engine and
-  expose optional layout CSS by subpath.
+  browser-only. Pager and Carousel share a gesture engine. The Lightbox
+  composes Carousel and Effect UI Kit Dialog. Each exposes optional layout
+  CSS by subpath.
 
 - **Filenames** use lowercase kebab-case for TypeScript and JavaScript. Use
   lowercase package subpaths and test suffixes such as `.scene.test.ts`.

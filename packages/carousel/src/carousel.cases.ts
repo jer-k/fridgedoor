@@ -24,14 +24,19 @@ const controls = {
 
 const ExampleProps = Schema.Struct({
   ...CarouselProps.fields,
-  layout: Schema.optional(Schema.Literals(["cards", "loop", "variable", "synced", "window"])),
+  swipeResponse: Schema.optional(Schema.Literals([1, 3, "refuse"])),
+  layout: Schema.optional(
+    Schema.Literals(["cards", "loop", "variable", "synced", "free-strip", "window"]),
+  ),
 });
 
 const Message = UiSchema.TaggedEnum({
-  RequestedSlide: { index: Schema.Int },
+  RequestedSlide: { index: Schema.Int, deferred: Schema.Boolean },
+  AdvancedSwipeResponse: {},
   RequestedPlayback: { playing: Schema.Boolean },
   RequestedStrip: { index: Schema.Int },
   RecenteredWindow: {},
+  LoadedTallImage: {},
 });
 
 const CarouselExample = Html.component({
@@ -42,6 +47,9 @@ const CarouselExample = Html.component({
     stripIndex: Schema.Int,
     playing: Schema.Boolean,
     windowBefore: Schema.Int,
+    loaded: Schema.Boolean,
+    pendingSwipe: Schema.NullOr(Schema.Int),
+    responseRenders: Schema.Int,
   }),
   message: Message,
 }).make({
@@ -50,15 +58,37 @@ const CarouselExample = Html.component({
     stripIndex: 0,
     playing: props.playing ?? false,
     windowBefore: 1,
+    loaded: false,
+    pendingSwipe: null,
+    responseRenders: 0,
   }),
   update: {
-    RequestedSlide: ($, { index }) => $.evolve({ index }),
+    RequestedSlide: ($, { index, deferred }) =>
+      deferred
+        ? $.evolve({ pendingSwipe: index, responseRenders: 0 })
+        : $.evolve({
+            index,
+            pendingSwipe: null,
+            stripIndex: $.props.layout === "free-strip" ? index : $.model.stripIndex,
+          }),
+    AdvancedSwipeResponse: ($) => {
+      const responseRenders = $.model.responseRenders + 1;
+
+      return responseRenders === $.props.swipeResponse && $.model.pendingSwipe !== null
+        ? $.evolve({ responseRenders, index: $.model.pendingSwipe, pendingSwipe: null })
+        : $.evolve({ responseRenders });
+    },
+    LoadedTallImage: ($) => $.evolve({ loaded: true }),
     RecenteredWindow: ($) => $.evolve({ windowBefore: 1 - $.model.windowBefore }),
-    RequestedStrip: ($, { index }) => $.evolve({ stripIndex: index }),
+    RequestedStrip: ($, { index }) =>
+      $.evolve({
+        stripIndex: index,
+        index: $.props.layout === "free-strip" ? index : $.model.index,
+      }),
     RequestedPlayback: ($, { playing }) => $.evolve({ playing }),
   },
   view: (h, model) => {
-    const { layout, ...props } = h.props;
+    const { layout, swipeResponse, ...props } = h.props;
 
     const start =
       layout === "window"
@@ -72,7 +102,11 @@ const CarouselExample = Html.component({
         key: "photos",
         props: { ...props, slides, index: model.index - start, playing: model.playing },
         onEmit: {
-          RequestedIndex: ({ index }) => Message.RequestedSlide({ index: start + index }),
+          RequestedIndex: ({ index, reason }) =>
+            Message.RequestedSlide({
+              index: start + index,
+              deferred: reason === "swipe" && swipeResponse !== undefined,
+            }),
           RequestedRotation: ({ playing }) => Message.RequestedPlayback({ playing }),
         },
         view: (carousel) =>
@@ -100,6 +134,19 @@ const CarouselExample = Html.component({
                       .children(carousel.playing ? props.pauseLabel : props.playLabel),
                 carousel.previous(h.button).style(controls).children("Previous photo"),
                 carousel.next(h.button).style(controls).children("Next photo"),
+                swipeResponse !== undefined
+                  ? h.button
+                      .style(controls)
+                      .disabled(model.pendingSwipe === null)
+                      .on("click", Message.AdvancedSwipeResponse())
+                      .children("Advance swipe response " + model.responseRenders)
+                  : undefined,
+                props.autoHeight
+                  ? h.button
+                      .style(controls)
+                      .on("click", Message.LoadedTallImage())
+                      .children("Load taller photo")
+                  : undefined,
                 layout === "window"
                   ? h.button
                       .style(controls)
@@ -125,8 +172,11 @@ const CarouselExample = Html.component({
                 .viewport(h.div)
                 .attrs({ role: "group", "aria-label": "Photos", "data-carousel-example": layout })
                 .style({
-                  blockSize:
-                    props.orientation === "vertical" ? "min(55vh, 520px)" : "min(37vh, 420px)",
+                  blockSize: props.autoHeight
+                    ? undefined
+                    : props.orientation === "vertical"
+                      ? "min(55vh, 520px)"
+                      : "min(37vh, 420px)",
                 })
                 .children(
                   carousel.track(h.div).children(
@@ -147,7 +197,7 @@ const CarouselExample = Html.component({
                         .children(
                           panel(h.div)
                             .style({
-                              blockSize: "100%",
+                              blockSize: props.autoHeight ? 120 + index * 32 + "px" : "100%",
                               display: "grid",
                               alignContent: "end",
                               padding: "min(4vw, 32px)",
@@ -162,6 +212,18 @@ const CarouselExample = Html.component({
                                 .style({ margin: "0", fontSize: "clamp(1.2rem, 4cqi, 2.2rem)" })
                                 .children(id),
                             ),
+                          props.autoHeight && index === 1 && model.loaded
+                            ? h.img
+                                .attrs({
+                                  alt: "Loaded glacier artwork",
+                                  src:
+                                    "data:image/svg+xml," +
+                                    encodeURIComponent(
+                                      '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="96"><rect width="640" height="96" fill="#5da4c1"/></svg>',
+                                    ),
+                                })
+                                .style({ display: "block" })
+                            : undefined,
                         );
                     }),
                   ),
@@ -172,7 +234,7 @@ const CarouselExample = Html.component({
                 .children(slides[carousel.selectedIndex]?.id),
             ),
       }),
-      layout !== "synced"
+      layout !== "synced" && layout !== "free-strip"
         ? undefined
         : Carousel(h, {
             key: "thumbnails",
@@ -182,6 +244,7 @@ const CarouselExample = Html.component({
               indicatorsLabel: undefined,
               index: model.stripIndex,
               slidesToScroll: "auto",
+              dragFree: layout === "free-strip",
               mouse: true,
             },
             onEmit: {
@@ -191,7 +254,10 @@ const CarouselExample = Html.component({
             view: (carousel) =>
               carousel
                 .root(h.section)
-                .style({ maxInlineSize: "min(92vw, 940px)", margin: "12px" })
+                .style({
+                  maxInlineSize: layout === "free-strip" ? "min(92vw, 560px)" : "min(92vw, 940px)",
+                  margin: "12px",
+                })
                 .children(
                   carousel
                     .viewport(h.div)
@@ -218,7 +284,12 @@ const CarouselExample = Html.component({
                                   type: "button",
                                   "aria-current": model.index === index ? "true" : undefined,
                                 })
-                                .on("click", Message.RequestedSlide({ index }))
+                                .on(
+                                  "click",
+                                  layout === "free-strip"
+                                    ? Message.RequestedStrip({ index })
+                                    : Message.RequestedSlide({ index, deferred: false }),
+                                )
                                 .children(names[index]),
                             ),
                         ),
@@ -265,6 +336,21 @@ export const CarouselCases = Case.make(CarouselExample, {
   cards: { props: { ...photoProps, layout: "cards", slidesToScroll: "auto" } },
   loop: {
     props: { ...photoProps, layout: "loop", loop: true, slidesToScroll: "auto", mouse: true },
+  },
+  "auto-height": { props: { ...photoProps, autoHeight: true, mouse: true, skipSnaps: true } },
+  "free-strip": { props: { ...photoProps, layout: "free-strip" } },
+  "free-rail": {
+    props: { ...photoProps, layout: "loop", loop: true, dragFree: true, mouse: true },
+  },
+  "free-drag": { props: { ...photoProps, dragFree: true, mouse: true } },
+  "free-drag-delayed": {
+    props: { ...photoProps, dragFree: true, mouse: true, swipeResponse: 1 },
+  },
+  "free-drag-deferred": {
+    props: { ...photoProps, dragFree: true, mouse: true, swipeResponse: 3 },
+  },
+  "free-drag-refused": {
+    props: { ...photoProps, dragFree: true, mouse: true, swipeResponse: "refuse" },
   },
   rtl: { props: { ...photoProps, direction: "rtl" } },
   vertical: { props: { ...photoProps, orientation: "vertical" } },

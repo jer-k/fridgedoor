@@ -1,3 +1,5 @@
+import { rubberBand } from "./internal/momentum.ts";
+
 /** A slide's untransformed interval on the logical axis, in CSS pixels. */
 export interface SlideBox {
   readonly start: number;
@@ -113,11 +115,33 @@ export function intersects(box: SlideBox, shift: number, position: number, size:
 
 /** Attach unbounded drag movement to finite stops with a bounded rubber band. */
 export function resistedOffset(position: number, min: number, max: number, size: number) {
-  const edge = clamp(position, min, max);
-  const excess = position - edge;
-  const extent = Math.max(1, size * 0.3);
+  return rubberBand(position, { min, max }, size);
+}
 
-  return edge + excess / (1 + Math.abs(excess) / extent);
+/** Find the slide whose alignment point is nearest the viewport alignment point. */
+export function nearestSlide(
+  boxes: readonly SlideBox[],
+  position: number,
+  size: number,
+  align: Options["align"],
+  period: number,
+) {
+  const fraction = alignment[align];
+  const point = position + size * fraction;
+  let nearest = 0;
+  let distance = Infinity;
+
+  boxes.forEach(({ start, end }, index) => {
+    const anchor = start + (end - start) * fraction;
+    const candidate = Math.abs(nearestCopy(anchor, point, period) - point);
+
+    if (candidate < distance) {
+      nearest = index;
+      distance = candidate;
+    }
+  });
+
+  return nearest;
 }
 
 interface Release {

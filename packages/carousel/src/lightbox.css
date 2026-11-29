@@ -1,0 +1,78 @@
+@import "./carousel.css";
+
+[data-lightbox-root] {
+  --lightbox-dismiss-progress: 0;
+}
+
+[data-lightbox-backdrop] {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 88%);
+  opacity: calc(1 - var(--lightbox-dismiss-progress));
+}
+
+[data-lightbox-popup] {
+  position: fixed;
+  inset: max(44px, 6dvh) max(24px, 6vw);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+[data-lightbox-viewport][data-carousel-viewport] {
+  block-size: 100%;
+  container-type: size;
+  touch-action: none;
+  user-select: none;
+}
+
+[data-lightbox-popup] [data-carousel-root] {
+  min-block-size: 0;
+}
+
+[data-lightbox-viewport] > [data-part="track"] > [data-part="slide"] {
+  display: grid;
+  place-items: center;
+}
+
+[data-lightbox-photo] {
+  --lightbox-zoom: 1;
+  --lightbox-pan-x: 0px;
+  --lightbox-pan-y: 0px;
+  --lightbox-dismiss-y: 0px;
+  transform: translate(
+      var(--lightbox-pan-x),
+      calc(var(--lightbox-pan-y) + var(--lightbox-dismiss-y))
+    )
+    scale(var(--lightbox-zoom));
+}
+
+[data-lightbox-photo] > img,
+[data-lightbox-photo] > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+[data-lightbox-root][data-lightbox-transition] [data-lightbox-viewport] {
+  overflow: visible;
+}
+
+[data-lightbox-root][data-lightbox-transition]
+  [data-lightbox-viewport]
+  [data-part="slide"]:not([data-selected]) {
+  visibility: hidden;
+}
+
+[data-lightbox-popup]
+  :is(
+    [data-part="close"],
+    [data-part="zoom-in"],
+    [data-part="zoom-out"],
+    [data-part="previous"],
+    [data-part="next"]
+  ) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}

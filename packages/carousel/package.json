@@ -2,14 +2,16 @@
   "name": "@fridgedoor/carousel",
   "version": "0.0.0",
   "private": true,
-  "description": "Headless Pager and Carousel for Effect UI",
+  "description": "Headless Pager, Carousel and Lightbox for Effect UI",
   "license": "MIT",
   "type": "module",
   "exports": {
     "./pager": "./src/pager.ts",
     "./pager/styles.css": "./src/styles.css",
     "./carousel": "./src/carousel.ts",
-    "./carousel/styles.css": "./src/carousel.css"
+    "./carousel/styles.css": "./src/carousel.css",
+    "./lightbox": "./src/lightbox.ts",
+    "./lightbox/styles.css": "./src/lightbox.css"
   },
   "devDependencies": {
     "@effect/ui": "catalog:",

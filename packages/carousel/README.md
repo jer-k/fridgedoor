@@ -200,6 +200,13 @@ several or use variable widths. Give vertical and fade viewports a definite
 block size. Keep viewport and track padding and borders at zero, and
 apply decorative transforms inside each slide.
 
+With `autoHeight`, let the horizontal viewport take its block size from
+the optional stylesheet and give each slide its own intrinsic height.
+The existing resize observer picks up content changes, including lazy
+images. The viewport follows the tallest intersecting slide during a
+drag or settle. Consumers can add a `block-size` transition on the
+viewport, which costs layout on each animation frame.
+
 Use tens to low hundreds of slides. Each slide has a DOM wrapper, and both
 measurement on resize and position updates on animation frames do work
 proportional to the number of slides. For a large photo library, pass a
@@ -221,6 +228,8 @@ without starting another transition. See the `fade-window` workbench case.
 | `slidesToScroll`                                   | `1`                                  | Maximum number of slides per group, or `"auto"` to fit as many whole slides as possible.                                                        |
 | `transition`                                       | `"slide"`                            | Slide the track, or stack the slides and fade via opacity.                                                                                      |
 | `loop`                                             | `false`                              | Request wrapping. The effective state is exposed by `data-loop`.                                                                                |
+| `autoHeight`                                       | `false`                              | Follow the tallest currently visible slide. Vertical and fade carousels ignore it.                                                              |
+| `dragFree`                                         | `false`                              | Let pointer drags glide to a free resting position in slide mode. Fade ignores this option.                                                     |
 | `skipSnaps`                                        | `false`                              | When true, limit a release to one snap. Otherwise, a flick can move several snaps. Fade always requests one neighbour.                          |
 | `playing`, `interval`, `pauseOnHover`              | `false`, `5000`, `true`              | Controlled autoplay, delay in milliseconds and hover pause.                                                                                     |
 | `orientation`, `direction`                         | `"horizontal"`, inherited or `"ltr"` | Use `"vertical"` for up/down. Explicit direction overrides the nearest UI Kit `DirectionProvider`.                                              |
@@ -236,6 +245,20 @@ Update the controlled prop in the request handler to accept it. A gesture
 springs back if the prop stays unchanged. External index changes settle
 from the current visual position. Pointer flicks project recent velocity.
 Wheel bursts use their accumulated distance to choose a stop.
+
+With `dragFree`, a pointer release glides with friction and requests the
+slide nearest the alignment point when it comes to rest. Accepting the
+`"swipe"` request preserves the resting position, even in a later render,
+until another navigation request, drag, or layout change supersedes it.
+Refusing the request retains the visual position and the controlled index.
+A new pointer press catches an active glide. Releasing without dragging
+requests the nearest slide at the caught position. A resize during a
+glide finishes at the rebased position and requests its nearest slide.
+Contained finite tracks rebound at
+the content edges. Finite tracks without containment use their outer
+aligned stops as edges. Looping tracks glide through the seam. Wheel,
+buttons, keyboard navigation, indicators and external selections still snap.
+Reduced motion clamps the release without animating the glide.
 
 `RequestedRotation` carries `{ playing, reason }` with reason `"button"`,
 `"focus"`, `"reduced-motion"` or `"end"`. Pass the accepted value back as
@@ -290,6 +313,7 @@ value when true.
 | CSS variable                 | Set on     | Meaning                                                                                                                                                                                                                                                 |
 | ---------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--carousel-movement`        | Track      | Current physical translation in CSS pixels.                                                                                                                                                                                                             |
+| `--carousel-auto-height`     | Viewport   | Local block size in pixels when `data-auto-height` is set.                                                                                                                                                                                              |
 | `--carousel-settle-duration` | Fade track | CSS opacity transition duration. The mount sets 260 ms (0 ms while the document is hidden), and the stylesheet disables motion for reduced motion. The fade bookkeeping timer uses the built-in 260 ms duration. This variable is unused in slide mode. |
 | `--carousel-loop-offset`     | Slide      | Physical repositioning across the seam in CSS pixels.                                                                                                                                                                                                   |
 | `--carousel-fade-progress`   | Slide      | Target opacity in fade mode.                                                                                                                                                                                                                            |
@@ -308,3 +332,188 @@ RTL, vertical, centered variable-width, synced-thumbnail and nested Pager cases.
 See the [WAI-ARIA carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/)
 for guidance on names, rotation and indicator controls. The slide loop uses
 the same slide-repositioning principle documented by [Embla](https://www.embla-carousel.com/docs/v8/api/options#loop).
+
+# Lightbox
+
+`@fridgedoor/carousel/lightbox` exports `Lightbox`, `LightboxNoDeps`,
+`LightboxTrigger`, `LightboxProps`, `LightboxSlide` and `LightboxEvents`. The Lightbox composes
+the UI Kit Dialog and the Carousel. The consumer controls which photo is
+open and renders the thumbnails and full-size images. Import
+`@fridgedoor/carousel/lightbox/styles.css` for the optional layout, including
+the Carousel styles.
+
+## Usage
+
+The example assumes the consumer accepts `OpenedPhoto` by setting `open`
+and `index`, accepts `PagedPhoto` by setting `index`, and accepts
+`ClosedPhoto` by clearing `open`. Each photo has a stable ID, natural pixel
+dimensions, thumbnail and full-size URLs, and localized alternative text.
+
+```ts
+import { Lightbox } from "@fridgedoor/carousel/lightbox";
+import "@fridgedoor/carousel/lightbox/styles.css";
+
+Lightbox(h, {
+  props: {
+    open: model.open,
+    index: model.index,
+    slides: photos.map(({ id, width, height }) => ({ id, width, height })),
+    label: "Family photos",
+    slideRoleDescription: "photo",
+    closeLabel: "Close viewer",
+    previousLabel: "Previous photo",
+    nextLabel: "Next photo",
+    zoomInLabel: "Zoom in",
+    zoomOutLabel: "Zoom out",
+  },
+  onEmit: {
+    RequestedOpen: ({ index }) => Message.OpenedPhoto({ index }),
+    RequestedIndex: ({ index }) => Message.PagedPhoto({ index }),
+    RequestedClose: () => Message.ClosedPhoto(),
+  },
+  view: (lightbox) =>
+    h.div.children(
+      photos.map(({ id, thumbnail, alt }) =>
+        lightbox
+          .trigger(id)(h.button.key(id))
+          .children(h.img.attrs({ src: thumbnail, alt })),
+      ),
+      lightbox.root(h.dialog)?.children(
+        lightbox.backdrop(h.div),
+        lightbox.popup(h.div).children(
+          h.div.children(
+            lightbox.close(h.button).children("Close"),
+            lightbox.previous(h.button).children("Previous"),
+            lightbox.next(h.button).children("Next"),
+            lightbox.zoomIn(h.button).children("+"),
+            lightbox.zoomOut(h.button).children("−"),
+            lightbox
+              .announcer(h.p)
+              .children(
+                lightbox.announcedIndex === null
+                  ? ""
+                  : photoPosition(lightbox.announcedIndex + 1, photos.length),
+              ),
+          ),
+          lightbox.carousel.root(h.section).children(
+            lightbox.carousel.viewport(h.div).children(
+              lightbox.carousel.track(h.div).children(
+                lightbox.slides.map(({ id, index, near, slide, zoomable }) =>
+                  slide(h.div.key(id))
+                    .attr("aria-label", photos[index].alt)
+                    .children(
+                      zoomable(h.div).children(
+                        near
+                          ? h.img.attrs({ src: photos[index].src, alt: photos[index].alt })
+                          : undefined,
+                      ),
+                    ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+});
+```
+
+Render triggers outside the dialog. Keep `popup` and the Carousel wrappers
+in the dialog through `root` until the part returns `undefined`. With the
+supplied CSS, the popup has two rows, one for controls and the other for
+the Carousel. Keep the Carousel track directly inside its viewport and
+each `zoomable` directly inside its slide.
+
+### Thumbnails rendered elsewhere
+
+Use `LightboxTrigger` for a thumbnail outside the Lightbox view, for example
+in a separate Carousel. Give the Lightbox a unique `id` and use it as
+`lightboxId` on each trigger. Draw one external trigger per slide ID.
+
+```ts
+LightboxTrigger(h, {
+  props: {
+    lightboxId: "family-photos",
+    slideId: photo.id,
+    open: model.open && model.openedFrom?.slideId === photo.id,
+    finalFocus: model.index === photoIndex,
+  },
+  onPress: ({ slideId, method }) => GalleryMessage.PressedThumbnail({ slideId, method }),
+}).children(thumbnail);
+```
+
+On that message, resolve `slideId` to the current index, open the Lightbox,
+and pass `{ slideId, method }` as `openedFrom`. Keep it through the close
+animation. Clear it when opening through an in-view trigger or when opening
+without a thumbnail. The opening animation uses the pressed thumbnail and
+the closing animation uses the external thumbnail for the current slide.
+Set `finalFocus` on that thumbnail to return focus there. The original
+external trigger is the fallback.
+
+`lightbox.trigger(id)` remains available for thumbnails rendered in its
+view. This part handles the request, pressed thumbnail, and focus directly
+through the composed Dialog.
+
+## Props and events
+
+| Prop                                                                      | Meaning                                                                                                                                 |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `openedFrom`                                                        | Optional Dialog ID and external thumbnail press used for opening, animating and restoring focus.                                        |
+| `open`, `index`                                                           | Controlled visibility and zero-based photo position.                                                                                    |
+| `slides`                                                                  | Stable IDs and positive natural pixel sizes as `{ id, width, height }`.                                                                 |
+| `maxZoom`                                                                 | Optional maximum scale, at least `1`. The default is natural width divided by fitted width, with a minimum of `2` and a maximum of `4`. |
+| `label`                                                                   | Accessible name of the dialog and carousel region.                                                                                      |
+| `closeLabel`, `previousLabel`, `nextLabel`, `zoomInLabel`, `zoomOutLabel` | Localized accessible button names.                                                                                                      |
+| `slideRoleDescription`, `carouselRoleDescription`                         | Localized descriptions of the slide and carousel roles. The carousel defaults to `"carousel"`.                                          |
+
+`RequestedOpen` supplies the pressed thumbnail's `{ index }`.
+`RequestedIndex` has the Carousel's `{ index, reason }` contract.
+`RequestedClose` supplies `{ reason }`, one of `"escape"`, `"button"`,
+`"backdrop"` or `"swipe"`. Accept requests in the consumer's update.
+The consumer may keep the dialog open after a close request. A declined
+downward swipe returns the photo to fit.
+
+## Parts and styles
+
+| Part                                                   | DOM and behavior                                                                                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`                                                 | A `dialog` in the top layer with `data-lightbox-root`. The part returns `undefined` while unmounted.                                  |
+| `backdrop`, `popup`                                    | Dialog backdrop and content with `data-lightbox-backdrop` and `data-lightbox-popup`. The popup carries `data-zoomed` while magnified. |
+| `carousel.root`, `carousel.viewport`, `carousel.track` | Carousel region, viewport and track. The viewport adds `data-lightbox-viewport` and is a size container for the fitted photos.        |
+| `slides[].slide`, `slides[].zoomable`                  | Carousel group plus the fitted photo wrapper, marked `data-lightbox-photo="<id>"`. Put the full-size image inside the wrapper.        |
+| `trigger(id)`                                          | Native button with Dialog trigger and focus restoration semantics. The wrapper's rectangle is the thumbnail used for the transition.  |
+| `close`, `previous`, `next`, `zoomIn`, `zoomOut`       | Named native buttons. Navigation and zoom buttons disable at their limits.                                                            |
+| `announcer`                                            | The single polite live region. Supply localized position text for `announcedIndex`, or empty text while it is null.                   |
+
+`--lightbox-zoom`, `--lightbox-pan-x` and `--lightbox-pan-y` are local to
+the fitted photo wrapper and drive its transform. `--lightbox-dismiss-y`
+is the vertical swipe displacement on that wrapper. The root's
+`--lightbox-dismiss-progress` runs from `0` to `1` and fades the backdrop.
+`data-lightbox-transition` marks `opening` or `closing` on the dialog during
+its animation.
+
+## Gestures and accessibility
+
+- In fit mode, horizontal pointer and wheel gestures go to Carousel.
+  A downward drag locks to the vertical axis, moves the photo, and fades
+  the backdrop. A sufficient distance or flick requests dismissal.
+- A second touch cancels any paging gesture and starts focal pinch zoom.
+  Double-tap or double-click toggles fit and 2×, up to the zoom limit.
+  Ctrl+wheel zooms around the cursor. At image edges, pan limits can keep
+  a focal point from following the fingers exactly.
+- While zoomed, pointer drags pan and use the same momentum and edge
+  resistance as free dragging. Pointer gestures and plain wheel stay in
+  the viewer while zoomed. Buttons and arrow keys can still change photos.
+  Edge handoff to paging is outside the gesture contract. A photo change
+  or close resets zoom and pan.
+- Dialog handles modal focus trapping, Escape, and backdrop interaction.
+  On close, focus returns to the current photo's trigger if rendered and
+  focusable, falling back to the original trigger. Arrow keys page.
+  `+`, `-` and `0` zoom in, zoom out, and restore fit. Accepted user
+  navigation updates the live region.
+- The thumbnail animation uses FLIP with Web Animations. The popup mount
+  measures the rendered viewport, image and trigger after Effect UI
+  commits the DOM, then animates the image transform with the same
+  primitives in Chromium and WebKit. The Dialog holds its exit until the
+  animation finishes. If no thumbnail is available, the image fades.
+  Reduced motion skips the transition.
