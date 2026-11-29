@@ -2,12 +2,14 @@
   "name": "@fridgedoor/carousel",
   "version": "0.0.0",
   "private": true,
-  "description": "Headless swipe paging for Effect UI",
+  "description": "Headless Pager and Carousel for Effect UI",
   "license": "MIT",
   "type": "module",
   "exports": {
     "./pager": "./src/pager.ts",
-    "./pager/styles.css": "./src/styles.css"
+    "./pager/styles.css": "./src/styles.css",
+    "./carousel": "./src/carousel.ts",
+    "./carousel/styles.css": "./src/carousel.css"
   },
   "devDependencies": {
     "@effect/ui": "catalog:",

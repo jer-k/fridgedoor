@@ -1,0 +1,60 @@
+[data-carousel-viewport] {
+  overflow: clip;
+  touch-action: pan-y pinch-zoom;
+}
+
+[data-carousel-viewport][data-orientation="vertical"] {
+  touch-action: pan-x pinch-zoom;
+}
+
+[data-carousel-viewport] > [data-part="track"] {
+  --carousel-movement: 0px;
+  --carousel-loop-offset: 0px;
+  --carousel-fade-progress: 0;
+  display: flex;
+  block-size: 100%;
+  transform: translateX(var(--carousel-movement));
+}
+
+[data-carousel-viewport][data-orientation="vertical"] > [data-part="track"] {
+  flex-direction: column;
+  transform: translateY(var(--carousel-movement));
+}
+
+[data-carousel-viewport] > [data-part="track"] > [data-part="slide"] {
+  --carousel-loop-offset: 0px;
+  flex: 0 0 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  translate: var(--carousel-loop-offset) 0;
+}
+
+[data-carousel-viewport][data-orientation="vertical"] > [data-part="track"] > [data-part="slide"] {
+  translate: 0 var(--carousel-loop-offset);
+}
+
+[data-carousel-viewport][data-transition="fade"] > [data-part="track"] {
+  --carousel-settle-duration: 260ms;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  transform: none;
+}
+
+[data-carousel-viewport][data-transition="fade"] > [data-part="track"] > [data-part="slide"] {
+  --carousel-fade-progress: 0;
+  grid-area: 1 / 1;
+  opacity: var(--carousel-fade-progress);
+  transition: opacity var(--carousel-settle-duration) ease-out;
+  translate: none;
+}
+
+[data-carousel-viewport][data-transition="fade"] > [data-part="track"] > [data-selected] {
+  --carousel-fade-progress: 1;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-carousel-viewport][data-transition="fade"] > [data-part="track"] > [data-part="slide"] {
+    transition-duration: 0ms;
+  }
+}

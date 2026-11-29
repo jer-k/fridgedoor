@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => ({
           "/src/styles.css",
           "@fridgedoor/calendar/ui/styles.css",
           "@fridgedoor/carousel/pager/styles.css",
+          "@fridgedoor/carousel/carousel/styles.css",
+          "../../packages/carousel/src/carousel.cases.css",
         ],
       },
     }),

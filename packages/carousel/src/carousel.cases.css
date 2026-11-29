@@ -1,0 +1,13 @@
+[data-carousel-example="cards"] > [data-part="track"] > [data-part="slide"] {
+  flex-basis: 100%;
+}
+@container cards (min-width: 420px) {
+  [data-carousel-example="cards"] > [data-part="track"] > [data-part="slide"] {
+    flex-basis: 50%;
+  }
+}
+@container cards (min-width: 660px) {
+  [data-carousel-example="cards"] > [data-part="track"] > [data-part="slide"] {
+    flex-basis: calc(100% / 3);
+  }
+}
