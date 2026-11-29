@@ -24,6 +24,7 @@ import { TestClock } from "effect/testing";
 import { layerUrl } from "../src/database.ts";
 import { Household } from "../src/household.ts";
 import { IcsSubscriptions } from "../src/ics-subscriptions.ts";
+import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
 import { googleUrl, ics, lastModified, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
 const options = { maxBytes: 1024, timeoutMs: 100, maxRedirects: 2 };
@@ -331,6 +332,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
           const worker = IcsSubscriptions.layer.pipe(
             Layer.provideMerge(Household.layer),
             Layer.provide(fake.layer),
+            Layer.provide(IcsFeedPolicy.layer),
             Layer.provide(
               ConfigProvider.layer(
                 ConfigProvider.fromUnknown({ CALENDAR_ICS_POLL_INTERVAL_SECONDS: 10 }),
@@ -411,7 +413,8 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
                 updated.version,
               );
 
-              fake.replies.set(googleUrl, { kind: "status", status: 500 });
+              const blocked = "http://[::ffff:127.0.0.1]/private-redirect.ics";
+              fake.replies.set(googleUrl, { kind: "redirect", location: blocked });
 
               yield* advanceToPoll(healthy.sync?.nextAttemptAt);
               yield* subscriptions.withPermit(Effect.void);
@@ -419,7 +422,10 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               const state = yield* store.getSyncState(id);
 
               assert.equal(state?.value.failureCount, 1);
-              assert.equal(failed.sync?.lastError, "Feed returned HTTP 500");
+              assert.equal(failed.sync?.lastError, "Feed destination is on a blocked network");
+              assert.notInclude(JSON.stringify(failed), "private-redirect");
+              assert.notInclude(JSON.stringify(state?.value.lastError), "private-redirect");
+              assert.equal(fake.requests.at(-1)?.url, googleUrl);
               assert.approximately(
                 Date.parse(failed.sync?.nextAttemptAt ?? "") - (yield* Clock.currentTimeMillis),
                 20_000,

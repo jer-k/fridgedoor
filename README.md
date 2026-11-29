@@ -20,8 +20,16 @@ Use the same URL for `TEST_DATABASE_URL` to run the Postgres integration tests.
 
 See `apps/server/.env.example` for the remaining server settings.
 `CALENDAR_TABLE_PREFIX` names the calendar store tables and their migration
-history. `CALENDAR_ICS_MAX_BYTES` limits ICS uploads in bytes and defaults
-to 10 MiB.
+history. `CALENDAR_ICS_MAX_BYTES` limits ICS uploads and subscription
+downloads in bytes and defaults to 10 MiB.
+
+ICS subscription requests block private-network destinations, including on
+redirects and when resolving hostnames. Set `CALENDAR_ICS_ALLOWED_HOSTS` to a
+comma-separated list of exact hostnames or IP CIDRs for trusted LAN or
+Tailscale feeds, for example `calendar.home,100.72.4.5/32`. Tailscale IPv4
+addresses use the blocked `100.64.0.0/10` range. A hostname entry permits
+any current address for that hostname. A CIDR entry permits addresses in
+that range. Each redirect destination is checked independently.
 
 ## Code quality
 

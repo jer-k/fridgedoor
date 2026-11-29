@@ -130,7 +130,10 @@ Alchemy keeps deployment state in Cloudflare.
   snapshots remove omitted UIDs and overrides, preserve unchanged versions
   and notify only when calendar content changes. Calendars with source
   `ics` reject event mutations and manual ICS imports. Feed URLs can contain
-  secrets and are write-only in the API.
+  secrets and are write-only in the API. The server blocks private-network
+  destinations on every hop. `CALENDAR_ICS_ALLOWED_HOSTS` accepts a
+  comma-separated list of exact hostnames or IP CIDRs for intentional LAN
+  and Tailscale feeds. Tailscale IPv4 addresses use `100.64.0.0/10`.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).

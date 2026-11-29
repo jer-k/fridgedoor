@@ -8,6 +8,7 @@ export interface IcsFeedOptions {
   readonly maxBytes: number;
   readonly timeoutMs?: number;
   readonly maxRedirects?: number;
+  readonly checkDestination?: (url: string) => Effect.Effect<void, IcsFeedError>;
 }
 
 /** HTTP validators from the last successful response. */
@@ -35,6 +36,7 @@ export class IcsFeedError extends Schema.TaggedError<
   kind: Schema.Literals([
     "url",
     "network",
+    "destination",
     "http",
     "tooLarge",
     "timeout",
@@ -156,6 +158,7 @@ const networkError = () =>
 /**
  * Fetch a bounded ICS response through Effect HttpClient. Supply a transport
  * that surfaces redirects to the caller. Manual mode is set for FetchHttpClient.
+ * Hosts can reject destinations before each request via checkDestination.
  */
 export const fetchIcsFeed = Effect.fn(
   function* (address: string, options: IcsFeedOptions, validators?: IcsFeedValidators) {
@@ -163,6 +166,8 @@ export const fetchIcsFeed = Effect.fn(
     let url = configuredUrl;
 
     for (let hop = 0; ; hop++) {
+      yield* options.checkDestination?.(url) ?? Effect.void;
+
       const response = yield* download(
         url,
         options.maxBytes,

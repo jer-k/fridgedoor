@@ -22,6 +22,7 @@ import { SqlClient, Statement } from "effect/sql";
 import { ApiLive } from "../src/api.ts";
 import { ownersTable, subscriptionsTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/database.ts";
+import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
 import { googleUrl, ics, icloudUrl, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
 const tablePrefix = "api_test_calendar_";
@@ -53,6 +54,7 @@ const TestServer = (
     middleware: Effect.provideService(Statement.CurrentTransformer, collect),
   }).pipe(
     Layer.provide(feeds),
+    Layer.provide(IcsFeedPolicy.layer),
     Layer.provide(
       ConfigProvider.layer(ConfigProvider.fromUnknown({ CALENDAR_ICS_MAX_BYTES: uploadLimit })),
     ),
@@ -325,6 +327,40 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.include(exported, "X-FROM;X-KEEP=yes:Keep this property");
         assert.include(exported, "X-NOTE:Keep this component");
         assert.include(exported, "X-NOTE:Keep this alarm");
+      }),
+    );
+
+    it.effect("rejects direct private feeds and public redirects to private feeds with 422", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const privateUrl = "http://127.0.0.1/private-destination.ics";
+        const publicUrl = "https://public.example.test/private-origin.ics";
+        fake.replies.set(publicUrl, { kind: "redirect", location: privateUrl });
+        fake.replies.set(privateUrl, { kind: "snapshot", body: ics(), etag: '"unexpected"' });
+        const first = fake.requests.length;
+
+        for (const url of [privateUrl, publicUrl]) {
+          const calendarId = SecureRandom.uuidV4Unsafe();
+
+          const result = yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "ics", ownerId: null, url },
+            responseMode: "response-only",
+          });
+
+          assert.equal(result.status, 422);
+          const body = yield* result.text;
+          assert.include(body, "Feed destination is on a blocked network");
+          assert.notMatch(body, /private-destination|private-origin|127\.0\.0\.1/);
+          assert.instanceOf(
+            yield* client.calendars.get({ params: { calendarId } }).pipe(Effect.flip),
+            NotFound,
+          );
+        }
+
+        assert.deepEqual(
+          fake.requests.slice(first).map(({ url }) => url),
+          [publicUrl],
+        );
       }),
     );
 

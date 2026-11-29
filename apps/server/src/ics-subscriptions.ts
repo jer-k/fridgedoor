@@ -24,6 +24,7 @@ import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import { Household } from "./household.ts";
+import { IcsFeedPolicy } from "./ics-feed-network.ts";
 import { subscriptionsTable } from "./migrations/index.ts";
 
 export const IcsByteLimit = Config.schema(
@@ -71,9 +72,10 @@ const makeSubscriptions = Effect.gen(function* () {
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* requestTimeout;
   const intervalDefault = yield* defaultPollInterval;
+  const { checkDestination } = yield* IcsFeedPolicy;
   const subscriptions = sql(subscriptionsTable);
   const gate = yield* Semaphore.make(1);
-  const options = { maxBytes, timeoutMs };
+  const options = { maxBytes, timeoutMs, checkDestination };
 
   const find = Effect.fn(function* (id: string) {
     const [row] = yield* sql<Subscription>`

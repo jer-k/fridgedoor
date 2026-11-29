@@ -267,6 +267,10 @@ The app can supply these fonts or use the fallback stacks.
 `@fridgedoor/calendar/sync` works with `CalendarStore` and an Effect
 `HttpClient`. The HTTP transport must surface redirects. The fetch helper
 selects manual redirect mode when using Effect's `FetchHttpClient`.
+Hosts should supply `options.checkDestination(url)` to reject unsafe
+destinations before the initial request and each redirect. The default
+allows any HTTP or HTTPS destination. Server transports should also
+enforce the policy on the addresses they actually connect to.
 
 - `normalizeIcsFeedUrl(address)` maps `webcal://` and `webcals://` to HTTPS
   and accepts HTTP or HTTPS without URL userinfo.
@@ -285,10 +289,13 @@ selects manual redirect mode when using Effect's `FetchHttpClient`.
   decoded events and keyed overrides, so identical series keep their
   versions and deterministic occurrence IDs. Calendar metadata from the
   feed's preserved ICS components participates in change detection.
+  References to the configured or effective feed URL are removed from
+  passthrough ICS properties, parameters and components before storage.
 - A 304 advances the last successful sync time and clears any previous
   failure. A 304, an identical snapshot, or a failed fetch does not emit a
   calendar change notification. Failure leaves the last valid snapshot
   and HTTP validators in place and increments the consecutive failure count.
-- `IcsFeedError.kind` identifies URL, network, HTTP status, size, timeout,
+  Validators are sent only to the exact effective URL that supplied them.
+- `IcsFeedError.kind` identifies URL, destination, network, HTTP status, size, timeout,
   redirect, parse or storage failures. Error summaries omit feed URLs.
   Storage calls can also fail with SQL errors or optimistic-write errors.
