@@ -14,11 +14,12 @@ import {
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
 import type { DatabaseDialect } from "@fridgedoor/domain/health";
-import { ConfigProvider, Effect, Layer, Schema, Stream } from "effect";
+import { ConfigProvider, Deferred, Effect, Fiber, Layer, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient, Statement } from "effect/sql";
+import { TestClock } from "effect/testing";
 import { ApiLive } from "../src/api.ts";
 import { ownersTable, subscriptionsTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/database.ts";
@@ -361,6 +362,93 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           fake.requests.slice(first).map(({ url }) => url),
           [publicUrl],
         );
+      }),
+    );
+
+    it.effect("keeps unrelated requests moving while serializing refreshes of one calendar", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const a = "https://calendar.example.test/slow.ics";
+        const b = "https://calendar.example.test/fast.ics";
+
+        const subscribe = (url: string) => {
+          fake.replies.set(url, { kind: "snapshot", body: ics(), etag: '"1"' });
+
+          return client.calendars.create({
+            payload: {
+              value: calendar({ id: SecureRandom.uuidV4Unsafe() }),
+              source: "ics",
+              ownerId: null,
+              url,
+              enabled: false,
+            },
+          });
+        };
+
+        const slow = yield* subscribe(a);
+        const fast = yield* subscribe(b);
+
+        const local = yield* client.calendars.create({
+          payload: {
+            value: calendar({ id: SecureRandom.uuidV4Unsafe() }),
+            source: "local",
+            ownerId: null,
+          },
+        });
+
+        const arrived = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const start = fake.requests.length;
+        yield* Effect.addFinalizer(() => Deferred.succeed(release, undefined));
+        fake.replies.set(a, {
+          kind: "snapshot",
+          body: ics(vevent("slow", "Updated slow feed")),
+          etag: '"2"',
+          ready: Deferred.succeed(arrived, undefined).pipe(Effect.andThen(Deferred.await(release))),
+        });
+
+        const slowParams = { calendarId: slow.value.id };
+        const refreshSlow = client.calendars.refresh({ params: slowParams });
+        const first = yield* Effect.forkChild(refreshSlow);
+        yield* Deferred.await(arrived);
+        const second = yield* Effect.forkChild(refreshSlow, { startImmediately: true });
+        const fastParams = { calendarId: fast.value.id };
+
+        yield* TestClock.withLive(
+          Effect.all(
+            [
+              client.calendars.refresh({ params: fastParams }),
+              client.calendars.remove({
+                params: { calendarId: local.value.id },
+                query: { version: local.version },
+              }),
+            ],
+            { concurrency: "unbounded" },
+          ).pipe(Effect.timeout("2 seconds")),
+        );
+
+        assert.deepEqual(
+          fake.requests
+            .slice(start)
+            .filter(({ url }) => url === a)
+            .map(({ etag }) => etag),
+          ['"1"'],
+        );
+        yield* Deferred.succeed(release, undefined);
+        const [refreshed, rechecked] = yield* Effect.all([Fiber.join(first), Fiber.join(second)]);
+        assert.equal(rechecked.version, refreshed.version);
+        assert.deepEqual(
+          fake.requests
+            .slice(start)
+            .filter(({ url }) => url === a)
+            .map(({ etag }) => etag),
+          ['"1"', '"2"'],
+        );
+        yield* client.calendars.remove({
+          params: slowParams,
+          query: { version: rechecked.version },
+        });
+        yield* client.calendars.remove({ params: fastParams, query: { version: fast.version } });
       }),
     );
 

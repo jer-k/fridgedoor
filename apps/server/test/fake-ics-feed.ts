@@ -25,7 +25,12 @@ export const vevent = (uid: string, title: string, ...properties: ReadonlyArray<
   ].join("\r\n");
 
 type FeedReply =
-  | { readonly kind: "snapshot"; readonly body: string; readonly etag: string }
+  | {
+      readonly kind: "snapshot";
+      readonly body: string;
+      readonly etag: string;
+      readonly ready?: Effect.Effect<void>;
+    }
   | { readonly kind: "status"; readonly status: number }
   | { readonly kind: "redirect"; readonly location: string }
   | { readonly kind: "network" | "hang" | "hangBody" | "oversized" | "oversizedHeader" };
@@ -56,6 +61,8 @@ export const makeFakeFeed = (onRequest?: (request: FeedRequest) => void) => {
 
       switch (reply.kind) {
         case "snapshot": {
+          yield* reply.ready ?? Effect.void;
+
           const headers = { etag: reply.etag, "last-modified": lastModified };
           const matches = etag === undefined ? modifiedSince === lastModified : etag === reply.etag;
 

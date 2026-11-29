@@ -148,7 +148,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
               yield* household.removeOwner(calendarId);
             }),
           )
-          .pipe(subscriptions.withPermit, mapStoreErrors),
+          .pipe(subscriptions.withPermit(calendarId), mapStoreErrors),
       )
       .handle("refresh", ({ params }) =>
         subscriptions.refresh(params.calendarId).pipe(mapSubscriptionErrors),

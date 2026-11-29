@@ -314,17 +314,20 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
           const household = yield* Household.pipe(Effect.provide(Household.layer));
           const id = SecureRandom.uuidV4Unsafe();
 
-          yield* Effect.addFinalizer(() =>
-            sql
-              .withTransaction(
-                Effect.gen(function* () {
-                  const current = yield* store.getCalendar(id);
-                  yield* store.deleteCalendar(id, current.version);
-                  yield* household.removeOwner(id);
-                }),
-              )
-              .pipe(Effect.ignore),
-          );
+          const cleanup = (id: string) =>
+            Effect.addFinalizer(() =>
+              sql
+                .withTransaction(
+                  Effect.gen(function* () {
+                    const current = yield* store.getCalendar(id);
+                    yield* store.deleteCalendar(id, current.version);
+                    yield* household.removeOwner(id);
+                  }),
+                )
+                .pipe(Effect.ignore),
+            );
+
+          yield* cleanup(id);
 
           const arrivals = yield* Queue.unbounded<string>();
           const fake = makeFakeFeed(({ url }) => Queue.offerUnsafe(arrivals, url));
@@ -340,7 +343,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
             ),
           );
 
-          yield* Effect.scoped(
+          const slowRequest = yield* Effect.scoped(
             Effect.gen(function* () {
               const services = yield* Layer.build(worker);
               const subscriptions = Context.get(services, IcsSubscriptions);
@@ -367,7 +370,10 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               const created = yield* subscriptions.save(settings);
               assert.equal(yield* Queue.take(arrivals), googleUrl);
 
-              const advanceToPoll = Effect.fn(function* (next: string | null | undefined) {
+              const advanceToPoll = Effect.fn(function* (
+                next: string | null | undefined,
+                address = googleUrl,
+              ) {
                 assert.isString(next);
 
                 if (next == null) return;
@@ -384,7 +390,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
                 }
 
                 assert.equal(yield* Queue.size(arrivals), 1);
-                assert.equal(yield* Queue.take(arrivals), googleUrl);
+                assert.equal(yield* Queue.take(arrivals), address);
               });
 
               assert.equal(created.sync?.pollIntervalSeconds, 10);
@@ -402,7 +408,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               assert.equal(fake.requests.length, 1);
               assert.equal(updated.sync?.pollIntervalSeconds, 20);
               yield* advanceToPoll(updated.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(Effect.void);
+              yield* subscriptions.withPermit(id)(Effect.void);
               assert.equal(fake.requests.at(-1)?.etag, '"1"');
               const exported = yield* store.exportIcs(id);
               assert.include(exported, "X-FEED-NAME:Original metadata");
@@ -417,7 +423,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               fake.replies.set(googleUrl, { kind: "redirect", location: blocked });
 
               yield* advanceToPoll(healthy.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(Effect.void);
+              yield* subscriptions.withPermit(id)(Effect.void);
               const failed = yield* household.getCalendar(id);
               const state = yield* store.getSyncState(id);
 
@@ -434,7 +440,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
 
               fake.replies.set(googleUrl, { kind: "network" });
               yield* advanceToPoll(failed.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(Effect.void);
+              yield* subscriptions.withPermit(id)(Effect.void);
               const secondFailure = yield* household.getCalendar(id);
 
               assert.equal((yield* store.getSyncState(id))?.value.failureCount, 2);
@@ -447,7 +453,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
 
               fake.replies.set(googleUrl, snapshot('"1"', recurring));
               yield* advanceToPoll(secondFailure.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(Effect.void);
+              yield* subscriptions.withPermit(id)(Effect.void);
               const recovered = yield* household.getCalendar(id);
 
               assert.isNull(recovered.sync?.lastError);
@@ -460,11 +466,32 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
 
               fake.replies.set(googleUrl, { kind: "hang" });
               yield* advanceToPoll(recovered.sync?.nextAttemptAt);
-              assert.isFalse(fake.requests.at(-1)?.signal.aborted);
+              const slow = fake.requests.at(-1);
+              assert.isFalse(slow?.signal.aborted);
+
+              const nextId = SecureRandom.uuidV4Unsafe();
+              const address = "https://calendar.example.test/next.ics";
+              fake.replies.set(address, snapshot('"next"', vevent("next", "Another calendar")));
+
+              const next = yield* subscriptions.save({
+                ...settings,
+                value: calendar({ id: nextId }),
+                url: address,
+              });
+
+              yield* cleanup(nextId);
+              assert.equal(yield* Queue.take(arrivals), address);
+
+              yield* advanceToPoll(next.sync?.nextAttemptAt, address);
+              yield* subscriptions.withPermit(nextId)(Effect.void);
+              assert.equal(fake.requests.at(-1)?.etag, '"next"');
+              assert.isFalse(slow?.signal.aborted);
+
+              return slow;
             }),
           );
 
-          assert.isTrue(fake.requests.at(-1)?.signal.aborted);
+          assert.isTrue(slowRequest?.signal.aborted);
           const requests = fake.requests.length;
           yield* TestClock.adjust("1 minute");
           assert.equal(fake.requests.length, requests);
