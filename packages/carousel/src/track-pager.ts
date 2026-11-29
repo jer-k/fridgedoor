@@ -1,48 +1,13 @@
 import { Mount } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
-import {
-  axisSign,
-  dragOffset,
-  rebaseOffset,
-  recordSample,
-  settleDuration,
-  velocity,
-} from "./gesture.ts";
-import type { Sample } from "./gesture.ts";
+import { axisSign, dragOffset, rebaseOffset, settleDuration } from "./gesture.ts";
+import { isSwiping, trackSwipe } from "./internal/swipe.ts";
+import type { Gesture } from "./internal/swipe.ts";
 import { PagerMessage, TrackPagerArgs } from "./pager-state.ts";
 
 const TrackArgs = Schema.Struct(TrackPagerArgs);
 
 type TrackArgs = typeof TrackArgs.Type;
-
-interface Movement {
-  base: number;
-  baseline: Sample;
-  last: Sample;
-}
-
-interface PointerGesture extends Movement {
-  readonly kind: "swipe";
-  readonly id: number;
-  readonly x: number;
-  readonly y: number;
-  readonly mouse: boolean;
-  active: boolean;
-}
-
-interface WheelGesture extends Movement {
-  readonly kind: "wheel";
-}
-
-type Gesture = PointerGesture | WheelGesture;
-
-const slop = 8;
-
-const wheelIdle = 140;
-
-const ignoresSwipe = "input, select, textarea, [contenteditable], [data-swipe-ignore]";
-
-const touchOnly = "button, a, label";
 
 const movementProperty = "--pager-movement";
 
@@ -57,27 +22,21 @@ export const TrackPager = Mount.makeStream(
   (node: HTMLElement, initial, changes) =>
     Stream.callback<PagerMessage>((queue) =>
       Effect.gen(function* () {
-        const document = node.ownerDocument;
-        const view = document.defaultView;
+        const view = node.ownerDocument.defaultView;
         const track = node.querySelector<HTMLElement>(':scope > [data-part="track"]');
 
         if (view === null || track === null) return;
 
-        const listening = new AbortController();
-        const { signal } = listening;
         const send = (message: PagerMessage) => Queue.offerUnsafe(queue, message);
 
         const motion = (value: "idle" | "swiping" | "settling") =>
           send(PagerMessage.ChangedMotion({ motion: value }));
 
-        const reducedMotion = view.matchMedia("(prefers-reduced-motion: reduce)");
         let args = initial;
         let size = 0;
-        let gesture: Gesture | null = null;
+        let gestureBase = 0;
         let releaseSpeed: number | null = null;
         let settleTimer: number | undefined;
-        let wheelTimer: number | undefined;
-        let suppressClick = false;
 
         const horizontal = () => args.orientation === "horizontal";
         const sign = () => axisSign(args.orientation, args.direction);
@@ -107,7 +66,7 @@ export const TrackPager = Mount.makeStream(
         const settle = (from: number, speed: number) => {
           stopSettle();
 
-          if (reducedMotion.matches || Math.abs(from) < 0.001) {
+          if (swipe.reducedMotion.matches || Math.abs(from) < 0.001) {
             write(0);
             motion("idle");
 
@@ -130,213 +89,45 @@ export const TrackPager = Mount.makeStream(
           const delta = g.last.position / Math.max(1, size);
           const { offset, resistance } = dragOffset(args, delta, sign());
           const startWeight = Math.max(0, 1 - Math.abs(delta));
-          write(offset + startWeight * g.base, resistance);
+          write(offset + startWeight * gestureBase, resistance);
         };
 
         const measure = () => {
           size = horizontal() ? node.clientWidth : node.clientHeight;
 
-          if (gesture?.kind === "wheel" || gesture?.active) animateGesture(gesture);
+          const gesture = swipe.current();
+
+          if (isSwiping(gesture)) animateGesture(gesture);
         };
 
         const observer = new ResizeObserver(measure);
 
-        const active = (g: Gesture) => {
-          g.base = visibleOffset();
-          stopSettle();
-          write(g.base);
-          motion("swiping");
-        };
-
-        const sample = (g: Gesture, position: number, time: number) => {
-          const next = { position, time };
-          g.baseline = recordSample(g.baseline, g.last, next);
-          g.last = next;
-          animateGesture(g);
-        };
-
-        const clearGesture = () => {
-          const g = gesture;
-          gesture = null;
-          view.clearTimeout(wheelTimer);
-          wheelTimer = undefined;
-
-          if (g?.kind === "swipe" && node.hasPointerCapture(g.id)) node.releasePointerCapture(g.id);
-
-          return g;
-        };
-
-        const cancel = () => {
-          const g = clearGesture();
-
-          if (g === null || (g.kind === "swipe" && !g.active)) return;
-          settle(visibleOffset(), 0);
-        };
-
-        const clearPendingPointer = () => {
-          if (gesture?.kind === "swipe" && !gesture.active) clearGesture();
-        };
-
-        const release = (time: number) => {
-          const g = clearGesture();
-
-          if (g === null || (g.kind === "swipe" && !g.active)) return;
-
-          const speed = velocity(g.baseline, g.last, time);
-          releaseSpeed = speed;
-          send(
-            PagerMessage.ReleasedGesture({
-              index: args.index,
-              displacement: g.last.position / Math.max(1, size),
-              velocity: speed,
-              reason: g.kind,
-            }),
-          );
-        };
-
-        const ownTarget = (event: Event) =>
-          event.target instanceof Element && event.target.closest("[data-pager-viewport]") === node
-            ? event.target
-            : null;
-
-        const selected = () => {
-          const selection = document.getSelection();
-
-          return (
-            selection !== null &&
-            !selection.isCollapsed &&
-            (node.contains(selection.anchorNode) || node.contains(selection.focusNode))
-          );
-        };
-
-        const pointerDown = (event: PointerEvent) => {
-          if (!event.isPrimary || event.button !== 0) return;
-          suppressClick = false;
-
-          const target = ownTarget(event);
-
-          if (target === null) return;
-          clearPendingPointer();
-
-          const mouse = event.pointerType === "mouse";
-
-          if (
-            gesture !== null ||
-            releaseSpeed !== null ||
-            event.defaultPrevented ||
-            (mouse && !args.mouse) ||
-            target.closest(ignoresSwipe) !== null ||
-            (event.pointerType !== "touch" && target.closest(touchOnly) !== null) ||
-            selected()
-          )
-            return;
-
-          const start = { position: 0, time: event.timeStamp };
-          gesture = {
-            kind: "swipe",
-            id: event.pointerId,
-            x: event.clientX,
-            y: event.clientY,
-            mouse,
-            active: false,
-            base: 0,
-            baseline: start,
-            last: start,
-          };
-        };
-
-        const pointerMove = (event: PointerEvent) => {
-          const g = gesture;
-
-          if (g?.kind !== "swipe" || g.id !== event.pointerId) return;
-          const dx = event.clientX - g.x;
-          const dy = event.clientY - g.y;
-          const along = horizontal() ? dx : dy;
-          const across = horizontal() ? dy : dx;
-
-          if (!g.active) {
-            if (g.mouse && (event.buttons & 1) === 0) {
-              clearGesture();
-
-              return;
-            }
-
-            if (Math.max(Math.abs(along), Math.abs(across)) < slop) return;
-
-            if (Math.abs(along) <= Math.abs(across) || selected()) {
-              clearGesture();
-
-              return;
-            }
-
-            node.setPointerCapture(g.id);
-            g.active = true;
-            suppressClick = true;
-            active(g);
-          }
-
-          if (event.cancelable) event.preventDefault();
-          sample(g, along, event.timeStamp);
-        };
-
-        const pointerUp = (event: PointerEvent) => {
-          if (gesture?.kind === "swipe" && gesture.id === event.pointerId) release(event.timeStamp);
-        };
-
-        const pointerCancel = (event: PointerEvent) => {
-          if (gesture?.kind === "swipe" && gesture.id === event.pointerId) cancel();
-        };
-
-        const competingTouch = (event: PointerEvent) => {
-          if (event.pointerType === "touch" && !event.isPrimary) cancel();
-        };
-
-        const lostCapture = (event: PointerEvent) => {
-          if (event.target === node) pointerCancel(event);
-        };
-
-        const click = (event: MouseEvent) => {
-          if (event.detail === 0 || !suppressClick) return;
-          suppressClick = false;
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        };
-
-        const wheel = (event: WheelEvent) => {
-          if (
-            !args.wheel ||
-            event.ctrlKey ||
-            event.defaultPrevented ||
-            ownTarget(event) === null ||
-            gesture?.kind === "swipe" ||
-            releaseSpeed !== null
-          )
-            return;
-          const mode = event.deltaMode;
-          const along = horizontal() ? event.deltaX : event.deltaY;
-          const across = horizontal() ? event.deltaY : event.deltaX;
-
-          const paging = Math.abs(along) > Math.abs(across);
-
-          if (gesture === null) {
-            if (!paging) return;
-            const start = { position: 0, time: event.timeStamp };
-            gesture = { kind: "wheel", base: 0, baseline: start, last: start };
-            active(gesture);
-          }
-
-          view.clearTimeout(wheelTimer);
-          wheelTimer = view.setTimeout(() => release(event.timeStamp), wheelIdle);
-
-          if (!paging) return;
-
-          if (event.cancelable) event.preventDefault();
-
-          const unit =
-            mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? size : 1;
-
-          sample(gesture, gesture.last.position - along * unit, event.timeStamp);
-        };
+        const swipe = trackSwipe(node, view, {
+          horizontal,
+          size: () => size,
+          mouse: () => args.mouse,
+          wheel: () => args.wheel,
+          blocked: () => releaseSpeed !== null,
+          start: () => {
+            gestureBase = visibleOffset();
+            stopSettle();
+            write(gestureBase);
+            motion("swiping");
+          },
+          move: animateGesture,
+          cancel: () => settle(visibleOffset(), 0),
+          release: (gesture, speed) => {
+            releaseSpeed = speed;
+            send(
+              PagerMessage.ReleasedGesture({
+                index: args.index,
+                displacement: gesture.last.position / Math.max(1, size),
+                velocity: speed,
+                reason: gesture.kind,
+              }),
+            );
+          },
+        });
 
         /** Rebase the visible transform into the newly rendered page positions. */
         const syncArgs = (next: TrackArgs) => {
@@ -346,6 +137,8 @@ export const TrackPager = Mount.makeStream(
           const geometryChanged =
             next.orientation !== args.orientation || next.direction !== args.direction;
 
+          const gesture = swipe.current();
+
           const handsOff =
             (gesture?.kind === "swipe" && gesture.mouse && !next.mouse) ||
             (args.wheel && !next.wheel && gesture?.kind === "wheel");
@@ -353,7 +146,8 @@ export const TrackPager = Mount.makeStream(
           const acknowledged = next.revision !== args.revision;
           args = next;
 
-          if (geometryChanged || step !== 0 || handsOff) clearGesture();
+          if (geometryChanged || step !== 0 || handsOff) swipe.clear();
+
           const jumped = Math.abs(step) > 1;
 
           if (geometryChanged || jumped) {
@@ -370,7 +164,7 @@ export const TrackPager = Mount.makeStream(
                 : rebaseOffset(offset, step, sign(), next.pagesBefore, next.pagesAfter);
 
             settle(from, releaseSpeed ?? 0);
-          } else if (gesture?.kind === "wheel" || gesture?.active) {
+          } else if (isSwiping(gesture)) {
             animateGesture(gesture);
           }
 
@@ -388,27 +182,13 @@ export const TrackPager = Mount.makeStream(
 
         yield* Effect.acquireRelease(
           Effect.sync(() => {
-            node.addEventListener("pointerdown", pointerDown, { signal });
-            view.addEventListener("blur", clearPendingPointer, { signal });
-            document.addEventListener("pointerdown", competingTouch, { signal, capture: true });
-            document.addEventListener("pointermove", pointerMove, {
-              signal,
-              passive: false,
-              capture: true,
-            });
-            document.addEventListener("pointerup", pointerUp, { signal, capture: true });
-            document.addEventListener("pointercancel", pointerCancel, { signal, capture: true });
-            node.addEventListener("lostpointercapture", lostCapture, { signal });
-            node.addEventListener("click", click, { signal, capture: true });
-            node.addEventListener("wheel", wheel, { signal, passive: false });
             observer.observe(node);
             measure();
           }),
           () =>
             Effect.sync(() => {
-              listening.abort();
+              swipe.dispose();
               observer.disconnect();
-              clearGesture();
               view.clearTimeout(settleTimer);
               track.style.removeProperty(movementProperty);
               track.style.removeProperty(resistanceProperty);
