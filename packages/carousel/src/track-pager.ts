@@ -66,7 +66,7 @@ export const TrackPager = Mount.makeStream(
         const settle = (from: number, speed: number) => {
           stopSettle();
 
-          if (swipe.reducedMotion.matches || Math.abs(from) < 0.001) {
+          if (swipe.prefersReducedMotion() || Math.abs(from) < 0.001) {
             write(0);
             motion("idle");
 

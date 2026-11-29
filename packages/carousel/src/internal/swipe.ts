@@ -30,6 +30,8 @@ const ignoresSwipe = "input, select, textarea, [contenteditable], [data-swipe-ig
 
 const touchOnly = "button, a, label";
 
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
 interface SwipeOptions {
   readonly horizontal: () => boolean;
   readonly size: () => number;
@@ -52,7 +54,7 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
   const document = node.ownerDocument;
   const listening = new AbortController();
   const { signal } = listening;
-  const reducedMotion = view.matchMedia("(prefers-reduced-motion: reduce)");
+  const reducedMotionChanges = view.matchMedia(reducedMotionQuery);
   let gesture: Gesture | null = null;
   let wheelTimer: number | undefined;
   let suppressClick = false;
@@ -258,7 +260,9 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
   node.addEventListener("wheel", wheel, { signal, passive: false });
 
   return {
-    reducedMotion,
+    reducedMotionChanges,
+    /** Read the current preference even if the change notification is still pending. */
+    prefersReducedMotion: () => view.matchMedia(reducedMotionQuery).matches,
     current: () => gesture,
     clear: clearGesture,
     dispose: () => {

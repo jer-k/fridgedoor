@@ -165,7 +165,7 @@ function trackCarousel(
 
     if (configured().playing !== true || args.rotationBlocked || rotationPending) return;
 
-    if (swipe.reducedMotion.matches) {
+    if (swipe.prefersReducedMotion()) {
       interrupt("reduced-motion");
 
       return;
@@ -235,7 +235,7 @@ function trackCarousel(
     const fadePending = fadeTimer !== undefined;
     stop();
 
-    if (swipe.reducedMotion.matches || document.hidden || size === 0) {
+    if (swipe.prefersReducedMotion() || document.hidden || size === 0) {
       fadingOut.clear();
       show(target());
       changedMotion("idle");
@@ -570,7 +570,7 @@ function trackCarousel(
   const reduced = () => {
     armRotation();
 
-    if (swipe.reducedMotion.matches && motion === "settling") settle(0);
+    if (motion === "settling" && swipe.prefersReducedMotion()) settle(0);
   };
 
   root.addEventListener("keydown", keydown, { signal });
@@ -578,7 +578,7 @@ function trackCarousel(
   root.addEventListener("pointerenter", onEnter, { signal });
   root.addEventListener("pointerleave", onLeave, { signal });
   document.addEventListener("visibilitychange", visibility, { signal });
-  swipe.reducedMotion.addEventListener("change", reduced, { signal });
+  swipe.reducedMotionChanges.addEventListener("change", reduced, { signal });
   observer.observe(node);
   mutations.observe(track, { childList: true });
   fadeDuration();

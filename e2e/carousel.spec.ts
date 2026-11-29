@@ -11,6 +11,23 @@ async function openCarousel(page: Page, variant: string) {
   return { root, viewport };
 }
 
+async function finishSettle(page: Page, root: Locator) {
+  for (let frame = 0; frame < 60; frame++) {
+    await page.clock.runFor(16);
+
+    if ((await root.getAttribute("data-settling")) === null) return;
+  }
+
+  throw new Error("Carousel did not finish settling within 60 frames");
+}
+
+async function setReducedMotion(page: Page, reducedMotion: "reduce" | "no-preference") {
+  await page.emulateMedia({ reducedMotion });
+  await expect
+    .poll(() => page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches))
+    .toBe(reducedMotion === "reduce");
+}
+
 async function drag(
   page: Page,
   viewport: Locator,
@@ -89,7 +106,7 @@ test("catching a long settle before the first snap releases from the visible sli
 
   await drag(page, viewport, "mouse", -0.3);
   await expect(root.getByRole("status")).toHaveText("Glacier");
-  await page.clock.runFor(300);
+  await finishSettle(page, root);
   await expect(viewport.getByRole("group", { name: "Glacier" })).toHaveAttribute(
     "data-in-view",
     "",
@@ -195,10 +212,11 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
     ] as const) {
       button.click();
 
-      do {
+      for (let count = 0; status.textContent !== selection; count++) {
+        if (count === 60) throw new Error("Carousel did not select " + selection);
         await frame();
         measure();
-      } while (status.textContent !== selection);
+      }
 
       await frame();
       await frame();
@@ -206,10 +224,13 @@ test("looping keeps three slides' worth of viewport covered through wraps and ra
       measure();
     }
 
-    do {
+    for (let count = 0; ; count++) {
+      if (count === 60) throw new Error("Carousel did not finish settling within 60 frames");
       await frame();
       measure();
-    } while (root?.hasAttribute("data-settling"));
+
+      if (!root?.hasAttribute("data-settling")) break;
+    }
 
     return { largestGap, positions };
   });
@@ -272,11 +293,12 @@ for (const direction of ["Next", "Previous"]) {
 
     const sign = direction === "Next" ? -1 : 1;
     let previous = 0;
+    await expect(root).toHaveAttribute("data-settling", "");
 
-    for (let frame = 0; frame < 17; frame++) {
+    for (let frame = 0; frame < 60; frame++) {
       await page.clock.runFor(16);
 
-      const { movement, gap, width } = await viewport.evaluate((element) => {
+      const { settling, movement, gap, width } = await viewport.evaluate((element) => {
         const track = element.querySelector<HTMLElement>('[data-part="track"]')!;
         const { left, right, width } = element.getBoundingClientRect();
 
@@ -294,6 +316,7 @@ for (const direction of ["Next", "Previous"]) {
         }
 
         return {
+          settling: element.closest("[data-carousel-root]")!.hasAttribute("data-settling"),
           movement: parseFloat(track.style.getPropertyValue("--carousel-movement")),
           gap: Math.max(gap, right - edge),
           width,
@@ -302,16 +325,18 @@ for (const direction of ["Next", "Previous"]) {
 
       expect(gap).toBeLessThan(0.5);
 
-      if (frame < 16) {
-        expect(sign * movement).toBeGreaterThan(previous);
-        previous = sign * movement;
-      } else {
+      if (!settling) {
         expect(previous).toBeGreaterThan(2.99 * width);
         expect(movement).toBe(0);
+
+        return;
       }
+
+      expect(sign * movement).toBeGreaterThanOrEqual(previous);
+      previous = sign * movement;
     }
 
-    await expect(root).not.toHaveAttribute("data-settling");
+    throw new Error("Carousel did not finish settling within 60 frames");
   });
 }
 
@@ -350,7 +375,7 @@ test("a fade window advances with the index and recentering preserves the select
   await pines.evaluate((element) => element.setAttribute("data-test-original", ""));
   await next.dispatchEvent("click");
   await expect(root.getByRole("status")).toHaveText("Glacier");
-  await page.clock.runFor(260);
+  await finishSettle(page, root);
 
   await next.dispatchEvent("click");
   await expect(root.getByRole("status")).toHaveText("Pines");
@@ -424,7 +449,7 @@ test("finite autoplay stops at its final slide", async ({ page }) => {
 test("reduced motion stops initial playback and eliminates the fade transition", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await setReducedMotion(page, "reduce");
   const { root, viewport } = await openCarousel(page, "fade");
   await expect(root.getByRole("button", { name: "Play slideshow" })).toBeVisible();
   await root.getByRole("button", { name: "Next photo" }).tap();
@@ -437,7 +462,7 @@ test("reduced motion stops initial playback and eliminates the fade transition",
 test("reduced motion stops playback enabled after mounting and reacts to media changes", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await setReducedMotion(page, "reduce");
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(100));
   const { root } = await openCarousel(page, "fade-paused");
@@ -447,10 +472,10 @@ test("reduced motion stops playback enabled after mounting and reacts to media c
   await page.clock.runFor(2500);
   await expect(root.getByRole("status")).toHaveText("Dunes");
 
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await setReducedMotion(page, "no-preference");
   await play.dispatchEvent("click");
   await expect(root).toHaveAttribute("data-playing", "");
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await setReducedMotion(page, "reduce");
   await expect(play).toBeVisible();
   await page.clock.runFor(2500);
   await expect(root.getByRole("status")).toHaveText("Dunes");

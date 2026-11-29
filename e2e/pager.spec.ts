@@ -189,14 +189,18 @@ test("two quick Next presses keep the viewport covered throughout the second set
     const frame = () => new Promise(requestAnimationFrame);
 
     button.click();
-    await frame();
-    await frame();
-    const firstSettling = root.hasAttribute("data-settling");
+
+    for (let count = 0; !root.hasAttribute("data-settling"); count++) {
+      if (count === 60) throw new Error("Pager did not start settling after the first press");
+      await frame();
+    }
+
     button.click();
     await frame();
     let largestGap = 0;
 
-    do {
+    for (let count = 0; ; count++) {
+      if (count === 60) throw new Error("Pager did not finish settling within 60 frames");
       const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
       const right = left + viewport.clientWidth;
       let edge = left;
@@ -214,14 +218,15 @@ test("two quick Next presses keep the viewport covered throughout the second set
       }
 
       largestGap = Math.max(largestGap, right - edge);
-      await frame();
-    } while (root.hasAttribute("data-settling"));
 
-    return { firstSettling, largestGap };
+      if (!root.hasAttribute("data-settling")) break;
+      await frame();
+    }
+
+    return largestGap;
   });
 
-  expect(coverage.firstSettling).toBe(true);
-  expect(coverage.largestGap).toBeLessThan(1);
+  expect(coverage).toBeLessThan(1);
   await expect(viewport.getByRole("heading", { name: wednesday })).toBeVisible();
 });
 
@@ -360,6 +365,9 @@ test("dragging the outer Pager leaves the nested track at rest on its own axis",
 
 test("mouse opt-in pages instantly with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect
+    .poll(() => page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches))
+    .toBe(true);
   const { root, viewport } = await openPager(page, "mouse");
   await drag(page, viewport, "mouse", -0.45, 0);
   const heading = root.getByRole("heading", { name: tuesday });
