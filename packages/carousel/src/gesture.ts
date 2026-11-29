@@ -74,6 +74,19 @@ export function dragOffset(limits: Limits, movement: number, sign: number) {
   return { offset: Math.sign(movement) * 0.3 * resistance, resistance };
 }
 
+/** Rebase a page change and keep its starting translation within the rendered pages. */
+export function rebaseOffset(
+  offset: number,
+  step: number,
+  sign: number,
+  pagesBefore: number,
+  pagesAfter: number,
+): number {
+  const logical = offset * sign + step;
+
+  return sign * Math.max(-pagesAfter, Math.min(pagesBefore, logical));
+}
+
 /** Shorten the transform transition as release speed increases. */
 export function settleDuration(speed: number): number {
   return Math.round(Math.max(120, 260 / (1 + Math.abs(speed))));

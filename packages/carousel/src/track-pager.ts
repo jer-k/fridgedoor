@@ -1,6 +1,13 @@
 import { Mount } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
-import { axisSign, dragOffset, recordSample, settleDuration, velocity } from "./gesture.ts";
+import {
+  axisSign,
+  dragOffset,
+  rebaseOffset,
+  recordSample,
+  settleDuration,
+  velocity,
+} from "./gesture.ts";
 import type { Sample } from "./gesture.ts";
 import { PagerMessage, TrackPagerArgs } from "./pager-state.ts";
 
@@ -33,8 +40,9 @@ const slop = 8;
 
 const wheelIdle = 140;
 
-const ignoresSwipe =
-  "button, a, input, select, textarea, label, [contenteditable], [data-swipe-ignore]";
+const ignoresSwipe = "input, select, textarea, [contenteditable], [data-swipe-ignore]";
+
+const touchOnly = "button, a, label";
 
 const movementProperty = "--pager-movement";
 
@@ -161,8 +169,12 @@ export const TrackPager = Mount.makeStream(
         const cancel = () => {
           const g = clearGesture();
 
-          if (g?.kind !== "swipe" || !g.active) return;
+          if (g === null || (g.kind === "swipe" && !g.active)) return;
           settle(visibleOffset(), 0);
+        };
+
+        const clearPendingPointer = () => {
+          if (gesture?.kind === "swipe" && !gesture.active) clearGesture();
         };
 
         const release = (time: number) => {
@@ -201,18 +213,23 @@ export const TrackPager = Mount.makeStream(
           if (!event.isPrimary || event.button !== 0) return;
           suppressClick = false;
 
+          const target = ownTarget(event);
+
+          if (target === null) return;
+          clearPendingPointer();
+
           const mouse = event.pointerType === "mouse";
 
           if (
             gesture !== null ||
             releaseSpeed !== null ||
             event.defaultPrevented ||
-            (mouse && !args.mouse)
+            (mouse && !args.mouse) ||
+            target.closest(ignoresSwipe) !== null ||
+            (event.pointerType !== "touch" && target.closest(touchOnly) !== null) ||
+            selected()
           )
             return;
-          const target = ownTarget(event);
-
-          if (target === null || target.closest(ignoresSwipe) !== null || selected()) return;
 
           const start = { position: 0, time: event.timeStamp };
           gesture = {
@@ -238,6 +255,12 @@ export const TrackPager = Mount.makeStream(
           const across = horizontal() ? dy : dx;
 
           if (!g.active) {
+            if (g.mouse && (event.buttons & 1) === 0) {
+              clearGesture();
+
+              return;
+            }
+
             if (Math.max(Math.abs(along), Math.abs(across)) < slop) return;
 
             if (Math.abs(along) <= Math.abs(across) || selected()) {
@@ -293,22 +316,26 @@ export const TrackPager = Mount.makeStream(
           const along = horizontal() ? event.deltaX : event.deltaY;
           const across = horizontal() ? event.deltaY : event.deltaX;
 
-          if (Math.abs(along) <= Math.abs(across)) return;
-
-          if (event.cancelable) event.preventDefault();
+          const paging = Math.abs(along) > Math.abs(across);
 
           if (gesture === null) {
+            if (!paging) return;
             const start = { position: 0, time: event.timeStamp };
             gesture = { kind: "wheel", base: 0, baseline: start, last: start };
             active(gesture);
           }
 
+          view.clearTimeout(wheelTimer);
+          wheelTimer = view.setTimeout(() => release(event.timeStamp), wheelIdle);
+
+          if (!paging) return;
+
+          if (event.cancelable) event.preventDefault();
+
           const unit =
             mode === WheelEvent.DOM_DELTA_LINE ? 16 : mode === WheelEvent.DOM_DELTA_PAGE ? size : 1;
 
           sample(gesture, gesture.last.position - along * unit, event.timeStamp);
-          view.clearTimeout(wheelTimer);
-          wheelTimer = view.setTimeout(() => release(event.timeStamp), wheelIdle);
         };
 
         /** Rebase the visible transform into the newly rendered page positions. */
@@ -335,7 +362,14 @@ export const TrackPager = Mount.makeStream(
             measure();
             motion("idle");
           } else if (step !== 0 || (acknowledged && releaseSpeed !== null) || handsOff) {
-            settle(visibleOffset() + sign() * step, releaseSpeed ?? 0);
+            const offset = visibleOffset();
+
+            const from =
+              step === 0
+                ? offset
+                : rebaseOffset(offset, step, sign(), next.pagesBefore, next.pagesAfter);
+
+            settle(from, releaseSpeed ?? 0);
           } else if (gesture?.kind === "wheel" || gesture?.active) {
             animateGesture(gesture);
           }
@@ -355,6 +389,7 @@ export const TrackPager = Mount.makeStream(
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             node.addEventListener("pointerdown", pointerDown, { signal });
+            view.addEventListener("blur", clearPendingPointer, { signal });
             document.addEventListener("pointerdown", competingTouch, { signal, capture: true });
             document.addEventListener("pointermove", pointerMove, {
               signal,

@@ -3,6 +3,7 @@ import fc from "fast-check";
 import {
   axisSign,
   dragOffset,
+  rebaseOffset,
   recordSample,
   releasedPage,
   settleDuration,
@@ -74,5 +75,13 @@ describe("pager gesture maths", () => {
     expect(recordSample(fresh, moved, afterPause)).toBe(afterPause);
     expect(settleDuration(0.75)).toBeLessThan(settleDuration(0));
     expect(settleDuration(-100)).toBe(settleDuration(100));
+  });
+
+  it("rebases adjacent changes within the rendered window in either reading direction", () => {
+    expect(rebaseOffset(0.4, 1, 1, 1, 1)).toBe(1);
+    expect(rebaseOffset(-0.4, 1, -1, 1, 1)).toBe(-1);
+    expect(rebaseOffset(-0.4, -1, 1, 0, 1)).toBe(-1);
+    expect(rebaseOffset(-0.4, 1, 1, 1, 0)).toBeCloseTo(0.6);
+    expect(rebaseOffset(0, 1, 1, 0, 0)).toBe(0);
   });
 });

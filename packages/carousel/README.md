@@ -52,7 +52,8 @@ height also allows a horizontal page to contain a vertically scrolling
 time grid. Set `touch-action: pan-y pinch-zoom` on that nested scroll
 container too, since the browser resolves the panning axis at the nearest
 scroll container. Keep viewport and track padding at zero and put page padding
-inside each page.
+inside each page. Use CSS classes or an inner wrapper to style pages so the
+page builder's inline offset is preserved.
 
 ## Props and event
 
@@ -73,8 +74,9 @@ inside each page.
 `RequestedPage` carries `{ index, reason }` with reason `"swipe"`, `"wheel"`,
 `"button"`, or `"keyboard"`. Apply the requested index in the consumer's
 event handler to accept it, or keep the current index to spring back. An
-adjacent change slides from the current visual position regardless of how the
-consumer changes the index. Larger jumps swap immediately.
+adjacent change slides from the current visual position, clamped to the
+rendered page window so rapid changes keep the viewport covered. Larger
+jumps swap immediately.
 
 ## Parts and styling
 
@@ -107,16 +109,19 @@ clipping style.
 - Touch and pen wait for axis lock after 8 pixels of slop. The perpendicular
   axis remains available for native scrolling, and pinch zoom remains
   available. A second touch cancels paging.
-- Buttons, links, form fields, contenteditable, existing text selections and
-  `data-swipe-ignore` targets prevent a pointer drag from starting. A real
-  swipe suppresses its following click. A recent flick of at least 0.5 px/ms
-  can page before the distance threshold. Bounds damp outward movement.
+- Touch can start on buttons, links and labels. Mouse and pen drags require
+  a different starting target. Inputs, selects, textareas, contenteditable,
+  existing text selections and `data-swipe-ignore` targets prevent a drag
+  from starting with any pointer. A real swipe suppresses its following
+  click. A recent flick of at least 0.5 px/ms can page before the distance
+  threshold. Bounds damp outward movement.
 - Wheel input on the paging axis moves the track live and settles after
-  140 ms without matching wheel input. Each burst requests at most one page.
-  Perpendicular wheel input and Ctrl-wheel zoom pass through.
+  140 ms of idle time. Each burst requests at most one page. Perpendicular
+  wheel input extends an active burst without moving the track or preventing
+  native scrolling. Ctrl-wheel zoom passes through.
 - When enabled, PageUp/PageDown follow index order. Alt+Arrow follows the
-  orientation and direction. Leave keyboard paging disabled when the content
-  handles these keys. Swipes and native buttons work without a keyboard.
+  orientation and direction. Editable targets retain their native keyboard
+  behavior. Swipes and native buttons work without a keyboard.
 - An accepted request announces the new page. Supply the accepted index in
   the same render as the request, as in the example. Later programmatic
   changes are silent. Reduced motion skips the settle transition.

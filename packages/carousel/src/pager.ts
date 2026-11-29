@@ -48,8 +48,8 @@ export const PagerNoDeps = PagerDef.make({
           })
           .on(
             "keydown",
-            ({ key, alt, ctrl, meta, shift }) => {
-              if (ctrl || meta || shift) return;
+            ({ key, alt, ctrl, meta, shift, editable }) => {
+              if (editable || ctrl || meta || shift) return;
               const step = keyboardStep(props, direction, key, alt);
 
               if (step === undefined) return;
@@ -71,6 +71,8 @@ export const PagerNoDeps = PagerDef.make({
               index: props.index,
               min: props.min,
               max: props.max,
+              pagesBefore: props.index - first,
+              pagesAfter: last - props.index,
               orientation,
               direction,
               mouse: props.mouse ?? false,

@@ -8,15 +8,19 @@
 }
 
 [data-pager-viewport] > [data-part="track"] {
+  --pager-movement: 0%;
+  --pager-settle-duration: 0ms;
+  --pager-resistance: 0;
+  --pager-page-offset: 0%;
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   block-size: 100%;
-  transform: translateX(var(--pager-movement, 0%));
-  transition: transform var(--pager-settle-duration, 0ms) ease-out;
+  transform: translateX(var(--pager-movement));
+  transition: transform var(--pager-settle-duration) ease-out;
 }
 
 [data-pager-viewport][data-orientation="vertical"] > [data-part="track"] {
-  transform: translateY(var(--pager-movement, 0%));
+  transform: translateY(var(--pager-movement));
 }
 
 [data-pager-viewport] > [data-part="track"] > [data-part="page"] {

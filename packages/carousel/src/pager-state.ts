@@ -90,6 +90,8 @@ export const TrackPagerArgs = {
   index: Index,
   min: PagerProps.fields.min,
   max: PagerProps.fields.max,
+  pagesBefore: Schema.Int,
+  pagesAfter: Schema.Int,
   orientation: Orientation,
   direction: Direction,
   mouse: Schema.Boolean,
