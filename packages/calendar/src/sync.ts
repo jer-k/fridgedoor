@@ -286,7 +286,6 @@ export const applyIcsFeed = Effect.fn(function* (
             message: "Feed does not contain a valid iCalendar snapshot",
           }),
       ),
-      Effect.catchDefect(storageError),
     );
 });
 

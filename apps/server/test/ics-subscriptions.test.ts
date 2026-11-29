@@ -8,17 +8,20 @@ import {
 } from "@fridgedoor/calendar/sync";
 import { calendar } from "@fridgedoor/calendar/testing";
 import {
+  Cause,
   Clock,
   ConfigProvider,
   Context,
   Deferred,
   Effect,
+  Exit,
   Fiber,
   Layer,
   Queue,
   Stream,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { layerUrl } from "../src/database.ts";
@@ -228,6 +231,30 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
           assert.notEqual(current.version, initial.version);
           yield* store.deleteCalendar(id, current.version);
         }),
+    );
+
+    it.effect("keeps transport defects out of the feed failure state", () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const { version } = yield* store.createCalendar(calendar({ id }));
+        yield* Effect.addFinalizer(() => store.deleteCalendar(id, version).pipe(Effect.ignore));
+        const defect = new Error("Unexpected transport defect");
+        const transport = HttpClient.make(() => Effect.die(defect));
+
+        const result = yield* syncIcsFeed(id, googleUrl, options).pipe(
+          Effect.provideService(HttpClient.HttpClient, transport),
+          Effect.exit,
+        );
+
+        assert.isTrue(Exit.isFailure(result));
+
+        if (Exit.isFailure(result)) {
+          assert.strictEqual(result.cause.reasons.find(Cause.isDieReason)?.defect, defect);
+        }
+
+        assert.isNull(yield* store.getSyncState(id));
+      }),
     );
 
     it.effect("follows a bounded relative redirect and normalizes both webcal schemes", () =>
