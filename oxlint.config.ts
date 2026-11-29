@@ -7,6 +7,7 @@ export default defineConfig({
   ignorePatterns: [
     ".agent/**",
     ".agents/**",
+    "!.agents/skills/verify-component/scripts/**",
     ".claude/**",
     ".codex/**",
     ".continue/**",
@@ -37,6 +38,12 @@ export default defineConfig({
       files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
       rules: {
         "unicorn/filename-case": ["error", { case: "kebabCase", multipleFileExtensions: false }],
+      },
+    },
+    {
+      files: [".agents/skills/verify-component/scripts/common.ts"],
+      rules: {
+        "anti-slop/no-unknown-parameters": "off",
       },
     },
     {

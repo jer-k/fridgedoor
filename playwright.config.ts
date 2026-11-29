@@ -1,4 +1,5 @@
 import { defineConfig, type Project } from "@playwright/test";
+import { viewports } from "./e2e/support/viewports.ts";
 
 const apiPort = 3100;
 
@@ -9,12 +10,6 @@ const workbenchPort = 4174;
 const baseURL = `http://127.0.0.1:${previewPort}`;
 
 export const workbenchURL = `http://127.0.0.1:${workbenchPort}/__workbench/`;
-
-const viewports = [
-  { name: "tablet portrait", width: 820, height: 1180 },
-  { name: "tablet landscape", width: 1180, height: 820 },
-  { name: "wall display", width: 1920, height: 1080 },
-];
 
 const browsers: ReadonlyArray<"chromium" | "webkit"> =
   !process.env["CI"] && process.env["PLAYWRIGHT_SKIP_WEBKIT"] === "1"
