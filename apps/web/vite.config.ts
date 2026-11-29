@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     DevToolsVite.plugin({
       port: mode === "workbench-test" ? 4775 : undefined,
+      dispatch: true,
+      fields: ["reason", "index", "step", "motion", "playing"],
       workbench: {
         cases: [
           "/src/**/*.cases.ts",
