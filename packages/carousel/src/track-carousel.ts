@@ -110,6 +110,7 @@ function trackCarousel(
   let gliding = false;
   let caught = false;
   let freeRest = false;
+  let requestedRest: { from: number; index: number } | null = null;
   let fadeTimer: number | undefined;
   const fadingOut = new Set<string>();
   let rotationTimer: number | undefined;
@@ -277,6 +278,7 @@ function trackCarousel(
   const settle = (speed: number, fadeChanged = false, destination?: number) => {
     const fadePending = fadeTimer !== undefined;
     freeRest = false;
+    requestedRest = null;
     stop();
 
     if (swipe.prefersReducedMotion() || document.hidden || size === 0) {
@@ -328,23 +330,24 @@ function trackCarousel(
     frame = view.requestAnimationFrame(tick);
   };
 
+  const finishGlide = (rest: number) => {
+    stop();
+    freeRest = true;
+    show(rest);
+    const from = current();
+    const index = nearestSlide(boxes, rest, size, configured().align ?? "start", geometry.period);
+    requestedRest = from === index ? null : { from, index };
+
+    if (requestedRest !== null) send(CarouselMessage.FinishedGlide(requestedRest));
+    changedMotion("idle");
+  };
+
   const coast = (speed: number) => {
     stop();
     const bounds = freeBounds();
 
-    const finish = (rest: number) => {
-      stop();
-      freeRest = true;
-      show(rest);
-      const from = current();
-      const index = nearestSlide(boxes, rest, size, configured().align ?? "start", geometry.period);
-
-      if (from !== index) send(CarouselMessage.FinishedGlide({ from, index }));
-      changedMotion("idle");
-    };
-
     if (swipe.prefersReducedMotion()) {
-      finish(bounds === undefined ? position : clampPosition(position, bounds));
+      finishGlide(bounds === undefined ? position : clampPosition(position, bounds));
 
       return;
     }
@@ -352,7 +355,7 @@ function trackCarousel(
     const path = glide(position, speed, size, bounds);
 
     if (path.duration === 0) {
-      finish(path.at(0));
+      finishGlide(path.at(0));
 
       return;
     }
@@ -363,7 +366,7 @@ function trackCarousel(
       const elapsed = now - start;
 
       if (elapsed >= path.duration || swipe.prefersReducedMotion()) {
-        finish(path.at(path.duration));
+        finishGlide(path.at(path.duration));
 
         return;
       }
@@ -400,12 +403,13 @@ function trackCarousel(
       const bounds = freeBounds();
 
       if (bounds !== undefined && clampPosition(position, bounds) !== position) coast(0);
-      else armRotation();
+      else finishGlide(position);
     },
     start: () => {
       if (!fading()) stop();
       caught = false;
       freeRest = false;
+      requestedRest = null;
       const bounds = free() ? freeBounds() : undefined;
       gestureBase = bounds === undefined ? position : unbandPosition(position, bounds, size);
       changedMotion("swiping");
@@ -560,33 +564,20 @@ function trackCarousel(
     if (firstMeasurement || reset) {
       stop();
       freeRest = false;
+      requestedRest = null;
       show(target());
       changedMotion("idle");
     } else if (rebase) {
       if (motion === "idle") {
-        const selected = slides[current()];
-        const bounds = freeBounds();
+        if (freeRest) {
+          const bounds = freeBounds();
 
-        const rebased = unchanged
-          ? position
-          : rebasePosition(position, previousBoxes, boxes, previousPeriod, geometry.period);
+          const rebased = unchanged
+            ? position
+            : rebasePosition(position, previousBoxes, boxes, previousPeriod, geometry.period);
 
-        const from = unchanged || bounds === undefined ? rebased : clampPosition(rebased, bounds);
-
-        if (
-          freeRest &&
-          (unchanged ||
-            (selected !== undefined &&
-              intersects(
-                selected.box,
-                slideShift(selected.box, from, size, geometry.period),
-                from,
-                size,
-              )))
-        ) {
-          show(from);
+          show(unchanged || bounds === undefined ? rebased : clampPosition(rebased, bounds));
         } else {
-          freeRest = false;
           show(target());
         }
 
@@ -624,7 +615,8 @@ function trackCarousel(
 
         show(from);
 
-        if (motion === "settling") settle(0, false, destination);
+        if (gliding) finishGlide(from);
+        else if (motion === "settling") settle(0, false, destination);
       } else if (followsHeight(props)) {
         show(position);
       }
@@ -817,16 +809,23 @@ function trackCarousel(
         swipe.clear();
       }
 
-      const acceptedGlide =
-        freeRest &&
-        !axisChanged &&
-        !layoutChanged &&
-        previous.revision !== next.revision &&
-        next.intent?.free === true &&
-        next.intent.from === selection &&
-        next.intent.index === current();
+      const intent = next.intent;
 
-      if (acceptedGlide) {
+      if (
+        axisChanged ||
+        layoutChanged ||
+        (previous.revision !== next.revision &&
+          !(
+            intent?.free &&
+            intent.from === requestedRest?.from &&
+            intent.index === requestedRest.index
+          ))
+      ) {
+        requestedRest = null;
+      }
+
+      if (indexChanged && requestedRest?.from === selection && requestedRest.index === current()) {
+        requestedRest = null;
         show(position);
         armRotation();
 
@@ -851,7 +850,6 @@ function trackCarousel(
       ) {
         const speed = releaseSpeed ?? 0;
         releaseSpeed = null;
-        const intent = next.intent;
 
         const step =
           previous.revision !== next.revision &&

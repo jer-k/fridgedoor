@@ -247,10 +247,14 @@ from the current visual position. Pointer flicks project recent velocity.
 Wheel bursts use their accumulated distance to choose a stop.
 
 With `dragFree`, a pointer release glides with friction and requests the
-slide nearest the alignment point when it comes to rest. Accept the
-`"swipe"` request in the same render to keep that resting position. Refusing
-the request retains the visual position and the controlled index. A new
-pointer press catches an active glide. Contained finite tracks rebound at
+slide nearest the alignment point when it comes to rest. Accepting the
+`"swipe"` request preserves the resting position, even in a later render,
+until another navigation request, drag, or layout change supersedes it.
+Refusing the request retains the visual position and the controlled index.
+A new pointer press catches an active glide. Releasing without dragging
+requests the nearest slide at the caught position. A resize during a
+glide finishes at the rebased position and requests its nearest slide.
+Contained finite tracks rebound at
 the content edges. Finite tracks without containment use their outer
 aligned stops as edges. Looping tracks glide through the seam. Wheel,
 buttons, keyboard navigation, indicators and external selections still snap.

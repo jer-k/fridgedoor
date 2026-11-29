@@ -24,13 +24,15 @@ const controls = {
 
 const ExampleProps = Schema.Struct({
   ...CarouselProps.fields,
+  swipeResponse: Schema.optional(Schema.Literals([1, 3, "refuse"])),
   layout: Schema.optional(
     Schema.Literals(["cards", "loop", "variable", "synced", "free-strip", "window"]),
   ),
 });
 
 const Message = UiSchema.TaggedEnum({
-  RequestedSlide: { index: Schema.Int },
+  RequestedSlide: { index: Schema.Int, deferred: Schema.Boolean },
+  AdvancedSwipeResponse: {},
   RequestedPlayback: { playing: Schema.Boolean },
   RequestedStrip: { index: Schema.Int },
   RecenteredWindow: {},
@@ -46,6 +48,8 @@ const CarouselExample = Html.component({
     playing: Schema.Boolean,
     windowBefore: Schema.Int,
     loaded: Schema.Boolean,
+    pendingSwipe: Schema.NullOr(Schema.Int),
+    responseRenders: Schema.Int,
   }),
   message: Message,
 }).make({
@@ -55,10 +59,25 @@ const CarouselExample = Html.component({
     playing: props.playing ?? false,
     windowBefore: 1,
     loaded: false,
+    pendingSwipe: null,
+    responseRenders: 0,
   }),
   update: {
-    RequestedSlide: ($, { index }) =>
-      $.evolve({ index, stripIndex: $.props.layout === "free-strip" ? index : $.model.stripIndex }),
+    RequestedSlide: ($, { index, deferred }) =>
+      deferred
+        ? $.evolve({ pendingSwipe: index, responseRenders: 0 })
+        : $.evolve({
+            index,
+            pendingSwipe: null,
+            stripIndex: $.props.layout === "free-strip" ? index : $.model.stripIndex,
+          }),
+    AdvancedSwipeResponse: ($) => {
+      const responseRenders = $.model.responseRenders + 1;
+
+      return responseRenders === $.props.swipeResponse && $.model.pendingSwipe !== null
+        ? $.evolve({ responseRenders, index: $.model.pendingSwipe, pendingSwipe: null })
+        : $.evolve({ responseRenders });
+    },
     LoadedTallImage: ($) => $.evolve({ loaded: true }),
     RecenteredWindow: ($) => $.evolve({ windowBefore: 1 - $.model.windowBefore }),
     RequestedStrip: ($, { index }) =>
@@ -69,7 +88,7 @@ const CarouselExample = Html.component({
     RequestedPlayback: ($, { playing }) => $.evolve({ playing }),
   },
   view: (h, model) => {
-    const { layout, ...props } = h.props;
+    const { layout, swipeResponse, ...props } = h.props;
 
     const start =
       layout === "window"
@@ -83,7 +102,11 @@ const CarouselExample = Html.component({
         key: "photos",
         props: { ...props, slides, index: model.index - start, playing: model.playing },
         onEmit: {
-          RequestedIndex: ({ index }) => Message.RequestedSlide({ index: start + index }),
+          RequestedIndex: ({ index, reason }) =>
+            Message.RequestedSlide({
+              index: start + index,
+              deferred: reason === "swipe" && swipeResponse !== undefined,
+            }),
           RequestedRotation: ({ playing }) => Message.RequestedPlayback({ playing }),
         },
         view: (carousel) =>
@@ -111,6 +134,13 @@ const CarouselExample = Html.component({
                       .children(carousel.playing ? props.pauseLabel : props.playLabel),
                 carousel.previous(h.button).style(controls).children("Previous photo"),
                 carousel.next(h.button).style(controls).children("Next photo"),
+                swipeResponse !== undefined
+                  ? h.button
+                      .style(controls)
+                      .disabled(model.pendingSwipe === null)
+                      .on("click", Message.AdvancedSwipeResponse())
+                      .children("Advance swipe response " + model.responseRenders)
+                  : undefined,
                 props.autoHeight
                   ? h.button
                       .style(controls)
@@ -258,7 +288,7 @@ const CarouselExample = Html.component({
                                   "click",
                                   layout === "free-strip"
                                     ? Message.RequestedStrip({ index })
-                                    : Message.RequestedSlide({ index }),
+                                    : Message.RequestedSlide({ index, deferred: false }),
                                 )
                                 .children(names[index]),
                             ),
@@ -313,6 +343,15 @@ export const CarouselCases = Case.make(CarouselExample, {
     props: { ...photoProps, layout: "loop", loop: true, dragFree: true, mouse: true },
   },
   "free-drag": { props: { ...photoProps, dragFree: true, mouse: true } },
+  "free-drag-delayed": {
+    props: { ...photoProps, dragFree: true, mouse: true, swipeResponse: 1 },
+  },
+  "free-drag-deferred": {
+    props: { ...photoProps, dragFree: true, mouse: true, swipeResponse: 3 },
+  },
+  "free-drag-refused": {
+    props: { ...photoProps, dragFree: true, mouse: true, swipeResponse: "refuse" },
+  },
   rtl: { props: { ...photoProps, direction: "rtl" } },
   vertical: { props: { ...photoProps, orientation: "vertical" } },
   variable: { props: { ...photoProps, layout: "variable", align: "center" } },

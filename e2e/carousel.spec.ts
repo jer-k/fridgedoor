@@ -739,3 +739,81 @@ test("auto height follows intersecting slides and handles an image loading witho
   await expect(viewport).toHaveCSS("height", "248px");
   expect(await movementOf(viewport)).toBe(offset);
 });
+
+for (const [variant, renders, selection] of [
+  ["free-drag-delayed", 1, "Glacier"],
+  ["free-drag-deferred", 3, "Glacier"],
+  ["free-drag-refused", 3, "Dunes"],
+] as const) {
+  test(`${variant} preserves the off-snap rest through later renders`, async ({ page }) => {
+    const { root, viewport } = await openCarousel(page, variant);
+    const box = (await viewport.boundingBox())!;
+    const status = root.getByRole("status");
+    await drag(page, viewport, "mouse", -0.7, true);
+
+    const advance = root.getByRole("button", { name: /Advance swipe response/ });
+    await expect(advance).toBeEnabled();
+    await expect(status).toHaveText("Dunes");
+    const rest = await movementOf(viewport);
+    expect(rest).toBeCloseTo(-box.width * 0.7, 0);
+
+    for (let render = 1; render <= renders; render++) {
+      await advance.click();
+      await expect(advance).toHaveText("Advance swipe response " + render);
+      await expect(status).toHaveText(render < renders ? "Dunes" : selection);
+      await expect(root).not.toHaveAttribute("data-settling");
+      expect(await movementOf(viewport)).toBe(rest);
+    }
+  });
+}
+
+test("releasing a caught glide without a drag selects the nearest photo in place", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  const box = (await viewport.boundingBox())!;
+  await drag(page, viewport, "mouse", -0.55);
+  await expect(root).toHaveAttribute("data-settling", "");
+  const caught = await movementOf(viewport);
+  expect(caught / box.width).toBeCloseTo(-0.55, 2);
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await finishSettle(page, root);
+  await expect(root.getByRole("status")).toHaveText("Dunes");
+  await page.mouse.up();
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  expect(await movementOf(viewport)).toBe(caught);
+});
+
+test("resizing during a free glide selects the nearest photo at the rebased offset", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "free-drag");
+  const box = (await viewport.boundingBox())!;
+  await drag(page, viewport, "mouse", -0.55);
+  await expect(root).toHaveAttribute("data-settling", "");
+  const rest = await movementOf(viewport);
+  const width = box.width * 0.8;
+
+  await viewport.evaluate(
+    (element, width) =>
+      new Promise<void>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve();
+        });
+
+        observer.observe(element);
+        element.style.inlineSize = width + "px";
+      }),
+    width,
+  );
+  await finishSettle(page, root);
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  expect((await movementOf(viewport)) / width).toBeCloseTo(rest / box.width, 2);
+});
