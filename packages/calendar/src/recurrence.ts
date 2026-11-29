@@ -334,15 +334,27 @@ function makeOccurrence(
     ...details
   } = { ...event, ...patch };
 
-  return {
+  const occurrence = {
     id: JSON.stringify([event.uid, key]),
     uid: event.uid,
     recurrenceId,
-    start,
-    end,
     overridden: override !== undefined,
     event: { ...details, start, end },
   };
+
+  if (isDateValue(start) && isDateValue(end)) return { ...occurrence, start, end };
+
+  if (!isDateValue(start) && !isDateValue(end)) {
+    return {
+      ...occurrence,
+      start,
+      end,
+      startInstant: instant(start, zone).toString({ smallestUnit: "second" }),
+      endInstant: instant(end, zone).toString({ smallestUnit: "second" }),
+    };
+  }
+
+  throw new RecurrenceError({ message: "The occurrence end must match the start type" });
 }
 
 /** Compute the end at a new start. Explicit timed ends carry elapsed duration forward, while nominal days and weeks follow the local calendar. */

@@ -1,0 +1,140 @@
+[data-fridgedoor-calendar] {
+  --fd-calendar-surface: #fff;
+  --fd-calendar-text: #19232d;
+  --fd-calendar-muted-text: #526170;
+  --fd-calendar-grid-line: #dce2e9;
+  --fd-calendar-focus-ring: #1856c7;
+  --fd-calendar-today: #e6efff;
+  --fd-calendar-selected: #c8dcff;
+  --fd-calendar-now-line: #c92d48;
+  --fd-calendar-radius: 0.625rem;
+  --fd-calendar-font-size: 1rem;
+  --fd-calendar-min-target-size: 44px;
+  --fd-calendar-slot-height: 3rem;
+  --fd-calendar-spacing: 0.75rem;
+
+  background: var(--fd-calendar-surface);
+  color: var(--fd-calendar-text);
+  font-family: system-ui, sans-serif;
+  font-size: var(--fd-calendar-font-size);
+  line-height: 1.4;
+  padding: var(--fd-calendar-spacing);
+  color-scheme: light;
+}
+
+[data-fridgedoor-calendar][data-theme="dark"] {
+  --fd-calendar-surface: #171e29;
+  --fd-calendar-text: #f2f5fa;
+  --fd-calendar-muted-text: #b0bed0;
+  --fd-calendar-grid-line: #3c4858;
+  --fd-calendar-focus-ring: #a9c9ff;
+  --fd-calendar-today: #253b60;
+  --fd-calendar-selected: #2d4a79;
+  --fd-calendar-now-line: #ff8b9f;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-fridgedoor-calendar]:not([data-theme]) {
+    --fd-calendar-surface: #171e29;
+    --fd-calendar-text: #f2f5fa;
+    --fd-calendar-muted-text: #b0bed0;
+    --fd-calendar-grid-line: #3c4858;
+    --fd-calendar-focus-ring: #a9c9ff;
+    --fd-calendar-today: #253b60;
+    --fd-calendar-selected: #2d4a79;
+    --fd-calendar-now-line: #ff8b9f;
+    color-scheme: dark;
+  }
+}
+
+[data-fridgedoor-calendar][data-density="wall"] {
+  --fd-calendar-font-size: 1.375rem;
+  --fd-calendar-min-target-size: 56px;
+  --fd-calendar-slot-height: 4rem;
+  --fd-calendar-spacing: 1.125rem;
+}
+
+[data-fridgedoor-calendar] :is([data-part="day-list"], [data-part="event-list"]) {
+  display: grid;
+  gap: calc(var(--fd-calendar-spacing) / 2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+[data-fridgedoor-calendar] [data-part="day"] {
+  border-block-end: 1px solid var(--fd-calendar-grid-line);
+  padding-block-end: var(--fd-calendar-spacing);
+}
+
+[data-fridgedoor-calendar] [data-part="day"]:last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+
+[data-fridgedoor-calendar] [data-part="day-heading"] {
+  font-size: 1.125em;
+  margin: 0 0 calc(var(--fd-calendar-spacing) / 2);
+}
+
+[data-fridgedoor-calendar] :is([data-part="day-button"], [data-part="event"]) {
+  border: 1px solid transparent;
+  border-radius: var(--fd-calendar-radius);
+  box-sizing: border-box;
+  cursor: pointer;
+  font: inherit;
+  min-block-size: max(44px, var(--fd-calendar-min-target-size));
+  min-inline-size: max(44px, var(--fd-calendar-min-target-size));
+  overflow-wrap: anywhere;
+  padding: calc(var(--fd-calendar-spacing) / 2) var(--fd-calendar-spacing);
+  text-align: start;
+}
+
+[data-fridgedoor-calendar] [data-part="day-button"] {
+  background: var(--fd-calendar-surface);
+  color: var(--fd-calendar-text);
+  font-weight: 650;
+  max-inline-size: 100%;
+}
+
+[data-fridgedoor-calendar] [data-part="day-button"][data-today] {
+  background: var(--fd-calendar-today);
+}
+
+[data-fridgedoor-calendar] [data-part="event"] {
+  background: var(--fd-calendar-event-bg, var(--fd-calendar-surface));
+  border-color: var(--fd-calendar-grid-line);
+  border-inline-start: 0.25rem solid var(--fd-calendar-event-accent, var(--fd-calendar-grid-line));
+  color: var(--fd-calendar-event-text, var(--fd-calendar-text));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(var(--fd-calendar-spacing) / 4) var(--fd-calendar-spacing);
+  inline-size: 100%;
+}
+
+[data-fridgedoor-calendar] [data-part="event-time"] {
+  font-size: 0.875em;
+  min-inline-size: min(12em, 100%);
+}
+
+[data-fridgedoor-calendar] [data-part="event-title"] {
+  font-weight: 600;
+}
+
+[data-fridgedoor-calendar] :is([data-part="day-button"], [data-part="event"])[data-selected] {
+  background: var(--fd-calendar-selected);
+  color: var(--fd-calendar-text);
+}
+
+[data-fridgedoor-calendar] :is([data-part="day-button"], [data-part="event"]):focus-visible {
+  outline: 3px solid var(--fd-calendar-focus-ring);
+  outline-offset: 2px;
+}
+
+[data-fridgedoor-calendar] [data-part="empty"] {
+  color: var(--fd-calendar-muted-text);
+  margin: 0;
+  padding: var(--fd-calendar-spacing);
+}

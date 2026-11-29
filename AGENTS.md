@@ -27,7 +27,7 @@ Every device shares one server, so they all see the same data.
 ## Layout
 
 ```text
-packages/calendar Calendar model, recurrence, series edits, ICS interchange and SQL store
+packages/calendar Calendar model, recurrence, ICS, SQL store, layout and headless views
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 apps/server       HttpApi handlers, SqlClient layer, migrations
 apps/web          Effect UI app (Vite)
@@ -66,10 +66,12 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 ## Conventions
 
 - **Calendar library**: keep `packages/calendar` independent of fridgedoor and
-  free of Node and UI APIs. The root and ICS exports are pure and use a plain
-  JSON model. The `@fridgedoor/calendar/sql` subpath persists that model
-  through Effect's `SqlClient`. SQL drivers belong to the server and may be
-  used by the calendar package's integration tests.
+  free of Node APIs. The root and ICS exports are pure and use a plain JSON
+  model. The model, layout and UI entry points are browser-safe and use
+  expanded occurrences with resolved instants. Effect UI is an optional peer
+  used only by `packages/calendar/src/ui`. The `@fridgedoor/calendar/sql`
+  subpath persists the model through Effect's `SqlClient`. SQL drivers belong
+  to the server and may be used by the calendar package's integration tests.
 
 - **Filenames** use lowercase kebab-case for TypeScript and JavaScript. Use
   lowercase package subpaths and test suffixes such as `.scene.test.ts`.

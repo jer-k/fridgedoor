@@ -339,16 +339,25 @@ export const Override = Schema.Struct({
 /** Decoded occurrence exception. A cancellation suppresses the original slot. */
 export type Override = typeof Override.Type;
 
-/** Expanded occurrence with actual start and end, original recurrence ID and the resolved event data. */
-export const Occurrence = Schema.Struct({
+const occurrenceFields = {
   id: Schema.String,
   uid: Schema.String,
   recurrenceId: TimeValue,
-  start: TimeValue,
-  end: TimeValue,
   overridden: Schema.Boolean,
   event: Event,
-});
+};
+
+/** Expanded occurrence. Timed instances include the resolved UTC instants of their actual start and end. */
+export const Occurrence = Schema.Union([
+  Schema.Struct({ ...occurrenceFields, start: DateValue, end: DateValue }),
+  Schema.Struct({
+    ...occurrenceFields,
+    start: TimedValue,
+    end: TimedValue,
+    startInstant: UtcDateTime,
+    endInstant: UtcDateTime,
+  }),
+]);
 
 /** Decoded occurrence whose ID combines the master UID and canonical original recurrence key. */
 export type Occurrence = typeof Occurrence.Type;

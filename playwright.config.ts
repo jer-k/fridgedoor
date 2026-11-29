@@ -4,7 +4,11 @@ const apiPort = 3100;
 
 const previewPort = 4173;
 
+const workbenchPort = 4174;
+
 const baseURL = `http://127.0.0.1:${previewPort}`;
+
+export const workbenchURL = `http://127.0.0.1:${workbenchPort}/__workbench/`;
 
 const viewports = [
   { name: "tablet portrait", width: 820, height: 1180 },
@@ -30,6 +34,10 @@ export default defineConfig({
   projects,
   use: { baseURL, trace: "retain-on-failure" },
   webServer: [
+    {
+      command: `pnpm dev:web --host 127.0.0.1 --port ${workbenchPort} --strictPort --mode workbench-test`,
+      url: workbenchURL,
+    },
     {
       command: "node apps/server/test/start-e2e-server.ts",
       env: { PORT: String(apiPort) },

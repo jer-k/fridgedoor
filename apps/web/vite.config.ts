@@ -5,13 +5,20 @@ const proxy = {
   "/api": `http://localhost:${process.env["SERVER_PORT"] ?? 3000}`,
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  cacheDir: mode === "workbench-test" ? "node_modules/.vite-workbench-test" : "node_modules/.vite",
   plugins: [
-    DevToolsVite.plugin({ workbench: { cases: "/src/**/*.cases.ts", setup: "/src/styles.css" } }),
+    DevToolsVite.plugin({
+      port: mode === "workbench-test" ? 4775 : undefined,
+      workbench: {
+        cases: ["/src/**/*.cases.ts", "../../packages/calendar/src/ui/**/*.cases.ts"],
+        setup: ["/src/styles.css", "@fridgedoor/calendar/ui/styles.css"],
+      },
+    }),
   ],
   server: {
     host: true,
     proxy,
   },
   preview: { proxy },
-});
+}));

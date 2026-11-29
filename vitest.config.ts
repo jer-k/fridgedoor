@@ -15,7 +15,7 @@ export default defineConfig({
         test: {
           name: "@fridgedoor/calendar",
           root: "packages/calendar",
-          include: ["test/**/*.test.ts"],
+          include: ["test/**/*.test.ts", "src/ui/**/*.test.ts"],
         },
       },
       {

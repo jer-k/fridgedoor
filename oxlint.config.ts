@@ -54,7 +54,7 @@ export default defineConfig({
             patterns: [
               {
                 regex: "^@fridgedoor/calendar(?:$|/(?:sql|ics|testing)(?:/|$))",
-                message: "Use @fridgedoor/calendar/model in the domain and browser.",
+                message: "Use the calendar model, layout, or UI subpath in the domain and browser.",
               },
             ],
           },
@@ -85,6 +85,22 @@ export default defineConfig({
           {
             patterns: [
               { regex: "^(@fridgedoor/|@effect/(ui|sql-)|node:|/)|(^|/)\\.\\./\\.\\.(/|$)" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/src/ui/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex:
+                  "^(@fridgedoor/|@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)|(^|/)\\.\\./\\.\\.(/|$)",
+              },
             ],
           },
         ],
