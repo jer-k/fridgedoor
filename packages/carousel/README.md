@@ -290,6 +290,62 @@ Hover, a hidden document, a collapsed viewport, dragging, a press that
 catches a free glide, and settling
 pause silently and begin a fresh interval when the condition clears.
 
+### Rotation countdown
+
+On the next paint after the timer arms, the root exposes
+`data-rotation-cycle="a"` or `"b"` and `--carousel-rotation-interval` (for
+example, `1000ms`). Both clear when the timer stops. Use `[data-rotation-cycle]`
+to select a running countdown. Each fresh interval flips the published cycle.
+Re-arms before the same paint share one update, so the animation name always
+changes between painted countdowns. The timeout still runs on its original
+schedule.
+
+For a decorative bar, place `<div class="rotation-progress" aria-hidden="true"></div>`
+directly inside the Carousel root. Two identical keyframes with different
+names let CSS restart the animation even when the bar stays mounted.
+
+```css
+.rotation-progress {
+  block-size: 4px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation-name: var(--rotation-animation, none);
+  animation-duration: var(--carousel-rotation-interval, 0ms);
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+[data-rotation-cycle="a"] > .rotation-progress {
+  --rotation-animation: fill-a;
+}
+
+[data-rotation-cycle="b"] > .rotation-progress {
+  --rotation-animation: fill-b;
+}
+
+@keyframes fill-a {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes fill-b {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+```
+
+For an indicator countdown, use the same animation on the tab with
+`aria-selected="true"` under the rotating root.
+
 ## Snaps and wrapping
 
 The observer measures existing layout in CSS pixels. Stops use group

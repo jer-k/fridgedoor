@@ -62,7 +62,7 @@ This runs, in about 3 seconds (all of it is also in `pnpm check`):
   never runs the viewport mount that owns the timer), plus a conform test.
   The conform test records the Carousel's Wire frames with
   `MessageLog.makeEncoded` across autoplay, hover, focus, Pause, Play, a
-  refused request, a reduced-motion hold, reaching the end hold, Pause and
+  refused request, document visibility, a reduced-motion hold, reaching the end hold, Pause and
   Play at the end, and moving back. Replays also check that holds emit no
   `RequestedRotation`, set `data-rotation-held`, and keep the announcer
   polite. `carousel-rotation-trace.ts` turns those frames into
@@ -192,7 +192,10 @@ recording the new fingerprint (below). Otherwise update the model first.
   an accepted `RequestedIndex`, a parent's own change, or new slides.
 - **Time is abstract.** `AutoplayTick` is "the interval elapsed while armed".
   Weak fairness on it means a timer that stays armed eventually fires. Fresh
-  intervals after a pause, and the interval length, aren't modeled.
+  intervals after a pause, and the interval length, aren't modeled. The
+  countdown is a DOM projection of the arm guards and has no Wire message
+  or effect on the timer. The conform run also checks the countdown at
+  mounted checkpoints. Play and E2E cover its cycle and duration.
 - **One mount message at a time.** A `FocusedWithin`, a
   `ChangedRotationHold` or an autoplay `Navigated` the track sends reaches
   the update before the next input (`Settled` in the model). In a browser the gap
@@ -239,7 +242,7 @@ recording the new fingerprint (below). Otherwise update the model first.
 | Model action                         | Code                                                                                                                                            |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Init`                               | `carouselBehavior.init`, `trackCarousel` setup (`held` seeded from the Model's `rotationHeld`) and its first `reduced()` arm                    |
-| `AutoplayTick`                       | `armRotation` guards and its `setTimeout` callback in `track-carousel.ts`                                                                       |
+| `AutoplayTick`                       | `armRotation` guards and its `setTimeout` callback in `track-carousel.ts`. The same guards publish or clear the CSS countdown.                  |
 | `Navigated`                          | `carouselBehavior.update.Navigated`, autoplay branch and guard                                                                                  |
 | `FocusIn`                            | `onFocus` (`:focus-visible`, `focusPending`), then `armRotation`                                                                                |
 | `FocusedWithin`                      | `carouselBehavior.update.FocusedWithin`                                                                                                         |
@@ -256,7 +259,7 @@ recording the new fingerprint (below). Otherwise update the model first.
 Files covered: `packages/carousel/src/carousel-state.ts`,
 `packages/carousel/src/track-carousel.ts`, `packages/carousel/src/carousel.ts`.
 
-**Covered fingerprint:** `sha256:5b7ec539fd6acbec4c864d4653acc4ced48b5222b51f2f94c7f1166c843d04b2`
+**Covered fingerprint:** `sha256:9cd15aba431db59e3a1ada104075ccab43fd7a013263c4c6922b0a690a5f7b39`
 
 To record a new fingerprint:
 

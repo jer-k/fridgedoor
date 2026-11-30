@@ -1,3 +1,47 @@
+[data-carousel-progress] {
+  block-size: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+[data-carousel-progress] > div {
+  block-size: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation-name: var(--carousel-progress-animation, none);
+  animation-duration: var(--carousel-rotation-interval, 0ms);
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+[data-rotation-cycle="a"] > [data-carousel-progress] {
+  --carousel-progress-animation: carousel-progress-a;
+}
+
+[data-rotation-cycle="b"] > [data-carousel-progress] {
+  --carousel-progress-animation: carousel-progress-b;
+}
+
+@keyframes carousel-progress-a {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes carousel-progress-b {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 [data-carousel-example="cards"] > [data-part="track"] > [data-part="slide"] {
   flex-basis: 100%;
 }

@@ -61,6 +61,8 @@ const heightProperty = "--carousel-auto-height";
 
 const durationProperty = "--carousel-settle-duration";
 
+const rotationIntervalProperty = "--carousel-rotation-interval";
+
 function arrowStep(key: string, horizontal: boolean, sign: number) {
   if (horizontal) {
     if (key === "ArrowLeft") return -sign;
@@ -115,6 +117,8 @@ function trackCarousel(
   let fadeTimer: number | undefined;
   const fadingOut = new Set<string>();
   let rotationTimer: number | undefined;
+  let rotationFrame: number | undefined;
+  let rotationCycle: "a" | "b" = "b";
   let hovered = root.matches(":hover");
   let focusPending = false;
   let held: RotationHold | null = initial.rotationHeld;
@@ -210,12 +214,31 @@ function trackCarousel(
     send(CarouselMessage.ChangedRotationHold({ held }));
   };
 
+  const clearRotationProgress = () => {
+    if (rotationFrame !== undefined) view.cancelAnimationFrame(rotationFrame);
+    rotationFrame = undefined;
+    root.removeAttribute("data-rotation-cycle");
+    root.style.removeProperty(rotationIntervalProperty);
+  };
+
+  /** Coalesce re-arms before paint so they publish one change of animation name. */
+  const showRotationProgress = (interval: number) => {
+    if (rotationFrame !== undefined) view.cancelAnimationFrame(rotationFrame);
+    rotationFrame = view.requestAnimationFrame(() => {
+      rotationFrame = undefined;
+      rotationCycle = rotationCycle === "a" ? "b" : "a";
+      root.style.setProperty(rotationIntervalProperty, interval + "ms");
+      root.setAttribute("data-rotation-cycle", rotationCycle);
+    });
+  };
+
   const armRotation = () => {
     view.clearTimeout(rotationTimer);
     rotationTimer = undefined;
 
     if (configured().playing !== true || args.rotationBlocked || focusPending) {
       hold(null);
+      clearRotationProgress();
 
       return;
     }
@@ -230,7 +253,11 @@ function trackCarousel(
       caught ||
       motion !== "idle";
 
-    if (reason !== null || paused) return;
+    if (reason !== null || paused) {
+      clearRotationProgress();
+
+      return;
+    }
 
     const interval = Math.min(configured().interval ?? 5000, 2147483647);
 
@@ -245,6 +272,7 @@ function trackCarousel(
 
       armRotation();
     }, interval);
+    showRotationProgress(interval);
   };
 
   const changedMotion = (next: Motion) => {
@@ -926,6 +954,7 @@ function trackCarousel(
       mutations.disconnect();
       stop();
       view.clearTimeout(rotationTimer);
+      clearRotationProgress();
       node.style.removeProperty(heightProperty);
       track.style.removeProperty(movementProperty);
       track.style.removeProperty(durationProperty);

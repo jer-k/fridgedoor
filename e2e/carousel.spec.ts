@@ -432,6 +432,47 @@ test("a fade window advances with the index and recentering preserves the select
   await expect(root).not.toHaveAttribute("data-settling");
 });
 
+test("the CSS countdown restarts after each advance and clears on hover or reduced motion", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "fade");
+  const status = root.getByRole("status");
+  const fill = root.locator("[data-carousel-progress] > div");
+
+  await page.clock.runFor(32);
+  await expect(root).toHaveAttribute("data-rotation-cycle", /^[ab]$/);
+  await expect(fill).toHaveCSS("animation-duration", "1s");
+  const first = await root.getAttribute("data-rotation-cycle");
+  await expect(fill).toHaveCSS("animation-name", "carousel-progress-" + first);
+
+  for (const name of ["Glacier", "Pines"]) {
+    const previous = await root.getAttribute("data-rotation-cycle");
+    await page.clock.runFor(1300);
+    await expect(status).toHaveText(name);
+    await expect(root).toHaveAttribute("data-rotation-cycle", previous === "a" ? "b" : "a");
+    await expect(fill).toHaveCSS(
+      "animation-name",
+      previous === "a" ? "carousel-progress-b" : "carousel-progress-a",
+    );
+  }
+
+  await viewport.hover();
+  await expect(root).not.toHaveAttribute("data-rotation-cycle");
+  await expect(fill).toHaveCSS("animation-name", "none");
+  await page.clock.runFor(1500);
+  await expect(status).toHaveText("Pines");
+
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(32);
+  await expect(root).toHaveAttribute("data-rotation-cycle", /^[ab]$/);
+  await setReducedMotion(page, "reduce");
+  await expect(root).toHaveAttribute("data-rotation-held", "reduced-motion");
+  await expect(root).not.toHaveAttribute("data-rotation-cycle");
+  await expect(fill).toHaveCSS("animation-name", "none");
+});
+
 test("fade rotation pauses on hover and hidden documents and stops on keyboard focus", async ({
   page,
 }) => {

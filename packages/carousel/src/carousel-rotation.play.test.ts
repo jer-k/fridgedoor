@@ -85,7 +85,9 @@ const advance = (ms: number) =>
  * because `TestHost` never runs the viewport mount that owns the timer.
  */
 const mountRotation = Effect.fnUntraced(function* (count = 2) {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"],
+  });
 
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     () => new DOMRect(0, 0, 320, 180),
@@ -162,6 +164,17 @@ const mountRotation = Effect.fnUntraced(function* (count = 2) {
       Effect.andThen(settle),
     );
 
+  const setHidden = (value: boolean) =>
+    record({ action: "SetTemporary", params: ["hidden", value] }).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          vi.spyOn(document, "hidden", "get").mockReturnValue(value);
+          document.dispatchEvent(new Event("visibilitychange"));
+        }),
+      ),
+      Effect.andThen(settle),
+    );
+
   const focus = record({ action: "FocusIn" }).pipe(
     Effect.andThen(
       Effect.sync(() => {
@@ -182,14 +195,18 @@ const mountRotation = Effect.fnUntraced(function* (count = 2) {
 
   const held = () => element("root").getAttribute("data-rotation-held");
 
+  const cycle = () => element("root").getAttribute("data-rotation-cycle");
+
   return {
     frames,
     rotationRequests,
     held,
+    cycle,
     element,
     click,
     setProps,
     setReduced,
+    setHidden,
     hover,
     focus,
     index: () => root.model()?.index,
@@ -286,8 +303,12 @@ describe("EventuallyAdvances", () => {
     Effect.gen(function* () {
       const play = yield* mountRotation();
       yield* play.setProps({ pauseOnHover: false });
+      yield* advance(32);
+      const cycle = play.cycle();
+      expect(cycle).toMatch(/^[ab]$/);
       yield* play.hover(true);
       yield* advance(interval * 0.6);
+      expect(play.cycle()).toBe(cycle);
       yield* play.hover(false);
       yield* advance(interval * 0.6);
       expect(play.index()).toBe(1);
@@ -327,24 +348,80 @@ describe("EventuallyAdvances", () => {
   );
 });
 
+it.effect("publishes a fresh countdown after manual navigation and clears it on teardown", () =>
+  Effect.gen(function* () {
+    const play = yield* mountRotation(3);
+    const root = play.element("root");
+    const duration = () => root.style.getPropertyValue("--carousel-rotation-interval");
+    yield* advance(32);
+    const initial = play.cycle();
+    expect(initial).toMatch(/^[ab]$/);
+    expect(duration()).toBe("1000ms");
+
+    yield* play.click("next");
+    expect(play.cycle()).toBeNull();
+    expect(duration()).toBe("");
+    yield* advance(fade + 32);
+    expect(play.index()).toBe(1);
+    expect(play.cycle()).toMatch(/^[ab]$/);
+    expect(play.cycle()).not.toBe(initial);
+
+    const navigated = play.cycle();
+    yield* play.setProps({ interval: 1200 });
+    yield* play.setProps({ interval: 1500 });
+    yield* advance(32);
+    expect(play.cycle()).toBe(navigated === "a" ? "b" : "a");
+    expect(duration()).toBe("1500ms");
+
+    yield* play.setProps({ playing: false });
+    expect(play.cycle()).toBeNull();
+    yield* play.setProps({ playing: true });
+    yield* advance(32);
+    expect(duration()).toBe("1500ms");
+    yield* play.setProps({ hideViewport: true });
+    yield* advance(1500);
+    expect(play.cycle()).toBeNull();
+    expect(duration()).toBe("");
+    expect(play.index()).toBe(1);
+  }),
+);
+
 it.effect("a refusing consumer's run through every rotation input conforms to the model", () =>
   Effect.gen(function* () {
     yield* Effect.promise(() => init());
     const play = yield* mountRotation(3);
+    yield* advance(32);
+    const first = play.cycle();
+    expect(first).toMatch(/^[ab]$/);
     yield* advance(interval + fade);
+    expect(play.cycle()).toMatch(/^[ab]$/);
+    expect(play.cycle()).not.toBe(first);
     yield* play.hover(true);
+    expect(play.cycle()).toBeNull();
     yield* advance(interval);
     yield* play.hover(false);
+    yield* advance(32);
+    expect(play.cycle()).toMatch(/^[ab]$/);
+    yield* play.setHidden(true);
+    expect(play.cycle()).toBeNull();
+    yield* advance(interval);
+    yield* play.setHidden(false);
+    yield* advance(32);
+    expect(play.cycle()).toMatch(/^[ab]$/);
     yield* play.focus;
+    expect(play.cycle()).toBeNull();
     yield* advance(interval);
     yield* play.click("rotation");
     yield* play.click("rotation");
     yield* advance(interval);
     yield* play.click("rotation");
     yield* play.setReduced(true);
+    expect(play.cycle()).toBeNull();
     yield* advance(interval);
     yield* play.setReduced(false);
     yield* advance(interval + fade);
+    expect(play.held()).toBe("end");
+    expect(play.cycle()).toBeNull();
     yield* play.click("rotation");
     yield* play.click("rotation");
     yield* play.click("previous");
