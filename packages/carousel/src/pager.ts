@@ -39,6 +39,7 @@ export const PagerNoDeps = PagerDef.make({
             dir: direction,
             tabindex: props.keyboard ? "0" : undefined,
             "data-part": "root",
+            "data-pager-root": "",
             "data-orientation": orientation,
             "data-swiping": flag(model.motion === "swiping"),
             "data-settling": flag(model.motion === "settling"),

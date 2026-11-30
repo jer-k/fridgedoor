@@ -242,3 +242,21 @@ Coloured event buttons set the three occurrence properties inline. The default
 background mixes 12% accent into the active surface and uses the theme's
 foreground for readable text. Slot height and the now-line colour are reserved
 for the time grid.
+
+### Optional looks
+
+Import `@fridgedoor/calendar/ui/looks.css` after `@fridgedoor/calendar/ui/styles.css`
+to opt in to the three Agenda looks. Gallery is the default. Set
+`data-look="gallery"`, `data-look="ambient"` or `data-look="fridge-door"` on
+the Agenda root or any ancestor. The nearest setting applies, so an
+attribute on `<html>` can style Agenda alongside Pager, Carousel and Lightbox
+when their optional looks are loaded.
+
+The look, color scheme and density are independent. With the look stylesheet,
+`data-theme="light|dark"` and `data-density="standard|wall"` also inherit from
+ancestors. The default scheme follows `prefers-color-scheme`. The looks use
+the existing `--fd-calendar-*` theme properties for colors and sizing, with
+inherited defaults under `--fd-calendar-look-*`. The additional
+`--fd-calendar-font` and `--fd-calendar-heading-font` properties use Inter
+for Gallery, Figtree for Ambient, and Nunito and Caveat for Fridge-door.
+The app can supply these fonts or use the fallback stacks.
