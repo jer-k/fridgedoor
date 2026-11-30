@@ -3,6 +3,12 @@ import type { Locator, Page } from "@playwright/test";
 import { workbenchURL } from "../playwright.config.ts";
 import { drag, finishSettle, setReducedMotion } from "./support/browser-interactions.ts";
 
+/**
+ * The visible fraction that counts as a whole slide. WebKit's subpixel layout
+ * reports a fitting slide at about 0.999, while a clipped one was under 0.6.
+ */
+const fullyVisible = 0.99;
+
 async function openCarousel(page: Page, variant: string) {
   await page.goto(`${workbenchURL}CarouselExample/${variant}?bare`);
   const root = page.getByRole("region", { name: "Photo carousel" });
@@ -79,10 +85,12 @@ test("resizing the cards carousel keeps every card in the current group fully vi
   await root.evaluate((element) => element.style.setProperty("inline-size", "520px"));
   await expect(root.getByRole("tab")).toHaveCount(3);
   await expect(viewport).toHaveCSS("width", "520px");
-  await expect(glacier).toBeInViewport({ ratio: 1 });
+  await expect(glacier).toBeInViewport({ ratio: fullyVisible });
   await next.tap();
   await expect(status).toHaveText("Pines");
-  await expect(viewport.getByRole("group", { name: "Headland" })).toBeInViewport({ ratio: 1 });
+  await expect(viewport.getByRole("group", { name: "Headland" })).toBeInViewport({
+    ratio: fullyVisible,
+  });
 
   await root.getByRole("button", { name: "Previous photo" }).tap();
   await expect(status).toHaveText("Dunes");
@@ -91,7 +99,7 @@ test("resizing the cards carousel keeps every card in the current group fully vi
   await expect(viewport).toHaveCSS("width", "350px");
   await next.tap();
   await expect(status).toHaveText("Glacier");
-  await expect(glacier).toBeInViewport({ ratio: 1 });
+  await expect(glacier).toBeInViewport({ ratio: fullyVisible });
 });
 
 test("the photo slide fits on a 360px-wide phone", async ({ page }) => {
@@ -100,7 +108,9 @@ test("the photo slide fits on a 360px-wide phone", async ({ page }) => {
   const width = await root.evaluate((element) => getComputedStyle(element).width);
 
   await expect(viewport).toHaveCSS("width", width);
-  await expect(viewport.getByRole("group", { name: "Dunes" })).toBeInViewport({ ratio: 1 });
+  await expect(viewport.getByRole("group", { name: "Dunes" })).toBeInViewport({
+    ratio: fullyVisible,
+  });
 });
 
 test("cards snap by visible groups and resizing during a settle keeps the selection visible", async ({
