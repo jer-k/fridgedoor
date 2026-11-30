@@ -92,6 +92,46 @@ test("cards snap by visible groups and resizing during a settle keeps the select
   );
 });
 
+test("a resize during a swipe that makes the selected group the last stop reports the end hold", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(100));
+  const { root, viewport } = await openCarousel(page, "cards-autoplay");
+  await root.evaluate((element) => element.style.setProperty("inline-size", "350px"));
+  await expect(root.getByRole("tab")).toHaveCount(6);
+  const next = root.getByRole("button", { name: "Next photo" });
+
+  for (let press = 0; press < 3; press++) {
+    await next.click();
+    await finishSettle(page, root);
+  }
+
+  await expect(root.getByRole("status")).toHaveText("Headland");
+  await expect(root).not.toHaveAttribute("data-rotation-held");
+
+  const area = await root.boundingBox();
+  const box = await viewport.boundingBox();
+
+  if (area === null || box === null) throw new Error("Carousel viewport is missing");
+  const x = area.x + area.width * 0.6;
+  const y = box.y + box.height * 0.5;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - area.width * 0.25, y, { steps: 5 });
+  await page.clock.runFor(16);
+  await expect(root).toHaveAttribute("data-swiping", "");
+
+  await root.evaluate((element) => element.style.setProperty("inline-size", "700px"));
+  await expect(root.getByRole("tab")).toHaveCount(2);
+  await page.clock.runFor(16);
+  await expect(root).toHaveAttribute("data-swiping", "");
+  await expect(root).toHaveAttribute("data-rotation-held", "end");
+  await page.mouse.up();
+  await finishSettle(page, root);
+  await expect(root).toHaveAttribute("data-rotation-held", "end");
+});
+
 test("looping keeps three slides' worth of viewport covered through wraps and rapid presses", async ({
   page,
 }) => {
@@ -386,14 +426,20 @@ test("fade rotation pauses on hover and hidden documents and stops on keyboard f
   await expect(root).not.toHaveAttribute("data-playing");
 });
 
-test("finite autoplay stops at its final slide", async ({ page }) => {
+test("finite autoplay stops at its final slide and resumes after moving back", async ({ page }) => {
   await page.clock.install({ time: new Date(0) });
   await page.clock.pauseAt(new Date(100));
   const { root } = await openCarousel(page, "fade-finite");
   await page.clock.runFor(10_000);
   await expect(root.getByRole("status")).toHaveText("Canyon");
   await expect(root.getByRole("button", { name: "Next photo" })).toBeDisabled();
-  await expect(root.getByRole("button", { name: "Play slideshow" })).toBeVisible();
+  await expect(root.getByRole("button", { name: "Pause slideshow" })).toBeVisible();
+  await expect(root).toHaveAttribute("data-rotation-held", "end");
+  await root.getByRole("button", { name: "Previous photo" }).tap();
+  await expect(root.getByRole("status")).toHaveText("Salt flats");
+  await expect(root).not.toHaveAttribute("data-rotation-held");
+  await page.clock.runFor(1300);
+  await expect(root.getByRole("status")).toHaveText("Canyon");
 });
 
 test("reduced motion stops initial playback and eliminates the fade transition", async ({
@@ -401,7 +447,8 @@ test("reduced motion stops initial playback and eliminates the fade transition",
 }) => {
   await setReducedMotion(page, "reduce");
   const { root, viewport } = await openCarousel(page, "fade");
-  await expect(root.getByRole("button", { name: "Play slideshow" })).toBeVisible();
+  await expect(root.getByRole("button", { name: "Pause slideshow" })).toBeVisible();
+  await expect(root).toHaveAttribute("data-rotation-held", "reduced-motion");
   await root.getByRole("button", { name: "Next photo" }).tap();
   const selected = viewport.getByRole("group", { name: "Glacier" });
   await expect(selected).toHaveCSS("transition-duration", "0s");
@@ -418,17 +465,27 @@ test("reduced motion stops playback enabled after mounting and reacts to media c
   const { root } = await openCarousel(page, "fade-paused");
   const play = root.getByRole("button", { name: "Play slideshow" });
   await play.dispatchEvent("click");
-  await expect(play).toBeVisible();
+  await expect(root.getByRole("button", { name: "Pause slideshow" })).toBeVisible();
   await page.clock.runFor(2500);
   await expect(root.getByRole("status")).toHaveText("Dunes");
 
+  const preference = await page.evaluateHandle(() => ({
+    changed: new Promise<void>((resolve) => {
+      matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => resolve(), {
+        once: true,
+      });
+    }),
+  }));
+
   await setReducedMotion(page, "no-preference");
-  await play.dispatchEvent("click");
-  await expect(root).toHaveAttribute("data-playing", "");
+  await preference.evaluate(({ changed }) => changed);
+  await preference.dispose();
+  await page.clock.runFor(1300);
+  await expect(root.getByRole("status")).toHaveText("Glacier");
+  await expect(root).not.toHaveAttribute("data-rotation-held");
   await setReducedMotion(page, "reduce");
-  await expect(play).toBeVisible();
   await page.clock.runFor(2500);
-  await expect(root.getByRole("status")).toHaveText("Dunes");
+  await expect(root.getByRole("status")).toHaveText("Glacier");
 });
 
 test("a collapsed carousel suspends rotation and starts a fresh interval when shown", async ({

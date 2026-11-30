@@ -1,6 +1,6 @@
 import { Mount } from "@effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
-import { CarouselMessage, CarouselProps, followsHeight } from "./carousel-state.ts";
+import { CarouselMessage, CarouselProps, followsHeight, RotationHold } from "./carousel-state.ts";
 import { axisSign, settleDuration } from "./gesture.ts";
 import { clampPosition, glide, rubberBand, unbandPosition } from "./internal/momentum.ts";
 import { isSwiping, trackSwipe } from "./internal/swipe.ts";
@@ -23,6 +23,7 @@ const TrackArgs = Schema.Struct({
   direction: Schema.Literals(["ltr", "rtl"]),
   revision: Schema.Int,
   rotationBlocked: Schema.Boolean,
+  rotationHeld: Schema.NullOr(RotationHold),
   intent: Schema.NullOr(
     Schema.Struct({
       from: Schema.Int,
@@ -115,7 +116,8 @@ function trackCarousel(
   const fadingOut = new Set<string>();
   let rotationTimer: number | undefined;
   let hovered = root.matches(":hover");
-  let rotationPending = false;
+  let focusPending = false;
+  let held: RotationHold | null = initial.rotationHeld;
   let motion: Motion = "idle";
 
   const configured = () => args.props;
@@ -194,48 +196,53 @@ function trackCarousel(
     }
   };
 
-  const interrupt = (reason: "focus" | "reduced-motion" | "end") => {
-    if (configured().playing !== true || args.rotationBlocked || rotationPending) return;
-    rotationPending = true;
-    armRotation();
-    send(CarouselMessage.InterruptedRotation({ reason }));
+  const rotationHold = (): RotationHold | null => {
+    if (swipe.prefersReducedMotion()) return "reduced-motion";
+
+    if (size > 0 && !looping() && slot() >= geometry.snaps.length - 1) return "end";
+
+    return null;
+  };
+
+  const hold = (next: RotationHold | null) => {
+    if (held === next) return;
+    held = next;
+    send(CarouselMessage.ChangedRotationHold({ held }));
   };
 
   const armRotation = () => {
     view.clearTimeout(rotationTimer);
     rotationTimer = undefined;
 
-    if (configured().playing !== true || args.rotationBlocked || rotationPending) return;
-
-    if (swipe.prefersReducedMotion()) {
-      interrupt("reduced-motion");
+    if (configured().playing !== true || args.rotationBlocked || focusPending) {
+      hold(null);
 
       return;
     }
 
-    if (
+    const reason = rotationHold();
+    hold(reason);
+
+    const paused =
       document.hidden ||
       (configured().pauseOnHover !== false && hovered) ||
       size === 0 ||
       caught ||
-      motion !== "idle"
-    )
-      return;
+      motion !== "idle";
 
-    if (!looping() && slot() >= geometry.snaps.length - 1) {
-      interrupt("end");
-
-      return;
-    }
+    if (reason !== null || paused) return;
 
     const interval = Math.min(configured().interval ?? 5000, 2147483647);
 
     rotationTimer = view.setTimeout(() => {
-      const next = stepSnap(slot(), 1, geometry.snaps.length, looping());
-      const index = geometry.snaps[next]?.index;
+      if (rotationHold() === null && !document.hidden) {
+        const next = stepSnap(slot(), 1, geometry.snaps.length, looping());
+        const index = geometry.snaps[next]?.index;
 
-      if (index !== undefined)
-        send(CarouselMessage.Navigated({ from: current(), index, reason: "autoplay", step: 1 }));
+        if (index !== undefined)
+          send(CarouselMessage.Navigated({ from: current(), index, reason: "autoplay", step: 1 }));
+      }
+
       armRotation();
     }, interval);
   };
@@ -589,8 +596,6 @@ function trackCarousel(
         } else {
           show(target());
         }
-
-        if (changed) armRotation();
       } else if (!unchanged && !fading()) {
         const resized = rebasePosition(
           position,
@@ -629,6 +634,8 @@ function trackCarousel(
       } else if (followsHeight(props)) {
         show(position);
       }
+
+      if (changed) armRotation();
     }
   };
 
@@ -706,20 +713,31 @@ function trackCarousel(
   };
 
   const onFocus = (event: FocusEvent) => {
-    if (event.target instanceof Element && event.target.matches(":focus-visible"))
-      interrupt("focus");
+    if (
+      args.rotationBlocked ||
+      focusPending ||
+      !(event.target instanceof Element) ||
+      !event.target.matches(":focus-visible")
+    )
+      return;
+
+    focusPending = true;
+    armRotation();
+    send(CarouselMessage.FocusedWithin());
+  };
+
+  const setHovered = (next: boolean) => {
+    const changed = hovered !== next;
+    hovered = next;
+
+    if (changed && configured().pauseOnHover !== false) armRotation();
   };
 
   const onEnter = (event: PointerEvent) => {
-    if (event.pointerType === "touch") return;
-    hovered = true;
-    armRotation();
+    if (event.pointerType !== "touch") setHovered(true);
   };
 
-  const onLeave = () => {
-    hovered = false;
-    armRotation();
-  };
+  const onLeave = () => setHovered(false);
 
   const visibility = () => {
     if (fading()) fadeDuration();
@@ -795,7 +813,7 @@ function trackCarousel(
 
       args = next;
 
-      if (rotationChanged) rotationPending = false;
+      if (next.rotationBlocked) focusPending = false;
 
       if (axisChanged) {
         for (const slide of slides) slide.node.style.removeProperty(shiftProperty);

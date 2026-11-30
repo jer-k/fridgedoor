@@ -261,17 +261,33 @@ aligned stops as edges. Looping tracks glide through the seam. Wheel,
 buttons, keyboard navigation, indicators and external selections still snap.
 Reduced motion clamps the release without animating the glide.
 
-`RequestedRotation` carries `{ playing, reason }` with reason `"button"`,
-`"focus"`, `"reduced-motion"` or `"end"`. Pass the accepted value back as
-`playing`. Place the rotation button before the other controls in tab
-order. Moving keyboard focus to a carousel control or slide panel stops
-playback, and the rotation button releases that stop. Reduced motion
-stops playback whenever it is enabled or the preference changes to reduce.
-Manual navigation is immediate under reduced motion. A non-looping
-slideshow requests a stop at its final snap. An automatic stop disarms the
-timer immediately. Hover, a hidden document, and a viewport that collapses
-to zero size pause silently and begin a fresh interval on resume. A gesture
-or settle also disarms the timer until motion ends.
+### Autoplay
+
+`playing` is the consumer's intent, and the consumer can always stop
+autoplay by setting it to false. `RequestedRotation` carries
+`{ playing, reason }` with reason `"button"` or `"focus"`. Only the user
+causes it.
+
+Pressing Pause, or moving keyboard focus into the carousel, stops autoplay
+locally and requests `playing: false`. The stop holds even if the consumer
+refuses the request or later sets `playing: true`. Keyboard focus latches
+even while `playing` is already false, so a later `playing: true` waits for
+the user to press Play. Pressing Play clears the stop and requests
+`playing: true`. Place the rotation button before the other controls in
+tab order.
+
+Reduced motion and the final stop of a non-looping carousel hold rotation
+without a request. While `playing` is true and no user stop applies, the
+root carries `data-rotation-held="reduced-motion"` or `"end"` (and the
+closure's `rotationHeld` matches), for styling a hint. Rotation resumes by
+itself when reduced motion turns off, or when navigation or a slide change
+leaves the final stop. The rotation button still offers Pause during a hold,
+and pressing it latches a user stop as usual. The announcer is polite during
+a hold. Manual navigation is immediate under reduced motion.
+
+Hover, a hidden document, a collapsed viewport, dragging, a press that
+catches a free glide, and settling
+pause silently and begin a fresh interval when the condition clears.
 
 ## Snaps and wrapping
 
@@ -303,13 +319,13 @@ value when true.
 
 | Part                             | Contract                                                                                                                                                                                                                                                                                                                                        |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`                           | Named region rendered as `div`, `section`, or `article`. Carries `data-orientation`, `data-transition`, `data-swiping`, `data-settling`, `data-playing`, `data-at-start`, `data-at-end` and `data-loop`.                                                                                                                                        |
+| `root`                           | Named region rendered as `div`, `section`, or `article`. Carries `data-orientation`, `data-transition`, `data-swiping`, `data-settling`, `data-playing`, `data-at-start`, `data-at-end`, `data-loop` and `data-rotation-held` (`"end"` or `"reduced-motion"` while enabled autoplay is held; absent otherwise).                                 |
 | `viewport`, `track`              | Input viewport and moving slide container. The viewport also carries orientation and transition.                                                                                                                                                                                                                                                |
 | `slides[].slide`                 | Group rendered as `div` or `section`, with consumer role description and name. Exposes `selected`, `inView` and `near` as booleans in the closure and as `data-selected`, `data-in-view` and `data-near` attributes. Fully off-screen slides are inert and hidden to assistive technology. In fade mode only the selected slide is interactive. |
 | `slides[].panel`                 | Inner `tabpanel` rendered as `div` or `section` for each indicator's representative slide when `indicatorsLabel` is supplied. The active tab’s panel has `tabindex="0"`. Place the tablist before the viewport in DOM order so Tab reaches the panel. The group wrapper still carries the slide semantics.                                      |
-| `previous`, `next`, `rotation`   | Native buttons. Navigation disables at finite bounds. Supply names for previous and next, and render consumer action text using `carousel.playing` for rotation.                                                                                                                                                                                |
+| `previous`, `next`, `rotation`   | Native buttons. Navigation disables at finite bounds. Supply names for previous and next, and render consumer action text using `carousel.playing` for rotation. `carousel.rotationHeld` names a system hold, or is null.                                                                                                                       |
 | `indicators`, `tabs[].indicator` | Named tablist rendered as `div` or `nav` with one native tab per distinct stop. Tabs identify the slides they control and use roving focus. Arrow keys follow orientation and RTL, with Home and End for the first and last tabs.                                                                                                               |
-| `announcer`                      | Optional atomic status region rendered as `div`, `p`, `section`, or `span` for a concise consumer-provided message, for example the selected photo’s title. It is the only live region, polite while paused and off during playback.                                                                                                            |
+| `announcer`                      | Optional atomic status region rendered as `div`, `p`, `section`, or `span` for a concise consumer-provided message, for example the selected photo’s title. It is the only live region, polite while paused or held and off during playback.                                                                                                    |
 
 | CSS variable                 | Set on     | Meaning                                                                                                                                                                                                                                                 |
 | ---------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

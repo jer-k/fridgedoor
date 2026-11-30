@@ -43,7 +43,14 @@ it.effect("renders measured slide and indicator semantics through headless parts
     });
 
     s.expectMount(
-      TrackCarousel({ props, direction: "ltr", revision: 0, rotationBlocked: false, intent: null }),
+      TrackCarousel({
+        props,
+        direction: "ltr",
+        revision: 0,
+        rotationBlocked: false,
+        rotationHeld: null,
+        intent: null,
+      }),
     );
     s.expect(Locator.attr("aria-live", "off")).toHaveCount(1);
     s.expect(Locator.attr("aria-atomic", "true")).toHaveCount(1);
@@ -88,7 +95,14 @@ it.effect("passes free-drag options to the measured viewport", () =>
     });
 
     s.expectMount(
-      TrackCarousel({ props, direction: "ltr", revision: 0, rotationBlocked: false, intent: null }),
+      TrackCarousel({
+        props,
+        direction: "ltr",
+        revision: 0,
+        rotationBlocked: false,
+        rotationHeld: null,
+        intent: null,
+      }),
     );
   }),
 );
@@ -103,7 +117,14 @@ it.effect("enables auto height only for horizontal slide viewports", () =>
     });
 
     s.expectMount(
-      TrackCarousel({ props, direction: "ltr", revision: 0, rotationBlocked: false, intent: null }),
+      TrackCarousel({
+        props,
+        direction: "ltr",
+        revision: 0,
+        rotationBlocked: false,
+        rotationHeld: null,
+        intent: null,
+      }),
     );
     s.expect(part("viewport")).toHaveAttribute("data-auto-height", "");
   }),

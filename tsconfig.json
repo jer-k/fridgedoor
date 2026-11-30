@@ -7,6 +7,7 @@
     { "path": "packages/calendar" },
     { "path": "packages/calendar/tsconfig.test.json" },
     { "path": "packages/carousel" },
+    { "path": "packages/carousel/tsconfig.test.json" },
     { "path": "apps/server" },
     { "path": "apps/web" },
     { "path": "tsconfig.tooling.json" }
