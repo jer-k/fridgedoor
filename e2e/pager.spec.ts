@@ -19,6 +19,21 @@ async function openPager(page: Page, name: string) {
   return { root, viewport };
 }
 
+test("the vertical pager viewport fits a constrained grid row", async ({ page }) => {
+  const { root, viewport } = await openPager(page, "vertical");
+  await root.evaluate((element) =>
+    Object.assign(element.style, {
+      display: "grid",
+      boxSizing: "content-box",
+      blockSize: "240px",
+      gridTemplateRows: "60px 1fr",
+    }),
+  );
+  await viewport.evaluate((element) => element.style.setProperty("block-size", "auto"));
+
+  expect((await viewport.boundingBox())?.height).toBe(180);
+});
+
 async function drag(
   page: Page,
   viewport: Locator,
