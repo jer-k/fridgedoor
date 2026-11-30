@@ -145,12 +145,30 @@ Yes, if it changes any of:
   announcer's `aria-live`.
 - The rotation tests, this folder, or the `everystate` pin.
 
-Check with:
+You don't have to remember to check. The coverage record ends with a
+fingerprint of the covered files, and `carousel-rotation.test.ts` (part of
+`pnpm check`) fails when any of them changes without the fingerprint being
+updated. Its message prints the new fingerprint.
+
+Any edit to a covered file fails it, including ones that don't touch
+rotation. To see what changed since the model was last confirmed, diff
+against the commit that recorded the current fingerprint. It contains the
+code that was reviewed, even after a squash merge. Run this before you
+replace the record. It reads the committed record, needs full history (a
+shallow clone can report the wrong commit), and prints nothing if no commit
+recorded it:
 
 ```sh
-git diff <sync commit> -- packages/carousel/src/carousel-state.ts \
+skill=.agents/skills/verify-carousel-rotation/SKILL.md
+[ "$(git rev-parse --is-shallow-repository)" = false ] || git fetch --unshallow
+record=$(git show "HEAD:$skill" | grep -E '^\*\*Covered fingerprint:\*\* `sha256:[0-9a-f]{64}`$')
+reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
+[ -n "$reviewed" ] && git diff "$reviewed" -- packages/carousel/src/carousel-state.ts \
   packages/carousel/src/track-carousel.ts packages/carousel/src/carousel.ts
 ```
+
+If the diff doesn't reach anything the coverage record names, go straight to
+recording the new fingerprint (below). Otherwise update the model first.
 
 ## Update the model for an intended change
 
@@ -164,7 +182,7 @@ git diff <sync commit> -- packages/carousel/src/carousel-state.ts \
    new behaviour, and extend `rotationTrace` if a new Wire message matters.
 5. Re-run the able-to-fail check: break the new code on purpose and confirm
    that a test fails, then revert.
-6. Update the coverage record, then the sync commit.
+6. Update the coverage record, then the covered fingerprint.
 
 ## Bounds and assumptions
 
@@ -238,8 +256,17 @@ git diff <sync commit> -- packages/carousel/src/carousel-state.ts \
 Files covered: `packages/carousel/src/carousel-state.ts`,
 `packages/carousel/src/track-carousel.ts`, `packages/carousel/src/carousel.ts`.
 
-**Sync commit:** `d1d5b09`
+**Covered fingerprint:** `sha256:5b7ec539fd6acbec4c864d4653acc4ced48b5222b51f2f94c7f1166c843d04b2`
 
-Move the sync commit forward only after you have confirmed, action by
-action, that the model describes the covered code at the new commit, and
-the run command passes.
+To record a new fingerprint:
+
+1. Confirm, action by action, that the model describes the covered code as
+   it now stands.
+2. Run the command. The fingerprint test must be its only failure.
+3. Replace the line above with the value that test prints. Keep exactly one
+   such line, because the test rejects duplicates.
+4. Run the command again. Everything must pass.
+
+The fingerprint is a SHA-256 over each covered path and its contents
+(`coverageFingerprint` in `carousel-rotation-spec.ts`), so it doesn't depend
+on commit history.
