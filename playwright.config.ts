@@ -7,9 +7,15 @@ const previewPort = 4173;
 
 const workbenchPort = 4174;
 
+const staticWorkbenchPort = 4175;
+
 const baseURL = `http://127.0.0.1:${previewPort}`;
 
 export const workbenchURL = `http://127.0.0.1:${workbenchPort}/__workbench/`;
+
+const staticWorkbenchURL = `http://127.0.0.1:${staticWorkbenchPort}`;
+
+const staticWorkbenchSpec = "static-workbench.spec.ts";
 
 /**
  * Specs that load the production preview build and the API server, and so
@@ -33,13 +39,27 @@ const browsers: ReadonlyArray<"chromium" | "webkit"> =
 const projects: Project[] = browsers.flatMap((browserName) =>
   viewports.map(({ name, width, height }) => ({
     name: `${browserName} / ${name}`,
+    testIgnore: suite === "components" ? [...appSpecs, staticWorkbenchSpec] : staticWorkbenchSpec,
     use: { browserName, viewport: { width, height }, hasTouch: true },
   })),
 );
 
+if (suite !== "app") {
+  projects.push({
+    name: "chromium / static workbench",
+    testMatch: staticWorkbenchSpec,
+    use: { browserName: "chromium", baseURL: staticWorkbenchURL },
+  });
+}
+
 const workbenchServer = {
   command: `pnpm dev:web --host 127.0.0.1 --port ${workbenchPort} --strictPort --mode workbench-test`,
   url: workbenchURL,
+};
+
+const staticWorkbenchServer = {
+  command: `pnpm build:workbench && pnpm --filter @fridgedoor/web preview --host 127.0.0.1 --port ${staticWorkbenchPort} --strictPort --mode workbench-static`,
+  url: staticWorkbenchURL,
 };
 
 const appServers = [
@@ -58,14 +78,13 @@ const appServers = [
 
 export default defineConfig({
   testDir: "./e2e",
-  ...(suite === "components" && { testIgnore: appSpecs }),
   ...(suite === "app" && { testMatch: appSpecs }),
   fullyParallel: true,
   reporter: [["list"], ["html", { open: "never" }]],
   projects,
   use: { baseURL, trace: "retain-on-failure" },
   webServer: [
-    ...(suite === "app" ? [] : [workbenchServer]),
+    ...(suite === "app" ? [] : [workbenchServer, staticWorkbenchServer]),
     ...(suite === "components" ? [] : appServers),
   ],
 });

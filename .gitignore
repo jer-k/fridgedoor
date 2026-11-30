@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/apps/web/dist-workbench/
 build/
 coverage/
 /playwright-report/
@@ -14,3 +15,4 @@ data/
 .DS_Store
 
 /.verify/
+.alchemy/

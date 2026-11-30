@@ -50,7 +50,7 @@ pnpm install
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
 pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
 pnpm verify       # check, build, and run E2E
-pnpm test:e2e     # Playwright against the existing production build
+pnpm test:e2e     # Playwright E2E (build the app first when running app specs)
 pnpm format       # write formatting with oxfmt
 pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
@@ -67,8 +67,17 @@ preview build, API and database) per database. Set `E2E_SUITE=components`
 or `E2E_SUITE=app` to run one group locally and start only its servers.
 
 Run `pnpm dev:web` to browse component cases at http://localhost:5173/__workbench/.
+Run `pnpm build:workbench` to build the static site in `apps/web/dist-workbench`.
+Serve it with SPA fallback to `index.html` for case deep links.
 Install E2E browsers with `pnpm exec playwright install chromium webkit`.
 Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
+
+## Workbench hosting
+
+Sign in once with `pnpm alchemy profile edit --add Cloudflare`.
+Run `pnpm workbench:deploy` to build and publish the shared `prod` stage to
+Cloudflare Workers, or `pnpm workbench:destroy` to remove it.
+Alchemy keeps deployment state in Cloudflare.
 
 ## Conventions
 
