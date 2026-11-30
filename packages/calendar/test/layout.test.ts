@@ -341,3 +341,29 @@ describe("allDayLanes and dayOverflow", () => {
     ]);
   });
 });
+
+it("opts into single-date timed lanes in instant order, including zero-duration events", () => {
+  const occurrences = [
+    timed(0, jan4Minutes(80), jan4Minutes(80)),
+    timed(1, jan4Minutes(60), jan4Minutes(1440)),
+    allDay(2, 0, 1),
+  ];
+
+  const lanes = allDayLanes(occurrences, week, "UTC", { includeSingleDayTimed: true });
+
+  expect(
+    lanes.items.map(({ occurrence, column, columnSpan, lane }) => [
+      occurrence.id,
+      column,
+      columnSpan,
+      lane,
+    ]),
+  ).toEqual([
+    [occurrences[2]?.id, 0, 1, 0],
+    [occurrences[1]?.id, 0, 1, 1],
+    [occurrences[0]?.id, 0, 1, 2],
+  ]);
+  expect(dayOverflow(lanes, 2).map(({ hiddenCount }) => hiddenCount)).toEqual([
+    1, 0, 0, 0, 0, 0, 0,
+  ]);
+});

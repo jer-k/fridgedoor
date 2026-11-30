@@ -245,11 +245,12 @@ export function dayColumns(
   return result;
 }
 
-/** Allocate first-fit lanes for all-day events and timed events touching multiple local dates. Supply a contiguous, ascending week row. */
+/** Allocate first-fit lanes in a contiguous, ascending week row. Include single-date timed events for a month grid. */
 export function allDayLanes(
   occurrences: ReadonlyArray<Occurrence>,
   rangeDays: ReadonlyArray<string>,
   zone: string,
+  options: { readonly includeSingleDayTimed?: boolean } = {},
 ): WeekLanes {
   const from = rangeDays[0];
   const through = rangeDays.at(-1);
@@ -262,7 +263,13 @@ export function allDayLanes(
   const bars = occurrences.flatMap((occurrence) => {
     const dates = touchedDates(occurrence, zone);
 
-    if ("startInstant" in occurrence && dates.first === dates.last) return [];
+    if (
+      "startInstant" in occurrence &&
+      dates.first === dates.last &&
+      !options.includeSingleDayTimed
+    ) {
+      return [];
+    }
 
     const column = indices.get(dates.first < from ? from : dates.first);
     const last = indices.get(dates.last > through ? through : dates.last);
@@ -279,7 +286,7 @@ export function allDayLanes(
       continuesAfter: item.continuesAfter || end < last,
     });
 
-    if (!("startInstant" in occurrence)) return [bar(column, last)];
+    if (!("startInstant" in occurrence) || dates.first === dates.last) return [bar(column, last)];
 
     skippedColumns ??= rangeDays.flatMap((day, index) =>
       dayIntervals(day, zone).length === 0 ? [index] : [],
@@ -301,7 +308,25 @@ export function allDayLanes(
     return parts;
   });
 
-  bars.sort((a, b) => a.column - b.column || b.columnSpan - a.columnSpan || compareId(a, b));
+  bars.sort((a, b) => {
+    const position = a.column - b.column || b.columnSpan - a.columnSpan;
+
+    if (position !== 0) return position;
+
+    if (options.includeSingleDayTimed) {
+      const kind = Number(b.allDay) - Number(a.allDay);
+
+      if (kind !== 0) return kind;
+
+      if ("startInstant" in a.occurrence && "startInstant" in b.occurrence) {
+        const time = a.occurrence.startInstant.localeCompare(b.occurrence.startInstant);
+
+        if (time !== 0) return time;
+      }
+    }
+
+    return compareId(a, b);
+  });
   const laneEnds: number[] = [];
 
   const items = bars.map((bar) => {

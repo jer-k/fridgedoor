@@ -71,7 +71,8 @@
   --fd-calendar-look-slot: 4rem;
 }
 
-[data-fridgedoor-calendar][data-view="agenda"] {
+[data-fridgedoor-calendar][data-view="agenda"],
+[data-fridgedoor-calendar]:is([data-view="month"], [data-view="mini-month"]) {
   --fd-calendar-surface: var(--fd-calendar-look-surface);
   --fd-calendar-text: var(--fd-calendar-look-text);
   --fd-calendar-muted-text: var(--fd-calendar-look-muted);
@@ -111,4 +112,22 @@
   :is([data-part="day-button"], [data-part="event"])[data-selected] {
   background: var(--fd-calendar-selected);
   box-shadow: inset 0 0 0 1px var(--fd-calendar-focus-ring);
+}
+
+[data-fridgedoor-calendar]:is([data-view="month"], [data-view="mini-month"])
+  :is([data-part="heading"], [data-part="day-number"]) {
+  font-family: var(--fd-calendar-heading-font);
+}
+
+[data-view="month"][data-fridgedoor-calendar] [data-part="day-cell"] {
+  border-block-start: 1px var(--fd-calendar-day-border) var(--fd-calendar-grid-line);
+  box-shadow: inset 1px 0 var(--fd-calendar-grid-line);
+}
+
+[data-view="month"][data-fridgedoor-calendar] [data-part="event"][data-selected] {
+  box-shadow: inset 0 0 0 1px var(--fd-calendar-focus-ring);
+}
+
+[data-view="mini-month"][data-fridgedoor-calendar] [data-part="header-row"] {
+  border-block-end: 1px var(--fd-calendar-day-border) var(--fd-calendar-grid-line);
 }

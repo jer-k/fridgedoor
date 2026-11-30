@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
 
-test.each(["model", "layout", "ui"])(
+test.each(["model", "layout", "ui", "ui/month", "ui/mini-month"])(
   "the calendar %s loads without recurrence, Temporal or ICS dependencies",
   (entry) => {
     execFileSync(process.execPath, [
@@ -10,7 +10,7 @@ test.each(["model", "layout", "ui"])(
       String.raw`
       import { registerHooks } from "node:module";
 
-      const forbidden = /(?:^|\/)(?:rrule-temporal|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
+      const forbidden = /(?:^|\/)(?:@fridgedoor\/carousel|packages\/carousel|rrule-temporal|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
       const serverModule = /\/(?:recurrence|edits|rrule-adapter|ics|time)\.ts$/;
       registerHooks({
         resolve(specifier, context, nextResolve) {
