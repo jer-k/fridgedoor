@@ -28,6 +28,27 @@ async function expectNoOverflow(root: Locator) {
   ).toEqual({ workbench: true, document: true });
 }
 
+async function expectViewportHeight(root: Locator) {
+  const demo = root.locator(":is(.photo-demo, .photo-carousel)").first();
+  await expect(demo).toBeVisible();
+  expect(
+    await demo.evaluate((element) => element.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(await root.evaluate(() => window.innerHeight));
+}
+
+async function countdownStyles(part: Locator, pseudo: "::before" | "::after") {
+  return part.evaluate((element, pseudo) => {
+    const fill = getComputedStyle(element, pseudo);
+
+    return {
+      content: fill.content,
+      duration: fill.animationDuration,
+      name: fill.animationName,
+      progress: parseFloat(fill.getPropertyValue("--fd-carousel-countdown")) || 0,
+    };
+  }, pseudo);
+}
+
 async function expectLoaded(photo: Locator) {
   await expect
     .poll(() =>
@@ -57,6 +78,53 @@ async function checkContrast(page: Page, scope: string) {
 }
 
 for (const look of looks) {
+  test(`${look} shows the countdown only while the slideshow runs`, async ({ page }) => {
+    const workbench = await openDemo(page, `CarouselDemo/slideshow-${look}`);
+    const carousel = workbench.getByRole("region", { name: "Memories slideshow" });
+    const dot = carousel.getByRole("tab", { selected: true }).locator('[data-part="dot"]');
+    const rotation = carousel.locator('[data-part="rotation"]');
+    const pause = carousel.getByRole("button", { name: "Pause slideshow" });
+
+    const parts = [
+      [dot, look === "fridge-door" ? "::before" : "::after"],
+      ...(look === "ambient" ? [[rotation, "::after"] as const] : []),
+    ] as const;
+
+    await carousel.hover();
+    await page.mouse.move(-1, -1);
+
+    for (const [part, pseudo] of parts) {
+      await expect
+        .poll(async () => (await countdownStyles(part, pseudo)).progress)
+        .toBeGreaterThan(0);
+      expect(await countdownStyles(part, pseudo)).toMatchObject({
+        content: '""',
+        duration: "2s",
+        name: /^fd-carousel-countdown-[ab]$/,
+      });
+    }
+
+    await pause.tap();
+    const play = carousel.getByRole("button", { name: "Play slideshow" });
+    await expect(play).toBeVisible();
+    await expect(carousel).not.toHaveAttribute("data-rotation-cycle");
+
+    for (const [part, pseudo] of parts) {
+      expect(await countdownStyles(part, pseudo)).toMatchObject({ name: "none", progress: 0 });
+    }
+
+    await play.tap();
+    await page.mouse.move(-1, -1);
+    await expect(carousel).toHaveAttribute("data-rotation-cycle", /^[ab]$/);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(carousel).toHaveAttribute("data-rotation-held", "reduced-motion");
+    await expect(carousel).not.toHaveAttribute("data-rotation-cycle");
+
+    for (const [part, pseudo] of parts) {
+      expect(await countdownStyles(part, pseudo)).toMatchObject({ name: "none", progress: 0 });
+    }
+  });
+
   for (const demo of demos) {
     const path = `${demo.path}-${look}`;
 
@@ -64,8 +132,10 @@ for (const look of looks) {
       const errors: Error[] = [];
       page.on("pageerror", (error) => errors.push(error));
 
+      await page.emulateMedia({ reducedMotion: "reduce" });
       const root = await openDemo(page, path);
       await expectNoOverflow(root);
+      await expectViewportHeight(root);
 
       if (demo.region === "Photo viewer") {
         const trigger = page.getByRole("button", { name: "Mountain reflections", exact: true });
@@ -78,6 +148,17 @@ for (const look of looks) {
 
         await expect(close).toBeVisible();
         await expect(dialog).not.toHaveAttribute("data-lightbox-transition");
+
+        const targetSize = testInfo.project.name.endsWith("wall display") ? 56 : 44;
+
+        for (const button of [
+          close,
+          ...(await dialog.getByRole("button", { name: /Zoom (in|out)/ }).all()),
+        ]) {
+          const box = (await button.boundingBox())!;
+          expect(box.width).toBeGreaterThanOrEqual(targetSize);
+          expect(box.height).toBeGreaterThanOrEqual(targetSize);
+        }
 
         const portrait = dialog.getByRole("img", {
           name: "Mountains reflected in a turquoise lake",
@@ -134,6 +215,7 @@ for (const look of looks) {
         await page.setViewportSize({ width: 360, height: 740 });
         await openDemo(page, path);
         await expectNoOverflow(root);
+        await expectViewportHeight(root);
 
         if (demo.region === "Photo viewer") {
           await page.getByRole("button", { name: "Mountain reflections" }).click();
@@ -152,6 +234,44 @@ for (const look of looks) {
     });
   }
 }
+
+test("ambient slideshow caption, tabs and controls do not intersect", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+
+  for (const viewport of [
+    { width: 360, height: 740 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const root = await openDemo(page, "CarouselDemo/slideshow-ambient");
+    const carousel = root.getByRole("region", { name: "Memories slideshow" });
+
+    const overlays = [
+      carousel.locator('[data-part="caption"]'),
+      carousel.getByRole("tablist", { name: "Choose a photo" }),
+      carousel.locator(".photo-carousel-controls"),
+    ];
+
+    const boxes = [];
+
+    for (const overlay of overlays) {
+      await expect(overlay).toBeInViewport({ ratio: 1 });
+      boxes.push((await overlay.boundingBox())!);
+    }
+
+    for (const [index, first] of boxes.entries()) {
+      for (const second of boxes.slice(index + 1)) {
+        const overlap =
+          first.x < second.x + second.width &&
+          first.x + first.width > second.x &&
+          first.y < second.y + second.height &&
+          first.y + first.height > second.y;
+
+        expect(overlap).toBe(false);
+      }
+    }
+  }
+});
 
 test("looks inherit independently from theme and density", async ({ page }) => {
   const root = await openDemo(page, "AgendaDemo/home-gallery");

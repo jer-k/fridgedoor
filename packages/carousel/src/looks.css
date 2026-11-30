@@ -27,6 +27,11 @@
   --fd-carousel-dot-color: var(--fd-carousel-muted);
   --fd-carousel-dot-selected-color: var(--fd-carousel-accent);
   --fd-carousel-dot-shadow: none;
+  --fd-carousel-countdown-fill: "";
+  --fd-carousel-countdown-completed: var(--fd-carousel-dot-selected-color);
+  --fd-carousel-countdown-rotation-ring: none;
+  --fd-carousel-countdown-magnet-ring: none;
+  --fd-carousel-countdown-outline: initial;
   --fd-carousel-viewer: #000;
   --fd-carousel-viewer-panel: #1c1c1e;
   --fd-carousel-viewer-text: #fff;
@@ -54,6 +59,8 @@
   --fd-carousel-dot-inline-size: 10px;
   --fd-carousel-dot-block-size: 10px;
   --fd-carousel-dot-selected-inline-size: 30px;
+  --fd-carousel-countdown-completed: initial;
+  --fd-carousel-countdown-rotation-ring: "";
   --fd-carousel-viewer: #111318;
   --fd-carousel-viewer-panel: #1d2024;
   --fd-carousel-viewer-muted: #c7ccd5;
@@ -91,6 +98,10 @@
   --fd-carousel-dot-color: #2a9d8f;
   --fd-carousel-dot-selected-color: #e4572e;
   --fd-carousel-dot-shadow: inset 0 -3px 0 #0003;
+  --fd-carousel-countdown-completed: initial;
+  --fd-carousel-countdown-fill: none;
+  --fd-carousel-countdown-magnet-ring: "";
+  --fd-carousel-countdown-outline: transparent;
   --fd-carousel-viewer: #1e1a17;
   --fd-carousel-viewer-panel: #302722;
   --fd-carousel-viewer-text: #f3ece0;
@@ -210,17 +221,114 @@
   --fd-carousel-magnet-third: initial;
 }
 
-/* Rotation progress hook for Gallery, Ambient and Fridge-door. */
-:where([data-carousel-root]) :where([data-part="indicator"][aria-selected="true"]) {
-  position: relative;
-}
-
 :where([data-carousel-root])
   :where([data-part="indicator"][aria-selected="true"] > [data-part="dot"]) {
   inline-size: var(--fd-carousel-dot-selected-inline-size);
   background: var(--fd-carousel-dot-selected-color);
   outline: 1px solid currentColor;
   outline-offset: 3px;
+}
+
+@property --fd-carousel-countdown {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@keyframes fd-carousel-countdown-a {
+  from {
+    --fd-carousel-countdown: 0%;
+  }
+
+  to {
+    --fd-carousel-countdown: 100%;
+  }
+}
+
+@keyframes fd-carousel-countdown-b {
+  from {
+    --fd-carousel-countdown: 0%;
+  }
+
+  to {
+    --fd-carousel-countdown: 100%;
+  }
+}
+
+@scope ([data-carousel-root]) to ([data-carousel-root], [data-pager-root], [data-lightbox-root]) {
+  :scope[data-rotation-cycle="a"] {
+    --fd-carousel-countdown-name: fd-carousel-countdown-a;
+  }
+
+  :scope[data-rotation-cycle="b"] {
+    --fd-carousel-countdown-name: fd-carousel-countdown-b;
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"]:has(~ [data-part="indicator"][aria-selected="true"])
+    > [data-part="dot"] {
+    background: var(--fd-carousel-countdown-completed, var(--fd-carousel-dot-color));
+  }
+
+  :where([data-part="indicator"] > [data-part="dot"], [data-part="rotation"]) {
+    position: relative;
+  }
+
+  :scope[data-rotation-cycle] [data-part="indicator"][aria-selected="true"] > [data-part="dot"] {
+    outline-color: var(--fd-carousel-countdown-outline, var(--fd-carousel-focus));
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"][aria-selected="true"]
+    > [data-part="dot"]::before,
+  :scope[data-rotation-cycle]
+    [data-part="indicator"][aria-selected="true"]
+    > [data-part="dot"]::after,
+  :scope[data-rotation-cycle] [data-part="rotation"]::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: var(--fd-carousel-countdown-name) var(--carousel-rotation-interval) linear both;
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"][aria-selected="true"]
+    > [data-part="dot"]::before {
+    content: var(--fd-carousel-countdown-magnet-ring);
+    --fd-carousel-countdown-ring-inset: -5px;
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"][aria-selected="true"]
+    > [data-part="dot"]::after {
+    content: var(--fd-carousel-countdown-fill);
+    background: linear-gradient(
+      to right,
+      var(--fd-carousel-dot-selected-color) var(--fd-carousel-countdown),
+      var(--fd-carousel-countdown-track, var(--fd-carousel-dot-color)) 0
+    );
+  }
+
+  :scope[data-rotation-cycle] [data-part="rotation"]::after {
+    content: var(--fd-carousel-countdown-rotation-ring);
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"][aria-selected="true"]
+    > [data-part="dot"]::before,
+  :scope[data-rotation-cycle] [data-part="rotation"]::after {
+    inset: var(--fd-carousel-countdown-ring-inset, 3px);
+    border: var(--fd-carousel-countdown-ring-width, 2px) solid transparent;
+    background: conic-gradient(
+        var(--fd-carousel-countdown-ring, var(--fd-carousel-accent)) var(--fd-carousel-countdown),
+        transparent 0
+      )
+      border-box;
+    mask:
+      linear-gradient(#000 0 0) padding-box exclude,
+      linear-gradient(#000 0 0);
+  }
 }
 
 :where([data-carousel-root], [data-pager-root], [data-lightbox-root]) :where(button:disabled) {

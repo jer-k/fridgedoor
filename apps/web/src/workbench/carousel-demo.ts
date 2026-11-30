@@ -65,6 +65,7 @@ export const CarouselDemo = Html.component({
     const album = layout === "cards" ? cardPhotos[look] : wallPhotos;
     const current = album[model.index]!;
     const cards = layout === "cards";
+    const ambientWall = slideshow && look === "ambient";
 
     return Carousel(h, {
       props: {
@@ -80,7 +81,7 @@ export const CarouselDemo = Html.component({
         slidesToScroll: cards ? "auto" : 1,
         loop: slideshow,
         playing: model.playing,
-        interval: 8000,
+        interval: 2000,
         playLabel: "Play slideshow",
         pauseLabel: "Pause slideshow",
       },
@@ -126,18 +127,28 @@ export const CarouselDemo = Html.component({
                                     objectPosition: photo.id === "1001" ? "75% center" : undefined,
                                   })
                               : undefined,
-                            h.figcaption
-                              .attr("data-part", "caption")
-                              .children(
-                                h.span.class("photo-caption-title").children(photo.caption),
-                                h.time.attrs({ datetime: photo.date }).children(photoDate(photo)),
-                              ),
+                            ambientWall
+                              ? undefined
+                              : h.figcaption
+                                  .attr("data-part", "caption")
+                                  .children(
+                                    h.span.class("photo-caption-title").children(photo.caption),
+                                    h.time.attr("datetime", photo.date).children(photoDate(photo)),
+                                  ),
                           ),
                         ),
                     );
                 }),
               ),
             ),
+            ambientWall
+              ? h.div
+                  .attr("data-part", "caption")
+                  .children(
+                    h.span.class("photo-caption-title").children(current.caption),
+                    h.time.attr("datetime", current.date).children(photoDate(current)),
+                  )
+              : undefined,
             slideshow && look !== "gallery"
               ? h.div
                   .class("photo-wall-date")
@@ -185,7 +196,7 @@ export const CarouselDemo = Html.component({
                       .attr("aria-label", photo.caption)
                       .children(
                         slideshow
-                          ? h.span.attr("data-part", "dot")
+                          ? h.span.attrs({ "data-part": "dot", "aria-hidden": "true" })
                           : h.img.attrs({ src: photo.thumb.url, alt: "", draggable: "false" }),
                       );
                   }),
