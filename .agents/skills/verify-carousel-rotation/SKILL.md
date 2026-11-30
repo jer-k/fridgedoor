@@ -238,7 +238,7 @@ git diff <sync commit> -- packages/carousel/src/carousel-state.ts \
 Files covered: `packages/carousel/src/carousel-state.ts`,
 `packages/carousel/src/track-carousel.ts`, `packages/carousel/src/carousel.ts`.
 
-**Sync commit:** TBD
+**Sync commit:** `d1d5b09`
 
 Move the sync commit forward only after you have confirmed, action by
 action, that the model describes the covered code at the new commit, and
