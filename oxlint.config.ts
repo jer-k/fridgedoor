@@ -114,6 +114,23 @@ export default defineConfig({
       },
     },
     {
+      files: ["packages/calendar/src/ui/month-pager.cases.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              { group: ["@fridgedoor/**", "!@fridgedoor/carousel/pager"] },
+              {
+                regex:
+                  "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)|(^|/)\\.\\./\\.\\.(/|$)",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: ["packages/calendar/test/**/*.ts"],
       rules: {
         "no-restricted-imports": [

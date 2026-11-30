@@ -38,6 +38,7 @@ const workbenchSetup = [
   "@fontsource/caveat/latin-700.css",
   "@fridgedoor/calendar/ui/styles.css",
   "@fridgedoor/calendar/ui/looks.css",
+  "../../packages/calendar/src/ui/month-demo.cases.css",
   "@fridgedoor/carousel/pager/styles.css",
   "@fridgedoor/carousel/carousel/styles.css",
   "@fridgedoor/carousel/lightbox/styles.css",

@@ -138,13 +138,13 @@ interpretation, gaps and repeated hours. All-day occurrences carry date starts
 and ends. The HTTP response uses the same Occurrence schema. Both layout and UI
 use `Intl.DateTimeFormat` and standard JavaScript dates in the browser.
 
-| Function                                    | Result                                                                                                                                                                                                                                                                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `monthWeeks(month, options?)`               | Four to six complete, contiguous weeks with leading and trailing dates. Locale week information wins when available. Otherwise pass `weekStartsOn` (Sunday is 0) or use the Monday default.                                                                                |
-| `dayColumns(occurrences, day, zone)`        | Timed segments clipped to the local date, with `top` and `height` in elapsed minutes. Each connected overlap group packs left to right in the first free column. `columnCount` is the group's width and `columnSpan` expands to the right until another segment blocks it. |
-| `allDayLanes(occurrences, rangeDays, zone)` | A row of ascending, contiguous dates and first-fit lanes for all-day events and timed events touching multiple local dates, with a starting `column`, `columnSpan` and edge continuation flags per bar.                                                                    |
-| `dayOverflow(lanes, maxVisible)`            | Each row date's `visible` bars within the first `maxVisible` lanes and a `hiddenCount` for an overflow trigger.                                                                                                                                                            |
-| `agendaGroups(occurrences, range, zone)`    | Nonempty groups in date order. Each day's all-day entries sort first, then timed entries by actual start. Multi-day events appear on each occupied date with independent `continuesBefore` and `continuesAfter` flags.                                                     |
+| Function                                              | Result                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `monthWeeks(month, options?)`                         | Four to six complete, contiguous weeks with leading and trailing dates. Locale week information wins when available. Otherwise pass `weekStartsOn` (Sunday is 0) or use the Monday default.                                                                                     |
+| `dayColumns(occurrences, day, zone)`                  | Timed segments clipped to the local date, with `top` and `height` in elapsed minutes. Each connected overlap group packs left to right in the first free column. `columnCount` is the group's width and `columnSpan` expands to the right until another segment blocks it.      |
+| `allDayLanes(occurrences, rangeDays, zone, options?)` | A row of ascending, contiguous dates and first-fit lanes for all-day events and timed events touching multiple local dates, with a starting `column`, `columnSpan` and edge continuation flags per bar. Set `includeSingleDayTimed: true` to pack single-date timed events too. |
+| `dayOverflow(lanes, maxVisible)`                      | Each row date's `visible` bars within the first `maxVisible` lanes and a `hiddenCount` for an overflow trigger.                                                                                                                                                                 |
+| `agendaGroups(occurrences, range, zone)`              | Nonempty groups in date order. Each day's all-day entries sort first, then timed entries by actual start. Multi-day events appear on each occupied date with independent `continuesBefore` and `continuesAfter` flags.                                                          |
 
 Column and lane indexes start at zero. Positive-duration events use exclusive
 ends. An event ending at local midnight has no segment on the next day. A
@@ -261,6 +261,84 @@ inherited defaults under `--fd-calendar-look-*`. The additional
 `--fd-calendar-font` and `--fd-calendar-heading-font` properties use Inter
 for Gallery, Figtree for Ambient, and Nunito and Caveat for Fridge-door.
 The app can supply these fonts or use the fallback stacks.
+
+## Headless month grid
+
+Import `MonthGrid` or `MonthGridNoDeps` from `@fridgedoor/calendar/ui/month`.
+Pass a controlled Gregorian `month` (`YYYY-MM`), a display `zone`, a
+formatting `locale`, a UTC `now`, and expanded `occurrences` in the Agenda
+format. Include occurrences for the adjacent dates shown in the first and
+last rows. An explicit `weekStartsOn` overrides the locale (Sunday is 0).
+The fallback is Monday on runtimes without locale week information.
+`showWeekNumbers` displays ISO week numbers for the Monday in each row.
+`maxVisible` defaults to two lanes per week row. Set it to zero to display
+only per-day overflow counts. A skipped civil date remains in the Gregorian
+grid. Timed bars omit that date and all-day dates keep their calendar meaning.
+
+Use a `div` for the grid root, its header, week rows and cells. The
+`view` argument gives you a localized `title`, header and weekday parts,
+and `weeks`. Each week has a `weekRow` and `days`. Each date has a
+`dayCell`, a native `dayNumber` button, an `events` list of lane segments
+starting in that cell, and an optional `overflow` trigger. Keep its date
+button, event buttons and overflow trigger inside its cell. Use `week.key`,
+`day.day` and `event.key` as keys. Draw `weekNumberHeader` and each
+`weekNumber.part` first when supplied.
+
+- `PressedDay({ day })` reports the date button. `selectedDay` controls selection.
+- `PressedOccurrence({ day, calendarId, occurrenceId })` reports the first date
+  of the pressed segment and its calendar-scoped identity. Pass the same
+  shape to `selectedOccurrence` to select the segment.
+- `PressedOverflow({ day })` lets the consumer decide how to display that
+  day's events.
+- `RequestedMonth({ month, day })` is emitted when PageUp or PageDown
+  requests another month, or an arrow leaves the visible grid. Set the
+  `month` prop to accept the request and restore focus to the requested day.
+
+Date buttons use one roving tab stop. Arrows move by a day or a week.
+`direction="rtl"` reverses horizontal movement. Home and End move to the
+edges of the week. Event and overflow buttons are in the normal tab order.
+Enter and Space activate buttons. Dates, weekdays and counts use `Intl`.
+Supply translated `labels.allDay`, `labels.continues` and `labels.week`
+as needed. `labels.overflow` is a visible template such as `+{count} more`.
+`labels.overflowLabel` takes accessible templates indexed by
+`Intl.PluralRules` categories, with `other` as the fallback.
+
+## Headless mini-month navigator
+
+Import `MiniMonth` or `MiniMonthNoDeps` from
+`@fridgedoor/calendar/ui/mini-month` with `@effect/ui-kit` installed. Pass
+`month`, `zone`, `locale` and `now`, plus optional `selectedDay`,
+`weekStartsOn` and `busyDays` (an array of Gregorian dates). The navigator
+composes UI Kit's Calendar for its date grid, native presses, roving focus,
+direction and keyboard paging. Draw the localized `title` in the `heading`
+part and use its `grid` table with `thead`, `tbody`, `weekRow`,
+`dayCell` and `dayNumber`. Use `previous` and `next` on native buttons.
+
+Handle `PressedDay({ day })` to update `selectedDay` and
+`RequestedMonth({ month })` to accept navigation. The consumer can also
+change the month when an outside date is picked. Busy dates carry
+`data-has-events` and an accessible description. Use `labels.hasEvents`,
+`labels.previous` and `labels.next` to translate the status and controls.
+
+### Month styling and paging
+
+Both views use the Agenda stylesheet imports, theme tokens, three optional
+looks and wall density described above. Their roots expose
+`data-fridgedoor-calendar` and `data-view="month"` or `"mini-month"`.
+Both expose `root`, `header-row`, `weekday-header`, `week-row`,
+`day-cell` and `day-number` parts. Month adds `week-number`, `event` and
+`overflow-trigger`. Mini-month adds `heading`, `grid`, `previous` and
+`next`. Day states are independent `data-today`, `data-selected`,
+`data-outside-month`, `data-weekend` and `data-past` flags. Event bars
+also expose `data-continues-before`, `data-continues-after`, `data-all-day`
+and `data-selected`. Month supplies the three Agenda event colour tokens
+and layout values `--fd-calendar-row-count`, `--fd-calendar-event-row`
+and `--fd-calendar-event-span`. Mini-month's busy dot accepts
+`--fd-calendar-busy-dot`. The theme uses CSS subgrid for MonthGrid's lanes.
+
+The `MonthPagerExample/swipe` workbench case places previous, current and
+next month grids in three plain pages of `@fridgedoor/carousel/pager`.
+The calendar runtime can be used independently of Pager.
 
 ## Feed synchronization
 
