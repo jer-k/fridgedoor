@@ -26,10 +26,23 @@ const workbenchCases = [
 
 const workbenchSetup = [
   "/src/styles.css",
+  "@fontsource/inter/latin-400.css",
+  "@fontsource/inter/latin-600.css",
+  "@fontsource/inter/latin-700.css",
+  "@fontsource/figtree/latin-400.css",
+  "@fontsource/figtree/latin-600.css",
+  "@fontsource/figtree/latin-700.css",
+  "@fontsource/fraunces/latin-700.css",
+  "@fontsource/nunito/latin-400.css",
+  "@fontsource/nunito/latin-700.css",
+  "@fontsource/caveat/latin-700.css",
   "@fridgedoor/calendar/ui/styles.css",
+  "@fridgedoor/calendar/ui/looks.css",
   "@fridgedoor/carousel/pager/styles.css",
   "@fridgedoor/carousel/carousel/styles.css",
   "@fridgedoor/carousel/lightbox/styles.css",
+  "@fridgedoor/carousel/looks.css",
+  "/src/workbench/photo-demos.css",
   "../../packages/carousel/src/carousel.cases.css",
 ];
 

@@ -1,0 +1,357 @@
+:where(:root, [data-look="gallery"], [data-look="ambient"], [data-look="fridge-door"]) {
+  --fd-carousel-surface: light-dark(#f5f5f7, #1c1c1e);
+  --fd-carousel-card: light-dark(#fff, #2c2c30);
+  --fd-carousel-ink: light-dark(#1d1d1f, #f5f5f7);
+  --fd-carousel-muted: light-dark(#54545a, #c5c5cb);
+  --fd-carousel-accent: light-dark(#075abb, #a5cbff);
+  --fd-carousel-tonal: light-dark(#e4efff, #2b425f);
+  --fd-carousel-focus: light-dark(#075abb, #a5cbff);
+  --fd-carousel-font: Inter, system-ui, sans-serif;
+  --fd-carousel-display-font: var(--fd-carousel-font);
+  --fd-carousel-caption-font: var(--fd-carousel-font);
+  --fd-carousel-radius: 24px;
+  --fd-carousel-button-radius: 100vw;
+  --fd-carousel-button-border: 1px solid transparent;
+  --fd-carousel-button-shadow: none;
+  --fd-carousel-frame-padding: 0px;
+  --fd-carousel-frame-space: 0px;
+  --fd-carousel-frame-radius: var(--fd-carousel-radius);
+  --fd-carousel-frame-shadow: none;
+  --fd-carousel-frame-rotation: 0deg;
+  --fd-carousel-frame-decoration: none;
+  --fd-carousel-frame-color: var(--fd-carousel-card);
+  --fd-carousel-frame-ink: var(--fd-carousel-ink);
+  --fd-carousel-dot-inline-size: 8px;
+  --fd-carousel-dot-block-size: 8px;
+  --fd-carousel-dot-selected-inline-size: 24px;
+  --fd-carousel-dot-color: var(--fd-carousel-muted);
+  --fd-carousel-dot-selected-color: var(--fd-carousel-accent);
+  --fd-carousel-dot-shadow: none;
+  --fd-carousel-viewer: #000;
+  --fd-carousel-viewer-panel: #1c1c1e;
+  --fd-carousel-viewer-text: #fff;
+  --fd-carousel-viewer-muted: #cdcdcf;
+  --fd-carousel-viewer-selected: #fff;
+  --fd-carousel-viewer-frame: 0px;
+  --fd-carousel-viewer-frame-color: transparent;
+  --fd-carousel-viewer-thumb-padding: 0px;
+  --fd-carousel-viewer-thumb-bottom: 0px;
+  --fd-carousel-viewer-thumb-radius: 10px;
+  --fd-carousel-viewer-button: #252528;
+}
+
+:where([data-look="ambient"]) {
+  --fd-carousel-surface: light-dark(#f7f9fe, #111318);
+  --fd-carousel-card: light-dark(#eceef4, #22252c);
+  --fd-carousel-ink: light-dark(#1a1c20, #ecedf4);
+  --fd-carousel-muted: light-dark(#484e5a, #bfc6d5);
+  --fd-carousel-accent: light-dark(#2c5ea8, #afc9ff);
+  --fd-carousel-tonal: light-dark(#d6e3ff, #29436e);
+  --fd-carousel-focus: light-dark(#2c5ea8, #b7ccff);
+  --fd-carousel-font: Figtree, system-ui, sans-serif;
+  --fd-carousel-radius: 32px;
+  --fd-carousel-button-radius: 20px;
+  --fd-carousel-dot-inline-size: 10px;
+  --fd-carousel-dot-block-size: 10px;
+  --fd-carousel-dot-selected-inline-size: 30px;
+  --fd-carousel-viewer: #111318;
+  --fd-carousel-viewer-panel: #1d2024;
+  --fd-carousel-viewer-muted: #c7ccd5;
+  --fd-carousel-viewer-selected: #b7ccff;
+  --fd-carousel-viewer-thumb-radius: 12px;
+  --fd-carousel-viewer-button: #292e38;
+}
+
+:where([data-look="fridge-door"]) {
+  --fd-carousel-surface: light-dark(#f3ece0, #29231e);
+  --fd-carousel-card: light-dark(#fffdf8, #392f28);
+  --fd-carousel-ink: light-dark(#2b2d42, #f3ece0);
+  --fd-carousel-muted: light-dark(#5c5f77, #dbccbb);
+  --fd-carousel-accent: light-dark(#9e361d, #ffb09a);
+  --fd-carousel-tonal: light-dark(#f5dcb5, #5b3a2e);
+  --fd-carousel-focus: light-dark(#984122, #ffd081);
+  --fd-carousel-font: Nunito, system-ui, sans-serif;
+  --fd-carousel-display-font: Fraunces, Georgia, serif;
+  --fd-carousel-caption-font: Caveat, "Segoe Print", cursive;
+  --fd-carousel-radius: 20px;
+  --fd-carousel-button-radius: 18px;
+  --fd-carousel-button-border: 3px solid currentColor;
+  --fd-carousel-button-shadow: 0 3px 0 currentColor;
+  --fd-carousel-frame-padding: clamp(8px, 1.1vw, 20px);
+  --fd-carousel-frame-space: clamp(10px, 1.4vw, 24px);
+  --fd-carousel-frame-radius: 2px;
+  --fd-carousel-frame-shadow: 0 8px 25px #2d1d1c33;
+  --fd-carousel-frame-rotation: -1.5deg;
+  --fd-carousel-frame-decoration: "";
+  --fd-carousel-frame-color: #fffdf8;
+  --fd-carousel-frame-ink: #2b2d42;
+  --fd-carousel-dot-inline-size: 16px;
+  --fd-carousel-dot-block-size: 16px;
+  --fd-carousel-dot-selected-inline-size: 20px;
+  --fd-carousel-dot-color: #2a9d8f;
+  --fd-carousel-dot-selected-color: #e4572e;
+  --fd-carousel-dot-shadow: inset 0 -3px 0 #0003;
+  --fd-carousel-viewer: #1e1a17;
+  --fd-carousel-viewer-panel: #302722;
+  --fd-carousel-viewer-text: #f3ece0;
+  --fd-carousel-viewer-muted: #d9cdb8;
+  --fd-carousel-viewer-selected: #f2b134;
+  --fd-carousel-viewer-frame: 6px;
+  --fd-carousel-viewer-frame-color: #fffdf8;
+  --fd-carousel-viewer-thumb-padding: 4px;
+  --fd-carousel-viewer-thumb-bottom: 9px;
+  --fd-carousel-viewer-thumb-radius: 2px;
+  --fd-carousel-viewer-button: #29211d;
+}
+
+:where([data-theme="light"]) {
+  --fd-carousel-scheme: light;
+}
+
+:where([data-theme="dark"]) {
+  --fd-carousel-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root) {
+    --fd-carousel-system-scheme: dark;
+  }
+}
+
+:where([data-density="standard"]) {
+  --fd-carousel-target: 44px;
+  --fd-carousel-font-size: 1rem;
+}
+
+:where([data-density="wall"]) {
+  --fd-carousel-target: 56px;
+  --fd-carousel-font-size: 1.25rem;
+}
+
+:where([data-carousel-root], [data-pager-root], [data-lightbox-root]) {
+  color-scheme: var(--fd-carousel-scheme, var(--fd-carousel-system-scheme, light));
+  color: var(--fd-carousel-ink);
+  font: var(--fd-carousel-font-size, 1rem) / 1.4 var(--fd-carousel-font);
+}
+
+:where([data-carousel-root], [data-pager-root])
+  :where([data-part="viewport"]):not(:where([data-lightbox-viewport])) {
+  border-radius: var(--fd-carousel-radius);
+  background: var(--fd-carousel-surface);
+}
+
+:where([data-carousel-root], [data-pager-root], [data-lightbox-root])
+  :where(
+    button:is(
+      [data-part="previous"],
+      [data-part="next"],
+      [data-part="rotation"],
+      [data-part="close"],
+      [data-part="zoom-in"],
+      [data-part="zoom-out"],
+      [data-part="indicator"],
+      [data-part="thumbnail"]
+    )
+  ) {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-inline-size: max(44px, var(--fd-carousel-target, 44px));
+  min-block-size: max(44px, var(--fd-carousel-target, 44px));
+  padding: 0.35em 0.65em;
+  background: var(--fd-carousel-card);
+  color: var(--fd-carousel-ink);
+  border: var(--fd-carousel-button-border);
+  border-radius: var(--fd-carousel-button-radius);
+  box-shadow: var(--fd-carousel-button-shadow);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:where([data-carousel-root], [data-lightbox-root]) :where([data-part="rotation"]) {
+  background: var(--fd-carousel-tonal);
+  color: var(--fd-carousel-accent);
+}
+
+:where([data-carousel-root]) :where([data-part="indicator"]) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+:where([data-carousel-root]) :where([data-part="indicator"] > [data-part="dot"]) {
+  display: block;
+  inline-size: var(--fd-carousel-dot-inline-size);
+  block-size: var(--fd-carousel-dot-block-size);
+  border-radius: 100vw;
+  background: var(--fd-carousel-dot-color);
+  box-shadow: var(--fd-carousel-dot-shadow);
+}
+
+:where([data-carousel-root])
+  :where([data-part="indicator"][data-carousel-index]:nth-child(3n + 2)) {
+  --fd-carousel-dot-color: var(--fd-carousel-magnet-second, var(--fd-carousel-muted));
+}
+
+:where([data-carousel-root])
+  :where([data-part="indicator"][data-carousel-index]:nth-child(3n + 3)) {
+  --fd-carousel-dot-color: var(--fd-carousel-magnet-third, var(--fd-carousel-muted));
+}
+
+:where([data-look="fridge-door"]) {
+  --fd-carousel-magnet-second: #f2b134;
+  --fd-carousel-magnet-third: #6689b5;
+}
+
+:where([data-look="gallery"], [data-look="ambient"]) {
+  --fd-carousel-magnet-second: initial;
+  --fd-carousel-magnet-third: initial;
+}
+
+/* Rotation progress hook for Gallery, Ambient and Fridge-door. */
+:where([data-carousel-root]) :where([data-part="indicator"][aria-selected="true"]) {
+  position: relative;
+}
+
+:where([data-carousel-root])
+  :where([data-part="indicator"][aria-selected="true"] > [data-part="dot"]) {
+  inline-size: var(--fd-carousel-dot-selected-inline-size);
+  background: var(--fd-carousel-dot-selected-color);
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+
+:where([data-carousel-root], [data-pager-root], [data-lightbox-root]) :where(button:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:where([data-carousel-root], [data-pager-root], [data-lightbox-root]):focus-visible,
+:where([data-carousel-root], [data-pager-root], [data-lightbox-root])
+  :where(button, [data-part="panel"]):focus-visible {
+  outline: 3px solid var(--fd-carousel-focus);
+  outline-offset: 2px;
+}
+
+:where([data-carousel-root]) :where([data-part="photo-frame"]) {
+  position: relative;
+  box-sizing: border-box;
+  margin: var(--fd-carousel-frame-space);
+  padding: var(--fd-carousel-frame-padding);
+  border-radius: var(--fd-carousel-frame-radius);
+  background: var(--fd-carousel-frame-color);
+  color: var(--fd-carousel-frame-ink);
+  box-shadow: var(--fd-carousel-frame-shadow);
+  rotate: var(--fd-carousel-frame-rotation);
+}
+
+:where([data-carousel-root]) :where([data-part="slide"]:nth-child(even)) {
+  --fd-carousel-frame-rotation: calc(-1 * var(--fd-carousel-alternate-rotation, 0deg));
+}
+
+:where([data-look="fridge-door"]) {
+  --fd-carousel-alternate-rotation: -1.5deg;
+}
+
+:where([data-look="gallery"], [data-look="ambient"]) {
+  --fd-carousel-alternate-rotation: 0deg;
+}
+
+:where([data-carousel-root]) :where([data-part="photo-frame"])::after {
+  content: var(--fd-carousel-frame-decoration);
+  position: absolute;
+  inset: calc(var(--fd-carousel-pin-size, 24px) / -3) auto auto 50%;
+  translate: -50% 0;
+  inline-size: var(--fd-carousel-pin-size, 24px);
+  block-size: var(--fd-carousel-pin-size, 24px);
+  border-radius: 50%;
+  background: #e4572e;
+  box-shadow:
+    inset 0 -4px 0 #0003,
+    0 3px 7px #0004;
+  pointer-events: none;
+}
+
+:where([data-carousel-root]) :where([data-part="caption"]) {
+  padding: 0.65em 0.85em;
+  font-family: var(--fd-carousel-caption-font);
+  font-weight: 700;
+}
+
+:where([data-lightbox-root]) {
+  --fd-carousel-focus: var(--fd-carousel-viewer-selected);
+  color: var(--fd-carousel-viewer-text);
+}
+
+[data-lightbox-root] [data-lightbox-backdrop] {
+  background: var(--fd-carousel-viewer);
+}
+
+:where([data-lightbox-root]) :where([data-lightbox-popup]) {
+  color: var(--fd-carousel-viewer-text);
+}
+
+:where([data-lightbox-root])
+  :where(
+    button:is(
+      [data-part="close"],
+      [data-part="zoom-in"],
+      [data-part="zoom-out"],
+      [data-part="next"],
+      [data-part="previous"],
+      [data-part="thumbnail"]
+    )
+  ) {
+  color: var(--fd-carousel-viewer-text);
+  background: var(--fd-carousel-viewer-button);
+}
+
+:where([data-lightbox-root])
+  :where([data-part="caption"], [data-part="info"], [data-part="filmstrip"]) {
+  color: var(--fd-carousel-viewer-text);
+}
+
+:where([data-lightbox-root]) :where([data-part="info"]) {
+  background: var(--fd-carousel-viewer-panel);
+  border-radius: var(--fd-carousel-radius);
+}
+
+:where([data-lightbox-root]) :where([data-part="thumbnail"]) {
+  box-shadow: none;
+  border: 0;
+  border-radius: var(--fd-carousel-viewer-thumb-radius);
+  padding: var(--fd-carousel-viewer-thumb-padding);
+  padding-block-end: var(--fd-carousel-viewer-thumb-bottom);
+}
+
+:where([data-lightbox-root]) :where([data-part="thumbnail"][aria-current="true"]) {
+  outline: 2px solid var(--fd-carousel-viewer-selected);
+  outline-offset: 2px;
+}
+
+:where([data-lightbox-root]) :where([data-part="thumbnail"][aria-current="true"]:focus-visible) {
+  outline: 3px dashed var(--fd-carousel-viewer-selected);
+  outline-offset: 3px;
+}
+
+[data-lightbox-root]
+  [data-lightbox-popup]
+  :is(
+    [data-part="close"],
+    [data-part="zoom-in"],
+    [data-part="zoom-out"],
+    [data-part="previous"],
+    [data-part="next"]
+  ) {
+  min-inline-size: max(44px, var(--fd-carousel-target, 44px));
+  min-block-size: max(44px, var(--fd-carousel-target, 44px));
+}
+
+:where([data-lightbox-root]) :where([data-lightbox-photo] > img) {
+  box-sizing: border-box;
+  border: var(--fd-carousel-viewer-frame) solid var(--fd-carousel-viewer-frame-color);
+  border-block-end-width: calc(3 * var(--fd-carousel-viewer-frame));
+  background: var(--fd-carousel-viewer-frame-color);
+}

@@ -86,7 +86,7 @@ with an empty string when true.
 
 | Part               | Contract                                                                                                                                                                                                                                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`             | Named region rendered as `div`, `section`, or `article`. Sets `data-orientation` and flags `data-swiping`, `data-settling`, `data-at-start`, `data-at-end`. `data-jump` stays present when the latest index change skipped pages.                                                                         |
+| `root`             | Named region rendered as `div`, `section`, or `article`. Sets `data-pager-root`, `data-orientation` and flags `data-swiping`, `data-settling`, `data-at-start`, `data-at-end`. `data-jump` stays present when the latest index change skipped pages.                                                      |
 | `viewport`         | Hosts gesture tracking and clips the moving track. Carries `data-orientation` and the stylesheet hook `data-pager-viewport`.                                                                                                                                                                              |
 | `track`            | Translates all rendered pages together.                                                                                                                                                                                                                                                                   |
 | `pages`            | Array of `{ index, page }`. The `page` part accepts `div`, `section`, `article`, or `li` and has a signed `data-offset` relative to the current index, including offsets beyond ±1 with larger overscan. The current page has `data-current`. Other pages are inert and hidden from assistive technology. |
@@ -593,3 +593,65 @@ its animation.
   primitives in Chromium and WebKit. The Dialog holds its exit until the
   animation finishes. If no thumbnail is available, the image fades.
   Reduced motion skips the transition.
+
+## Optional looks
+
+Import the layout stylesheet for each component you use, then add
+`@fridgedoor/carousel/looks.css` for the visual treatment. The look stylesheet
+covers Pager, Carousel and Lightbox. Use it with your own layout and content.
+
+```html
+<html lang="en" data-look="ambient" data-theme="dark" data-density="wall"></html>
+```
+
+The component root or any ancestor can set these attributes. The nearest
+setting wins on each axis.
+
+| Attribute      | Values                              | Default                     |
+| -------------- | ----------------------------------- | --------------------------- |
+| `data-look`    | `gallery`, `ambient`, `fridge-door` | Gallery                     |
+| `data-theme`   | `light`, `dark`                     | System color scheme         |
+| `data-density` | `standard`, `wall`                  | Standard, with 44px targets |
+
+Wall density scales the text and uses 56px targets. The Lightbox uses a
+dark viewing palette in either color scheme. Gallery uses Inter, Ambient
+uses Figtree, and Fridge-door uses Nunito, Fraunces and Caveat. The stylesheet
+declares fallback stacks. Supply the fonts in your app if you want them.
+
+Override the `--fd-carousel-*` custom properties on the component or in its
+look scope. The main tokens include `--fd-carousel-surface`,
+`--fd-carousel-card`, `--fd-carousel-ink`, `--fd-carousel-accent`,
+`--fd-carousel-focus`, `--fd-carousel-radius`,
+`--fd-carousel-button-radius` and `--fd-carousel-target`. The
+`--fd-carousel-viewer-*` tokens style the Lightbox. The calendar's optional
+Agenda looks use the same attributes.
+
+Use `data-part="photo-frame"` on a figure or inner wrapper inside a slide
+and `data-part="caption"` on its caption. The Fridge-door look rotates only
+the inner frame. For a visual indicator, put an aria-hidden
+`data-part="dot"` inside the named indicator button. Lightbox consumers can
+use `data-part="info"` for a details panel and `data-part="filmstrip"` for
+the thumbnail list. Mark its buttons with `data-part="thumbnail"` and use
+`aria-current="true"` for the selected photo.
+
+## Workbench photo credits
+
+The workbench bundles these Lorem Picsum photos as WebP at 320px, 1280px and
+2400px on the long edge. The files and photo manifest live in the web app's
+workbench fixtures. The photos are covered by the
+[Unsplash License](https://unsplash.com/license).
+
+- Beach with Dad by [Danielle MacInnes](https://unsplash.com/photos/1DkWWN1dr-s)
+- Lake day by [Roberto Nickson](https://unsplash.com/photos/7BjmDICVloE)
+- Under the rainbow by [Jared Erondu](https://unsplash.com/photos/j4PaE7E2_Ws)
+- The quiet dock by [Ales Krivec](https://unsplash.com/photos/HkTMcmlMOUQ)
+- Sunday morning by [Giu Vicente](https://unsplash.com/photos/Bi4szXGcCAM)
+- Fresh raspberries by [Glen Carrie](https://unsplash.com/photos/FjjUVn_KHLU)
+- The coastal road by [Artur Pokusin](https://unsplash.com/photos/paNkUbhQj3Q)
+- Berry picking by [Maja Petric](https://unsplash.com/photos/vGQ49l9I4EE)
+- Golden hour by [Jordan McQueen](https://unsplash.com/photos/1vsFPX_DLTM)
+- Over the green hills by [Biegun Wschodni](https://unsplash.com/photos/vD3L-rN_qNw)
+- Above the pines by [Giovanni Corte](https://unsplash.com/photos/n9SLYuyyZhQ)
+- Biscuit by [Yamon Figurs](https://unsplash.com/photos/2zlxFmByClI)
+- Last light by [Joshua Hibbert](https://unsplash.com/photos/Pn6iimgM-wo)
+- Mountain reflections by [Daniel Roe](https://unsplash.com/photos/lpjb_UMOyx8)

@@ -11,7 +11,8 @@
     "./carousel": "./src/carousel.ts",
     "./carousel/styles.css": "./src/carousel.css",
     "./lightbox": "./src/lightbox.ts",
-    "./lightbox/styles.css": "./src/lightbox.css"
+    "./lightbox/styles.css": "./src/lightbox.css",
+    "./looks.css": "./src/looks.css"
   },
   "devDependencies": {
     "@effect/ui": "catalog:",
