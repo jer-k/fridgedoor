@@ -1,8 +1,8 @@
-import { UiSchema } from "@effect/ui";
+import { Component, Mount, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Case } from "@effect/ui/testing";
 import { Lightbox } from "@fridgedoor/carousel/lightbox";
-import { Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { Look, photoDate, photos } from "./photo-fixtures.ts";
 
 const album = [
@@ -21,6 +21,39 @@ const album = [
   photos["1051"],
   photos["1066"],
 ];
+
+const RevealFilmstripPhoto = Mount.make(
+  "RevealFilmstripPhoto",
+  { args: { index: Schema.Int } },
+  (strip: HTMLElement, _initial, changes) =>
+    Stream.runForEach(changes, ({ index }) =>
+      Effect.callback<void>((resume) => {
+        const frame = requestAnimationFrame(() => {
+          const thumbnail = strip.children.item(index);
+
+          if (thumbnail !== null) {
+            const bounds = strip.getBoundingClientRect();
+            const photo = thumbnail.getBoundingClientRect();
+            const left = bounds.left + strip.clientLeft;
+            const top = bounds.top + strip.clientTop;
+
+            strip.scrollBy({
+              left:
+                Math.min(0, photo.left - left) +
+                Math.max(0, photo.right - left - strip.clientWidth),
+              top:
+                Math.min(0, photo.top - top) + Math.max(0, photo.bottom - top - strip.clientHeight),
+              behavior: "instant",
+            });
+          }
+
+          resume(Effect.void);
+        });
+
+        return Effect.sync(() => cancelAnimationFrame(frame));
+      }),
+    ).pipe(Effect.as(Component.noop)),
+);
 
 const LightboxDemoMessage = UiSchema.TaggedEnum({
   RequestedLightboxOpen: { index: Schema.Int },
@@ -45,6 +78,10 @@ const LightboxDemo = Html.component({
   view: (h, model) => {
     const { look } = h.props;
     const current = album[model.index]!;
+
+    const filmstrip = h.nav
+      .class("photo-filmstrip")
+      .attrs({ "data-part": "filmstrip", "aria-label": "Album photos" });
 
     return Lightbox(h, {
       props: {
@@ -163,25 +200,25 @@ const LightboxDemo = Html.component({
                           })
                           .children(current.photographer),
                       ),
-                    h.nav
-                      .class("photo-filmstrip")
-                      .attrs({ "data-part": "filmstrip", "aria-label": "Album photos" })
-                      .children(
-                        album.map((photo, index) =>
-                          h.button
-                            .key(photo.id)
-                            .attrs({
-                              type: "button",
-                              "data-part": "thumbnail",
-                              "aria-current": index === model.index ? "true" : undefined,
-                              "aria-label": photo.caption,
-                            })
-                            .on("click", LightboxDemoMessage.PressedFilmstripPhoto({ index }))
-                            .children(
-                              h.img.attrs({ src: photo.thumb.url, alt: "", draggable: "false" }),
-                            ),
-                        ),
+                    (model.open
+                      ? filmstrip.onMount(RevealFilmstripPhoto({ index: model.index }))
+                      : filmstrip
+                    ).children(
+                      album.map((photo, index) =>
+                        h.button
+                          .key(photo.id)
+                          .attrs({
+                            type: "button",
+                            "data-part": "thumbnail",
+                            "aria-current": index === model.index ? "true" : undefined,
+                            "aria-label": photo.caption,
+                          })
+                          .on("click", LightboxDemoMessage.PressedFilmstripPhoto({ index }))
+                          .children(
+                            h.img.attrs({ src: photo.thumb.url, alt: "", draggable: "false" }),
+                          ),
                       ),
+                    ),
                   ),
                 lightbox
                   .announcer(h.p)

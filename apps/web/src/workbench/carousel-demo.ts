@@ -96,6 +96,7 @@ export const CarouselDemo = Html.component({
           .class("photo-carousel")
           .attrs({
             "data-look": look,
+            "data-density": slideshow ? "wall" : undefined,
             "data-photo-layout": layout,
           })
           .children(

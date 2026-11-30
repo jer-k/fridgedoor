@@ -499,17 +499,8 @@
   }
 }
 
-@media (min-width: 1400px) {
-  .photo-demo,
-  .photo-carousel {
-    --fd-carousel-target: 56px;
-    --fd-carousel-font-size: 1.25rem;
-    --fd-calendar-look-target: 56px;
-  }
-
-  .photo-carousel[data-photo-layout="slideshow"] {
-    --fd-carousel-pin-size: 42px;
-  }
+.photo-carousel[data-photo-layout="slideshow"][data-density="wall"] {
+  --fd-carousel-pin-size: 42px;
 }
 
 .photo-album-grid {

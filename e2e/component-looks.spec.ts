@@ -125,6 +125,56 @@ for (const look of looks) {
     }
   });
 
+  test(`${look} keeps the countdown on the rotating outer carousel`, async ({ page }) => {
+    const workbench = await openDemo(page, `NestedCountdown/${look}`);
+    const outer = workbench.getByRole("region", { name: "Outer carousel" });
+    const inner = outer.getByRole("region", { name: "Inner carousel" });
+
+    const outerDot = outer
+      .getByRole("tablist", { name: "Outer slides" })
+      .getByRole("tab", { selected: true })
+      .locator('[data-part="dot"]');
+
+    const innerDot = inner.getByRole("tab", { selected: true }).locator('[data-part="dot"]');
+    const pseudo = look === "fridge-door" ? "::before" : "::after";
+
+    await expect(outer).toHaveAttribute("data-rotation-cycle", /^[ab]$/);
+    await expect(inner).not.toHaveAttribute("data-rotation-cycle");
+    expect((await countdownStyles(outerDot, pseudo)).name).toMatch(/^fd-carousel-countdown-[ab]$/);
+    expect((await countdownStyles(innerDot, pseudo)).name).toBe("none");
+  });
+
+  test(`${look} reveals the active album thumbnail on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openDemo(page, `LightboxDemo/album-${look}`);
+
+    const dialog = page.getByRole("dialog", { name: "Photo viewer" });
+    const thumbnails = dialog.getByRole("navigation", { name: "Album photos" }).getByRole("button");
+    const next = dialog.getByRole("button", { name: "Next photo" });
+    const beyondInitialStrip = thumbnails.nth(8);
+
+    await page.getByRole("button", { name: "Mountain reflections" }).click();
+    await expect(thumbnails.first()).toHaveAttribute("aria-current", "true");
+    await expect(beyondInitialStrip).not.toBeInViewport();
+
+    await next.focus();
+
+    for (let index = 1; index <= 8; index++) {
+      await next.click();
+      await expect(thumbnails.nth(index)).toHaveAttribute("aria-current", "true");
+    }
+
+    await expect(beyondInitialStrip).toBeInViewport({ ratio: 0.99 });
+    await expect(next).toBeFocused();
+    await dialog.getByRole("button", { name: "Close viewer" }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.locator(".photo-album-grid").getByRole("button", { name: "Sunday morning" }).click();
+    await expect(thumbnails.last()).toHaveAttribute("aria-current", "true");
+    await expect(thumbnails.last()).toBeInViewport({ ratio: 0.99 });
+  });
+
   for (const demo of demos) {
     const path = `${demo.path}-${look}`;
 
@@ -149,15 +199,13 @@ for (const look of looks) {
         await expect(close).toBeVisible();
         await expect(dialog).not.toHaveAttribute("data-lightbox-transition");
 
-        const targetSize = testInfo.project.name.endsWith("wall display") ? 56 : 44;
-
         for (const button of [
           close,
           ...(await dialog.getByRole("button", { name: /Zoom (in|out)/ }).all()),
         ]) {
           const box = (await button.boundingBox())!;
-          expect(box.width).toBeGreaterThanOrEqual(targetSize);
-          expect(box.height).toBeGreaterThanOrEqual(targetSize);
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
         }
 
         const portrait = dialog.getByRole("img", {
@@ -194,7 +242,16 @@ for (const look of looks) {
           const thumbnail = page.getByRole("tab", { name: "Biscuit" });
           await thumbnail.click();
           await expect(thumbnail).toHaveAttribute("aria-selected", "true");
-          await expectCarouselPhotos(page.getByRole("region", { name: demo.region }));
+
+          const biscuit = page
+            .getByRole("region", { name: demo.region })
+            .getByRole("group", { name: "Biscuit", exact: true });
+
+          await expect(biscuit).toHaveAttribute("data-selected", "");
+          await expect(biscuit).toBeInViewport({ ratio: 0.99 });
+          await expectLoaded(
+            biscuit.getByRole("img", { name: "An English bulldog looking to the side" }),
+          );
         }
 
         if (demo.path === "AgendaDemo/home") {
@@ -274,6 +331,7 @@ test("ambient slideshow caption, tabs and controls do not intersect", async ({ p
 });
 
 test("looks inherit independently from theme and density", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   const root = await openDemo(page, "AgendaDemo/home-gallery");
   const carousel = root.getByRole("region", { name: "Recent photos" });
   const agenda = root.getByRole("region", { name: "Agenda" });
@@ -285,7 +343,14 @@ test("looks inherit independently from theme and density", async ({ page }) => {
   await expect(carousel).toHaveCSS("font-family", "Inter, system-ui, sans-serif");
   await expect(agenda).toHaveCSS("font-family", "Inter, system-ui, sans-serif");
 
-  await page.locator("html").evaluate((html) => {
+  const html = page.locator("html");
+  await html.evaluate((element) => {
+    element.dataset.density = "standard";
+  });
+  await expect(next).toHaveCSS("min-width", "44px");
+  await expect(market).toHaveCSS("min-height", "44px");
+
+  await html.evaluate((html) => {
     html.dataset.look = "ambient";
     html.dataset.theme = "dark";
     html.dataset.density = "wall";
