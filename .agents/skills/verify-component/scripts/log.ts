@@ -3,19 +3,16 @@ import { basename, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Json, JsonObject } from "effect/Schema";
 import {
-  browserFile,
   commandArgs,
   failCli,
   getInstance,
   integer,
-  isAlive,
+  openCase,
   outputPath,
-  readJson,
   required,
-  sameProcess,
   writeJson,
 } from "./common.ts";
-import type { BrowserRecord, Instance } from "./common.ts";
+import type { BrowserRecord } from "./common.ts";
 import { withMcp } from "./mcp.ts";
 import type { connectMcp, Session } from "./mcp.ts";
 
@@ -47,21 +44,6 @@ interface EntryFrame extends JsonObject {
 interface Expectation {
   name: string;
   value: Json;
-}
-
-function openCase(instance: Instance) {
-  const browser = readJson<BrowserRecord>(browserFile);
-
-  if (
-    !browser ||
-    !isAlive(browser) ||
-    !browser.runDir ||
-    !sameProcess(browser.instance, instance) ||
-    !browser.sessions.length
-  )
-    return undefined;
-
-  return browser;
 }
 
 function splitField(field: string, option: string) {

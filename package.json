@@ -18,6 +18,7 @@
     "verify": "pnpm check && pnpm build && pnpm test:e2e"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@effect/tsgo": "catalog:",
     "@effect/vitest": "catalog:",
     "@oxlint/plugins": "1.88.0",

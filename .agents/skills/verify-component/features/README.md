@@ -20,9 +20,35 @@ Follow [verify-component](../SKILL.md) for launch, diagnostics and cleanup.
 - If a check fails, preserve that result and continue other independent
   checks. Report where the journey failed and retain the evidence on cleanup.
 
+## Probes
+
+Run `probe.ts all <Component/case>` when checking a case's accessibility,
+touch targets, device layouts and log health. Run the suite with
+`--all-cases` when a change can affect several cases. Use
+`log-health --gesture` for gesture-driven components. Keep the run directory
+and cite the case, rule and evidence for any finding.
+
+Axe findings are unaccepted by default. For an explicitly accepted
+finding, create `allowlists/<Component>/<case>.a11y.json` under this feature
+map. Store an array of entries, each with an exact axe rule ID in `rule`,
+the node's exact `target` array copied from `axe.json`, and a `reason`
+describing why the finding is accepted. The comparison includes the full
+selector path, including frame or shadow DOM selectors where present.
+Accepted findings appear as warnings and remain in the full axe evidence.
+Record one entry per accepted rule and target pair.
+
+For an accepted `target-indeterminate` finding, use
+`allowlists/<Component>/<case>.targets.json`. Each entry must have the exact
+`frame` array and `target` selector from the finding, plus a `reason`. The
+top document's frame array is `["top"]`. For an inaccessible frame use its
+last frame-path segment as `target`. A missed hit fails even if the control
+has an accepted indeterminate finding.
+
 ## Features
 
 ### Carousel
 
 - [Previous and Next controls](carousel/controls.md) exercises the initial
   bound and moves one photo in each direction.
+
+- [Device and health probes](carousel/probes.md) records the Carousel and Pager baseline.

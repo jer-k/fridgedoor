@@ -61,7 +61,7 @@ export const CarouselNoDeps = CarouselDef.make({
       );
 
     return {
-      root: p.part(["div", "section", "article", "main"], (b) =>
+      root: p.part(["div", "section", "article"], (b) =>
         b.attrs({
           role: "region",
           "aria-label": props.label,
@@ -112,7 +112,7 @@ export const CarouselNoDeps = CarouselDef.make({
           selected,
           inView,
           near: nearby,
-          slide: p.part(["div", "section", "article", "li"], (b) =>
+          slide: p.part(["div", "section"], (b) =>
             b.attrs({
               id: hasPanel ? undefined : slideId(id),
               role: "group",
@@ -125,7 +125,7 @@ export const CarouselNoDeps = CarouselDef.make({
               "data-near": flag(nearby),
             }),
           ),
-          panel: p.part((b) =>
+          panel: p.part(["div", "section"], (b) =>
             hasPanel
               ? b.attrs({
                   "data-part": "panel",
@@ -150,7 +150,7 @@ export const CarouselNoDeps = CarouselDef.make({
           .on("click", CarouselMessage.PressedRotation()),
       ),
       playing,
-      indicators: p.part(["div", "section", "nav"], (b) =>
+      indicators: p.part(["div", "nav"], (b) =>
         b
           .attrs({
             role: "tablist",
@@ -193,7 +193,7 @@ export const CarouselNoDeps = CarouselDef.make({
         };
       }),
       selectedIndex: index,
-      announcer: p.part((b) =>
+      announcer: p.part(["div", "p", "section", "span"], (b) =>
         b.attrs({
           "data-part": "announcer",
           role: "status",

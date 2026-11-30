@@ -221,6 +221,21 @@ export function getInstance() {
   return instance;
 }
 
+export function openCase(instance: Instance) {
+  const browser = readJson<BrowserRecord>(browserFile);
+
+  if (
+    !browser?.caseId ||
+    !browser.runDir ||
+    !browser.sessions.length ||
+    !isAlive(browser) ||
+    !sameProcess(browser.instance, instance)
+  )
+    return undefined;
+
+  return { ...browser, caseId: browser.caseId, runDir: browser.runDir };
+}
+
 export const workbenchUrl = (port: number) => `http://127.0.0.1:${port}/__workbench/`;
 
 export function caseSegments(caseId: string) {

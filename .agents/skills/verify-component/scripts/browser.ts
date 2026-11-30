@@ -40,6 +40,7 @@ import {
 } from "./common.ts";
 import type { BrowserRecord, Instance, ProcessIdentity } from "./common.ts";
 import { waitForSessions } from "./mcp.ts";
+import { inspectPage } from "./probe-page.ts";
 
 const options = {
   viewport: { type: "string" },
@@ -53,6 +54,7 @@ const options = {
   distance: { type: "string" },
   input: { type: "string", default: "touch" },
   rest: { type: "boolean" },
+  axis: { type: "string" },
   aria: { type: "boolean" },
   path: { type: "string" },
 } satisfies NonNullable<Parameters<typeof parseArgs>[0]>["options"];
@@ -63,7 +65,7 @@ const commandOptions: ReadonlyMap<string, readonly string[]> = new Map([
   ["open", ["viewport", "bare"]],
   ["click", roleAndName],
   ["expect", [...roleAndName, "text", "attr", "disabled", "enabled"]],
-  ["swipe", [...roleAndName, "distance", "input", "rest"]],
+  ["swipe", [...roleAndName, "distance", "input", "rest", "axis"]],
   ["settle", roleAndName],
   ["key", []],
   ["clock", []],
@@ -82,8 +84,12 @@ function parseCommand(command: string, args: string[]) {
   return commandArgs(command, args, options, accepted);
 }
 
-async function drive(page: Page, runDir: string, argv: string[]) {
+async function drive(page: Page, runDir: string, argv: string[], caseId: string) {
   const [command = "", ...args] = argv;
+
+  if (command === "inspect-probe")
+    return JSON.stringify(await inspectPage(page, runDir, caseId, args));
+
   const { positionals, values } = parseCommand(command, args);
   const [subcommand, arg] = positionals;
 
@@ -147,7 +153,11 @@ async function drive(page: Page, runDir: string, argv: string[]) {
 
       if (input !== "touch" && input !== "mouse")
         throw new Error("Expected touch or mouse. Found " + input);
-      await drag(page, target(), input, distance, values.rest);
+      const axis = values.axis ?? "horizontal";
+
+      if (axis !== "horizontal" && axis !== "vertical")
+        throw new Error("Expected horizontal or vertical. Found " + axis);
+      await drag(page, target(), input, distance, values.rest, axis);
 
       return "Swiped " + JSON.stringify(values.name);
     }
@@ -205,8 +215,10 @@ async function drive(page: Page, runDir: string, argv: string[]) {
   }
 }
 
-async function openPage(page: Page, instance: Instance, caseId: string, bare: boolean) {
+function trackPageRoots(page: Page, instance: Instance) {
   const roots = new Map<WebSocket, string[]>();
+  let revision = 0;
+  const current = () => [...new Set([...roots.values()].flat())].sort();
   const controlUrl = `ws://127.0.0.1:${instance.devtoolsPort}/control`;
 
   page.on("websocket", (socket) => {
@@ -217,12 +229,24 @@ async function openPage(page: Page, instance: Instance, caseId: string, bare: bo
       const frame: { sessions?: string[] } = JSON.parse(String(payload));
 
       if (Array.isArray(frame.sessions)) {
+        const previous = JSON.stringify(current());
         roots.set(socket, frame.sessions);
+
+        if (previous !== JSON.stringify(current())) revision++;
       }
     });
-    socket.on("close", () => roots.delete(socket));
+    socket.on("close", () => {
+      const previous = JSON.stringify(current());
+      roots.delete(socket);
+
+      if (previous !== JSON.stringify(current())) revision++;
+    });
   });
 
+  return () => ({ roots: current(), revision });
+}
+
+async function openPage(page: Page, instance: Instance, caseId: string, bare: boolean) {
   const url =
     workbenchUrl(instance.port) +
     caseSegments(caseId).map(encodeURIComponent).join("/") +
@@ -243,10 +267,6 @@ async function openPage(page: Page, instance: Instance, caseId: string, bare: bo
 
   if (!(await ready.count()))
     throw new Error("Case failed to mount: " + (await failure.first().innerText()));
-
-  return waitForSessions(instance.devtoolsPort, () =>
-    [...new Set([...roots.values()].flat())].sort(),
-  );
 }
 
 async function serve(socketPath: string, instance: Instance, identity: ProcessIdentity) {
@@ -262,6 +282,7 @@ async function serve(socketPath: string, instance: Instance, identity: ProcessId
   };
 
   let page: Page | undefined;
+  let pageRoots: ReturnType<typeof trackPageRoots> | undefined;
   let queue = Promise.resolve();
 
   async function execute(argv: string[]) {
@@ -297,9 +318,15 @@ async function serve(socketPath: string, instance: Instance, identity: ProcessId
       try {
         page = await context.newPage();
         page.setDefaultTimeout(5000);
-        record.sessions = await openPage(page, instance, caseId, values.bare ?? false);
+        const tracked = trackPageRoots(page, instance);
+        pageRoots = tracked;
+        await openPage(page, instance, caseId, values.bare ?? false);
+        record.sessions = await waitForSessions(instance.devtoolsPort, () => tracked().roots);
         writeJson(browserFile, record);
       } catch (error) {
+        await page
+          ?.screenshot({ path: outputPath("open-failed.png", runDir), timeout: 5000 })
+          .catch((captureError) => console.warn(errorMessage(captureError)));
         page = undefined;
         await context.close();
         throw error;
@@ -313,7 +340,9 @@ async function serve(socketPath: string, instance: Instance, identity: ProcessId
     if (!page || !runDir || !record.sessions.length)
       throw new Error("Open a workbench case first.");
 
-    return drive(page, runDir, argv);
+    if (command === "inspect-roots") return JSON.stringify(pageRoots?.());
+
+    return drive(page, runDir, argv, required(record.caseId ?? undefined, "an open case ID"));
   }
 
   const server = createServer((incoming, response) => {
@@ -496,12 +525,10 @@ async function runCommand(command: string, argv: string[], evidencePath?: string
   }
 
   if (command === "run-dir") {
-    console.log(required(record.runDir ?? undefined, "an open case with an evidence directory"));
-
-    return;
+    return required(record.runDir ?? undefined, "an open case with an evidence directory");
   }
 
-  console.log(await send(record.socket, argv));
+  return send(record.socket, argv);
 }
 
 async function main() {
@@ -527,6 +554,16 @@ async function main() {
     return serve(pending.socket, instance, { pid: pending.pid, startTicks: pending.startTicks });
   }
 
+  const result = await runBrowser(argv);
+
+  if (result !== undefined) console.log(result);
+}
+
+/** Use the same worker, lifecycle lock and action recorder as the browser CLI. */
+export async function runBrowser(argv: string[]) {
+  const [command = "", ...args] = argv;
+
+  if (command === "inspect-probe" || command === "inspect-roots") return runCommand(command, argv);
   const { positionals, values } = parseCommand(command, args);
 
   if ((command === "close" || command === "run-dir") && positionals.length) {
@@ -540,4 +577,4 @@ async function main() {
   return runCommand(command, argv, values.path);
 }
 
-await main().catch(failCli);
+if (import.meta.main) await main().catch(failCli);

@@ -24,17 +24,20 @@ export async function drag(
   input: "touch" | "mouse",
   distance: number,
   rest = false,
+  axis: "horizontal" | "vertical" = "horizontal",
 ) {
   const box = await viewport.boundingBox();
 
   if (box === null) throw new Error("Swipe target is missing");
   const x = box.x + box.width * 0.6;
   const y = box.y + box.height * 0.55;
+  const dx = axis === "horizontal" ? box.width * distance : 0;
+  const dy = axis === "vertical" ? box.height * distance : 0;
 
   if (input === "mouse") {
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x + box.width * distance, y);
+    await page.mouse.move(x + dx, y + dy);
 
     if (rest) await page.waitForTimeout(120);
     await page.mouse.up();
@@ -50,7 +53,7 @@ export async function drag(
     for (let step = 1; step <= 8; step++) {
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove",
-        touchPoints: [{ x: x + (step * box.width * distance) / 8, y }],
+        touchPoints: [{ x: x + (step * dx) / 8, y: y + (step * dy) / 8 }],
       });
     }
 
