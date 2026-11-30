@@ -101,6 +101,7 @@ with an empty string when true.
 | `--pager-page-offset`     | Page   | Physical placement relative to the current page as a signed percentage.                                |
 
 The stylesheet sets the grid layout, clipping, touch action, and transforms.
+It allows the viewport to shrink to the block size assigned by a grid or flex parent.
 Style the controls, page content and visual treatment of the announcer in
 the consumer. For a visually hidden announcer, use an accessibility-preserving
 clipping style.
@@ -336,9 +337,11 @@ value when true.
 | `--carousel-fade-progress`   | Slide      | Target opacity in fade mode.                                                                                                                                                                                                                            |
 
 The optional stylesheet clips the viewport, permits perpendicular panning
-and pinch zoom, and scopes variables to each track and slide. If supplying
-your own layout, apply movement and loop offsets on the configured axis
-and keep slide boxes measurable. Avoid adding a CSS transform transition
+and pinch zoom, and scopes variables to each track and slide. It allows the
+viewport to shrink in both axes when sized by a grid or flex parent. If
+supplying your own layout, allow the viewport to shrink, apply movement and
+loop offsets on the configured axis, and keep slide boxes measurable.
+Avoid adding a CSS transform transition
 to the frame-driven slide track. Slide mode settles over 120–260 ms
 based on release speed. While settling it updates the track translation
 and slide offsets together on animation frames using cached geometry, so

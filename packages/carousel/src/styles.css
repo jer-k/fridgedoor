@@ -1,4 +1,5 @@
 [data-pager-viewport] {
+  min-block-size: 0;
   overflow: clip;
   touch-action: pan-y pinch-zoom;
 }

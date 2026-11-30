@@ -32,3 +32,11 @@ so its thumbnail triggers are skipped as behind a modal, and its exactly
 Every case passed axe, log health and both horizontal-overflow checks.
 
 The batch's `summary.json` lists the checks and their evidence paths.
+
+For resize regressions, also check the full slide bounds in
+`CarouselExample/cards` at a 520 px root width. Dunes and Glacier should
+fit before Next, and Pines and Headland should fit after it. At a 350 px
+root width, Next from Dunes should show Glacier. In `CarouselExample/photo`
+at a 360 px browser width, Dunes should fit within the carousel root. The
+root clips overflowing descendants, so the horizontal-overflow probe can
+pass even when the measured viewport extends beyond it.

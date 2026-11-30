@@ -67,6 +67,42 @@ for (const variant of ["mouse", "skip-snaps"]) {
   });
 }
 
+test("resizing the cards carousel keeps every card in the current group fully visible", async ({
+  page,
+}) => {
+  await setReducedMotion(page, "reduce");
+  const { root, viewport } = await openCarousel(page, "cards");
+  const next = root.getByRole("button", { name: "Next photo" });
+  const status = root.getByRole("status");
+  const glacier = viewport.getByRole("group", { name: "Glacier" });
+
+  await root.evaluate((element) => element.style.setProperty("inline-size", "520px"));
+  await expect(root.getByRole("tab")).toHaveCount(3);
+  await expect(viewport).toHaveCSS("width", "520px");
+  await expect(glacier).toBeInViewport({ ratio: 1 });
+  await next.tap();
+  await expect(status).toHaveText("Pines");
+  await expect(viewport.getByRole("group", { name: "Headland" })).toBeInViewport({ ratio: 1 });
+
+  await root.getByRole("button", { name: "Previous photo" }).tap();
+  await expect(status).toHaveText("Dunes");
+  await root.evaluate((element) => element.style.setProperty("inline-size", "350px"));
+  await expect(root.getByRole("tab")).toHaveCount(6);
+  await expect(viewport).toHaveCSS("width", "350px");
+  await next.tap();
+  await expect(status).toHaveText("Glacier");
+  await expect(glacier).toBeInViewport({ ratio: 1 });
+});
+
+test("the photo slide fits on a 360px-wide phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const { root, viewport } = await openCarousel(page, "photo");
+  const width = await root.evaluate((element) => getComputedStyle(element).width);
+
+  await expect(viewport).toHaveCSS("width", width);
+  await expect(viewport.getByRole("group", { name: "Dunes" })).toBeInViewport({ ratio: 1 });
+});
+
 test("cards snap by visible groups and resizing during a settle keeps the selection visible", async ({
   page,
 }) => {
@@ -665,12 +701,12 @@ test("free dragging glides off-snap and accepting the nearest photo keeps the re
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove",
         touchPoints: [{ x: x - 0.14 * box.width, y }],
-        timestamp: time + 0.016,
+        timestamp: time + 0.032,
       });
       await session.send("Input.dispatchTouchEvent", {
         type: "touchEnd",
         touchPoints: [],
-        timestamp: time + 0.032,
+        timestamp: time + 0.048,
       });
     } finally {
       await session.detach();
