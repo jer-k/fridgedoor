@@ -8,7 +8,7 @@ import {
 } from "./carousel-state.ts";
 import { TrackCarousel } from "./track-carousel.ts";
 
-export { CarouselEvents, CarouselProps } from "./carousel-state.ts";
+export { CarouselEvents, CarouselProps, RotationHold } from "./carousel-state.ts";
 
 const flag = (set: boolean) => (set ? "" : undefined);
 
@@ -75,6 +75,7 @@ export const CarouselNoDeps = CarouselDef.make({
           "data-swiping": flag(model.motion === "swiping"),
           "data-settling": flag(model.motion === "settling"),
           "data-playing": flag(playing),
+          "data-rotation-held": model.rotationHeld ?? undefined,
           "data-at-start": flag(atStart),
           "data-at-end": flag(atEnd),
           "data-loop": flag(loop),
@@ -95,6 +96,7 @@ export const CarouselNoDeps = CarouselDef.make({
               direction,
               revision: model.revision,
               rotationBlocked: model.rotationBlocked,
+              rotationHeld: model.rotationHeld,
               intent: model.intent,
             }),
           ),
@@ -150,6 +152,7 @@ export const CarouselNoDeps = CarouselDef.make({
           .on("click", CarouselMessage.PressedRotation()),
       ),
       playing,
+      rotationHeld: model.rotationHeld,
       indicators: p.part(["div", "nav"], (b) =>
         b
           .attrs({
@@ -197,7 +200,7 @@ export const CarouselNoDeps = CarouselDef.make({
         b.attrs({
           "data-part": "announcer",
           role: "status",
-          "aria-live": playing ? "off" : "polite",
+          "aria-live": playing && model.rotationHeld === null ? "off" : "polite",
           "aria-atomic": "true",
         }),
       ),

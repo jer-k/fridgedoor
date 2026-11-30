@@ -334,6 +334,16 @@ export const CarouselCases = Case.make(CarouselExample, {
   "catch-settle": { props: { ...photoProps, layout: "synced", mouse: true, skipSnaps: true } },
   "fade-finite": { props: { ...slideshowProps, loop: false } },
   cards: { props: { ...photoProps, layout: "cards", slidesToScroll: "auto" } },
+  "cards-autoplay": {
+    props: {
+      ...slideshowProps,
+      transition: "slide",
+      loop: false,
+      layout: "cards",
+      slidesToScroll: "auto",
+      mouse: true,
+    },
+  },
   loop: {
     props: { ...photoProps, layout: "loop", loop: true, slidesToScroll: "auto", mouse: true },
   },

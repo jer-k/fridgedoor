@@ -10,7 +10,11 @@ const Positive = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
 const Reason = Schema.Literals(["swipe", "wheel", "button", "keyboard", "indicator", "autoplay"]);
 
-const RotationStop = Schema.Literals(["focus", "reduced-motion", "end"]);
+/** A system condition that holds enabled rotation without asking the consumer to stop. */
+export const RotationHold = Schema.Literals(["end", "reduced-motion"]);
+
+/** Why enabled rotation is held: the end of a non-looping carousel, or reduced motion. */
+export type RotationHold = typeof RotationHold.Type;
 
 const Motion = Schema.Literals(["idle", "swiping", "settling"]);
 
@@ -50,12 +54,18 @@ export type CarouselProps = typeof CarouselProps.Type;
 export const followsHeight = (props: CarouselProps) =>
   props.autoHeight === true && props.orientation !== "vertical" && props.transition !== "fade";
 
-/** Navigation and playback changes for the consumer to accept. */
+/**
+ * Controlled navigation and playback requests. `RequestedRotation` comes
+ * only from the user: the rotation button, or keyboard focus entering the
+ * carousel. Both stops latch locally until the user presses Play. Reduced
+ * motion and the end of a non-looping carousel hold rotation without a
+ * request.
+ */
 export const CarouselEvents = UiSchema.TaggedEnum({
   RequestedIndex: { index: Index, reason: Reason },
   RequestedRotation: {
     playing: Schema.Boolean,
-    reason: Schema.Union([RotationStop, Schema.Literal("button")]),
+    reason: Schema.Literals(["button", "focus"]),
   },
 });
 
@@ -75,6 +85,7 @@ const CarouselModel = Schema.Struct({
   motion: Motion,
   revision: Index,
   rotationBlocked: Schema.Boolean,
+  rotationHeld: Schema.NullOr(RotationHold),
   focused: Schema.NullOr(Index),
   intent: Schema.NullOr(
     Schema.Struct({
@@ -99,7 +110,8 @@ export const CarouselMessage = UiSchema.TaggedEnum({
   ChoseIndicator: { index: Index },
   Navigated: { from: Index, index: Schema.NullOr(Index), reason: Reason, step: Schema.Int },
   FinishedGlide: { from: Index, index: Index },
-  InterruptedRotation: { reason: RotationStop },
+  FocusedWithin: {},
+  ChangedRotationHold: { held: Schema.NullOr(RotationHold) },
   PressedRotation: {},
 });
 
@@ -151,6 +163,7 @@ export const carouselBehavior = {
     motion: "idle",
     revision: 0,
     rotationBlocked: false,
+    rotationHeld: null,
     focused: null,
     intent: null,
   }),
@@ -181,6 +194,9 @@ export const carouselBehavior = {
             CarouselEvents.RequestedIndex({ index, reason: "indicator" }),
           ),
     Navigated: ($, { from, index, reason, step }) => {
+      if (reason === "autoplay" && ($.props.playing !== true || $.model.rotationBlocked))
+        return $.model;
+
       const valid =
         index !== null && from === selectedIndex($.props) && index < $.props.slides.length;
 
@@ -202,19 +218,22 @@ export const carouselBehavior = {
             revision: $.model.revision + 1,
             intent: { from, index, step: 0, free: true },
           }).emit(CarouselEvents.RequestedIndex({ index, reason: "swipe" })),
-    InterruptedRotation: ($, { reason }) => {
-      if ($.props.playing !== true || $.model.rotationBlocked) return $.model;
+    FocusedWithin: ($) => {
+      if ($.model.rotationBlocked) return $.model;
 
-      return $.evolve({ rotationBlocked: true }).emit(
-        CarouselEvents.RequestedRotation({ playing: false, reason }),
+      const next = $.evolve({ rotationBlocked: true });
+
+      return $.props.playing === true
+        ? next.emit(CarouselEvents.RequestedRotation({ playing: false, reason: "focus" }))
+        : next;
+    },
+    ChangedRotationHold: ($, { held }) => $.evolve({ rotationHeld: held }),
+    PressedRotation: ($) => {
+      const playing = $.props.playing !== true || $.model.rotationBlocked;
+
+      return $.evolve({ rotationBlocked: !playing }).emit(
+        CarouselEvents.RequestedRotation({ playing, reason: "button" }),
       );
     },
-    PressedRotation: ($) =>
-      $.evolve({ rotationBlocked: false }).emit(
-        CarouselEvents.RequestedRotation({
-          playing: $.props.playing !== true || $.model.rotationBlocked,
-          reason: "button",
-        }),
-      ),
   },
 } satisfies Pick<Parameters<typeof CarouselDef.make>[0], "init" | "update">;

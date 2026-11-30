@@ -10,13 +10,13 @@ node "$verify/probe.ts" all --all-cases \
 node "$verify/probe.ts" log-health CarouselExample/photo --gesture --role group --name Photos
 ```
 
-The sweep covered 35 cases with all four probes. Axe and target checks ran
+The sweep covered 36 cases with all four probes. Axe and target checks ran
 in tablet portrait. The viewport probe opened each case in tablet portrait,
 tablet landscape and wall display.
 
 | Component          | Cases | Failures | Warnings |
 | ------------------ | ----: | -------: | -------: |
-| CarouselExample    |    22 |        0 |        2 |
+| CarouselExample    |    23 |        0 |        2 |
 | CarouselInPager    |     1 |        0 |        0 |
 | LightboxExample    |     5 |        0 |        0 |
 | NestedPagerExample |     1 |        0 |        0 |

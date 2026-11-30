@@ -2,5 +2,10 @@
   "$schema": "https://json.schemastore.org/tsconfig",
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": [
+    "src/carousel-rotation-spec.ts",
+    "src/carousel-rotation.test.ts",
+    "src/carousel-rotation.play.test.ts"
+  ]
 }

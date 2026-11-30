@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "tsBuildInfoFile": "./build/tsc/tsconfig.test.tsbuildinfo"
+  },
+  "include": [
+    "src/carousel-rotation-spec.ts",
+    "src/carousel-rotation.test.ts",
+    "src/carousel-rotation.play.test.ts"
+  ],
+  "exclude": [],
+  "references": [{ "path": "." }]
+}

@@ -36,7 +36,7 @@ describe("Carousel update", () => {
   it.effect("latches a focus stop even if the consumer refuses it, until the rotation button", () =>
     Effect.gen(function* () {
       const s = yield* Story.make(StoryCarousel, { ...photoProps, playing: true });
-      s.send(CarouselMessage.InterruptedRotation({ reason: "focus" })).emitted(
+      s.send(CarouselMessage.FocusedWithin()).emitted(
         CarouselEvents.RequestedRotation({ playing: false, reason: "focus" }),
       );
       expect(s.model.rotationBlocked).toBe(true);
@@ -45,6 +45,18 @@ describe("Carousel update", () => {
         CarouselEvents.RequestedRotation({ playing: true, reason: "button" }),
       );
       expect(s.model.rotationBlocked).toBe(false);
+    }),
+  );
+
+  it.effect("records a system hold without asking the consumer to stop", () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(StoryCarousel, { ...photoProps, playing: true });
+      s.send(CarouselMessage.ChangedRotationHold({ held: "end" }));
+      expect(s.model.rotationHeld).toBe("end");
+      expect(s.model.rotationBlocked).toBe(false);
+
+      s.send(CarouselMessage.ChangedRotationHold({ held: null }));
+      expect(s.model.rotationHeld).toBeNull();
     }),
   );
 });
