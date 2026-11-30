@@ -3,7 +3,7 @@ import { Calendar } from "@effect/ui-kit";
 import { DateTime } from "effect";
 import { localDay } from "../layout-dates.ts";
 import { miniMonthBehavior, MiniMonthDef, MiniMonthMessage } from "./mini-month-state.ts";
-import { flag, weekendOf } from "./month-dates.ts";
+import { firstDisplayDay, flag, lastDisplayDay, weekendOf } from "./month-dates.ts";
 
 export { MiniMonthEvents, MiniMonthProps } from "./mini-month-state.ts";
 
@@ -40,6 +40,8 @@ export const MiniMonthNoDeps = MiniMonthDef.make({
         value: props.selectedDay === undefined ? null : DateTime.makeUnsafe(props.selectedDay),
         month: DateTime.makeUnsafe(`${props.month}-01`),
         today: DateTime.makeUnsafe(today),
+        min: DateTime.makeUnsafe(firstDisplayDay),
+        max: DateTime.makeUnsafe(lastDisplayDay),
         locale: props.locale,
         firstDayOfWeek: props.weekStartsOn,
       },

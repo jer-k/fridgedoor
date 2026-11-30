@@ -1,10 +1,10 @@
 import { Html } from "@effect/ui/html";
 import { HtmlScene } from "@effect/ui/html/testing";
 import { Locator } from "@effect/ui/testing";
-import { it } from "@effect/vitest";
-import { Effect } from "effect";
-import { apiaMonth, denseMonth, householdMonth, MonthMarkup } from "./month.cases.ts";
-import { MonthGridEvents, MonthGridNoDeps } from "./month.ts";
+import { expect, it } from "@effect/vitest";
+import { Effect, Schema } from "effect";
+import { apiaMonth, denseMonth, emptyMonth, householdMonth, MonthMarkup } from "./month.cases.ts";
+import { MonthGridEvents, MonthGridNoDeps, MonthGridProps } from "./month.ts";
 
 const options = {
   elements: Html.vocabulary,
@@ -76,5 +76,57 @@ it.effect("leaves the skipped Apia day between two separate timed bars", () =>
     scene
       .expect(Locator.attr("aria-label", "Saturday, December 31, 2011"))
       .toHaveAttribute("aria-current", "date");
+  }),
+);
+
+it.effect("numbers Sunday-first rows by their Monday across the ISO week-year boundary", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(
+      MonthGridNoDeps,
+      { ...emptyMonth, month: "2021-01", showWeekNumbers: true },
+      options,
+    );
+
+    const rows = scene.all(Locator.attr("data-part", "week-row"));
+
+    expect(
+      rows.slice(0, 2).map((row) => {
+        const day = Locator.attr("data-part", "day-number").all(row)[0];
+        const week = Locator.attr("role", "rowheader").all(row)[0];
+
+        return [day?.attrs?.["aria-label"], week && Locator.textOf(week)];
+      }),
+    ).toEqual([
+      ["Sunday, December 27, 2020", "53"],
+      ["Sunday, January 3, 2021", "1"],
+    ]);
+  }),
+);
+
+it("accepts only supported display months", () => {
+  const isProps = Schema.is(MonthGridProps);
+
+  expect(isProps({ ...emptyMonth, month: "0000-12" })).toBe(false);
+  expect(isProps({ ...emptyMonth, month: "9999-01" })).toBe(false);
+});
+
+it.effect("disables padding dates outside the display range", () =>
+  Effect.gen(function* () {
+    const first = yield* HtmlScene.make(
+      MonthGridNoDeps,
+      { ...emptyMonth, month: "0001-01" },
+      options,
+    );
+
+    const last = yield* HtmlScene.make(
+      MonthGridNoDeps,
+      { ...emptyMonth, month: "9998-12" },
+      options,
+    );
+
+    first.expect(Locator.attr("aria-label", "Sunday, December 31, 1")).toBeDisabled();
+    first.expect(Locator.attr("aria-label", "Monday, January 1, 1")).toBeDisabled(false);
+    last.expect(Locator.attr("aria-label", "Friday, January 1, 9999")).toBeDisabled();
+    last.expect(Locator.attr("aria-label", "Thursday, December 31, 9998")).toBeDisabled(false);
   }),
 );

@@ -21,7 +21,7 @@ it.effect("requests the next month with a clamped focus date and focuses it once
     story
       .send(MonthGridMessage.PressedKey({ day: "2026-10-31", move: "PageDown" }))
       .emitted(MonthGridEvents.RequestedMonth({ month: "2026-11", day: "2026-11-30" }));
-    expect(story.model.pending).toBe("2026-11-30");
+    expect(story.model.pending).toEqual({ day: "2026-11-30", fromMonth: "2026-10" });
     story
       .props({ ...props, month: "2026-11" })
       .send(MonthGridMessage.SyncedMonth())
@@ -50,5 +50,35 @@ it.effect("retains the roving stop and emits distinct action payloads", () =>
       .send(MonthGridMessage.PressedOverflow({ day }))
       .emitted(MonthGridEvents.PressedOverflow({ day }));
     expect(story.model.tabStop).toBe(day);
+  }),
+);
+
+it.effect("clamps keyboard navigation at both ends of the display range", () =>
+  Effect.gen(function* () {
+    const first = yield* Story.make(MonthGridStory, { ...emptyMonth, month: "0001-01" });
+
+    const last = yield* Story.make(MonthGridStory, { ...emptyMonth, month: "9998-12" });
+
+    first
+      .send(MonthGridMessage.PressedKey({ day: "0001-01-15", move: "PageUp" }))
+      .check(({ pending }) =>
+        expect(pending.map(({ command }) => command.args)).toMatchObject([
+          { ref: { key: MonthDayRef.at("0001-01-01").key } },
+        ]),
+      )
+      .resolve(HtmlCommand.Focus, { found: true });
+    last
+      .send(MonthGridMessage.PressedKey({ day: "9998-12-15", move: "PageDown" }))
+      .check(({ pending }) =>
+        expect(pending.map(({ command }) => command.args)).toMatchObject([
+          { ref: { key: MonthDayRef.at("9998-12-31").key } },
+        ]),
+      )
+      .resolve(HtmlCommand.Focus, { found: true });
+    first.send(MonthGridMessage.PressedKey({ day: "0001-01-01", move: "ArrowLeft" }));
+    last.send(MonthGridMessage.PressedKey({ day: "9998-12-31", move: "ArrowRight" }));
+
+    expect(first.model.pending).toBeNull();
+    expect(last.model.pending).toBeNull();
   }),
 );

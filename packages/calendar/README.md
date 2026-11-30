@@ -292,7 +292,8 @@ button, event buttons and overflow trigger inside its cell. Use `week.key`,
   day's events.
 - `RequestedMonth({ month, day })` is emitted when PageUp or PageDown
   requests another month, or an arrow leaves the visible grid. Set the
-  `month` prop to accept the request and restore focus to the requested day.
+  `month` prop to accept the request. Focus moves to the requested day if
+  the user is still in the grid.
 
 Date buttons use one roving tab stop. Arrows move by a day or a week.
 `direction="rtl"` reverses horizontal movement. Home and End move to the
@@ -321,6 +322,12 @@ change the month when an outside date is picked. Busy dates carry
 `labels.previous` and `labels.next` to translate the status and controls.
 
 ### Month styling and paging
+
+Both views accept Gregorian months from `0001-01` through `9998-12`
+inclusive. They keep full weeks at the limits and disable date buttons for
+padding outside the range. Keyboard navigation clamps to the nearest
+supported date. MiniMonth disables Previous in the first month and Next
+in the last month.
 
 Both views use the Agenda stylesheet imports, theme tokens, three optional
 looks and wall density described above. Their roots expose

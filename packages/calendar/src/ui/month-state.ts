@@ -6,7 +6,7 @@ import { addDays, localDay } from "../layout-dates.ts";
 import { monthWeeks } from "../layout.ts";
 import { DateString } from "../model-entry.ts";
 import { AgendaProps } from "./agenda-state.ts";
-import { DisplayMonth, shiftMonth, WeekdayIndex } from "./month-dates.ts";
+import { clampDisplayDay, DisplayMonth, shiftMonth, WeekdayIndex } from "./month-dates.ts";
 
 /** Controlled month, occurrences and selection, with optional lane, weekday and label settings. */
 export const MonthGridProps = Schema.Struct({
@@ -62,7 +62,7 @@ const NavigationKey = Schema.Literals([
 /** Roving date and focus pending acceptance of a month request. */
 export const MonthGridModel = Schema.Struct({
   tabStop: Schema.NullOr(DateString),
-  pending: Schema.NullOr(DateString),
+  pending: Schema.NullOr(Schema.Struct({ day: DateString, fromMonth: DisplayMonth })),
 });
 
 /** Native presses, key movement and focus messages consumed by the grid. */
@@ -71,6 +71,7 @@ export const MonthGridMessage = UiSchema.TaggedEnum({
   PressedOccurrence: events.PressedOccurrence,
   PressedOverflow: events.PressedOverflow,
   FocusedDay: { day: DateString },
+  LeftGrid: {},
   PressedKey: { day: DateString, move: NavigationKey },
   SyncedMonth: {},
 });
@@ -99,8 +100,6 @@ export function tabStopOf(
 ) {
   const today = localDay(Date.parse(props.now), props.zone);
   const selected = props.selectedDay;
-
-  if (model.pending?.startsWith(props.month)) return model.pending;
 
   if (model.tabStop !== null && days.includes(model.tabStop)) return model.tabStop;
 
@@ -160,8 +159,9 @@ export const monthGridBehavior = {
     PressedOverflow: ($, { day }) =>
       $.evolve({ pending: null }).emit(MonthGridEvents.PressedOverflow({ day })),
     FocusedDay: ($, { day }) => $.evolve({ tabStop: day, pending: null }),
+    LeftGrid: ($) => ($.model.pending === null ? $.model : $.evolve({ pending: null })),
     PressedKey: ($, { day, move }) => {
-      const target = dateAfter($.props, day, move);
+      const target = clampDisplayDay(dateAfter($.props, day, move));
       const month = target.slice(0, 7);
       const visible = weeksOf($.props).some((week) => week.includes(target));
       const paging = move === "PageUp" || move === "PageDown";
@@ -169,7 +169,7 @@ export const monthGridBehavior = {
       if (target === day) return $.model;
 
       if (month !== $.props.month && (paging || !visible)) {
-        return $.evolve({ pending: target }).emit(
+        return $.evolve({ pending: { day: target, fromMonth: $.props.month } }).emit(
           MonthGridEvents.RequestedMonth({ month, day: target }),
         );
       }
@@ -177,16 +177,16 @@ export const monthGridBehavior = {
       return $.evolve({ pending: null }).run(focusDay(target));
     },
     SyncedMonth: ($) => {
-      const { pending } = $.model;
+      const day = $.model.pending?.day;
 
-      return pending?.startsWith($.props.month)
-        ? $.evolve({ tabStop: pending, pending: null }).run(focusDay(pending))
+      return day?.startsWith($.props.month)
+        ? $.evolve({ tabStop: day, pending: null }).run(focusDay(day))
         : $.model;
     },
   },
   subscriptions: ({ props, model }) => [
-    model.pending?.startsWith(props.month) &&
-      Subscription.make("syncedMonth", model.pending, () =>
+    model.pending?.day.startsWith(props.month) &&
+      Subscription.make("syncedMonth", model.pending.day, () =>
         Stream.make(MonthGridMessage.SyncedMonth()),
       ),
   ],

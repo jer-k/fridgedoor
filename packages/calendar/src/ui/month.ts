@@ -1,7 +1,8 @@
+import { Predicate } from "effect";
 import { localDay } from "../layout-dates.ts";
 import { allDayLanes, dayOverflow } from "../layout.ts";
 import { identity, occurrenceKey, occurrenceTarget } from "./agenda-state.ts";
-import { flag, isoWeek, weekendOf } from "./month-dates.ts";
+import { clampDisplayDay, flag, isoWeek, weekendOf } from "./month-dates.ts";
 import {
   isMonthNavigationKey,
   MonthDayRef,
@@ -23,7 +24,12 @@ export {
 export const MonthGridNoDeps = MonthGridDef.make({
   ...monthGridBehavior,
   parts: (p, model) => {
-    const { props } = p;
+    const pending = model.pending;
+
+    const props = pending?.day.startsWith(p.props.month)
+      ? { ...p.props, month: pending.fromMonth }
+      : p.props;
+
     const { labels, locale, month, zone } = props;
     const weeks = weeksOf(props);
     const today = localDay(Date.parse(props.now), zone);
@@ -63,15 +69,21 @@ export const MonthGridNoDeps = MonthGridDef.make({
     return {
       title: monthName,
       root: p.part((b) =>
-        b.attrs({
-          "data-fridgedoor-calendar": "",
-          "data-part": "root",
-          "data-view": "month",
-          "data-week-numbers": flag(hasWeeks),
-          role: "grid",
-          dir: props.direction ?? "ltr",
-          "aria-label": monthName,
-        }),
+        b
+          .attrs({
+            "data-fridgedoor-calendar": "",
+            "data-part": "root",
+            "data-view": "month",
+            "data-week-numbers": flag(hasWeeks),
+            role: "grid",
+            dir: props.direction ?? "ltr",
+            "aria-label": monthName,
+          })
+          .on("focusout", (payload) =>
+            Predicate.hasProperty(payload, "within") && payload.within === false
+              ? MonthGridMessage.LeftGrid()
+              : undefined,
+          ),
       ),
       header: p.part((b) => b.attrs({ "data-part": "header-row", role: "row" })),
       weekNumberHeader: hasWeeks
@@ -122,6 +134,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
             : undefined,
           days: overflow.map(({ day, visible, hiddenCount }, column) => {
             const instant = Date.parse(day);
+            const disabled = clampDisplayDay(day) !== day;
 
             const state = {
               "data-today": flag(day === today),
@@ -158,8 +171,10 @@ export const MonthGridNoDeps = MonthGridDef.make({
                     tabindex: day === tabStop ? "0" : "-1",
                     "aria-label": fullDate.format(instant),
                     "aria-current": day === today ? "date" : undefined,
+                    "data-disabled": flag(disabled),
                     ...state,
                   })
+                  .disabled(disabled)
                   .ref(MonthDayRef.at(day))
                   .on("focus", MonthGridMessage.FocusedDay({ day }))
                   .on("click", MonthGridMessage.PressedDay({ day }))

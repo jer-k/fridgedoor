@@ -1,14 +1,17 @@
 // @vitest-environment happy-dom
-import { BrowserHost } from "@effect/ui/html";
+import { UiSchema } from "@effect/ui";
+import { BrowserHost, Html } from "@effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
 import { assert, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 import { vi } from "vitest";
 import { Window } from "happy-dom";
-import { MiniMonthCases } from "./mini-month.cases.ts";
+import { busyMonth, MiniMonthCases, MiniMonthMarkup } from "./mini-month.cases.ts";
 import { MonthPagerCases } from "./month-pager.cases.ts";
-import { MonthCases } from "./month.cases.ts";
+import { emptyMonth, MonthCases, MonthMarkup } from "./month.cases.ts";
+import { MiniMonth } from "./mini-month.ts";
+import { MonthGrid } from "./month.ts";
 
 const day = (name: string) => HtmlLocator.role("button", { name });
 
@@ -63,6 +66,75 @@ it.effect("moves date focus and restores it after accepting a month request", ()
     );
   }),
 );
+
+const PagingMessage = UiSchema.TaggedEnum({
+  RequestedMonth: { month: Schema.String },
+  ClickedDecember: {},
+});
+
+const isMonthRequest = Predicate.isTagged("RequestedMonth");
+
+const DeferredPaging = Html.component({
+  name: "DeferredPaging",
+  props: Schema.Struct({ view: Schema.Literals(["MonthGrid", "MiniMonth"]) }),
+  model: Schema.Struct({ month: Schema.String, requested: Schema.String }),
+  message: PagingMessage,
+}).make({
+  init: () => ({ month: "2026-11", requested: "" }),
+  update: {
+    RequestedMonth: ($, { month }) => $.evolve({ requested: month }),
+    ClickedDecember: ($) => $.evolve({ month: "2026-12" }),
+  },
+  view: (h, { month, requested }) =>
+    h.main(
+      h.props.view === "MonthGrid"
+        ? MonthGrid(h, {
+            props: { ...emptyMonth, month },
+            onEmit: (event) =>
+              isMonthRequest(event) ? PagingMessage.RequestedMonth(event) : undefined,
+            view: (grid) => MonthMarkup(h, grid),
+          })
+        : MiniMonth(h, {
+            props: { ...busyMonth, month },
+            onEmit: (event) =>
+              isMonthRequest(event) ? PagingMessage.RequestedMonth(event) : undefined,
+            view: (navigator) => MiniMonthMarkup(h, navigator),
+          }),
+      h.button.on("click", PagingMessage.ClickedDecember()).children("Show December"),
+      h.output.children(requested),
+    ),
+});
+
+for (const view of ["MonthGrid", "MiniMonth"] as const) {
+  it.effect(`${view} leaves focus on an external control after deferred paging`, () =>
+    Effect.gen(function* () {
+      const { container, window } = yield* mountPoint;
+      yield* BrowserHost.mountEffect(DeferredPaging, { view }, container, { head: false });
+      const date = container.querySelector('[aria-label="Sunday, November 15, 2026"]');
+      const outside = container.querySelector("main > button");
+      assert.instanceOf(date, window.HTMLButtonElement);
+      assert.instanceOf(outside, window.HTMLButtonElement);
+
+      date.focus();
+      date.dispatchEvent(new window.KeyboardEvent("keydown", { key: "PageDown", bubbles: true }));
+      yield* Effect.promise(() =>
+        expect.poll(() => container.querySelector("output")?.textContent).toBe("2026-12"),
+      );
+      expect(container.querySelector('[aria-label="Sunday, November 15, 2026"]')).toBe(date);
+
+      outside.focus();
+      outside.click();
+
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => container.querySelector('[aria-label="Tuesday, December 15, 2026"]'))
+          .not.toBeNull(),
+      );
+      yield* Effect.promise(() => new Promise<void>((resolve) => setImmediate(resolve)));
+      expect(window.document.activeElement?.textContent).toBe("Show December");
+    }),
+  );
+}
 
 it.effect("accepts a touch swipe in a mounted MonthGrid and Pager composition", () =>
   Effect.gen(function* () {

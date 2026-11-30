@@ -1,8 +1,30 @@
 import { Schema } from "effect";
 import { addDays } from "../layout-dates.ts";
 
-/** Gregorian YYYY-MM display month. */
-export const DisplayMonth = Schema.String.check(Schema.isPattern(/^\d{4}-(?:0[1-9]|1[0-2])$/));
+/** First Gregorian day available for display and navigation. */
+export const firstDisplayDay = "0001-01-01";
+
+/** Last Gregorian day available for display and navigation. */
+export const lastDisplayDay = "9998-12-31";
+
+const firstDisplayMonth = firstDisplayDay.slice(0, 7);
+
+const lastDisplayMonth = lastDisplayDay.slice(0, 7);
+
+/** Gregorian YYYY-MM display month with room for four-digit padding dates. */
+export const DisplayMonth = Schema.String.check(
+  Schema.isPattern(/^\d{4}-(?:0[1-9]|1[0-2])$/),
+  Schema.makeFilter((month) => month >= firstDisplayMonth && month <= lastDisplayMonth, {
+    expected: `a display month from ${firstDisplayMonth} through ${lastDisplayMonth}`,
+  }),
+);
+
+/** Clamp a Gregorian date to the supported range. */
+export function clampDisplayDay(day: string): string {
+  if (day < firstDisplayDay) return firstDisplayDay;
+
+  return day > lastDisplayDay ? lastDisplayDay : day;
+}
 
 /** Sunday is zero, Saturday is six. */
 export const WeekdayIndex = Schema.Literals([0, 1, 2, 3, 4, 5, 6]);
