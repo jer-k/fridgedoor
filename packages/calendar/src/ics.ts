@@ -115,19 +115,57 @@ function compactComponent(component: Component): string {
   return lines.join("\r\n");
 }
 
+type OmitExtraValue = (value: string) => boolean;
+
+function containsOmittedValue(value: Schema.Json, omit: OmitExtraValue): boolean {
+  if (Predicate.isString(value)) return omit(value);
+
+  if (value === null || Predicate.isNumber(value) || Predicate.isBoolean(value)) return false;
+
+  return Object.values(value).some((entry) => containsOmittedValue(entry, omit));
+}
+
+function cleanParameters(values: typeof Parameters.Type, omit: OmitExtraValue) {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => !containsOmittedValue(value, omit)),
+  );
+}
+
+function cleanProperties(properties: ReadonlyArray<Property>, omit: OmitExtraValue): Property[] {
+  return properties.flatMap(([name, params, type, ...values]) =>
+    values.some((value) => containsOmittedValue(value, omit))
+      ? []
+      : [[name, cleanParameters(params, omit), type, ...values]],
+  );
+}
+
+function cleanComponent([name, properties, children]: Component, omit: OmitExtraValue): Component {
+  return [
+    name,
+    cleanProperties(properties, omit),
+    children.map((child) => cleanComponent(child, omit)),
+  ];
+}
+
 class Reader {
   private readonly used = new Set<Property>();
   private readonly parameters: NonNullable<Extra["parameters"]>[number][] = [];
 
   readonly component: Component;
 
-  constructor(component: Component) {
+  private readonly omitExtraValue: OmitExtraValue | undefined;
+
+  constructor(component: Component, omitExtraValue?: OmitExtraValue) {
     this.component = component;
+    this.omitExtraValue = omitExtraValue;
   }
 
   private take(property: Property, index: number) {
     this.used.add(property);
-    const [name, { tzid: _tzid, ...values }] = property;
+    const [name, { tzid: _tzid, ...params }] = property;
+
+    const values =
+      this.omitExtraValue === undefined ? params : cleanParameters(params, this.omitExtraValue);
 
     if (Object.keys(values).length > 0) this.parameters.push({ name, index, values });
   }
@@ -163,11 +201,13 @@ class Reader {
   }
 
   extra(includeChild: (child: Component) => boolean = () => true): Extra | undefined {
-    const properties = this.component[1].filter((property) => !this.used.has(property));
+    const unused = this.component[1].filter((property) => !this.used.has(property));
+    const omit = this.omitExtraValue;
+    const properties = omit === undefined ? unused : cleanProperties(unused, omit);
 
-    const components = this.component[2].flatMap((child) =>
-      includeChild(child) ? [compactComponent(child)] : [],
-    );
+    const components = this.component[2]
+      .filter(includeChild)
+      .map((child) => compactComponent(omit === undefined ? child : cleanComponent(child, omit)));
 
     this.parameters.sort((a, b) =>
       a.name < b.name ? -1 : a.name > b.name ? 1 : a.index - b.index,
@@ -301,8 +341,9 @@ function readEvent(
   calendarId: string,
   zones: ReadonlyMap<string, ICAL.Timezone>,
   isMaster: boolean,
+  omitExtraValue: OmitExtraValue | undefined,
 ): Event | IcsOverride {
-  const reader = new Reader(component);
+  const reader = new Reader(component, omitExtraValue);
   const uid = propertyValue(reader.one("uid"));
 
   if (uid === undefined || uid.length === 0)
@@ -367,8 +408,9 @@ function readCalendar(
   events: Event[],
   overrides: IcsOverride[],
   detached: DetachedEvent[] | undefined,
+  omitExtraValue: OmitExtraValue | undefined,
 ): void {
-  const reader = new Reader(component);
+  const reader = new Reader(component, omitExtraValue);
 
   const id =
     propertyValue(reader.one("x-calendar-id")) ||
@@ -427,11 +469,11 @@ function readCalendar(
 
     const hasRecurrenceId = child[1].some(([name]) => name === "recurrence-id");
     const isOverride = uid !== undefined && masters.has(uid) && hasRecurrenceId;
-    const item = readEvent(child, id, zones, !isOverride);
+    const item = readEvent(child, id, zones, !isOverride, omitExtraValue);
 
     if ("override" in item) overrides.push(item);
     else if (detached !== undefined && hasRecurrenceId) {
-      const entry = readEvent(child, id, zones, false);
+      const entry = readEvent(child, id, zones, false, omitExtraValue);
 
       if ("override" in entry) detached.push({ standalone: item, entry });
     } else events.push(item);
@@ -456,16 +498,20 @@ export function parse(text: string): Result.Result<IcsDocument, IcsError> {
   return parseDocument(text);
 }
 
-/** Keep both interpretations of a detached VEVENT so imports can match stored masters. */
-export function parseForImport(text: string) {
+/** Keep both interpretations of a detached VEVENT and optionally omit sensitive passthrough values. */
+export function parseForImport(text: string, omitExtraValue?: OmitExtraValue) {
   const detached: DetachedEvent[] = [];
 
-  return Result.map(parseDocument(text, detached), (document) => ({ ...document, detached }));
+  return Result.map(parseDocument(text, detached, omitExtraValue), (document) => ({
+    ...document,
+    detached,
+  }));
 }
 
 function parseDocument(
   text: string,
   detached?: DetachedEvent[],
+  omitExtraValue?: OmitExtraValue,
 ): Result.Result<IcsDocument, IcsError> {
   try {
     const decoded = decodeComponents(parseCalendarText(text.replace(/^\uFEFF/, "")));
@@ -476,7 +522,15 @@ function parseDocument(
 
     for (const component of components) {
       if (component[0] !== "vcalendar") throw new IcsError({ message: "Expected VCALENDAR" });
-      readCalendar(component, calendars.length, calendars, events, overrides, detached);
+      readCalendar(
+        component,
+        calendars.length,
+        calendars,
+        events,
+        overrides,
+        detached,
+        omitExtraValue,
+      );
     }
 
     if (calendars.length === 0) throw new IcsError({ message: "Expected VCALENDAR" });

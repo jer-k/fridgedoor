@@ -5,6 +5,8 @@ export const membersTable = "fridgedoor_members";
 
 export const ownersTable = "fridgedoor_calendar_owners";
 
+export const subscriptionsTable = "fridgedoor_ics_subscriptions";
+
 /** Append new migrations by numeric ID. Each must run on SQLite and Postgres. */
 export const migrations = {
   "1_members_and_calendar_owners": Effect.gen(function* () {
@@ -31,6 +33,28 @@ export const migrations = {
     yield* sql`
       CREATE INDEX ${sql("fridgedoor_calendar_owners_member_idx")}
       ON ${sql(ownersTable)}(member_id, namespace)
+    `;
+  }),
+  "2_ics_subscriptions": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const subscriptions = sql(subscriptionsTable);
+
+    yield* sql`
+      CREATE TABLE ${subscriptions} (
+        namespace TEXT NOT NULL,
+        calendar_id TEXT NOT NULL,
+        url TEXT NOT NULL,
+        poll_interval_seconds INTEGER NOT NULL CHECK (poll_interval_seconds BETWEEN 1 AND 86400),
+        enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+        next_attempt_at TEXT,
+        PRIMARY KEY (namespace, calendar_id),
+        FOREIGN KEY (namespace, calendar_id)
+          REFERENCES ${sql(ownersTable)}(namespace, calendar_id) ON DELETE CASCADE
+      )
+    `;
+    yield* sql`
+      CREATE INDEX ${sql("fridgedoor_ics_subscriptions_due_idx")}
+      ON ${subscriptions}(namespace, next_attempt_at) WHERE enabled = 1
     `;
   }),
 };

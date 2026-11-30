@@ -95,6 +95,15 @@ export const migrateCalendar = Effect.fn(function* (options: CalendarSqlOptions 
           )
         `;
       }),
+      "2_feed_sync_state": Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const sync = sql(names.syncState);
+
+        yield* sql`ALTER TABLE ${sync} ADD COLUMN last_modified TEXT`;
+        yield* sql`ALTER TABLE ${sync} ADD COLUMN effective_url TEXT`;
+        yield* sql`ALTER TABLE ${sync} ADD COLUMN last_error TEXT`;
+        yield* sql`ALTER TABLE ${sync} ADD COLUMN failure_count INTEGER NOT NULL DEFAULT 0`;
+      }),
     }),
   }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
 });

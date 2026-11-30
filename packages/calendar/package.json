@@ -14,7 +14,8 @@
     "./layout": "./src/layout.ts",
     "./ui": "./src/ui/agenda.ts",
     "./ui/styles.css": "./src/ui/styles.css",
-    "./ui/looks.css": "./src/ui/looks.css"
+    "./ui/looks.css": "./src/ui/looks.css",
+    "./sync": "./src/sync.ts"
   },
   "dependencies": {
     "effect": "catalog:",

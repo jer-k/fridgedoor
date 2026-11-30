@@ -106,22 +106,23 @@ history. Append new migration IDs and preserve shipped migrations.
   patch a master from the document or the store, replacing overrides with
   the same recurrence key. A detached occurrence without a master is stored
   as a standalone event. Omitted UIDs and override keys are retained, including
-  in full-feed imports. Detached-only documents preserve calendar metadata.
+  when uploading a complete feed through this merge operation. Detached-only documents preserve calendar metadata.
   The result returns the count of affected UIDs and the new calendar version.
   Event and sync-state writes also rotate the calendar version, so a
   concurrent write invalidates an older import or delete precondition.
 - `exportIcs(calendarId)` serializes the stored masters and overrides and
   fails with `IcsError` if stored data cannot be serialized.
-- `getSyncState` returns the versioned cursor, provider etag and last sync
-  time, or null if uninitialized. `putSyncState` takes the expected version,
-  with null meaning creation.
+- `getSyncState` returns the versioned provider cursor, ETag, Last-Modified,
+  last successful sync timestamp, last error and consecutive failure count,
+  or null if uninitialized. `putSyncState` takes the expected version, with
+  null meaning creation.
 - `changes` is a process-local stream. It emits `ready` once subscribed and
   `changed` after committed writes. Consecutive notifications may coalesce.
   `notifyChange` lets a host publish the same signal for its own mutations.
   Clients can refetch on initial connection and reconnection.
 
 For the fridgedoor HTTP API, `CALENDAR_ICS_MAX_BYTES` sets the maximum
-`text/calendar` upload size in bytes (default 10 MiB). Larger uploads receive 413. The `calendars` and `members` occurrence query filters each accept up
+`text/calendar` upload and subscription download size in bytes (default 10 MiB). Larger uploads receive 413. The `calendars` and `members` occurrence query filters each accept up
 to 200 IDs and intersect when both are present.
 
 ## Layout
@@ -260,3 +261,41 @@ inherited defaults under `--fd-calendar-look-*`. The additional
 `--fd-calendar-font` and `--fd-calendar-heading-font` properties use Inter
 for Gallery, Figtree for Ambient, and Nunito and Caveat for Fridge-door.
 The app can supply these fonts or use the fallback stacks.
+
+## Feed synchronization
+
+`@fridgedoor/calendar/sync` works with `CalendarStore` and an Effect
+`HttpClient`. The HTTP transport must surface redirects. The fetch helper
+selects manual redirect mode when using Effect's `FetchHttpClient`.
+Hosts should supply `options.checkDestination(url)` to reject unsafe
+destinations before the initial request and each redirect. The default
+allows any HTTP or HTTPS destination. Server transports should also
+enforce the policy on the addresses they actually connect to.
+
+- `normalizeIcsFeedUrl(address)` maps `webcal://` and `webcals://` to HTTPS
+  and accepts HTTP or HTTPS without URL userinfo.
+- `syncIcsFeed(calendarId, url, { maxBytes, timeoutMs?, maxRedirects? })`
+  downloads and applies a feed. The defaults are 20 seconds and five
+  redirects. The byte limit applies to the streamed, decompressed body.
+  The timeout covers the redirect chain and body. Each response is
+  released when its request scope closes.
+- `fetchIcsFeed(url, options, validators?)` returns a downloaded snapshot or
+  a 304. `applyIcsFeed(id, calendarVersion, previousSyncState, response)`
+  commits it under the current versions. Hosts can fetch unconditionally
+  when creating a subscription or switching URLs, then apply the result
+  within the transaction that saves the address.
+- A successful snapshot replaces all masters and overrides by UID and
+  recurrence key. Local display metadata is retained. The store compares
+  decoded events and keyed overrides, so identical series keep their
+  versions and deterministic occurrence IDs. Calendar metadata from the
+  feed's preserved ICS components participates in change detection.
+  References to the configured or effective feed URL are removed from
+  passthrough ICS properties, parameters and components before storage.
+- A 304 advances the last successful sync time and clears any previous
+  failure. A 304, an identical snapshot, or a failed fetch does not emit a
+  calendar change notification. Failure leaves the last valid snapshot
+  and HTTP validators in place and increments the consecutive failure count.
+  Validators are sent only to the exact effective URL that supplied them.
+- `IcsFeedError.kind` identifies URL, destination, network, HTTP status, size, timeout,
+  redirect, parse or storage failures. Error summaries omit feed URLs.
+  Storage calls can also fail with SQL errors or optimistic-write errors.

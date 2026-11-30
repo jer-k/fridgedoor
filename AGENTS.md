@@ -27,10 +27,10 @@ Every device shares one server, so they all see the same data.
 ## Layout
 
 ```text
-packages/calendar Calendar model, recurrence, ICS, SQL store, layout and headless views
+packages/calendar Calendar model, recurrence, ICS, SQL store, feed sync, layout and headless views
 packages/carousel Headless Pager, Carousel, Lightbox and shared gestures
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
-apps/server       HttpApi handlers, SqlClient layer, migrations
+apps/server       HttpApi handlers, SqlClient layer, migrations and subscription worker
 apps/web          Effect UI app (Vite)
 ```
 
@@ -87,7 +87,10 @@ Alchemy keeps deployment state in Cloudflare.
   expanded occurrences with resolved instants. Effect UI is an optional peer
   used only by `packages/calendar/src/ui`. The `@fridgedoor/calendar/sql`
   subpath persists the model through Effect's `SqlClient`. SQL drivers belong
-  to the server and may be used by the calendar package's integration tests.
+  to the server and may be used by the calendar package's integration tests. The
+  `@fridgedoor/calendar/sync` subpath fetches authoritative ICS snapshots
+  through Effect's `HttpClient`. Polling and subscription settings belong
+  to the server.
 
 - **Carousel library**: keep `packages/carousel` independent of fridgedoor and
   browser-only. Pager and Carousel share a gesture engine. The Lightbox
@@ -118,12 +121,19 @@ Alchemy keeps deployment state in Cloudflare.
   preserve shipped migrations. Store and server tests run on SQLite and
   also on Postgres when `TEST_DATABASE_URL` is set. E2E uses a temporary
   SQLite file by default or the configured Postgres database.
-- **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload limit in
+- **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and download limit in
   bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
   `calendars` or `members` filter. ICS import atomically upserts masters and
   merges detached overrides by recurrence key. Missing UIDs and override
   keys are retained. Detached-only imports preserve calendar metadata, and
-  detached events without a master are stored standalone.
+  detached events without a master are stored standalone. Subscription
+  snapshots remove omitted UIDs and overrides, preserve unchanged versions
+  and notify only when calendar content changes. Calendars with source
+  `ics` reject event mutations and manual ICS imports. Feed URLs can contain
+  secrets and are write-only in the API. The server blocks private-network
+  destinations on every hop. `CALENDAR_ICS_ALLOWED_HOSTS` accepts a
+  comma-separated list of exact hostnames or IP CIDRs for intentional LAN
+  and Tailscale feeds. Tailscale IPv4 addresses use `100.64.0.0/10`.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).

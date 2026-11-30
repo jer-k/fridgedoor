@@ -1,6 +1,6 @@
-import { Context, Effect, Layer, Match, PubSub, Schema, Stream } from "effect";
+import { Context, Effect, Equal, Layer, Match, PubSub, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { SqlClient, Statement } from "effect/sql";
+import { SqlClient, SqlError, Statement } from "effect/sql";
 import { cancelOccurrence, editAll, editFollowing, editOccurrence } from "../edits.ts";
 import type { EditedSeries } from "../edits.ts";
 import { IcsError, parseForImport, serialize, validateIcsExtra } from "../ics.ts";
@@ -442,43 +442,42 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     );
   });
 
-  /** Preserve calendar metadata on detached-only imports because these feeds can contain just one occurrence change. */
-  const importIcs = Effect.fn(function* (calendarId: string, expected: string, text: string) {
-    const document = yield* Effect.fromResult(parseForImport(text));
+  const readImport = Effect.fn(function* (
+    text: string,
+    omitExtraValue?: (value: string) => boolean,
+  ) {
+    const document = yield* Effect.flatMap(
+      tryIcs(() => parseForImport(text, omitExtraValue)),
+      Effect.fromResult,
+    );
+
     const [source] = document.calendars;
 
     if (source === undefined || document.calendars.length !== 1) {
       return yield* new RecurrenceError({ message: "Import requires one VCALENDAR" });
     }
 
-    const calendar = yield* touchCalendar(calendarId, expected);
+    return { ...document, source };
+  });
 
-    if (
-      source.extra !== undefined &&
-      (document.events.length > 0 || document.detached.length === 0)
-    ) {
-      const data = yield* writeCalendar({ ...calendar.value, extra: source.extra });
-      yield* validateExtra(source.extra);
-      yield* sql`UPDATE ${calendars} SET data = ${data} WHERE id = ${calendarId}`;
-    }
-
+  const importedSeries = Effect.fn(function* (
+    calendarId: string,
+    document: Effect.Success<ReturnType<typeof readImport>>,
+    previous: (uid: string) => Effect.Effect<EditedSeries | undefined, SqlError.SqlError>,
+  ) {
     const masters = new Map(document.events.map((event) => [event.uid, event]));
     const detached = Map.groupBy(document.detached, ({ entry }) => entry.uid);
     const overridesByUid = Map.groupBy(document.overrides, ({ uid }) => uid);
+    const result = new Map<string, EditedSeries>();
 
-    const uids = new Set([...masters.keys(), ...detached.keys()]);
-
-    for (const uid of uids) {
-      const current = yield* getEvent(calendarId, uid).pipe(
-        Effect.catchTag("NotFound", () => Effect.succeed(undefined)),
-      );
-
+    for (const uid of new Set([...masters.keys(), ...detached.keys()])) {
+      const current = yield* previous(uid);
       const orphans = detached.get(uid) ?? [];
-      const previous = current?.value.event;
+      const old = current?.event;
 
-      const previousMaster = previous?.extra?.properties?.some(([name]) => name === "recurrence-id")
+      const previousMaster = old?.extra?.properties?.some(([name]) => name === "recurrence-id")
         ? undefined
-        : previous;
+        : old;
 
       const master = masters.get(uid) ?? previousMaster;
 
@@ -491,17 +490,13 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
           });
         }
 
-        yield* saveSeries(
-          { event: { ...orphan.standalone, calendarId }, overrides: [] },
-          true,
-          calendar.value.timeZone,
-        );
+        result.set(uid, { event: { ...orphan.standalone, calendarId }, overrides: [] });
         continue;
       }
 
       const merged = new Map<string, Override>();
 
-      for (const entry of current?.value.overrides ?? []) {
+      for (const entry of current?.overrides ?? []) {
         merged.set(recurrenceKey(entry.recurrenceId), entry);
       }
 
@@ -515,14 +510,44 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
         merged.set(recurrenceKey(override.recurrenceId), override);
       }
 
-      yield* saveSeries(
-        { event: { ...master, calendarId }, overrides: [...merged.values()] },
-        true,
-        calendar.value.timeZone,
-      );
+      result.set(uid, { event: { ...master, calendarId }, overrides: [...merged.values()] });
     }
 
-    return { imported: uids.size, version: calendar.version };
+    return result;
+  });
+
+  const saveCalendarExtra = Effect.fn(function* (
+    { extra: _previous, ...calendar }: Calendar,
+    extra: Extra | undefined,
+  ) {
+    const data = yield* writeCalendar(extra === undefined ? calendar : { ...calendar, extra });
+
+    yield* validateExtra(extra);
+    yield* sql`UPDATE ${calendars} SET data = ${data} WHERE id = ${calendar.id}`;
+  });
+
+  /** Preserve calendar metadata on detached-only imports because these feeds can contain just one occurrence change. */
+  const importIcs = Effect.fn(function* (calendarId: string, expected: string, text: string) {
+    const document = yield* readImport(text);
+    const calendar = yield* touchCalendar(calendarId, expected);
+    const { source, events, detached } = document;
+
+    if (source.extra !== undefined && (events.length > 0 || detached.length === 0)) {
+      yield* saveCalendarExtra(calendar.value, source.extra);
+    }
+
+    const series = yield* importedSeries(calendarId, document, (uid) =>
+      getEvent(calendarId, uid).pipe(
+        Effect.map(({ value }) => value),
+        Effect.catchTag("NotFound", () => Effect.succeed(undefined)),
+      ),
+    );
+
+    for (const value of series.values()) {
+      yield* saveSeries(value, true, calendar.value.timeZone);
+    }
+
+    return { imported: series.size, version: calendar.version };
   }, write);
 
   const exportIcs = Effect.fn(function* (calendarId: string) {
@@ -546,14 +571,65 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
       readonly cursor: string | null;
       readonly etag: string | null;
       readonly last_sync_at: string | null;
+      readonly effective_url: string | null;
+      readonly last_modified: string | null;
+      readonly last_error: string | null;
+      readonly failure_count: number;
       readonly version: string;
-    }>`SELECT cursor, etag, last_sync_at, version FROM ${sync} WHERE calendar_id = ${calendarId}`;
+    }>`SELECT cursor, etag, last_sync_at, last_modified, effective_url, last_error, failure_count, version
+       FROM ${sync} WHERE calendar_id = ${calendarId}`;
 
     if (row === undefined) return null;
 
     return {
-      value: { cursor: row.cursor, etag: row.etag, lastSyncAt: row.last_sync_at },
+      value: {
+        cursor: row.cursor,
+        etag: row.etag,
+        lastSyncAt: row.last_sync_at,
+        lastModified: row.last_modified,
+        effectiveUrl: row.effective_url,
+        lastError: row.last_error,
+        failureCount: row.failure_count,
+      },
       version: row.version,
+    };
+  });
+
+  const saveSyncState = Effect.fn(function* (
+    calendarId: string,
+    state: SyncState,
+    expected: string | null,
+  ) {
+    const version = newVersion();
+
+    const {
+      cursor,
+      etag,
+      lastSyncAt,
+      lastModified = null,
+      effectiveUrl = null,
+      lastError = null,
+      failureCount = 0,
+    } = state;
+
+    const rows =
+      expected === null
+        ? yield* sql`
+        INSERT INTO ${sync} (calendar_id, cursor, etag, last_sync_at, last_modified, effective_url, last_error, failure_count, version)
+        VALUES (${calendarId}, ${cursor}, ${etag}, ${lastSyncAt}, ${lastModified}, ${effectiveUrl}, ${lastError}, ${failureCount}, ${version})
+        ON CONFLICT (calendar_id) DO NOTHING RETURNING calendar_id
+      `
+        : yield* sql`
+        UPDATE ${sync} SET cursor = ${cursor}, etag = ${etag}, last_sync_at = ${lastSyncAt},
+          last_modified = ${lastModified}, effective_url = ${effectiveUrl}, last_error = ${lastError}, failure_count = ${failureCount}, version = ${version}
+        WHERE calendar_id = ${calendarId} AND version = ${expected} RETURNING calendar_id
+      `;
+
+    if (rows.length === 0) return yield* new StaleWrite({ id: calendarId });
+
+    return {
+      value: { cursor, etag, lastSyncAt, lastModified, effectiveUrl, lastError, failureCount },
+      version,
     };
   });
 
@@ -563,25 +639,75 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     expected: string | null,
   ) {
     yield* touchCalendar(calendarId);
-    const version = newVersion();
-    const { cursor, etag, lastSyncAt } = value;
 
-    const rows =
-      expected === null
-        ? yield* sql`
-        INSERT INTO ${sync} (calendar_id, cursor, etag, last_sync_at, version)
-        VALUES (${calendarId}, ${cursor}, ${etag}, ${lastSyncAt}, ${version})
-        ON CONFLICT (calendar_id) DO NOTHING RETURNING calendar_id
-      `
-        : yield* sql`
-        UPDATE ${sync} SET cursor = ${cursor}, etag = ${etag}, last_sync_at = ${lastSyncAt}, version = ${version}
-        WHERE calendar_id = ${calendarId} AND version = ${expected} RETURNING calendar_id
+    return yield* saveSyncState(calendarId, value, expected);
+  }, write);
+
+  const sameSeries = (current: EditedSeries, next: EditedSeries) =>
+    Equal.equals(current.event, next.event) &&
+    Equal.equals(
+      new Map(current.overrides.map((entry) => [recurrenceKey(entry.recurrenceId), entry])),
+      new Map(next.overrides.map((entry) => [recurrenceKey(entry.recurrenceId), entry])),
+    );
+
+  /** Commit feed bookkeeping and an optional authoritative snapshot under the calendar and state preconditions. */
+  const applyIcsFeed = Effect.fn(function* (
+    calendarId: string,
+    expectedCalendar: string,
+    expectedState: string | null,
+    state: SyncState,
+    text?: string,
+    omitExtraValue?: (value: string) => boolean,
+  ) {
+    const document = text === undefined ? undefined : yield* readImport(text, omitExtraValue);
+    const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
+
+    return yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const [row] = yield* sql<DataRow>`
+        SELECT data, version FROM ${calendars} WHERE id = ${calendarId} ${lock}
       `;
 
-    if (rows.length === 0) return yield* new StaleWrite({ id: calendarId });
+        if (row === undefined) return yield* new NotFound({ id: calendarId });
 
-    return { value, version };
-  }, write);
+        if (row.version !== expectedCalendar) return yield* new StaleWrite({ id: calendarId });
+
+        const stored = yield* saveSyncState(calendarId, state, expectedState);
+
+        if (document === undefined) return { changed: false, state: stored.value };
+
+        const { calendar, series } = yield* calendarSeries(calendarId);
+        const current = new Map(series.map(({ value }) => [value.event.uid, value]));
+        const next = yield* importedSeries(calendarId, document, () => Effect.succeed(undefined));
+        const extraChanged = !Equal.equals(calendar.extra, document.source.extra);
+        let changed = extraChanged;
+
+        for (const [uid, value] of next) {
+          const prior = current.get(uid);
+          current.delete(uid);
+
+          if (prior !== undefined && sameSeries(prior, value)) continue;
+
+          yield* saveSeries(value, prior !== undefined, calendar.timeZone);
+          changed = true;
+        }
+
+        for (const uid of current.keys()) {
+          yield* sql`DELETE FROM ${events} WHERE calendar_id = ${calendarId} AND uid = ${uid}`;
+          changed = true;
+        }
+
+        if (extraChanged) yield* saveCalendarExtra(calendar, document.source.extra);
+
+        if (changed) {
+          yield* touchCalendar(calendarId, expectedCalendar);
+          yield* notifyChange;
+        }
+
+        return { changed, state: stored.value };
+      }),
+    );
+  });
 
   return {
     listCalendars,
@@ -600,6 +726,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     exportIcs,
     getSyncState,
     putSyncState,
+    applyIcsFeed,
     changes,
     notifyChange,
   };

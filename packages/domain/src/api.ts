@@ -4,6 +4,8 @@ import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/ht
 import {
   CalendarErrors,
   CalendarFeedUnavailable,
+  CalendarMutationErrors,
+  CalendarUpdate,
   CalendarWrite,
   Change,
   EditSeries,
@@ -15,6 +17,7 @@ import {
   Series,
   StoredCalendar,
   StoredEvent,
+  SubscriptionFeedError,
   Version,
 } from "./calendar.ts";
 import { DatabaseUnavailable, Health } from "./health.ts";
@@ -34,6 +37,12 @@ const calendarParams = { calendarId: Id };
 const eventParams = { calendarId: Id, uid: Id };
 
 const precondition = { version: Version };
+
+const subscriptionErrors = [
+  ...CalendarErrors,
+  SubscriptionFeedError.pipe(HttpApiSchema.status(422)),
+  CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
+] as const;
 
 const ics = Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/calendar" }));
 
@@ -75,13 +84,13 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   HttpApiEndpoint.post("create", "/api/calendars", {
     payload: CalendarWrite,
     success: StoredCalendar.pipe(HttpApiSchema.status(201)),
-    error: CalendarErrors,
+    error: subscriptionErrors,
   }),
   HttpApiEndpoint.put("update", "/api/calendars/:calendarId", {
     params: calendarParams,
-    payload: StoredCalendar,
+    payload: CalendarUpdate,
     success: StoredCalendar,
-    error: CalendarErrors,
+    error: subscriptionErrors,
   }),
   HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId", {
     params: calendarParams,
@@ -89,12 +98,17 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
     success: HttpApiSchema.NoContent,
     error: CalendarErrors,
   }),
+  HttpApiEndpoint.post("refresh", "/api/calendars/:calendarId/refresh", {
+    params: calendarParams,
+    success: StoredCalendar,
+    error: subscriptionErrors,
+  }),
   HttpApiEndpoint.post("importIcs", "/api/calendars/:calendarId/import", {
     params: calendarParams,
     query: precondition,
     payload: ics,
     success: Schema.Struct({ imported: Schema.Int, version: Version }),
-    error: [...CalendarErrors, IcsUploadTooLarge.pipe(HttpApiSchema.status(413))],
+    error: [...CalendarMutationErrors, IcsUploadTooLarge.pipe(HttpApiSchema.status(413))],
   }),
   HttpApiEndpoint.get("exportIcs", "/api/calendars/:calendarId/feed.ics", {
     params: calendarParams,
@@ -119,25 +133,25 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
     params: calendarParams,
     payload: Series,
     success: StoredEvent.pipe(HttpApiSchema.status(201)),
-    error: CalendarErrors,
+    error: CalendarMutationErrors,
   }),
   HttpApiEndpoint.put("update", "/api/calendars/:calendarId/events/:uid", {
     params: eventParams,
     payload: StoredEvent,
     success: StoredEvent,
-    error: CalendarErrors,
+    error: CalendarMutationErrors,
   }),
   HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId/events/:uid", {
     params: eventParams,
     query: precondition,
     success: HttpApiSchema.NoContent,
-    error: CalendarErrors,
+    error: CalendarMutationErrors,
   }),
   HttpApiEndpoint.post("edit", "/api/calendars/:calendarId/events/:uid/edit", {
     params: eventParams,
     payload: Schema.Struct({ ...precondition, timeZone: TimeZone, edit: EditSeries }),
     success: Schema.Array(StoredEvent),
-    error: CalendarErrors,
+    error: CalendarMutationErrors,
   }),
   HttpApiEndpoint.get("occurrences", "/api/occurrences", {
     query: OccurrenceQuery,

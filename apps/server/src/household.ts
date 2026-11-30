@@ -1,12 +1,12 @@
 import { Calendar } from "@fridgedoor/calendar/model";
 import { CalendarStore, NotFound as StoreNotFound, calendarTables } from "@fridgedoor/calendar/sql";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
-import type { CalendarSource, MemberDetails } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound, ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
+import type { CalendarSource, MemberDetails, StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
-import { membersTable, ownersTable } from "./migrations/index.ts";
+import { membersTable, ownersTable, subscriptionsTable } from "./migrations/index.ts";
 
 interface MemberRow extends MemberDetails {
   readonly id: string;
@@ -18,17 +18,37 @@ interface CalendarRow {
   readonly version: string;
   readonly member_id: string | null;
   readonly source: CalendarSource | null;
+  readonly poll_interval_seconds: number | null;
+  readonly enabled: number | null;
+  readonly next_attempt_at: string | null;
+  readonly last_sync_at: string | null;
+  readonly last_error: string | null;
 }
 
 const decodeCalendar = Schema.decodeEffect(Schema.fromJsonString(Calendar));
 
-const readCalendar = ({ data, version, member_id, source }: CalendarRow) =>
-  Effect.map(decodeCalendar(data), (value) => ({
-    value,
-    version,
-    ownerId: member_id,
-    source: source ?? "local",
-  }));
+const readCalendar = (row: CalendarRow) =>
+  Effect.map(decodeCalendar(row.data), (value): typeof StoredCalendar.Type => {
+    const calendar = {
+      value,
+      version: row.version,
+      ownerId: row.member_id,
+      source: row.source ?? "local",
+    };
+
+    if (calendar.source !== "ics") return calendar;
+
+    return {
+      ...calendar,
+      sync: {
+        enabled: row.enabled === 1,
+        pollIntervalSeconds: row.poll_interval_seconds ?? 900,
+        lastSyncAt: row.last_sync_at,
+        lastError: row.last_error,
+        nextAttemptAt: row.next_attempt_at,
+      },
+    };
+  });
 
 const makeHousehold = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -38,6 +58,8 @@ const makeHousehold = Effect.gen(function* () {
   const calendars = sql(names.calendars);
   const members = sql(membersTable);
   const owners = sql(ownersTable);
+  const subscriptions = sql(subscriptionsTable);
+  const sync = sql(names.syncState);
 
   const listMembers = () =>
     sql<MemberRow>`SELECT id, name, colour, version FROM ${members} ORDER BY id`.pipe(Effect.orDie);
@@ -121,9 +143,12 @@ const makeHousehold = Effect.gen(function* () {
   );
 
   const calendarRows = () => sql`
-    SELECT c.data, c.version, o.member_id, o.source
+    SELECT c.data, c.version, o.member_id, o.source,
+      s.poll_interval_seconds, s.enabled, s.next_attempt_at, f.last_sync_at, f.last_error
     FROM ${calendars} c LEFT JOIN ${owners} o
       ON o.calendar_id = c.id AND o.namespace = ${namespace}
+    LEFT JOIN ${subscriptions} s ON s.namespace = o.namespace AND s.calendar_id = o.calendar_id
+    LEFT JOIN ${sync} f ON f.calendar_id = c.id
   `;
 
   const listCalendars = () =>
@@ -139,6 +164,27 @@ const makeHousehold = Effect.gen(function* () {
 
     return yield* readCalendar(row);
   });
+
+  const writeEvents = <A, E, R>(calendarId: string, operation: Effect.Effect<A, E, R>) =>
+    sql
+      .withTransaction(
+        Effect.gen(function* () {
+          const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE OF c`, orElse: () => sql`` });
+
+          const [row] = yield* sql<{ readonly source: CalendarSource | null }>`
+        SELECT o.source FROM ${calendars} c LEFT JOIN ${owners} o
+          ON o.calendar_id = c.id AND o.namespace = ${namespace}
+        WHERE c.id = ${calendarId} ${lock}
+      `;
+
+          if (row === undefined) return yield* new NotFound({ id: calendarId });
+
+          if (row.source === "ics") return yield* new ReadOnlyCalendar({ id: calendarId });
+
+          return yield* operation;
+        }),
+      )
+      .pipe(Effect.catchTag("SqlError", Effect.die));
 
   const calendarsFor = (
     memberIds: ReadonlyArray<string>,
@@ -179,6 +225,7 @@ const makeHousehold = Effect.gen(function* () {
     deleteMember,
     listCalendars,
     getCalendar,
+    writeEvents,
     calendarsFor,
     setOwner,
     removeOwner,

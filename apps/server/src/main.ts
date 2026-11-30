@@ -4,6 +4,7 @@ import { HttpRouter } from "effect/http";
 import { createServer } from "node:http";
 import { ApiLive } from "./api.ts";
 import { DatabaseLive } from "./database.ts";
+import { IcsFeedHttpLive, IcsFeedPolicy } from "./ics-feed-network.ts";
 
 const HttpLive = Layer.unwrap(
   Effect.gen(function* () {
@@ -13,6 +14,9 @@ const HttpLive = Layer.unwrap(
   }),
 );
 
-const Main = HttpRouter.serve(ApiLive).pipe(Layer.provide([DatabaseLive, HttpLive]));
+const Main = HttpRouter.serve(ApiLive).pipe(
+  Layer.provide([DatabaseLive, HttpLive, IcsFeedHttpLive]),
+  Layer.provide(IcsFeedPolicy.layer),
+);
 
 Layer.launch(Main).pipe(NodeRuntime.runMain);

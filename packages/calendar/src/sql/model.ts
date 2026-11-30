@@ -10,11 +10,15 @@ export interface Versioned<A> {
   readonly version: string;
 }
 
-/** Provider cursor, ETag and last sync timestamp. Null fields indicate that the corresponding value is unknown. */
+/** Provider cursor, HTTP validators and last sync result. Null fields indicate unknown or absent values. */
 export interface SyncState {
   readonly cursor: string | null;
   readonly etag: string | null;
   readonly lastSyncAt: string | null;
+  readonly effectiveUrl?: string | null;
+  readonly lastModified?: string | null;
+  readonly lastError?: string | null;
+  readonly failureCount?: number;
 }
 
 /** Persistence edit scoped to one original occurrence, its cancellation, the following series or the entire series. */

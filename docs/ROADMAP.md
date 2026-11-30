@@ -30,6 +30,7 @@ app.
   | `@fridgedoor/calendar/model`   | Browser-safe Schemas, types and tagged errors     |
   | `@fridgedoor/calendar/ics`     | ICS parse and serialize                           |
   | `@fridgedoor/calendar/sql`     | Portable migrations, versioned store, changes     |
+  | `@fridgedoor/calendar/sync`    | Conditional, bounded ICS feed synchronization     |
   | `@fridgedoor/calendar/layout`  | Month weeks, overlap columns, agenda grouping     |
   | `@fridgedoor/calendar/ui`      | Headless Effect UI views, plus `ui/styles.css`    |
   | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests           |
@@ -162,7 +163,9 @@ package imports nothing from fridgedoor.
   Writes reject invalid preserved ICS with 400. `GET /api/calendars/:calendarId/feed.ics`
   serializes the stored calendar and returns a typed 500 for unreadable feeds.
 - Writes compare opaque versions and return 409 on conflict. The calendar
-  version also changes when one of its events or its sync state changes.
+  version also changes when one of its events changes. The store's generic
+  sync-state writer rotates the calendar version. Feed-only bookkeeping
+  leaves the calendar version unchanged.
 - `GET /api/changes` streams `ready` and `changed` SSE messages. Clients can
   refetch on either message. The stream publishes after successful commits.
 - **Tests:** store and HTTP integration tests run on SQLite and on Postgres
@@ -176,11 +179,21 @@ overrides on both databases.
 
 Can run in parallel with phase 4.
 
-- **3a: ICS subscriptions (read-only).** Subscribe to a feed URL (Google's
-  secret address, iCloud's public link, Outlook's published calendar). The
-  server polls on a schedule, sending `ETag`/`If-Modified-Since`, and upserts
-  by UID, removing events that disappear. Tested against a local fake feed
-  server.
+- **3a: ICS subscriptions (read-only, built).** Create or update a calendar
+  with source `ics` and a feed URL, including Google-style secret addresses
+  and iCloud-style `webcal://` links. Creation and URL changes require a
+  successful snapshot. Download and parse failures return 422 with a
+  diagnostic that omits the address. URLs are write-only in the API.
+  Calendar reads include last sync, last error and next attempt.
+  `POST /api/calendars/:calendarId/refresh` refreshes immediately. Event
+  mutations and uploads to subscriptions return 403.
+  One scoped worker per server polls enabled subscriptions with a
+  configurable interval (15 minutes by default), jitter and capped
+  exponential backoff. Feed requests use conditional HTTP and share the
+  upload byte limit. Snapshots replace UIDs and override keys atomically.
+  A 304 or identical snapshot leaves event versions and change
+  notifications untouched. SQLite and Postgres tests use a synthetic
+  HTTP client. Subscription setup is available through the API.
 - **3b: Google two-way sync.**
   - Sign-in: OAuth with offline access.
   - Initial full sync, then incremental sync with `syncToken`. Page to the

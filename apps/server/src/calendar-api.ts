@@ -1,6 +1,7 @@
 import type { EditError } from "@fridgedoor/calendar";
 import type { IcsError } from "@fridgedoor/calendar/ics";
 import type { NotFound as StoreNotFound, StaleWrite } from "@fridgedoor/calendar/sql";
+import type { IcsFeedError } from "@fridgedoor/calendar/sync";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
@@ -9,12 +10,14 @@ import {
   IcsUploadTooLarge,
   InvalidCalendarRequest,
   NotFound,
+  SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
-import { ByteSize, Config, Effect, Predicate, Schema } from "effect";
+import { ByteSize, Effect, Predicate, type Schema } from "effect";
 import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type SqlError } from "effect/sql";
 import { Household } from "./household.ts";
+import { IcsByteLimit, IcsSubscriptions } from "./ics-subscriptions.ts";
 
 type StoreError =
   | EditError
@@ -22,19 +25,34 @@ type StoreError =
   | StoreNotFound
   | StaleWrite
   | SqlError.SqlError
-  | Schema.SchemaError;
+  | Schema.SchemaError
+  | InvalidCalendarRequest
+  | NotFound;
+
+type TaggedStoreError<Tag> = Extract<StoreError, { readonly _tag: Tag }>;
+
+const storeErrorHandlers = {
+  SqlError: Effect.die,
+  SchemaError: ({ message }: TaggedStoreError<"SchemaError">) =>
+    new InvalidCalendarRequest({ message }),
+  StaleWrite: ({ id }: TaggedStoreError<"StaleWrite">) => new Conflict({ id }),
+  NotFound: ({ id }: TaggedStoreError<"NotFound">) => new NotFound({ id }),
+  RecurrenceError: ({ message }: TaggedStoreError<"RecurrenceError">) =>
+    new InvalidCalendarRequest({ message }),
+  InvalidRecurrenceId: () => new InvalidCalendarRequest({ message: "Unknown recurrence ID" }),
+  OccurrenceLimitExceeded: ({ limit }: TaggedStoreError<"OccurrenceLimitExceeded">) =>
+    new InvalidCalendarRequest({ message: `Occurrence limit exceeded (${limit})` }),
+  IcsError: ({ message }: IcsError) => new InvalidCalendarRequest({ message }),
+};
 
 const mapStoreErrors = <A, R>(effect: Effect.Effect<A, StoreError, R>) =>
+  Effect.catchTags(effect, storeErrorHandlers);
+
+const mapSubscriptionErrors = <A, R>(effect: Effect.Effect<A, StoreError | IcsFeedError, R>) =>
   Effect.catchTags(effect, {
-    SqlError: Effect.die,
-    SchemaError: ({ message }) => new InvalidCalendarRequest({ message }),
-    StaleWrite: ({ id }) => new Conflict({ id }),
-    NotFound: ({ id }) => new NotFound({ id }),
-    RecurrenceError: ({ message }) => new InvalidCalendarRequest({ message }),
-    InvalidRecurrenceId: () => new InvalidCalendarRequest({ message: "Unknown recurrence ID" }),
-    OccurrenceLimitExceeded: ({ limit }) =>
-      new InvalidCalendarRequest({ message: `Occurrence limit exceeded (${limit})` }),
-    IcsError: ({ message }) => new InvalidCalendarRequest({ message }),
+    ...storeErrorHandlers,
+    IcsFeedError: ({ kind, message }) =>
+      kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
   });
 
 const requireSameId = (actual: string, expected: string) =>
@@ -69,11 +87,8 @@ export const CalendarsHandlers = HttpApiBuilder.group(
     const household = yield* Household;
     const sql = yield* SqlClient.SqlClient;
 
-    const uploadLimit = yield* Config.schema(
-      Schema.Int.check(Schema.isGreaterThan(0)),
-      "CALENDAR_ICS_MAX_BYTES",
-    ).pipe(Config.withDefault(10 * 1024 * 1024));
-
+    const subscriptions = yield* IcsSubscriptions;
+    const uploadLimit = yield* IcsByteLimit;
     const maxBodySize = ByteSize.bytes(uploadLimit);
 
     return handlers
@@ -81,40 +96,62 @@ export const CalendarsHandlers = HttpApiBuilder.group(
       .handle("get", ({ params: { calendarId } }) =>
         household.getCalendar(calendarId).pipe(mapStoreErrors),
       )
-      .handle("create", ({ payload: { value, source, ownerId } }) =>
-        sql
+      .handle("create", ({ payload }) => {
+        if (payload.source === "ics")
+          return subscriptions.save(payload).pipe(mapSubscriptionErrors);
+
+        return sql
           .withTransaction(
             Effect.gen(function* () {
-              const calendar = yield* store.createCalendar(value).pipe(mapStoreErrors);
+              const { value, source, ownerId } = payload;
+              const calendar = yield* store.createCalendar(value);
               yield* household.setOwner(value.id, ownerId, source);
 
               return { ...calendar, source, ownerId };
             }),
           )
-          .pipe(Effect.catchTag("SqlError", Effect.die)),
-      )
-      .handle("update", ({ params, payload: { value, source, ownerId, version } }) =>
-        sql
-          .withTransaction(
-            Effect.gen(function* () {
-              yield* requireSameId(value.id, params.calendarId);
-              const calendar = yield* store.updateCalendar(value, version).pipe(mapStoreErrors);
-              yield* household.setOwner(value.id, ownerId, source);
+          .pipe(mapStoreErrors);
+      })
+      .handle("update", ({ params, payload }) =>
+        Effect.gen(function* () {
+          const { value, source, ownerId, version } = payload;
+          yield* requireSameId(value.id, params.calendarId);
 
-              return { ...calendar, source, ownerId };
-            }),
-          )
-          .pipe(Effect.catchTag("SqlError", Effect.die)),
+          if (source === "ics")
+            return yield* subscriptions.save(payload, version).pipe(mapSubscriptionErrors);
+
+          return yield* sql
+            .withTransaction(
+              Effect.gen(function* () {
+                const current = yield* household.getCalendar(value.id);
+
+                if (current.source === "ics") {
+                  return yield* new InvalidCalendarRequest({
+                    message: "Calendar source cannot be changed from ICS",
+                  });
+                }
+
+                const calendar = yield* store.updateCalendar(value, version);
+                yield* household.setOwner(value.id, ownerId, source);
+
+                return { ...calendar, source, ownerId };
+              }),
+            )
+            .pipe(mapStoreErrors);
+        }),
       )
       .handle("remove", ({ params: { calendarId }, query: { version } }) =>
         sql
           .withTransaction(
             Effect.gen(function* () {
-              yield* store.deleteCalendar(calendarId, version).pipe(mapStoreErrors);
+              yield* store.deleteCalendar(calendarId, version);
               yield* household.removeOwner(calendarId);
             }),
           )
-          .pipe(Effect.catchTag("SqlError", Effect.die)),
+          .pipe(subscriptions.withPermit(calendarId), mapStoreErrors),
+      )
+      .handle("refresh", ({ params }) =>
+        subscriptions.refresh(params.calendarId).pipe(mapSubscriptionErrors),
       )
       .handleRaw("importIcs", ({ params, request, query }) =>
         Effect.gen(function* () {
@@ -137,9 +174,10 @@ export const CalendarsHandlers = HttpApiBuilder.group(
             ),
           );
 
-          return yield* store
-            .importIcs(params.calendarId, query.version, text)
-            .pipe(mapStoreErrors);
+          return yield* household.writeEvents(
+            params.calendarId,
+            store.importIcs(params.calendarId, query.version, text).pipe(mapStoreErrors),
+          );
         }),
       )
       .handle("exportIcs", ({ params }) =>
@@ -169,22 +207,31 @@ export const EventsHandlers = HttpApiBuilder.group(
         store.getEvent(params.calendarId, params.uid).pipe(mapStoreErrors),
       )
       .handle("create", ({ params, payload }) =>
-        Effect.gen(function* () {
-          yield* requireSameId(payload.event.calendarId, params.calendarId);
+        household.writeEvents(
+          params.calendarId,
+          Effect.gen(function* () {
+            yield* requireSameId(payload.event.calendarId, params.calendarId);
 
-          return yield* store.createEvent(payload).pipe(mapStoreErrors);
-        }),
+            return yield* store.createEvent(payload).pipe(mapStoreErrors);
+          }),
+        ),
       )
       .handle("update", ({ params, payload }) =>
-        Effect.gen(function* () {
-          yield* requireSameId(payload.value.event.calendarId, params.calendarId);
-          yield* requireSameId(payload.value.event.uid, params.uid);
+        household.writeEvents(
+          params.calendarId,
+          Effect.gen(function* () {
+            yield* requireSameId(payload.value.event.calendarId, params.calendarId);
+            yield* requireSameId(payload.value.event.uid, params.uid);
 
-          return yield* store.updateEvent(payload.value, payload.version).pipe(mapStoreErrors);
-        }),
+            return yield* store.updateEvent(payload.value, payload.version).pipe(mapStoreErrors);
+          }),
+        ),
       )
       .handle("remove", ({ params, query }) =>
-        store.deleteEvent(params.calendarId, params.uid, query.version).pipe(mapStoreErrors),
+        household.writeEvents(
+          params.calendarId,
+          store.deleteEvent(params.calendarId, params.uid, query.version).pipe(mapStoreErrors),
+        ),
       )
       .handle("edit", ({ params, payload }) => {
         const { edit, timeZone, version } = payload;
@@ -196,9 +243,12 @@ export const EventsHandlers = HttpApiBuilder.group(
               : { ...edit, patch: edit.patch }
             : edit;
 
-        return store
-          .editSeries(params.calendarId, params.uid, version, timeZone, command)
-          .pipe(mapStoreErrors);
+        return household.writeEvents(
+          params.calendarId,
+          store
+            .editSeries(params.calendarId, params.uid, version, timeZone, command)
+            .pipe(mapStoreErrors),
+        );
       })
       .handle("occurrences", ({ query }) => {
         const { calendars, members, from, to, timeZone } = query;
