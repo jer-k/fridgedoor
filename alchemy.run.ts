@@ -6,7 +6,13 @@ export default Alchemy.Stack(
   "fridgedoor-workbench",
   { providers: Cloudflare.providers(), state: Cloudflare.state() },
   Effect.gen(function* () {
+    const { stage } = yield* Alchemy.Stack;
+
     const site = yield* Cloudflare.Website.StaticSite("workbench", {
+      name:
+        stage === "prod"
+          ? "fridgedoor-workbench"
+          : `fridgedoor-workbench-${stage.toLowerCase().replaceAll(/[^a-z0-9-]/g, "-")}`,
       command: "pnpm build:workbench",
       outdir: "apps/web/dist-workbench",
       assets: { notFoundHandling: "single-page-application" },
