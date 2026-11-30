@@ -3,6 +3,7 @@
   "extends": "./tsconfig.base.json",
   "include": [
     ".agents/skills/verify-component/scripts",
+    "alchemy.run.ts",
     "oxlint.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",

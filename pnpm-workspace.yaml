@@ -22,3 +22,6 @@ catalog:
 minimumReleaseAgeExclude:
   - effect
   - "@effect/*"
+
+allowBuilds:
+  workerd: false
