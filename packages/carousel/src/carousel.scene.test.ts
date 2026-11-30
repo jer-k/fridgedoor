@@ -56,6 +56,7 @@ it.effect("renders measured slide and indicator semantics through headless parts
     s.expect(Locator.attr("aria-atomic", "true")).toHaveCount(1);
     s.expect(part("track")).toHaveAttributes({ "aria-live": false, "aria-atomic": false });
     s.expect(part("announcer")).toHaveAttributes({ role: "status", "aria-live": "off" });
+    s.expect(part("root")).toHaveAttributes({ "data-playing": "", "data-rotation-cycle": false });
     s.expect(part("rotation")).toHaveAttributes({ "aria-label": "Pause", type: "button" });
     s.expect(Locator.attr("aria-label", "Dunes")).toHaveAttributes({
       "data-selected": "",

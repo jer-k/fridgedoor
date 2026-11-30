@@ -168,6 +168,11 @@ const CarouselExample = Html.component({
                           .children(String(start + index + 1)),
                       ),
                     ),
+              props.playLabel === undefined
+                ? undefined
+                : h.div
+                    .attrs({ "aria-hidden": "true", "data-carousel-progress": "" })
+                    .children(h.div),
               carousel
                 .viewport(h.div)
                 .attrs({ role: "group", "aria-label": "Photos", "data-carousel-example": layout })

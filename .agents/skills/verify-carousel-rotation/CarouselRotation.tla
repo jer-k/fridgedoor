@@ -49,6 +49,8 @@ Init ==
 \* trackCarousel.armRotation's setTimeout callback sends an autoplay Navigated.
 \* The arm and its cancellation are the guards. One timer message is
 \* outstanding at a time, and it reaches the update before the next input.
+\* The DOM countdown projects the arm guards. Its paint and alternating
+\* animation names do not feed back into the timeout or the model.
 AutoplayTick ==
   /\ Settled
   /\ playing /\ ~blocked /\ (~reduced \/ ~HonorReduced)
