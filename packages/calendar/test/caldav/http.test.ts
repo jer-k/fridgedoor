@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Redacted } from "effect";
 import { CalDavCredentials, discoverCalendars } from "../../src/caldav.ts";
+import { parseXml } from "../../src/caldav-xml.ts";
 import { basicHeader, makeFakeCalDav, partition, password, username } from "./fake-caldav.ts";
 
 const credentials = CalDavCredentials.layerBasic(username, Redacted.make(password));
@@ -106,15 +107,10 @@ it.effect("checks a redirected destination before sending a request", () =>
   }),
 );
 
-it.effect("rejects malformed XML, DTDs and large decoded bodies", () =>
+it.effect("rejects malformed XML and large decoded bodies", () =>
   Effect.gen(function* () {
     for (const [xml, maxBytes, expected] of [
       ['<w:multistatus xmlns:w="DAV:"><w:response></w:multistatus>', 1000, "response"],
-      [
-        '<!DOCTYPE x [<!ENTITY x SYSTEM "file:///tmp/private"><!ENTITY y "&x;&x;">]><x>&y;</x>',
-        1000,
-        "response",
-      ],
       ["<x>" + "é".repeat(100) + "</x>", 128, "tooLarge"],
     ] as const) {
       const fake = makeFakeCalDav();
@@ -123,5 +119,32 @@ it.effect("rejects malformed XML, DTDs and large decoded bodies", () =>
 
       assert.equal(failure.kind, expected);
     }
+  }),
+);
+
+it.effect("rejects an unused DTD in a valid DAV multistatus", () =>
+  Effect.gen(function* () {
+    const xml = '<w:multistatus xmlns:w="DAV:"/>';
+
+    assert.equal((yield* parseXml(xml)).local, "multistatus");
+
+    const failure = yield* parseXml(
+      '<!DOCTYPE w:multistatus [<!ENTITY unused "text">]>' + xml,
+    ).pipe(Effect.flip);
+
+    assert.equal(failure.kind, "response");
+  }),
+);
+
+it.effect("accepts 64 XML levels and rejects the next level", () =>
+  Effect.gen(function* () {
+    const multistatusAtDepth = (depth: number) =>
+      '<w:multistatus xmlns:w="DAV:">' +
+      "<w:response>".repeat(depth - 1) +
+      "</w:response>".repeat(depth - 1) +
+      "</w:multistatus>";
+
+    assert.equal((yield* parseXml(multistatusAtDepth(64))).local, "multistatus");
+    assert.equal((yield* parseXml(multistatusAtDepth(65)).pipe(Effect.flip)).kind, "response");
   }),
 );

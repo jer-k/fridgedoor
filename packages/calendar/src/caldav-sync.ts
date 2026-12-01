@@ -7,6 +7,7 @@ import type { CalDavOptions } from "./caldav-http.ts";
 import { namespaces, readSyncMetadata } from "./caldav-protocol.ts";
 import {
   caldav,
+  successfulStatus,
   child,
   children,
   dav,
@@ -36,22 +37,37 @@ const report = (
   accepted: ReadonlyArray<number> = [207],
 ) => requestDav(original, href, "REPORT", depth, body, options, accepted);
 
+const resourceUrl = (href: string, base: string) => {
+  const resource = davUrl(href, base);
+
+  if (resource?.origin !== davUrl(base)?.origin || resource === undefined) return undefined;
+
+  resource.pathname = resource.pathname.replaceAll(/%[\da-f]{2}/gi, (escape: string) => {
+    const character = String.fromCharCode(Number.parseInt(escape.slice(1), 16));
+
+    return /^[a-z\d._~-]$/i.test(character) ? character : escape.toUpperCase();
+  });
+
+  return resource;
+};
+
 const resourceHref = (entry: DavEntry, base: string) => {
   const href = value(entry, dav, "href");
 
-  if (href === undefined) return undefined;
-
-  const resource = davUrl(href, base);
-
-  return resource?.origin === davUrl(base)?.origin ? resource?.href : undefined;
+  return href === undefined ? undefined : resourceUrl(href, base);
 };
 
-const deleted = (entry: DavEntry) => {
+const resourceStatus = (entry: DavEntry) => {
   const properties = children(entry, dav, "propstat").map(status);
 
-  return (
-    status(entry) === 404 || (properties.length > 0 && properties.every((code) => code === 404))
-  );
+  const codes =
+    child(entry, dav, "status") === undefined ? properties : [status(entry), ...properties];
+
+  if (codes.length === 0) return "failed";
+
+  if (codes.every((code) => code === 404)) return "deleted";
+
+  return codes.every(successfulStatus) ? "read" : "failed";
 };
 
 const etagOf = (entry: DavEntry) => property(entry, dav, "getetag")?.text.trim() || null;
@@ -64,7 +80,6 @@ const readDelta = Effect.fn(function* (
 ) {
   const changed = new Map<string, string | null>();
   const removals = new Set<string>();
-  const skipped: (string | null)[] = [];
   const seen = new Set<string | null>([initial]);
   let cursor = initial;
   let collection = href;
@@ -106,31 +121,27 @@ const readDelta = Effect.fn(function* (
     let truncated = response.status === 507;
 
     for (const entry of children(root, dav, "response")) {
-      const id = resourceHref(entry, collection);
+      const id = resourceHref(entry, collection)?.href;
 
-      if (
-        status(entry) === 507 &&
-        (id === collection ||
-          child(child(entry, dav, "error"), dav, "number-of-matches-within-limits") !== undefined)
-      ) {
+      if (status(entry) === 507 && id === resourceUrl(collection, collection)?.href) {
         truncated = true;
         continue;
       }
 
-      if (id === undefined) {
-        skipped.push(null);
-      } else if (deleted(entry)) {
+      const outcome = resourceStatus(entry);
+
+      if (id === undefined || outcome === "failed") return yield* invalidResponse();
+
+      if (outcome === "deleted") {
         removals.add(id);
         changed.delete(id);
-      } else if (children(entry, dav, "propstat").some((propstat) => status(propstat) === 200)) {
+      } else {
         changed.set(id, etagOf(entry));
         removals.delete(id);
-      } else {
-        skipped.push(id);
       }
     }
 
-    if (!truncated) return { collection, cursor: next, changed, removals, skipped };
+    if (!truncated) return { collection, cursor: next, changed, removals };
 
     if (seen.has(next)) return yield* invalidResponse();
 
@@ -158,18 +169,17 @@ const listResources = Effect.fn(function* (original: string, href: string, optio
 
   const root = yield* multistatus(response.text);
   const changed = new Map<string, string | null>();
-  const skipped: (string | null)[] = [];
 
   for (const entry of children(root, dav, "response")) {
-    const id = resourceHref(entry, response.url);
+    const id = resourceHref(entry, response.url)?.href;
+    const outcome = resourceStatus(entry);
 
-    if (status(entry) === 507) return yield* invalidResponse();
+    if (id === undefined || outcome !== "read") return yield* invalidResponse();
 
-    if (id === undefined) skipped.push(null);
-    else if (!deleted(entry)) changed.set(id, etagOf(entry));
+    changed.set(id, etagOf(entry));
   }
 
-  return { collection: response.url, cursor: null, changed, removals: new Set<string>(), skipped };
+  return { collection: response.url, cursor: null, changed, removals: new Set<string>() };
 });
 
 function resourceItem(
@@ -208,7 +218,6 @@ const multiget = Effect.fn(function* (
   options: CalDavOptions,
 ) {
   const upserts: RemoteItem[] = [];
-  const removals = new Set<string>();
   const skipped: (string | null)[] = [];
   const urls = [...changed.keys()];
   const requestedPath = (address: string) => davUrl(address)?.pathname ?? "";
@@ -230,33 +239,32 @@ const multiget = Effect.fn(function* (
 
     for (const entry of children(root, dav, "response")) {
       const received = resourceHref(entry, response.url);
-      const id = received === undefined ? undefined : pending.get(requestedPath(received));
+      const id = received === undefined ? undefined : pending.get(received.pathname);
+
+      if (resourceStatus(entry) !== "read") return yield* invalidResponse();
 
       if (id === undefined) continue;
 
       pending.delete(requestedPath(id));
 
-      if (deleted(entry)) {
-        removals.add(id);
-        continue;
-      }
-
       const data = property(entry, caldav, "calendar-data");
+
+      if (data === undefined) return yield* invalidResponse();
 
       const item = resourceItem(
         id,
         etagOf(entry) ?? changed.get(id) ?? null,
-        data?.children.length === 0 ? data.text : undefined,
+        data.children.length === 0 ? data.text : undefined,
       );
 
       if (item === undefined) skipped.push(id);
       else upserts.push(item);
     }
 
-    skipped.push(...pending.values());
+    if (pending.size > 0) return yield* invalidResponse();
   }
 
-  return { upserts, removals, skipped };
+  return { upserts, skipped };
 });
 
 /** Fetch and map all changes without updating the mirror. Suitable for validating a new link before opening a transaction. */
@@ -301,7 +309,7 @@ export const fetchCalDavChanges = Effect.fn(function* (
   const replace = supportsSync && (cursor === null || delta === "expired");
   const removals = listing.removals;
 
-  if (!supportsSync && !listing.skipped.includes(null)) {
+  if (!supportsSync) {
     for (const id of previous.keys()) {
       if (!listing.changed.has(id)) removals.add(id);
     }
@@ -318,11 +326,11 @@ export const fetchCalDavChanges = Effect.fn(function* (
   return {
     cursor: listing.cursor,
     ctag,
-    skipped: [...listing.skipped, ...resources.skipped],
+    skipped: resources.skipped,
     changes: {
       replace,
       upserts: resources.upserts,
-      removals: [...removals, ...resources.removals],
+      removals: [...removals],
     },
   };
 });

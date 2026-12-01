@@ -89,10 +89,13 @@ export const value = (node: XmlNode | undefined, uri: string, local: string) =>
 export const status = (node: XmlNode) =>
   Number(/^HTTP\/\S+\s+(\d{3})(?:\s|$)/.exec(value(node, dav, "status") ?? "")?.[1]);
 
+/** Whether a DAV response or property status indicates success. */
+export const successfulStatus = (code: number) => code >= 200 && code < 300;
+
 /** Read a property from a successful DAV property block. */
 export function property(response: XmlNode | undefined, uri: string, local: string) {
   for (const entry of children(response, dav, "propstat")) {
-    if (status(entry) !== 200) continue;
+    if (!successfulStatus(status(entry))) continue;
 
     const found = child(child(entry, dav, "prop"), uri, local);
 

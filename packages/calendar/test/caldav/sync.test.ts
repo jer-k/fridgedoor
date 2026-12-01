@@ -7,7 +7,7 @@ import type { SqlClient, SqlError } from "effect/sql";
 import { CalDavCredentials, syncCalDavCalendar } from "../../src/caldav.ts";
 import { CalendarStore } from "../../src/sql/index.ts";
 import { calendar } from "../../src/testing.ts";
-import { ics, makeFakeCalDav, password, username } from "./fake-caldav.ts";
+import { ics, makeFakeCalDav, multi, password, username } from "./fake-caldav.ts";
 
 const pgUrl = process.env["TEST_DATABASE_URL"];
 
@@ -123,6 +123,111 @@ describe.each(databases)("CalDAV sync ($dialect)", ({ client }) => {
               ["single"],
             );
           }),
+      );
+
+      for (const expired of [false, true]) {
+        for (const failure of ["missing href", "multiget 500", "delta 500"]) {
+          it.effect(
+            `preserves the mirror and token after ${failure} (${expired ? "expired" : "incremental"})`,
+            () =>
+              Effect.gen(function* () {
+                const fake = makeFakeCalDav();
+                const { sync, store, id } = yield* setup(fake, true);
+                fake.put("a.ics", ics("a", "Before"));
+                fake.put("b.ics", ics("b", "Unchanged"));
+                const initial = yield* sync;
+                const before = yield* store.listRemoteItems(id);
+                const calendarBefore = yield* store.getCalendar(id);
+
+                fake.put("a.ics", ics("a", "After"));
+                fake.put("c.ics", ics("c", "New"));
+
+                if (expired) fake.expireToken(2);
+
+                const entry = (name: string, props: string, failed = false) =>
+                  `<w:response><w:href>${name}.ics</w:href><w:propstat><w:prop>${props}</w:prop><w:status>HTTP/1.1 200 OK</w:status></w:propstat>${
+                    failed
+                      ? "<w:propstat><w:prop><w:getetag/></w:prop><w:status>HTTP/1.1 500 Internal Server Error</w:status></w:propstat>"
+                      : ""
+                  }</w:response>`;
+
+                const data = (name: string) =>
+                  `<k:calendar-data><![CDATA[${ics(name, "After")}]]></k:calendar-data>`;
+
+                const otherResources = (expired ? ["b", "c"] : ["c"]).map((name) =>
+                  entry(name, data(name)),
+                );
+
+                const incomplete =
+                  failure === "delta 500"
+                    ? entry("a", '<w:getetag>"rev-3"</w:getetag>', true) +
+                      "<w:sync-token>token-4</w:sync-token>"
+                    : (failure === "multiget 500" ? entry("a", data("a"), true) : "") +
+                      otherResources.join("");
+
+                fake.respondOnce(
+                  ({ body }) =>
+                    failure === "delta 500"
+                      ? body.includes("d:sync-collection") &&
+                        (!expired || body.includes("<d:sync-token></d:sync-token>"))
+                      : body.includes("c:calendar-multiget"),
+                  multi(incomplete),
+                );
+
+                const error = yield* sync.pipe(Effect.flip);
+                assert.propertyVal(error, "kind", "response");
+                assert.deepEqual(yield* store.listRemoteItems(id), before);
+                assert.deepEqual(yield* store.getCalendar(id), calendarBefore);
+                assert.deepEqual((yield* store.getSyncState(id))?.value, {
+                  ...initial.state,
+                  lastError: error.message,
+                  failureCount: 1,
+                });
+
+                if (expired) fake.expireToken(2);
+
+                const recovered = yield* sync;
+                assert.equal(recovered.state.cursor, "token-4");
+                assert.equal(recovered.state.failureCount, 0);
+                assert.equal((yield* store.getEvent(id, "a")).value.event.title, "After");
+                assert.lengthOf(yield* store.listRemoteItems(id), 3);
+              }),
+          );
+        }
+      }
+
+      it.effect("uses one href identity across delta, multiget, and deletion", () =>
+        Effect.gen(function* () {
+          const fake = makeFakeCalDav();
+          const { sync, store, id } = yield* setup(fake, true);
+          fake.respondOnce(
+            ({ body }) => body.includes("d:sync-collection"),
+            multi(
+              '<w:response><w:href>%61%2fb.ics</w:href><w:propstat><w:prop><w:getetag>"1"</w:getetag></w:prop><w:status>HTTP/1.1 200 OK</w:status></w:propstat></w:response>' +
+                "<w:sync-token>token-1</w:sync-token>",
+            ),
+          );
+          fake.respondOnce(
+            ({ body }) => body.includes("c:calendar-multiget"),
+            multi(
+              `<w:response><w:href>${fake.collection}a%2Fb.ics</w:href><w:propstat><w:prop><k:calendar-data><![CDATA[${ics("alias", "Alias")}]]></k:calendar-data></w:prop><w:status>HTTP/1.1 200 OK</w:status></w:propstat></w:response>`,
+            ),
+          );
+
+          assert.deepEqual((yield* sync).skipped, []);
+          assert.deepEqual(
+            (yield* store.listRemoteItems(id)).map((item) => item.id),
+            [fake.collection + "a%2Fb.ics"],
+          );
+
+          fake.remove("a/b.ics");
+          yield* sync;
+          assert.lengthOf(yield* store.listRemoteItems(id), 1);
+
+          fake.remove("%61%2fb.ics");
+          assert.isTrue((yield* sync).changed);
+          assert.deepEqual(yield* store.listRemoteItems(id), []);
+        }),
       );
 
       it.effect("keeps the mirror unchanged when the second multiget batch fails", () =>
