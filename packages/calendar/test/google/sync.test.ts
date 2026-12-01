@@ -3,7 +3,7 @@ import { SqliteClient } from "@effect/sql-sqlite-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { Effect, Layer, Queue, Redacted, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { SqlClient, type SqlError } from "effect/sql";
+import { SqlClient, type SqlError, Statement } from "effect/sql";
 import { inspect } from "node:util";
 import { GoogleCalendarError, isRetryableGoogleError } from "../../src/google-api.ts";
 import { GoogleAccessToken } from "../../src/google-auth.ts";
@@ -176,9 +176,23 @@ describe.each(databases)("Google sync ($dialect)", ({ client }) => {
 
           const calendarBefore = yield* store.getCalendar(id);
           const eventsBefore = yield* store.listEvents(id);
-          const noop = yield* sync;
+          const stateBefore = yield* store.getSyncState(id);
+          const statements: string[] = [];
+
+          const noop = yield* sync.pipe(
+            Effect.provideService(Statement.CurrentTransformer, (statement) => {
+              statements.push(statement.compile()[0]);
+
+              return Effect.succeed(statement);
+            }),
+          );
+
+          assert.isFalse(statements.some((sql) => sql.includes("google_sync_remote_events")));
           assert.isFalse(noop.changed);
           assert.isFalse(noop.full);
+          const stateAfter = yield* store.getSyncState(id);
+          assert.deepEqual(stateAfter?.value, noop.state);
+          assert.notEqual(stateAfter?.version, stateBefore?.version);
           assert.isString(eventRequests(fake).at(-1)?.params.get("syncToken"));
           assert.deepEqual(yield* store.getCalendar(id), calendarBefore);
           assert.deepEqual(yield* store.listEvents(id), eventsBefore);
@@ -218,6 +232,61 @@ describe.each(databases)("Google sync ($dialect)", ({ client }) => {
             "2026-03-23T09:00:00 Standup (retro)",
           ]);
           assert.notEqual((yield* store.getCalendar(id)).version, calendarBefore.version);
+        }),
+    );
+
+    it.effect("skips one invalid instance without changing the stored master or siblings", () =>
+      Effect.gen(function* () {
+        const { store, id, fake, sync } = yield* setup();
+        const first = yield* sync;
+        const before = yield* store.getEvent(id, "standup@google.com");
+
+        fake.putEvent(googleId, {
+          id: "backwards-standup",
+          iCalUID: "standup@google.com",
+          recurringEventId: "standup",
+          originalStartTime: timed("2026-03-23T09:00:00-07:00", la),
+          start: timed("2026-03-23T11:00:00-07:00", la),
+          end: timed("2026-03-23T10:00:00-07:00", la),
+        });
+
+        const next = yield* sync;
+
+        assert.isFalse(next.changed);
+        assert.isFalse(next.full);
+        assert.deepEqual(next.skipped, ["backwards-standup"]);
+        assert.notEqual(next.state.cursor, first.state.cursor);
+        assert.deepEqual(yield* store.getEvent(id, "standup@google.com"), before);
+      }),
+    );
+
+    it.effect(
+      "skips malformed items, applies valid items and advances the incremental cursor",
+      () =>
+        Effect.gen(function* () {
+          const { store, id, fake, sync } = yield* setup();
+          const first = yield* sync;
+
+          fake.putEvent(googleId, { id: "bad-event", recurrence: ["RRULE:FREQ=DAILY", 3] });
+          fake.putEvent(googleId, {
+            id: "good-event",
+            iCalUID: "good@google.com",
+            summary: "Good event",
+            start: allDay("2026-03-28"),
+            end: allDay("2026-03-29"),
+          });
+
+          const next = yield* sync;
+
+          assert.isTrue(next.changed);
+          assert.isFalse(next.full);
+          assert.deepEqual(next.skipped, ["bad-event"]);
+          assert.notEqual(next.state.cursor, first.state.cursor);
+          assert.equal(
+            (yield* store.getEvent(id, "good@google.com")).value.event.title,
+            "Good event",
+          );
+          assert.deepEqual((yield* sync).skipped, []);
         }),
     );
 

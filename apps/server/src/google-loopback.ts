@@ -32,15 +32,13 @@ export interface LoopbackOptions {
 
 interface Callback {
   readonly code: string | null;
-  readonly state: string | null;
-  readonly error: string | null;
+  readonly error: boolean;
 }
 
 const page =
   "fridgedoor received the Google sign-in. You can close this tab and return to the terminal.\n";
 
-/** Listen once on 127.0.0.1 and capture the first redirect that carries a code or an error. */
-const listen = (port: number) =>
+const listen = (port: number, state: string) =>
   Effect.acquireRelease(
     Effect.callback<
       { readonly port: number; readonly received: Deferred.Deferred<Callback>; close: () => void },
@@ -58,6 +56,16 @@ const listen = (port: number) =>
           return;
         }
 
+        if (searchParams.get("state") !== state) {
+          response
+            .writeHead(400, { "content-type": "text/plain; charset=utf-8", connection: "close" })
+            .end(
+              "The Google sign-in did not match this request. Return to the current sign-in tab.\n",
+            );
+
+          return;
+        }
+
         response
           .writeHead(200, { "content-type": "text/plain; charset=utf-8", connection: "close" })
           .end(page);
@@ -66,8 +74,7 @@ const listen = (port: number) =>
           received,
           Exit.succeed({
             code: searchParams.get("code"),
-            state: searchParams.get("state"),
-            error: searchParams.get("error"),
+            error: searchParams.has("error"),
           }),
         );
       });
@@ -107,9 +114,9 @@ const listen = (port: number) =>
  */
 export const connectWithLoopback = Effect.fn(
   function* (options: LoopbackOptions) {
-    const listener = yield* listen(options.port ?? 0);
-    const redirectUri = `http://127.0.0.1:${listener.port}`;
     const state = yield* randomUrlToken();
+    const listener = yield* listen(options.port ?? 0, state);
+    const redirectUri = `http://127.0.0.1:${listener.port}`;
     const pkce = yield* makePkce;
 
     const consent = {
@@ -141,13 +148,7 @@ export const connectWithLoopback = Effect.fn(
 
     listener.close();
 
-    if (callback.state !== state) {
-      return yield* new LoopbackError({
-        message: "The Google sign-in did not match this request. Run the helper again.",
-      });
-    }
-
-    if (callback.code === null) {
+    if (callback.error || callback.code === null) {
       return yield* new LoopbackError({ message: "Google sign-in was cancelled" });
     }
 

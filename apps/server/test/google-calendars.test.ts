@@ -1,20 +1,22 @@
 import { assert, describe, layer } from "@effect/vitest";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { calendar } from "@fridgedoor/calendar/testing";
-import { Clock, ConfigProvider, Context, Effect, Layer, Queue, Redacted } from "effect";
+import { Clock, ConfigProvider, Context, Effect, Latch, Layer, Queue, Redacted } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { SqlClient } from "effect/sql";
+import { SqlClient, Statement } from "effect/sql";
 import { TestClock } from "effect/testing";
 import {
   fakeClientId,
   fakeClientSecret,
   makeFakeGoogle,
   timed,
+  type FakeGoogle,
 } from "@fridgedoor/calendar/testing/google";
 import { layerUrl } from "../src/database.ts";
 import { GoogleCalendars } from "../src/google-calendars.ts";
 import { Household } from "../src/household.ts";
 import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { googleAccountsTable } from "../src/migrations/index.ts";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
 
 const la = "America/Los_Angeles";
@@ -33,7 +35,21 @@ const databases = [
   ...(pgUrl === undefined ? [] : [{ dialect: "Postgres", url: pgUrl }]),
 ];
 
-describe.each(databases)("Google calendar polling ($dialect)", ({ url }) => {
+const configured = {
+  GOOGLE_CLIENT_ID: fakeClientId,
+  GOOGLE_CLIENT_SECRET: Redacted.value(fakeClientSecret),
+  CALENDAR_GOOGLE_POLL_INTERVAL_SECONDS: 10,
+};
+
+const worker = (fake: FakeGoogle, config: Record<string, string | number>) =>
+  GoogleCalendars.layer.pipe(
+    Layer.provideMerge(SyncScheduler.layer),
+    Layer.provideMerge(Household.layer),
+    Layer.provide([fake.layer, IcsFeedPolicy.layer]),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+  );
+
+describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }) => {
   layer(layerUrl(url, "google_poll_calendar_"))((it) => {
     it.effect("polls on its interval, backs off on rate limits and outages, and recovers", () =>
       Effect.gen(function* () {
@@ -56,25 +72,9 @@ describe.each(databases)("Google calendar polling ($dialect)", ({ url }) => {
           end: timed("2026-03-04T10:00:00-08:00", la),
         });
 
-        const worker = GoogleCalendars.layer.pipe(
-          Layer.provideMerge(SyncScheduler.layer),
-          Layer.provideMerge(Household.layer),
-          Layer.provide(fake.layer),
-          Layer.provide(IcsFeedPolicy.layer),
-          Layer.provide(
-            ConfigProvider.layer(
-              ConfigProvider.fromUnknown({
-                GOOGLE_CLIENT_ID: fakeClientId,
-                GOOGLE_CLIENT_SECRET: Redacted.value(fakeClientSecret),
-                CALENDAR_GOOGLE_POLL_INTERVAL_SECONDS: 10,
-              }),
-            ),
-          ),
-        );
-
         yield* Effect.scoped(
           Effect.gen(function* () {
-            const services = yield* Layer.build(worker);
+            const services = yield* Layer.build(worker(fake, configured));
             const google = Context.get(services, GoogleCalendars);
             const scheduler = Context.get(services, SyncScheduler);
             const household = Context.get(services, Household);
@@ -175,5 +175,113 @@ describe.each(databases)("Google calendar polling ($dialect)", ({ url }) => {
         assert.equal(fake.requests.length, requests);
       }),
     );
+
+    it.effect("backs off after restarting without Google OAuth configuration", () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const fake = makeFakeGoogle();
+        fake.addCalendar("ada@example.test", { timeZone: la, primary: true });
+
+        const { created, account } = yield* Effect.gen(function* () {
+          const google = yield* GoogleCalendars;
+          const account = yield* google.connect(fake.issueRefreshToken());
+
+          const created = yield* google.save({
+            value: calendar({ id, timeZone: la }),
+            source: "google",
+            ownerId: null,
+            google: { accountId: account.id, calendarId: "ada@example.test" },
+          });
+
+          return { created, account };
+        }).pipe(Effect.provide(worker(fake, configured)));
+
+        const before = yield* store.getSyncState(id);
+        const requests = fake.requests.length;
+
+        yield* Effect.gen(function* () {
+          const google = yield* GoogleCalendars;
+          const household = yield* Household;
+          const scheduler = yield* SyncScheduler;
+          const now = yield* Clock.currentTimeMillis;
+          const wait = Date.parse(created.sync?.nextAttemptAt ?? "") - now;
+
+          yield* TestClock.adjust(wait);
+
+          for (let tick = 0; tick < 5; tick++) {
+            yield* TestClock.adjust("1 second");
+            yield* TestClock.withLive(Effect.sleep("2 millis"));
+            yield* scheduler.withPermit(id)(Effect.void);
+
+            if ((yield* store.getSyncState(id))?.value.failureCount === 1) break;
+          }
+
+          const current = yield* household.getCalendar(id);
+          assert.equal(current.version, created.version);
+          assert.equal(current.sync?.lastSyncAt, created.sync?.lastSyncAt);
+          assert.include(current.sync?.lastError ?? "", "GOOGLE_CLIENT_ID");
+          const after = yield* store.getSyncState(id);
+          assert.equal(after?.value.failureCount, 1);
+          assert.equal(after?.value.cursor, before?.value.cursor);
+
+          const remaining =
+            Date.parse(current.sync?.nextAttemptAt ?? "") - (yield* Clock.currentTimeMillis);
+
+          assertJittered(remaining, 20_000);
+          yield* TestClock.adjust("5 seconds");
+          yield* scheduler.withPermit(id)(Effect.void);
+          assert.deepEqual(yield* store.getSyncState(id), after);
+          assert.equal(fake.requests.length, requests);
+
+          yield* google.disconnect(account.id);
+          yield* store.deleteCalendar(id, current.version);
+          yield* household.removeOwner(id);
+        }).pipe(Effect.provide(worker(fake, {})));
+      }),
+    );
+
+    it.effect("keeps one account ID when two new connects race for the same email", () => {
+      const primary = `${SecureRandom.uuidV4Unsafe()}@example.test`;
+      const fake = makeFakeGoogle();
+      fake.addCalendar(primary, { primary: true });
+
+      return Effect.gen(function* () {
+        const google = yield* GoogleCalendars;
+        const gate = yield* Latch.make();
+        let inserts = 0;
+
+        const [first, second] = yield* Effect.all(
+          [google.connect(fake.issueRefreshToken()), google.connect(fake.issueRefreshToken())],
+          { concurrency: "unbounded" },
+        ).pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            if (
+              dialect !== "Postgres" ||
+              !statement.compile()[0].includes(`INSERT INTO "${googleAccountsTable}"`)
+            ) {
+              return Effect.succeed(statement);
+            }
+
+            inserts++;
+
+            return (inserts === 2 ? gate.open : gate.await).pipe(Effect.as(statement));
+          }),
+        );
+
+        assert.equal(first.email, primary);
+        assert.equal(second.id, first.id);
+        assert.equal(second.createdAt, first.createdAt);
+        const accounts = yield* google.listAccounts();
+        assert.deepEqual(
+          accounts.filter(({ email }) => email === primary).map(({ id }) => id),
+          [first.id],
+        );
+
+        if (dialect === "Postgres") assert.equal(inserts, 2);
+
+        yield* google.disconnect(first.id);
+      }).pipe(Effect.provide(worker(fake, configured)));
+    });
   });
 });

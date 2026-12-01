@@ -9,7 +9,7 @@ import {
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
 import { GoogleNotConfigured, GoogleRequestFailed } from "@fridgedoor/domain/google";
-import { ConfigProvider, Effect, Layer, Logger, Redacted } from "effect";
+import { ConfigProvider, Effect, Layer, Logger, Redacted, Tracer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -22,7 +22,10 @@ import {
 } from "@fridgedoor/calendar/testing/google";
 import { ApiLive } from "../src/api.ts";
 import { layerUrl } from "../src/database.ts";
+import { GoogleCalendars } from "../src/google-calendars.ts";
+import { Household } from "../src/household.ts";
 import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { SyncScheduler } from "../src/sync-scheduler.ts";
 import { ics } from "./fake-ics-feed.ts";
 
 const la = "America/Los_Angeles";
@@ -50,13 +53,27 @@ const TestServer = (
   fake: ReturnType<typeof makeFakeGoogle>,
   logs: string[],
   config: Record<string, string>,
+  spans: Tracer.Span[] = [],
 ) =>
-  HttpRouter.serve(ApiLive, { disableListenLog: true, disableLogger: true }).pipe(
+  HttpRouter.serve(ApiLive, { disableListenLog: true }).pipe(
     Layer.provide(fake.layer),
     Layer.provide(IcsFeedPolicy.layer),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
     Layer.provideMerge(layerUrl(url, prefix)),
     Layer.provideMerge(NodeHttpServer.layerTest),
+    Layer.provide(
+      Layer.succeed(
+        Tracer.Tracer,
+        Tracer.make({
+          span: (options) => {
+            const span = new Tracer.NativeSpan(options);
+            spans.push(span);
+
+            return span;
+          },
+        }),
+      ),
+    ),
     Layer.provide(
       Logger.layer([Logger.make(({ message }) => logs.push(inspect(message, { depth: 10 })))]),
     ),
@@ -65,6 +82,7 @@ const TestServer = (
 describe.each(databases)("Google API ($dialect)", ({ url }) => {
   const fake = makeFakeGoogle();
   const logs: string[] = [];
+  const spans: Tracer.Span[] = [];
   const responses: string[] = [];
 
   fake.addCalendar("ada@example.test", { summary: "Ada", timeZone: la, primary: true });
@@ -92,7 +110,7 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
     for (const secret of fake.secrets()) assert.notInclude(output, secret);
   };
 
-  layer(TestServer(url, "google_api_calendar_", fake, logs, configured))((it) => {
+  layer(TestServer(url, "google_api_calendar_", fake, logs, configured, spans))((it) => {
     it.effect("connects accounts and lists calendars without returning refresh tokens", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
@@ -386,6 +404,7 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
           redirectUri,
         });
 
+        const spanStart = spans.length;
         const page = record(yield* client.google.completeAuthorization({ query: { code, state } }));
 
         assert.equal(page, "Connected Google account ada@example.test. You can close this tab.");
@@ -394,6 +413,29 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
           yield* client.google.completeAuthorization({ query: { code, state } }).pipe(Effect.flip),
           InvalidCalendarRequest,
         );
+
+        const callbacks = spans
+          .slice(spanStart)
+          .filter(
+            (span) =>
+              span.kind === "server" &&
+              span.attributes.get("url.path") === "/api/google/oauth/callback",
+          );
+
+        assert.deepEqual(
+          callbacks.map((span) => span.attributes.get("http.response.status_code")),
+          [200, 400],
+        );
+
+        for (const { attributes } of callbacks) {
+          for (const key of ["url.full", "url.query"]) {
+            const captured = String(attributes.get(key));
+            assert.include(captured, "code=");
+            assert.include(captured, "state=");
+            assert.notInclude(captured, code);
+            assert.notInclude(captured, state);
+          }
+        }
 
         const denied = (yield* start).get("state") ?? "";
 
@@ -427,7 +469,7 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
     );
   });
 
-  layer(TestServer(url, "google_off_calendar_", makeFakeGoogle(), [], {}))((it) => {
+  layer(TestServer(url, "google_off_calendar_", fake, [], {}))((it) => {
     it.effect("disables Google features without a client ID and secret", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
@@ -445,6 +487,56 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
         );
         assert.deepEqual(yield* client.google.listAccounts(), []);
       }),
+    );
+
+    it.effect(
+      "returns HTTP 503 for create and refresh when Google OAuth configuration is missing",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+
+          const seed = GoogleCalendars.layer.pipe(
+            Layer.provide([SyncScheduler.layer, Household.layer, fake.layer, IcsFeedPolicy.layer]),
+            Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(configured))),
+          );
+
+          const { existing, payload } = yield* Effect.gen(function* () {
+            const google = yield* GoogleCalendars;
+            const account = yield* google.connect(fake.issueRefreshToken());
+
+            const payload = {
+              value: calendar({ id: SecureRandom.uuidV4Unsafe(), timeZone: la }),
+              source: "google" as const,
+              ownerId: null,
+              google: { accountId: account.id, calendarId: family },
+            };
+
+            const existing = yield* google.save({ ...payload, enabled: false });
+
+            return { existing, payload };
+          }).pipe(Effect.provide(seed));
+
+          const create = yield* client.calendars.create({
+            payload: { ...payload, value: { ...payload.value, id: SecureRandom.uuidV4Unsafe() } },
+            responseMode: "response-only",
+          });
+
+          const params = { calendarId: existing.value.id };
+
+          const refresh = yield* client.calendars.refresh({
+            params,
+            responseMode: "response-only",
+          });
+
+          assert.deepEqual([create.status, refresh.status], [503, 503]);
+
+          for (const response of [create, refresh]) {
+            assert.include(yield* response.text, "GoogleNotConfigured");
+          }
+
+          yield* client.calendars.remove({ params, query: { version: existing.version } });
+          yield* client.google.disconnect({ params: { accountId: payload.google.accountId } });
+        }),
     );
   });
 });

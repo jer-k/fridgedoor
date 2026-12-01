@@ -49,9 +49,10 @@ const eventParams = { calendarId: Id, uid: Id };
 
 const precondition = { version: Version };
 
-const subscriptionErrors = [
+const calendarSyncErrors = [
   ...CalendarErrors,
   SubscriptionFeedError.pipe(HttpApiSchema.status(422)),
+  GoogleNotConfigured.pipe(HttpApiSchema.status(503)),
   CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
 ] as const;
 
@@ -95,13 +96,13 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   HttpApiEndpoint.post("create", "/api/calendars", {
     payload: CalendarWrite,
     success: StoredCalendar.pipe(HttpApiSchema.status(201)),
-    error: subscriptionErrors,
+    error: calendarSyncErrors,
   }),
   HttpApiEndpoint.put("update", "/api/calendars/:calendarId", {
     params: calendarParams,
     payload: CalendarUpdate,
     success: StoredCalendar,
-    error: subscriptionErrors,
+    error: calendarSyncErrors,
   }),
   HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId", {
     params: calendarParams,
@@ -112,7 +113,7 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   HttpApiEndpoint.post("refresh", "/api/calendars/:calendarId/refresh", {
     params: calendarParams,
     success: StoredCalendar,
-    error: subscriptionErrors,
+    error: calendarSyncErrors,
   }),
   HttpApiEndpoint.post("importIcs", "/api/calendars/:calendarId/import", {
     params: calendarParams,
@@ -215,7 +216,7 @@ export class GoogleGroup extends HttpApiGroup.make("google").add(
     query: GoogleCallbackQuery,
     success: Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/plain" })),
     error: googleErrors,
-  }),
+  }).annotate(HttpApi.RedactedNames, { query: ["code", "state", "error"] }),
 ) {}
 
 /** Shared HTTP contract for health, household members, calendar data and change notifications. */

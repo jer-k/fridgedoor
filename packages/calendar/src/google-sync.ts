@@ -6,11 +6,11 @@ import { TimeZone } from "./model.ts";
 import { CalendarStore } from "./sql/index.ts";
 import type { RemoteItem, SyncState } from "./sql/index.ts";
 
-/** The outcome of a successful sync. `skipped` lists Google event IDs that could not be mapped or stored. */
+/** The outcome of a successful sync. Skipped items are reported by Google event ID, or null when the ID is missing or invalid. */
 export interface GoogleSyncResult {
   readonly changed: boolean;
   readonly full: boolean;
-  readonly skipped: ReadonlyArray<string>;
+  readonly skipped: ReadonlyArray<string | null>;
   readonly state: SyncState;
 }
 
@@ -96,7 +96,7 @@ export const applyGoogleChanges = Effect.fn(function* (
   return {
     changed: result.changed,
     full: changes.full,
-    skipped: [...unmapped, ...result.skipped],
+    skipped: [...changes.skipped, ...unmapped, ...result.skipped],
     state: result.state,
   } satisfies GoogleSyncResult;
 });

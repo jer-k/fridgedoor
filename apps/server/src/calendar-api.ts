@@ -66,7 +66,6 @@ const mapGoogleCalendarErrors = <A, R>(
     ...storeErrorHandlers,
     GoogleCalendarError: ({ kind, message }) =>
       kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
-    GoogleNotConfigured: ({ message }) => new InvalidCalendarRequest({ message }),
   });
 
 const requireSameId = (actual: string, expected: string) =>

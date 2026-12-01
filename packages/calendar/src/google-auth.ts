@@ -34,6 +34,7 @@ export class GoogleAuthError extends Schema.TaggedError<
     "timeout",
     "tooLarge",
     "destination",
+    "redirect",
     "unavailable",
     "http",
     "response",

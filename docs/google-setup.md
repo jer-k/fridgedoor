@@ -95,7 +95,7 @@ The helper:
 
 1. Listens once on `127.0.0.1` on a random port.
 2. Prints a Google consent URL that uses PKCE and asks for offline access.
-3. Waits up to five minutes for the redirect, then checks its `state`.
+3. Waits up to five minutes for a redirect with the matching `state`.
 4. Exchanges the code for a refresh token.
 5. Sends the refresh token to `POST /api/google/accounts` and prints the
    connected email address.

@@ -1,5 +1,5 @@
 import { Clock, Effect, Predicate, Result, Schema, Stream } from "effect";
-import { HttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import type { HttpClientRequest } from "effect/http";
 
 /** Transport limits shared by Google OAuth and Calendar requests. Hosts can veto a destination before each request. */
@@ -17,7 +17,12 @@ export interface GoogleResponse {
 }
 
 /** Failures that occur before a Google response can be read. */
-export type GoogleTransportFailure = "network" | "timeout" | "tooLarge" | "destination";
+export type GoogleTransportFailure =
+  | "network"
+  | "timeout"
+  | "tooLarge"
+  | "destination"
+  | "redirect";
 
 /** The default response size limit of 10 MiB. */
 export const defaultGoogleMaxBytes = 10 * 1024 * 1024;
@@ -38,6 +43,7 @@ const transportMessages = {
   network: () => "Could not reach Google",
   timeout: () => "Google request timed out",
   destination: () => "Google endpoint is on a blocked network",
+  redirect: () => "Google endpoint returned an unexpected redirect",
   tooLarge: (maxBytes: number) => `Google response exceeds the ${maxBytes}-byte limit`,
 };
 
@@ -60,6 +66,10 @@ export const sendGoogleRequest = <E>(
 
     const client = HttpClient.withScope(yield* HttpClient.HttpClient);
     const response = yield* client.execute(request);
+
+    if (response.status >= 300 && response.status < 400) {
+      return yield* Effect.fail(fail("redirect", transportMessages.redirect()));
+    }
 
     if (Number(response.headers["content-length"]) > maxBytes)
       return yield* Effect.fail(tooLarge());
@@ -95,6 +105,7 @@ export const sendGoogleRequest = <E>(
       duration: options.timeoutMs ?? 20_000,
       orElse: () => Effect.fail(fail("timeout", transportMessages.timeout())),
     }),
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
     Effect.withTracerEnabled(false),
   );
 };

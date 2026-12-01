@@ -13,7 +13,7 @@ import {
 } from "@fridgedoor/calendar/testing/google";
 import { ApiLive } from "../src/api.ts";
 import { layerUrl } from "../src/database.ts";
-import { LoopbackError, connectWithLoopback } from "../src/google-loopback.ts";
+import { connectWithLoopback } from "../src/google-loopback.ts";
 import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
 
 const fake = makeFakeGoogle();
@@ -35,7 +35,7 @@ const TestServer = HttpRouter.serve(ApiLive, { disableListenLog: true, disableLo
   Layer.provideMerge(NodeHttpServer.layerTest),
 );
 
-const browser = (tamper?: (params: URLSearchParams) => void) => (consent: string) =>
+const browser = (consent: string) =>
   Effect.gen(function* () {
     const params = new URL(consent).searchParams;
     const redirectUri = params.get("redirect_uri") ?? "";
@@ -46,7 +46,6 @@ const browser = (tamper?: (params: URLSearchParams) => void) => (consent: string
     });
 
     const callback = new URLSearchParams({ code, state: params.get("state") ?? "" });
-    tamper?.(callback);
 
     yield* Effect.promise(() => fetch(`${redirectUri}/favicon.ico`)).pipe(
       Effect.andThen(Effect.promise(() => fetch(`${redirectUri}/?${callback}`))),
@@ -76,7 +75,7 @@ describe("Google loopback helper", () => {
           clientSecret: fakeClientSecret,
           loginHint: "ada@example.test",
           onAuthorizationUrl: (url) =>
-            Effect.sync(() => printed.push(url)).pipe(Effect.andThen(browser()(url))),
+            Effect.sync(() => printed.push(url)).pipe(Effect.andThen(browser(url))),
         }).pipe(Effect.provideService(HttpClient.HttpClient, client));
 
         assert.equal(account.email, "ada@example.test");
@@ -111,23 +110,40 @@ describe("Google loopback helper", () => {
       }),
     );
 
-    it.effect("rejects a redirect whose state does not match", () =>
-      Effect.gen(function* () {
-        const serverUrl = yield* HttpServer.addressFormattedWith(Effect.succeed);
-        const client = yield* helperClient;
-        const exchanges = fake.requests.filter(({ path }) => path === "/token").length;
+    it.effect(
+      "rejects stale redirects and accepts the matching callback on the same listener",
+      () =>
+        Effect.gen(function* () {
+          const serverUrl = yield* HttpServer.addressFormattedWith(Effect.succeed);
+          const client = yield* helperClient;
 
-        const failure = yield* connectWithLoopback({
-          serverUrl,
-          clientId: fakeClientId,
-          clientSecret: fakeClientSecret,
-          onAuthorizationUrl: browser((params) => params.set("state", "forged")),
-        }).pipe(Effect.provideService(HttpClient.HttpClient, client), Effect.flip);
+          const account = yield* connectWithLoopback({
+            serverUrl,
+            clientId: fakeClientId,
+            clientSecret: fakeClientSecret,
+            onAuthorizationUrl: (consent) =>
+              Effect.gen(function* () {
+                const params = new URL(consent).searchParams;
+                const uri = params.get("redirect_uri");
 
-        assert.instanceOf(failure, LoopbackError);
-        assert.include(failure.message, "did not match");
-        assert.equal(fake.requests.filter(({ path }) => path === "/token").length, exchanges);
-      }),
+                for (const query of ["code=stale-code", "error=access_denied"]) {
+                  const rejected = yield* Effect.promise(() =>
+                    fetch(`${uri}/?${query}&state=stale-state`),
+                  );
+
+                  assert.equal(rejected.status, 400);
+                  const text = yield* Effect.promise(() => rejected.text());
+                  assert.include(text, "did not match");
+                  assert.notInclude(text, "stale-code");
+                  assert.notInclude(text, "stale-state");
+                }
+
+                yield* browser(consent);
+              }),
+          }).pipe(Effect.provideService(HttpClient.HttpClient, client));
+
+          assert.equal(account.email, "ada@example.test");
+        }),
     );
   });
 });

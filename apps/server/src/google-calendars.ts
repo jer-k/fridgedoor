@@ -189,41 +189,15 @@ const makeGoogleCalendars = Effect.gen(function* () {
     const email = calendars.find(({ primary }) => primary)?.id ?? null;
     const now = new Date(yield* Clock.currentTimeMillis).toISOString();
 
-    const row = yield* sql.withTransaction(
-      Effect.gen(function* () {
-        const [existing] =
-          email === null
-            ? []
-            : yield* sql<AccountRow>`
-                SELECT id, email, refresh_token, created_at, updated_at FROM ${accounts}
-                WHERE namespace = ${namespace} AND email = ${email}
-              `;
+    const [row] = yield* sql<AccountRow>`
+      INSERT INTO ${accounts} (namespace, id, email, refresh_token, created_at, updated_at)
+      VALUES (${namespace}, ${SecureRandom.uuidV4Unsafe()}, ${email}, ${token}, ${now}, ${now})
+      ON CONFLICT (namespace, email) DO UPDATE SET
+        refresh_token = excluded.refresh_token, updated_at = excluded.updated_at
+      RETURNING id, email, refresh_token, created_at, updated_at
+    `;
 
-        if (existing !== undefined) {
-          yield* sql`
-            UPDATE ${accounts} SET refresh_token = ${token}, updated_at = ${now}
-            WHERE namespace = ${namespace} AND id = ${existing.id}
-          `;
-
-          return { ...existing, refresh_token: token, updated_at: now };
-        }
-
-        const created: AccountRow = {
-          id: SecureRandom.uuidV4Unsafe(),
-          email,
-          refresh_token: token,
-          created_at: now,
-          updated_at: now,
-        };
-
-        yield* sql`
-          INSERT INTO ${accounts} (namespace, id, email, refresh_token, created_at, updated_at)
-          VALUES (${namespace}, ${created.id}, ${email}, ${token}, ${now}, ${now})
-        `;
-
-        return created;
-      }),
-    );
+    if (row === undefined) return yield* Effect.die("Google account upsert returned no row");
 
     credentials.set(row.id, { refreshToken: token, service });
 
@@ -388,7 +362,8 @@ const makeGoogleCalendars = Effect.gen(function* () {
       const changes =
         link === undefined || previous !== undefined
           ? undefined
-          : yield* accountRow(link.accountId).pipe(
+          : yield* requireClient.pipe(
+              Effect.andThen(accountRow(link.accountId)),
               Effect.catchTag("NotFound", () =>
                 Effect.fail(new InvalidCalendarRequest({ message: "Unknown Google account" })),
               ),
@@ -457,8 +432,25 @@ const makeGoogleCalendars = Effect.gen(function* () {
       Effect.result,
     );
 
-    if (Result.isFailure(result) && !Predicate.isTagged(result.failure, "GoogleCalendarError"))
-      return yield* result.failure;
+    if (Result.isFailure(result)) {
+      const error = result.failure;
+
+      if (Predicate.isTagged(error, "GoogleNotConfigured")) {
+        const calendar = yield* store.getCalendar(calendarId);
+        const previous = yield* store.getSyncState(calendarId);
+        const old = previous?.value;
+
+        yield* store.applyRemoteChanges(calendarId, calendar.version, previous?.version ?? null, {
+          cursor: old?.cursor ?? null,
+          etag: null,
+          lastSyncAt: old?.lastSyncAt ?? null,
+          lastError: error.message,
+          failureCount: Math.min((old?.failureCount ?? 0) + 1, 2_147_483_647),
+        });
+      } else if (!Predicate.isTagged(error, "GoogleCalendarError")) {
+        return yield* error;
+      }
+    }
 
     if (Result.isSuccess(result) && result.success.skipped.length > 0) {
       yield* Effect.logWarning(
@@ -499,9 +491,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
         });
       }
 
-      yield* requireClient.pipe(
-        Effect.mapError(({ message }) => new InvalidCalendarRequest({ message })),
-      );
+      yield* requireClient;
 
       yield* sync(calendarId, row);
 
@@ -515,19 +505,21 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
     if (row?.enabled === 1 && row.next_attempt_at !== null && row.next_attempt_at <= cutoff) {
       yield* sync(calendarId, row).pipe(
-        Effect.catchTags({ GoogleCalendarError: () => Effect.void, NotFound: () => Effect.void }),
+        Effect.catchTags({
+          GoogleCalendarError: () => Effect.void,
+          GoogleNotConfigured: () => Effect.void,
+          NotFound: () => Effect.void,
+        }),
       );
     }
   });
 
   const due = (now: string, limit: number) =>
-    client === undefined
-      ? Effect.succeed([])
-      : sql<{ readonly calendar_id: string }>`
-          SELECT calendar_id FROM ${links}
-          WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
-          ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
-        `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
+    sql<{ readonly calendar_id: string }>`
+      SELECT calendar_id FROM ${links}
+      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
+      ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
+    `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
 
   yield* register({
     name: "Google calendars",

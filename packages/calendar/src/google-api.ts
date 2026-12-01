@@ -29,6 +29,7 @@ export class GoogleCalendarError extends Schema.TaggedError<
     "timeout",
     "tooLarge",
     "destination",
+    "redirect",
     "response",
     "storage",
   ]),
@@ -225,17 +226,25 @@ export type GoogleEvent = typeof GoogleEvent.Type;
 
 const EventsPage = Schema.Struct({
   timeZone: Schema.optionalKey(Schema.String),
-  items: Schema.optionalKey(Schema.Array(GoogleEvent)),
+  items: Schema.optionalKey(Schema.Array(Schema.Unknown)),
   nextPageToken: Schema.optionalKey(Schema.String),
   nextSyncToken: Schema.optionalKey(Schema.String),
 });
 
 const decodeEventsPage = Schema.decodeUnknownResult(EventsPage);
 
-/** Every change since a sync token, or the complete event set when `full` is true. */
+const decodeEvent = Schema.decodeUnknownResult(GoogleEvent);
+
+const decodeEventId = Schema.decodeUnknownResult(Schema.Struct({ id: Schema.String }));
+
+/**
+ * Every change since a sync token, or the complete event set when `full` is true.
+ * Skipped items are reported by Google event ID, or null when the ID is missing or invalid.
+ */
 export interface GoogleEventChanges {
   readonly full: boolean;
   readonly events: ReadonlyArray<GoogleEvent>;
+  readonly skipped: ReadonlyArray<string | null>;
   readonly nextSyncToken: string;
   readonly timeZone: string | undefined;
 }
@@ -251,6 +260,7 @@ export const listEventChanges = Effect.fn(function* (
 ) {
   const url = `${options.apiUrl ?? googleCalendarApiUrl}/calendars/${encodeURIComponent(googleCalendarId)}/events`;
   const events: GoogleEvent[] = [];
+  const skipped: Array<string | null> = [];
   let timeZone: string | undefined;
   let pageToken: string | undefined;
 
@@ -277,7 +287,18 @@ export const listEventChanges = Effect.fn(function* (
 
     const body = decoded.success;
     timeZone ??= body.timeZone;
-    events.push(...(body.items ?? []));
+
+    for (const item of body.items ?? []) {
+      const event = decodeEvent(item);
+
+      if (Result.isSuccess(event)) {
+        events.push(event.success);
+      } else {
+        const id = decodeEventId(item);
+        skipped.push(Result.isSuccess(id) ? id.success.id : null);
+      }
+    }
+
     pageToken = body.nextPageToken;
 
     if (pageToken !== undefined) continue;
@@ -287,6 +308,7 @@ export const listEventChanges = Effect.fn(function* (
     return {
       full: syncToken === undefined,
       events,
+      skipped,
       nextSyncToken: body.nextSyncToken,
       timeZone,
     } satisfies GoogleEventChanges;

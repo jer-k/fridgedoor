@@ -34,8 +34,10 @@ export type GoogleEventJson = {
   readonly attendees?: ReadonlyArray<{ readonly email: string }>;
 };
 
+type GoogleEventWire = Omit<GoogleEventJson, "recurrence"> & { readonly recurrence?: Schema.Json };
+
 interface StoredEvent {
-  readonly event: GoogleEventJson;
+  readonly event: GoogleEventWire;
   readonly sequence: number;
 }
 
@@ -319,7 +321,7 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
     });
   };
 
-  const putEvent = (calendarId: string, event: GoogleEventJson) => {
+  const putEvent = (calendarId: string, event: GoogleEventWire) => {
     const calendar = calendars.get(calendarId);
 
     if (calendar === undefined) throw new Error(`Unknown fake calendar ${calendarId}`);

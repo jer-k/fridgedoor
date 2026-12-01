@@ -814,7 +814,10 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
 
         const stored = yield* saveSyncState(calendarId, state, expectedState);
 
-        if (changes === undefined) {
+        if (
+          changes === undefined ||
+          (!changes.replace && changes.upserts.length === 0 && changes.removals.length === 0)
+        ) {
           return { changed: false, skipped: noneSkipped, state: stored.value };
         }
 
@@ -916,13 +919,24 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
           )[0];
 
           if (master !== undefined) {
+            const event = { ...master.event, calendarId };
             const overrides = new Map<string, Override>();
+            const accepted = new Set<string>();
 
-            for (const { entry } of instances) {
-              overrides.set(recurrenceKey(entry.override.recurrenceId), entry.override);
+            for (const {
+              id,
+              entry: { override },
+            } of instances) {
+              const key = recurrenceKey(override.recurrenceId);
+
+              if (yield* acceptsSeries({ event, overrides: [override] }, calendar.timeZone)) {
+                overrides.set(key, override);
+                accepted.add(id);
+              } else {
+                skipped.push(id);
+              }
             }
 
-            const event = { ...master.event, calendarId };
             const value = { event, overrides: [...overrides.values()] };
 
             const uid = (yield* claim(event.uid, value))
@@ -937,7 +951,10 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
             placements.set(master.id, { uid, key: null });
 
             for (const { id, entry } of instances) {
-              placements.set(id, { uid, key: recurrenceKey(entry.override.recurrenceId) });
+              placements.set(id, {
+                uid: accepted.has(id) ? uid : null,
+                key: recurrenceKey(entry.override.recurrenceId),
+              });
             }
 
             continue;
