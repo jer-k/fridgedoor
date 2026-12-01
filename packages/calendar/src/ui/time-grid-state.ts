@@ -1,0 +1,352 @@
+import { Command, Renderer, Subscription, UiSchema } from "@effect/ui";
+import { Html, HtmlCommand } from "@effect/ui/html";
+import { Clock, Effect, Option, Schema, Stream } from "effect";
+import { addDays, localDay, slotInstant } from "../layout-dates.ts";
+import { allDayLanes, dayColumns, dayOverflow, nowPosition } from "../layout.ts";
+import { DateString, UtcDateTime } from "../model-entry.ts";
+import { AgendaProps, dayKey, identity, occurrenceKey, occurrenceTarget } from "./agenda-state.ts";
+
+const SlotTarget = Schema.Struct({ day: DateString, minutes: Schema.Int });
+
+const OccurrenceTarget = Schema.Struct({
+  day: DateString,
+  calendarId: Schema.String,
+  occurrenceId: Schema.String,
+});
+
+const OverflowTarget = Schema.Struct({ day: DateString, hiddenCount: Schema.Int });
+
+const NavigationKey = Schema.Literals([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+]);
+
+/** The controlled inputs for a 1–7 day time grid, starting on a Gregorian date. */
+export const TimeGridProps = Schema.Struct({
+  occurrences: AgendaProps.fields.occurrences,
+  zone: AgendaProps.fields.zone,
+  locale: AgendaProps.fields.locale,
+  view: Schema.Literals(["week", "day"]),
+  startDay: DateString,
+  dayCount: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 7 }))),
+  slotMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
+  ),
+  scrollToHour: Schema.optionalKey(
+    Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 24 })),
+  ),
+  maxAllDayLanes: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  selectedDay: Schema.optionalKey(DateString),
+  selectedOccurrence: AgendaProps.fields.selectedOccurrence,
+  selectedSlot: Schema.optionalKey(SlotTarget),
+  labels: Schema.optionalKey(
+    Schema.Struct({
+      grid: Schema.optionalKey(Schema.String),
+      scroll: Schema.optionalKey(Schema.String),
+      allDay: Schema.optionalKey(Schema.String),
+      scrollToNow: Schema.optionalKey(Schema.String),
+      overflow: Schema.optionalKey(Schema.String),
+    }),
+  ),
+});
+
+/** Decoded TimeGrid inputs. */
+export type TimeGridProps = typeof TimeGridProps.Type;
+
+/** Latest clock reading and roving tab stop. */
+export const TimeGridModel = Schema.Struct({
+  now: Schema.NullOr(Schema.Finite),
+  clockKey: Schema.NullOr(Schema.String),
+  tabStop: Schema.NullOr(Schema.String),
+});
+
+/** Decoded TimeGrid state. */
+export type TimeGridModel = typeof TimeGridModel.Type;
+
+/** Native presses emitted by TimeGrid. */
+export const TimeGridEvents = UiSchema.TaggedEnum({
+  PressedDay: { day: DateString },
+  PressedSlot: { ...SlotTarget.fields, instant: UtcDateTime },
+  PressedOccurrence: OccurrenceTarget.fields,
+  PressedOverflow: OverflowTarget.fields,
+});
+
+/** Messages accepted by TimeGrid. */
+export const TimeGridMessage = UiSchema.TaggedEnum({
+  PressedDay: { day: DateString },
+  PressedSlot: SlotTarget.fields,
+  PressedOccurrence: OccurrenceTarget.fields,
+  PressedOverflow: OverflowTarget.fields,
+  FocusedTarget: { key: Schema.String },
+  PressedKey: { key: Schema.String, move: NavigationKey },
+  Ticked: { clockKey: Schema.String, now: Schema.Finite },
+  ReadScrollTime: { clockKey: Schema.String, now: Schema.Finite },
+  RequestedScrollToNow: {},
+});
+
+interface MeasuredBox {
+  getBoundingClientRect(): { readonly top: number; readonly height: number };
+}
+
+interface ScrollBox extends MeasuredBox {
+  scrollTop: number;
+  readonly clientHeight: number;
+}
+
+/** Ref for the nested scrolling element. */
+export const TimeGridScrollerRef = Renderer.ref<ScrollBox>("TimeGridScroller");
+
+/** Ref for the axis element spanning exactly 1440 wall-clock minutes. */
+export const TimeGridAxisRef = Renderer.ref<MeasuredBox>("TimeGridAxis");
+
+/** Ref family for buttons participating in roving focus. */
+export const TimeGridTargetRef = Renderer.ref("TimeGridTarget");
+
+/** Scroll just the grid's own viewport to a wall-clock position after commit. */
+export const ScrollTimeGrid = Command.make(
+  "ScrollTimeGrid",
+  { args: { minutes: Schema.Finite } },
+  ({ minutes }) =>
+    Renderer.Refs.use((refs) =>
+      Effect.gen(function* () {
+        const viewport = yield* refs.lookup(TimeGridScrollerRef);
+        const axis = yield* refs.lookup(TimeGridAxisRef);
+
+        if (Option.isNone(viewport) || Option.isNone(axis)) return;
+
+        const scroller = viewport.value;
+
+        if (!("getBoundingClientRect" in scroller) || !("getBoundingClientRect" in axis.value))
+          return;
+
+        const bounds = axis.value.getBoundingClientRect();
+        scroller.scrollTop +=
+          bounds.top -
+          scroller.getBoundingClientRect().top +
+          (bounds.height * minutes) / 1440 -
+          scroller.clientHeight / 4;
+      }),
+    ),
+);
+
+/** Check whether a key is used for grid navigation. */
+export const isNavigationKey = Schema.is(NavigationKey);
+
+function dates(props: TimeGridProps) {
+  return Array.from({ length: props.dayCount ?? (props.view === "week" ? 7 : 1) }, (_, index) =>
+    addDays(props.startDay, index),
+  );
+}
+
+function clockKey(props: TimeGridProps) {
+  return JSON.stringify([props.zone, props.startDay, dates(props).length]);
+}
+
+/** Identify a slot within the grid. */
+export function slotKey(day: string, minutes: number) {
+  return JSON.stringify([day, minutes]);
+}
+
+function overflowKey(day: string) {
+  return JSON.stringify([day, "overflow"]);
+}
+
+/** Derive the time grid's packed rectangles and keyboard order. */
+export function gridOf(props: TimeGridProps) {
+  const days = dates(props);
+  const step = props.slotMinutes ?? 30;
+  const occurrences = props.occurrences.map(({ occurrence }) => occurrence);
+  const lanes = allDayLanes(occurrences, days, props.zone);
+  const maxLanes = props.maxAllDayLanes ?? 2;
+  const overflow = dayOverflow(lanes, maxLanes);
+
+  const strip = lanes.items.flatMap((item) => {
+    const day = days[item.column];
+
+    if (day === undefined || item.lane >= maxLanes) return [];
+
+    const target = occurrenceTarget(day, item.occurrence);
+
+    return { item, day, key: occurrenceKey(target), target };
+  });
+
+  const inStrip = new Set(lanes.items.map(({ occurrence }) => identity(occurrence)));
+  const timed = occurrences.filter((occurrence) => !inStrip.has(identity(occurrence)));
+
+  return {
+    step,
+    strip,
+    days: days.map((day, index) => {
+      const slots = Array.from({ length: Math.ceil(1440 / step) }, (_, row) => {
+        const minutes = row * step;
+
+        return { key: slotKey(day, minutes), minutes };
+      });
+
+      const segmentCounts = new Map<string, number>();
+
+      const events = dayColumns(timed, day, props.zone, { minHeight: step }).map((item) => {
+        const target = occurrenceTarget(day, item.occurrence);
+        const id = occurrenceKey(target);
+        const segment = segmentCounts.get(id) ?? 0;
+        segmentCounts.set(id, segment + 1);
+        const key = JSON.stringify([id, segment]);
+
+        return { item, key, target, minutes: item.top };
+      });
+
+      const hiddenCount = overflow[index]?.hiddenCount ?? 0;
+
+      const beforeTimeline = [
+        { key: dayKey(day) },
+        ...strip.filter((bar) => bar.day === day).map(({ key }) => ({ key })),
+        ...(hiddenCount > 0 ? [{ key: overflowKey(day) }] : []),
+      ];
+
+      const timeline = [...slots, ...events].sort((a, b) => a.minutes - b.minutes);
+
+      return {
+        day,
+        slots,
+        events,
+        hiddenCount,
+        overflowKey: overflowKey(day),
+        targets: [...beforeTimeline.map(({ key }) => ({ key, minutes: undefined })), ...timeline],
+      };
+    }),
+  };
+}
+
+function destination(props: TimeGridProps, key: string, move: typeof NavigationKey.Type) {
+  const { days, step } = gridOf(props);
+  const group = days.findIndex(({ targets }) => targets.some((target) => target.key === key));
+  const day = days[group];
+
+  if (day === undefined) return undefined;
+
+  const index = day.targets.findIndex((target) => target.key === key);
+
+  switch (move) {
+    case "ArrowUp":
+      return day.targets[index - 1]?.key;
+    case "ArrowDown":
+      return day.targets[index + 1]?.key;
+    case "ArrowLeft":
+    case "ArrowRight": {
+      const next = days[group + (move === "ArrowLeft" ? -1 : 1)];
+
+      if (next === undefined) return undefined;
+
+      const minutes = day.targets[index]?.minutes;
+
+      return minutes === undefined
+        ? dayKey(next.day)
+        : slotKey(next.day, Math.floor(minutes / step) * step);
+    }
+
+    case "Home":
+      return dayKey(day.day);
+    case "End":
+      return day.targets.at(-1)?.key;
+  }
+}
+
+function scroll(props: TimeGridProps, now: number | null) {
+  const day = now === null ? undefined : localDay(now, props.zone);
+
+  const minutes =
+    now !== null && day !== undefined && dates(props).includes(day)
+      ? nowPosition(now, day, props.zone)
+      : undefined;
+
+  return ScrollTimeGrid.make({ minutes: minutes ?? 60 * (props.scrollToHour ?? 7) }).pipe(
+    Command.asNoop,
+  );
+}
+
+const readClock = (key: string) =>
+  Effect.map(Clock.currentTimeMillis, (now) => TimeGridMessage.Ticked({ clockKey: key, now }));
+
+/** Read the current clock when the user activates the scroll control. */
+export const ReadTimeGridScrollTime = Command.make(
+  "ReadTimeGridScrollTime",
+  { args: { clockKey: Schema.String } },
+  ({ clockKey }) =>
+    Effect.map(Clock.currentTimeMillis, (now) => TimeGridMessage.ReadScrollTime({ clockKey, now })),
+);
+
+const nextMinute = Effect.flatMap(Clock.currentTimeMillis, (now) =>
+  Effect.sleep(60_000 - (((now % 60_000) + 60_000) % 60_000)),
+);
+
+/** Shared definition for the TimeGrid parts and interaction tests. */
+export const TimeGridDef = Html.component({
+  name: "TimeGrid",
+  props: TimeGridProps,
+  model: TimeGridModel,
+  message: TimeGridMessage,
+  events: TimeGridEvents,
+  restore: false,
+});
+
+/** TimeGrid's clock, focus, activation and scrolling behavior. */
+export const timeGridBehavior = {
+  init: TimeGridDef.init(() => ({ now: null, clockKey: null, tabStop: null })),
+  subscriptions: TimeGridDef.subscriptions(({ model, props }) => {
+    const key = clockKey(props);
+
+    if (model.clockKey !== key || model.now === null) {
+      return [
+        Subscription.make("ReadTimeGridClock", key, (key) => Stream.fromEffect(readClock(key))),
+      ];
+    }
+
+    return dates(props).includes(localDay(model.now, props.zone))
+      ? [
+          Subscription.make("TickTimeGridClock", key, (key) =>
+            Stream.fromEffectRepeat(Effect.andThen(nextMinute, readClock(key))),
+          ),
+        ]
+      : [];
+  }),
+  update: TimeGridDef.update({
+    Ticked: ($, { clockKey: key, now }) => {
+      if (key !== clockKey($.props)) return $.model;
+
+      const next = $.evolve({ now, clockKey: key });
+
+      return $.model.now === null ? next.run(scroll($.props, now)) : next;
+    },
+    RequestedScrollToNow: ($) =>
+      $.run(ReadTimeGridScrollTime.make({ clockKey: clockKey($.props) })),
+    ReadScrollTime: ($, { clockKey: key, now }) =>
+      key === clockKey($.props)
+        ? $.evolve({ now, clockKey: key }).run(scroll($.props, now))
+        : $.model,
+    PressedDay: ($, { day }) => $.emit(TimeGridEvents.PressedDay({ day })),
+    PressedSlot: ($, { day, minutes }) =>
+      $.emit(
+        TimeGridEvents.PressedSlot({
+          day,
+          minutes,
+          instant: slotInstant(day, minutes, $.props.zone).replace(".000Z", "Z"),
+        }),
+      ),
+    PressedOccurrence: ($, { day, calendarId, occurrenceId }) =>
+      $.emit(TimeGridEvents.PressedOccurrence({ day, calendarId, occurrenceId })),
+    PressedOverflow: ($, { day, hiddenCount }) =>
+      $.emit(TimeGridEvents.PressedOverflow({ day, hiddenCount })),
+    FocusedTarget: ($, { key }) => $.evolve({ tabStop: key }),
+    PressedKey: ($, { key, move }) => {
+      const target = destination($.props, key, move);
+
+      return target === undefined || target === key
+        ? $.model
+        : $.run(HtmlCommand.Focus.make({ ref: TimeGridTargetRef.at(target) }).pipe(Command.asNoop));
+    },
+  }),
+};

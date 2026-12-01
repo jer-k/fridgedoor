@@ -141,16 +141,26 @@ use `Intl.DateTimeFormat` and standard JavaScript dates in the browser.
 | Function                                              | Result                                                                                                                                                                                                                                                                          |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `monthWeeks(month, options?)`                         | Four to six complete, contiguous weeks with leading and trailing dates. Locale week information wins when available. Otherwise pass `weekStartsOn` (Sunday is 0) or use the Monday default.                                                                                     |
-| `dayColumns(occurrences, day, zone)`                  | Timed segments clipped to the local date, with `top` and `height` in elapsed minutes. Each connected overlap group packs left to right in the first free column. `columnCount` is the group's width and `columnSpan` expands to the right until another segment blocks it.      |
+| `dayColumns(occurrences, day, zone, options?)`        | Timed rectangles on a shared 1440-minute wall-clock axis. Each overlap group packs into first-fit columns. `columnCount` is the group's width and `columnSpan` expands through free columns.                                                                                    |
+| `nowPosition(instant, day, zone)`                     | Wall-clock minutes for an ISO instant or epoch milliseconds, or `undefined` when the instant falls outside the local date.                                                                                                                                                      |
 | `allDayLanes(occurrences, rangeDays, zone, options?)` | A row of ascending, contiguous dates and first-fit lanes for all-day events and timed events touching multiple local dates, with a starting `column`, `columnSpan` and edge continuation flags per bar. Set `includeSingleDayTimed: true` to pack single-date timed events too. |
 | `dayOverflow(lanes, maxVisible)`                      | Each row date's `visible` bars within the first `maxVisible` lanes and a `hiddenCount` for an overflow trigger.                                                                                                                                                                 |
 | `agendaGroups(occurrences, range, zone)`              | Nonempty groups in date order. Each day's all-day entries sort first, then timed entries by actual start. Multi-day events appear on each occupied date with independent `continuesBefore` and `continuesAfter` flags.                                                          |
 
 Column and lane indexes start at zero. Positive-duration events use exclusive
-ends. An event ending at local midnight has no segment on the next day. A
-zero-duration event belongs to its start date and has zero height. It reserves
-its start instant for overlap packing. Elapsed times distinguish the two
-instances of a repeated local hour and skip a missing hour.
+ends. An event ending at local midnight has no segment on the next day.
+A zero-duration event belongs to its start date.
+
+`dayColumns` clips events to each instant interval belonging to the display
+date. A segment's `top` is the wall-clock minute of its clipped start. Its
+`height` is the elapsed duration of the clipped segment, raised to
+`options.minHeight` (default 1 minute) and limited to the space remaining
+before minute 1440. Packing uses those rectangles. The two 1:30 AM instances
+on a fall-back day share a row and pack side by side when both have height.
+A 1:50 AM daylight time to 1:10 AM standard time event starts at minute
+110 and occupies 20 elapsed minutes. A spring-forward hour has no timed starts.
+A date can have several disjoint segments, such as at the St. John's midnight
+fold. Continuation flags describe each segment's clipping in instant time.
 
 ## Headless Agenda
 
@@ -384,3 +394,86 @@ enforce the policy on the addresses they actually connect to.
 - `IcsFeedError.kind` identifies URL, destination, network, HTTP status, size, timeout,
   redirect, parse or storage failures. Error summaries omit feed URLs.
   Storage calls can also fail with SQL errors or optimistic-write errors.
+
+## Headless Week and Day time grid
+
+Import `TimeGrid` or `TimeGridNoDeps` from `@fridgedoor/calendar/ui/time-grid`.
+The subpath also exports the props, Model, messages and events schemas.
+Pass a Gregorian `startDay`, `zone`, `locale`, and `occurrences` as
+`{ occurrence, colour? }` entries. `view: "week"` defaults to seven
+consecutive dates and `view: "day"` defaults to one. Set `dayCount` to any
+integer from 1 to 7. `slotMinutes` defaults to 30 and
+`maxAllDayLanes` defaults to 2. All-day events and timed events spanning
+display dates appear in the all-day strip. Pass `selectedDay`,
+`selectedSlot` or `selectedOccurrence` to control selection. The optional
+`labels` object accepts `grid`, `scroll`, `allDay`, `scrollToNow` and
+`overflow` (the word after the localized `+N` count).
+
+| Event               | Payload                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `PressedDay`        | `{ day }` from the adjoining date header.                                                                |
+| `PressedSlot`       | `{ day, minutes, instant }`, where minutes is the slot's wall-clock row and instant is a UTC string.     |
+| `PressedOccurrence` | `{ day, calendarId, occurrenceId }`. A strip bar reports the first date it covers in the rendered range. |
+| `PressedOverflow`   | `{ day, hiddenCount }` from a date's overflow button.                                                    |
+
+A repeated slot resolves to its earlier instant. A slot in a skipped local
+hour resolves to the first valid instant after the gap. For example, the
+2:30 AM slot on the Los Angeles spring-forward day resolves to 3:00 AM.
+Events always use their resolved instants and include both offsets in their
+accessible time label when they cross an offset change.
+
+Use the `view` callback to supply markup. The root accepts a section or
+an equivalent named region. Inside it, use `frame` around `schedule`,
+which holds `dayBand` followed by the focusable `scroller`. Render
+`dayHeaders` and `allDayStrip` within `dayBand`. Put each day's `header`
+button in the headers, with the part's compact `label`. The strip takes
+`allDayLabelPart`, spanning `allDayEvents`, and each `days[i].overflow`
+button when present. The scroller holds `timeline`, which takes
+`timeAxis` with its `hours` labels, and every `days[i].column`.
+Render each day's slot and event buttons inside its column, followed by
+the optional `nowLine` part. Use the supplied keys for controls and
+the ISO date for columns. The `scrollToNow` button can sit outside the
+scroller so it stays in view.
+
+Stable `data-part` values include `day-header`, `all-day-strip`,
+`time-axis`, `hour-label`, `day-column`, `time-slot`, `event`,
+`overflow-trigger`, and `now-line`. Events also have `event-time`
+and `event-title` parts. The root sets `data-fridgedoor-calendar` and
+`data-view`. True state flags appear independently as empty attributes
+(`data-today`, `data-selected`, `data-past`, `data-all-day`,
+`data-continues-before`, `data-continues-after`). Selection is exposed
+with `aria-pressed` on the native buttons. Up and Down navigate a day's
+headers, strip controls, slots and events. Left and Right move between
+dates at the corresponding wall time, or to the adjoining date heading.
+Home and End move to the first and last control of the day.
+
+TimeGrid reads Effect's Clock on mount and when the displayed dates or
+zone change. While today is visible, a Model-gated subscription reads the
+clock on minute boundaries. It stops once today leaves the display. A
+long-lived future range can refresh through the scroll-to-now control or by
+changing its inputs. The first clock reading and explicit scroll requests
+run the ref-based scroll command. It scrolls only the timeline, using the
+current wall time when today is visible or `scrollToHour` (default 7).
+
+Import `@fridgedoor/calendar/ui/styles.css` for layout and the light and
+dark defaults, plus `@fridgedoor/calendar/ui/looks.css` for Gallery, Ambient
+and Fridge Door. The Agenda theme tokens above also apply to TimeGrid.
+`--fd-calendar-slot-height` sets the height of one slot and therefore the
+vertical time scale. `--fd-calendar-min-target-size` sets its lower bound,
+with at least 44px in standard density and 56px in wall density.
+`--fd-calendar-hour-gutter` controls the time axis width. Each slot is a
+rail one target wide at the start of its column, and event cards pack into
+the rest of the column, so a slot stays tappable beside them. Event cards use
+`--fd-calendar-event-accent`, `--fd-calendar-event-bg` and
+`--fd-calendar-event-text`. Give the root a definite block size, including
+when composing it inside a horizontal Pager.
+
+The grid never scrolls horizontally. Day columns share the available width
+equally, so horizontal gestures stay free for a Pager. A comfortable width
+is roughly `dayCount × 90px` plus the hour gutter, which is about 76px at
+the default font size. That leaves room for the slot rail and an event card
+in each column. Seven days fit a portrait tablet (about 720px and wider).
+On a phone, pass a smaller `dayCount` such as 3 or 1. The library does not detect the viewport. The
+focusable timeline scroller uses `touch-action: pan-y pinch-zoom` so a
+vertical gesture scrolls and a horizontal gesture can page. The Pager
+composition is a workbench example.

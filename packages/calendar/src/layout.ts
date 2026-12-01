@@ -1,4 +1,4 @@
-import { addDays, dayIntervals, localDay } from "./layout-dates.ts";
+import { addDays, dayIntervals, localDay, wallMinutes } from "./layout-dates.ts";
 import type { Occurrence } from "./model-entry.ts";
 
 /** Sunday is 0, Saturday is 6. A supported locale's week rules take precedence. */
@@ -21,7 +21,7 @@ export interface LayoutItem {
   readonly continuesAfter: boolean;
 }
 
-/** A timed segment positioned by elapsed minutes since the local date's first instant. */
+/** A timed rectangle on a 1440-minute wall-clock axis, with height measured in elapsed minutes. */
 export interface DayColumn extends LayoutItem {
   readonly top: number;
   readonly height: number;
@@ -126,14 +126,37 @@ function compareId(a: LayoutItem, b: LayoutItem): number {
   );
 }
 
-interface TimedSegment extends LayoutItem {
-  readonly start: number;
-  readonly end: number;
-  readonly occupiedUntil: number;
+/** Minimum rectangle height in minutes, before clipping to the end of the wall-clock axis. */
+export interface DayColumnOptions {
+  readonly minHeight?: number;
 }
 
-function timedSegment(occurrence: Occurrence, from: number, to: number): TimedSegment | undefined {
-  if (!("startInstant" in occurrence) || from >= to) return undefined;
+/** Return wall-clock minutes for an instant on this local date. */
+export function nowPosition(
+  instant: string | number,
+  day: string,
+  zone: string,
+): number | undefined {
+  const epoch = Number.isFinite(instant) ? Number(instant) : Date.parse(String(instant));
+
+  return Number.isFinite(epoch) && localDay(epoch, zone) === day
+    ? wallMinutes(epoch, zone)
+    : undefined;
+}
+
+interface TimedSegment extends LayoutItem {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+function timedSegment(
+  occurrence: Occurrence,
+  from: number,
+  to: number,
+  zone: string,
+  minHeight: number,
+): TimedSegment | undefined {
+  if (!("startInstant" in occurrence)) return undefined;
 
   const start = Date.parse(occurrence.startInstant);
   const end = Date.parse(occurrence.endInstant);
@@ -142,15 +165,16 @@ function timedSegment(occurrence: Occurrence, from: number, to: number): TimedSe
 
   const clippedStart = Math.max(start, from);
   const clippedEnd = Math.min(end, to);
+  const top = wallMinutes(clippedStart, zone);
+  const minutes = (clippedEnd - clippedStart) / 60_000;
 
   return {
     occurrence,
     allDay: false,
     continuesBefore: start < from,
     continuesAfter: end > to,
-    start: clippedStart,
-    end: clippedEnd,
-    occupiedUntil: Math.max(clippedEnd, clippedStart + 1),
+    top,
+    bottom: Math.min(1440, top + Math.max(minHeight, minutes)),
   };
 }
 
@@ -162,31 +186,34 @@ function overlapsColumn(column: ReadonlyArray<TimedSegment>, segment: TimedSegme
     const middle = Math.floor((lower + upper) / 2);
     const candidate = column[middle];
 
-    if (candidate !== undefined && candidate.occupiedUntil <= segment.start) lower = middle + 1;
+    if (candidate !== undefined && candidate.bottom <= segment.top) lower = middle + 1;
     else upper = middle;
   }
 
   const candidate = column[lower];
 
-  return candidate !== undefined && candidate.start < segment.occupiedUntil;
+  return candidate !== undefined && candidate.top < segment.bottom;
 }
 
-/** Pack a day's clipped timed segments into overlap groups. Zero-duration events occupy one instant for collision detection and have zero height. */
+/**
+ * Pack timed events on a shared 24-hour wall-clock axis. Clip each segment to
+ * its local-date interval and limit its elapsed height to the end of the axis.
+ * Repeated wall times share a row. Short events reserve at least minHeight
+ * minutes (default 1), except where clipped at the bottom of the axis.
+ */
 export function dayColumns(
   occurrences: ReadonlyArray<Occurrence>,
   day: string,
   zone: string,
+  options: DayColumnOptions = {},
 ): ReadonlyArray<DayColumn> {
-  const intervals = dayIntervals(day, zone);
-  const first = intervals[0];
+  const minHeight = Math.max(0, options.minHeight ?? 1);
 
-  if (first === undefined) return [];
-
-  const segments = intervals.flatMap(({ from, to }) =>
-    occurrences.flatMap((occurrence) => timedSegment(occurrence, from, to) ?? []),
+  const segments = dayIntervals(day, zone).flatMap(({ from, to }) =>
+    occurrences.flatMap((occurrence) => timedSegment(occurrence, from, to, zone, minHeight) ?? []),
   );
 
-  segments.sort((a, b) => a.start - b.start || b.end - a.end || compareId(a, b));
+  segments.sort((a, b) => a.top - b.top || b.bottom - a.bottom || compareId(a, b));
   const result: DayColumn[] = [];
   let columns: TimedSegment[][] = [];
   let group: Array<{ readonly segment: TimedSegment; readonly column: number }> = [];
@@ -204,11 +231,11 @@ export function dayColumns(
         span++;
       }
 
-      const { start, end, occupiedUntil: _occupiedUntil, ...item } = segment;
+      const { top, bottom, ...item } = segment;
       result.push({
         ...item,
-        top: (start - first.from) / 60_000,
-        height: (end - start) / 60_000,
+        top,
+        height: bottom - top,
         column,
         columnCount: columns.length,
         columnSpan: span,
@@ -217,7 +244,7 @@ export function dayColumns(
   };
 
   for (const segment of segments) {
-    if (segment.start >= groupEnd) {
+    if (segment.top >= groupEnd) {
       finishGroup();
       columns = [];
       group = [];
@@ -227,7 +254,7 @@ export function dayColumns(
     const reusable = columns.findIndex((entries) => {
       const previous = entries.at(-1);
 
-      return previous !== undefined && previous.occupiedUntil <= segment.start;
+      return previous !== undefined && previous.bottom <= segment.top;
     });
 
     const column = reusable < 0 ? columns.length : reusable;
@@ -237,7 +264,7 @@ export function dayColumns(
     else entries.push(segment);
 
     group.push({ segment, column });
-    groupEnd = Math.max(groupEnd, segment.occupiedUntil);
+    groupEnd = Math.max(groupEnd, segment.bottom);
   }
 
   finishGroup();

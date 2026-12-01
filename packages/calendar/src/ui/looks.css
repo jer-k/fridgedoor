@@ -131,3 +131,33 @@
 [data-view="mini-month"][data-fridgedoor-calendar] [data-part="header-row"] {
   border-block-end: 1px var(--fd-calendar-day-border) var(--fd-calendar-grid-line);
 }
+
+[data-fridgedoor-calendar]:is([data-view="week"], [data-view="day"]) {
+  --fd-calendar-surface: var(--fd-calendar-look-surface);
+  --fd-calendar-text: var(--fd-calendar-look-text);
+  --fd-calendar-muted-text: var(--fd-calendar-look-muted);
+  --fd-calendar-grid-line: var(--fd-calendar-look-line);
+  --fd-calendar-focus-ring: var(--fd-calendar-look-focus);
+  --fd-calendar-today: var(--fd-calendar-look-today);
+  --fd-calendar-selected: var(--fd-calendar-look-selected);
+  --fd-calendar-radius: var(--fd-calendar-look-radius);
+  --fd-calendar-font-size: var(--fd-calendar-look-size, 1rem);
+  --fd-calendar-spacing: var(--fd-calendar-look-spacing, 0.75rem);
+  --fd-calendar-min-target-size: var(--fd-calendar-look-target, 44px);
+  --fd-calendar-slot-height: var(--fd-calendar-look-slot, 3rem);
+
+  color-scheme: var(--fd-calendar-scheme, var(--fd-calendar-system-scheme, light));
+  font-family: var(--fd-calendar-font);
+  border-radius: var(--fd-calendar-radius);
+  box-shadow: var(--fd-calendar-panel-shadow);
+}
+
+[data-fridgedoor-calendar]:is([data-view="week"], [data-view="day"]) [data-part="day-header"] {
+  font-family: var(--fd-calendar-heading-font);
+  border-inline-start-style: var(--fd-calendar-day-border);
+}
+
+[data-fridgedoor-calendar]:is([data-view="week"], [data-view="day"])
+  [data-part="event"]:not([data-selected]) {
+  background: var(--fd-calendar-event-bg, var(--fd-calendar-look-card));
+}
