@@ -1,0 +1,552 @@
+import {
+  GoogleAccessToken,
+  GoogleCalendarError,
+  applyGoogleChanges,
+  authorizationUrl,
+  exchangeCode,
+  fetchGoogleChanges,
+  googleCalendarScopes,
+  listCalendars,
+  makePkce,
+  makeRefreshTokenProvider,
+  randomUrlToken,
+  syncGoogleCalendar,
+} from "@fridgedoor/calendar/google";
+import { CalendarStore, NotFound, StaleWrite } from "@fridgedoor/calendar/sql";
+import type { CalendarWrite } from "@fridgedoor/domain/calendar";
+import { InvalidCalendarRequest, PollIntervalSeconds } from "@fridgedoor/domain/calendar";
+import { GoogleNotConfigured, GoogleRequestFailed } from "@fridgedoor/domain/google";
+import type { GoogleAccount } from "@fridgedoor/domain/google";
+import { Clock, Config, Context, Effect, Layer, Option, Predicate, Redacted, Result } from "effect";
+import { SecureRandom } from "effect/crypto";
+import { HttpClient } from "effect/http";
+import { SqlClient } from "effect/sql";
+import { CalendarNamespace } from "./database.ts";
+import { Household } from "./household.ts";
+import { IcsFeedPolicy } from "./ics-feed-network.ts";
+import { IcsByteLimit, RequestTimeout } from "./ics-subscriptions.ts";
+import { googleAccountsTable, googleCalendarsTable } from "./migrations/index.ts";
+import { SyncScheduler } from "./sync-scheduler.ts";
+
+const clientId = Config.String("GOOGLE_CLIENT_ID").pipe(Config.option);
+
+const clientSecret = Config.Redacted("GOOGLE_CLIENT_SECRET").pipe(Config.option);
+
+const redirectUri = Config.String("GOOGLE_REDIRECT_URI").pipe(Config.option);
+
+const defaultPollInterval = Config.schema(
+  PollIntervalSeconds,
+  "CALENDAR_GOOGLE_POLL_INTERVAL_SECONDS",
+).pipe(Config.withDefault(300));
+
+const pendingTtlMillis = 10 * 60 * 1000;
+
+const maxPendingAuthorizations = 64;
+
+interface AccountRow {
+  readonly id: string;
+  readonly email: string | null;
+  readonly refresh_token: string;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+interface LinkRow {
+  readonly account_id: string;
+  readonly google_calendar_id: string;
+  readonly poll_interval_seconds: number;
+  readonly enabled: number;
+  readonly next_attempt_at: string | null;
+}
+
+const publicAccount = (row: AccountRow): GoogleAccount => ({
+  id: row.id,
+  email: row.email,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
+const requestFailed = ({ message }: { readonly message: string }) =>
+  new GoogleRequestFailed({ message });
+
+const makeGoogleCalendars = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const http = yield* HttpClient.HttpClient;
+  const namespace = yield* CalendarNamespace;
+  const store = yield* CalendarStore;
+  const household = yield* Household;
+  const { withPermit, nextAttempt, register } = yield* SyncScheduler;
+  const { checkDestination } = yield* IcsFeedPolicy;
+  const maxBytes = yield* IcsByteLimit;
+  const timeoutMs = yield* RequestTimeout;
+  const intervalDefault = yield* defaultPollInterval;
+  const id = Option.getOrUndefined(yield* clientId)?.trim();
+  const secret = Option.getOrUndefined(yield* clientSecret);
+  const redirect = Option.getOrUndefined(yield* redirectUri)?.trim();
+  const accounts = sql(googleAccountsTable);
+  const links = sql(googleCalendarsTable);
+
+  const client =
+    id === undefined || id === "" || secret === undefined || Redacted.value(secret) === ""
+      ? undefined
+      : { clientId: id, clientSecret: secret };
+
+  const options = {
+    maxBytes,
+    timeoutMs,
+    allowDestination: (url: string) =>
+      checkDestination(url).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      ),
+  };
+
+  const credentials = new Map<
+    string,
+    { readonly refreshToken: string; readonly service: GoogleAccessToken["Service"] }
+  >();
+
+  const pending = new Map<
+    string,
+    { readonly verifier: Redacted.Redacted<string>; readonly expiresAt: number }
+  >();
+
+  const requireClient = Effect.suspend(() =>
+    client === undefined
+      ? Effect.fail(
+          new GoogleNotConfigured({
+            message: "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to use Google Calendar",
+          }),
+        )
+      : Effect.succeed(client),
+  );
+
+  const status = () => ({
+    enabled: client !== undefined,
+    webFlow: client !== undefined && !!redirect,
+  });
+
+  const accountRow = Effect.fn(function* (accountId: string) {
+    const [row] = yield* sql<AccountRow>`
+      SELECT id, email, refresh_token, created_at, updated_at FROM ${accounts}
+      WHERE namespace = ${namespace} AND id = ${accountId}
+    `;
+
+    if (row === undefined) return yield* new NotFound({ id: accountId });
+
+    return row;
+  });
+
+  const credentialsFor = Effect.fn(function* (row: AccountRow) {
+    const configured = yield* requireClient;
+    const cached = credentials.get(row.id);
+
+    if (cached !== undefined && cached.refreshToken === row.refresh_token) return cached.service;
+
+    const service = yield* makeRefreshTokenProvider({
+      ...configured,
+      ...options,
+      refreshToken: Redacted.make(row.refresh_token),
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http));
+
+    credentials.set(row.id, { refreshToken: row.refresh_token, service });
+
+    return service;
+  });
+
+  const withAccount =
+    (row: AccountRow) =>
+    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      Effect.flatMap(credentialsFor(row), (service) =>
+        effect.pipe(
+          Effect.provideService(GoogleAccessToken, service),
+          Effect.provideService(HttpClient.HttpClient, http),
+        ),
+      );
+
+  const listAccounts = () =>
+    sql<AccountRow>`
+      SELECT id, email, refresh_token, created_at, updated_at FROM ${accounts}
+      WHERE namespace = ${namespace} ORDER BY created_at, id
+    `.pipe(Effect.map((rows) => rows.map(publicAccount)));
+
+  const connect = Effect.fn(function* (refreshToken: Redacted.Redacted<string>) {
+    const configured = yield* requireClient;
+    const token = Redacted.value(refreshToken);
+
+    const service = yield* makeRefreshTokenProvider({
+      ...configured,
+      ...options,
+      refreshToken,
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http));
+
+    const calendars = yield* listCalendars(options).pipe(
+      Effect.provideService(GoogleAccessToken, service),
+      Effect.provideService(HttpClient.HttpClient, http),
+      Effect.mapError(requestFailed),
+    );
+
+    const email = calendars.find(({ primary }) => primary)?.id ?? null;
+    const now = new Date(yield* Clock.currentTimeMillis).toISOString();
+
+    const row = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const [existing] =
+          email === null
+            ? []
+            : yield* sql<AccountRow>`
+                SELECT id, email, refresh_token, created_at, updated_at FROM ${accounts}
+                WHERE namespace = ${namespace} AND email = ${email}
+              `;
+
+        if (existing !== undefined) {
+          yield* sql`
+            UPDATE ${accounts} SET refresh_token = ${token}, updated_at = ${now}
+            WHERE namespace = ${namespace} AND id = ${existing.id}
+          `;
+
+          return { ...existing, refresh_token: token, updated_at: now };
+        }
+
+        const created: AccountRow = {
+          id: SecureRandom.uuidV4Unsafe(),
+          email,
+          refresh_token: token,
+          created_at: now,
+          updated_at: now,
+        };
+
+        yield* sql`
+          INSERT INTO ${accounts} (namespace, id, email, refresh_token, created_at, updated_at)
+          VALUES (${namespace}, ${created.id}, ${email}, ${token}, ${now}, ${now})
+        `;
+
+        return created;
+      }),
+    );
+
+    credentials.set(row.id, { refreshToken: token, service });
+
+    return publicAccount(row);
+  });
+
+  const disconnect = Effect.fn(function* (accountId: string) {
+    const rows = yield* sql`
+      DELETE FROM ${accounts} WHERE namespace = ${namespace} AND id = ${accountId} RETURNING id
+    `;
+
+    credentials.delete(accountId);
+
+    if (rows.length === 0) return yield* new NotFound({ id: accountId });
+  });
+
+  const calendarsOf = Effect.fn(function* (accountId: string) {
+    const row = yield* accountRow(accountId);
+
+    return yield* listCalendars(options).pipe(withAccount(row), Effect.mapError(requestFailed));
+  });
+
+  const prune = (now: number) => {
+    for (const [state, entry] of pending) {
+      if (entry.expiresAt <= now) pending.delete(state);
+    }
+
+    for (const state of pending.keys()) {
+      if (pending.size < maxPendingAuthorizations) break;
+      pending.delete(state);
+    }
+  };
+
+  const startAuthorization = Effect.fn(function* (loginHint?: string) {
+    const configured = yield* requireClient;
+
+    if (!redirect) {
+      return yield* new GoogleNotConfigured({
+        message: "Set GOOGLE_REDIRECT_URI to use the web sign-in flow",
+      });
+    }
+
+    const now = yield* Clock.currentTimeMillis;
+    const state = yield* randomUrlToken();
+    const pkce = yield* makePkce;
+    prune(now);
+    pending.set(state, { verifier: pkce.verifier, expiresAt: now + pendingTtlMillis });
+
+    const request = {
+      clientId: configured.clientId,
+      redirectUri: redirect,
+      scopes: googleCalendarScopes,
+      state,
+      codeChallenge: pkce.challenge,
+    };
+
+    return {
+      authorizationUrl: authorizationUrl(
+        loginHint === undefined ? request : { ...request, loginHint },
+      ),
+    };
+  });
+
+  const completeAuthorization = Effect.fn(function* (query: {
+    readonly code?: string;
+    readonly state?: string;
+    readonly error?: string;
+  }) {
+    const configured = yield* requireClient;
+
+    if (!redirect) {
+      return yield* new GoogleNotConfigured({
+        message: "Set GOOGLE_REDIRECT_URI to use the web sign-in flow",
+      });
+    }
+
+    const now = yield* Clock.currentTimeMillis;
+    const entry = query.state === undefined ? undefined : pending.get(query.state);
+
+    if (query.state !== undefined) pending.delete(query.state);
+
+    if (entry === undefined || entry.expiresAt <= now) {
+      return yield* new InvalidCalendarRequest({
+        message: "The Google sign-in expired or was already used. Start again.",
+      });
+    }
+
+    if (query.error !== undefined || query.code === undefined) {
+      return yield* new InvalidCalendarRequest({ message: "Google sign-in was cancelled" });
+    }
+
+    const tokens = yield* exchangeCode({
+      ...configured,
+      ...options,
+      code: Redacted.make(query.code),
+      codeVerifier: entry.verifier,
+      redirectUri: redirect,
+    }).pipe(Effect.provideService(HttpClient.HttpClient, http), Effect.mapError(requestFailed));
+
+    const account = yield* connect(tokens.refreshToken);
+
+    return `Connected Google account ${account.email ?? account.id}. You can close this tab.`;
+  });
+
+  const find = Effect.fn(function* (calendarId: string) {
+    const [row] = yield* sql<LinkRow>`
+      SELECT account_id, google_calendar_id, poll_interval_seconds, enabled, next_attempt_at
+      FROM ${links} WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
+    `;
+
+    return row;
+  });
+
+  const save = Effect.fn(
+    function* (payload: CalendarWrite, expected?: string) {
+      const {
+        value: { extra: _submittedExtra, ...value },
+        ownerId,
+      } = payload;
+
+      const calendarId = value.id;
+      const current = expected === undefined ? undefined : yield* household.getCalendar(calendarId);
+
+      if (current !== undefined && current.source !== "google") {
+        return yield* new InvalidCalendarRequest({
+          message: "Calendar source cannot be changed to Google",
+        });
+      }
+
+      if (current !== undefined && current.version !== expected) {
+        return yield* new StaleWrite({ id: calendarId });
+      }
+
+      const previous = expected === undefined ? undefined : yield* find(calendarId);
+
+      const link =
+        payload.google ??
+        (previous === undefined
+          ? undefined
+          : { accountId: previous.account_id, calendarId: previous.google_calendar_id });
+
+      if (link === undefined) {
+        return yield* new InvalidCalendarRequest({
+          message: "A Google calendar requires an account ID and a Google calendar ID",
+        });
+      }
+
+      if (
+        previous !== undefined &&
+        (previous.account_id !== link.accountId || previous.google_calendar_id !== link.calendarId)
+      ) {
+        return yield* new InvalidCalendarRequest({
+          message: "Create a new calendar to read a different Google calendar",
+        });
+      }
+
+      const account = yield* accountRow(link.accountId).pipe(
+        Effect.catchTag("NotFound", () =>
+          Effect.fail(new InvalidCalendarRequest({ message: "Unknown Google account" })),
+        ),
+      );
+
+      const enabled = payload.enabled ?? (previous === undefined || previous.enabled === 1);
+
+      const interval =
+        payload.pollIntervalSeconds ?? previous?.poll_interval_seconds ?? intervalDefault;
+
+      const changes =
+        previous === undefined
+          ? yield* fetchGoogleChanges(link.calendarId, null, options).pipe(withAccount(account))
+          : undefined;
+
+      const extra = current?.value.extra;
+      const metadata = extra === undefined ? value : { ...value, extra };
+
+      return yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const calendar =
+            expected === undefined
+              ? yield* store.createCalendar(metadata)
+              : yield* store.updateCalendar(metadata, expected);
+
+          yield* household.setOwner(calendarId, ownerId, "google");
+
+          const synced =
+            changes === undefined
+              ? (yield* store.getSyncState(calendarId))?.value
+              : (yield* applyGoogleChanges(calendarId, calendar.version, null, changes)).state;
+
+          const settingsChanged =
+            changes !== undefined ||
+            interval !== previous?.poll_interval_seconds ||
+            previous.enabled !== Number(enabled);
+
+          const next = !enabled
+            ? null
+            : settingsChanged
+              ? yield* nextAttempt(interval, synced?.failureCount ?? 0)
+              : previous.next_attempt_at;
+
+          yield* sql`
+            INSERT INTO ${links} (namespace, calendar_id, account_id, google_calendar_id, poll_interval_seconds, enabled, next_attempt_at)
+            VALUES (${namespace}, ${calendarId}, ${link.accountId}, ${link.calendarId}, ${interval}, ${Number(enabled)}, ${next})
+            ON CONFLICT (namespace, calendar_id) DO UPDATE SET
+              poll_interval_seconds = excluded.poll_interval_seconds,
+              enabled = excluded.enabled, next_attempt_at = excluded.next_attempt_at
+          `;
+
+          return yield* household.getCalendar(calendarId);
+        }),
+      );
+    },
+    (effect, payload, _expected?: string) => withPermit(payload.value.id)(effect),
+  );
+
+  const sync = Effect.fn(function* (calendarId: string, row: LinkRow) {
+    const account = yield* accountRow(row.account_id);
+
+    const result = yield* syncGoogleCalendar(calendarId, row.google_calendar_id, options).pipe(
+      withAccount(account),
+      Effect.result,
+    );
+
+    if (Result.isFailure(result) && !Predicate.isTagged(result.failure, "GoogleCalendarError"))
+      return yield* result.failure;
+
+    if (Result.isSuccess(result) && result.success.skipped.length > 0) {
+      yield* Effect.logWarning(
+        `Skipped ${result.success.skipped.length} Google events that could not be mapped`,
+      );
+    }
+
+    const failures = Result.isFailure(result)
+      ? Math.max(1, (yield* store.getSyncState(calendarId))?.value.failureCount ?? 0)
+      : 0;
+
+    const retryAfter =
+      Result.isFailure(result) && result.failure instanceof GoogleCalendarError
+        ? result.failure.retryAfterSeconds
+        : undefined;
+
+    const next =
+      row.enabled === 1
+        ? yield* nextAttempt(row.poll_interval_seconds, failures, retryAfter)
+        : null;
+
+    yield* sql`
+      UPDATE ${links} SET next_attempt_at = ${next}
+      WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
+    `;
+
+    return yield* Effect.fromResult(result);
+  });
+
+  const refresh = Effect.fn(
+    function* (calendarId: string) {
+      yield* household.getCalendar(calendarId);
+      const row = yield* find(calendarId);
+
+      if (row === undefined) {
+        return yield* new InvalidCalendarRequest({
+          message: "Calendar is not linked to a Google account",
+        });
+      }
+
+      yield* requireClient.pipe(
+        Effect.mapError(({ message }) => new InvalidCalendarRequest({ message })),
+      );
+
+      yield* sync(calendarId, row);
+
+      return yield* household.getCalendar(calendarId);
+    },
+    (effect, calendarId) => withPermit(calendarId)(effect),
+  );
+
+  const poll = Effect.fn(function* (calendarId: string, cutoff: string) {
+    const row = yield* find(calendarId);
+
+    if (row?.enabled === 1 && row.next_attempt_at !== null && row.next_attempt_at <= cutoff) {
+      yield* sync(calendarId, row).pipe(
+        Effect.catchTags({ GoogleCalendarError: () => Effect.void, NotFound: () => Effect.void }),
+      );
+    }
+  });
+
+  const due = (now: string, limit: number) =>
+    client === undefined
+      ? Effect.succeed([])
+      : sql<{ readonly calendar_id: string }>`
+          SELECT calendar_id FROM ${links}
+          WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
+          ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
+        `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
+
+  yield* register({
+    name: "Google calendars",
+    due,
+    poll: (calendarId, cutoff) =>
+      poll(calendarId, cutoff).pipe(Effect.provideService(CalendarStore, store)),
+  });
+
+  return {
+    status,
+    listAccounts: () => listAccounts().pipe(Effect.orDie),
+    connect: (refreshToken: Redacted.Redacted<string>) =>
+      connect(refreshToken).pipe(Effect.catchTag("SqlError", Effect.die)),
+    disconnect: (accountId: string) =>
+      disconnect(accountId).pipe(Effect.catchTag("SqlError", Effect.die)),
+    listCalendars: (accountId: string) =>
+      calendarsOf(accountId).pipe(Effect.catchTag("SqlError", Effect.die)),
+    startAuthorization,
+    completeAuthorization: (query: Parameters<typeof completeAuthorization>[0]) =>
+      completeAuthorization(query).pipe(Effect.catchTag("SqlError", Effect.die)),
+    save,
+    refresh,
+  };
+});
+
+/** Google accounts, linked Google calendars and their polling. Disabled until a client ID and secret are configured. */
+export class GoogleCalendars extends Context.Service<
+  GoogleCalendars,
+  Effect.Success<typeof makeGoogleCalendars>
+>()("@fridgedoor/server/GoogleCalendars") {
+  static readonly layer = Layer.effect(GoogleCalendars, makeGoogleCalendars);
+}

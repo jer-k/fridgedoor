@@ -73,7 +73,7 @@ const json = (request: HttpClientRequest.HttpClientRequest, status: number, body
 
 const s256 = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
 
-export const makeFakeGoogle = () => {
+export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) => {
   const issued = new Set<string>();
 
   const token = (prefix: string) => {
@@ -262,6 +262,7 @@ export const makeFakeGoogle = () => {
       };
 
       requests.push(recorded);
+      onRequest?.(recorded);
 
       const index = failures.findIndex(({ match }) => match(url.pathname));
       const failure = index === -1 ? undefined : failures.splice(index, 1)[0]?.failure;

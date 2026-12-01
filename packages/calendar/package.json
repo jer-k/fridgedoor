@@ -10,6 +10,7 @@
     "./model": "./src/model-entry.ts",
     "./ics": "./src/ics.ts",
     "./testing": "./src/testing.ts",
+    "./testing/google": "./test/google/fake-google.ts",
     "./sql": "./src/sql/index.ts",
     "./layout": "./src/layout.ts",
     "./ui": "./src/ui/agenda.ts",
