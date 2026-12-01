@@ -101,13 +101,8 @@ export const applyGoogleChanges = Effect.fn(function* (
   } satisfies GoogleSyncResult;
 });
 
-/**
- * Synchronize one Google calendar into an existing local calendar.
- * The first sync lists every event. Later syncs use the stored `nextSyncToken`, which is saved only with the last page's changes.
- * A failure keeps the events and token and records a URL- and secret-free error with an incremented failure count.
- * Supply `GoogleAccessToken` and an `HttpClient`.
- */
-export const syncGoogleCalendar = Effect.fn(function* (
+/** Fetch changes and return the effect that commits them or records a sync failure. */
+export const prepareGoogleSync = Effect.fn(function* (
   calendarId: string,
   googleCalendarId: string,
   options: GoogleApiOptions = {},
@@ -117,7 +112,11 @@ export const syncGoogleCalendar = Effect.fn(function* (
   const previous = yield* store.getSyncState(calendarId);
   const old = previous?.value;
 
-  return yield* fetchGoogleChanges(googleCalendarId, old?.cursor ?? null, options).pipe(
+  const fetched = yield* fetchGoogleChanges(googleCalendarId, old?.cursor ?? null, options).pipe(
+    Effect.result,
+  );
+
+  return Effect.fromResult(fetched).pipe(
     Effect.flatMap((changes) =>
       applyGoogleChanges(calendarId, calendar.version, previous?.version ?? null, changes),
     ),
@@ -142,3 +141,12 @@ export const syncGoogleCalendar = Effect.fn(function* (
     }),
   );
 });
+
+/**
+ * Synchronize one Google calendar into an existing local calendar.
+ * The first sync lists every event. Later syncs use the stored `nextSyncToken`, which is saved only with the last page's changes.
+ * A failure keeps the events and token and records a URL- and secret-free error with an incremented failure count.
+ * Supply `GoogleAccessToken` and an `HttpClient`.
+ */
+export const syncGoogleCalendar = (...args: Parameters<typeof prepareGoogleSync>) =>
+  prepareGoogleSync(...args).pipe(Effect.flatten);

@@ -47,6 +47,11 @@ export { googleRecurrence, googleTime, mapGoogleEvent } from "./google-events.ts
 
 export type { GoogleChange, GoogleMappingContext } from "./google-events.ts";
 
-export { applyGoogleChanges, fetchGoogleChanges, syncGoogleCalendar } from "./google-sync.ts";
+export {
+  applyGoogleChanges,
+  fetchGoogleChanges,
+  prepareGoogleSync,
+  syncGoogleCalendar,
+} from "./google-sync.ts";
 
 export type { GoogleSyncResult } from "./google-sync.ts";

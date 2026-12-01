@@ -1,7 +1,17 @@
 import { assert, describe, layer } from "@effect/vitest";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { calendar } from "@fridgedoor/calendar/testing";
-import { Clock, ConfigProvider, Context, Effect, Latch, Layer, Queue, Redacted } from "effect";
+import {
+  Clock,
+  ConfigProvider,
+  Context,
+  Effect,
+  Fiber,
+  Latch,
+  Layer,
+  Queue,
+  Redacted,
+} from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, Statement } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -51,6 +61,53 @@ const worker = (fake: FakeGoogle, config: Record<string, string | number>) =>
 
 describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }) => {
   layer(layerUrl(url, "google_poll_calendar_"))((it) => {
+    it.effect("discards a refresh that finishes after the account is disconnected", () => {
+      const fake = makeFakeGoogle();
+
+      return Effect.gen(function* () {
+        const google = yield* GoogleCalendars;
+        const household = yield* Household;
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const arrived = yield* Latch.make();
+        const release = yield* Latch.make();
+        fake.addCalendar(family, { primary: true, timeZone: la });
+
+        const account = yield* google.connect(fake.issueRefreshToken());
+        yield* google.save({
+          source: "google",
+          value: calendar({ id, timeZone: la }),
+          ownerId: null,
+          google: { accountId: account.id, calendarId: family },
+          enabled: false,
+        });
+
+        const events = yield* store.listEvents(id);
+        const state = yield* store.getSyncState(id);
+        fake.putEvent(family, {
+          id: "dentist",
+          iCalUID: "dentist@google.com",
+          summary: "Dentist",
+          start: timed("2026-03-04T09:00:00-08:00", la),
+          end: timed("2026-03-04T10:00:00-08:00", la),
+        });
+        fake.holdRequests(arrived.open.pipe(Effect.andThen(release.await)));
+
+        const refresh = yield* google.refresh(id).pipe(Effect.forkScoped);
+        yield* arrived.await;
+        yield* google.disconnect(account.id);
+        const disconnected = yield* household.getCalendar(id);
+        yield* release.open;
+
+        assert.deepEqual(yield* Fiber.join(refresh), disconnected);
+        assert.deepEqual(yield* store.getSyncState(id), state);
+        assert.deepEqual(yield* store.listEvents(id), events);
+
+        yield* store.deleteCalendar(id, disconnected.version);
+        yield* household.removeOwner(id);
+      }).pipe(Effect.provide(worker(fake, configured)));
+    });
+
     it.effect("polls on its interval, backs off on rate limits and outages, and recovers", () =>
       Effect.gen(function* () {
         const store = yield* CalendarStore;

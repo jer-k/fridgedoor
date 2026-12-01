@@ -10,7 +10,7 @@ import {
   makePkce,
   makeRefreshTokenProvider,
   randomUrlToken,
-  syncGoogleCalendar,
+  prepareGoogleSync,
 } from "@fridgedoor/calendar/google";
 import { CalendarStore, NotFound, StaleWrite } from "@fridgedoor/calendar/sql";
 import type { CalendarWrite } from "@fridgedoor/domain/calendar";
@@ -302,10 +302,14 @@ const makeGoogleCalendars = Effect.gen(function* () {
     return `Connected Google account ${account.email ?? account.id}. You can close this tab.`;
   });
 
-  const find = Effect.fn(function* (calendarId: string) {
+  const find = Effect.fn(function* (calendarId: string, forUpdate = false) {
+    const lock = forUpdate
+      ? sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` })
+      : sql``;
+
     const [row] = yield* sql<LinkRow>`
       SELECT account_id, google_calendar_id, poll_interval_seconds, enabled, next_attempt_at
-      FROM ${links} WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
+      FROM ${links} WHERE namespace = ${namespace} AND calendar_id = ${calendarId} ${lock}
     `;
 
     return row;
@@ -427,55 +431,78 @@ const makeGoogleCalendars = Effect.gen(function* () {
   const sync = Effect.fn(function* (calendarId: string, row: LinkRow) {
     const account = yield* accountRow(row.account_id);
 
-    const result = yield* syncGoogleCalendar(calendarId, row.google_calendar_id, options).pipe(
+    const prepared = yield* prepareGoogleSync(calendarId, row.google_calendar_id, options).pipe(
       withAccount(account),
       Effect.result,
     );
 
-    if (Result.isFailure(result)) {
-      const error = result.failure;
+    const result = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const current = yield* find(calendarId, true);
 
-      if (Predicate.isTagged(error, "GoogleNotConfigured")) {
-        const calendar = yield* store.getCalendar(calendarId);
-        const previous = yield* store.getSyncState(calendarId);
-        const old = previous?.value;
+        if (
+          current?.account_id !== row.account_id ||
+          current.google_calendar_id !== row.google_calendar_id
+        )
+          return undefined;
 
-        yield* store.applyRemoteChanges(calendarId, calendar.version, previous?.version ?? null, {
-          cursor: old?.cursor ?? null,
-          etag: null,
-          lastSyncAt: old?.lastSyncAt ?? null,
-          lastError: error.message,
-          failureCount: Math.min((old?.failureCount ?? 0) + 1, 2_147_483_647),
-        });
-      } else if (!Predicate.isTagged(error, "GoogleCalendarError")) {
-        return yield* error;
-      }
-    }
+        const result = yield* Effect.flatten(Effect.fromResult(prepared)).pipe(Effect.result);
+
+        if (Result.isFailure(result)) {
+          const error = result.failure;
+
+          if (Predicate.isTagged(error, "GoogleNotConfigured")) {
+            const calendar = yield* store.getCalendar(calendarId);
+            const previous = yield* store.getSyncState(calendarId);
+            const old = previous?.value;
+
+            yield* store.applyRemoteChanges(
+              calendarId,
+              calendar.version,
+              previous?.version ?? null,
+              {
+                cursor: old?.cursor ?? null,
+                etag: null,
+                lastSyncAt: old?.lastSyncAt ?? null,
+                lastError: error.message,
+                failureCount: Math.min((old?.failureCount ?? 0) + 1, 2_147_483_647),
+              },
+            );
+          } else if (!Predicate.isTagged(error, "GoogleCalendarError")) {
+            return yield* error;
+          }
+        }
+
+        const failures = Result.isFailure(result)
+          ? Math.max(1, (yield* store.getSyncState(calendarId))?.value.failureCount ?? 0)
+          : 0;
+
+        const retryAfter =
+          Result.isFailure(result) && result.failure instanceof GoogleCalendarError
+            ? result.failure.retryAfterSeconds
+            : undefined;
+
+        const next =
+          current.enabled === 1
+            ? yield* nextAttempt(current.poll_interval_seconds, failures, retryAfter)
+            : null;
+
+        yield* sql`
+          UPDATE ${links} SET next_attempt_at = ${next}
+          WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
+        `;
+
+        return result;
+      }),
+    );
+
+    if (result === undefined) return;
 
     if (Result.isSuccess(result) && result.success.skipped.length > 0) {
       yield* Effect.logWarning(
         `Skipped ${result.success.skipped.length} Google events that could not be mapped`,
       );
     }
-
-    const failures = Result.isFailure(result)
-      ? Math.max(1, (yield* store.getSyncState(calendarId))?.value.failureCount ?? 0)
-      : 0;
-
-    const retryAfter =
-      Result.isFailure(result) && result.failure instanceof GoogleCalendarError
-        ? result.failure.retryAfterSeconds
-        : undefined;
-
-    const next =
-      row.enabled === 1
-        ? yield* nextAttempt(row.poll_interval_seconds, failures, retryAfter)
-        : null;
-
-    yield* sql`
-      UPDATE ${links} SET next_attempt_at = ${next}
-      WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
-    `;
 
     return yield* Effect.fromResult(result);
   });
