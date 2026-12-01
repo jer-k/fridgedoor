@@ -10,6 +10,7 @@ async function gallery(page: Page, variant = "gallery") {
   return {
     thumbnail,
     dialog: page.getByRole("dialog", { name: "Family photos" }),
+    root: page.locator("[data-lightbox-root]"),
   };
 }
 
@@ -17,7 +18,7 @@ async function openGallery(page: Page, variant?: string) {
   const result = await gallery(page, variant);
   await result.thumbnail("Dunes").click();
   await expect(result.dialog.getByRole("button", { name: "Close viewer" })).toBeVisible();
-  await expect(result.dialog).not.toHaveAttribute("data-lightbox-transition");
+  await expect(result.root).not.toHaveAttribute("data-lightbox-transition");
 
   return result;
 }
@@ -117,7 +118,7 @@ for (const variant of ["gallery", "thumbnail-strip"]) {
   test(`${variant} animates from the pressed thumbnail and back to the current thumbnail`, async ({
     page,
   }) => {
-    const { thumbnail, dialog } = await gallery(page, variant);
+    const { thumbnail, dialog, root } = await gallery(page, variant);
     const original = (await thumbnail("Glacier").boundingBox())!;
 
     const opening = await photoTransition(
@@ -127,7 +128,7 @@ for (const variant of ["gallery", "thumbnail-strip"]) {
     );
 
     expectThumbnailRect(opening, original);
-    await expect(dialog).not.toHaveAttribute("data-lightbox-transition");
+    await expect(root).not.toHaveAttribute("data-lightbox-transition");
 
     if (variant === "thumbnail-strip") {
       await expect(dialog).toHaveAttribute("id", "family-lightbox");
@@ -165,12 +166,12 @@ test("escape, close button and backdrop dismiss, with fallback focus and reduced
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { thumbnail, dialog } = await gallery(page, "missing-trigger");
+  const { thumbnail, dialog, root } = await gallery(page, "missing-trigger");
 
   for (const reason of ["escape", "button", "backdrop"]) {
     await thumbnail("Dunes").click();
     await expect(dialog.getByRole("button", { name: "Close viewer" })).toBeVisible();
-    await expect(dialog).not.toHaveAttribute("data-lightbox-transition");
+    await expect(root).not.toHaveAttribute("data-lightbox-transition");
     await dialog.getByRole("button", { name: "Next photo" }).click();
     await expect(dialog.getByRole("status")).toHaveText("Photo 2 of 3");
 
@@ -280,13 +281,13 @@ test("control-wheel zooms at the cursor and panning settles against the image ed
 });
 
 test("short downward drags return to fit and long drags dismiss", async ({ page, browserName }) => {
-  const { dialog } = await openGallery(page);
+  const { dialog, root } = await openGallery(page);
   const viewport = viewportOf(dialog);
   const area = (await viewport.boundingBox())!;
   const { x, y } = await centerOf(viewport);
 
   const progress = () =>
-    dialog.evaluate((node) => Number(node.style.getPropertyValue("--lightbox-dismiss-progress")));
+    root.evaluate((node) => Number(node.style.getPropertyValue("--lightbox-dismiss-progress")));
 
   const client = browserName === "chromium" ? await page.context().newCDPSession(page) : undefined;
 

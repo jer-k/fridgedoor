@@ -186,7 +186,7 @@ export const CarouselNoDeps = CarouselDef.make({
                 type: "button",
                 role: "tab",
                 id: tabId(id),
-                "aria-selected": String(selected),
+                "aria-selected": selected ? "true" : "false",
                 "aria-controls": groups[tabIndex]?.join(" "),
                 tabindex: roving ? "0" : "-1",
               })

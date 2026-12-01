@@ -107,7 +107,7 @@ const closeReasons = {
 } as const;
 
 /** Controlled event mapping and settled zoom state used by the controls. */
-export const lightboxBehavior = {
+export const lightboxBehavior: Pick<Parameters<typeof LightboxDef.make>[0], "init" | "update"> = {
   init: () => ({
     origin: null,
     pending: null,
@@ -176,4 +176,4 @@ export const lightboxBehavior = {
             presented: null,
           }),
   },
-} satisfies Pick<Parameters<typeof LightboxDef.make>[0], "init" | "update">;
+};

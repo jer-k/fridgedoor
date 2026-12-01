@@ -109,16 +109,14 @@ export const LightboxNoDeps = LightboxDef.make({
       },
       parts: (dialog) => {
         const frame = {
-          root: <B extends View.PartTarget<"dialog">>(
-            element: B,
-          ): ReturnType<B["attr"]> | undefined =>
-            dialog.portal(element.attr("aria-label", props.label).attr("data-lightbox-root", "")),
+          root: <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> | undefined =>
+            dialog.portal(element.attr("data-lightbox-root", "")),
           backdrop: <B extends View.PartTarget<"div">>(
             element: B,
           ): ReturnType<B["attr"]> | undefined =>
             dialog.backdrop(element.attr("data-lightbox-backdrop", "")),
           popup: <B extends View.PartTarget<"div">>(element: B): ReturnType<B["attr"]> =>
-            popup(dialog.popup(element)),
+            popup(dialog.popup(element.attr("aria-label", props.label))),
           trigger:
             (id: string) =>
             <B extends View.PartTarget<"button">>(element: B): ReturnType<B["attr"]> => {

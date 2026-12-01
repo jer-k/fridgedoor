@@ -159,7 +159,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
                 b.attrs({
                   "data-part": "day-cell",
                   role: "gridcell",
-                  "aria-selected": String(day === props.selectedDay),
+                  "aria-selected": day === props.selectedDay ? "true" : "false",
                   ...state,
                 }),
               ),
@@ -220,7 +220,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
                           "data-continues-before": flag(item.continuesBefore),
                           "data-continues-after": flag(item.continuesAfter),
                           "aria-label": `${title}, ${timing}, ${fullDate.format(instant)}`,
-                          "aria-pressed": String(isSelected),
+                          "aria-pressed": isSelected ? "true" : "false",
                         })
                         .style({
                           "--fd-calendar-event-accent":

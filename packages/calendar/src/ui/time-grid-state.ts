@@ -294,7 +294,10 @@ export const TimeGridDef = Html.component({
 });
 
 /** TimeGrid's clock, focus, activation and scrolling behavior. */
-export const timeGridBehavior = {
+export const timeGridBehavior: Pick<
+  Parameters<typeof TimeGridDef.make>[0],
+  "init" | "subscriptions" | "update"
+> = {
   init: TimeGridDef.init(() => ({ now: null, clockKey: null, tabStop: null })),
   subscriptions: TimeGridDef.subscriptions(({ model, props }) => {
     const key = clockKey(props);

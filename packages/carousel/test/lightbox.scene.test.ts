@@ -17,7 +17,7 @@ it.effect(
           h.div.children(
             lightbox.trigger("Dunes")(h.button).children("Dunes"),
             lightbox.trigger("Glacier")(h.button).children("Glacier"),
-            lightbox.root(h.dialog),
+            lightbox.root(h.div),
           ),
       });
 

@@ -174,7 +174,7 @@ export const AgendaNoDeps = AgendaDef.make({
             "data-today": flag(isToday),
             "data-selected": flag(isSelected),
             "aria-current": isToday ? "date" : undefined,
-            "aria-pressed": String(isSelected),
+            "aria-pressed": isSelected ? "true" : "false",
             "aria-label": dateLabel,
           }),
           list: p.part("ul", (b) =>
@@ -209,7 +209,7 @@ export const AgendaNoDeps = AgendaDef.make({
                   "data-continues-before": flag(continuesBefore),
                   "data-continues-after": flag(continuesAfter),
                   "data-selected": flag(isSelected),
-                  "aria-pressed": String(isSelected),
+                  "aria-pressed": isSelected ? "true" : "false",
                   "aria-label": `${time}, ${title}`,
                 },
                 colour,

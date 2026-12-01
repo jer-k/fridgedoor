@@ -148,7 +148,7 @@ export function keyboardStep(
 }
 
 /** Controlled request, animation acknowledgement, and announcement behavior. */
-export const pagerBehavior = {
+export const pagerBehavior: Pick<Parameters<typeof PagerDef.make>[0], "init" | "update"> = {
   init: () => ({ motion: "idle", revision: 0, requested: null, announced: null, jumped: false }),
   update: {
     PressedControl: ($, { step, reason }) => {
@@ -194,4 +194,4 @@ export const pagerBehavior = {
       });
     },
   },
-} satisfies Pick<Parameters<typeof PagerDef.make>[0], "init" | "update">;
+};
