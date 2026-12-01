@@ -19,9 +19,9 @@ const fields = ["reason", "index", "step", "motion", "playing"];
  * loads, rather than re-optimizing and reloading open pages mid-test.
  */
 const workbenchCases = [
-  "src/**/*.cases.ts",
-  "../../packages/calendar/src/ui/**/*.cases.ts",
-  "../../packages/carousel/src/**/*.cases.ts",
+  "test/**/*.cases.ts",
+  "../../packages/calendar/test/ui/**/*.cases.ts",
+  "../../packages/carousel/test/**/*.cases.ts",
 ];
 
 const workbenchSetup = [
@@ -38,13 +38,13 @@ const workbenchSetup = [
   "@fontsource/caveat/latin-700.css",
   "@fridgedoor/calendar/ui/styles.css",
   "@fridgedoor/calendar/ui/looks.css",
-  "../../packages/calendar/src/ui/month-demo.cases.css",
+  "../../packages/calendar/test/ui/month-demo.cases.css",
   "@fridgedoor/carousel/pager/styles.css",
   "@fridgedoor/carousel/carousel/styles.css",
   "@fridgedoor/carousel/lightbox/styles.css",
   "@fridgedoor/carousel/looks.css",
-  "/src/workbench/photo-demos.css",
-  "../../packages/carousel/src/carousel.cases.css",
+  "/test/workbench/photo-demos.css",
+  "../../packages/carousel/test/carousel.cases.css",
 ];
 
 const workbenchClientId = normalizePath(
@@ -61,7 +61,7 @@ const staticWorkbench: Plugin = {
   load(id) {
     if (id !== workbenchClientId) return;
 
-    const cases = workbenchCases.map((glob) => (glob.startsWith("src/") ? `./${glob}` : glob));
+    const cases = workbenchCases.map((glob) => (glob.startsWith("test/") ? `./${glob}` : glob));
     const setup = workbenchSetup.map((path) => (path.startsWith("/") ? `.${path}` : path));
 
     return [
@@ -96,7 +96,7 @@ export default defineConfig(({ mode }) => {
         dispatch: true,
         fields,
         workbench: {
-          cases: workbenchCases.map((glob) => (glob.startsWith("src/") ? `/${glob}` : glob)),
+          cases: workbenchCases.map((glob) => (glob.startsWith("test/") ? `/${glob}` : glob)),
           setup: workbenchSetup,
         },
       }),

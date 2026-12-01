@@ -15,14 +15,14 @@ export default defineConfig({
         test: {
           name: "@fridgedoor/calendar",
           root: "packages/calendar",
-          include: ["test/**/*.test.ts", "src/ui/**/*.test.ts"],
+          include: ["test/**/*.test.ts"],
         },
       },
       {
         test: {
           name: "@fridgedoor/carousel",
           root: "packages/carousel",
-          include: ["src/**/*.test.ts"],
+          include: ["test/**/*.test.ts"],
         },
       },
       {
@@ -36,7 +36,7 @@ export default defineConfig({
         test: {
           name: "@fridgedoor/web",
           root: "apps/web",
-          include: ["src/**/*.test.ts"],
+          include: ["test/**/*.test.ts"],
         },
       },
       {

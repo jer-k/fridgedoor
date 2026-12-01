@@ -137,11 +137,15 @@ Alchemy keeps deployment state in Cloudflare.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).
-- **Tests**: put Effect UI tests next to the component (`x.story.test.ts`,
-  `x.scene.test.ts`, `x.play.test.ts`) and keep workbench cases there too
-  (`x.cases.ts`). Put server tests in `apps/server/test` and use `@effect/vitest`
-  for UI and server tests. Put Playwright specs in `e2e/` and use role or text
-  locators.
+- **Tests**: `src/` holds only shipped code. Each package or app keeps its
+  tests, workbench cases (`x.cases.ts`) and fixtures in `test/`, mirroring
+  the `src/` path. For example, `packages/calendar/src/ui/month.ts` has
+  `packages/calendar/test/ui/month.story.test.ts`, `month.scene.test.ts`,
+  `month.play.test.ts` and `month.cases.ts`. Use `@effect/vitest` for UI and
+  server tests. Playwright specs mirror the code they cover under `e2e/`
+  (`e2e/calendar/ui/month.spec.ts`, `e2e/carousel/pager.spec.ts`,
+  `e2e/web/smoke.spec.ts`), with shared helpers in `e2e/support/`. Use role
+  or text locators.
 - **Devices**: design for touch first and large targets, readable from across
   a room. The UI must work in portrait and landscape, and be usable without a
   keyboard. The wall display runs unattended for days, so avoid memory leaks
