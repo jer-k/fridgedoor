@@ -156,7 +156,7 @@ export function stopsOf(props: CarouselProps, model: typeof CarouselModel.Type) 
 }
 
 /** Controlled navigation and the interaction state shown in headless parts. */
-export const carouselBehavior = {
+export const carouselBehavior: Pick<Parameters<typeof CarouselDef.make>[0], "init" | "update"> = {
   init: () => ({
     geometry: null,
     visible: null,
@@ -236,4 +236,4 @@ export const carouselBehavior = {
       );
     },
   },
-} satisfies Pick<Parameters<typeof CarouselDef.make>[0], "init" | "update">;
+};

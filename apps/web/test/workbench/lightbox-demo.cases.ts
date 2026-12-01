@@ -124,7 +124,7 @@ const LightboxDemo = Html.component({
                   ),
               ),
             ),
-            lightbox.root(h.dialog.class("photo-viewer"))?.children(
+            lightbox.root(h.div.class("photo-viewer"))?.children(
               lightbox.backdrop(h.div),
               lightbox.popup(h.div).children(
                 h.header

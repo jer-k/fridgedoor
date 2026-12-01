@@ -454,7 +454,7 @@ Lightbox(h, {
           .trigger(id)(h.button.key(id))
           .children(h.img.attrs({ src: thumbnail, alt })),
       ),
-      lightbox.root(h.dialog)?.children(
+      lightbox.root(h.div)?.children(
         lightbox.backdrop(h.div),
         lightbox.popup(h.div).children(
           h.div.children(
@@ -553,7 +553,7 @@ downward swipe returns the photo to fit.
 
 | Part                                                   | DOM and behavior                                                                                                                      |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`                                                 | A `dialog` in the top layer with `data-lightbox-root`. The part returns `undefined` while unmounted.                                  |
+| `root`                                                 | A `div` in the top layer (ui-kit Dialog's portal) with `data-lightbox-root`. The part returns `undefined` while unmounted.            |
 | `backdrop`, `popup`                                    | Dialog backdrop and content with `data-lightbox-backdrop` and `data-lightbox-popup`. The popup carries `data-zoomed` while magnified. |
 | `carousel.root`, `carousel.viewport`, `carousel.track` | Carousel region, viewport and track. The viewport adds `data-lightbox-viewport` and is a size container for the fitted photos.        |
 | `slides[].slide`, `slides[].zoomable`                  | Carousel group plus the fitted photo wrapper, marked `data-lightbox-photo="<id>"`. Put the full-size image inside the wrapper.        |

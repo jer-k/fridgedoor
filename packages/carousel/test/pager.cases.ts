@@ -24,11 +24,11 @@ export const dayProps: PagerProps = {
 };
 
 /** Consumer-rendered example using the native controls and polite live region. */
-export function PagerMarkup<M>(
+export function PagerMarkup<M, R = never>(
   h: Html.Tags<M>,
   pager: Component.Headless.Parts<typeof Pager>,
   orientation: "horizontal" | "vertical" = "horizontal",
-  pageContent?: (index: number) => View.Input<M, never>,
+  pageContent?: (index: number) => View.Input<M, R>,
   viewportHeight = "min(56vh, 520px)",
 ) {
   return pager

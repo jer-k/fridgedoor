@@ -146,8 +146,30 @@ export const MonthGridDef = Html.component({
   restore: false,
 });
 
+/** The MonthGrid `init` and `update` handlers that monthGridBehavior provides. */
+export type MonthGridBehavior = {
+  readonly init: () => typeof MonthGridModel.Type;
+  readonly update: {
+    readonly [Tag in (typeof MonthGridMessage.Type)["_tag"]]: (
+      context: Component.Update<
+        typeof MonthGridModel.Type,
+        typeof MonthGridMessage.Type,
+        MonthGridEvents,
+        MonthGridProps
+      >,
+      message: Extract<typeof MonthGridMessage.Type, { readonly _tag: Tag }>,
+    ) =>
+      | typeof MonthGridModel.Type
+      | Component.Step<typeof MonthGridModel.Type, typeof MonthGridMessage.Type, MonthGridEvents>;
+  };
+  readonly subscriptions: (context: {
+    readonly props: MonthGridProps;
+    readonly model: typeof MonthGridModel.Type;
+  }) => ReadonlyArray<false | undefined | Subscription.Subscription<typeof MonthGridMessage.Type>>;
+};
+
 /** Grid interaction logic, independent of the consumer markup. */
-export const monthGridBehavior = {
+export const monthGridBehavior: MonthGridBehavior = {
   init: () => ({ tabStop: null, pending: null }),
   update: {
     PressedDay: ($, { day }) =>
@@ -190,23 +212,4 @@ export const monthGridBehavior = {
         Stream.make(MonthGridMessage.SyncedMonth()),
       ),
   ],
-} satisfies {
-  readonly init: () => typeof MonthGridModel.Type;
-  readonly update: {
-    readonly [Tag in (typeof MonthGridMessage.Type)["_tag"]]: (
-      context: Component.Update<
-        typeof MonthGridModel.Type,
-        typeof MonthGridMessage.Type,
-        MonthGridEvents,
-        MonthGridProps
-      >,
-      message: Extract<typeof MonthGridMessage.Type, { readonly _tag: Tag }>,
-    ) =>
-      | typeof MonthGridModel.Type
-      | Component.Step<typeof MonthGridModel.Type, typeof MonthGridMessage.Type, MonthGridEvents>;
-  };
-  readonly subscriptions: (context: {
-    readonly props: MonthGridProps;
-    readonly model: typeof MonthGridModel.Type;
-  }) => ReadonlyArray<false | undefined | Subscription.Subscription<typeof MonthGridMessage.Type>>;
 };

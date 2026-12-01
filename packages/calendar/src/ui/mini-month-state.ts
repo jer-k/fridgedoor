@@ -51,14 +51,8 @@ export const MiniMonthDef = Html.component({
   restore: false,
 });
 
-/** Wrapper behavior shared with the MiniMonth story. */
-export const miniMonthBehavior = {
-  init: () => ({}),
-  update: {
-    PressedDay: ($, { day }) => $.emit(MiniMonthEvents.PressedDay({ day })),
-    RequestedMonth: ($, { month }) => $.emit(MiniMonthEvents.RequestedMonth({ month })),
-  },
-} satisfies {
+/** The MiniMonth `init` and `update` handlers that miniMonthBehavior provides. */
+export type MiniMonthBehavior = {
   readonly init: () => object;
   readonly update: {
     readonly [Tag in (typeof MiniMonthMessage.Type)["_tag"]]: (
@@ -71,4 +65,13 @@ export const miniMonthBehavior = {
       message: Extract<typeof MiniMonthMessage.Type, { readonly _tag: Tag }>,
     ) => Component.Step<object, typeof MiniMonthMessage.Type, MiniMonthEvents>;
   };
+};
+
+/** Wrapper behavior shared with the MiniMonth story. */
+export const miniMonthBehavior: MiniMonthBehavior = {
+  init: () => ({}),
+  update: {
+    PressedDay: ($, { day }) => $.emit(MiniMonthEvents.PressedDay({ day })),
+    RequestedMonth: ($, { month }) => $.emit(MiniMonthEvents.RequestedMonth({ month })),
+  },
 };

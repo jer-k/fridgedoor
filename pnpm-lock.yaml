@@ -196,14 +196,14 @@ catalogs:
       specifier: 0.74.0
       version: 0.74.0
     '@effect/ui':
-      specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2
-      version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2
+      specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82
+      version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82
     '@effect/ui-devtools':
-      specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2
-      version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2
+      specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82
+      version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82
     '@effect/ui-kit':
-      specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2
-      version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2
+      specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82
+      version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82
     '@effect/vitest':
       specifier: ^4.1.7
       version: 4.1.7
@@ -307,10 +307,10 @@ importers:
     dependencies:
       '@effect/ui':
         specifier: 'catalog:'
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7)
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7)
       '@effect/ui-kit':
         specifier: 'catalog:'
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7)
       '@fridgedoor/calendar':
         specifier: workspace:*
         version: link:../../packages/calendar
@@ -329,7 +329,7 @@ importers:
         version: 4.1.7(effect@4.1.7)(redis@6.4.0)
       '@effect/ui-devtools':
         specifier: 'catalog:'
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.4.0))(@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7))(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.4.0))(@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7))(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7)
       '@fontsource/caveat':
         specifier: 5.3.0
         version: 5.3.0
@@ -375,10 +375,10 @@ importers:
         version: 4.1.7(effect@4.1.7)
       '@effect/ui':
         specifier: 'catalog:'
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7)
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7)
       '@effect/ui-kit':
         specifier: 'catalog:'
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7)
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(yaml@2.9.1)))
@@ -390,10 +390,10 @@ importers:
     devDependencies:
       '@effect/ui':
         specifier: 'catalog:'
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7)
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7)
       '@effect/ui-kit':
         specifier: 'catalog:'
-        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7)
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(yaml@2.9.1)))
@@ -658,8 +658,8 @@ packages:
     resolution: {integrity: sha512-fW1UWyvJ8LheNuovvEbmdNovSYXH1h8LikN7dDABBG3Otd8XUmnd+9UXAfMyIhykKuZO/o+rl3q4UnnAXycT3g==}
     hasBin: true
 
-  '@effect/ui-devtools@https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2':
-    resolution: {integrity: sha512-/OzPn9UtrDBjM7EvxZaanoVy7v/YmfKhBCm/4iINBSKoKZZN76IruKCsaucAmu7T8H3+0b+0y89Je4ExACPJeA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2}
+  '@effect/ui-devtools@https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82':
+    resolution: {integrity: sha512-Xwwh/MiYzZbt+DZQ0Kgc0rl6Eqw8dGd1AHLK+j+Hj5HE1Q976FIAlyg96BVfh2ByQhho/Y7JNmCGpCpgTqmDbg==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82}
     version: 0.0.0
     hasBin: true
     peerDependencies:
@@ -671,15 +671,15 @@ packages:
       '@effect/platform-node':
         optional: true
 
-  '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2':
-    resolution: {integrity: sha512-kEml9r9EMFYpzrm+TKNPvxqnBgig756klgjg7CR7Hq2ZGcjh1FJQ6PlRB+yw2M07CfwmVAd2tavyTTh6EvgCpA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2}
+  '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82':
+    resolution: {integrity: sha512-Kl8+x6zhnYh47dsz+74TpyFOIloYq073ssR+9yjTv8ZBW38c8VoyrxluT8YSejRK8Rb08HkDNsIum4HqFfqxSQ==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82}
     version: 0.0.0
     peerDependencies:
       '@effect/ui': ^0.0.0
       effect: ^4.1.6
 
-  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2':
-    resolution: {integrity: sha512-b0RsW02XDOdvCfglyl3oGB1wfFpiLc/ANQa+zmKe8qS0z7Z1rTdxsa3fVZfTAlgkdxsyc0jtijYOHC1Mgh5JFQ==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2}
+  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82':
+    resolution: {integrity: sha512-NWpUOSgnBrGWucyyeeN10r/F8CuUrTZjkt6h518n++mvXsNNBkvVKx79VgTYmpD5DbsN2J5M42Yug7NpJtD5YA==, tarball: https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82}
     version: 0.0.0
     peerDependencies:
       effect: ^4.1.4
@@ -2274,20 +2274,20 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.74.0
       '@effect/tsgo-win32-x64': 0.74.0
 
-  '@effect/ui-devtools@https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@d795fa2(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.4.0))(@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7))(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)':
+  '@effect/ui-devtools@https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82(@effect/platform-node@4.1.7(effect@4.1.7)(redis@6.4.0))(@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7))(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7)':
     dependencies:
-      '@effect/ui': https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7)
-      '@effect/ui-kit': https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)
+      '@effect/ui': https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7)
+      '@effect/ui-kit': https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7)
       effect: 4.1.7
     optionalDependencies:
       '@effect/platform-node': 4.1.7(effect@4.1.7)(redis@6.4.0)
 
-  '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@d795fa2(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7))(effect@4.1.7)':
+  '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82(@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7))(effect@4.1.7)':
     dependencies:
-      '@effect/ui': https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7)
+      '@effect/ui': https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7)
       effect: 4.1.7
 
-  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@d795fa2(effect@4.1.7)':
+  '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82(effect@4.1.7)':
     dependencies:
       effect: 4.1.7
 

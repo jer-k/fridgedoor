@@ -161,8 +161,19 @@ export const AgendaDef = Html.component({
   restore: false,
 });
 
+/** The Agenda `init` and `update` handlers that agendaBehavior provides. */
+export type AgendaBehavior = {
+  readonly init: () => AgendaModel;
+  readonly update: {
+    readonly [Tag in AgendaMessage["_tag"]]: (
+      context: Component.Update<AgendaModel, AgendaMessage, AgendaEvents, AgendaProps>,
+      message: Extract<AgendaMessage, { readonly _tag: Tag }>,
+    ) => AgendaModel | Component.Step<AgendaModel, AgendaMessage, AgendaEvents>;
+  };
+};
+
 /** Agenda interaction logic, independent of the consumer's markup. */
-export const agendaBehavior = {
+export const agendaBehavior: AgendaBehavior = {
   init: () => ({ tabStop: null, focused: null }),
   update: {
     PressedDay: ($, { day }) => $.emit(AgendaEvents.PressedDay({ day })),
@@ -179,12 +190,4 @@ export const agendaBehavior = {
         : $.run(HtmlCommand.Focus.make({ ref: AgendaTargetRef.at(target) }).pipe(Command.asNoop));
     },
   },
-} satisfies {
-  readonly init: () => AgendaModel;
-  readonly update: {
-    readonly [Tag in AgendaMessage["_tag"]]: (
-      context: Component.Update<AgendaModel, AgendaMessage, AgendaEvents, AgendaProps>,
-      message: Extract<AgendaMessage, { readonly _tag: Tag }>,
-    ) => AgendaModel | Component.Step<AgendaModel, AgendaMessage, AgendaEvents>;
-  };
 };

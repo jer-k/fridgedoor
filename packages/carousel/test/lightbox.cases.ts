@@ -173,7 +173,7 @@ const LightboxExample = Html.component({
                   )
               : undefined,
             h.p.children(model.closedBy ? "Closed by " + model.closedBy : ""),
-            lightbox.root(h.dialog)?.children(
+            lightbox.root(h.div)?.children(
               lightbox.backdrop(h.div),
               lightbox.popup(h.div).children(
                 h.div.style({ display: "flex", gap: "8px", flexWrap: "wrap" }).children(
