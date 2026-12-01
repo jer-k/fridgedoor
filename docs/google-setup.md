@@ -139,7 +139,9 @@ and ICS uploads answer 403.
 
 `DELETE /api/google/accounts/ACCOUNT_ID` removes the account and its refresh
 token and stops syncing its calendars. The calendars and their last synced
-events stay until you delete them.
+events stay until you delete them. You can still rename such a calendar, or
+update it with a new `google` link to a connected account, which replaces its
+events with a full sync.
 
 ## Advanced: the web redirect flow over Tailscale HTTPS
 
