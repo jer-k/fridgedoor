@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
 
-test.each(["model", "layout", "ui"])(
-  "the calendar %s loads without recurrence, Temporal or ICS dependencies",
+test.each(["model", "layout", "ui", "ui/month", "ui/mini-month"])(
+  "the calendar %s loads within its browser dependency boundary",
   (entry) => {
     execFileSync(process.execPath, [
       "--input-type=module",
@@ -10,12 +10,19 @@ test.each(["model", "layout", "ui"])(
       String.raw`
       import { registerHooks } from "node:module";
 
-      const forbidden = /(?:^|\/)(?:rrule-temporal|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
+      const forbidden = /(?:^|\/)(?:@fridgedoor\/carousel|packages\/carousel|rrule-temporal|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
+      const uiKit = /(?:^|\/)@effect\/ui-kit(?:\/|$)/;
+      const allowUiKit = process.argv[2] === "ui/mini-month";
       const serverModule = /\/(?:recurrence|edits|rrule-adapter|ics|time)\.ts$/;
       registerHooks({
         resolve(specifier, context, nextResolve) {
           const resolved = nextResolve(specifier, context);
-          if (forbidden.test(specifier) || forbidden.test(resolved.url) || serverModule.test(resolved.url)) {
+          if (
+            forbidden.test(specifier) ||
+            forbidden.test(resolved.url) ||
+            serverModule.test(resolved.url) ||
+            (!allowUiKit && (uiKit.test(specifier) || uiKit.test(resolved.url)))
+          ) {
             throw new Error("Browser calendar entry reached " + resolved.url);
           }
           return resolved;
@@ -25,6 +32,7 @@ test.each(["model", "layout", "ui"])(
       await import(process.argv[1]);
     `,
       import.meta.resolve(`@fridgedoor/calendar/${entry}`),
+      entry,
     ]);
   },
 );
