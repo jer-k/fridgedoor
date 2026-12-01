@@ -818,30 +818,56 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
           return { changed: false, skipped: noneSkipped, state: stored.value };
         }
 
-        const rows = yield* sql<RemoteRow>`
-          SELECT remote_id, series_id, uid, recurrence_key, etag, data FROM ${remote}
-          WHERE calendar_id = ${calendarId}
+        const mirrored = yield* sql<Pick<RemoteRow, "remote_id" | "series_id" | "uid">>`
+          SELECT remote_id, series_id, uid FROM ${remote} WHERE calendar_id = ${calendarId}
         `;
 
-        const items = new Map(
-          rows.map((row) => [
-            row.remote_id,
-            { seriesId: row.series_id, etag: row.etag, data: row.data },
-          ]),
-        );
-
+        const seriesOf = new Map(mirrored.map((entry) => [entry.remote_id, entry.series_id]));
         const affected = new Set<string>();
 
         if (changes.replace) {
-          for (const row of rows) affected.add(row.series_id);
-          items.clear();
+          for (const entry of mirrored) affected.add(entry.series_id);
+          seriesOf.clear();
         }
 
         for (const item of changes.upserts) {
-          const previous = items.get(item.id);
+          const previous = seriesOf.get(item.id);
 
-          if (previous !== undefined) affected.add(previous.seriesId);
+          if (previous !== undefined) affected.add(previous);
           affected.add(item.seriesId);
+          seriesOf.set(item.id, item.seriesId);
+        }
+
+        for (const id of changes.removals) {
+          for (const [key, seriesId] of seriesOf) {
+            if (key !== id && seriesId !== id) continue;
+            affected.add(seriesId);
+            seriesOf.delete(key);
+          }
+        }
+
+        if (!changes.replace && affected.size === 0) {
+          return { changed: false, skipped: noneSkipped, state: stored.value };
+        }
+
+        const items = new Map<string, { seriesId: string; etag: string | null; data: string }>();
+
+        if (!changes.replace) {
+          for (const seriesId of affected) {
+            const existing = yield* sql<Pick<RemoteRow, "remote_id" | "etag" | "data">>`
+              SELECT remote_id, etag, data FROM ${remote}
+              WHERE calendar_id = ${calendarId} AND series_id = ${seriesId}
+            `;
+
+            for (const { remote_id: id, etag, data } of existing) {
+              if (seriesOf.get(id) === seriesId) items.set(id, { seriesId, etag, data });
+            }
+          }
+        }
+
+        for (const item of changes.upserts) {
+          if (seriesOf.get(item.id) !== item.seriesId) continue;
+
           items.set(item.id, {
             seriesId: item.seriesId,
             etag: item.etag,
@@ -849,27 +875,18 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
           });
         }
 
-        for (const id of changes.removals) {
-          for (const [key, value] of items) {
-            if (key !== id && value.seriesId !== id) continue;
-            affected.add(value.seriesId);
-            items.delete(key);
-          }
-        }
-
         const previousUids = new Set<string>();
         const claimed = new Set<string>();
 
-        for (const row of rows) {
-          if (row.uid === null) continue;
+        for (const entry of mirrored) {
+          if (entry.uid === null) continue;
 
-          if (affected.has(row.series_id)) previousUids.add(row.uid);
-          else claimed.add(row.uid);
+          if (affected.has(entry.series_id)) previousUids.add(entry.uid);
+          else claimed.add(entry.uid);
         }
 
         const kept = new Set(claimed);
-        const { calendar, series } = yield* calendarSeries(calendarId);
-        const current = new Map(series.map(({ value }) => [value.event.uid, value]));
+        const calendar = decodeCalendar(row).value;
         const produced = new Map<string, EditedSeries>();
         const placements = new Map<string, { uid: string | null; key: string | null }>();
         const skipped: Array<string> = [];
@@ -944,6 +961,26 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
         }
 
         for (const uid of produced.keys()) kept.add(uid);
+
+        const current = new Map<string, EditedSeries>();
+
+        if (changes.replace) {
+          for (const { value } of (yield* calendarSeries(calendarId)).series) {
+            current.set(value.event.uid, value);
+          }
+        } else {
+          for (const uid of new Set([...previousUids, ...produced.keys()])) {
+            const [found] = decodeSeries(
+              yield* sql<SeriesRow>`
+                ${seriesRows()} WHERE e.calendar_id = ${calendarId} AND e.uid = ${uid}
+                ORDER BY o.recurrence_key
+              `,
+            );
+
+            if (found !== undefined) current.set(uid, found.value);
+          }
+        }
+
         let changed = false;
 
         for (const [uid, value] of produced) {
