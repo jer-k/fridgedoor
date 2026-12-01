@@ -60,7 +60,7 @@ export default defineConfig({
           {
             patterns: [
               {
-                regex: "^@fridgedoor/calendar(?:$|/(?:sql|ics|testing)(?:/|$))",
+                regex: "^@fridgedoor/calendar(?:$|/(?:sql|ics|caldav|testing)(?:/|$))",
                 message: "Use the calendar model, layout, or UI subpath in the domain and browser.",
               },
             ],

@@ -47,7 +47,10 @@ export class StaleWrite extends Schema.TaggedError<StaleWrite, { readonly brand:
 ) {}
 
 /** A mirrored provider master or single event. */
-export const RemoteMaster = Schema.TaggedStruct("Master", { event: Event });
+export const RemoteMaster = Schema.TaggedStruct("Master", {
+  event: Event,
+  overrides: Schema.optionalKey(Schema.Array(Override)),
+});
 
 /** A mirrored instance of a provider series, with a standalone event to show when its master is absent. */
 export const RemoteInstance = Schema.TaggedStruct("Instance", {

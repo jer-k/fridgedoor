@@ -915,13 +915,21 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
           );
 
           const master = members.flatMap(({ id, entry }) =>
-            Predicate.isTagged(entry, "Master") ? [{ id, event: entry.event }] : [],
+            Predicate.isTagged(entry, "Master") ? [{ id, ...entry }] : [],
           )[0];
 
           if (master !== undefined) {
             const event = { ...master.event, calendarId };
             const overrides = new Map<string, Override>();
             const accepted = new Set<string>();
+
+            for (const override of master.overrides ?? []) {
+              if (yield* acceptsSeries({ event, overrides: [override] }, calendar.timeZone)) {
+                overrides.set(recurrenceKey(override.recurrenceId), override);
+              } else {
+                skipped.push(master.id);
+              }
+            }
 
             for (const {
               id,
