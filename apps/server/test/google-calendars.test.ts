@@ -21,6 +21,11 @@ const la = "America/Los_Angeles";
 
 const family = "family@group.calendar.google.test";
 
+const assertJittered = (delayMs: number, baseMs: number, jitter = 0.1) => {
+  assert.isAtLeast(delayMs, baseMs * (1 - jitter) - 2000);
+  assert.isAtMost(delayMs, baseMs * (1 + jitter));
+};
+
 const pgUrl = process.env["TEST_DATABASE_URL"];
 
 const databases = [
@@ -121,13 +126,13 @@ describe.each(databases)("Google calendar polling ($dialect)", ({ url }) => {
               return yield* household.getCalendar(id);
             });
 
-            assert.approximately(yield* delay(created.sync?.nextAttemptAt), 10_000, 1000);
+            assertJittered(yield* delay(created.sync?.nextAttemptAt), 10_000);
 
             fake.failNext("/events", { status: 429 });
             const limited = yield* advanceToPoll(created.sync?.nextAttemptAt);
             assert.equal(limited.sync?.lastError, "Google Calendar rate limit exceeded");
             assert.equal((yield* store.getSyncState(id))?.value.failureCount, 1);
-            assert.approximately(yield* delay(limited.sync?.nextAttemptAt), 20_000, 2500);
+            assertJittered(yield* delay(limited.sync?.nextAttemptAt), 20_000);
 
             fake.failNext("/events", {
               status: 403,
@@ -137,13 +142,13 @@ describe.each(databases)("Google calendar polling ($dialect)", ({ url }) => {
 
             const retryAfter = yield* advanceToPoll(limited.sync?.nextAttemptAt);
             assert.equal((yield* store.getSyncState(id))?.value.failureCount, 2);
-            assert.approximately(yield* delay(retryAfter.sync?.nextAttemptAt), 300_000, 1000);
+            assertJittered(yield* delay(retryAfter.sync?.nextAttemptAt), 300_000, 0);
 
             fake.failNext("/events", { status: 503 });
             const unavailable = yield* advanceToPoll(retryAfter.sync?.nextAttemptAt);
             assert.equal(unavailable.sync?.lastError, "Google Calendar returned HTTP 503");
             assert.equal((yield* store.getSyncState(id))?.value.failureCount, 3);
-            assert.approximately(yield* delay(unavailable.sync?.nextAttemptAt), 80_000, 8500);
+            assertJittered(yield* delay(unavailable.sync?.nextAttemptAt), 80_000);
 
             fake.putEvent(family, {
               id: "piano",
@@ -156,7 +161,7 @@ describe.each(databases)("Google calendar polling ($dialect)", ({ url }) => {
             const recovered = yield* advanceToPoll(unavailable.sync?.nextAttemptAt);
             assert.isNull(recovered.sync?.lastError);
             assert.equal((yield* store.getSyncState(id))?.value.failureCount, 0);
-            assert.approximately(yield* delay(recovered.sync?.nextAttemptAt), 10_000, 1000);
+            assertJittered(yield* delay(recovered.sync?.nextAttemptAt), 10_000);
             assert.lengthOf(yield* store.listEvents(id), 2);
 
             const rendered = JSON.stringify([recovered, limited, retryAfter, unavailable]);
