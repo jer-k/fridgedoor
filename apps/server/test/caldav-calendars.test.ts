@@ -1,8 +1,14 @@
 import { assert, describe, layer } from "@effect/vitest";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { calendar } from "@fridgedoor/calendar/testing";
-import { ics, makeFakeCalDav, password, username } from "@fridgedoor/calendar/testing/caldav";
-import { Clock, ConfigProvider, Effect, Layer, Redacted } from "effect";
+import {
+  ics,
+  makeFakeCalDav,
+  multi,
+  password,
+  username,
+} from "@fridgedoor/calendar/testing/caldav";
+import { Clock, ConfigProvider, Effect, Fiber, Latch, Layer, Redacted } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 import { CalDavCalendars } from "../src/caldav-calendars.ts";
@@ -20,6 +26,68 @@ const databases = [
 
 describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
   layer(layerUrl(url, "caldav_poll_calendar_"))((it) => {
+    it.effect("discards a refresh that finishes after the account is disconnected", () => {
+      const fake = makeFakeCalDav();
+
+      const worker = CalDavCalendars.layer.pipe(
+        Layer.provideMerge([SyncScheduler.layer, Household.layer]),
+        Layer.provide([fake.layer, IcsFeedPolicy.layer]),
+      );
+
+      return Effect.gen(function* () {
+        const service = yield* CalDavCalendars;
+        const household = yield* Household;
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const arrived = yield* Latch.make();
+        const held = Promise.withResolvers<Response>();
+        fake.put("a.ics", ics("a", "Before"));
+
+        const account = yield* service.connect({
+          kind: "generic",
+          baseUrl: fake.base,
+          username,
+          password: Redacted.make(password),
+        });
+
+        yield* service.save({
+          source: "caldav",
+          value: calendar({ id }),
+          ownerId: null,
+          caldav: { accountId: account.id, href: fake.collection },
+          enabled: false,
+        });
+
+        const events = yield* store.listEvents(id);
+        const state = yield* store.getSyncState(id);
+        fake.put("a.ics", ics("a", "After"));
+        fake.respondOnce(({ body }) => {
+          if (!body.includes("c:calendar-multiget")) return false;
+
+          arrived.openUnsafe();
+
+          return true;
+        }, held.promise);
+
+        const refresh = yield* service.refresh(id).pipe(Effect.forkScoped);
+        yield* arrived.await;
+        yield* service.disconnect(account.id);
+        const disconnected = yield* household.getCalendar(id);
+        held.resolve(
+          multi(
+            `<w:response><w:href>a.ics</w:href><w:propstat><w:prop><k:calendar-data><![CDATA[${ics("a", "After")}]]></k:calendar-data></w:prop><w:status>HTTP/1.1 200 OK</w:status></w:propstat></w:response>`,
+          ),
+        );
+
+        assert.deepEqual(yield* Fiber.join(refresh), disconnected);
+        assert.deepEqual(yield* store.getSyncState(id), state);
+        assert.deepEqual(yield* store.listEvents(id), events);
+
+        yield* store.deleteCalendar(id, disconnected.version);
+        yield* household.removeOwner(id);
+      }).pipe(Effect.provide(worker));
+    });
+
     it.effect(
       "honours Retry-After, backs off on 503, and resumes the regular interval after success",
       () => {

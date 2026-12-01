@@ -78,8 +78,10 @@ export function makeFakeCalDav({ icloud = false, sync = true, ctag = true, pageS
   const changes: { readonly path: string; readonly revision: number }[] = [];
   const requests: Request[] = [];
 
-  const failures: { readonly match: (request: Request) => boolean; readonly response: Response }[] =
-    [];
+  const failures: {
+    readonly match: (request: Request) => boolean;
+    readonly response: Response | Promise<Response>;
+  }[] = [];
 
   let revision = 0;
   const expiredTokens = new Set<number>();
@@ -243,7 +245,7 @@ export function makeFakeCalDav({ icloud = false, sync = true, ctag = true, pageS
     expireToken: (tokenRevision: number) => {
       expiredTokens.add(tokenRevision);
     },
-    respondOnce: (match: (request: Request) => boolean, response: Response) => {
+    respondOnce: (match: (request: Request) => boolean, response: Response | Promise<Response>) => {
       failures.push({ match, response });
     },
   };

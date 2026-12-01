@@ -6,7 +6,7 @@ import {
   fetchCalDavChanges,
   iCloudCalDavUrl,
   normalizeCalDavUrl,
-  syncCalDavCalendar,
+  prepareCalDavSync,
 } from "@fridgedoor/calendar/caldav";
 import { CalendarStore, NotFound, StaleWrite } from "@fridgedoor/calendar/sql";
 import { CalDavRequestFailed } from "@fridgedoor/domain/caldav";
@@ -186,10 +186,14 @@ const makeCalDavCalendars = Effect.gen(function* () {
     Effect.catchTag("SqlError", Effect.die),
   );
 
-  const find = Effect.fn(function* (calendarId: string) {
+  const find = Effect.fn(function* (calendarId: string, forUpdate = false) {
+    const lock = forUpdate
+      ? sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` })
+      : sql``;
+
     const [row] = yield* sql<LinkRow>`
       SELECT account_id, href, supported_sync, poll_interval_seconds, enabled, next_attempt_at
-      FROM ${links} WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
+      FROM ${links} WHERE namespace = ${namespace} AND calendar_id = ${calendarId} ${lock}
     `;
 
     return row;
@@ -345,33 +349,49 @@ const makeCalDavCalendars = Effect.gen(function* () {
   const sync = Effect.fn(function* (calendarId: string, row: LinkRow) {
     const account = yield* accountRow(row.account_id);
 
-    const result = yield* syncCalDavCalendar(calendarId, row.href, {
+    const commit = yield* prepareCalDavSync(calendarId, row.href, {
       ...optionsFor(account),
       supportsSyncCollection: row.supported_sync === 1,
-    }).pipe(withAccount(account), Effect.result);
+    }).pipe(withAccount(account));
 
-    const failure = Result.isFailure(result) ? result.failure : undefined;
+    const result = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const current = yield* find(calendarId, true);
 
-    if (failure !== undefined && !Predicate.isTagged(failure, "CalDavError")) return yield* failure;
+        if (current?.account_id !== row.account_id || current.href !== row.href) return undefined;
+
+        const result = yield* commit.pipe(Effect.result);
+        const failure = Result.isFailure(result) ? result.failure : undefined;
+
+        if (failure !== undefined && !Predicate.isTagged(failure, "CalDavError"))
+          return yield* failure;
+
+        const failures =
+          failure === undefined
+            ? 0
+            : ((yield* store.getSyncState(calendarId))?.value.failureCount ?? 1);
+
+        const next =
+          current.enabled === 1
+            ? yield* nextAttempt(
+                current.poll_interval_seconds,
+                failures,
+                failure?.retryAfterSeconds,
+              )
+            : null;
+
+        yield* sql`
+          UPDATE ${links} SET next_attempt_at = ${next}
+          WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
+        `;
+
+        return result;
+      }),
+    );
+
+    if (result === undefined) return;
 
     if (Result.isSuccess(result)) yield* reportSkipped(result.success.skipped.length);
-
-    const failures =
-      failure === undefined
-        ? 0
-        : ((yield* store.getSyncState(calendarId))?.value.failureCount ?? 1);
-
-    const retryAfter = failure?.retryAfterSeconds;
-
-    const next =
-      row.enabled === 1
-        ? yield* nextAttempt(row.poll_interval_seconds, failures, retryAfter)
-        : null;
-
-    yield* sql`
-      UPDATE ${links} SET next_attempt_at = ${next}
-      WHERE namespace = ${namespace} AND calendar_id = ${calendarId} AND account_id = ${row.account_id}
-    `;
 
     return yield* Effect.fromResult(result);
   });

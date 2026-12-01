@@ -373,8 +373,8 @@ export const applyCalDavChanges = Effect.fn(function* (
   return { ...result, skipped: [...fetched.skipped, ...result.skipped] };
 });
 
-/** Sync one linked calendar, preserving its prior events and token if a request fails. */
-export const syncCalDavCalendar = Effect.fn(function* (
+/** Fetch changes and return the effect that commits them or records a sync failure. */
+export const prepareCalDavSync = Effect.fn(function* (
   calendarId: string,
   calendarHref: string,
   options: CalDavSyncOptions = {},
@@ -384,7 +384,11 @@ export const syncCalDavCalendar = Effect.fn(function* (
   const state = yield* store.getSyncState(calendarId);
   const mirror = yield* store.listRemoteItems(calendarId);
 
-  return yield* fetchCalDavChanges(calendarHref, options, state?.value, mirror).pipe(
+  const fetched = yield* fetchCalDavChanges(calendarHref, options, state?.value, mirror).pipe(
+    Effect.result,
+  );
+
+  return Effect.fromResult(fetched).pipe(
     Effect.flatMap((fetched) =>
       applyCalDavChanges(calendarId, calendar.version, state?.version ?? null, fetched),
     ),
@@ -405,3 +409,7 @@ export const syncCalDavCalendar = Effect.fn(function* (
     }),
   );
 });
+
+/** Sync one linked calendar, preserving its prior events and token if a request fails. */
+export const syncCalDavCalendar = (...args: Parameters<typeof prepareCalDavSync>) =>
+  prepareCalDavSync(...args).pipe(Effect.flatten);
