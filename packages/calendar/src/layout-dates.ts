@@ -75,32 +75,26 @@ function offsetChange(before: number, after: number, offset: number, zone: strin
   return upper;
 }
 
-/**
- * Return the disjoint half-open instant intervals that map to a local date.
- * Sample offsets every twelve hours and find each IANA transition to the second.
- */
-export function dayIntervals(
-  day: string,
-  zone: string,
-): ReadonlyArray<{ readonly from: number; readonly to: number }> {
-  const midnight = Date.parse(day);
-  const nextMidnight = midnight + dayMilliseconds;
+/** Return wall-clock minutes for an epoch millisecond, including its fractional minute. */
+export function wallMinutes(instant: number, zone: string): number {
+  const local = wallTime(instant, zone);
+
+  return (
+    (Date.parse(local) - Date.parse(local.split("T", 1)[0] ?? "")) / 60_000 +
+    (((instant % 1000) + 1000) % 1000) / 60_000
+  );
+}
+
+interface OffsetPeriod {
+  readonly from: number;
+  readonly to: number;
+  readonly offset: number;
+}
+
+function offsetPeriods(midnight: number, zone: string): ReadonlyArray<OffsetPeriod> {
   const windowStart = midnight - dayMilliseconds;
-  const windowEnd = nextMidnight + dayMilliseconds;
-  const intervals: Array<{ readonly from: number; readonly to: number }> = [];
-
-  const clip = (start: number, end: number, offset: number) => {
-    const from = Math.max(start, midnight - offset);
-    const to = Math.min(end, nextMidnight - offset);
-
-    if (from >= to) return;
-
-    const previous = intervals.at(-1);
-
-    if (previous?.to === from) intervals[intervals.length - 1] = { from: previous.from, to };
-    else intervals.push({ from, to });
-  };
-
+  const windowEnd = midnight + 2 * dayMilliseconds;
+  const periods: OffsetPeriod[] = [];
   let start = windowStart;
   let offset = utcOffset(start, zone);
 
@@ -114,12 +108,69 @@ export function dayIntervals(
     if (nextOffset === offset) continue;
 
     const transition = offsetChange(sample - offsetSampleStep, sample, offset, zone);
-    clip(start, transition, offset);
+    periods.push({ from: start, to: transition, offset });
     start = transition;
     offset = nextOffset;
   }
 
-  clip(start, windowEnd, offset);
+  periods.push({ from: start, to: windowEnd, offset });
+
+  return periods;
+}
+
+/** Build a resolver from wall-clock minutes on a local date to the earlier fold instant or the first valid instant after a gap. */
+export function slotResolver(day: string, zone: string): (minutes: number) => number {
+  const midnight = Date.parse(day);
+  const periods = offsetPeriods(midnight, zone);
+
+  return (minutes) => {
+    const wall = midnight + minutes * 60_000;
+    let next: OffsetPeriod | undefined;
+
+    for (const period of periods) {
+      const instant = wall - period.offset;
+
+      if (instant >= period.from && instant < period.to) return instant;
+
+      const firstWall = period.from + period.offset;
+
+      if (firstWall > wall && (next === undefined || firstWall < next.from + next.offset)) {
+        next = period;
+      }
+    }
+
+    return next?.from ?? wall;
+  };
+}
+
+/** Resolve a wall-clock slot to the earlier fold instant or the first valid instant after a gap. */
+export function slotInstant(day: string, minutes: number, zone: string): string {
+  return new Date(slotResolver(day, zone)(minutes)).toISOString();
+}
+
+/**
+ * Return the disjoint half-open instant intervals that map to a local date.
+ * Sample offsets every twelve hours and find each IANA transition to the second.
+ */
+export function dayIntervals(
+  day: string,
+  zone: string,
+): ReadonlyArray<{ readonly from: number; readonly to: number }> {
+  const midnight = Date.parse(day);
+  const nextMidnight = midnight + dayMilliseconds;
+  const intervals: Array<{ readonly from: number; readonly to: number }> = [];
+
+  for (const period of offsetPeriods(midnight, zone)) {
+    const from = Math.max(period.from, midnight - period.offset);
+    const to = Math.min(period.to, nextMidnight - period.offset);
+
+    if (from >= to) continue;
+
+    const previous = intervals.at(-1);
+
+    if (previous?.to === from) intervals[intervals.length - 1] = { from: previous.from, to };
+    else intervals.push({ from, to });
+  }
 
   return intervals;
 }

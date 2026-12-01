@@ -1,0 +1,356 @@
+import { localDay, slotResolver } from "../layout-dates.ts";
+import { nowPosition } from "../layout.ts";
+import type { LayoutItem } from "../layout.ts";
+import { dayKey, identity, occurrenceKey } from "./agenda-state.ts";
+import {
+  TimeGridAxisRef,
+  TimeGridDef,
+  TimeGridMessage,
+  TimeGridScrollerRef,
+  TimeGridTargetRef,
+  gridOf,
+  isNavigationKey,
+  slotKey,
+  timeGridBehavior,
+} from "./time-grid-state.ts";
+
+export {
+  TimeGridEvents,
+  TimeGridMessage,
+  TimeGridModel,
+  TimeGridProps,
+} from "./time-grid-state.ts";
+
+const flag = (condition: boolean) => (condition ? "" : undefined);
+
+function eventTime(
+  item: LayoutItem,
+  time: Intl.DateTimeFormat,
+  withOffset: Intl.DateTimeFormat,
+  allDay: string,
+) {
+  const { occurrence } = item;
+
+  if (!("startInstant" in occurrence)) return allDay;
+
+  const start = Date.parse(occurrence.startInstant);
+  const end = Date.parse(occurrence.endInstant);
+
+  if (start === end) return time.format(start);
+
+  const offset = (instant: number) =>
+    withOffset.formatToParts(instant).find(({ type }) => type === "timeZoneName")?.value;
+
+  const formatter = offset(start) === offset(end) ? time : withOffset;
+
+  return `${formatter.format(start)} – ${formatter.format(end)}`;
+}
+
+/** Headless time grid. The consumer supplies markup using the returned parts and labels. */
+export const TimeGridNoDeps = TimeGridDef.make({
+  ...timeGridBehavior,
+  parts: (p, model) => {
+    const { props } = p;
+    const { days, step, strip } = gridOf(props);
+    const { zone, locale, labels } = props;
+    const today = model.now === null ? "" : localDay(model.now, zone);
+    const now = model.now === null ? undefined : nowPosition(model.now, today, zone);
+    const todaySlot = today === "" ? undefined : slotResolver(today, zone);
+
+    const colours = new Map(
+      props.occurrences.map(({ occurrence, colour }) => [identity(occurrence), colour]),
+    );
+
+    const selectedSlot =
+      props.selectedSlot && slotKey(props.selectedSlot.day, props.selectedSlot.minutes);
+
+    const selectedEvent = props.selectedOccurrence && occurrenceKey(props.selectedOccurrence);
+
+    const tabStop = days.some(({ targets }) => targets.some(({ key }) => key === model.tabStop))
+      ? model.tabStop
+      : dayKey(days[0]?.day ?? "");
+
+    const fullDate = new Intl.DateTimeFormat(locale, {
+      calendar: "gregory",
+      timeZone: "UTC",
+      dateStyle: "full",
+    });
+
+    const shortDate = new Intl.DateTimeFormat(locale, {
+      calendar: "gregory",
+      timeZone: "UTC",
+      weekday: "short",
+      day: "numeric",
+    });
+
+    const wallTime = new Intl.DateTimeFormat(locale, { timeZone: "UTC", timeStyle: "short" });
+    const eventClock = new Intl.DateTimeFormat(locale, { timeZone: zone, timeStyle: "short" });
+
+    const withOffset = new Intl.DateTimeFormat(locale, {
+      timeZone: zone,
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "shortOffset",
+    });
+
+    const targetPart = (
+      key: string,
+      pressed: typeof TimeGridMessage.Type,
+      attrs: Record<string, string | undefined>,
+      style: Record<string, string> = {},
+    ) =>
+      p.part("button", (b) =>
+        b
+          .attrs({ type: "button", tabindex: key === tabStop ? "0" : "-1", ...attrs })
+          .style(style)
+          .ref(TimeGridTargetRef.at(key))
+          .on("focus", TimeGridMessage.FocusedTarget({ key }))
+          .on("click", pressed)
+          .on(
+            "keydown",
+            ({ key: move, alt, ctrl, meta, shift }) =>
+              !alt && !ctrl && !meta && !shift && isNavigationKey(move)
+                ? TimeGridMessage.PressedKey({ key, move })
+                : undefined,
+            { preventDefault: true },
+          ),
+      );
+
+    const eventPart = (
+      {
+        item,
+        key,
+        target,
+      }: { item: LayoutItem; key: string; target: Parameters<typeof occurrenceKey>[0] },
+      style: Record<string, string>,
+    ) => {
+      const { occurrence } = item;
+      const colour = colours.get(identity(occurrence));
+      const time = eventTime(item, eventClock, withOffset, labels?.allDay ?? "All day");
+      const title = occurrence.event.title;
+      const selected = selectedEvent === occurrenceKey(target);
+
+      const past =
+        "endInstant" in occurrence
+          ? model.now !== null && Date.parse(occurrence.endInstant) <= model.now
+          : occurrence.end.value <= today;
+
+      if (colour !== undefined) {
+        style["--fd-calendar-event-accent"] = colour;
+        style["--fd-calendar-event-bg"] =
+          "color-mix(in srgb, var(--fd-calendar-event-accent) 15%, var(--fd-calendar-surface))";
+        style["--fd-calendar-event-text"] = "var(--fd-calendar-text)";
+      }
+
+      return {
+        key,
+        title,
+        time,
+        allDay: item.allDay,
+        button: targetPart(
+          key,
+          TimeGridMessage.PressedOccurrence(target),
+          {
+            "data-part": "event",
+            "data-all-day": flag(item.allDay),
+            "data-continues-before": flag(item.continuesBefore),
+            "data-continues-after": flag(item.continuesAfter),
+            "data-past": flag(past),
+            "data-today": flag(target.day === today),
+            "data-selected": flag(selected),
+            "aria-pressed": String(selected),
+            "aria-label": `${time}, ${title}`,
+          },
+          style,
+        ),
+        timePart: p.part((b) => b.attr("data-part", "event-time")),
+        titlePart: p.part((b) => b.attr("data-part", "event-title")),
+      };
+    };
+
+    const columns = `repeat(${days.length}, minmax(0, 1fr))`;
+
+    return {
+      root: p.part(["div", "section", "article"], (b) =>
+        b
+          .attrs({
+            "data-fridgedoor-calendar": "",
+            "data-view": props.view,
+            "data-part": "root",
+            "aria-label":
+              labels?.grid ?? (props.view === "week" ? "Week calendar" : "Day calendar"),
+          })
+          .style({
+            "--fd-calendar-columns": columns,
+            "--fd-calendar-slot-minutes": String(step),
+          }),
+      ),
+      scroller: p.part("div", (b) =>
+        b
+          .attrs({
+            "data-part": "scroller",
+            role: "region",
+            "aria-label": labels?.scroll ?? "Calendar schedule",
+            tabindex: "0",
+          })
+          .ref(TimeGridScrollerRef),
+      ),
+      frame: p.part((b) => b.attr("data-part", "frame")),
+      schedule: p.part((b) => b.attr("data-part", "schedule")),
+      dayBand: p.part((b) => b.attr("data-part", "day-band")),
+      dayHeaders: p.part((b) => b.attr("data-part", "day-headers")),
+      allDayStrip: p.part((b) =>
+        b.attrs({
+          "data-part": "all-day-strip",
+          role: "group",
+          "aria-label": labels?.allDay ?? "All day",
+        }),
+      ),
+      allDayLabel: labels?.allDay ?? "All day",
+      allDayLabelPart: p.part((b) =>
+        b.attrs({ "data-part": "all-day-label", "aria-hidden": "true" }),
+      ),
+      allDayEvents: strip.map((bar) =>
+        eventPart(bar, {
+          gridColumn: `${bar.item.column + 2} / span ${bar.item.columnSpan}`,
+          gridRow: String(bar.item.lane + 1),
+        }),
+      ),
+      timeline: p.part((b) => b.attr("data-part", "timeline")),
+      timeAxis: p.part("div", (b) =>
+        b
+          .attrs({
+            "data-part": "time-axis",
+            "aria-hidden": "true",
+          })
+          .ref(TimeGridAxisRef),
+      ),
+      hours: Array.from({ length: 24 }, (_, hour) => ({
+        hour,
+        label: wallTime.format(hour * 3_600_000),
+        labelPart: p.part(["span", "div"], (b) =>
+          b.attr("data-part", "hour-label").style({
+            "--fd-calendar-minute": String(hour * 60),
+          }),
+        ),
+      })),
+      scrollToNowLabel: labels?.scrollToNow ?? "Scroll to now",
+      scrollToNow: p.part("button", (b) =>
+        b
+          .attrs({
+            "data-part": "scroll-to-now",
+            type: "button",
+            "aria-label": labels?.scrollToNow ?? "Scroll to now",
+          })
+          .on("click", TimeGridMessage.RequestedScrollToNow()),
+      ),
+      days: days.map(({ day, slots, events, hiddenCount, overflowKey }, index) => {
+        const date = Date.parse(day);
+        const dateLabel = fullDate.format(date);
+        const isToday = day === today;
+        const selected = day === props.selectedDay;
+        const past = today !== "" && day < today;
+
+        const dayAttrs = {
+          "data-today": flag(isToday),
+          "data-selected": flag(selected),
+          "data-past": flag(past),
+        };
+
+        const overflowLabel = `+${new Intl.NumberFormat(locale).format(hiddenCount)} ${labels?.overflow ?? "more"}`;
+
+        return {
+          day,
+          label: shortDate.format(date),
+          dateLabel,
+          header: targetPart(
+            dayKey(day),
+            TimeGridMessage.PressedDay({ day }),
+            {
+              ...dayAttrs,
+              "data-part": "day-header",
+              "aria-label": dateLabel,
+              "aria-current": isToday ? "date" : undefined,
+              "aria-pressed": String(selected),
+            },
+            { gridColumn: String(index + 2) },
+          ),
+          overflow:
+            hiddenCount === 0
+              ? undefined
+              : {
+                  label: overflowLabel,
+                  button: targetPart(
+                    overflowKey,
+                    TimeGridMessage.PressedOverflow({ day, hiddenCount }),
+                    {
+                      ...dayAttrs,
+                      "data-part": "overflow-trigger",
+                      "aria-label": `${overflowLabel}, ${dateLabel}`,
+                    },
+                    {
+                      gridColumn: String(index + 2),
+                      gridRow: String(Math.max(...strip.map(({ item }) => item.lane), -1) + 2),
+                    },
+                  ),
+                },
+          column: p.part("div", (b) =>
+            b
+              .attrs({
+                ...dayAttrs,
+                "data-part": "day-column",
+                "aria-label": dateLabel,
+                role: "group",
+              })
+              .style({ "--fd-calendar-day-column": String(index + 2) }),
+          ),
+          nowLine:
+            !isToday || now === undefined
+              ? undefined
+              : p.part(["div", "span"], (b) =>
+                  b
+                    .attrs({
+                      "data-part": "now-line",
+                      "aria-hidden": "true",
+                    })
+                    .style({ "--fd-calendar-minute": String(now) }),
+                ),
+          slots: slots.map(({ minutes, key }) => ({
+            key,
+            minutes,
+            button: targetPart(
+              key,
+              TimeGridMessage.PressedSlot({ day, minutes }),
+              {
+                "data-part": "time-slot",
+                "data-today": flag(isToday),
+                "data-past": flag(
+                  past ||
+                    (isToday &&
+                      model.now !== null &&
+                      todaySlot !== undefined &&
+                      todaySlot(minutes) < model.now),
+                ),
+                "data-selected": flag(selectedSlot === key),
+                "aria-pressed": String(selectedSlot === key),
+                "aria-label": `${wallTime.format(minutes * 60_000)}, ${dateLabel}`,
+              },
+              { "--fd-calendar-minute": String(minutes) },
+            ),
+          })),
+          events: events.map((entry) =>
+            eventPart(entry, {
+              "--fd-calendar-minute": String(entry.item.top),
+              "--fd-calendar-duration": String(entry.item.height),
+              "--fd-calendar-event-left": String(entry.item.column / entry.item.columnCount),
+              "--fd-calendar-event-width": String(entry.item.columnSpan / entry.item.columnCount),
+            }),
+          ),
+        };
+      }),
+    };
+  },
+});
+
+/** Headless time grid using the runtime's Effect Clock. */
+export const TimeGrid = TimeGridNoDeps;

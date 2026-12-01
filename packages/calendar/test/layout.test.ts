@@ -1,6 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { agendaGroups, allDayLanes, dayColumns, dayOverflow, monthWeeks } from "../src/layout.ts";
+import {
+  agendaGroups,
+  allDayLanes,
+  dayColumns,
+  dayOverflow,
+  monthWeeks,
+  nowPosition,
+} from "../src/layout.ts";
 import type { Occurrence } from "../src/model.ts";
 import { date, event, utc } from "../src/testing.ts";
 
@@ -134,7 +141,7 @@ describe("dayColumns and agendaGroups", () => {
             })
             .sort();
 
-          const columns = dayColumns(occurrences, day, "UTC");
+          const columns = dayColumns(occurrences, day, "UTC", { minHeight: 20 });
           const items = groups.find((group) => group.day === day)?.items ?? [];
 
           expect(columns.map(({ occurrence }) => occurrence.id).sort()).toEqual(ids);
@@ -146,7 +153,7 @@ describe("dayColumns and agendaGroups", () => {
             expect(a.top + a.height).toBeLessThanOrEqual(1440);
 
             for (const b of columns.slice(index + 1)) {
-              if (a.top + Math.max(a.height, 1 / 60_000) <= b.top) continue;
+              if (a.top + a.height <= b.top) continue;
 
               expect(b.columnCount).toBe(a.columnCount);
               expect(
@@ -157,6 +164,62 @@ describe("dayColumns and agendaGroups", () => {
         }
       }),
     );
+  });
+
+  it("keeps fold rectangles in bounds and includes every timed occurrence touching the date", () => {
+    const from = Date.parse("2026-11-01T07:00:00Z");
+    const to = from + 1500 * 60_000;
+    const day = "2026-11-01";
+
+    fc.assert(
+      fc.property(
+        fc.array(fc.tuple(fc.integer({ min: -60, max: 1540 }), fc.nat(180)), { maxLength: 24 }),
+        fc.nat(90),
+        (intervals, minHeight) => {
+          const instant = (minutes: number) =>
+            new Date(from + minutes * 60_000).toISOString().replace(".000Z", "Z");
+
+          const events = intervals.map(([start, length], id) =>
+            timed(id, instant(start), instant(start + length)),
+          );
+
+          const expected = events
+            .filter(({ start, end }) => {
+              const first = Date.parse(start.value);
+              const last = Date.parse(end.value);
+
+              return first < to && (first === last ? first >= from : last > from);
+            })
+            .map(({ id }) => id)
+            .sort();
+
+          const rectangles = dayColumns(events, day, la, { minHeight });
+
+          expect(rectangles.map(({ occurrence }) => occurrence.id).sort()).toEqual(expected);
+
+          for (const [index, rectangle] of rectangles.entries()) {
+            expect(rectangle.top).toBeGreaterThanOrEqual(0);
+            expect(rectangle.height).toBeGreaterThanOrEqual(0);
+            expect(rectangle.top + rectangle.height).toBeLessThanOrEqual(1440);
+
+            for (const next of rectangles.slice(index + 1)) {
+              if (rectangle.top + rectangle.height <= next.top || next.height === 0) continue;
+              expect(
+                rectangle.column + rectangle.columnSpan <= next.column ||
+                  next.column + next.columnSpan <= rectangle.column,
+              ).toBe(true);
+            }
+          }
+        },
+      ),
+    );
+  });
+
+  it("locates now by the displayed date and wall time", () => {
+    expect(nowPosition("2026-11-01T08:30:30Z", "2026-11-01", la)).toBe(90.5);
+    expect(nowPosition("2026-11-01T09:30:30Z", "2026-11-01", la)).toBe(90.5);
+    expect(nowPosition("2026-11-01T06:30:00Z", "2026-11-01", la)).toBeUndefined();
+    expect(nowPosition("2026-03-08T10:00:00Z", "2026-03-08", la)).toBe(180);
   });
 
   it("expands a segment through unused columns and resets the count for a new group", () => {
@@ -189,23 +252,25 @@ describe("dayColumns and agendaGroups", () => {
 
   it.each([
     ["2026-03-08", "2026-03-08T08:00:00Z", "2026-03-09T07:00:00Z", 1380],
-    ["2026-11-01", "2026-11-01T07:00:00Z", "2026-11-02T08:00:00Z", 1500],
-  ])("uses the elapsed length of the Los Angeles day %s", (day, start, end, height) => {
+    ["2026-11-01", "2026-11-01T07:00:00Z", "2026-11-02T08:00:00Z", 1440],
+  ])("clips elapsed height to the wall-clock axis on %s", (day, start, end, height) => {
     expect(dayColumns([timed(0, start, end)], day, la)).toMatchObject([
       { top: 0, height, continuesBefore: false, continuesAfter: false },
     ]);
   });
 
-  it("places each Los Angeles fold hour separately and measures across the spring gap", () => {
+  it("packs repeated Los Angeles wall times together and measures real elapsed time", () => {
     const fold = [
       timed(0, "2026-11-01T08:30:00Z", "2026-11-01T09:00:00Z"),
       timed(1, "2026-11-01T09:30:00Z", "2026-11-01T10:00:00Z"),
     ];
 
     expect(dayColumns(fold, "2026-11-01", la)).toMatchObject([
-      { top: 90, height: 30, columnCount: 1 },
-      { top: 150, height: 30, columnCount: 1 },
+      { top: 90, height: 30, column: 0, columnCount: 2 },
+      { top: 90, height: 30, column: 1, columnCount: 2 },
     ]);
+    const crossing = timed(3, "2026-11-01T08:50:00Z", "2026-11-01T09:10:00Z");
+    expect(dayColumns([crossing], "2026-11-01", la)).toMatchObject([{ top: 110, height: 20 }]);
     expect(
       dayColumns([timed(2, "2026-03-08T09:30:00Z", "2026-03-08T10:30:00Z")], "2026-03-08", la),
     ).toMatchObject([{ top: 90, height: 60 }]);
@@ -217,16 +282,16 @@ describe("dayColumns and agendaGroups", () => {
     const spanning = timed(1, "2009-11-01T02:29:00Z", "2009-11-01T03:31:00Z");
 
     expect(dayColumns([rolledBack], "2009-10-31", zone)).toMatchObject([
-      { top: 1470, height: 10, continuesBefore: false, continuesAfter: false },
+      { top: 1410, height: 10, continuesBefore: false, continuesAfter: false },
     ]);
     expect(dayColumns([rolledBack], "2009-11-01", zone)).toEqual([]);
     expect(dayColumns([spanning], "2009-10-31", zone)).toMatchObject([
+      { top: 1381, height: 59, continuesBefore: true, continuesAfter: true },
       { top: 1439, height: 1, continuesBefore: false, continuesAfter: true },
-      { top: 1441, height: 59, continuesBefore: true, continuesAfter: true },
     ]);
     expect(dayColumns([spanning], "2009-11-01", zone)).toMatchObject([
       { top: 0, height: 1, continuesBefore: true, continuesAfter: true },
-      { top: 60, height: 1, continuesBefore: true, continuesAfter: false },
+      { top: 0, height: 1, continuesBefore: true, continuesAfter: false },
     ]);
   });
 
@@ -252,7 +317,7 @@ describe("dayColumns and agendaGroups", () => {
     const saoPaulo = timed(0, "2018-11-04T03:00:00Z", "2018-11-05T02:00:00Z");
 
     expect(dayColumns([saoPaulo], "2018-11-04", "America/Sao_Paulo")).toMatchObject([
-      { top: 0, height: 1380 },
+      { top: 60, height: 1380 },
     ]);
 
     const apia = timed(1, "2011-12-30T09:00:00Z", "2011-12-30T11:00:00Z");

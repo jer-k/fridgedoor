@@ -13,6 +13,7 @@
     "./sql": "./src/sql/index.ts",
     "./layout": "./src/layout.ts",
     "./ui": "./src/ui/agenda.ts",
+    "./ui/time-grid": "./src/ui/time-grid.ts",
     "./ui/month": "./src/ui/month.ts",
     "./ui/mini-month": "./src/ui/mini-month.ts",
     "./ui/styles.css": "./src/ui/styles.css",

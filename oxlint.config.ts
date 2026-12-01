@@ -114,7 +114,10 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/calendar/src/ui/month-pager.cases.ts"],
+      files: [
+        "packages/calendar/src/ui/month-pager.cases.ts",
+        "packages/calendar/src/ui/time-grid.cases.ts",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",

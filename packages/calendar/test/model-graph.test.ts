@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { test } from "vitest";
 
-test.each(["model", "layout", "ui", "ui/month", "ui/mini-month"])(
+test.each(["model", "layout", "ui", "ui/month", "ui/mini-month", "ui/time-grid"])(
   "the calendar %s loads within its browser dependency boundary",
   (entry) => {
     execFileSync(process.execPath, [
