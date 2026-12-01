@@ -70,6 +70,31 @@ it.effect("blocks nonpublic IP literals, including mapped IPv4 addresses", () =>
   }).pipe(Effect.provide(network(""))),
 );
 
+it.effect("accepts private destinations from either calendar allowlist", () =>
+  Effect.gen(function* () {
+    const { checkDestination } = yield* IcsFeedPolicy;
+    yield* checkDestination("http://192.168.1.5/calendar");
+    yield* checkDestination("http://100.72.4.5/calendar");
+    assert.equal(
+      (yield* checkDestination("http://192.168.1.6/calendar").pipe(Effect.flip)).kind,
+      "destination",
+    );
+  }).pipe(
+    Effect.provide(
+      IcsFeedPolicy.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({
+              CALENDAR_ALLOWED_HOSTS: "192.168.1.5",
+              CALENDAR_ICS_ALLOWED_HOSTS: "100.72.4.5/32",
+            }),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
 const feed = ics(vevent("lan-event", "Private network calendar"));
 
 const FeedServer = HttpRouter.serve(

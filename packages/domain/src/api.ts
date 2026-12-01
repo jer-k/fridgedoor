@@ -2,6 +2,12 @@ import { Occurrence, TimeZone } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import {
+  CalDavAccount,
+  CalDavCalendar,
+  CalDavRequestFailed,
+  ConnectCalDavAccount,
+} from "./caldav.ts";
+import {
   CalendarErrors,
   CalendarFeedUnavailable,
   CalendarMutationErrors,
@@ -219,6 +225,33 @@ export class GoogleGroup extends HttpApiGroup.make("google").add(
   }).annotate(HttpApi.RedactedNames, { query: ["code", "state", "error"] }),
 ) {}
 
+const caldavErrors = [
+  ...CalendarErrors,
+  CalDavRequestFailed.pipe(HttpApiSchema.status(422)),
+] as const;
+
+/** CalDAV account connection and discovery. Passwords are write-only. */
+export class CalDavGroup extends HttpApiGroup.make("caldav").add(
+  HttpApiEndpoint.get("listAccounts", "/api/caldav/accounts", {
+    success: Schema.Array(CalDavAccount),
+  }),
+  HttpApiEndpoint.post("connect", "/api/caldav/accounts", {
+    payload: ConnectCalDavAccount,
+    success: CalDavAccount.pipe(HttpApiSchema.status(201)),
+    error: caldavErrors,
+  }),
+  HttpApiEndpoint.delete("disconnect", "/api/caldav/accounts/:accountId", {
+    params: accountParams,
+    success: HttpApiSchema.NoContent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("listCalendars", "/api/caldav/accounts/:accountId/calendars", {
+    params: accountParams,
+    success: Schema.Array(CalDavCalendar),
+    error: caldavErrors,
+  }),
+) {}
+
 /** Shared HTTP contract for health, household members, calendar data and change notifications. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
@@ -226,4 +259,5 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   CalendarsGroup,
   EventsGroup,
   GoogleGroup,
+  CalDavGroup,
 ) {}

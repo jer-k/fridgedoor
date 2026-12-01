@@ -125,7 +125,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         const changed = yield* client.calendars.update({
           params,
-          payload: { ...created, value: { ...created.value, name: "Shared" }, source: "caldav" },
+          payload: { ...created, value: { ...created.value, name: "Shared" } },
         });
 
         assert.deepEqual(yield* client.calendars.get({ params }), changed);
@@ -472,7 +472,6 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             ...initial,
             value: { ...initial.value, name: "Renamed" },
             ownerId: member.id,
-            source: "caldav",
           },
         });
 

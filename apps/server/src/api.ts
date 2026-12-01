@@ -6,11 +6,13 @@ import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
 import {
+  CalDavHandlers,
   CalendarsHandlers,
   EventsHandlers,
   GoogleHandlers,
   MembersHandlers,
 } from "./calendar-api.ts";
+import { CalDavCalendars } from "./caldav-calendars.ts";
 import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsSubscriptions } from "./ics-subscriptions.ts";
@@ -45,9 +47,10 @@ export const ApiLive = HttpApiBuilder.layer(FridgedoorApi).pipe(
     EventsHandlers,
     MembersHandlers,
     GoogleHandlers,
+    CalDavHandlers,
     HttpServer.layerServices,
   ]),
-  Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer]),
+  Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(SyncScheduler.layer),
   Layer.provide(Household.layer),
 );
