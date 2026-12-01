@@ -73,6 +73,8 @@ const listen = (port: number) =>
       });
 
       const close = () => {
+        if (!server.listening) return;
+
         server.closeAllConnections();
         server.close();
       };
