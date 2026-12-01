@@ -136,7 +136,7 @@ Alchemy keeps deployment state in Cloudflare.
   are in `docs/google-setup.md`.
 - **API access**: the server API has no authentication. It is meant for a
   trusted household network, so don't expose it publicly.
-- **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and download limit in
+- **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and external calendar response limit in
   bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
   `calendars` or `members` filter. ICS import atomically upserts masters and
   merges detached overrides by recurrence key. Missing UIDs and override
@@ -144,11 +144,12 @@ Alchemy keeps deployment state in Cloudflare.
   detached events without a master are stored standalone. Subscription
   snapshots remove omitted UIDs and overrides, preserve unchanged versions
   and notify only when calendar content changes. Calendars with source
-  `ics` reject event mutations and manual ICS imports. Feed URLs can contain
+  `ics`, `google` or `caldav` reject event mutations and manual ICS imports. Feed URLs can contain
   secrets and are write-only in the API. The server blocks private-network
-  destinations on every hop. `CALENDAR_ICS_ALLOWED_HOSTS` accepts a
+  destinations on every hop. `CALENDAR_ALLOWED_HOSTS` accepts a
   comma-separated list of exact hostnames or IP CIDRs for intentional LAN
-  and Tailscale feeds. Tailscale IPv4 addresses use `100.64.0.0/10`.
+  and Tailscale calendar servers. `CALENDAR_ICS_ALLOWED_HOSTS` is a legacy
+  alias, and entries from both settings are combined. Tailscale IPv4 addresses use `100.64.0.0/10`.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).

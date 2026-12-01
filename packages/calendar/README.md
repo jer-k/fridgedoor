@@ -529,6 +529,50 @@ server used by the package tests. It simulates the token endpoint,
 `calendarList`, `events.list` paging, sync tokens, 410s, rate limits and
 401s with no network access.
 
+## CalDAV
+
+`@fridgedoor/calendar/caldav` discovers and reads VEVENT collections using
+Effect `HttpClient`. Supply `CalDavCredentials.layerBasic(username, password)`
+with a `Redacted` password, or provide the credential service through a
+custom Layer. Use a transport that surfaces redirects. The library sets
+manual redirect mode for `FetchHttpClient`.
+
+`discoverCalendars(baseUrl, options?)` follows the
+[RFC 6764 discovery path](https://datatracker.ietf.org/doc/html/rfc6764)
+from `/.well-known/caldav` to the principal and calendar homes. It returns
+absolute collection hrefs, display names, colours, sync-collection support
+and any available sync tokens or change tags. The iCloud preset takes
+`iCloudCalDavUrl` and `{ preset: "icloud" }`. Authentication is scoped to the
+original origin, with HTTPS iCloud partition hosts also eligible for the
+preset. A network policy can veto each destination through
+`allowDestination(url)`.
+
+`syncCalDavCalendar(calendarId, calendarHref, options?)` also needs a
+`CalendarStore` and an existing calendar. Pass the original discovery
+`baseUrl` and, when known, `supportsSyncCollection`. With
+[RFC 6578](https://datatracker.ietf.org/doc/html/rfc6578) support it follows
+truncated pages with their continuation tokens and starts a full replacement
+when the stored token expires. Other servers use a calendar query and diff
+ETags, with `getctag` as a shortcut for unchanged collections. Multiget
+downloads groups of up to 50 resources. All successful changes and the new
+cursor commit together. A failed request keeps the previous cursor and
+mirror. HTTP 429 and 503 errors carry a parsed `retryAfterSeconds` when
+provided.
+
+The ICS codec maps one object href and ETag to one UID with the master and
+its detached overrides. A lone detached VEVENT can appear as a standalone
+event. Resources with several masters or several detached VEVENTs without
+a master are skipped. The sync result reports malformed individual
+resources by href. Invalid multistatus documents fail the attempt because
+they cannot be used to establish a complete change set. No-op syncs preserve
+calendar and event versions while recording the last successful sync time.
+
+The XML reader uses `saxes` for namespace handling and rejects DTDs. It
+bounds nesting and checks decoded bytes before parsing. `maxBytes` defaults
+to 10 MiB per response and `timeoutMs` to 20 seconds per request, including
+redirects. The CalDAV entry point has no Node or DOM dependencies and is
+outside the browser calendar module graph.
+
 ## Headless Week and Day time grid
 
 Import `TimeGrid` or `TimeGridNoDeps` from `@fridgedoor/calendar/ui/time-grid`.
