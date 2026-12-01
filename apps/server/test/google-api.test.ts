@@ -323,7 +323,43 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
         );
         assert.lengthOf(yield* client.events.list({ params }), 2);
 
-        yield* client.calendars.remove({ params, query: { version: orphaned.version } });
+        const renamed = yield* client.calendars.update({
+          params,
+          payload: {
+            ...unlinked,
+            value: { ...unlinked.value, name: "Orphaned" },
+            version: orphaned.version,
+          },
+        });
+
+        assert.equal(renamed.value.name, "Orphaned");
+        assert.isUndefined(renamed.google);
+
+        const replacement = yield* client.google.connect({
+          payload: { refreshToken: fake.issueRefreshToken() },
+        });
+
+        fake.dropEvent(family, "piano");
+
+        const relinked = record(
+          yield* client.calendars.update({
+            params,
+            payload: {
+              ...payload,
+              google: { accountId: replacement.id, calendarId: family },
+              version: renamed.version,
+            },
+          }),
+        );
+
+        assert.deepEqual(relinked.google, { accountId: replacement.id, calendarId: family });
+        assert.deepEqual(
+          (yield* client.events.list({ params })).map(({ value }) => value.event.title),
+          ["Dentist"],
+        );
+
+        yield* client.calendars.remove({ params, query: { version: relinked.version } });
+        yield* client.google.disconnect({ params: { accountId: replacement.id } });
         assertNoSecrets();
       }),
     );

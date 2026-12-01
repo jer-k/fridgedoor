@@ -365,7 +365,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
           ? undefined
           : { accountId: previous.account_id, calendarId: previous.google_calendar_id });
 
-      if (link === undefined) {
+      if (link === undefined && current === undefined) {
         return yield* new InvalidCalendarRequest({
           message: "A Google calendar requires an account ID and a Google calendar ID",
         });
@@ -373,18 +373,12 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
       if (
         previous !== undefined &&
-        (previous.account_id !== link.accountId || previous.google_calendar_id !== link.calendarId)
+        (previous.account_id !== link?.accountId || previous.google_calendar_id !== link.calendarId)
       ) {
         return yield* new InvalidCalendarRequest({
           message: "Create a new calendar to read a different Google calendar",
         });
       }
-
-      const account = yield* accountRow(link.accountId).pipe(
-        Effect.catchTag("NotFound", () =>
-          Effect.fail(new InvalidCalendarRequest({ message: "Unknown Google account" })),
-        ),
-      );
 
       const enabled = payload.enabled ?? (previous === undefined || previous.enabled === 1);
 
@@ -392,9 +386,16 @@ const makeGoogleCalendars = Effect.gen(function* () {
         payload.pollIntervalSeconds ?? previous?.poll_interval_seconds ?? intervalDefault;
 
       const changes =
-        previous === undefined
-          ? yield* fetchGoogleChanges(link.calendarId, null, options).pipe(withAccount(account))
-          : undefined;
+        link === undefined || previous !== undefined
+          ? undefined
+          : yield* accountRow(link.accountId).pipe(
+              Effect.catchTag("NotFound", () =>
+                Effect.fail(new InvalidCalendarRequest({ message: "Unknown Google account" })),
+              ),
+              Effect.flatMap((account) =>
+                fetchGoogleChanges(link.calendarId, null, options).pipe(withAccount(account)),
+              ),
+            );
 
       const extra = current?.value.extra;
       const metadata = extra === undefined ? value : { ...value, extra };
@@ -408,10 +409,19 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
           yield* household.setOwner(calendarId, ownerId, "google");
 
+          const state = yield* store.getSyncState(calendarId);
+
           const synced =
             changes === undefined
-              ? (yield* store.getSyncState(calendarId))?.value
-              : (yield* applyGoogleChanges(calendarId, calendar.version, null, changes)).state;
+              ? state?.value
+              : (yield* applyGoogleChanges(
+                  calendarId,
+                  calendar.version,
+                  state?.version ?? null,
+                  changes,
+                )).state;
+
+          if (link === undefined) return yield* household.getCalendar(calendarId);
 
           const settingsChanged =
             changes !== undefined ||
