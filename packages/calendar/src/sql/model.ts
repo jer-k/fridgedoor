@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { Event, Override } from "../model.ts";
 import type { TimeValue, OccurrencePatch, SeriesPatch } from "../model.ts";
 
 /** Opaque nonempty revision token for optimistic concurrency checks. */
@@ -44,3 +45,42 @@ export class StaleWrite extends Schema.TaggedError<StaleWrite, { readonly brand:
   "StaleWrite",
   { id: Schema.String },
 ) {}
+
+/** A mirrored provider master or single event. */
+export const RemoteMaster = Schema.TaggedStruct("Master", { event: Event });
+
+/** A mirrored instance of a provider series, with a standalone event to show when its master is absent. */
+export const RemoteInstance = Schema.TaggedStruct("Instance", {
+  override: Override,
+  standalone: Schema.optionalKey(Event),
+});
+
+/** A provider object mirrored into a calendar: a master or standalone event, or one instance of a series. */
+export const RemoteEntry = Schema.Union([RemoteMaster, RemoteInstance]);
+
+/** Decoded provider object content. */
+export type RemoteEntry = typeof RemoteEntry.Type;
+
+/** A provider object keyed by its provider ID. The series ID is the provider ID of the master, or the object's own ID for a master or single event. */
+export interface RemoteItem {
+  readonly id: string;
+  readonly seriesId: string;
+  readonly etag: string | null;
+  readonly entry: RemoteEntry;
+}
+
+/** Provider changes applied atomically. With replace, the upserts are the complete set and every other mirrored object is removed. Removing a series ID also removes its instances. */
+export interface RemoteChanges {
+  readonly replace: boolean;
+  readonly upserts: ReadonlyArray<RemoteItem>;
+  readonly removals: ReadonlyArray<string>;
+}
+
+/** Where a mirrored provider object is stored in the calendar, with its provider ETag for conditional writes. A null UID means the object is not shown, as for a cancelled instance without a master. */
+export interface RemotePlacement {
+  readonly id: string;
+  readonly seriesId: string;
+  readonly uid: string | null;
+  readonly recurrenceKey: string | null;
+  readonly etag: string | null;
+}

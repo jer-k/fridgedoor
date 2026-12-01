@@ -1,4 +1,4 @@
-import { Context, Effect, Equal, Layer, Match, PubSub, Schema, Stream } from "effect";
+import { Context, Effect, Equal, Layer, Match, Predicate, PubSub, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, Statement } from "effect/sql";
 import { cancelOccurrence, editAll, editFollowing, editOccurrence } from "../edits.ts";
@@ -20,14 +20,36 @@ import { compareStarts, recurrenceKey } from "../time.ts";
 import { eventBounds, overrideBounds, validateRange } from "./bounds.ts";
 import { calendarTables, migrateCalendar } from "./migrations.ts";
 import type { CalendarSqlOptions } from "./migrations.ts";
-import { NotFound, StaleWrite } from "./model.ts";
-import type { SeriesEdit, SyncState, Versioned } from "./model.ts";
+import { NotFound, RemoteEntry, StaleWrite } from "./model.ts";
+import type {
+  RemoteChanges,
+  RemoteItem,
+  RemotePlacement,
+  SeriesEdit,
+  SyncState,
+  Versioned,
+} from "./model.ts";
 
 export { InvalidTablePrefix, calendarTables, migrateCalendar } from "./migrations.ts";
 
-export { NotFound, StaleWrite, Version } from "./model.ts";
+export {
+  NotFound,
+  RemoteEntry,
+  RemoteInstance,
+  RemoteMaster,
+  StaleWrite,
+  Version,
+} from "./model.ts";
 
-export type { CalendarSqlOptions, SeriesEdit, SyncState, Versioned };
+export type {
+  CalendarSqlOptions,
+  RemoteChanges,
+  RemoteItem,
+  RemotePlacement,
+  SeriesEdit,
+  SyncState,
+  Versioned,
+};
 
 interface DataRow {
   readonly data: string;
@@ -58,7 +80,24 @@ const readOverride = Schema.decodeSync(OverrideJson);
 
 const writeOverride = Schema.encodeEffect(OverrideJson);
 
+const RemoteEntryJson = Schema.fromJsonString(RemoteEntry);
+
+const readRemoteEntry = Schema.decodeSync(RemoteEntryJson);
+
+const writeRemoteEntry = Schema.encodeEffect(RemoteEntryJson);
+
+interface RemoteRow {
+  readonly remote_id: string;
+  readonly series_id: string;
+  readonly uid: string | null;
+  readonly recurrence_key: string | null;
+  readonly etag: string | null;
+  readonly data: string;
+}
+
 const newVersion = SecureRandom.uuidV4Unsafe;
+
+const noneSkipped: ReadonlyArray<string> = [];
 
 const tryIcs = <A>(operation: () => A) =>
   Effect.try({
@@ -98,6 +137,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
   const events = sql(names.events);
   const overrides = sql(names.overrides);
   const sync = sql(names.syncState);
+  const remote = sql(names.remoteEvents);
 
   type Change = "ready" | "changed";
 
@@ -709,6 +749,251 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     );
   });
 
+  /** Run every check that saveSeries performs before writing, so a rejected provider series can be skipped without a partial write. */
+  const acceptsSeries = (value: EditedSeries, timeZone: string) =>
+    Effect.gen(function* () {
+      yield* writeEvent(value.event);
+      yield* validateExtra(value.event.extra);
+      yield* Effect.fromResult(validateSeriesTimes(value.event, value.overrides, timeZone));
+      yield* overrideBounds(value.event, value.overrides, timeZone);
+      yield* eventBounds(value.event);
+
+      for (const entry of value.overrides) {
+        yield* writeOverride(entry);
+        yield* validateExtra(entry.patch?.extra);
+      }
+
+      return true;
+    }).pipe(Effect.catch(() => Effect.succeed(false)));
+
+  const listRemoteItems = Effect.fn(function* (calendarId: string) {
+    yield* getCalendar(calendarId);
+
+    const rows = yield* sql<Omit<RemoteRow, "data">>`
+      SELECT remote_id, series_id, uid, recurrence_key, etag FROM ${remote}
+      WHERE calendar_id = ${calendarId} ORDER BY remote_id
+    `;
+
+    return rows.map((row): RemotePlacement => ({
+      id: row.remote_id,
+      seriesId: row.series_id,
+      uid: row.uid,
+      recurrenceKey: row.recurrence_key,
+      etag: row.etag,
+    }));
+  });
+
+  /**
+   * Commit provider bookkeeping and optional mirrored changes under the calendar and state preconditions.
+   * Each affected series is rebuilt from its mirrored objects, so masters, instances and orphans can arrive in any order.
+   */
+  const applyRemoteChanges = Effect.fn(function* (
+    calendarId: string,
+    expectedCalendar: string,
+    expectedState: string | null,
+    state: SyncState,
+    changes?: RemoteChanges,
+  ) {
+    const encoded = new Map<string, string>();
+
+    for (const item of changes?.upserts ?? []) {
+      encoded.set(item.id, yield* writeRemoteEntry(item.entry));
+    }
+
+    const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
+
+    return yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const [row] = yield* sql<DataRow>`
+          SELECT data, version FROM ${calendars} WHERE id = ${calendarId} ${lock}
+        `;
+
+        if (row === undefined) return yield* new NotFound({ id: calendarId });
+
+        if (row.version !== expectedCalendar) return yield* new StaleWrite({ id: calendarId });
+
+        const stored = yield* saveSyncState(calendarId, state, expectedState);
+
+        if (changes === undefined) {
+          return { changed: false, skipped: noneSkipped, state: stored.value };
+        }
+
+        const rows = yield* sql<RemoteRow>`
+          SELECT remote_id, series_id, uid, recurrence_key, etag, data FROM ${remote}
+          WHERE calendar_id = ${calendarId}
+        `;
+
+        const items = new Map(
+          rows.map((row) => [
+            row.remote_id,
+            { seriesId: row.series_id, etag: row.etag, data: row.data },
+          ]),
+        );
+
+        const affected = new Set<string>();
+
+        if (changes.replace) {
+          for (const row of rows) affected.add(row.series_id);
+          items.clear();
+        }
+
+        for (const item of changes.upserts) {
+          const previous = items.get(item.id);
+
+          if (previous !== undefined) affected.add(previous.seriesId);
+          affected.add(item.seriesId);
+          items.set(item.id, {
+            seriesId: item.seriesId,
+            etag: item.etag,
+            data: encoded.get(item.id) ?? "",
+          });
+        }
+
+        for (const id of changes.removals) {
+          for (const [key, value] of items) {
+            if (key !== id && value.seriesId !== id) continue;
+            affected.add(value.seriesId);
+            items.delete(key);
+          }
+        }
+
+        const previousUids = new Set<string>();
+        const claimed = new Set<string>();
+
+        for (const row of rows) {
+          if (row.uid === null) continue;
+
+          if (affected.has(row.series_id)) previousUids.add(row.uid);
+          else claimed.add(row.uid);
+        }
+
+        const kept = new Set(claimed);
+        const { calendar, series } = yield* calendarSeries(calendarId);
+        const current = new Map(series.map(({ value }) => [value.event.uid, value]));
+        const produced = new Map<string, EditedSeries>();
+        const placements = new Map<string, { uid: string | null; key: string | null }>();
+        const skipped: Array<string> = [];
+        const bySeries = Map.groupBy(items, ([, value]) => value.seriesId);
+
+        const claim = Effect.fn(function* (uid: string, value: EditedSeries) {
+          if (claimed.has(uid)) return false;
+
+          if (!(yield* acceptsSeries(value, calendar.timeZone))) return false;
+          claimed.add(uid);
+          produced.set(uid, value);
+
+          return true;
+        });
+
+        for (const seriesId of [...affected].sort()) {
+          const members = (bySeries.get(seriesId) ?? [])
+            .map(([id, value]) => ({ id, entry: readRemoteEntry(value.data) }))
+            .sort((a, b) => a.id.localeCompare(b.id));
+
+          const instances = members.flatMap(({ id, entry }) =>
+            Predicate.isTagged(entry, "Instance") ? [{ id, entry }] : [],
+          );
+
+          const master = members.flatMap(({ id, entry }) =>
+            Predicate.isTagged(entry, "Master") ? [{ id, event: entry.event }] : [],
+          )[0];
+
+          if (master !== undefined) {
+            const overrides = new Map<string, Override>();
+
+            for (const { entry } of instances) {
+              overrides.set(recurrenceKey(entry.override.recurrenceId), entry.override);
+            }
+
+            const event = { ...master.event, calendarId };
+            const value = { event, overrides: [...overrides.values()] };
+
+            const uid = (yield* claim(event.uid, value))
+              ? event.uid
+              : event.uid !== master.id &&
+                  (yield* claim(master.id, { ...value, event: { ...event, uid: master.id } }))
+                ? master.id
+                : null;
+
+            if (uid === null) skipped.push(seriesId);
+
+            placements.set(master.id, { uid, key: null });
+
+            for (const { id, entry } of instances) {
+              placements.set(id, { uid, key: recurrenceKey(entry.override.recurrenceId) });
+            }
+
+            continue;
+          }
+
+          for (const { id, entry } of instances) {
+            const { standalone, override } = entry;
+            const key = recurrenceKey(override.recurrenceId);
+
+            if (standalone === undefined || override.cancelled) {
+              placements.set(id, { uid: null, key });
+              continue;
+            }
+
+            const value = { event: { ...standalone, uid: id, calendarId }, overrides: [] };
+            const accepted = yield* claim(id, value);
+
+            if (!accepted) skipped.push(id);
+            placements.set(id, { uid: accepted ? id : null, key: null });
+          }
+        }
+
+        for (const uid of produced.keys()) kept.add(uid);
+        let changed = false;
+
+        for (const [uid, value] of produced) {
+          const prior = current.get(uid);
+
+          if (prior !== undefined && sameSeries(prior, value)) continue;
+
+          yield* saveSeries(value, prior !== undefined, calendar.timeZone);
+          changed = true;
+        }
+
+        for (const uid of current.keys()) {
+          if (kept.has(uid) || (!changes.replace && !previousUids.has(uid))) continue;
+
+          yield* sql`DELETE FROM ${events} WHERE calendar_id = ${calendarId} AND uid = ${uid}`;
+          changed = true;
+        }
+
+        if (changes.replace) {
+          yield* sql`DELETE FROM ${remote} WHERE calendar_id = ${calendarId}`;
+        } else {
+          for (const seriesId of affected) {
+            yield* sql`
+              DELETE FROM ${remote} WHERE calendar_id = ${calendarId} AND series_id = ${seriesId}
+            `;
+          }
+        }
+
+        for (const seriesId of affected) {
+          for (const [id, value] of bySeries.get(seriesId) ?? []) {
+            const placement = placements.get(id);
+
+            yield* sql`
+              INSERT INTO ${remote} (calendar_id, remote_id, series_id, uid, recurrence_key, etag, data)
+              VALUES (${calendarId}, ${id}, ${seriesId}, ${placement?.uid ?? null},
+                ${placement?.key ?? null}, ${value.etag}, ${value.data})
+            `;
+          }
+        }
+
+        if (changed) {
+          yield* touchCalendar(calendarId, expectedCalendar);
+          yield* notifyChange;
+        }
+
+        return { changed, skipped: noneSkipped.concat(skipped), state: stored.value };
+      }),
+    );
+  });
+
   return {
     listCalendars,
     getCalendar,
@@ -727,6 +1012,8 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     getSyncState,
     putSyncState,
     applyIcsFeed,
+    applyRemoteChanges,
+    listRemoteItems,
     changes,
     notifyChange,
   };
