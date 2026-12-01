@@ -56,6 +56,7 @@ pnpm format:check # verify formatting with oxfmt
 pnpm lint         # oxlint, including the anti-slop rules
 pnpm typecheck    # TypeScript and strict Effect diagnostics across all project references
 pnpm test         # Vitest (add --run for a single run)
+pnpm google:connect --server URL  # connect a Google account through a loopback redirect
 ```
 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
@@ -121,6 +122,20 @@ Alchemy keeps deployment state in Cloudflare.
   preserve shipped migrations. Store and server tests run on SQLite and
   also on Postgres when `TEST_DATABASE_URL` is set. E2E uses a temporary
   SQLite file by default or the configured Postgres database.
+- **Google Calendar**: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+  enable Google features with the household's own OAuth client.
+  `GOOGLE_REDIRECT_URI` enables the web redirect flow for HTTPS installs.
+  `CALENDAR_GOOGLE_POLL_INTERVAL_SECONDS` sets the poll interval (default
+  300). Google requests reuse `CALENDAR_ICS_MAX_BYTES` per response and
+  `CALENDAR_ICS_TIMEOUT_MS` per request. ICS and Google calendars share one
+  poller (`SyncScheduler`). Google calendars are read-only. Refresh tokens
+  are stored in plain text in `fridgedoor_google_accounts`, so database
+  backups contain them, and the API never returns them. Keep tokens,
+  secrets and authorization codes out of responses, logs and errors. The
+  fake Google server is `@fridgedoor/calendar/testing/google`. Setup steps
+  are in `docs/google-setup.md`.
+- **API access**: the server API has no authentication. It is meant for a
+  trusted household network, so don't expose it publicly.
 - **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and download limit in
   bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
   `calendars` or `members` filter. ICS import atomically upserts masters and

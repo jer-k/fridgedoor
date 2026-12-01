@@ -75,7 +75,8 @@ store, or call `migrateCalendar({ tablePrefix })` at startup and provide
 The default prefix is `calendar_`. A prefix starts with a lowercase letter
 and may contain lowercase letters, digits and underscores, up to 32
 characters. The configured tables are `<prefix>calendars`, `<prefix>events`,
-`<prefix>overrides`, `<prefix>sync_state` and `<prefix>migrations`. Table
+`<prefix>overrides`, `<prefix>sync_state`, `<prefix>remote_events` and
+`<prefix>migrations`. Table
 names are escaped as SQL identifiers. Each prefix has its own migration
 history. Append new migration IDs and preserve shipped migrations.
 
@@ -116,6 +117,20 @@ history. Append new migration IDs and preserve shipped migrations.
   last successful sync timestamp, last error and consecutive failure count,
   or null if uninitialized. `putSyncState` takes the expected version, with
   null meaning creation.
+- `applyRemoteChanges(calendarId, calendarVersion, stateVersion, state, changes?)`
+  mirrors provider objects for a synced calendar. Each `RemoteItem` has a
+  provider `id`, the `seriesId` of its master, an `etag` and a
+  `RemoteMaster` or `RemoteInstance` entry. With `replace`, the upserts are
+  the complete set. `removals` remove objects, and removing a series ID also
+  removes its instances. The store rebuilds every affected series from the
+  mirror in one transaction: a master with its instances as overrides, or
+  each instance as a standalone event while its master is absent. A master
+  whose UID is already taken falls back to its provider ID. Series that
+  fail validation are skipped and returned in `skipped`. Unchanged series
+  keep their versions, and a sync without visible changes neither rotates
+  the calendar version nor notifies. Without `changes`, only the sync state
+  is written. `listRemoteItems(calendarId)` returns where each provider
+  object is stored, with its ETag, for conditional writes.
 - `changes` is a process-local stream. It emits `ready` once subscribed and
   `changed` after committed writes. Consecutive notifications may coalesce.
   `notifyChange` lets a host publish the same signal for its own mutations.
@@ -394,6 +409,125 @@ enforce the policy on the addresses they actually connect to.
 - `IcsFeedError.kind` identifies URL, destination, network, HTTP status, size, timeout,
   redirect, parse or storage failures. Error summaries omit feed URLs.
   Storage calls can also fail with SQL errors or optimistic-write errors.
+
+## Google Calendar
+
+`@fridgedoor/calendar/google` reads Google calendars into `CalendarStore`.
+It uses Effect `HttpClient`, `Schema` and WebCrypto, with no Node APIs, and
+is not reachable from the `model`, `layout` or `ui` entry points.
+
+### Credentials
+
+Every request asks the `GoogleAccessToken` service for a token. The service
+has two operations: `get` returns a `Redacted` access token, and
+`invalidate(token)` drops a token that Google answered with 401. Requests
+retry once with a new token. Provide one of these Layers:
+
+- `GoogleAccessToken.layerRefreshToken({ clientId, clientSecret, refreshToken, tokenUrl? })`
+  refreshes from a stored refresh token. It caches each access token until
+  60 seconds before it expires (`refreshMarginSeconds`) and refreshes once
+  for concurrent callers. `makeRefreshTokenProvider` builds the same
+  service as an Effect, for hosts that keep one per account.
+- `GoogleAccessToken.layerStatic(token)` always supplies one token, for tests
+  or hosts that manage tokens elsewhere.
+
+A host with its own token source, such as a hosted relay or a secrets
+manager, provides its own `GoogleAccessToken` implementation:
+
+```ts
+const RelayToken = Layer.effect(
+  GoogleAccessToken,
+  Effect.gen(function* () {
+    const relay = yield* MyRelay;
+
+    return GoogleAccessToken.of({
+      get: relay.accessToken.pipe(
+        Effect.mapError(
+          () => new GoogleAuthError({ kind: "network", message: "Relay unavailable" }),
+        ),
+      ),
+      invalidate: (token) => relay.discard(token),
+    });
+  }),
+);
+```
+
+Failures are `GoogleAuthError`s. `kind: "revoked"` means Google answered
+`invalid_grant`, and its message mentions the 7-day expiry of tokens from
+clients in Testing mode. Tokens, secrets and codes are `Redacted` and never
+appear in error messages.
+
+### OAuth helpers
+
+- `makePkce` generates a 43-character verifier and its S256 challenge, and
+  `randomUrlToken()` a random `state`.
+- `authorizationUrl({ clientId, redirectUri, scopes, state, codeChallenge, loginHint? })`
+  builds the consent URL with `access_type=offline` and `prompt=consent`.
+  `googleCalendarScopes` holds `calendar.events` and
+  `calendar.calendarlist.readonly`.
+- `exchangeCode({ clientId, clientSecret, code, codeVerifier, redirectUri })`
+  returns the refresh token, access token and granted scopes. It fails with
+  kind `scope` unless every calendar scope was granted.
+- `listCalendars(options?)` pages through `calendarList.list`. The primary
+  calendar's ID is the account's email address.
+
+### Sync
+
+`syncGoogleCalendar(calendarId, googleCalendarId, options?)` syncs into an
+existing local calendar. Supply `GoogleAccessToken`, an `HttpClient` and
+`CalendarStore`. Options are `maxBytes` per response (default 10 MiB),
+`timeoutMs` per request (default 20 seconds), `pageSize`, `maxPages`, an
+`apiUrl` for tests, and `allowDestination(url)` to veto destinations.
+
+- Without a stored token, it lists every event with `singleEvents=false` and
+  `showDeleted=true`, paging to the end, and replaces the mirror.
+- With a token, it requests changes since `syncToken`. A 410 runs the full
+  listing instead, which also removes events deleted while the token was
+  stale. The old events stay until the full listing succeeds.
+- Changes from every page are applied in one transaction, and the new
+  `nextSyncToken` is stored as the sync-state `cursor` in the same
+  transaction. A failed page stores nothing.
+- A failure keeps events and token, records the message in `lastError` and
+  increments `failureCount`. `GoogleCalendarError.kind` is `rateLimited`
+  for 429 and 403 `rateLimitExceeded`/`userRateLimitExceeded`, `unavailable`
+  for 5xx, and `network` or `timeout` for transport failures. These are
+  retryable (`isRetryableGoogleError`), and `retryAfterSeconds` echoes
+  `Retry-After`. Other kinds are `revoked`, `client`, `auth`, `forbidden`,
+  `notFound`, `http`, `tooLarge`, `destination`, `response` and `storage`.
+  Messages contain no tokens, URLs or calendar IDs.
+
+### Event mapping
+
+`mapGoogleEvent(event, { calendarId, timeZone })` maps one event resource:
+
+- A master or single event uses `iCalUID` as its UID and carries title,
+  description, location, confirmed or tentative status and transparency.
+  Other fields are dropped.
+- Timed values keep their wall time in `start.timeZone` or `end.timeZone`,
+  falling back to the calendar's zone from `events.list`. A time in the
+  second occurrence of a repeated hour is stored in UTC. All-day events use
+  dates with exclusive ends.
+- `recurrence` lines go through the ICS codec, so RRULE, RDATE and EXDATE
+  match ICS imports. EXRULE is ignored, and other lines skip the event.
+- An instance with `recurringEventId` becomes an override keyed by
+  `originalStartTime`. It also carries a standalone copy, used while its
+  master is missing, as for an invitation to one occurrence.
+- A cancelled instance becomes a cancelled override. A cancelled master or
+  single event is removed with its instances.
+- Unmappable events are skipped and reported in the sync result.
+
+The Google event `id` and `etag` of every master and instance are kept in
+`<prefix>remote_events`, so later writes can use `If-Match`. Known gaps:
+attendees, reminders, colours, conference data and attachments are not
+mapped, and an override of a slot that falls in a spring-forward gap does
+not match its original slot.
+
+### Testing
+
+`@fridgedoor/calendar/testing/google` exports the in-process fake Google
+server used by the package tests. It simulates the token endpoint,
+`calendarList`, `events.list` paging, sync tokens, 410s, rate limits and
+401s with no network access.
 
 ## Headless Week and Day time grid
 
