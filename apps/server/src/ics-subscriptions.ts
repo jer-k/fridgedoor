@@ -7,25 +7,14 @@ import {
 } from "@fridgedoor/calendar/sync";
 import type { CalendarWrite } from "@fridgedoor/domain/calendar";
 import { InvalidCalendarRequest, PollIntervalSeconds } from "@fridgedoor/domain/calendar";
-import {
-  Clock,
-  Config,
-  Context,
-  Effect,
-  Layer,
-  Predicate,
-  Random,
-  Schedule,
-  Result,
-  Schema,
-  Semaphore,
-} from "effect";
+import { Config, Context, Effect, Layer, Predicate, Result, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import { Household } from "./household.ts";
 import { IcsFeedPolicy } from "./ics-feed-network.ts";
 import { subscriptionsTable } from "./migrations/index.ts";
+import { SyncScheduler } from "./sync-scheduler.ts";
 
 export const IcsByteLimit = Config.schema(
   Schema.Int.check(Schema.isGreaterThan(0)),
@@ -37,14 +26,10 @@ const defaultPollInterval = Config.schema(
   "CALENDAR_ICS_POLL_INTERVAL_SECONDS",
 ).pipe(Config.withDefault(900));
 
-const requestTimeout = Config.schema(
+export const RequestTimeout = Config.schema(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 120_000 })),
   "CALENDAR_ICS_TIMEOUT_MS",
 ).pipe(Config.withDefault(20_000));
-
-const maxBackoffSeconds = 86_400;
-
-const maxConcurrentPolls = 16;
 
 interface Subscription {
   readonly url: string;
@@ -53,18 +38,6 @@ interface Subscription {
   readonly next_attempt_at: string | null;
 }
 
-const nextAttempt = Effect.fn(function* (intervalSeconds: number, failures: number) {
-  const now = yield* Clock.currentTimeMillis;
-  const jitter = yield* Random.nextBetween(0.9, 1.1);
-
-  const delaySeconds = Math.min(
-    intervalSeconds * 2 ** Math.min(failures, 17) * jitter,
-    maxBackoffSeconds,
-  );
-
-  return new Date(now + Math.round(delaySeconds * 1000)).toISOString();
-});
-
 const makeSubscriptions = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const http = yield* HttpClient.HttpClient;
@@ -72,33 +45,12 @@ const makeSubscriptions = Effect.gen(function* () {
   const store = yield* CalendarStore;
   const household = yield* Household;
   const maxBytes = yield* IcsByteLimit;
-  const timeoutMs = yield* requestTimeout;
+  const timeoutMs = yield* RequestTimeout;
+  const { withPermit, nextAttempt, register } = yield* SyncScheduler;
   const intervalDefault = yield* defaultPollInterval;
   const { checkDestination } = yield* IcsFeedPolicy;
   const subscriptions = sql(subscriptionsTable);
-  const locks = new Map<string, { readonly gate: Semaphore.Semaphore; references: number }>();
-  const polling = new Set<string>();
   const options = { maxBytes, timeoutMs, checkDestination };
-
-  const withPermit =
-    (id: string) =>
-    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-      Effect.acquireUseRelease(
-        Effect.sync(() => {
-          const lock = locks.get(id) ?? { gate: Semaphore.makeUnsafe(1), references: 0 };
-          lock.references++;
-          locks.set(id, lock);
-
-          return lock;
-        }),
-        ({ gate }) => gate.withPermit(effect),
-        (lock) =>
-          Effect.sync(() => {
-            lock.references--;
-
-            if (lock.references === 0) locks.delete(id);
-          }),
-      );
 
   const find = Effect.fn(function* (id: string) {
     const [row] = yield* sql<Subscription>`
@@ -236,54 +188,30 @@ const makeSubscriptions = Effect.gen(function* () {
     (effect, id) => withPermit(id)(effect),
   );
 
-  const poll = Effect.fn(
-    function* (id: string, cutoff: string) {
-      const row = yield* find(id);
+  const poll = Effect.fn(function* (id: string, cutoff: string) {
+    const row = yield* find(id);
 
-      if (row?.enabled === 1 && row.next_attempt_at !== null && row.next_attempt_at <= cutoff) {
-        yield* sync(id, row).pipe(
-          Effect.catchTags({ IcsFeedError: () => Effect.void, NotFound: () => Effect.void }),
-        );
-      }
-    },
-    (effect, id) => withPermit(id)(effect),
-  );
-
-  const pollDue = Effect.gen(function* () {
-    const now = new Date(yield* Clock.currentTimeMillis).toISOString();
-
-    const rows = yield* sql<{ readonly calendar_id: string }>`
-      SELECT calendar_id FROM ${subscriptions}
-      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
-      ORDER BY next_attempt_at, calendar_id LIMIT ${maxConcurrentPolls}
-    `;
-
-    for (const { calendar_id: id } of rows) {
-      if (polling.size >= maxConcurrentPolls) break;
-
-      if (polling.has(id)) continue;
-
-      polling.add(id);
-
-      yield* poll(id, now).pipe(
-        Effect.catch(() => Effect.logWarning("Could not update an ICS subscription")),
-        Effect.ensuring(
-          Effect.sync(() => {
-            polling.delete(id);
-          }),
-        ),
-        Effect.forkScoped,
+    if (row?.enabled === 1 && row.next_attempt_at !== null && row.next_attempt_at <= cutoff) {
+      yield* sync(id, row).pipe(
+        Effect.catchTags({ IcsFeedError: () => Effect.void, NotFound: () => Effect.void }),
       );
     }
   });
 
-  yield* pollDue.pipe(
-    Effect.catch(() => Effect.logWarning("Could not query due ICS subscriptions")),
-    Effect.repeat(Schedule.spaced("1 second")),
-    Effect.forkScoped,
-  );
+  const due = (now: string, limit: number) =>
+    sql<{ readonly calendar_id: string }>`
+      SELECT calendar_id FROM ${subscriptions}
+      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
+      ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
+    `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
 
-  return { save, refresh, withPermit };
+  yield* register({
+    name: "ICS subscriptions",
+    due,
+    poll: (id, cutoff) => poll(id, cutoff).pipe(Effect.provideService(CalendarStore, store)),
+  });
+
+  return { save, refresh };
 });
 
 export class IcsSubscriptions extends Context.Service<

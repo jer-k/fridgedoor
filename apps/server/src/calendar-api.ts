@@ -18,6 +18,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type SqlError } from "effect/sql";
 import { Household } from "./household.ts";
 import { IcsByteLimit, IcsSubscriptions } from "./ics-subscriptions.ts";
+import { SyncScheduler } from "./sync-scheduler.ts";
 
 type StoreError =
   | EditError
@@ -88,6 +89,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
     const sql = yield* SqlClient.SqlClient;
 
     const subscriptions = yield* IcsSubscriptions;
+    const scheduler = yield* SyncScheduler;
     const uploadLimit = yield* IcsByteLimit;
     const maxBodySize = ByteSize.bytes(uploadLimit);
 
@@ -148,7 +150,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
               yield* household.removeOwner(calendarId);
             }),
           )
-          .pipe(subscriptions.withPermit(calendarId), mapStoreErrors),
+          .pipe(scheduler.withPermit(calendarId), mapStoreErrors),
       )
       .handle("refresh", ({ params }) =>
         subscriptions.refresh(params.calendarId).pipe(mapSubscriptionErrors),
