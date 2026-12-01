@@ -50,7 +50,7 @@ Each property is checked under three consumer configs:
 From the repo root:
 
 ```sh
-pnpm vitest --run packages/carousel/src/carousel-rotation
+pnpm vitest --run packages/carousel/test/carousel-rotation
 ```
 
 This runs, in about 3 seconds (all of it is also in `pnpm check`):

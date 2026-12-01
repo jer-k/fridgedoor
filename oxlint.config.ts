@@ -114,9 +114,31 @@ export default defineConfig({
       },
     },
     {
+      files: ["packages/calendar/test/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [{ regex: "^(@fridgedoor/|@effect/ui|/)" }] },
+        ],
+      },
+    },
+    {
+      files: ["packages/calendar/test/ui/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              { regex: "^(@fridgedoor/|@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
+            ],
+          },
+        ],
+      },
+    },
+    {
       files: [
-        "packages/calendar/src/ui/month-pager.cases.ts",
-        "packages/calendar/src/ui/time-grid.cases.ts",
+        "packages/calendar/test/ui/month-pager.cases.ts",
+        "packages/calendar/test/ui/time-grid.cases.ts",
       ],
       rules: {
         "no-restricted-imports": [
@@ -124,21 +146,9 @@ export default defineConfig({
           {
             patterns: [
               { group: ["@fridgedoor/**", "!@fridgedoor/carousel/pager"] },
-              {
-                regex:
-                  "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)|(^|/)\\.\\./\\.\\.(/|$)",
-              },
+              { regex: "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
             ],
           },
-        ],
-      },
-    },
-    {
-      files: ["packages/calendar/test/**/*.ts"],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          { patterns: [{ regex: "^(@fridgedoor/|@effect/ui|/)" }] },
         ],
       },
     },
