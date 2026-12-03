@@ -31,6 +31,7 @@ app.
   | `@fridgedoor/calendar/ics`     | ICS parse and serialize                           |
   | `@fridgedoor/calendar/sql`     | Portable migrations, versioned store, changes     |
   | `@fridgedoor/calendar/sync`    | Conditional, bounded ICS feed synchronization     |
+  | `@fridgedoor/calendar/google`  | Pluggable Google auth, OAuth helpers, read sync   |
   | `@fridgedoor/calendar/layout`  | Month weeks, overlap columns, agenda grouping     |
   | `@fridgedoor/calendar/ui`      | Headless Effect UI views, plus `ui/styles.css`    |
   | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests           |
@@ -194,21 +195,43 @@ Can run in parallel with phase 4.
   A 304 or identical snapshot leaves event versions and change
   notifications untouched. SQLite and Postgres tests use a synthetic
   HTTP client. Subscription setup is available through the API.
-- **3b: Google two-way sync.**
-  - Sign-in: OAuth with offline access.
-  - Initial full sync, then incremental sync with `syncToken`. Page to the
-    end before storing the token. A 410 response wipes the store and runs a
-    full resync.
-  - Push channels trigger incremental syncs and are renewed before they
-    expire.
-  - Local writes are pushed with etag preconditions.
-  - A documented conflict policy, e.g. the provider wins and the local edit
-    is kept as a conflict copy.
-  - Tested against a fake Google Calendar server that simulates paging,
-    deletions, 410s and etag conflicts.
-- **3c: iCloud two-way sync (CalDAV)**, if chosen (see open decisions). Use an
-  app-specific password, `sync-collection` (RFC 6578) with ETags, and a fake
-  CalDAV server in tests.
+- **3b-1: Google read sync (built).** `@fridgedoor/calendar/google` puts
+  every auth method behind a `GoogleAccessToken` service. The library ships
+  refresh-token and static Layers, and other hosts can supply their own.
+  fridgedoor's default is bring-your-own OAuth client: each household creates
+  a Google Cloud client and connects accounts with the `pnpm google:connect`
+  desktop loopback helper, so the server needs no public domain. A web
+  redirect flow is available for installs with an HTTPS origin, such as
+  Tailscale HTTPS. See [google-setup.md](google-setup.md).
+  - Scopes: `calendar.events` and `calendar.calendarlist.readonly`, with
+    offline access and PKCE (S256).
+  - Initial full sync, then incremental sync with `syncToken` about every
+    5 minutes on the shared poller. All pages are applied in one
+    transaction with the new token. A 410 replaces the mirror with a full
+    listing. Rate limits and 5xx are typed retryable errors and honour
+    `Retry-After`.
+  - Masters map by `iCalUID`, instances become overrides keyed by
+    `originalStartTime`, and cancelled instances become cancelled overrides.
+    Google event IDs and ETags are kept per master and override in
+    `<prefix>remote_events` for 3b-2.
+  - Google calendars are read-only and return 403 for local writes.
+  - Accounts and calendar links live in `fridgedoor_google_accounts` and
+    `fridgedoor_google_calendars`. The API never returns refresh tokens.
+  - Tested against an in-process fake Google server that simulates the
+    token endpoint, paging, sync tokens, deletions, cancelled instances,
+    410s and rate limits.
+- **3b-2: Google writes.** Push local event edits with etag `If-Match`
+  preconditions and lift the read-only restriction.
+  - A documented conflict policy, for example: on 412 the provider wins and
+    the local edit is kept as a conflict copy.
+  - Extend the fake server with etag conflicts.
+  - Optional push channels for installs that Google can reach over public
+    HTTPS. They trigger incremental syncs and are renewed before they
+    expire. Polling stays the default.
+- **3c: CalDAV**, read-only first, then two-way. An iCloud preset (app-specific
+  password, `caldav.icloud.com` discovery) plus generic servers such as
+  Fastmail, Nextcloud and Radicale. Use `sync-collection` (RFC 6578) with
+  ETags, the same `remote_events` mirror, and a fake CalDAV server in tests.
 
 **Done when** each provider passes its fake-server suite, and one manual sync
 against a real account works (recorded in the PR).
@@ -320,6 +343,10 @@ maths has property tests.
   (iOS Calendar, DAVx⁵ on Android, Thunderbird). Phase 2's ICS feed already
   gives read-only phone subscriptions.
 - Extracting `packages/calendar` into its own repo and publishing it
+- Encrypting stored Google refresh tokens at rest. Today they are plain
+  text in `fridgedoor_google_accounts`, so database backups contain them.
+- API authentication. The server API is unauthenticated and meant for a
+  trusted household network.
 
 ## Prior art
 
@@ -344,11 +371,15 @@ Ideas worth taking from it:
 
 ## Open decisions
 
-- **iCloud:** two-way via CalDAV (phase 3c), or read-only ICS feeds only?
-- **Google sign-in for self-hosting:** Google only redirects OAuth to `https`
-  or `localhost`, so each install needs its own OAuth client and an https
-  origin (for example Tailscale HTTPS). Check whether Google's
-  limited-input device flow allows calendar scopes, which would avoid this.
+- **iCloud (decided):** CalDAV in phase 3c, read-only first and then
+  two-way, with an iCloud preset alongside generic CalDAV servers. ICS feeds
+  remain available for public calendars.
+- **Google sign-in for self-hosting (decided):** each household brings its
+  own OAuth client. Google only redirects to `https` or loopback addresses,
+  so the default is a desktop loopback helper that hands the refresh token
+  to a LAN-only server, and the web redirect flow is an option for HTTPS
+  installs. Google's limited-input device flow does not allow calendar
+  scopes. A hosted relay could be added later as another credential Layer.
 - **Package names** for the calendar packages, decided when they're
   extracted. We own the `@fridgedoor` npm scope, so `@fridgedoor/calendar`
   is available.

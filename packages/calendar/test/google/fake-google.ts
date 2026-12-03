@@ -1,0 +1,408 @@
+import { Effect, Layer, Predicate, Redacted, Schema } from "effect";
+import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
+import type { HttpClientRequest } from "effect/http";
+import { createHash, randomBytes } from "node:crypto";
+
+export const fakeClientId = "fake-client.apps.googleusercontent.test";
+
+export const fakeClientSecret = Redacted.make("fake-client-secret-value");
+
+export const tokenHost = "oauth2.googleapis.com";
+
+export const apiHost = "www.googleapis.com";
+
+export type GoogleTimeJson = {
+  readonly date?: string;
+  readonly dateTime?: string;
+  readonly timeZone?: string;
+};
+
+export type GoogleEventJson = {
+  readonly id: string;
+  readonly status?: string;
+  readonly etag?: string;
+  readonly iCalUID?: string;
+  readonly summary?: string;
+  readonly description?: string;
+  readonly location?: string;
+  readonly transparency?: string;
+  readonly start?: GoogleTimeJson;
+  readonly end?: GoogleTimeJson;
+  readonly originalStartTime?: GoogleTimeJson;
+  readonly recurringEventId?: string;
+  readonly recurrence?: ReadonlyArray<string>;
+  readonly attendees?: ReadonlyArray<{ readonly email: string }>;
+};
+
+type GoogleEventWire = Omit<GoogleEventJson, "recurrence"> & { readonly recurrence?: Schema.Json };
+
+interface StoredEvent {
+  readonly event: GoogleEventWire;
+  readonly sequence: number;
+}
+
+interface FakeCalendar {
+  readonly id: string;
+  readonly summary: string;
+  readonly timeZone: string;
+  readonly primary: boolean;
+  readonly events: Map<string, StoredEvent>;
+}
+
+export interface Failure {
+  readonly status: number;
+  readonly reason?: string;
+  readonly retryAfter?: string;
+}
+
+export interface RecordedRequest {
+  readonly method: string;
+  readonly host: string;
+  readonly path: string;
+  readonly params: URLSearchParams;
+  readonly authorization: string | undefined;
+  readonly body: string;
+}
+
+const json = (request: HttpClientRequest.HttpClientRequest, status: number, body: Schema.Json) =>
+  HttpClientResponse.fromWeb(
+    request,
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+
+const s256 = (verifier: string) => createHash("sha256").update(verifier).digest("base64url");
+
+export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) => {
+  const issued = new Set<string>();
+
+  const token = (prefix: string) => {
+    const value = `${prefix}-${randomBytes(12).toString("hex")}`;
+    issued.add(value);
+
+    return value;
+  };
+
+  const requests: RecordedRequest[] = [];
+  const calendars = new Map<string, FakeCalendar>();
+  const refreshTokens = new Map<string, { revoked: boolean }>();
+  const accessTokens = new Set<string>();
+  const codes = new Map<string, { challenge: string; redirectUri: string; scope: string }>();
+  const syncTokens = new Map<string, number>();
+
+  const failures: Array<{ readonly match: (path: string) => boolean; readonly failure: Failure }> =
+    [];
+
+  let sequence = 0;
+  let pageSizeOverride: number | undefined;
+
+  let grantedScope =
+    "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly";
+
+  let hold: Effect.Effect<void> = Effect.void;
+
+  const issueSyncToken = () => {
+    const value = token("sync");
+    syncTokens.set(value, sequence);
+
+    return value;
+  };
+
+  const tokenEndpoint = (request: HttpClientRequest.HttpClientRequest, form: URLSearchParams) => {
+    if (form.get("client_id") !== fakeClientId) {
+      return json(request, 401, { error: "invalid_client" });
+    }
+
+    if (form.get("client_secret") !== Redacted.value(fakeClientSecret)) {
+      return json(request, 401, { error: "invalid_client" });
+    }
+
+    const access = token("access");
+
+    if (form.get("grant_type") === "refresh_token") {
+      const entry = refreshTokens.get(form.get("refresh_token") ?? "");
+
+      if (entry === undefined || entry.revoked) {
+        return json(request, 400, {
+          error: "invalid_grant",
+          error_description: "Token has been expired or revoked.",
+        });
+      }
+
+      accessTokens.add(access);
+
+      return json(request, 200, {
+        access_token: access,
+        expires_in: 3599,
+        token_type: "Bearer",
+        scope: grantedScope,
+      });
+    }
+
+    if (form.get("grant_type") === "authorization_code") {
+      const code = codes.get(form.get("code") ?? "");
+      codes.delete(form.get("code") ?? "");
+
+      if (
+        code === undefined ||
+        code.redirectUri !== form.get("redirect_uri") ||
+        code.challenge !== s256(form.get("code_verifier") ?? "")
+      ) {
+        return json(request, 400, { error: "invalid_grant", error_description: "Bad Request" });
+      }
+
+      const refresh = token("refresh");
+      refreshTokens.set(refresh, { revoked: false });
+      accessTokens.add(access);
+
+      return json(request, 200, {
+        access_token: access,
+        refresh_token: refresh,
+        expires_in: 3599,
+        token_type: "Bearer",
+        scope: code.scope,
+      });
+    }
+
+    return json(request, 400, { error: "unsupported_grant_type" });
+  };
+
+  const page = <A>(items: ReadonlyArray<A>, params: URLSearchParams) => {
+    const size = pageSizeOverride ?? Number(params.get("maxResults") ?? "250");
+    const offset = Number(params.get("pageToken")?.replace(/^page-/, "") ?? "0");
+    const slice = items.slice(offset, offset + size);
+    const next = offset + size < items.length ? `page-${offset + size}` : undefined;
+
+    return { slice, next };
+  };
+
+  const apiEndpoint = (
+    request: HttpClientRequest.HttpClientRequest,
+    path: string,
+    params: URLSearchParams,
+  ) => {
+    const bearer = request.headers["authorization"]?.replace(/^Bearer /, "");
+
+    if (bearer === undefined || !accessTokens.has(bearer)) {
+      return json(request, 401, { error: { code: 401, errors: [{ reason: "authError" }] } });
+    }
+
+    if (path === "/calendar/v3/users/me/calendarList") {
+      const entries = [...calendars.values()].map((calendar) => ({
+        kind: "calendar#calendarListEntry",
+        id: calendar.id,
+        summary: calendar.summary,
+        timeZone: calendar.timeZone,
+        backgroundColor: "#9fe1e7",
+        accessRole: "owner",
+        primary: calendar.primary,
+      }));
+
+      const { slice, next } = page(entries, params);
+
+      return next === undefined
+        ? json(request, 200, { items: slice })
+        : json(request, 200, { items: slice, nextPageToken: next });
+    }
+
+    const match = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(path);
+
+    const calendar =
+      match?.[1] === undefined ? undefined : calendars.get(decodeURIComponent(match[1]));
+
+    if (calendar === undefined) {
+      return json(request, 404, { error: { code: 404, errors: [{ reason: "notFound" }] } });
+    }
+
+    const syncToken = params.get("syncToken");
+    const since = syncToken === null ? undefined : syncTokens.get(syncToken);
+
+    if (syncToken !== null && since === undefined) {
+      return json(request, 410, { error: { code: 410, errors: [{ reason: "fullSyncRequired" }] } });
+    }
+
+    const all = [...calendar.events.values()]
+      .filter((stored) =>
+        since === undefined
+          ? params.get("showDeleted") === "true" || stored.event.status !== "cancelled"
+          : stored.sequence > since,
+      )
+      .sort((a, b) => a.sequence - b.sequence)
+      .map(({ event }) => event);
+
+    const { slice, next } = page(all, params);
+
+    const base = {
+      kind: "calendar#events",
+      summary: calendar.summary,
+      timeZone: calendar.timeZone,
+      items: slice,
+    };
+
+    return next === undefined
+      ? json(request, 200, { ...base, nextSyncToken: issueSyncToken() })
+      : json(request, 200, { ...base, nextPageToken: next });
+  };
+
+  const client = HttpClient.make((request, url) =>
+    Effect.gen(function* () {
+      yield* hold;
+
+      const body = Predicate.isTagged(request.body, "Uint8Array")
+        ? new TextDecoder().decode(request.body.body)
+        : "";
+
+      const recorded = {
+        method: request.method,
+        host: url.host,
+        path: url.pathname,
+        params: url.searchParams,
+        authorization: request.headers["authorization"],
+        body,
+      };
+
+      requests.push(recorded);
+      onRequest?.(recorded);
+
+      const index = failures.findIndex(({ match }) => match(url.pathname));
+      const failure = index === -1 ? undefined : failures.splice(index, 1)[0]?.failure;
+
+      if (failure !== undefined) {
+        if (failure.status === 0) {
+          return yield* new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({ request, cause: "Fake network error" }),
+          });
+        }
+
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response(
+            JSON.stringify({
+              error: {
+                code: failure.status,
+                errors: failure.reason === undefined ? [] : [{ reason: failure.reason }],
+              },
+            }),
+            {
+              status: failure.status,
+              headers:
+                failure.retryAfter === undefined
+                  ? { "content-type": "application/json" }
+                  : { "content-type": "application/json", "retry-after": failure.retryAfter },
+            },
+          ),
+        );
+      }
+
+      if (url.host === tokenHost && url.pathname === "/token") {
+        return tokenEndpoint(request, new URLSearchParams(body));
+      }
+
+      if (url.host === apiHost) return apiEndpoint(request, url.pathname, url.searchParams);
+
+      return yield* new HttpClientError.HttpClientError({
+        reason: new HttpClientError.TransportError({ request, cause: "Unknown fake host" }),
+      });
+    }),
+  );
+
+  const addCalendar = (
+    id: string,
+    fields: { summary?: string; timeZone?: string; primary?: boolean } = {},
+  ) => {
+    calendars.set(id, {
+      id,
+      summary: fields.summary ?? id,
+      timeZone: fields.timeZone ?? "America/Los_Angeles",
+      primary: fields.primary ?? false,
+      events: new Map(),
+    });
+  };
+
+  const putEvent = (calendarId: string, event: GoogleEventWire) => {
+    const calendar = calendars.get(calendarId);
+
+    if (calendar === undefined) throw new Error(`Unknown fake calendar ${calendarId}`);
+    sequence++;
+    calendar.events.set(event.id, { event: { ...event, etag: `"etag-${sequence}"` }, sequence });
+  };
+
+  const cancelEvent = (calendarId: string, id: string) => {
+    const previous = calendars.get(calendarId)?.events.get(id)?.event;
+
+    putEvent(
+      calendarId,
+      previous?.recurringEventId === undefined || previous.originalStartTime === undefined
+        ? { id, status: "cancelled" }
+        : {
+            id,
+            status: "cancelled",
+            recurringEventId: previous.recurringEventId,
+            originalStartTime: previous.originalStartTime,
+          },
+    );
+  };
+
+  const dropEvent = (calendarId: string, id: string) => {
+    calendars.get(calendarId)?.events.delete(id);
+  };
+
+  return {
+    client,
+    dropEvent,
+    layer: Layer.succeed(HttpClient.HttpClient, client),
+    requests,
+    addCalendar,
+    putEvent,
+    cancelEvent,
+    issueRefreshToken: () => {
+      const value = token("refresh");
+      refreshTokens.set(value, { revoked: false });
+
+      return Redacted.make(value);
+    },
+    revoke: (refreshToken: Redacted.Redacted<string>) => {
+      refreshTokens.set(Redacted.value(refreshToken), { revoked: true });
+    },
+    expireAccessTokens: () => accessTokens.clear(),
+    expireSyncTokens: () => syncTokens.clear(),
+    authorize: (fields: { challenge: string; redirectUri: string; scope?: string }) => {
+      const code = token("code");
+      codes.set(code, {
+        challenge: fields.challenge,
+        redirectUri: fields.redirectUri,
+        scope: fields.scope ?? grantedScope,
+      });
+
+      return code;
+    },
+    grantScope: (scope: string) => {
+      grantedScope = scope;
+    },
+    failNext: (match: string | ((path: string) => boolean), failure: Failure) => {
+      failures.push({
+        match: Predicate.isString(match) ? (path) => path.endsWith(match) : match,
+        failure,
+      });
+    },
+    setPageSize: (size: number | undefined) => {
+      pageSizeOverride = size;
+    },
+    holdRequests: (effect: Effect.Effect<void>) => {
+      hold = effect;
+    },
+    secrets: () => [
+      ...[...issued].filter((value) => !value.startsWith("sync-")),
+      Redacted.value(fakeClientSecret),
+    ],
+  };
+};
+
+export type FakeGoogle = ReturnType<typeof makeFakeGoogle>;
+
+export const timed = (dateTime: string, timeZone?: string): GoogleTimeJson =>
+  timeZone === undefined ? { dateTime } : { dateTime, timeZone };
+
+export const allDay = (date: string): GoogleTimeJson => ({ date });

@@ -34,17 +34,24 @@ export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav
 /** Decoded source identifier persisted with household calendar metadata. */
 export type CalendarSource = typeof CalendarSource.Type;
 
-/** Allowed poll interval in seconds for an ICS subscription. */
+/** A Google calendar, identified by its calendar list ID, read through a connected Google account. */
+export const GoogleLink = Schema.Struct({ accountId: Id, calendarId: Id });
+
+/** Decoded link from a fridgedoor calendar to a Google calendar. */
+export type GoogleLink = typeof GoogleLink.Type;
+
+/** Allowed poll interval in seconds for an ICS subscription or Google calendar. */
 export const PollIntervalSeconds = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 86_400 }),
 );
 
-/** Calendar metadata and source association. A null owner means the calendar has no household member owner. */
+/** Calendar metadata and source association. A null owner means the calendar has no household member owner. ICS calendars take a feed `url` and Google calendars a `google` link. */
 export const CalendarWrite = Schema.Struct({
   value: Calendar,
   source: CalendarSource,
   ownerId: Schema.NullOr(Id),
   url: Schema.optionalKey(Id),
+  google: Schema.optionalKey(GoogleLink),
   pollIntervalSeconds: Schema.optionalKey(PollIntervalSeconds),
   enabled: Schema.optionalKey(Schema.Boolean),
 });
@@ -55,7 +62,7 @@ export type CalendarWrite = typeof CalendarWrite.Type;
 /** Calendar metadata and subscription edits with a revision precondition. */
 export const CalendarUpdate = Schema.Struct({ ...CalendarWrite.fields, version: Version });
 
-/** Public ICS subscription settings and status. Feed URLs may contain private tokens. */
+/** Public ICS subscription or Google calendar sync settings and status. Feed URLs may contain private tokens and are never returned. */
 export const SubscriptionStatus = Schema.Struct({
   enabled: Schema.Boolean,
   pollIntervalSeconds: PollIntervalSeconds,
@@ -71,6 +78,7 @@ export const StoredCalendar = Schema.Struct({
   ownerId: Schema.NullOr(Id),
   version: Version,
   sync: Schema.optionalKey(SubscriptionStatus),
+  google: Schema.optionalKey(GoogleLink),
 });
 
 /** Event master and complete set of exceptions keyed by their original recurrence times. */
@@ -152,7 +160,7 @@ export class SubscriptionFeedError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("SubscriptionFeedError", { message: Schema.String }) {}
 
-/** HTTP 403 when a caller tries to edit events in an ICS subscription. */
+/** HTTP 403 when a caller tries to edit events in an ICS subscription or a Google calendar. */
 export class ReadOnlyCalendar extends Schema.TaggedError<
   ReadOnlyCalendar,
   { readonly brand: unique symbol }

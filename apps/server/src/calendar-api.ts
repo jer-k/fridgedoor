@@ -2,6 +2,7 @@ import type { EditError } from "@fridgedoor/calendar";
 import type { IcsError } from "@fridgedoor/calendar/ics";
 import type { NotFound as StoreNotFound, StaleWrite } from "@fridgedoor/calendar/sql";
 import type { IcsFeedError } from "@fridgedoor/calendar/sync";
+import type { GoogleCalendarError } from "@fridgedoor/calendar/google";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
@@ -12,12 +13,15 @@ import {
   NotFound,
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
+import type { GoogleNotConfigured } from "@fridgedoor/domain/google";
 import { ByteSize, Effect, Predicate, type Schema } from "effect";
 import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type SqlError } from "effect/sql";
+import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsByteLimit, IcsSubscriptions } from "./ics-subscriptions.ts";
+import { SyncScheduler } from "./sync-scheduler.ts";
 
 type StoreError =
   | EditError
@@ -55,6 +59,15 @@ const mapSubscriptionErrors = <A, R>(effect: Effect.Effect<A, StoreError | IcsFe
       kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
   });
 
+const mapGoogleCalendarErrors = <A, R>(
+  effect: Effect.Effect<A, StoreError | GoogleCalendarError | GoogleNotConfigured, R>,
+) =>
+  Effect.catchTags(effect, {
+    ...storeErrorHandlers,
+    GoogleCalendarError: ({ kind, message }) =>
+      kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
+  });
+
 const requireSameId = (actual: string, expected: string) =>
   actual === expected
     ? Effect.void
@@ -88,6 +101,8 @@ export const CalendarsHandlers = HttpApiBuilder.group(
     const sql = yield* SqlClient.SqlClient;
 
     const subscriptions = yield* IcsSubscriptions;
+    const google = yield* GoogleCalendars;
+    const scheduler = yield* SyncScheduler;
     const uploadLimit = yield* IcsByteLimit;
     const maxBodySize = ByteSize.bytes(uploadLimit);
 
@@ -99,6 +114,8 @@ export const CalendarsHandlers = HttpApiBuilder.group(
       .handle("create", ({ payload }) => {
         if (payload.source === "ics")
           return subscriptions.save(payload).pipe(mapSubscriptionErrors);
+
+        if (payload.source === "google") return google.save(payload).pipe(mapGoogleCalendarErrors);
 
         return sql
           .withTransaction(
@@ -120,14 +137,17 @@ export const CalendarsHandlers = HttpApiBuilder.group(
           if (source === "ics")
             return yield* subscriptions.save(payload, version).pipe(mapSubscriptionErrors);
 
+          if (source === "google")
+            return yield* google.save(payload, version).pipe(mapGoogleCalendarErrors);
+
           return yield* sql
             .withTransaction(
               Effect.gen(function* () {
                 const current = yield* household.getCalendar(value.id);
 
-                if (current.source === "ics") {
+                if (current.source === "ics" || current.source === "google") {
                   return yield* new InvalidCalendarRequest({
-                    message: "Calendar source cannot be changed from ICS",
+                    message: `Calendar source cannot be changed from ${current.source === "ics" ? "ICS" : "Google"}`,
                   });
                 }
 
@@ -148,10 +168,17 @@ export const CalendarsHandlers = HttpApiBuilder.group(
               yield* household.removeOwner(calendarId);
             }),
           )
-          .pipe(subscriptions.withPermit(calendarId), mapStoreErrors),
+          .pipe(scheduler.withPermit(calendarId), mapStoreErrors),
       )
-      .handle("refresh", ({ params }) =>
-        subscriptions.refresh(params.calendarId).pipe(mapSubscriptionErrors),
+      .handle("refresh", ({ params: { calendarId } }) =>
+        Effect.gen(function* () {
+          const current = yield* household.getCalendar(calendarId).pipe(mapStoreErrors);
+
+          if (current.source === "google")
+            return yield* google.refresh(calendarId).pipe(mapGoogleCalendarErrors);
+
+          return yield* subscriptions.refresh(calendarId).pipe(mapSubscriptionErrors);
+        }),
       )
       .handleRaw("importIcs", ({ params, request, query }) =>
         Effect.gen(function* () {
@@ -259,5 +286,30 @@ export const EventsHandlers = HttpApiBuilder.group(
         return store.occurrences({ from, to, timeZone }, scope).pipe(mapStoreErrors);
       })
       .handle("changes", () => Effect.succeed(store.changes));
+  }),
+);
+
+export const GoogleHandlers = HttpApiBuilder.group(
+  FridgedoorApi,
+  "google",
+  Effect.fn(function* (handlers) {
+    const google = yield* GoogleCalendars;
+
+    return handlers
+      .handle("status", () => Effect.succeed(google.status()))
+      .handle("listAccounts", () => google.listAccounts())
+      .handle("connect", ({ payload }) => google.connect(payload.refreshToken))
+      .handle("disconnect", ({ params }) =>
+        google
+          .disconnect(params.accountId)
+          .pipe(Effect.catchTag("NotFound", storeErrorHandlers.NotFound)),
+      )
+      .handle("listCalendars", ({ params }) =>
+        google
+          .listCalendars(params.accountId)
+          .pipe(Effect.catchTag("NotFound", storeErrorHandlers.NotFound)),
+      )
+      .handle("startAuthorization", ({ payload }) => google.startAuthorization(payload.loginHint))
+      .handle("completeAuthorization", ({ query }) => google.completeAuthorization(query));
   }),
 );

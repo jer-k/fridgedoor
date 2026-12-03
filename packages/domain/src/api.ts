@@ -20,6 +20,17 @@ import {
   SubscriptionFeedError,
   Version,
 } from "./calendar.ts";
+import {
+  ConnectGoogleAccount,
+  GoogleAccount,
+  GoogleAuthorization,
+  GoogleCalendarEntry,
+  GoogleCallbackQuery,
+  GoogleNotConfigured,
+  GoogleRequestFailed,
+  GoogleStatus,
+  StartGoogleAuthorization,
+} from "./google.ts";
 import { DatabaseUnavailable, Health } from "./health.ts";
 
 /** System health endpoint. A failed database probe returns HTTP 503. */
@@ -38,9 +49,10 @@ const eventParams = { calendarId: Id, uid: Id };
 
 const precondition = { version: Version };
 
-const subscriptionErrors = [
+const calendarSyncErrors = [
   ...CalendarErrors,
   SubscriptionFeedError.pipe(HttpApiSchema.status(422)),
+  GoogleNotConfigured.pipe(HttpApiSchema.status(503)),
   CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
 ] as const;
 
@@ -84,13 +96,13 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   HttpApiEndpoint.post("create", "/api/calendars", {
     payload: CalendarWrite,
     success: StoredCalendar.pipe(HttpApiSchema.status(201)),
-    error: subscriptionErrors,
+    error: calendarSyncErrors,
   }),
   HttpApiEndpoint.put("update", "/api/calendars/:calendarId", {
     params: calendarParams,
     payload: CalendarUpdate,
     success: StoredCalendar,
-    error: subscriptionErrors,
+    error: calendarSyncErrors,
   }),
   HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId", {
     params: calendarParams,
@@ -101,7 +113,7 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   HttpApiEndpoint.post("refresh", "/api/calendars/:calendarId/refresh", {
     params: calendarParams,
     success: StoredCalendar,
-    error: subscriptionErrors,
+    error: calendarSyncErrors,
   }),
   HttpApiEndpoint.post("importIcs", "/api/calendars/:calendarId/import", {
     params: calendarParams,
@@ -163,10 +175,55 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
   }),
 ) {}
 
+const googleErrors = [
+  ...CalendarErrors,
+  GoogleRequestFailed.pipe(HttpApiSchema.status(422)),
+  GoogleNotConfigured.pipe(HttpApiSchema.status(503)),
+] as const;
+
+const accountParams = { accountId: Id };
+
+/**
+ * Google account connection and calendar discovery. The API has no authentication, so it must only be reachable by the household.
+ * Refresh tokens are accepted but never returned.
+ */
+export class GoogleGroup extends HttpApiGroup.make("google").add(
+  HttpApiEndpoint.get("status", "/api/google", { success: GoogleStatus }),
+  HttpApiEndpoint.get("listAccounts", "/api/google/accounts", {
+    success: Schema.Array(GoogleAccount),
+  }),
+  HttpApiEndpoint.post("connect", "/api/google/accounts", {
+    payload: ConnectGoogleAccount,
+    success: GoogleAccount.pipe(HttpApiSchema.status(201)),
+    error: googleErrors,
+  }),
+  HttpApiEndpoint.delete("disconnect", "/api/google/accounts/:accountId", {
+    params: accountParams,
+    success: HttpApiSchema.NoContent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("listCalendars", "/api/google/accounts/:accountId/calendars", {
+    params: accountParams,
+    success: Schema.Array(GoogleCalendarEntry),
+    error: googleErrors,
+  }),
+  HttpApiEndpoint.post("startAuthorization", "/api/google/oauth/start", {
+    payload: StartGoogleAuthorization,
+    success: GoogleAuthorization,
+    error: googleErrors,
+  }),
+  HttpApiEndpoint.get("completeAuthorization", "/api/google/oauth/callback", {
+    query: GoogleCallbackQuery,
+    success: Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/plain" })),
+    error: googleErrors,
+  }).annotate(HttpApi.RedactedNames, { query: ["code", "state", "error"] }),
+) {}
+
 /** Shared HTTP contract for health, household members, calendar data and change notifications. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   MembersGroup,
   CalendarsGroup,
   EventsGroup,
+  GoogleGroup,
 ) {}

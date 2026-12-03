@@ -6,7 +6,12 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
-import { membersTable, ownersTable, subscriptionsTable } from "./migrations/index.ts";
+import {
+  googleCalendarsTable,
+  membersTable,
+  ownersTable,
+  subscriptionsTable,
+} from "./migrations/index.ts";
 
 interface MemberRow extends MemberDetails {
   readonly id: string;
@@ -23,6 +28,11 @@ interface CalendarRow {
   readonly next_attempt_at: string | null;
   readonly last_sync_at: string | null;
   readonly last_error: string | null;
+  readonly google_account_id: string | null;
+  readonly google_calendar_id: string | null;
+  readonly google_poll_interval_seconds: number | null;
+  readonly google_enabled: number | null;
+  readonly google_next_attempt_at: string | null;
 }
 
 const decodeCalendar = Schema.decodeEffect(Schema.fromJsonString(Calendar));
@@ -36,16 +46,36 @@ const readCalendar = (row: CalendarRow) =>
       source: row.source ?? "local",
     };
 
-    if (calendar.source !== "ics") return calendar;
+    if (calendar.source === "ics") {
+      return {
+        ...calendar,
+        sync: {
+          enabled: row.enabled === 1,
+          pollIntervalSeconds: row.poll_interval_seconds ?? 900,
+          lastSyncAt: row.last_sync_at,
+          lastError: row.last_error,
+          nextAttemptAt: row.next_attempt_at,
+        },
+      };
+    }
+
+    if (
+      calendar.source !== "google" ||
+      row.google_account_id === null ||
+      row.google_calendar_id === null
+    ) {
+      return calendar;
+    }
 
     return {
       ...calendar,
+      google: { accountId: row.google_account_id, calendarId: row.google_calendar_id },
       sync: {
-        enabled: row.enabled === 1,
-        pollIntervalSeconds: row.poll_interval_seconds ?? 900,
+        enabled: row.google_enabled === 1,
+        pollIntervalSeconds: row.google_poll_interval_seconds ?? 300,
         lastSyncAt: row.last_sync_at,
         lastError: row.last_error,
-        nextAttemptAt: row.next_attempt_at,
+        nextAttemptAt: row.google_next_attempt_at,
       },
     };
   });
@@ -59,6 +89,7 @@ const makeHousehold = Effect.gen(function* () {
   const members = sql(membersTable);
   const owners = sql(ownersTable);
   const subscriptions = sql(subscriptionsTable);
+  const googleCalendars = sql(googleCalendarsTable);
   const sync = sql(names.syncState);
 
   const listMembers = () =>
@@ -144,10 +175,14 @@ const makeHousehold = Effect.gen(function* () {
 
   const calendarRows = () => sql`
     SELECT c.data, c.version, o.member_id, o.source,
-      s.poll_interval_seconds, s.enabled, s.next_attempt_at, f.last_sync_at, f.last_error
+      s.poll_interval_seconds, s.enabled, s.next_attempt_at, f.last_sync_at, f.last_error,
+      g.account_id AS google_account_id, g.google_calendar_id,
+      g.poll_interval_seconds AS google_poll_interval_seconds, g.enabled AS google_enabled,
+      g.next_attempt_at AS google_next_attempt_at
     FROM ${calendars} c LEFT JOIN ${owners} o
       ON o.calendar_id = c.id AND o.namespace = ${namespace}
     LEFT JOIN ${subscriptions} s ON s.namespace = o.namespace AND s.calendar_id = o.calendar_id
+    LEFT JOIN ${googleCalendars} g ON g.namespace = o.namespace AND g.calendar_id = o.calendar_id
     LEFT JOIN ${sync} f ON f.calendar_id = c.id
   `;
 
@@ -179,7 +214,9 @@ const makeHousehold = Effect.gen(function* () {
 
           if (row === undefined) return yield* new NotFound({ id: calendarId });
 
-          if (row.source === "ics") return yield* new ReadOnlyCalendar({ id: calendarId });
+          if (row.source === "ics" || row.source === "google") {
+            return yield* new ReadOnlyCalendar({ id: calendarId });
+          }
 
           return yield* operation;
         }),

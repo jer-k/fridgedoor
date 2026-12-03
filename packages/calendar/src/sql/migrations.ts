@@ -26,9 +26,11 @@ export const calendarTables = Effect.fn(function* (options: CalendarSqlOptions =
     events: prefix + "events",
     overrides: prefix + "overrides",
     syncState: prefix + "sync_state",
+    remoteEvents: prefix + "remote_events",
     migrations: prefix + "migrations",
     rangeIndex: prefix + "event_range_idx",
     overrideRangeIndex: prefix + "override_range_idx",
+    remoteSeriesIndex: prefix + "remote_series_idx",
   };
 });
 
@@ -103,6 +105,26 @@ export const migrateCalendar = Effect.fn(function* (options: CalendarSqlOptions 
         yield* sql`ALTER TABLE ${sync} ADD COLUMN effective_url TEXT`;
         yield* sql`ALTER TABLE ${sync} ADD COLUMN last_error TEXT`;
         yield* sql`ALTER TABLE ${sync} ADD COLUMN failure_count INTEGER NOT NULL DEFAULT 0`;
+      }),
+      "3_remote_events": Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const remote = sql(names.remoteEvents);
+
+        yield* sql`
+          CREATE TABLE ${remote} (
+            calendar_id TEXT NOT NULL REFERENCES ${sql(names.calendars)}(id) ON DELETE CASCADE,
+            remote_id TEXT NOT NULL,
+            series_id TEXT NOT NULL,
+            uid TEXT,
+            recurrence_key TEXT,
+            etag TEXT,
+            data TEXT NOT NULL,
+            PRIMARY KEY (calendar_id, remote_id)
+          )
+        `;
+        yield* sql`
+          CREATE INDEX ${sql(names.remoteSeriesIndex)} ON ${remote}(calendar_id, series_id)
+        `;
       }),
     }),
   }).pipe(Effect.provideService(SqlClient.SqlClient, sql));

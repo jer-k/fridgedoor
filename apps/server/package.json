@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env src/main.ts",
-    "start": "node --env-file-if-exists=.env src/main.ts"
+    "start": "node --env-file-if-exists=.env src/main.ts",
+    "google:connect": "node --env-file-if-exists=.env src/google-connect.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

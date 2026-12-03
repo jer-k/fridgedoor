@@ -28,6 +28,7 @@ import { layerUrl } from "../src/database.ts";
 import { Household } from "../src/household.ts";
 import { IcsSubscriptions } from "../src/ics-subscriptions.ts";
 import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { SyncScheduler } from "../src/sync-scheduler.ts";
 import { googleUrl, ics, lastModified, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
 const options = { maxBytes: 1024, timeoutMs: 100, maxRedirects: 2 };
@@ -360,6 +361,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
           const fake = makeFakeFeed(({ url }) => Queue.offerUnsafe(arrivals, url));
 
           const worker = IcsSubscriptions.layer.pipe(
+            Layer.provideMerge(SyncScheduler.layer),
             Layer.provideMerge(Household.layer),
             Layer.provide(fake.layer),
             Layer.provide(IcsFeedPolicy.layer),
@@ -374,6 +376,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
             Effect.gen(function* () {
               const services = yield* Layer.build(worker);
               const subscriptions = Context.get(services, IcsSubscriptions);
+              const scheduler = Context.get(services, SyncScheduler);
               const household = Context.get(services, Household);
 
               const settings = {
@@ -435,7 +438,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               assert.equal(fake.requests.length, 1);
               assert.equal(updated.sync?.pollIntervalSeconds, 20);
               yield* advanceToPoll(updated.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(id)(Effect.void);
+              yield* scheduler.withPermit(id)(Effect.void);
               assert.equal(fake.requests.at(-1)?.etag, '"1"');
               const exported = yield* store.exportIcs(id);
               assert.include(exported, "X-FEED-NAME:Original metadata");
@@ -450,7 +453,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               fake.replies.set(googleUrl, { kind: "redirect", location: blocked });
 
               yield* advanceToPoll(healthy.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(id)(Effect.void);
+              yield* scheduler.withPermit(id)(Effect.void);
               const failed = yield* household.getCalendar(id);
               const state = yield* store.getSyncState(id);
 
@@ -467,7 +470,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
 
               fake.replies.set(googleUrl, { kind: "network" });
               yield* advanceToPoll(failed.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(id)(Effect.void);
+              yield* scheduler.withPermit(id)(Effect.void);
               const secondFailure = yield* household.getCalendar(id);
 
               assert.equal((yield* store.getSyncState(id))?.value.failureCount, 2);
@@ -480,7 +483,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
 
               fake.replies.set(googleUrl, snapshot('"1"', recurring));
               yield* advanceToPoll(secondFailure.sync?.nextAttemptAt);
-              yield* subscriptions.withPermit(id)(Effect.void);
+              yield* scheduler.withPermit(id)(Effect.void);
               const recovered = yield* household.getCalendar(id);
 
               assert.isNull(recovered.sync?.lastError);
@@ -510,7 +513,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               assert.equal(yield* Queue.take(arrivals), address);
 
               yield* advanceToPoll(next.sync?.nextAttemptAt, address);
-              yield* subscriptions.withPermit(nextId)(Effect.void);
+              yield* scheduler.withPermit(nextId)(Effect.void);
               assert.equal(fake.requests.at(-1)?.etag, '"next"');
               assert.isFalse(slow?.signal.aborted);
 

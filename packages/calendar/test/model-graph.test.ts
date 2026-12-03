@@ -13,7 +13,7 @@ test.each(["model", "layout", "ui", "ui/month", "ui/mini-month", "ui/time-grid"]
       const forbidden = /(?:^|\/)(?:@fridgedoor\/carousel|packages\/carousel|rrule-temporal|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
       const uiKit = /(?:^|\/)@effect\/ui-kit(?:\/|$)/;
       const allowUiKit = process.argv[2] === "ui/mini-month";
-      const serverModule = /\/(?:recurrence|edits|rrule-adapter|ics|time)\.ts$/;
+      const serverModule = /\/(?:recurrence|edits|rrule-adapter|ics|time|sync|google(?:-[a-z]+)?)\.ts$|\/calendar\/src\/sql\//;
       registerHooks({
         resolve(specifier, context, nextResolve) {
           const resolved = nextResolve(specifier, context);
