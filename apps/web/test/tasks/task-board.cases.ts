@@ -1,0 +1,99 @@
+import { UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Case } from "@effect/ui/testing";
+import { Schema } from "effect";
+import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
+import {
+  boardFake,
+  boardProps,
+  chores,
+  exampleOccurrence,
+  routinesView,
+  sharedDone,
+} from "./board-fixtures.ts";
+
+const ExampleMessage = UiSchema.TaggedEnum({ RequestedViewTaskBoard: { viewId: Schema.String } });
+
+const TaskBoardExample = Html.component({
+  name: "TaskBoardExample",
+  model: Schema.Struct({ viewId: Schema.optional(Schema.String) }),
+  props: Schema.Struct({
+    viewId: Schema.optional(Schema.String),
+    density: Schema.optional(Schema.Literal("wall")),
+    width: Schema.optional(Schema.String),
+    error: Schema.optional(Schema.Literal("unavailable")),
+  }),
+  message: ExampleMessage,
+}).make({
+  init: ({ props }) => ({ viewId: props.viewId }),
+  update: { RequestedViewTaskBoard: ($, { viewId }) => $.evolve({ viewId }) },
+  view: (h, { viewId }) =>
+    h.main
+      .style({
+        maxWidth: h.props.width ?? "none",
+        margin: "auto",
+        paddingInline: "1rem",
+      })
+      .children(
+        TaskBoardNoDeps(h, {
+          props: { ...boardProps, viewId, density: h.props.density, initialError: h.props.error },
+          onEmit: {
+            RequestedView: ({ viewId }) => ExampleMessage.RequestedViewTaskBoard({ viewId }),
+          },
+        }),
+      ),
+});
+
+export const TaskBoardCases = Case.make(TaskBoardExample, {
+  "empty-household": { props: {}, layer: boardFake([], []) },
+  "by-person": { props: {}, layer: boardFake(chores) },
+  "by-time-of-day": { props: { viewId: routinesView.id }, layer: boardFake(chores) },
+  "shared-done": { props: {}, layer: boardFake([sharedDone]) },
+  "all-done": {
+    props: {},
+    layer: boardFake(
+      chores.map((item) => ({
+        ...item,
+        slots: item.slots.map((slot) => ({ ...slot, status: "done", completedBy: slot.memberId })),
+      })),
+    ),
+  },
+  "late-and-missed": {
+    props: { viewId: routinesView.id },
+    layer: boardFake([
+      ...chores,
+      exampleOccurrence("Laundry", {
+        icon: "🧺",
+        day: "2026-11-30",
+        slots: [{ memberId: null, status: "late", completedBy: null, at: null }],
+      }),
+      exampleOccurrence("Stretch", {
+        icon: "🤸",
+        day: "2026-11-30",
+        partOfDay: "morning",
+        slots: [{ memberId: null, status: "missed", completedBy: null, at: null }],
+      }),
+    ]),
+  },
+  wall: {
+    props: { density: "wall" },
+    layer: boardFake(
+      chores.map((item) => {
+        if (item.id === sharedDone.id) return sharedDone;
+
+        return {
+          ...item,
+          slots: item.slots.map((slot) => {
+            if (item.id === "teeth" && slot.memberId === "max") {
+              return { ...slot, status: "done", completedBy: "max" };
+            }
+
+            return item.id === "toy" ? { ...slot, status: "skipped" } : slot;
+          }),
+        };
+      }),
+    ),
+  },
+  "portrait-phone": { props: { width: "358px" }, layer: boardFake(chores) },
+  "error-toast": { props: { error: "unavailable" }, layer: boardFake(chores) },
+});
