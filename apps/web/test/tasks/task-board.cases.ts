@@ -12,7 +12,9 @@ import {
   sharedDone,
 } from "./board-fixtures.ts";
 
-const ExampleMessage = UiSchema.TaggedEnum({ RequestedViewTaskBoard: { viewId: Schema.String } });
+const ExampleMessage = UiSchema.TaggedEnum({
+  RequestedViewTaskBoard: { viewId: Schema.optional(Schema.String) },
+});
 
 const TaskBoardExample = Html.component({
   name: "TaskBoardExample",

@@ -1,11 +1,23 @@
-import { ListTaskOccurrences } from "#queries/task-board";
+import { ListTaskOccurrences, ListTaskViews } from "#queries/task-board";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Clock, Deferred, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { TaskBoardNoDeps, WriteCompletion } from "../../src/tasks/task-board.ts";
-import { boardFake, boardProps, exampleOccurrence } from "./board-fixtures.ts";
+import {
+  TaskBoardEvents,
+  TaskBoardMessage,
+  TaskBoardNoDeps,
+  WriteCompletion,
+} from "../../src/tasks/task-board.ts";
+import {
+  boardFake,
+  boardProps,
+  exampleOccurrence,
+  personView,
+  routinesView,
+  savedViews,
+} from "./board-fixtures.ts";
 
 it.effect("starts live work only for the mounted live board and rolls over at local midnight", () =>
   Effect.gen(function* () {
@@ -192,4 +204,50 @@ it.effect(
         ),
       );
     }),
+);
+
+it.effect("repairs the route once when the selected view is deleted remotely", () =>
+  Effect.gen(function* () {
+    let views = savedViews;
+    const props = { ...boardProps, viewId: routinesView.id };
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, props);
+
+      yield* play.click(HtmlLocator.role("button", { name: "Edit view" }));
+      expect(play.root.emitted).toEqual([]);
+
+      views = [personView];
+      play.root.send(TaskBoardMessage.ReceivedChange());
+      yield* TestHost.settle;
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("This view was deleted on another device.");
+
+      const fallback = TaskBoardEvents.RequestedView({ viewId: personView.id });
+      expect(play.root.emitted).toEqual([fallback]);
+
+      yield* play.click(HtmlLocator.role("button", { name: "Close" }));
+      play.root.send(TaskBoardMessage.ReceivedChange());
+      yield* TestHost.settle;
+      expect(play.root.emitted).toEqual([fallback]);
+
+      play.root.setProps({ ...props, viewId: personView.id });
+      views = [];
+      play.root.send(TaskBoardMessage.ReceivedChange());
+      yield* TestHost.settle;
+      expect(play.root.emitted).toEqual([
+        fallback,
+        TaskBoardEvents.RequestedView({ viewId: undefined }),
+      ]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          boardFake([]),
+          ListTaskViews.toLayer(() => Effect.sync(() => views)),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
 );

@@ -5,7 +5,7 @@ import { AppRoute } from "../routes.ts";
 import { TaskBoard } from "../tasks/task-board.ts";
 
 const TasksPageMessage = UiSchema.TaggedEnum({
-  RequestedViewTaskBoard: { viewId: Schema.String },
+  RequestedViewTaskBoard: { viewId: Schema.optional(Schema.String) },
 });
 
 export const TasksPage = Html.component({

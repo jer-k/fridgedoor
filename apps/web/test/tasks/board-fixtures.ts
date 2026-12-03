@@ -1,3 +1,4 @@
+import { EditorWriteError } from "../../src/tasks/editor-controls.ts";
 import { ListMembers, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
 import { UtcValue } from "@fridgedoor/calendar/model";
 import type { Member } from "@fridgedoor/domain/calendar";
@@ -10,6 +11,9 @@ import {
 import { Effect, Layer, Stream } from "effect";
 import { BoardChanges } from "../../src/tasks/board-changes.ts";
 import { RefreshBoard, SampleBoardClock, WriteCompletion } from "../../src/tasks/task-board.ts";
+
+import { DeleteTask, SaveTask } from "../../src/tasks/task-editor.ts";
+import { DeleteView, SaveView } from "../../src/tasks/task-view-editor.ts";
 
 export const day = "2026-12-01";
 
@@ -160,6 +164,18 @@ export const boardFake = (
         ListTaskViews.toLayer(() => Effect.succeed(views)),
         ListTasks.toLayer(() => Effect.succeed(definitions(initial))),
         ListTaskOccurrences.toLayer(() => Effect.sync(() => occurrences)),
+        SaveTask.toLayer(() =>
+          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t save this task." })),
+        ),
+        DeleteTask.toLayer(() =>
+          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t delete this task." })),
+        ),
+        SaveView.toLayer(() =>
+          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t save this view." })),
+        ),
+        DeleteView.toLayer(() =>
+          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t delete this view." })),
+        ),
         RefreshBoard.layer,
         SampleBoardClock.layer,
         Layer.succeed(BoardChanges, changes),

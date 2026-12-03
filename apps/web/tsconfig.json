@@ -8,7 +8,7 @@
     { "path": "../../packages/calendar" }
   ],
   "compilerOptions": {
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "lib": ["ES2024", "ESNext.Temporal", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "node"]
   }
 }

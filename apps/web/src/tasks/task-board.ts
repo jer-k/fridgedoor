@@ -4,11 +4,12 @@ import { Html, HtmlSubscription } from "@effect/ui/html";
 import { Menu, Tabs } from "@effect/ui-kit";
 import type { Member } from "@fridgedoor/domain/calendar";
 import {
+  Task,
   TaskCompletionTarget,
   TaskOccurrenceQuery,
   TaskSlotStatus,
   type TaskOccurrence,
-  type TaskView,
+  TaskView,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -22,6 +23,18 @@ import {
   nextBoardRefresh,
 } from "./board-time.ts";
 import { groupBoard, type BoardRow, type Slot } from "./group-board.ts";
+import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
+import { DeleteView, SaveView, TaskViewEditorNoDeps } from "./task-view-editor.ts";
+
+const BoardEditor = UiSchema.TaggedEnum({
+  NewTask: { position: Schema.Int },
+  Task: { id: Task.fields.id },
+  NewView: { position: Schema.Int },
+  View: { id: TaskView.fields.id },
+});
+
+const nextPosition = (items: ReadonlyArray<{ readonly position: number }>) =>
+  items.reduce((next, { position }) => Math.max(next, position + 1), 0);
 
 const WriteStatus = Schema.Literals(["done", "skipped", "undo"]);
 
@@ -39,6 +52,14 @@ const CompletionPatch = Schema.Struct({
 });
 
 export const TaskBoardMessage = UiSchema.TaggedEnum({
+  ClickedAddTask: {},
+  ClickedTaskTitle: { taskId: Schema.String },
+  ClickedAddView: {},
+  ClickedEditView: { viewId: Schema.String },
+  RequestedCloseTaskEditor: {},
+  RequestedCloseTaskViewEditor: {},
+  CreatedTaskViewEditor: { viewId: Schema.String },
+  FoundMissingView: { viewId: Schema.String },
   SelectedViewTabs: { viewId: Schema.String },
   RequestedOpenTaskMenu: { menuId: Schema.String },
   RequestedCloseTaskMenu: { menuId: Schema.String },
@@ -53,7 +74,9 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   ReadBoardClock: { now: Schema.Finite },
 });
 
-export const TaskBoardEvents = UiSchema.TaggedEnum({ RequestedView: { viewId: Schema.String } });
+export const TaskBoardEvents = UiSchema.TaggedEnum({
+  RequestedView: { viewId: Schema.optional(Schema.String) },
+});
 
 const matchesTarget = (occurrence: TaskOccurrence, target: typeof TaskCompletionTarget.Type) =>
   occurrence.taskId === target.taskId &&
@@ -147,6 +170,14 @@ const selectedView = (views: ReadonlyArray<TaskView>, viewId: string | undefined
 const getValue = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isSuccess(result) ? result.value : undefined;
 
+const editorItem = <A extends { readonly id: string }, E>(
+  result: AsyncResult.AsyncResult<ReadonlyArray<A>, E>,
+  id: string,
+) =>
+  AsyncResult.isSuccess(result)
+    ? (result.value.find((item) => item.id === id) ?? "deleted")
+    : "unavailable";
+
 const Board = Html.component({
   name: "TaskBoard",
   props: Schema.Struct({
@@ -163,6 +194,7 @@ const Board = Html.component({
     openMenu: Schema.NullOr(Schema.String),
     error: Schema.NullOr(WriteError),
     pendingWrites: Schema.Array(CompletionPatch),
+    editor: Schema.NullOr(BoardEditor),
   }),
   restore: false,
   message: TaskBoardMessage,
@@ -407,24 +439,29 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
       "data-inline-controls": inline ? "" : undefined,
     })
     .children(
-      h.div
-        .attr("data-part", "task-description")
-        .children(
-          icon === undefined
-            ? null
-            : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
-          h.div(
-            h.strong.attr("data-part", "task-title").children(title),
-            h.div
-              .attr("data-part", "task-detail")
-              .children(
-                context.day === null ? null : h.span(context.day),
-                time,
-                late ? h.span.attr("data-task-marker", "late").children("Late") : null,
-                inline && firstSlot !== undefined ? SlotDetails(h, firstSlot, row, context) : null,
-              ),
-          ),
+      h.div.attr("data-part", "task-description").children(
+        icon === undefined
+          ? null
+          : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
+        h.div(
+          h.button
+            .attrs({
+              "data-part": "task-title",
+              "aria-haspopup": "dialog",
+              type: "button",
+            })
+            .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
+            .children(title),
+          h.div
+            .attr("data-part", "task-detail")
+            .children(
+              context.day === null ? null : h.span(context.day),
+              time,
+              late ? h.span.attr("data-task-marker", "late").children("Late") : null,
+              inline && firstSlot !== undefined ? SlotDetails(h, firstSlot, row, context) : null,
+            ),
         ),
+      ),
       h.div
         .attr("data-part", "task-slots")
         .children(slots.map((current) => SlotControls(h, current, row, context, inline))),
@@ -438,8 +475,54 @@ export const TaskBoardNoDeps = Board.make({
     openMenu: null,
     error: props.initialError ?? null,
     pendingWrites: [],
+    editor: null,
   }),
   update: {
+    ClickedAddTask: ($) =>
+      $.evolve({
+        editor: BoardEditor.NewTask({
+          position: nextPosition(getValue($.queries.tasks) ?? []),
+        }),
+      }),
+    ClickedTaskTitle: ($, { taskId }) => {
+      const task = getValue($.queries.tasks)?.find(({ id }) => id === taskId);
+
+      return task === undefined
+        ? $.model
+        : $.evolve({
+            editor: BoardEditor.Task({ id: task.id }),
+          });
+    },
+    ClickedAddView: ($) =>
+      $.evolve({
+        editor: BoardEditor.NewView({
+          position: nextPosition(getValue($.queries.views) ?? []),
+        }),
+      }),
+    ClickedEditView: ($, { viewId }) => {
+      const view = getValue($.queries.views)?.find(({ id }) => id === viewId);
+
+      return view === undefined
+        ? $.model
+        : $.evolve({
+            editor: BoardEditor.View({ id: view.id }),
+          });
+    },
+    RequestedCloseTaskEditor: ($) => $.evolve({ editor: null }),
+    RequestedCloseTaskViewEditor: ($) => $.evolve({ editor: null }),
+    CreatedTaskViewEditor: ($, { viewId }) =>
+      $.evolve({ editor: null }).emit(TaskBoardEvents.RequestedView({ viewId })),
+    FoundMissingView: ($, { viewId }) => {
+      const views = getValue($.queries.views);
+
+      if ($.props.viewId !== viewId || views === undefined) return $.model;
+
+      const fallback = selectedView(views, viewId);
+
+      return fallback?.id === viewId
+        ? $.model
+        : $.emit(TaskBoardEvents.RequestedView({ viewId: fallback?.id }));
+    },
     SelectedViewTabs: ($, { viewId }) =>
       $.evolve({ openMenu: null }).emit(TaskBoardEvents.RequestedView({ viewId })),
     RequestedOpenTaskMenu: ($, { menuId }) => $.evolve({ openMenu: menuId }),
@@ -473,7 +556,17 @@ export const TaskBoardNoDeps = Board.make({
     },
   },
   subscriptions: ({ model, props, queries }) => {
-    if (!model.live) return [];
+    const { viewId } = props;
+    const views = getValue(queries.views);
+
+    const missingView =
+      viewId !== undefined && views !== undefined && selectedView(views, viewId)?.id !== viewId
+        ? Subscription.make("missing-view", viewId, (viewId) =>
+            Stream.make(TaskBoardMessage.FoundMissingView({ viewId })),
+          )
+        : null;
+
+    if (!model.live) return [missingView];
 
     const wakeAt =
       model.now === null
@@ -481,6 +574,7 @@ export const TaskBoardNoDeps = Board.make({
         : nextBoardRefresh(model.now, props.timeZone, getValue(queries.occurrences) ?? []);
 
     return [
+      missingView,
       Subscription.make(
         "changes",
         Stream.unwrap(BoardChanges).pipe(Stream.as(TaskBoardMessage.ReceivedChange())),
@@ -602,19 +696,80 @@ export const TaskBoardNoDeps = Board.make({
       );
     };
 
+    const memberList = getValue(members) ?? [];
+    const { editor } = model;
+    const editingTask = Predicate.isTagged("Task")(editor);
+    const editingView = Predicate.isTagged("View")(editor);
+
+    const taskEditor =
+      (editingTask || Predicate.isTagged("NewTask")(editor)) && model.now !== null
+        ? TaskEditorNoDeps(h, {
+            key: editingTask ? editor.id : undefined,
+            props: {
+              task: editingTask ? editorItem(tasks, editor.id) : null,
+              position: editingTask ? 0 : editor.position,
+              members: memberList,
+              today: localDay(model.now, timeZone),
+              timeZone,
+            },
+            onEmit: { RequestedClose: () => TaskBoardMessage.RequestedCloseTaskEditor() },
+          })
+        : null;
+
+    const viewEditor =
+      editingView || Predicate.isTagged("NewView")(editor)
+        ? TaskViewEditorNoDeps(h, {
+            key: editingView ? editor.id : undefined,
+            props: {
+              view: editingView ? editorItem(views, editor.id) : null,
+              position: editingView ? 0 : editor.position,
+              members: memberList,
+            },
+            onEmit: {
+              RequestedClose: () => TaskBoardMessage.RequestedCloseTaskViewEditor(),
+              Created: ({ viewId }) => TaskBoardMessage.CreatedTaskViewEditor({ viewId }),
+              Deleted: () => TaskBoardMessage.RequestedCloseTaskViewEditor(),
+            },
+          })
+        : null;
+
     return h.section.attrs({ "data-task-board": "", "data-density": density }).children(
-      h.header
-        .attr("data-part", "task-header")
-        .children(
-          h.h2("Tasks"),
-          dateText === undefined
-            ? null
-            : h.p
-                .attr("data-part", "task-date")
-                .children(
-                  dateText.length === 1 ? dateText[0] : `${dateText[0]} – ${dateText.at(-1)}`,
-                ),
-        ),
+      h.header.attr("data-part", "task-header").children(
+        h.h2("Tasks"),
+        dateText === undefined
+          ? null
+          : h.p
+              .attr("data-part", "task-date")
+              .children(
+                dateText.length === 1 ? dateText[0] : `${dateText[0]} – ${dateText.at(-1)}`,
+              ),
+        h.button
+          .class("editor-button editor-primary")
+          .attrs({ type: "button", "aria-haspopup": "dialog" })
+          .disabled(
+            model.now === null || !AsyncResult.isSuccess(tasks) || !AsyncResult.isSuccess(members),
+          )
+          .on("click", TaskBoardMessage.ClickedAddTask())
+          .children("Add task"),
+      ),
+      h.div.class("task-view-actions").children(
+        h.button
+          .class("editor-button")
+          .attrs({ type: "button", "aria-haspopup": "dialog" })
+          .disabled(!AsyncResult.isSuccess(views) || !AsyncResult.isSuccess(members))
+          .on("click", TaskBoardMessage.ClickedAddView())
+          .children("Add view"),
+        view === undefined
+          ? null
+          : h.button
+              .class("editor-button")
+              .attrs({ type: "button", "aria-haspopup": "dialog" })
+              .disabled(!AsyncResult.isSuccess(members))
+              .on("click", TaskBoardMessage.ClickedEditView({ viewId: view.id }))
+              .children("Edit view"),
+      ),
+      taskEditor,
+      viewEditor,
       view === undefined
         ? renderBoard()
         : Tabs(h, {
@@ -669,6 +824,10 @@ export const TaskBoard = TaskBoardNoDeps.pipe(
       ListTasks.layer,
       ListTaskOccurrences.layer,
       WriteCompletion.layer,
+      SaveTask.layer,
+      DeleteTask.layer,
+      SaveView.layer,
+      DeleteView.layer,
       RefreshBoard.layer,
       SampleBoardClock.layer,
       BoardChanges.layer,

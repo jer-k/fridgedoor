@@ -124,3 +124,148 @@ test("refetches tasks created while the SSE connection was down", async ({ page,
     reconnect.resolve();
   }
 });
+
+test("creates, edits and deletes tasks and saved views", async ({ page, request }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const title = `Wash towels ${suffix}`;
+  const updated = `Fold towels ${suffix}`;
+  const name = `Chores ${suffix}`;
+  const renamed = `Weekly chores ${suffix}`;
+
+  await page.goto("/tasks?view=by-person");
+  await page.getByRole("button", { name: "Add task" }).tap();
+
+  const task = page.getByRole("dialog", { name: "Add task" });
+  await task.getByRole("button", { name: "Save task" }).tap();
+  await expect(task.getByRole("alert")).toHaveText("Enter a title.");
+  await task.getByRole("textbox", { name: "Title" }).fill(title);
+  await task.getByRole("button", { name: "Laundry" }).tap();
+  await task.getByRole("combobox", { name: "Repeat" }).selectOption("daily");
+  await task.getByRole("combobox", { name: "Time of day" }).selectOption("parts");
+  await task.getByRole("button", { name: "Evening" }).tap();
+  await task.getByRole("button", { name: "Save task" }).tap();
+
+  await page.getByRole("button", { name: title, exact: true }).tap();
+  const edit = page.getByRole("dialog", { name: "Edit task" });
+  await expect(edit.getByRole("combobox", { name: "Repeat" })).toHaveValue("daily");
+  await expect(edit.getByRole("button", { name: "Evening" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await edit.getByRole("textbox", { name: "Title" }).fill(updated);
+  await edit.getByRole("button", { name: "Save task" }).tap();
+  await page.getByRole("button", { name: updated, exact: true }).tap();
+  await edit.getByRole("button", { name: "Delete task" }).tap();
+  await page
+    .getByRole("alertdialog", { name: "Delete task?" })
+    .getByRole("button", { name: "Confirm delete" })
+    .tap();
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByRole("button", { name: updated, exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add view" }).tap();
+  const add = page.getByRole("dialog", { name: "Add view" });
+  await add.getByRole("textbox", { name: "View name" }).fill(name);
+  await add.getByRole("combobox", { name: "Group by" }).selectOption("due");
+  await add.getByRole("combobox", { name: "Layout" }).selectOption("list");
+  await add.getByRole("combobox", { name: "Sort by" }).selectOption("title");
+  await add.getByRole("combobox", { name: "Date range" }).selectOption("week");
+  await add.getByRole("checkbox", { name: "Show completed tasks" }).uncheck();
+  await add.getByRole("button", { name: "Save view" }).tap();
+
+  await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const views = await (await request.get("/api/task-views")).json();
+  const saved = views.find((entry: { name: string }) => entry.name === name);
+  expect(saved).toMatchObject({
+    groupBy: "due",
+    layout: "list",
+    sort: "title",
+    range: "week",
+    filter: { showCompleted: false },
+  });
+  await expect(page).toHaveURL((url) => url.searchParams.get("view") === saved.id);
+
+  await page.getByRole("button", { name: "Edit view" }).tap();
+  const settings = page.getByRole("dialog", { name: "Edit view" });
+  await expect(settings.getByRole("combobox", { name: "Date range" })).toHaveValue("week");
+  await settings.getByRole("textbox", { name: "View name" }).fill(renamed);
+  await settings.getByRole("button", { name: "Save view" }).tap();
+  await expect(page.getByRole("tab", { name: renamed, exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.getByRole("button", { name: "Edit view" }).tap();
+  await settings.getByRole("button", { name: "Delete view" }).tap();
+  await page
+    .getByRole("alertdialog", { name: "Delete view?" })
+    .getByRole("button", { name: "Confirm delete" })
+    .tap();
+  await expect(settings).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: renamed, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "By person" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page).toHaveURL((url) => url.searchParams.get("view") === "by-person");
+});
+
+test("saves the draft on retry after another device edits the task", async ({ page, request }) => {
+  const id = randomUUID();
+  const title = `Water plants ${id.slice(0, 8)}`;
+  const updated = `Water seedlings ${id.slice(0, 8)}`;
+  const draft = `My draft ${id.slice(0, 8)}`;
+
+  const details = {
+    title,
+    assignees: [],
+    completion: "any",
+    // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- Send the public API wire format.
+    schedule: { _tag: "Once" },
+    partsOfDay: [],
+    position: 0,
+  };
+
+  const created = await request.post("/api/tasks", { data: { id, ...details } });
+  expect(created.ok()).toBe(true);
+  const { version } = await created.json();
+
+  await page.goto("/tasks?view=by-person");
+  await page.getByRole("button", { name: title, exact: true }).tap();
+  const editor = page.getByRole("dialog", { name: "Edit task" });
+  const input = editor.getByRole("textbox", { name: "Title" });
+  await input.fill(draft);
+
+  const remote = await request.put(`/api/tasks/${id}`, {
+    data: { ...details, title: updated, version },
+  });
+
+  expect(remote.ok()).toBe(true);
+  await expect(
+    page.getByRole("button", { name: updated, exact: true, includeHidden: true }),
+  ).toBeVisible();
+  await editor.getByRole("button", { name: "Save task" }).tap();
+  await expect(editor.getByRole("alert")).toHaveText(
+    "This task changed on another device. Save again to replace it with your changes, or Cancel to keep theirs.",
+  );
+  await expect(input).toHaveValue(draft);
+  await editor.getByRole("button", { name: "Save task" }).tap();
+  await expect(editor).toHaveCount(0);
+
+  await page.getByRole("button", { name: draft, exact: true }).tap();
+  const saved = await request.get("/api/tasks");
+  expect(saved.ok()).toBe(true);
+  const current = (await saved.json()).find((entry: { id: string }) => entry.id === id);
+
+  const removed = await request.delete(
+    `/api/tasks/${id}?version=${encodeURIComponent(current.version)}`,
+  );
+
+  expect(removed.ok()).toBe(true);
+  await expect(editor.getByRole("alert")).toHaveText("This task was deleted on another device.");
+  await expect(editor.getByRole("button")).toHaveText(["Close"]);
+  await editor.getByRole("button", { name: "Close" }).tap();
+  await expect(editor).toHaveCount(0);
+});
