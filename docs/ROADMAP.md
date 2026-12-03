@@ -12,6 +12,7 @@ app.
       ├─ 3 External calendars (ICS feeds, Google, iCloud)
       └─ 4 Calendar UI (layout engine and views)
          └─ 5 App integration and wall display
+            ├─ Tasks
             └─ 6 Later
 ```
 
@@ -345,12 +346,26 @@ maths has property tests.
 
 **Done when** `pnpm verify` covers these flows on Chromium and WebKit.
 
+## Tasks
+
+- **PR A — Domain and server.** Tasks support shared chores, per-person
+  checklists, day parts and recurring schedules. The API expands occurrences
+  and records who completed each slot and when. It seeds the By person and
+  By time of day views.
+- **PR B — Task board.** Show per-person columns, including Up for Grabs, and
+  time-of-day lists grouped by Morning, Afternoon, Evening and Anytime.
+  Support check-off, undo, skip and live updates.
+- **PR C — Editing.** Create and edit tasks in a Drawer and customize saved
+  boards with the view editor.
+- **Deferred.** Rewards and stars, allowances, lists, tasks on calendar
+  views, a card mode for routines, streaks and per-device default views.
+
 ## Phase 6: Later
 
 - Drag to move and resize events
 - Reminders and notifications
 - Per-member column view
-- Chores, meal plans and lists
+- Meal plans
 - Photo and night mode
 - PWA install
 - fridgedoor as a CalDAV server, so phones and desktop apps sync natively

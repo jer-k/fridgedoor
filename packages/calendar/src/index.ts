@@ -15,3 +15,5 @@ export type {
   FollowingEdit,
   FollowingOptions,
 } from "./edits.ts";
+
+export { instant, recurrenceKey } from "./time.ts";

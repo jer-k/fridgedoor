@@ -38,6 +38,17 @@ import {
   StartGoogleAuthorization,
 } from "./google.ts";
 import { DatabaseUnavailable, Health } from "./health.ts";
+import {
+  PartOfDay,
+  Task,
+  TaskCompletion,
+  TaskDetails,
+  TaskErrors,
+  TaskOccurrence,
+  TaskOccurrenceQuery,
+  TaskView,
+  TaskViewDetails,
+} from "./tasks.ts";
 
 /** System health endpoint. A failed database probe returns HTTP 503. */
 export class SystemGroup extends HttpApiGroup.make("system").add(
@@ -252,7 +263,84 @@ export class CalDavGroup extends HttpApiGroup.make("caldav").add(
   }),
 ) {}
 
-/** Shared HTTP contract for health, household members, calendar data and change notifications. */
+const taskParams = { taskId: Id };
+
+const viewParams = { viewId: Id };
+
+const completionZone = { timeZone: TimeZone };
+
+/** Task definitions, expanded occurrences, and completion writes. */
+export class TasksGroup extends HttpApiGroup.make("tasks").add(
+  HttpApiEndpoint.get("list", "/api/tasks", { success: Schema.Array(Task) }),
+  HttpApiEndpoint.get("get", "/api/tasks/:taskId", {
+    params: taskParams,
+    success: Task,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.post("create", "/api/tasks", {
+    payload: Schema.Struct({ id: Id, ...TaskDetails.fields }),
+    success: Task.pipe(HttpApiSchema.status(201)),
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/tasks/:taskId", {
+    params: taskParams,
+    payload: Schema.Struct({ ...TaskDetails.fields, ...precondition }),
+    success: Task,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/tasks/:taskId", {
+    params: taskParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.get("occurrences", "/api/task-occurrences", {
+    query: TaskOccurrenceQuery,
+    success: Schema.Array(TaskOccurrence),
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("complete", "/api/task-completions", {
+    query: completionZone,
+    payload: TaskCompletion,
+    success: TaskCompletion,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.delete("undo", "/api/task-completions", {
+    query: {
+      taskId: Id,
+      occurrenceKey: Id,
+      partOfDay: Schema.optionalKey(PartOfDay),
+      memberId: Schema.optionalKey(Id),
+      ...completionZone,
+    },
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+) {}
+
+/** Saved household task board views, including the two editable presets. */
+export class TaskViewsGroup extends HttpApiGroup.make("taskViews").add(
+  HttpApiEndpoint.get("list", "/api/task-views", { success: Schema.Array(TaskView) }),
+  HttpApiEndpoint.post("create", "/api/task-views", {
+    payload: Schema.Struct({ id: Id, ...TaskViewDetails.fields }),
+    success: TaskView.pipe(HttpApiSchema.status(201)),
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/task-views/:viewId", {
+    params: viewParams,
+    payload: Schema.Struct({ ...TaskViewDetails.fields, ...precondition }),
+    success: TaskView,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/task-views/:viewId", {
+    params: viewParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+) {}
+
+/** Shared HTTP contract for household, calendar, task and system endpoints. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   MembersGroup,
@@ -260,4 +348,6 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   EventsGroup,
   GoogleGroup,
   CalDavGroup,
+  TasksGroup,
+  TaskViewsGroup,
 ) {}
