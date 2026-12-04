@@ -249,7 +249,7 @@ const commandOptions: ReadonlyMap<string, readonly string[]> = new Map([
   ["entries", [...commonOptions, "instance", "tag", "field", "first", "seq"]],
   ["caused", [...commonOptions, "tag", "seq"]],
   ["entry", commonOptions],
-  ["expect-entry", [...commonOptions, "message", "event"]],
+  ["expect-entry", [...commonOptions, "message", "event", "command"]],
   ["chain", commonOptions],
   ["state", [...commonOptions, "at"]],
   ["expect-state", [...commonOptions, "at", "instance", "path", "model", "props"]],
@@ -282,6 +282,7 @@ async function main() {
       path: { type: "string" },
       message: { type: "string", multiple: true, default: [] },
       event: { type: "string", multiple: true, default: [] },
+      command: { type: "string", multiple: true, default: [] },
       model: { type: "string", multiple: true, default: [] },
       props: { type: "string", multiple: true, default: [] },
     },
@@ -410,8 +411,10 @@ async function main() {
         const number = seq();
         const message = values.message.map((field) => parseExpectation(field, "--message"));
 
-        if (!message.length && !values.event.length) {
-          throw new Error("Expected at least one --message or --event assertion");
+        const commands = values.command.map((field) => parseExpectation(field, "--command"));
+
+        if (!message.length && !values.event.length && !commands.length) {
+          throw new Error("Expected at least one --message, --event or --command assertion");
         }
 
         const frame = await client.call<EntryFrame>("get_entry", { session, seq: number });
@@ -420,6 +423,7 @@ async function main() {
           assert(`entry #${number}`, [
             ...mismatches(frame, "message", message),
             ...eventMismatches(frame, values.event),
+            ...mismatches(frame, "commands", commands),
           ]);
         break;
       }

@@ -46,6 +46,11 @@ const options = {
   viewport: { type: "string" },
   bare: { type: "boolean" },
   role: { type: "string" },
+  label: { type: "string" },
+  "within-role": { type: "string" },
+  "within-name": { type: "string" },
+  value: { type: "string" },
+  absent: { type: "boolean" },
   name: { type: "string" },
   text: { type: "string" },
   attr: { type: "string" },
@@ -59,14 +64,17 @@ const options = {
   path: { type: "string" },
 } satisfies NonNullable<Parameters<typeof parseArgs>[0]>["options"];
 
-const roleAndName = ["role", "name"];
+const locatorOptions = ["role", "name", "label", "within-role", "within-name"];
 
 const commandOptions: ReadonlyMap<string, readonly string[]> = new Map([
   ["open", ["viewport", "bare"]],
-  ["click", roleAndName],
-  ["expect", [...roleAndName, "text", "attr", "disabled", "enabled"]],
-  ["swipe", [...roleAndName, "distance", "input", "rest", "axis"]],
-  ["settle", roleAndName],
+  ["click", locatorOptions],
+  ["tap", locatorOptions],
+  ["fill", [...locatorOptions, "value"]],
+  ["select", [...locatorOptions, "value"]],
+  ["expect", [...locatorOptions, "text", "attr", "disabled", "enabled", "value", "absent"]],
+  ["swipe", [...locatorOptions, "distance", "input", "rest", "axis"]],
+  ["settle", locatorOptions],
   ["key", []],
   ["clock", []],
   ["media", []],
@@ -101,19 +109,55 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
     throw new Error("Unexpected positional arguments for " + command);
   }
 
-  const target = () => {
-    const role = required(values.role, "--role");
-    const name = required(values.name, "--name (use an empty string for an unnamed role)");
-
+  const byRole = (scope: Page | ReturnType<Page["getByRole"]>, role: string, name: string) =>
     // SAFETY: Playwright validates the CLI-supplied ARIA role when it resolves the locator.
-    return page.getByRole(role as Parameters<Page["getByRole"]>[0], { name, exact: true });
+    scope.getByRole(role as Parameters<Page["getByRole"]>[0], { name, exact: true });
+
+  const target = () => {
+    const withinRole = values["within-role"];
+    const withinName = values["within-name"];
+
+    if ((withinRole === undefined) !== (withinName === undefined))
+      throw new Error("Use --within-role and --within-name together");
+
+    const scope =
+      withinRole === undefined
+        ? page
+        : byRole(page, withinRole, required(withinName, "--within-name"));
+
+    if (values.label !== undefined) {
+      if (values.role !== undefined || values.name !== undefined)
+        throw new Error("Use --label or --role with --name");
+
+      return scope.getByLabel(values.label, { exact: true });
+    }
+
+    return byRole(
+      scope,
+      required(values.role, "--role"),
+      required(values.name, "--name (use an empty string for an unnamed role)"),
+    );
   };
+
+  const name = JSON.stringify(values.label ?? values.name);
 
   switch (command) {
     case "click":
       await target().click();
 
-      return "Clicked " + JSON.stringify(values.name);
+      return "Clicked " + name;
+    case "tap":
+      await target().tap();
+
+      return "Tapped " + name;
+    case "fill":
+      await target().fill(required(values.value, "--value"));
+
+      return "Filled " + name;
+    case "select":
+      await target().selectOption({ value: required(values.value, "--value") });
+
+      return "Selected option in " + name;
     case "expect": {
       const locator = target();
       const assert = expect(locator);
@@ -121,7 +165,24 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
       if (values.disabled && values.enabled)
         throw new Error("--disabled and --enabled are mutually exclusive");
 
+      if (values.absent) {
+        if (
+          values.text !== undefined ||
+          values.attr !== undefined ||
+          values.value !== undefined ||
+          values.disabled ||
+          values.enabled
+        )
+          throw new Error("--absent cannot be combined with another expectation");
+
+        await assert.toHaveCount(0);
+
+        return "Absent " + name;
+      }
+
       await assert.toBeVisible();
+
+      if (values.value !== undefined) await assert.toHaveValue(values.value);
 
       if (values.text !== undefined) await assert.toHaveText(values.text);
 
@@ -138,7 +199,7 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
         else await assert.toHaveAttribute(match[1], match[2]);
       }
 
-      return "Matched " + JSON.stringify(values.name);
+      return "Matched " + name;
     }
 
     case "swipe": {
@@ -159,13 +220,13 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
         throw new Error("Expected horizontal or vertical. Found " + axis);
       await drag(page, target(), input, distance, values.rest, axis);
 
-      return "Swiped " + JSON.stringify(values.name);
+      return "Swiped " + name;
     }
 
     case "settle":
       await finishSettle(page, target());
 
-      return "Settled " + JSON.stringify(values.name);
+      return "Settled " + name;
     case "key":
       await page.keyboard.press(required(subcommand, "a Playwright key"));
 

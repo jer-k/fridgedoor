@@ -21,6 +21,7 @@ const TaskBoardExample = Html.component({
   model: Schema.Struct({ viewId: Schema.optional(Schema.String) }),
   props: Schema.Struct({
     viewId: Schema.optional(Schema.String),
+    live: Schema.optional(Schema.Boolean),
     density: Schema.optional(Schema.Literal("wall")),
     width: Schema.optional(Schema.String),
     error: Schema.optional(Schema.Literal("unavailable")),
@@ -38,7 +39,13 @@ const TaskBoardExample = Html.component({
       })
       .children(
         TaskBoardNoDeps(h, {
-          props: { ...boardProps, viewId, density: h.props.density, initialError: h.props.error },
+          props: {
+            ...boardProps,
+            live: h.props.live ?? false,
+            viewId,
+            density: h.props.density,
+            initialError: h.props.error,
+          },
           onEmit: {
             RequestedView: ({ viewId }) => ExampleMessage.RequestedViewTaskBoard({ viewId }),
           },
@@ -47,6 +54,11 @@ const TaskBoardExample = Html.component({
 });
 
 export const TaskBoardCases = Case.make(TaskBoardExample, {
+  editable: { props: {}, layer: boardFake(chores, undefined, undefined, undefined, "editable") },
+  "recovering-conflict": {
+    props: { live: true },
+    layer: boardFake(chores, undefined, undefined, undefined, "conflict"),
+  },
   "empty-household": { props: {}, layer: boardFake([], []) },
   "by-person": { props: {}, layer: boardFake(chores) },
   "by-time-of-day": { props: { viewId: routinesView.id }, layer: boardFake(chores) },

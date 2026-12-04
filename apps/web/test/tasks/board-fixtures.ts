@@ -8,7 +8,7 @@ import {
   type TaskOccurrence,
   type TaskView,
 } from "@fridgedoor/domain/tasks";
-import { Effect, Layer, Stream } from "effect";
+import { Deferred, Effect, Layer, Stream } from "effect";
 import { BoardChanges } from "../../src/tasks/board-changes.ts";
 import { RefreshBoard, SampleBoardClock, WriteCompletion } from "../../src/tasks/task-board.ts";
 
@@ -154,31 +154,87 @@ export const boardFake = (
   members: ReadonlyArray<typeof Member.Type> = household,
   views: ReadonlyArray<TaskView> = savedViews,
   changes: Stream.Stream<"ready" | "changed"> = Stream.never,
+  writes?: "editable" | "conflict",
 ) =>
   Layer.unwrap(
-    Effect.sync(() => {
+    Effect.gen(function* () {
       let occurrences = initial;
+      let tasks = definitions(initial);
+      let currentViews = views;
+      const rejected = yield* Deferred.make<void>();
+
+      const remoteEdit = Stream.fromEffect(
+        Deferred.await(rejected).pipe(
+          Effect.andThen(Effect.sleep("1 second")),
+          Effect.andThen(
+            Effect.sync(() => {
+              tasks = tasks.map((task) =>
+                task.id === "mail" ? { ...task, title: "Check the mailbox", version: "2" } : task,
+              );
+              occurrences = occurrences.map((item) =>
+                item.taskId === "mail" ? { ...item, title: "Check the mailbox" } : item,
+              );
+            }),
+          ),
+          Effect.as("changed" as const),
+        ),
+      );
+
+      const reject = (reason: string) => Effect.fail(EditorWriteError.Rejected({ reason }));
 
       return Layer.mergeAll(
         ListMembers.toLayer(() => Effect.succeed(members)),
-        ListTaskViews.toLayer(() => Effect.succeed(views)),
-        ListTasks.toLayer(() => Effect.succeed(definitions(initial))),
+        ListTaskViews.toLayer(() => Effect.sync(() => currentViews)),
+        ListTasks.toLayer(() => Effect.sync(() => tasks)),
         ListTaskOccurrences.toLayer(() => Effect.sync(() => occurrences)),
-        SaveTask.toLayer(() =>
-          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t save this task." })),
+        SaveTask.toLayer(({ original, details }) => {
+          if (writes === undefined) return reject("Couldn’t save this task.");
+
+          if (writes === "conflict" && original?.version === "1") {
+            return Deferred.succeed(rejected, undefined).pipe(
+              Effect.andThen(Effect.fail(EditorWriteError.Conflict())),
+            );
+          }
+
+          return Effect.sync(() => {
+            const id = original?.id ?? `created-task-${details.position}`;
+            const task = { ...details, id, version: "3" };
+            tasks = [...tasks.filter((item) => item.id !== id), task];
+            occurrences = [
+              ...occurrences.filter((item) => item.taskId !== id),
+              exampleOccurrence(id, { title: details.title, assignees: details.assignees }),
+            ];
+          });
+        }),
+        DeleteTask.toLayer(({ id }) =>
+          writes === undefined
+            ? reject("Couldn’t delete this task.")
+            : Effect.sync(() => {
+                tasks = tasks.filter((task) => task.id !== id);
+                occurrences = occurrences.filter((item) => item.taskId !== id);
+              }),
         ),
-        DeleteTask.toLayer(() =>
-          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t delete this task." })),
+        SaveView.toLayer(({ original, details }) =>
+          writes === undefined
+            ? reject("Couldn’t save this view.")
+            : Effect.sync(() => {
+                const id = original?.id ?? `created-view-${details.position}`;
+                const view = { ...details, id, version: "1" };
+                currentViews = [...currentViews.filter((item) => item.id !== id), view];
+
+                return view;
+              }),
         ),
-        SaveView.toLayer(() =>
-          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t save this view." })),
-        ),
-        DeleteView.toLayer(() =>
-          Effect.fail(EditorWriteError.Rejected({ reason: "Couldn’t delete this view." })),
+        DeleteView.toLayer(({ id }) =>
+          writes === undefined
+            ? reject("Couldn’t delete this view.")
+            : Effect.sync(() => {
+                currentViews = currentViews.filter((view) => view.id !== id);
+              }),
         ),
         RefreshBoard.layer,
         SampleBoardClock.layer,
-        Layer.succeed(BoardChanges, changes),
+        Layer.succeed(BoardChanges, writes === "conflict" ? remoteEdit : changes),
         WriteCompletion.toLayer(({ target, slotMemberId, patchStatus }) =>
           Effect.sync(() => {
             occurrences = occurrences.map((item) =>
@@ -199,7 +255,7 @@ export const boardFake = (
                   }
                 : item,
             );
-          }),
+          }).pipe(Effect.delay(writes === "editable" ? "1 second" : 0)),
         ),
       );
     }),
