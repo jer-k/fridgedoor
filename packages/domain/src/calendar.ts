@@ -40,18 +40,22 @@ export const GoogleLink = Schema.Struct({ accountId: Id, calendarId: Id });
 /** Decoded link from a fridgedoor calendar to a Google calendar. */
 export type GoogleLink = typeof GoogleLink.Type;
 
-/** Allowed poll interval in seconds for an ICS subscription or Google calendar. */
+/** A discovered CalDAV calendar and the account to use to read it. */
+export const CalDavLink = Schema.Struct({ accountId: Id, href: Id });
+
+/** Allowed poll interval in seconds for an external calendar. */
 export const PollIntervalSeconds = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 86_400 }),
 );
 
-/** Calendar metadata and source association. A null owner means the calendar has no household member owner. ICS calendars take a feed `url` and Google calendars a `google` link. */
+/** Calendar metadata and source association. A null owner means the calendar has no household member owner. ICS calendars take a feed `url`, Google calendars a `google` link and CalDAV calendars a `caldav` link. */
 export const CalendarWrite = Schema.Struct({
   value: Calendar,
   source: CalendarSource,
   ownerId: Schema.NullOr(Id),
   url: Schema.optionalKey(Id),
   google: Schema.optionalKey(GoogleLink),
+  caldav: Schema.optionalKey(CalDavLink),
   pollIntervalSeconds: Schema.optionalKey(PollIntervalSeconds),
   enabled: Schema.optionalKey(Schema.Boolean),
 });
@@ -62,7 +66,7 @@ export type CalendarWrite = typeof CalendarWrite.Type;
 /** Calendar metadata and subscription edits with a revision precondition. */
 export const CalendarUpdate = Schema.Struct({ ...CalendarWrite.fields, version: Version });
 
-/** Public ICS subscription or Google calendar sync settings and status. Feed URLs may contain private tokens and are never returned. */
+/** Public external calendar sync settings and status. Feed URLs may contain private tokens and are never returned. */
 export const SubscriptionStatus = Schema.Struct({
   enabled: Schema.Boolean,
   pollIntervalSeconds: PollIntervalSeconds,
@@ -79,6 +83,7 @@ export const StoredCalendar = Schema.Struct({
   version: Version,
   sync: Schema.optionalKey(SubscriptionStatus),
   google: Schema.optionalKey(GoogleLink),
+  caldav: Schema.optionalKey(CalDavLink),
 });
 
 /** Event master and complete set of exceptions keyed by their original recurrence times. */

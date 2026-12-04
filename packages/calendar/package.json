@@ -11,6 +11,7 @@
     "./ics": "./src/ics.ts",
     "./testing": "./src/testing.ts",
     "./testing/google": "./test/google/fake-google.ts",
+    "./testing/caldav": "./test/caldav/fake-caldav.ts",
     "./sql": "./src/sql/index.ts",
     "./layout": "./src/layout.ts",
     "./ui": "./src/ui/agenda.ts",
@@ -20,12 +21,14 @@
     "./ui/styles.css": "./src/ui/styles.css",
     "./ui/looks.css": "./src/ui/looks.css",
     "./sync": "./src/sync.ts",
-    "./google": "./src/google.ts"
+    "./google": "./src/google.ts",
+    "./caldav": "./src/caldav.ts"
   },
   "dependencies": {
     "effect": "catalog:",
     "ical.js": "2.2.1",
     "rrule-temporal": "2.3.0",
+    "saxes": "6.0.0",
     "timezones-ical-library": "3.0.0"
   },
   "devDependencies": {

@@ -228,10 +228,24 @@ Can run in parallel with phase 4.
   - Optional push channels for installs that Google can reach over public
     HTTPS. They trigger incremental syncs and are renewed before they
     expire. Polling stays the default.
-- **3c: CalDAV**, read-only first, then two-way. An iCloud preset (app-specific
-  password, `caldav.icloud.com` discovery) plus generic servers such as
-  Fastmail, Nextcloud and Radicale. Use `sync-collection` (RFC 6578) with
-  ETags, the same `remote_events` mirror, and a fake CalDAV server in tests.
+- **3c-1: CalDAV read sync (built).** The iCloud preset uses an app-specific
+  password. Generic accounts use the same Basic credential Layer for
+  servers such as Fastmail, Nextcloud and Radicale. See
+  [caldav-setup.md](caldav-setup.md).
+  - Use `sync-collection` (RFC 6578) with a cursor, or compare collection
+    change tags and resource ETags when the server lacks sync support.
+    Commit the changes and cursor together after all pages and multigets.
+  - One resource href and ETag in `remote_events` represents an ICS
+    master and its overrides. CalDAV calendars reject event writes and ICS
+    uploads with 403.
+  - Accounts and links live in `fridgedoor_caldav_accounts` and
+    `fridgedoor_caldav_calendars`. The shared scheduler polls every five
+    minutes by default. An in-process DAV server tests discovery, redirects,
+    pagination, deletions, expired tokens, fallback sync and backoff.
+- **3c-2: CalDAV writes.** Push local edits with ETag `If-Match` preconditions,
+  using the resource href in the mirror. Share 3b-2's conflict policy for
+  HTTP 412 and test conflicts on updates and deletes before lifting the
+  read-only restriction.
 
 **Done when** each provider passes its fake-server suite, and one manual sync
 against a real account works (recorded in the PR).
@@ -343,8 +357,8 @@ maths has property tests.
   (iOS Calendar, DAVx⁵ on Android, Thunderbird). Phase 2's ICS feed already
   gives read-only phone subscriptions.
 - Extracting `packages/calendar` into its own repo and publishing it
-- Encrypting stored Google refresh tokens at rest. Today they are plain
-  text in `fridgedoor_google_accounts`, so database backups contain them.
+- Encrypting stored Google refresh tokens and CalDAV passwords at rest.
+  Database backups currently contain these credentials.
 - API authentication. The server API is unauthenticated and meant for a
   trusted household network.
 
@@ -371,9 +385,9 @@ Ideas worth taking from it:
 
 ## Open decisions
 
-- **iCloud (decided):** CalDAV in phase 3c, read-only first and then
-  two-way, with an iCloud preset alongside generic CalDAV servers. ICS feeds
-  remain available for public calendars.
+- **iCloud (decided):** Public calendars can use ICS subscriptions. Private
+  calendars use the iCloud CalDAV preset shipped in 3c-1. Writes follow in
+  3c-2.
 - **Google sign-in for self-hosting (decided):** each household brings its
   own OAuth client. Google only redirects to `https` or loopback addresses,
   so the default is a desktop loopback helper that hands the refresh token

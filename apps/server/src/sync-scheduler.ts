@@ -2,6 +2,8 @@ import { Clock, Context, Effect, Layer, Random, Schedule, Semaphore } from "effe
 
 const maxBackoffSeconds = 86_400;
 
+const latestAttemptMillis = Date.parse("9999-12-31T23:59:59.999Z");
+
 const maxConcurrentPolls = 16;
 
 interface Source {
@@ -52,12 +54,15 @@ const makeScheduler = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const jitter = yield* Random.nextBetween(0.9, 1.1);
 
-    const delaySeconds = Math.min(
-      Math.max(intervalSeconds * 2 ** Math.min(failures, 17) * jitter, minimumSeconds),
+    const backoff = Math.min(
+      intervalSeconds * 2 ** Math.min(failures, 17) * jitter,
       maxBackoffSeconds,
     );
 
-    return new Date(now + Math.round(delaySeconds * 1000)).toISOString();
+    const delay = Math.max(backoff, minimumSeconds) * 1000;
+    const next = Math.min(now + Math.round(delay), latestAttemptMillis);
+
+    return new Date(next).toISOString();
   });
 
   const register = <E1, E2>(source: PollSource<E1, E2>) =>
@@ -111,7 +116,7 @@ const makeScheduler = Effect.gen(function* () {
 /**
  * One scoped worker that polls every registered source with a shared concurrency cap of 16 calendars.
  * Per-calendar locks are created on demand and freed when idle. Attempts use ±10% jitter and
- * doubling backoff after failures, capped at 24 hours.
+ * doubling backoff after failures. Backoff caps at 24 hours and Retry-After can delay an attempt longer.
  */
 export class SyncScheduler extends Context.Service<
   SyncScheduler,

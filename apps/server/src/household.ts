@@ -7,6 +7,7 @@ import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import {
+  caldavCalendarsTable,
   googleCalendarsTable,
   membersTable,
   ownersTable,
@@ -28,6 +29,11 @@ interface CalendarRow {
   readonly next_attempt_at: string | null;
   readonly last_sync_at: string | null;
   readonly last_error: string | null;
+  readonly caldav_account_id: string | null;
+  readonly caldav_href: string | null;
+  readonly caldav_poll_interval_seconds: number | null;
+  readonly caldav_enabled: number | null;
+  readonly caldav_next_attempt_at: string | null;
   readonly google_account_id: string | null;
   readonly google_calendar_id: string | null;
   readonly google_poll_interval_seconds: number | null;
@@ -55,6 +61,24 @@ const readCalendar = (row: CalendarRow) =>
           lastSyncAt: row.last_sync_at,
           lastError: row.last_error,
           nextAttemptAt: row.next_attempt_at,
+        },
+      };
+    }
+
+    if (
+      calendar.source === "caldav" &&
+      row.caldav_account_id !== null &&
+      row.caldav_href !== null
+    ) {
+      return {
+        ...calendar,
+        caldav: { accountId: row.caldav_account_id, href: row.caldav_href },
+        sync: {
+          enabled: row.caldav_enabled === 1,
+          pollIntervalSeconds: row.caldav_poll_interval_seconds ?? 300,
+          lastSyncAt: row.last_sync_at,
+          lastError: row.last_error,
+          nextAttemptAt: row.caldav_next_attempt_at,
         },
       };
     }
@@ -89,6 +113,7 @@ const makeHousehold = Effect.gen(function* () {
   const members = sql(membersTable);
   const owners = sql(ownersTable);
   const subscriptions = sql(subscriptionsTable);
+  const caldavCalendars = sql(caldavCalendarsTable);
   const googleCalendars = sql(googleCalendarsTable);
   const sync = sql(names.syncState);
 
@@ -178,11 +203,15 @@ const makeHousehold = Effect.gen(function* () {
       s.poll_interval_seconds, s.enabled, s.next_attempt_at, f.last_sync_at, f.last_error,
       g.account_id AS google_account_id, g.google_calendar_id,
       g.poll_interval_seconds AS google_poll_interval_seconds, g.enabled AS google_enabled,
-      g.next_attempt_at AS google_next_attempt_at
+      g.next_attempt_at AS google_next_attempt_at,
+      d.account_id AS caldav_account_id, d.href AS caldav_href,
+      d.poll_interval_seconds AS caldav_poll_interval_seconds, d.enabled AS caldav_enabled,
+      d.next_attempt_at AS caldav_next_attempt_at
     FROM ${calendars} c LEFT JOIN ${owners} o
       ON o.calendar_id = c.id AND o.namespace = ${namespace}
     LEFT JOIN ${subscriptions} s ON s.namespace = o.namespace AND s.calendar_id = o.calendar_id
     LEFT JOIN ${googleCalendars} g ON g.namespace = o.namespace AND g.calendar_id = o.calendar_id
+    LEFT JOIN ${caldavCalendars} d ON d.namespace = o.namespace AND d.calendar_id = o.calendar_id
     LEFT JOIN ${sync} f ON f.calendar_id = c.id
   `;
 
@@ -214,7 +243,7 @@ const makeHousehold = Effect.gen(function* () {
 
           if (row === undefined) return yield* new NotFound({ id: calendarId });
 
-          if (row.source === "ics" || row.source === "google") {
+          if (row.source !== null && row.source !== "local") {
             return yield* new ReadOnlyCalendar({ id: calendarId });
           }
 

@@ -1,3 +1,4 @@
+import type { CalDavError } from "@fridgedoor/calendar/caldav";
 import type { EditError } from "@fridgedoor/calendar";
 import type { IcsError } from "@fridgedoor/calendar/ics";
 import type { NotFound as StoreNotFound, StaleWrite } from "@fridgedoor/calendar/sql";
@@ -18,6 +19,7 @@ import { ByteSize, Effect, Predicate, type Schema } from "effect";
 import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type SqlError } from "effect/sql";
+import { CalDavCalendars } from "./caldav-calendars.ts";
 import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsByteLimit, IcsSubscriptions } from "./ics-subscriptions.ts";
@@ -68,6 +70,13 @@ const mapGoogleCalendarErrors = <A, R>(
       kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
   });
 
+const mapCalDavCalendarErrors = <A, R>(effect: Effect.Effect<A, StoreError | CalDavError, R>) =>
+  Effect.catchTags(effect, {
+    ...storeErrorHandlers,
+    CalDavError: ({ kind, message }) =>
+      kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
+  });
+
 const requireSameId = (actual: string, expected: string) =>
   actual === expected
     ? Effect.void
@@ -102,6 +111,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
 
     const subscriptions = yield* IcsSubscriptions;
     const google = yield* GoogleCalendars;
+    const caldav = yield* CalDavCalendars;
     const scheduler = yield* SyncScheduler;
     const uploadLimit = yield* IcsByteLimit;
     const maxBodySize = ByteSize.bytes(uploadLimit);
@@ -116,6 +126,8 @@ export const CalendarsHandlers = HttpApiBuilder.group(
           return subscriptions.save(payload).pipe(mapSubscriptionErrors);
 
         if (payload.source === "google") return google.save(payload).pipe(mapGoogleCalendarErrors);
+
+        if (payload.source === "caldav") return caldav.save(payload).pipe(mapCalDavCalendarErrors);
 
         return sql
           .withTransaction(
@@ -140,14 +152,19 @@ export const CalendarsHandlers = HttpApiBuilder.group(
           if (source === "google")
             return yield* google.save(payload, version).pipe(mapGoogleCalendarErrors);
 
+          if (source === "caldav")
+            return yield* caldav.save(payload, version).pipe(mapCalDavCalendarErrors);
+
           return yield* sql
             .withTransaction(
               Effect.gen(function* () {
                 const current = yield* household.getCalendar(value.id);
 
-                if (current.source === "ics" || current.source === "google") {
+                if (current.source !== "local") {
+                  const name = { ics: "ICS", google: "Google", caldav: "CalDAV" }[current.source];
+
                   return yield* new InvalidCalendarRequest({
-                    message: `Calendar source cannot be changed from ${current.source === "ics" ? "ICS" : "Google"}`,
+                    message: `Calendar source cannot be changed from ${name}`,
                   });
                 }
 
@@ -176,6 +193,9 @@ export const CalendarsHandlers = HttpApiBuilder.group(
 
           if (current.source === "google")
             return yield* google.refresh(calendarId).pipe(mapGoogleCalendarErrors);
+
+          if (current.source === "caldav")
+            return yield* caldav.refresh(calendarId).pipe(mapCalDavCalendarErrors);
 
           return yield* subscriptions.refresh(calendarId).pipe(mapSubscriptionErrors);
         }),
@@ -311,5 +331,25 @@ export const GoogleHandlers = HttpApiBuilder.group(
       )
       .handle("startAuthorization", ({ payload }) => google.startAuthorization(payload.loginHint))
       .handle("completeAuthorization", ({ query }) => google.completeAuthorization(query));
+  }),
+);
+
+export const CalDavHandlers = HttpApiBuilder.group(
+  FridgedoorApi,
+  "caldav",
+  Effect.fn(function* (handlers) {
+    const caldav = yield* CalDavCalendars;
+
+    return handlers
+      .handle("listAccounts", () => caldav.listAccounts())
+      .handle("connect", ({ payload }) => caldav.connect(payload))
+      .handle("disconnect", ({ params }) =>
+        caldav.disconnect(params.accountId).pipe(Effect.mapError(({ id }) => new NotFound({ id }))),
+      )
+      .handle("listCalendars", ({ params }) =>
+        caldav
+          .listCalendars(params.accountId)
+          .pipe(Effect.catchTag("NotFound", ({ id }) => new NotFound({ id }))),
+      );
   }),
 );

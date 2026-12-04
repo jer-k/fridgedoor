@@ -75,19 +75,24 @@ const validEntry = (entry: string) => {
   );
 };
 
-const allowConfig = Config.schema(
-  Schema.String.check(
-    Schema.makeFilter((value) => allowEntries(value).every(validEntry), {
-      expected: "a comma-separated list of feed hostnames and IP CIDRs",
-    }),
-  ),
-  "CALENDAR_ICS_ALLOWED_HOSTS",
-).pipe(Config.withDefault(""));
+const allowedHosts = Schema.String.check(
+  Schema.makeFilter((value) => allowEntries(value).every(validEntry), {
+    expected: "a comma-separated list of calendar hostnames and IP CIDRs",
+  }),
+);
+
+const allowConfig = Config.schema(allowedHosts, "CALENDAR_ALLOWED_HOSTS").pipe(
+  Config.withDefault(""),
+);
+
+const legacyAllowConfig = Config.schema(allowedHosts, "CALENDAR_ICS_ALLOWED_HOSTS").pipe(
+  Config.withDefault(""),
+);
 
 const blockedMessage = "Feed destination is on a blocked network";
 
 const makePolicy = Effect.gen(function* () {
-  const entries = allowEntries(yield* allowConfig);
+  const entries = [...allowEntries(yield* allowConfig), ...allowEntries(yield* legacyAllowConfig)];
   const hosts = new Set<string>();
   const allowedAddresses = new BlockList();
 
