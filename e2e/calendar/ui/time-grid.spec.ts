@@ -21,33 +21,61 @@ async function expectNoHorizontalOverflow(grid: Locator) {
   }
 }
 
-/** WebKit can retain stale horizontal bounds until the scroller moves. */
+/** Measure the actual clip through the scroller and the page viewport. */
 async function expectNowLineInsideScroller(schedule: Locator, axes: "vertical" | "both") {
   await expect
     .poll(() =>
-      schedule.locator('[data-part="now-line"]').evaluate((line, axes) => {
-        const scroller = line.closest('[data-part="scroller"]');
+      schedule.evaluate(async (scroller) => {
+        const line = scroller.querySelector('[data-part="now-line"]');
 
-        if (scroller === null) return false;
+        if (line === null) return { marker: null };
 
-        const marker = line.getBoundingClientRect();
+        const entry = await new Promise<IntersectionObserverEntry | undefined>((resolve) => {
+          const observer = new IntersectionObserver(([entry]) => {
+            observer.disconnect();
+            resolve(entry);
+          });
+
+          observer.observe(line);
+        });
+
+        const marker = entry?.boundingClientRect ?? line.getBoundingClientRect();
+        const intersection = entry?.intersectionRect ?? new DOMRect();
         const bounds = scroller.getBoundingClientRect();
         const top = bounds.top + scroller.clientTop;
         const left = bounds.left + scroller.clientLeft;
-        const horizontalTolerance = 1;
 
-        return (
-          marker.width > 0 &&
-          marker.height > 0 &&
-          marker.top >= top &&
-          marker.bottom <= top + scroller.clientHeight &&
-          (axes === "vertical" ||
-            (marker.left >= left - horizontalTolerance &&
-              marker.right <= left + scroller.clientWidth + horizontalTolerance))
-        );
-      }, axes),
+        return {
+          marker: marker.toJSON(),
+          intersection: intersection.toJSON(),
+          scroller: {
+            rect: bounds.toJSON(),
+            clientTop: scroller.clientTop,
+            clientLeft: scroller.clientLeft,
+            clientWidth: scroller.clientWidth,
+            clientHeight: scroller.clientHeight,
+            scrollLeft: scroller.scrollLeft,
+            scrollTop: scroller.scrollTop,
+          },
+          outsideClientBounds: {
+            top: Math.max(0, top - marker.top),
+            right: Math.max(0, marker.right - left - scroller.clientWidth),
+            bottom: Math.max(0, marker.bottom - top - scroller.clientHeight),
+            left: Math.max(0, left - marker.left),
+          },
+          visible: intersection.width > 0 && intersection.height > 0,
+          clippedVertically: marker.height - intersection.height > 0.5,
+          clippedHorizontally: marker.width - intersection.width > 1,
+        };
+      }),
     )
-    .toBe(true);
+    .toEqual(
+      expect.objectContaining({
+        visible: true,
+        clippedVertically: false,
+        ...(axes === "both" && { clippedHorizontally: false }),
+      }),
+    );
 }
 
 for (const scenario of [
@@ -72,7 +100,8 @@ for (const scenario of [
       await expectNowLineInsideScroller(schedule, "vertical");
       const initial = await scrollTop(schedule);
       expect(initial).toBeGreaterThan(300);
-      const pageScroll = await page.evaluate(() => window.scrollY);
+      const pageScroll = await page.evaluate(() => [window.scrollX, window.scrollY]);
+      const scheduleScrollLeft = await schedule.evaluate((element) => element.scrollLeft);
 
       await schedule.evaluate((element) => {
         element.scrollTop = 0;
@@ -81,7 +110,8 @@ for (const scenario of [
       await grid.getByRole("button", { name: "Scroll to now" }).tap();
       await expectNowLineInsideScroller(schedule, "both");
       await expect.poll(() => scrollTop(schedule)).toBe(initial);
-      expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
+      expect(await schedule.evaluate((element) => element.scrollLeft)).toBe(scheduleScrollLeft);
+      expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual(pageScroll);
 
       await expectNoHorizontalOverflow(grid);
     });
