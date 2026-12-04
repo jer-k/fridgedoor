@@ -1,5 +1,5 @@
-import { Component } from "@effect/ui";
-import { Story } from "@effect/ui/testing";
+import { Component } from "effect/ui";
+import { Story } from "effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import {

@@ -1,6 +1,6 @@
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Schema } from "effect";
 import { agendaGroups } from "../../src/layout.ts";
 import { addDays } from "../../src/layout-dates.ts";

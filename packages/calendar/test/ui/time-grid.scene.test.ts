@@ -1,6 +1,6 @@
-import { Html, HtmlCommand } from "@effect/ui/html";
-import { HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TimeGridMarkup, foldGrid, multiDayGrid } from "./time-grid.cases.ts";

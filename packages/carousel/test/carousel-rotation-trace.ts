@@ -1,4 +1,4 @@
-import type { MessageLog } from "@effect/ui";
+import type { MessageLog } from "effect/ui";
 import { Match, Schema } from "effect";
 import type { Observation } from "everystate";
 import {

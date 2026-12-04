@@ -1,5 +1,5 @@
 import { EditorWriteError } from "../../src/tasks/editor-controls.ts";
-import { Case } from "@effect/ui/testing";
+import { Case } from "effect/ui/testing";
 import { Effect, Layer } from "effect";
 import { DeleteView, SaveView, TaskViewEditorNoDeps } from "../../src/tasks/task-view-editor.ts";
 import { household, routinesView } from "./board-fixtures.ts";

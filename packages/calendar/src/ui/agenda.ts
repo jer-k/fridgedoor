@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { localDay } from "../layout-dates.ts";
 import type { LayoutItem } from "../layout.ts";
 import {

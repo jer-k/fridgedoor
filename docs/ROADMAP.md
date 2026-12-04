@@ -22,7 +22,7 @@ app.
   workspace package, `packages/calendar`, which knows nothing about
   households, chores or fridgedoor. It will move to a standalone repo and npm
   later, so it may not import from `apps/*` or `packages/domain`. Like
-  `effect` and `@effect/ui`, it is one package with subpath exports, so a
+  `effect`, it is one package with subpath exports, so a
   server never loads UI code:
 
   | Export                         | Contents                                          |
@@ -37,9 +37,8 @@ app.
   | `@fridgedoor/calendar/ui`      | Headless Effect UI views, plus `ui/styles.css`    |
   | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests           |
 
-  `@effect/ui` is an optional peer dependency that only `ui` uses. An oxlint
-  `no-restricted-imports` override enforces this boundary, the way
-  `@effect/ui` keeps the DOM out of its core. `packages/domain` holds
+  Only the calendar's UI modules load the `effect/ui` subpaths. An oxlint
+  `no-restricted-imports` override enforces this boundary. `packages/domain` holds
   fridgedoor's own Schemas and the HttpApi contract. The domain and browser
   import calendar Schemas from `@fridgedoor/calendar/model`, which keeps
   recurrence and ICS dependencies off the client.
@@ -62,7 +61,7 @@ app.
 | Layer     | Tool                                          | Covers                                                      |
 | --------- | --------------------------------------------- | ----------------------------------------------------------- |
 | Pure      | Vitest + fast-check                           | Recurrence, DST, ICS round-trips, layout maths              |
-| Story     | `@effect/ui/testing` `Story`                  | A component's `update`: messages in, Model and Commands out |
+| Story     | `effect/ui/testing` `Story`                   | A component's `update`: messages in, Model and Commands out |
 | Scene     | `HtmlScene`                                   | A component's view: clicks and typing, rendered output      |
 | Play      | `HtmlPlay` on `TestHost`                      | Real runtime, children, Layers, router, `TestClock`         |
 | Server    | `@effect/vitest` + `NodeHttpServer.layerTest` | API on SQLite, and on Postgres when available               |

@@ -1,6 +1,6 @@
-import { Html } from "@effect/ui/html";
-import { HtmlPlay } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
 import { TestClock } from "effect/testing";

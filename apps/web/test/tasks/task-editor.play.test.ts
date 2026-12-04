@@ -1,5 +1,5 @@
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
-import { TestHost } from "@effect/ui/testing";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { TaskEditorNoDeps } from "../../src/tasks/task-editor.ts";

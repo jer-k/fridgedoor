@@ -11,14 +11,12 @@ Every device shares one server, so they all see the same data.
   in place of `Context.Tag`, capitalized `Config.String`/`Config.Port`,
   `Schema.TaggedError`, and more. **Never write Effect code from memory of v3.**
   Check the installed source in `node_modules/effect/src` first.
-- **Effect UI** (`@effect/ui`, `@effect/ui-kit`, `@effect/ui-devtools`) for
-  the web app. It is an Elm-architecture framework, experimental and changing
-  daily. **Before writing UI code, read
-  `apps/web/node_modules/@effect/ui/AGENTS.md`** (the guide for the exact
-  snapshot installed) and the package sources beside it. ui-kit's headless
-  components (Calendar, DatePicker, Dialog, Drawer, Tabs, SortableList,
-  VirtualList, …) are documented in
-  `apps/web/node_modules/@effect/ui-kit/README.md`.
+- **Effect UI** (`effect/ui`, `effect/ui/html`, `effect/ui/kit`) is the
+  web app's Elm-architecture framework. **Before writing UI code, read
+  `node_modules/effect/AGENTS.md`**, its Effect UI guides and the installed
+  sources under `node_modules/effect/src/ui`. The kit guide is
+  `node_modules/effect/ai-docs/src/90_ui/11_kit/LLMS.md`. DevTools are
+  published separately as `@effect/ui-devtools`.
 - The **server** is an Effect `HttpApi` on Node 26, which runs the `.ts`
   sources directly by stripping types.
 - The **database** is SQLite (`node:sqlite`) or Postgres, chosen at runtime by
@@ -36,7 +34,7 @@ apps/web          Effect UI app (Vite)
 
 - `@fridgedoor/domain` has no build step. Import it by subpath, as in
   `@fridgedoor/domain/api`. It uses Effect and the pure calendar model. Keep it free of Node, DOM and UI code.
-- In `apps/web`, follow Effect UI's "Organizing an app" section: `queries/`,
+- In `apps/web`, follow Effect UI's "Organizing an Effect UI app" guide: `queries/`,
   `components/`, `pages/` mirroring URLs, and feature folders holding their
   own services and components. Commands live in the file of the component
   that runs them.
@@ -85,8 +83,8 @@ Alchemy keeps deployment state in Cloudflare.
 - **Calendar library**: keep `packages/calendar` independent of fridgedoor and
   free of Node APIs. The root and ICS exports are pure and use a plain JSON
   model. The model, layout and UI entry points are browser-safe and use
-  expanded occurrences with resolved instants. Effect UI is an optional peer
-  used only by `packages/calendar/src/ui`. The `@fridgedoor/calendar/sql`
+  expanded occurrences with resolved instants. Only `packages/calendar/src/ui`
+  loads the Effect UI subpaths. The `@fridgedoor/calendar/sql`
   subpath persists the model through Effect's `SqlClient`. SQL drivers belong
   to the server and may be used by the calendar package's integration tests. The
   `@fridgedoor/calendar/sync` subpath fetches authoritative ICS snapshots
@@ -178,11 +176,12 @@ Alchemy keeps deployment state in Cloudflare.
   a room. The UI must work in portrait and landscape, and be usable without a
   keyboard. The wall display runs unattended for days, so avoid memory leaks
   and keep Subscriptions gated on the Model.
-- **Effect UI pin**: every `@effect/ui*` package comes from the same
-  pkg.pr.new commit through the `catalog:` in `pnpm-workspace.yaml`. Bump
-  every SHA together, then re-read the shipped `AGENTS.md` for API changes.
-  The pnpm release-age exemption for Effect packages lets the repo follow
-  their frequent releases.
+- **Effect releases**: use the shared `catalog:` in `pnpm-workspace.yaml` to
+  upgrade `effect` and its companion runtime, SQL, testing and DevTools
+  packages together. Keep the independently versioned `@effect/tsgo`
+  compatible with the installed Effect and TypeScript releases. Re-read the
+  shipped guides on upgrade. The pnpm release-age exemption covers Effect
+  packages.
 
 ## DevTools
 

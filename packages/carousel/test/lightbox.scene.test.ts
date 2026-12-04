@@ -1,7 +1,7 @@
-import { Html } from "@effect/ui/html";
-import { HtmlScene } from "@effect/ui/html/testing";
-import { Dialog, DialogEvents } from "@effect/ui-kit";
-import { Locator } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { HtmlScene } from "effect/ui/html/testing";
+import { Dialog, DialogEvents } from "effect/ui/kit";
+import { Locator } from "effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { galleryProps } from "./lightbox.cases.ts";

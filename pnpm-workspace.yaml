@@ -3,16 +3,14 @@ packages:
   - packages/*
 
 catalog:
-  "@effect/ui": https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82
-  "@effect/ui-kit": https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c82
-  "@effect/ui-devtools": https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@9a74c82
-  effect: ^4.1.7
-  "@effect/platform-browser": ^4.1.7
-  "@effect/platform-node": ^4.1.7
-  "@effect/sql-pg": ^4.1.7
-  "@effect/sql-sqlite-node": ^4.1.7
-  "@effect/tsgo": 0.74.0
-  "@effect/vitest": ^4.1.7
+  "@effect/ui-devtools": ^4.2.0
+  effect: ^4.2.0
+  "@effect/platform-browser": ^4.2.0
+  "@effect/platform-node": ^4.2.0
+  "@effect/sql-pg": ^4.2.0
+  "@effect/sql-sqlite-node": ^4.2.0
+  "@effect/tsgo": 0.74.4
+  "@effect/vitest": ^4.2.0
   "@types/node": ^26.6.11
   happy-dom: ^21.0.4
   typescript: ^7.0.2

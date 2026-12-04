@@ -1,7 +1,7 @@
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
-import { DialogInteraction } from "@effect/ui-kit";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
+import { DialogInteraction } from "effect/ui/kit";
 import { Schema } from "effect";
 import { Carousel } from "../src/carousel.ts";
 import { Lightbox, LightboxProps, LightboxTrigger } from "../src/lightbox.ts";

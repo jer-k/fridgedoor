@@ -1,6 +1,6 @@
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Event, UtcValue } from "@fridgedoor/calendar/model";
 import { Agenda, AgendaProps } from "@fridgedoor/calendar/ui";
 import { Schema } from "effect";

@@ -1,6 +1,6 @@
-import { Command, Renderer, UiSchema } from "@effect/ui";
-import type { Component } from "@effect/ui";
-import { Html, HtmlCommand } from "@effect/ui/html";
+import { Command, Renderer, UiSchema } from "effect/ui";
+import type { Component } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Schema } from "effect";
 import { agendaGroups } from "../layout.ts";
 import { DateString, Occurrence, TimeZone, UtcDateTime } from "../model-entry.ts";

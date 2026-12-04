@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { MessageLog, UiSchema } from "@effect/ui";
-import { BrowserHost, Html } from "@effect/ui/html";
+import { MessageLog, UiSchema } from "effect/ui";
+import { BrowserHost, Html } from "effect/ui/html";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
 import { conform, init } from "everystate";

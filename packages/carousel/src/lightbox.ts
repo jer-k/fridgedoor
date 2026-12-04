@@ -1,6 +1,6 @@
-import { Dialog, DialogTrigger } from "@effect/ui-kit";
-import type { DialogTriggerElement, DialogTriggerPress } from "@effect/ui-kit";
-import type { View } from "@effect/ui";
+import { Dialog, DialogTrigger } from "effect/ui/kit";
+import type { DialogTriggerElement, DialogTriggerPress } from "effect/ui/kit";
+import type { View } from "effect/ui";
 import { Carousel } from "./carousel.ts";
 import { LightboxDef, LightboxMessage, lightboxBehavior, lightboxIndex } from "./lightbox-state.ts";
 import { TrackLightbox } from "./track-lightbox.ts";

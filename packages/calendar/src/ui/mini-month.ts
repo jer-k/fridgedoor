@@ -1,5 +1,5 @@
-import { View } from "@effect/ui";
-import { Calendar } from "@effect/ui-kit";
+import { View } from "effect/ui";
+import { Calendar } from "effect/ui/kit";
 import { DateTime } from "effect";
 import { localDay } from "../layout-dates.ts";
 import { miniMonthBehavior, MiniMonthDef, MiniMonthMessage } from "./mini-month-state.ts";

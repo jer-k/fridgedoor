@@ -1,5 +1,5 @@
 import { EditorWriteError } from "../../src/tasks/editor-controls.ts";
-import { Case } from "@effect/ui/testing";
+import { Case } from "effect/ui/testing";
 import { DateValue } from "@fridgedoor/calendar/model";
 import { RepeatingSchedule, type Task } from "@fridgedoor/domain/tasks";
 import { Effect, Layer } from "effect";

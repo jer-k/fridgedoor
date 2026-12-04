@@ -103,7 +103,7 @@ export default defineConfig(({ mode }) => {
     ],
     optimizeDeps: {
       entries: ["index.html", ...workbenchCases],
-      include: ["@effect/ui-devtools", "@effect/ui/testing"],
+      include: ["@effect/ui-devtools", "effect/ui/testing"],
     },
     server: {
       host: true,

@@ -1,5 +1,5 @@
-import { HtmlCommand } from "@effect/ui/html";
-import { Story } from "@effect/ui/testing";
+import { HtmlCommand } from "effect/ui/html";
+import { Story } from "effect/ui/testing";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { emptyGrid, foldGrid, gapGrid } from "./time-grid.cases.ts";

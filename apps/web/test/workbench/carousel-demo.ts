@@ -1,5 +1,5 @@
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Carousel } from "@fridgedoor/carousel/carousel";
 import { Schema } from "effect";
 import { Look, photoDate, photos, photoWeekday } from "./photo-fixtures.ts";

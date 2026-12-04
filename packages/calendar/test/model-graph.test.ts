@@ -11,7 +11,9 @@ test.each(["model", "layout", "ui", "ui/month", "ui/mini-month", "ui/time-grid"]
       import { registerHooks } from "node:module";
 
       const forbidden = /(?:^|\/)(?:@fridgedoor\/carousel|packages\/carousel|rrule-temporal|saxes|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
-      const uiKit = /(?:^|\/)@effect\/ui-kit(?:\/|$)/;
+      const ui = /(?:^|\/)effect\/(?:(?:src|dist)\/)?ui(?:\/|$)/;
+      const uiKit = /(?:^|\/)effect\/(?:(?:src|dist)\/)?ui\/kit(?:\/|$)/;
+      const allowUi = process.argv[2] === "ui" || process.argv[2].startsWith("ui/");
       const allowUiKit = process.argv[2] === "ui/mini-month";
       const serverModule = /\/(?:recurrence|edits|rrule-adapter|ics|time|sync|(?:google|caldav)(?:-[a-z]+)?)\.ts$|\/calendar\/src\/sql\//;
       registerHooks({
@@ -21,6 +23,7 @@ test.each(["model", "layout", "ui", "ui/month", "ui/mini-month", "ui/time-grid"]
             forbidden.test(specifier) ||
             forbidden.test(resolved.url) ||
             serverModule.test(resolved.url) ||
+            (!allowUi && (ui.test(specifier) || ui.test(resolved.url))) ||
             (!allowUiKit && (uiKit.test(specifier) || uiKit.test(resolved.url)))
           ) {
             throw new Error("Browser calendar entry reached " + resolved.url);

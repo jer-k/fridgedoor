@@ -21,28 +21,31 @@ async function expectNoHorizontalOverflow(grid: Locator) {
   }
 }
 
-async function expectNowLineInside(schedule: Locator) {
+/** WebKit can retain stale horizontal bounds until the scroller moves. */
+async function expectNowLineInsideScroller(schedule: Locator, axes: "vertical" | "both") {
   await expect
     .poll(() =>
-      schedule.locator('[data-part="now-line"]').evaluate((line) => {
+      schedule.locator('[data-part="now-line"]').evaluate((line, axes) => {
         const scroller = line.closest('[data-part="scroller"]');
 
         if (scroller === null) return false;
 
         const marker = line.getBoundingClientRect();
-        const viewport = scroller.getBoundingClientRect();
-        const left = viewport.left + scroller.clientLeft;
-        const top = viewport.top + scroller.clientTop;
+        const bounds = scroller.getBoundingClientRect();
+        const top = bounds.top + scroller.clientTop;
+        const left = bounds.left + scroller.clientLeft;
+        const horizontalTolerance = 1;
 
         return (
           marker.width > 0 &&
           marker.height > 0 &&
-          marker.left >= left &&
-          marker.right <= left + scroller.clientWidth &&
           marker.top >= top &&
-          marker.bottom <= top + scroller.clientHeight
+          marker.bottom <= top + scroller.clientHeight &&
+          (axes === "vertical" ||
+            (marker.left >= left - horizontalTolerance &&
+              marker.right <= left + scroller.clientWidth + horizontalTolerance))
         );
-      }),
+      }, axes),
     )
     .toBe(true);
 }
@@ -56,6 +59,9 @@ for (const scenario of [
 
     test("fit and scroll back to now without moving the page", async ({ page }) => {
       await page.goto(`${workbenchURL}TimeGridExample/${scenario.caseId}?bare`);
+      await page.addStyleTag({
+        content: "[data-fridgedoor-calendar] { inline-size: calc(100% - 0.75px); }",
+      });
       const grid = page.getByRole("region", { name: "Week calendar", exact: true });
       const schedule = grid.getByRole("region", { name: "Calendar schedule" });
 
@@ -63,7 +69,7 @@ for (const scenario of [
         "aria-current",
         "date",
       );
-      await expectNowLineInside(schedule);
+      await expectNowLineInsideScroller(schedule, "vertical");
       const initial = await scrollTop(schedule);
       expect(initial).toBeGreaterThan(300);
       const pageScroll = await page.evaluate(() => window.scrollY);
@@ -73,7 +79,7 @@ for (const scenario of [
       });
       await expect(schedule.locator('[data-part="now-line"]')).not.toBeInViewport();
       await grid.getByRole("button", { name: "Scroll to now" }).tap();
-      await expectNowLineInside(schedule);
+      await expectNowLineInsideScroller(schedule, "both");
       await expect.poll(() => scrollTop(schedule)).toBe(initial);
       expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
 

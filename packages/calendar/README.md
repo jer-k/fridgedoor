@@ -179,11 +179,11 @@ fold. Continuation flags describe each segment's clipping in instant time.
 
 ## Headless Agenda
 
-Import `Agenda` from `@fridgedoor/calendar/ui`. This subpath requires the host
-to install the optional `@effect/ui` peer. It also exports `AgendaNoDeps` and
-the `AgendaProps`, `AgendaModel`, `AgendaMessage` and `AgendaEvents` schemas
-and types. Both component names refer to the same component because it needs
-no domain Layers.
+Import `Agenda` from `@fridgedoor/calendar/ui`. The view uses the UI subpaths
+shipped with the package's `effect` dependency (`^4.2.0`). This entry also
+exports `AgendaNoDeps` and the `AgendaProps`, `AgendaModel`, `AgendaMessage`
+and `AgendaEvents` schemas and types. Both component names refer to the same
+component because it needs no domain Layers.
 
 Pass occurrences as `{ occurrence, colour? }` entries. Colour accepts CSS hex
 notation. Supply the date `range`, display `zone`, formatting `locale` and a
@@ -332,7 +332,7 @@ as needed. `labels.overflow` is a visible template such as `+{count} more`.
 ## Headless mini-month navigator
 
 Import `MiniMonth` or `MiniMonthNoDeps` from
-`@fridgedoor/calendar/ui/mini-month` with `@effect/ui-kit` installed. Pass
+`@fridgedoor/calendar/ui/mini-month`. The navigator uses `effect/ui/kit`. Pass
 `month`, `zone`, `locale` and `now`, plus optional `selectedDay`,
 `weekStartsOn` and `busyDays` (an array of Gregorian dates). The navigator
 composes UI Kit's Calendar for its date grid, native presses, roving focus,

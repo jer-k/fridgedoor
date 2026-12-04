@@ -1,5 +1,5 @@
-import { HtmlPlay } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { AppCases } from "./app.cases.ts";

@@ -1,4 +1,4 @@
-import { Mount } from "@effect/ui";
+import { Mount } from "effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { lightboxGestures } from "./lightbox-gestures.ts";
 import { fitSize, zoomLimit } from "./lightbox-math.ts";

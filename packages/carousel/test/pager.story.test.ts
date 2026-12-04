@@ -1,5 +1,5 @@
-import { DirectionProvider } from "@effect/ui-kit";
-import { Story } from "@effect/ui/testing";
+import { DirectionProvider } from "effect/ui/kit";
+import { Story } from "effect/ui/testing";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { dayProps } from "./pager.cases.ts";

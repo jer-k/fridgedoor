@@ -1,7 +1,7 @@
 import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
-import { Command, Component, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Drawer } from "@effect/ui-kit";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Drawer } from "effect/ui/kit";
 import { TimeZone, Weekday } from "@fridgedoor/calendar/model";
 import { Member } from "@fridgedoor/domain/calendar";
 import { PartOfDay, Task, TaskDetails } from "@fridgedoor/domain/tasks";

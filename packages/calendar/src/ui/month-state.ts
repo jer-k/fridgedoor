@@ -1,6 +1,6 @@
-import type { Component } from "@effect/ui";
-import { Command, Renderer, Subscription, UiSchema } from "@effect/ui";
-import { Html, HtmlCommand } from "@effect/ui/html";
+import type { Component } from "effect/ui";
+import { Command, Renderer, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Schema, Stream } from "effect";
 import { addDays, localDay } from "../layout-dates.ts";
 import { monthWeeks } from "../layout.ts";
