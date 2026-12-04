@@ -113,7 +113,7 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
     // SAFETY: Playwright validates the CLI-supplied ARIA role when it resolves the locator.
     scope.getByRole(role as Parameters<Page["getByRole"]>[0], { name, exact: true });
 
-  const target = () => {
+  const target = async () => {
     const withinRole = values["within-role"];
     const withinName = values["within-name"];
 
@@ -122,18 +122,24 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
 
     const scope =
       withinRole === undefined
-        ? page
+        ? undefined
         : byRole(page, withinRole, required(withinName, "--within-name"));
+
+    if (scope)
+      await expect(
+        scope,
+        `Expected exactly one scope for ${withinRole} ${JSON.stringify(withinName)}`,
+      ).toHaveCount(1);
 
     if (values.label !== undefined) {
       if (values.role !== undefined || values.name !== undefined)
         throw new Error("Use --label or --role with --name");
 
-      return scope.getByLabel(values.label, { exact: true });
+      return (scope ?? page).getByLabel(values.label, { exact: true });
     }
 
     return byRole(
-      scope,
+      scope ?? page,
       required(values.role, "--role"),
       required(values.name, "--name (use an empty string for an unnamed role)"),
     );
@@ -143,23 +149,23 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
 
   switch (command) {
     case "click":
-      await target().click();
+      await (await target()).click();
 
       return "Clicked " + name;
     case "tap":
-      await target().tap();
+      await (await target()).tap();
 
       return "Tapped " + name;
     case "fill":
-      await target().fill(required(values.value, "--value"));
+      await (await target()).fill(required(values.value, "--value"));
 
       return "Filled " + name;
     case "select":
-      await target().selectOption({ value: required(values.value, "--value") });
+      await (await target()).selectOption({ value: required(values.value, "--value") });
 
       return "Selected option in " + name;
     case "expect": {
-      const locator = target();
+      const locator = await target();
       const assert = expect(locator);
 
       if (values.disabled && values.enabled)
@@ -218,13 +224,13 @@ async function drive(page: Page, runDir: string, argv: string[], caseId: string)
 
       if (axis !== "horizontal" && axis !== "vertical")
         throw new Error("Expected horizontal or vertical. Found " + axis);
-      await drag(page, target(), input, distance, values.rest, axis);
+      await drag(page, await target(), input, distance, values.rest, axis);
 
       return "Swiped " + name;
     }
 
     case "settle":
-      await finishSettle(page, target());
+      await finishSettle(page, await target());
 
       return "Settled " + name;
     case "key":

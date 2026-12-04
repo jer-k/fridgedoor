@@ -8,7 +8,7 @@ import {
   type TaskOccurrence,
   type TaskView,
 } from "@fridgedoor/domain/tasks";
-import { Deferred, Effect, Layer, Stream } from "effect";
+import { Deferred, Effect, Layer, Stream, Struct } from "effect";
 import { BoardChanges } from "../../src/tasks/board-changes.ts";
 import { RefreshBoard, SampleBoardClock, WriteCompletion } from "../../src/tasks/task-board.ts";
 
@@ -139,7 +139,7 @@ export const chores = [
 export function definitions(occurrences: ReadonlyArray<TaskOccurrence>): ReadonlyArray<Task> {
   return occurrences.map((item, position) => ({
     id: item.taskId,
-    title: item.title,
+    ...Struct.pick(item, ["title", "icon", "notes"]),
     assignees: item.assignees,
     completion: item.completion,
     partsOfDay: item.partOfDay === null ? [] : [item.partOfDay],
@@ -190,7 +190,7 @@ export const boardFake = (
         SaveTask.toLayer(({ original, details }) => {
           if (writes === undefined) return reject("Couldn’t save this task.");
 
-          if (writes === "conflict" && original?.version === "1") {
+          if (writes === "conflict" && original?.id === "mail" && original.version === "1") {
             return Deferred.succeed(rejected, undefined).pipe(
               Effect.andThen(Effect.fail(EditorWriteError.Conflict())),
             );
@@ -200,10 +200,37 @@ export const boardFake = (
             const id = original?.id ?? `created-task-${details.position}`;
             const task = { ...details, id, version: "3" };
             tasks = [...tasks.filter((item) => item.id !== id), task];
-            occurrences = [
-              ...occurrences.filter((item) => item.taskId !== id),
-              exampleOccurrence(id, { title: details.title, assignees: details.assignees }),
-            ];
+
+            const occurrenceDetails = Struct.pick(details, [
+              "title",
+              "notes",
+              "icon",
+              "completion",
+              "assignees",
+            ]);
+
+            const { completion, assignees } = occurrenceDetails;
+            const memberIds = completion === "each" && assignees.length > 0 ? assignees : [null];
+
+            const updateOccurrence = (item: TaskOccurrence): TaskOccurrence => ({
+              ...Struct.omit(item, ["icon", "notes"]),
+              ...occurrenceDetails,
+              slots: memberIds.map(
+                (memberId) =>
+                  (completion === item.completion
+                    ? item.slots.find((slot) => slot.memberId === memberId)
+                    : undefined) ?? { memberId, status: "pending", at: null, completedBy: null },
+              ),
+            });
+
+            occurrences = occurrences.some((item) => item.taskId === id)
+              ? occurrences.map((item) => (item.taskId === id ? updateOccurrence(item) : item))
+              : [
+                  ...occurrences,
+                  updateOccurrence(
+                    exampleOccurrence(id, { partOfDay: details.partsOfDay[0] ?? null }),
+                  ),
+                ];
           });
         }),
         DeleteTask.toLayer(({ id }) =>

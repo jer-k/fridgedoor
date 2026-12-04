@@ -129,13 +129,32 @@ async function measure(control: Locator) {
         );
       };
 
-      const rect = element.getBoundingClientRect();
-
       for (let ancestor: Element | null = element; ancestor; ancestor = parent(ancestor)) {
         if (ancestor.matches('[inert], [aria-disabled="true"]')) return null;
+      }
 
+      const controlRect = element.getBoundingClientRect();
+
+      const labels =
+        "labels" in element && element.labels instanceof NodeList
+          ? Array.from(element.labels).filter((node) => node instanceof HTMLLabelElement)
+          : [];
+
+      const label =
+        controlRect.width < minimumTarget || controlRect.height < minimumTarget
+          ? labels.find((node) => {
+              const box = node.getBoundingClientRect();
+
+              return box.width >= minimumTarget && box.height >= minimumTarget;
+            })
+          : undefined;
+
+      const hitArea = label ?? element;
+      const rect = hitArea.getBoundingClientRect();
+
+      for (let ancestor: Element | null = hitArea; ancestor; ancestor = parent(ancestor)) {
         if (
-          ancestor === element ||
+          ancestor === hitArea ||
           ancestor === document.body ||
           ancestor === document.documentElement
         )
@@ -162,6 +181,8 @@ async function measure(control: Locator) {
       const evidence = {
         target,
         rect: rect.toJSON(),
+        associatedLabel: label ? identify(label) : undefined,
+        controlRect: label ? controlRect.toJSON() : undefined,
         points,
         tag: element.localName,
         explicit,
@@ -237,6 +258,20 @@ async function measure(control: Locator) {
         return false;
       };
 
+      const hitsTarget = (hit: Element | null, expected: Element) => {
+        if (belongsTo(hit, expected)) return true;
+
+        if (expected !== element || !labels.length) return false;
+
+        for (let owner = hit; owner; owner = parent(owner)) {
+          if (owner instanceof HTMLLabelElement) return owner.control === element;
+
+          if (owner.matches(native)) return false;
+        }
+
+        return false;
+      };
+
       /** Recheck the interior pixel when Chromium routes a fractional edge point to an adjacent box. */
       const hitsInteriorPixel = (
         doc: Document,
@@ -246,7 +281,7 @@ async function measure(control: Locator) {
         y: number,
       ) => {
         if (!hit) return false;
-        const box = expected.getBoundingClientRect();
+        const box = (expected === element ? hitArea : expected).getBoundingClientRect();
         const neighbor = hit.getBoundingClientRect();
 
         const interior = (
@@ -266,7 +301,7 @@ async function measure(control: Locator) {
         const px = interior(x, box.left, box.right, neighbor.left, neighbor.right);
         const py = interior(y, box.top, box.bottom, neighbor.top, neighbor.bottom);
 
-        return (px !== x || py !== y) && belongsTo(pick(doc, px, py), expected);
+        return (px !== x || py !== y) && hitsTarget(pick(doc, px, py), expected);
       };
 
       function nearestClip(target: Element) {
@@ -298,7 +333,7 @@ async function measure(control: Locator) {
       }
 
       const clipped = (surface: (typeof surfaces)[number]) => {
-        const clip = nearestClip(surface.expected);
+        const clip = nearestClip(surface.expected === element ? hitArea : surface.expected);
 
         if (!clip) return undefined;
 
@@ -370,7 +405,7 @@ async function measure(control: Locator) {
         return { ancestor: identify(ancestor), visibleFraction, approximate: false };
       };
 
-      const own = getComputedStyle(element);
+      const own = getComputedStyle(hitArea);
 
       const untransformed =
         own.transform === "none" && own.rotate === "none" && own.scale === "none";
@@ -436,8 +471,8 @@ async function measure(control: Locator) {
           const { doc, expected } = surface;
           const hit = pick(doc, x, y);
 
-          if (!belongsTo(hit, expected) && !hitsInteriorPixel(doc, hit, expected, x, y)) {
-            if (expected === element && hit && belongsTo(element, hit) && inRoundedCorner(x, y)) {
+          if (!hitsTarget(hit, expected) && !hitsInteriorPixel(doc, hit, expected, x, y)) {
+            if (expected === element && hit && belongsTo(hitArea, hit) && inRoundedCorner(x, y)) {
               roundedCorners.push(point);
               break;
             }

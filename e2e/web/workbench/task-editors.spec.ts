@@ -65,14 +65,18 @@ test("keeps the task draft and blocks save until a conflict refreshes the versio
   await expect(editor.getByRole("button", { name: "Cancel" })).toBeEnabled();
 });
 
-test("gives member filters a 44-pixel checkbox target", async ({ page }) => {
+test("toggles the member filter from the edges of its label row", async ({ page }) => {
   await page.goto(`${workbenchURL}TaskViewEditor/add-view?bare`);
 
   const filter = page.getByRole("checkbox", { name: "Only selected members" });
   await expect(filter).toBeVisible();
-  const size = await filter.boundingBox();
-  expect(size?.width).toBeGreaterThanOrEqual(44);
-  expect(size?.height).toBeGreaterThanOrEqual(44);
-  await filter.tap({ position: { x: 2, y: 2 } });
+  const row = filter.locator("..");
+  const size = (await row.boundingBox())!;
+  expect(size.width).toBeGreaterThanOrEqual(44);
+  expect(size.height).toBeGreaterThanOrEqual(44);
+
+  await row.tap({ position: { x: 2, y: 2 } });
   await expect(filter).toBeChecked();
+  await row.tap({ position: { x: size.width - 2, y: size.height - 2 } });
+  await expect(filter).not.toBeChecked();
 });

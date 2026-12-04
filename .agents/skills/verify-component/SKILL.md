@@ -144,6 +144,7 @@ because the confirmation may be in a separate portal. Use exact
 `--label` for a labelled field, including native date and time controls.
 Pass `--value ''` to clear an input. Use `expect --value` to check its
 current value or `expect --absent` to wait for the locator to disappear.
+A scoped action or expectation requires exactly one matching scope.
 
 ```sh
 node "$verify/browser.ts" tap --role button --name 'Add task'
@@ -221,7 +222,9 @@ node "$verify/probe.ts" all --all-cases --component CarouselExample --component 
   44×44 CSS pixel square. The outer samples sit half a CSS pixel inside the
   boundary. If Chromium routes a fractional edge sample to a box directly
   beside the target, the probe rechecks the interior pixel. Each sample
-  must hit the enabled control or a descendant. When every miss falls
+  must hit the enabled control, a descendant or a label associated with the
+  control. A label with room for the sample square supplies the centre when
+  the control is smaller. When every miss falls
   outside the nearest clipping ancestor, it reports `target-clipped` as a
   warning with the ancestor and visible fraction. This keeps deliberately
   partial slides visible in the report. A miss inside the clip still fails.
