@@ -387,3 +387,192 @@ body {
 [data-part="task-toast"] p {
   margin: 0;
 }
+
+.task-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-end: var(--task-gap);
+}
+
+[data-part="task-title"] {
+  min-block-size: var(--task-target);
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+[data-task-board] [data-part="task-title"] {
+  font-weight: 700;
+}
+
+.editor-backdrop,
+.editor-viewport {
+  position: fixed;
+  inset: 0;
+}
+
+.editor-backdrop {
+  background: rgb(0 0 0 / 45%);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+}
+
+.editor-viewport {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: 1rem;
+  pointer-events: none;
+}
+
+.editor-drawer-viewport {
+  place-items: end center;
+  padding: 0 0 var(--drawer-keyboard-inset, 0px);
+}
+
+.editor-panel {
+  box-sizing: border-box;
+  inline-size: min(100%, 36rem);
+  max-block-size: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(1rem, 3vi, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    1.0625rem/1.45 system-ui,
+    sans-serif;
+  pointer-events: auto;
+}
+
+.editor-drawer {
+  max-block-size: min(100%, 92dvh);
+  padding-block-end: max(1rem, env(safe-area-inset-bottom));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  transform: translateY(var(--drawer-swipe-movement-y, 0px));
+}
+
+.editor-panel h2 {
+  margin: 0 0 0.75rem;
+}
+
+.editor-panel fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.editor-panel fieldset fieldset {
+  margin-block: 0.35rem;
+}
+
+.editor-panel legend {
+  font-weight: 650;
+}
+
+.editor-panel p {
+  margin: 0.4rem 0;
+}
+
+.editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.6rem;
+}
+
+.editor-field {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.25rem;
+}
+
+.editor-field input,
+.editor-field select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+}
+
+.editor-choices,
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.editor-actions {
+  justify-content: flex-end;
+  margin-block-start: 1rem;
+}
+
+.editor-button,
+.editor-chip {
+  min-inline-size: 44px;
+  min-block-size: var(--task-target, 44px);
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.editor-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+}
+
+.editor-chip[aria-pressed="true"],
+.editor-primary {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.editor-panel :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.editor-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+
+.editor-checkbox input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.editor-danger,
+.editor-error {
+  color: var(--warning);
+}
