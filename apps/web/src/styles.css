@@ -278,11 +278,10 @@ body {
 [data-part="task-toggle"] {
   display: grid;
   place-items: center;
-  inline-size: var(--task-target);
-  block-size: var(--task-target);
+  inline-size: calc(var(--task-target) + 2px);
+  block-size: calc(var(--task-target) + 2px);
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: transparent;
   color: var(--accent);
   cursor: pointer;
@@ -396,7 +395,8 @@ body {
 }
 
 [data-part="task-title"] {
-  min-block-size: var(--task-target);
+  min-inline-size: 46px;
+  min-block-size: calc(var(--task-target) + 2px);
   max-inline-size: 100%;
   padding: 0;
   border: 0;
@@ -567,8 +567,10 @@ body {
 }
 
 .editor-checkbox input {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  flex: none;
+  inline-size: 46px;
+  block-size: 46px;
+  margin: 0;
   accent-color: var(--accent);
 }
 
