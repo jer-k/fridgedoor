@@ -21,24 +21,31 @@ async function expectNoHorizontalOverflow(grid: Locator) {
   }
 }
 
-async function expectNowLineVerticallyInside(schedule: Locator) {
+/** WebKit can retain stale horizontal bounds until the scroller moves. */
+async function expectNowLineInsideScroller(schedule: Locator, axes: "vertical" | "both") {
   await expect
     .poll(() =>
-      schedule.locator('[data-part="now-line"]').evaluate((line) => {
+      schedule.locator('[data-part="now-line"]').evaluate((line, axes) => {
         const scroller = line.closest('[data-part="scroller"]');
 
         if (scroller === null) return false;
 
         const marker = line.getBoundingClientRect();
-        const top = scroller.getBoundingClientRect().top + scroller.clientTop;
+        const bounds = scroller.getBoundingClientRect();
+        const top = bounds.top + scroller.clientTop;
+        const left = bounds.left + scroller.clientLeft;
+        const horizontalTolerance = 1;
 
         return (
           marker.width > 0 &&
           marker.height > 0 &&
           marker.top >= top &&
-          marker.bottom <= top + scroller.clientHeight
+          marker.bottom <= top + scroller.clientHeight &&
+          (axes === "vertical" ||
+            (marker.left >= left - horizontalTolerance &&
+              marker.right <= left + scroller.clientWidth + horizontalTolerance))
         );
-      }),
+      }, axes),
     )
     .toBe(true);
 }
@@ -62,7 +69,7 @@ for (const scenario of [
         "aria-current",
         "date",
       );
-      await expectNowLineVerticallyInside(schedule);
+      await expectNowLineInsideScroller(schedule, "vertical");
       const initial = await scrollTop(schedule);
       expect(initial).toBeGreaterThan(300);
       const pageScroll = await page.evaluate(() => window.scrollY);
@@ -72,7 +79,7 @@ for (const scenario of [
       });
       await expect(schedule.locator('[data-part="now-line"]')).not.toBeInViewport();
       await grid.getByRole("button", { name: "Scroll to now" }).tap();
-      await expectNowLineVerticallyInside(schedule);
+      await expectNowLineInsideScroller(schedule, "both");
       await expect.poll(() => scrollTop(schedule)).toBe(initial);
       expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
 

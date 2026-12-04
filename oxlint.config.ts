@@ -77,7 +77,7 @@ export default defineConfig({
             patterns: [
               {
                 regex:
-                  "^(@fridgedoor/|@effect/sql-|node:|effect/(sql|reactivity|ui)(/|$)|/)|(^|/)\\.\\.(/|$)",
+                  "^(@fridgedoor/|@effect/sql-|node:|effect/(sql|reactivity|ui)(/|$)|@effect/ui-devtools(/|$)|/)|(^|/)\\.\\.(/|$)",
               },
             ],
           },
@@ -93,7 +93,7 @@ export default defineConfig({
             patterns: [
               {
                 regex:
-                  "^(@fridgedoor/|@effect/sql-|node:|effect/ui(/|$)|/)|(^|/)\\.\\./\\.\\.(/|$)",
+                  "^(@fridgedoor/|@effect/sql-|node:|effect/ui(/|$)|@effect/ui-devtools(/|$)|/)|(^|/)\\.\\./\\.\\.(/|$)",
               },
             ],
           },
@@ -121,7 +121,7 @@ export default defineConfig({
       rules: {
         "no-restricted-imports": [
           "error",
-          { patterns: [{ regex: "^(@fridgedoor/|effect/ui|/)" }] },
+          { patterns: [{ regex: "^(@fridgedoor/|effect/ui|@effect/ui-devtools(/|$)|/)" }] },
         ],
       },
     },
