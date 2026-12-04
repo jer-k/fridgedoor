@@ -1,0 +1,393 @@
+import { CalendarStore } from "@fridgedoor/calendar/sql";
+import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import {
+  InvalidTaskRequest,
+  TaskDetails,
+  TaskOccurrenceQuery,
+  TaskViewDetails,
+  UnknownTaskMember,
+  type Task,
+  type TaskCompletion,
+  type TaskCompletionTarget,
+} from "@fridgedoor/domain/tasks";
+import { Clock, Context, Effect, Layer, Predicate, Schema, Struct } from "effect";
+import { SqlClient, SqlError, type Statement } from "effect/sql";
+import {
+  membersTable,
+  taskAssigneesTable,
+  taskCompletionsTable,
+  tasksTable,
+  taskViewsTable,
+} from "../migrations/index.ts";
+import {
+  compareOccurrences,
+  completionSlot,
+  occurrenceRange,
+  planTaskOccurrences,
+  validCompletionKey,
+  type CompletionRow,
+} from "./occurrences.ts";
+import { versionedTable, type VersionedRow } from "./versioned.ts";
+
+const taskData = Schema.fromJsonString(TaskDetails.mapFields(Struct.omit(["assignees"])));
+
+const viewData = Schema.fromJsonString(TaskViewDetails);
+
+const decodeTask = Schema.decodeEffect(taskData);
+
+const encodeTask = Schema.encodeEffect(taskData);
+
+const decodeView = Schema.decodeEffect(viewData);
+
+const encodeView = Schema.encodeEffect(viewData);
+
+interface TaskRow extends VersionedRow {
+  readonly member_id: string | null;
+}
+
+interface TaskRead {
+  readonly row: VersionedRow;
+  readonly assignees: string[];
+}
+
+const readTask = Effect.fn(function* ({
+  row,
+  assignees,
+}: TaskRead): Effect.fn.Return<Task, Schema.SchemaError> {
+  const details = yield* decodeTask(row.data);
+
+  return { ...details, id: row.id, version: row.version, assignees };
+});
+
+const readView = Effect.fn(function* (row: VersionedRow) {
+  const details = yield* decodeView(row.data);
+
+  return { ...details, id: row.id, version: row.version };
+});
+
+function groupTasks(rows: ReadonlyArray<TaskRow>) {
+  const byId = new Map<string, TaskRead>();
+
+  for (const row of rows) {
+    let entry = byId.get(row.id);
+
+    if (entry === undefined) {
+      entry = { row, assignees: [] };
+      byId.set(row.id, entry);
+    }
+
+    if (row.member_id !== null) entry.assignees.push(row.member_id);
+  }
+
+  return [...byId.values()];
+}
+
+const isAfterCompletion = Predicate.isTagged("AfterCompletion");
+
+const millisecondBound = (instant: Temporal.Instant) =>
+  instant.round({ smallestUnit: "millisecond", roundingMode: "ceil" }).epochMilliseconds;
+
+const makeTaskStore = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const store = yield* CalendarStore;
+  const tasks = sql(tasksTable);
+  const views = sql(taskViewsTable);
+  const assignees = sql(taskAssigneesTable);
+  const completions = sql(taskCompletionsTable);
+  const members = sql(membersTable);
+  const taskWrites = versionedTable(sql, tasksTable);
+  const viewWrites = versionedTable(sql, taskViewsTable);
+
+  const write = <A, E>(operation: Effect.Effect<A, E>) =>
+    sql.withTransaction(Effect.tap(operation, () => store.notifyChange));
+
+  const taskRows = (filter: Statement.Fragment) => sql<TaskRow>`
+    SELECT t.id, t.data, t.version, a.member_id
+    FROM ${tasks} t LEFT JOIN ${assignees} a ON t.id = a.task_id
+    ${filter} ORDER BY t.id, a.position
+  `;
+
+  const getTask = Effect.fn(
+    function* (id: string) {
+      const rows = yield* taskRows(sql`WHERE t.id = ${id}`);
+      const [entry] = groupTasks(rows);
+
+      if (entry === undefined) return yield* new NotFound({ id });
+
+      return yield* readTask(entry);
+    },
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const setAssignees = Effect.fn(function* (taskId: string, memberIds: ReadonlyArray<string>) {
+    yield* sql`DELETE FROM ${assignees} WHERE task_id = ${taskId}`;
+
+    yield* Effect.forEach(
+      memberIds,
+      (memberId, position) =>
+        sql`
+        INSERT INTO ${assignees} (task_id, member_id, position)
+        SELECT ${taskId}, id, ${position} FROM ${members} WHERE id = ${memberId}
+        RETURNING member_id
+      `.pipe(
+          Effect.catchTag("SqlError", (error) =>
+            error.reason instanceof SqlError.ConstraintError
+              ? new UnknownTaskMember({ memberId })
+              : Effect.die(error),
+          ),
+          Effect.flatMap(([row]) =>
+            row === undefined ? Effect.fail(new UnknownTaskMember({ memberId })) : Effect.void,
+          ),
+        ),
+      { discard: true },
+    );
+  });
+
+  const listTasks = () =>
+    taskRows(sql``).pipe(
+      Effect.flatMap((rows) => Effect.forEach(groupTasks(rows), readTask)),
+      Effect.orDie,
+    );
+
+  const createTask = Effect.fn(
+    function* (id: string, details: TaskDetails) {
+      yield* taskWrites.create(id, yield* encodeTask(details));
+      yield* setAssignees(id, details.assignees);
+
+      return yield* getTask(id);
+    },
+    write,
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const updateTask = Effect.fn(
+    function* (id: string, details: TaskDetails, version: string) {
+      yield* taskWrites.update(id, yield* encodeTask(details), version);
+      yield* setAssignees(id, details.assignees);
+
+      return yield* getTask(id);
+    },
+    write,
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const removeTask = (id: string, version: string) =>
+    write(taskWrites.remove(id, version)).pipe(Effect.catchTag("SqlError", Effect.die));
+
+  const occurrenceTaskFilter = (memberIds: ReadonlyArray<string> | undefined) =>
+    memberIds === undefined
+      ? sql``
+      : sql`
+        WHERE NOT EXISTS (SELECT 1 FROM ${assignees} a WHERE a.task_id = t.id)
+           OR EXISTS (
+             SELECT 1 FROM ${assignees} a WHERE a.task_id = t.id AND ${sql.in("member_id", memberIds)}
+           )
+      `;
+
+  const completionRows = (taskId: string, filter: Statement.Fragment) => sql<CompletionRow>`
+    SELECT occurrence_key, part_of_day, slot, completed_by, status, at, local_day
+    FROM ${completions} WHERE task_id = ${taskId} AND ${filter}
+  `;
+
+  const cycleKeys = sql`occurrence_key BETWEEN '0000-01-01' AND '9999-12-31'`;
+
+  const latestCycleRows = (taskId: string) =>
+    completionRows(
+      taskId,
+      sql`occurrence_key = (
+        SELECT MAX(occurrence_key) FROM ${completions}
+        WHERE task_id = ${taskId} AND ${cycleKeys}
+      )`,
+    );
+
+  const rangedCycleRows = (taskId: string, from: Temporal.Instant, to: Temporal.Instant) =>
+    sql<CompletionRow>`
+      ${latestCycleRows(taskId)}
+      UNION
+      ${completionRows(
+        taskId,
+        sql`at_ms >= ${millisecondBound(from)} AND at_ms < ${millisecondBound(to)} AND ${cycleKeys}`,
+      )}
+    `;
+
+  const occurrences = Effect.fn(
+    function* (query: typeof TaskOccurrenceQuery.Type) {
+      const { from, to, timeZone, members } = query;
+      const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
+
+      if (range.from.equals(range.to)) return [];
+
+      const now = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis);
+      const rows = yield* taskRows(occurrenceTaskFilter(members));
+
+      const occurrences = yield* Effect.forEach(
+        groupTasks(rows),
+        Effect.fnUntraced(function* (entry) {
+          const task = yield* readTask(entry);
+
+          const { keys, project } = yield* Effect.fromResult(
+            planTaskOccurrences(task, range, now, members),
+          );
+
+          if (keys?.length === 0) return [];
+
+          const rows = yield* keys === undefined
+            ? rangedCycleRows(task.id, range.from, range.to)
+            : completionRows(task.id, sql.in("occurrence_key", keys));
+
+          return project(rows).map((occurrence) => ({ occurrence, position: task.position }));
+        }),
+      );
+
+      return occurrences
+        .flat()
+        .sort(compareOccurrences)
+        .map(({ occurrence }) => occurrence);
+    },
+    (effect) =>
+      sql.withTransaction(effect).pipe(
+        Effect.provideService(
+          SqlClient.BeginTransaction,
+          sql.onDialectOrElse({
+            pg: () => "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
+            orElse: () => "BEGIN",
+          }),
+        ),
+      ),
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const writeCompletion = Effect.fn(
+    function* (target: TaskCompletionTarget, zone: string, status?: TaskCompletion["status"]) {
+      const { taskId, occurrenceKey, partOfDay, memberId } = target;
+      const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
+      const [locked] = yield* sql`SELECT id FROM ${tasks} WHERE id = ${taskId} ${lock}`;
+
+      if (locked === undefined) return yield* new NotFound({ id: taskId });
+
+      const task = yield* getTask(taskId);
+      const slot = yield* Effect.fromResult(completionSlot(task, target));
+      const part = partOfDay ?? "";
+
+      const targetRows = completionRows(
+        taskId,
+        sql`occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND slot = ${slot}`,
+      );
+
+      const rows = yield* isAfterCompletion(task.schedule)
+        ? sql<CompletionRow>`${latestCycleRows(taskId)} UNION ${targetRows}`
+        : targetRows;
+
+      const existing = rows.find(
+        (row) =>
+          row.occurrence_key === occurrenceKey && row.part_of_day === part && row.slot === slot,
+      );
+
+      const actor = slot === "" ? (memberId ?? null) : slot;
+
+      const repeated =
+        existing !== undefined && existing.status === status && existing.completed_by === actor;
+
+      if (
+        !isAfterCompletion(task.schedule) ||
+        existing === undefined ||
+        (status !== undefined && !repeated)
+      ) {
+        const valid = yield* Effect.fromResult(validCompletionKey(task, occurrenceKey, rows, zone));
+
+        if (!valid)
+          return yield* new InvalidTaskRequest({
+            message: "The occurrence key does not identify a valid task cycle",
+          });
+      }
+
+      if (status === undefined) {
+        if (
+          isAfterCompletion(task.schedule) &&
+          rows.some((row) => row.occurrence_key > occurrenceKey)
+        ) {
+          return yield* new Conflict({ id: taskId });
+        }
+
+        yield* sql`DELETE FROM ${completions} WHERE task_id = ${taskId}
+          AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND slot = ${slot}`;
+
+        return;
+      }
+
+      if (repeated) return;
+
+      if (actor !== null) {
+        const [member] = yield* sql`SELECT id FROM ${members} WHERE id = ${actor}`;
+
+        if (member === undefined) return yield* new UnknownTaskMember({ memberId: actor });
+      }
+
+      const atMs = yield* Clock.currentTimeMillis;
+      const at = Temporal.Instant.fromEpochMilliseconds(atMs);
+      const localDay = at.toZonedDateTimeISO(zone).toPlainDate().toString();
+
+      yield* sql`
+        INSERT INTO ${completions} (task_id, occurrence_key, part_of_day, slot, completed_by, status, at, at_ms, local_day)
+        VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot}, ${actor}, ${status}, ${at.toString()}, ${atMs}, ${localDay})
+        ON CONFLICT (task_id, occurrence_key, part_of_day, slot) DO UPDATE
+        SET completed_by = excluded.completed_by, status = excluded.status,
+            at = excluded.at, at_ms = excluded.at_ms, local_day = excluded.local_day
+      `;
+    },
+    write,
+    Effect.catchTag("SqlError", Effect.die),
+  );
+
+  const complete = (payload: TaskCompletion, zone: string) =>
+    writeCompletion(payload, zone, payload.status).pipe(Effect.as(payload));
+
+  const undo = (target: TaskCompletionTarget, zone: string) => writeCompletion(target, zone);
+
+  const listViews = () =>
+    sql<VersionedRow>`SELECT id, data, version FROM ${views} ORDER BY id`.pipe(
+      Effect.flatMap((rows) => Effect.forEach(rows, readView)),
+      Effect.map((items) => items.sort((a, b) => a.position - b.position)),
+      Effect.orDie,
+    );
+
+  const createView = Effect.fn(
+    function* (id: string, details: TaskViewDetails) {
+      return yield* readView(yield* viewWrites.create(id, yield* encodeView(details)));
+    },
+    write,
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const updateView = Effect.fn(
+    function* (id: string, details: TaskViewDetails, version: string) {
+      return yield* readView(yield* viewWrites.update(id, yield* encodeView(details), version));
+    },
+    write,
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const removeView = (id: string, version: string) =>
+    write(viewWrites.remove(id, version)).pipe(Effect.catchTag("SqlError", Effect.die));
+
+  return {
+    listTasks,
+    getTask,
+    createTask,
+    updateTask,
+    removeTask,
+    occurrences,
+    complete,
+    undo,
+    listViews,
+    createView,
+    updateView,
+    removeView,
+  };
+});
+
+export class TaskStore extends Context.Service<TaskStore, Effect.Success<typeof makeTaskStore>>()(
+  "@fridgedoor/server/TaskStore",
+) {
+  static readonly layer = Layer.effect(TaskStore, makeTaskStore);
+}

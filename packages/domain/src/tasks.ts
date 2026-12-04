@@ -1,0 +1,177 @@
+import {
+  DateString,
+  DateValue,
+  RRule,
+  TimeValue,
+  UtcValue,
+  ZonedValue,
+} from "@fridgedoor/calendar/model";
+import { Schema, Struct } from "effect";
+import { HttpApiSchema } from "effect/http-api";
+import { Conflict, Id, NotFound, OccurrenceQuery, Version } from "./calendar.ts";
+
+/** Named times of day used by routines and task views. */
+export const PartOfDay = Schema.Literals(["morning", "afternoon", "evening"]);
+
+/** A named time of day on a task occurrence. */
+export type PartOfDay = typeof PartOfDay.Type;
+
+/** Exclusive end of each part in local hours measured from the day's midnight. */
+export const partOfDayEndHour = { morning: 12, afternoon: 18, evening: 24 } as const;
+
+/** One-off schedule. Omitting the due time makes the task available anytime. */
+export const OnceSchedule = Schema.TaggedStruct("Once", {
+  due: Schema.optionalKey(Schema.Union([DateValue, ZonedValue, UtcValue])),
+});
+
+/** Calendar recurrence in wall time with optional excluded starts. */
+export const RepeatingSchedule = Schema.TaggedStruct("Repeating", {
+  start: TimeValue,
+  rrule: RRule,
+  exdates: Schema.optionalKey(Schema.Array(TimeValue)),
+});
+
+/**
+ * Date-based schedule that advances once every slot in a cycle is done or skipped.
+ * The next date is the later of the last completion's local date plus everyDays
+ * and the previous due date plus one day.
+ */
+export const AfterCompletionSchedule = Schema.TaggedStruct("AfterCompletion", {
+  start: DateString,
+  everyDays: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })),
+});
+
+/** One-off, calendar-recurring or completion-relative task schedule. */
+export const TaskSchedule = Schema.Union([
+  OnceSchedule,
+  RepeatingSchedule,
+  AfterCompletionSchedule,
+]);
+
+const title = Schema.Trimmed.check(Schema.isNonEmpty());
+
+const description = {
+  title,
+  notes: Schema.optionalKey(Schema.String),
+  icon: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32))),
+};
+
+const assignment = {
+  assignees: Schema.Array(Id).check(Schema.isUnique()),
+  completion: Schema.Literals(["each", "any"]),
+};
+
+/** Editable task fields. Empty assignees are available to anyone. */
+export const TaskDetails = Schema.Struct({
+  ...description,
+  ...assignment,
+  schedule: TaskSchedule,
+  partsOfDay: Schema.Array(PartOfDay).check(Schema.isUnique()),
+  position: Schema.Int,
+});
+
+/** Decoded task details for creating or updating a task. */
+export type TaskDetails = typeof TaskDetails.Type;
+
+/** Stored task and opaque revision token. */
+export const Task = Schema.Struct({ id: Id, ...TaskDetails.fields, version: Version });
+
+/** Decoded task with identity and revision. */
+export type Task = typeof Task.Type;
+
+/** Computed status for an individual or shared completion slot. */
+export const TaskSlotStatus = Schema.Literals(["pending", "done", "skipped", "late", "missed"]);
+
+/** Completion slot and its recorded actor and timestamp, when finished. */
+export const TaskSlot = Schema.Struct({
+  memberId: Schema.NullOr(Id),
+  status: TaskSlotStatus,
+  at: Schema.NullOr(Schema.String),
+  completedBy: Schema.NullOr(Id),
+});
+
+/** A task's occurrence on a local date, with assignment and completion state. */
+export const TaskOccurrence = Schema.Struct({
+  id: Id,
+  taskId: Id,
+  occurrenceKey: Id,
+  partOfDay: Schema.NullOr(PartOfDay),
+  due: Schema.NullOr(TimeValue),
+  dueInstant: Schema.NullOr(Schema.String),
+  day: DateString,
+  ...description,
+  ...assignment,
+  slots: Schema.Array(TaskSlot),
+});
+
+/** Expanded task occurrence with one slot per assignee or one shared slot. */
+export type TaskOccurrence = typeof TaskOccurrence.Type;
+
+/** Half-open instant range and read zone. The optional member filter accepts up to 200 IDs. */
+export const TaskOccurrenceQuery = OccurrenceQuery.mapFields(Struct.omit(["calendars"]));
+
+/** Identity of a completion. The optional member identifies a personal slot or credits a shared completion. */
+export const TaskCompletionTarget = Schema.Struct({
+  taskId: Id,
+  occurrenceKey: Id,
+  partOfDay: Schema.NullOr(PartOfDay),
+  memberId: Schema.optionalKey(Schema.NullOr(Id)),
+});
+
+/** Decoded completion target used by writes and undo. */
+export type TaskCompletionTarget = typeof TaskCompletionTarget.Type;
+
+/** A write to mark an occurrence slot done or skipped. */
+export const TaskCompletion = Schema.Struct({
+  ...TaskCompletionTarget.fields,
+  status: Schema.Literals(["done", "skipped"]),
+});
+
+/** Decoded completion write. */
+export type TaskCompletion = typeof TaskCompletion.Type;
+
+/** Editable settings for a saved task board view. */
+export const TaskViewDetails = Schema.Struct({
+  name: title,
+  groupBy: Schema.Literals(["member", "partOfDay", "due", "none"]),
+  layout: Schema.Literals(["columns", "list"]),
+  filter: Schema.Struct({
+    members: Schema.NullOr(Schema.Array(Id).check(Schema.isUnique())),
+    includeUnassigned: Schema.Boolean,
+    partsOfDay: Schema.NullOr(Schema.Array(PartOfDay).check(Schema.isUnique())),
+    showCompleted: Schema.Boolean,
+    showSkipped: Schema.Boolean,
+  }),
+  sort: Schema.Literals(["manual", "due", "title"]),
+  range: Schema.Literals(["today", "week"]),
+  position: Schema.Int,
+});
+
+/** Decoded settings for creating or updating a saved task board view. */
+export type TaskViewDetails = typeof TaskViewDetails.Type;
+
+/** Saved task board view and opaque revision token. */
+export const TaskView = Schema.Struct({ id: Id, ...TaskViewDetails.fields, version: Version });
+
+/** Decoded saved task board view with identity and revision. */
+export type TaskView = typeof TaskView.Type;
+
+/** HTTP 400 for invalid task occurrence ranges, keys, or completion targets. */
+export class InvalidTaskRequest extends Schema.TaggedError<
+  InvalidTaskRequest,
+  { readonly brand: unique symbol }
+>()("InvalidTaskRequest", { message: Schema.String }) {}
+
+/** HTTP 400 when a task references a member that does not exist. */
+export class UnknownTaskMember extends Schema.TaggedError<
+  UnknownTaskMember,
+  { readonly brand: unique symbol }
+>()("UnknownTaskMember", { memberId: Id }) {}
+
+/** API errors for task and saved view reads and writes. */
+export const TaskErrors = [
+  NotFound.pipe(HttpApiSchema.status(404)),
+  Conflict.pipe(HttpApiSchema.status(409)),
+  InvalidTaskRequest.pipe(HttpApiSchema.status(400)),
+  UnknownTaskMember.pipe(HttpApiSchema.status(400)),
+] as const;

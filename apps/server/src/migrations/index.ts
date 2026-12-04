@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import type { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { SqlClient } from "effect/sql";
 
 export const membersTable = "fridgedoor_members";
@@ -14,6 +15,45 @@ export const googleCalendarsTable = "fridgedoor_google_calendars";
 export const caldavAccountsTable = "fridgedoor_caldav_accounts";
 
 export const caldavCalendarsTable = "fridgedoor_caldav_calendars";
+
+export const tasksTable = "fridgedoor_tasks";
+
+export const taskAssigneesTable = "fridgedoor_task_assignees";
+
+export const taskCompletionsTable = "fridgedoor_task_completions";
+
+export const taskViewsTable = "fridgedoor_task_views";
+
+const presetFilter = {
+  members: null,
+  includeUnassigned: true,
+  partsOfDay: null,
+  showCompleted: true,
+  showSkipped: true,
+};
+
+const presetViews = [
+  {
+    id: "by-person",
+    name: "By person",
+    groupBy: "member",
+    layout: "columns",
+    position: 0,
+    filter: presetFilter,
+    sort: "manual",
+    range: "today",
+  },
+  {
+    id: "by-time-of-day",
+    name: "By time of day",
+    groupBy: "partOfDay",
+    layout: "list",
+    position: 1,
+    filter: presetFilter,
+    sort: "manual",
+    range: "today",
+  },
+] as const satisfies ReadonlyArray<{ id: string } & TaskViewDetails>;
 
 /** Append new migrations by numeric ID. Each must run on SQLite and Postgres. */
 export const migrations = {
@@ -154,5 +194,67 @@ export const migrations = {
       CREATE INDEX ${sql("fridgedoor_caldav_calendars_account_idx")}
       ON ${calendars}(namespace, account_id)
     `;
+  }),
+  "5_tasks": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const tasks = sql(tasksTable);
+    const assignees = sql(taskAssigneesTable);
+    const completions = sql(taskCompletionsTable);
+    const views = sql(taskViewsTable);
+
+    yield* sql`
+      CREATE TABLE ${tasks} (
+        id TEXT NOT NULL PRIMARY KEY,
+        data TEXT NOT NULL,
+        version TEXT NOT NULL
+      )
+    `;
+
+    yield* sql`
+      CREATE TABLE ${assignees} (
+        task_id TEXT NOT NULL REFERENCES ${tasks}(id) ON DELETE CASCADE,
+        member_id TEXT NOT NULL REFERENCES ${sql(membersTable)}(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        PRIMARY KEY (task_id, member_id)
+      )
+    `;
+
+    yield* sql`
+      CREATE INDEX ${sql("fridgedoor_task_assignees_member_idx")}
+      ON ${assignees} (member_id, task_id)
+    `;
+
+    yield* sql`
+      CREATE TABLE ${completions} (
+        task_id TEXT NOT NULL REFERENCES ${tasks}(id) ON DELETE CASCADE,
+        occurrence_key TEXT NOT NULL,
+        part_of_day TEXT NOT NULL CHECK (part_of_day IN ('', 'morning', 'afternoon', 'evening')),
+        slot TEXT NOT NULL,
+        completed_by TEXT,
+        status TEXT NOT NULL CHECK (status IN ('done', 'skipped')),
+        at TEXT NOT NULL,
+        at_ms BIGINT NOT NULL,
+        local_day TEXT NOT NULL,
+        PRIMARY KEY (task_id, occurrence_key, part_of_day, slot)
+      )
+    `;
+
+    yield* sql`
+      CREATE INDEX ${sql("fridgedoor_task_completions_at_idx")}
+      ON ${completions} (task_id, at_ms)
+    `;
+
+    yield* sql`
+      CREATE TABLE ${views} (
+        id TEXT NOT NULL PRIMARY KEY,
+        data TEXT NOT NULL,
+        version TEXT NOT NULL
+      )
+    `;
+
+    for (const { id, ...details } of presetViews) {
+      yield* sql`INSERT INTO ${views} (id, data, version)
+        VALUES (${id}, ${JSON.stringify(details)}, 'initial')`;
+    }
   }),
 };

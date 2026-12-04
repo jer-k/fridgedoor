@@ -150,6 +150,18 @@ Alchemy keeps deployment state in Cloudflare.
   comma-separated list of exact hostnames or IP CIDRs for intentional LAN
   and Tailscale calendar servers. `CALENDAR_ICS_ALLOWED_HOSTS` is a legacy
   alias, and entries from both settings are combined. Tailscale IPv4 addresses use `100.64.0.0/10`.
+- **Tasks API**: Occurrence keys are `once`, the calendar recurrence key, or
+  the due date of an after-completion cycle. Unfinished one-offs and current
+  after-completion cycles carry forward when overdue. Timed occurrences are
+  late at their due instant, and day parts are late at the end of the part.
+  Repeating occurrences become missed at the end of their local day.
+  After-completion cycles advance when all slots are done or skipped, using
+  the local date of the last finished slot as recorded in the completing
+  board's time zone. The next date is the later of that local finish date
+  plus `everyDays` and the previous due date plus one day. Undoing a cycle
+  with activity in a later cycle returns a conflict. The optional occurrence
+  member filter accepts up to 200 IDs. Completing or undoing a task requires
+  the board's `timeZone`.
 - **Effect UI naming**: follow the guide's naming table. Messages are past-tense
   facts (`ClickedAddChore`), not commands (`AddChore`). Components export
   `X` (Layers provided) and `XNoDeps` (for tests).

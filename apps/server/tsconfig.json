@@ -8,6 +8,15 @@
     { "path": "../../packages/calendar/tsconfig.test.json" }
   ],
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "lib": [
+      "ES2024",
+      "ES2025.Iterator",
+      "ESNext.Temporal",
+      "DOM",
+      "DOM.Iterable",
+      "DOM.AsyncIterable",
+      "ScriptHost"
+    ]
   }
 }

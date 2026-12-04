@@ -1,6 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { parse } from "@fridgedoor/calendar/ics";
+import { DateValue } from "@fridgedoor/calendar/model";
 import { calendarTables } from "@fridgedoor/calendar/sql";
 import { calendar, event, utc } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
@@ -14,6 +15,14 @@ import {
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
 import type { DatabaseDialect } from "@fridgedoor/domain/health";
+import {
+  AfterCompletionSchedule,
+  InvalidTaskRequest,
+  OnceSchedule,
+  RepeatingSchedule,
+  UnknownTaskMember,
+  type TaskDetails,
+} from "@fridgedoor/domain/tasks";
 import { ConfigProvider, Deferred, Effect, Fiber, Layer, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
@@ -21,7 +30,7 @@ import { HttpApiClient } from "effect/http-api";
 import { SqlClient, Statement } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { ApiLive } from "../src/api.ts";
-import { ownersTable, subscriptionsTable } from "../src/migrations/index.ts";
+import { ownersTable, subscriptionsTable, taskCompletionsTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/database.ts";
 import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
 import { googleUrl, ics, icloudUrl, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
@@ -36,15 +45,32 @@ const occurrenceRange = {
   timeZone: "UTC",
 };
 
+const utcZone = { timeZone: "UTC" };
+
+const taskHistory = {
+  from: "1969-01-01T00:00:00Z",
+  to: "2100-01-01T00:00:00Z",
+  timeZone: "UTC",
+};
+
+const taskDetails = (details: Partial<TaskDetails> = {}): TaskDetails => ({
+  title: "Tidy up",
+  assignees: [],
+  partsOfDay: [],
+  schedule: OnceSchedule.make({}),
+  completion: "each",
+  position: 0,
+  ...details,
+});
+
 const TestServer = (
   url: string,
-  statements: string[],
+  statements: Array<ReturnType<Statement.Statement<unknown>["compile"]>>,
   feeds: Layer.Layer<HttpClient.HttpClient>,
 ) => {
   const collect: Statement.Transformer = (statement) =>
     Effect.sync(() => {
-      const [query] = statement.compile();
-      statements.push(query);
+      statements.push(statement.compile());
 
       return statement;
     });
@@ -72,7 +98,7 @@ const databases: ReadonlyArray<{ dialect: DatabaseDialect; url: string }> = [
 ];
 
 describe.each(databases)("$dialect", ({ dialect, url }) => {
-  const statements: string[] = [];
+  const statements: Array<ReturnType<Statement.Statement<unknown>["compile"]>> = [];
 
   const fake = makeFakeFeed();
 
@@ -83,6 +109,514 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         const health = yield* client.system.health();
         assert.strictEqual(health.status, "ok");
         assert.strictEqual(health.database, dialect);
+      }),
+    );
+
+    it.effect("rolls back task writes that encounter an unknown assignee", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const member = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Task owner", colour: "blue" },
+        });
+
+        const taskId = SecureRandom.uuidV4Unsafe();
+        const params = { taskId };
+        const details = taskDetails({ assignees: [member.id] });
+        const missing = SecureRandom.uuidV4Unsafe();
+        const invalid = { ...details, title: "Rolled back", assignees: [member.id, missing] };
+        const unknown = new UnknownTaskMember({ memberId: missing });
+
+        assert.deepEqual(
+          yield* Effect.flip(client.tasks.create({ payload: { id: taskId, ...invalid } })),
+          unknown,
+        );
+        assert.deepEqual(
+          yield* Effect.flip(client.tasks.get({ params })),
+          new NotFound({ id: taskId }),
+        );
+
+        const created = yield* client.tasks.create({ payload: { id: taskId, ...details } });
+
+        assert.deepEqual(
+          yield* Effect.flip(
+            client.tasks.update({ params, payload: { ...invalid, version: created.version } }),
+          ),
+          unknown,
+        );
+        assert.deepEqual(yield* client.tasks.get({ params }), created);
+
+        yield* client.members.remove({
+          params: { memberId: member.id },
+          query: { version: member.version },
+        });
+        assert.deepEqual((yield* client.tasks.get({ params })).assignees, []);
+
+        const updated = yield* client.tasks.update({
+          params,
+          payload: { ...taskDetails(), title: "Water plants", version: created.version },
+        });
+
+        assert.deepInclude(yield* client.tasks.list(), updated);
+        assert.notEqual(updated.version, created.version);
+        assert.deepEqual(
+          yield* Effect.flip(
+            client.tasks.update({ params, payload: { ...details, version: created.version } }),
+          ),
+          new Conflict({ id: taskId }),
+        );
+        assert.deepEqual(
+          yield* Effect.flip(client.tasks.remove({ params, query: { version: created.version } })),
+          new Conflict({ id: taskId }),
+        );
+        yield* client.tasks.remove({ params, query: { version: updated.version } });
+        assert.deepEqual(
+          yield* Effect.flip(client.tasks.remove({ params, query: { version: updated.version } })),
+          new NotFound({ id: taskId }),
+        );
+        assert.deepEqual(
+          yield* Effect.flip(
+            client.tasks.update({ params, payload: { ...details, version: updated.version } }),
+          ),
+          new NotFound({ id: taskId }),
+        );
+      }),
+    );
+
+    it.effect("completes, skips, retries and undoes tasks while filtering personal slots", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "blue" },
+        });
+
+        const bea = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Bea", colour: "green" },
+        });
+
+        const assigned = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({ assignees: [bea.id, ada.id], partsOfDay: ["morning"] }),
+          },
+        });
+
+        const shared = yield* client.tasks.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), ...taskDetails() },
+        });
+
+        const onlyBea = yield* client.tasks.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), ...taskDetails({ assignees: [bea.id] }) },
+        });
+
+        const query = { ...taskHistory, members: [ada.id] };
+
+        const getSlots = client.tasks
+          .occurrences({ query })
+          .pipe(Effect.map((items) => items.find(({ taskId }) => taskId === assigned.id)?.slots));
+
+        const initial = yield* client.tasks.occurrences({ query });
+        assert.deepEqual(assigned.assignees, [bea.id, ada.id]);
+        assert.isTrue(initial.some(({ taskId }) => taskId === shared.id));
+        assert.isFalse(initial.some(({ taskId }) => taskId === onlyBea.id));
+        assert.deepEqual(
+          (yield* getSlots)?.map(({ memberId }) => memberId),
+          [ada.id],
+        );
+
+        const target = {
+          taskId: assigned.id,
+          occurrenceKey: "once",
+          partOfDay: "morning",
+          memberId: ada.id,
+        } as const;
+
+        const payload = { ...target, status: "done" } as const;
+
+        assert.deepEqual(yield* client.tasks.complete({ query: utcZone, payload }), payload);
+
+        const done = yield* getSlots;
+        assert.equal(done?.[0]?.status, "done");
+        assert.equal(done?.[0]?.completedBy, ada.id);
+        assert.isString(done?.[0]?.at);
+
+        yield* client.tasks.complete({ query: utcZone, payload });
+        assert.deepEqual(yield* getSlots, done);
+
+        yield* client.tasks.complete({
+          query: utcZone,
+          payload: { ...payload, status: "skipped" },
+        });
+        assert.equal((yield* getSlots)?.[0]?.status, "skipped");
+
+        for (const invalid of [
+          { occurrenceKey: "unknown" },
+          { partOfDay: "evening" },
+          { memberId: null },
+        ] as const) {
+          const error = yield* Effect.flip(
+            client.tasks.complete({ query: utcZone, payload: { ...payload, ...invalid } }),
+          );
+
+          assert.instanceOf(error, InvalidTaskRequest);
+        }
+
+        yield* client.tasks.undo({ query: { ...target, ...utcZone } });
+        yield* client.tasks.undo({ query: { ...target, ...utcZone } });
+        assert.isNull((yield* getSlots)?.[0]?.completedBy);
+
+        const sharedTarget = { taskId: shared.id, occurrenceKey: "once", partOfDay: null };
+        yield* client.tasks.complete({
+          query: utcZone,
+          payload: { ...sharedTarget, memberId: bea.id, status: "done" },
+        });
+        const completed = yield* client.tasks.occurrences({ query });
+        const sharedSlot = completed.find(({ taskId }) => taskId === shared.id)?.slots[0];
+        assert.equal(sharedSlot?.status, "done");
+        assert.equal(sharedSlot?.completedBy, bea.id);
+        assert.isNull(sharedSlot?.memberId);
+
+        yield* client.tasks.undo({
+          query: { taskId: shared.id, occurrenceKey: "once", ...utcZone },
+        });
+        const undone = yield* client.tasks.occurrences({ query });
+        assert.equal(
+          undone.find(({ taskId }) => taskId === shared.id)?.slots[0]?.status,
+          "pending",
+        );
+      }),
+    );
+
+    it.effect("validates task occurrence bounds and the 200-member limit", () =>
+      Effect.gen(function* () {
+        const http = yield* HttpClient.HttpClient;
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const request = HttpClientRequest.get("/api/task-occurrences");
+        const members = Array.from({ length: 201 }, (_, index) => `member-${index}`);
+        const over = HttpClientRequest.setUrlParams(request, { ...occurrenceRange, members });
+
+        const atLimit = HttpClientRequest.setUrlParams(request, {
+          ...occurrenceRange,
+          members: members.slice(0, 200),
+        });
+
+        assert.equal((yield* http.execute(over)).status, 400);
+        assert.equal((yield* http.execute(atLimit)).status, 200);
+
+        const reversed = { ...occurrenceRange, from: occurrenceRange.to, to: occurrenceRange.from };
+        const badRange = yield* Effect.flip(client.tasks.occurrences({ query: reversed }));
+        assert.instanceOf(badRange, InvalidTaskRequest);
+      }),
+    );
+
+    it.effect("requires a valid time zone on both completion endpoints", () =>
+      Effect.gen(function* () {
+        const http = yield* HttpClient.HttpClient;
+        const target = { taskId: "unknown-task", occurrenceKey: "once" };
+
+        const put = HttpClientRequest.put("/api/task-completions").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ ...target, partOfDay: null, status: "done" }),
+        );
+
+        const undo = HttpClientRequest.delete("/api/task-completions").pipe(
+          HttpClientRequest.setUrlParams(target),
+        );
+
+        for (const request of [put, undo]) {
+          assert.equal((yield* http.execute(request)).status, 400);
+          const invalid = HttpClientRequest.setUrlParam(request, "timeZone", "Not/AZone");
+          assert.equal((yield* http.execute(invalid)).status, 400);
+          const valid = HttpClientRequest.setUrlParam(request, "timeZone", "America/Los_Angeles");
+          assert.equal((yield* http.execute(valid)).status, 404);
+        }
+      }),
+    );
+
+    it.effect("reads only relevant completion rows from task history", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const sql = yield* SqlClient.SqlClient;
+        const old = "2026-01-01";
+        const today = "2026-01-02";
+        const latest = "2026-01-03";
+        const tomorrow = "2026-01-04";
+
+        const schedules = [
+          {
+            schedule: OnceSchedule.make({}),
+            rows: [
+              [old, today],
+              ["once", today],
+            ],
+            expected: ["once"],
+          },
+          {
+            schedule: RepeatingSchedule.make({
+              start: DateValue.make({ value: old }),
+              rrule: { freq: "DAILY", count: 3 },
+            }),
+            rows: [
+              [`date:${old}`, today],
+              [`date:${today}`, old],
+              [`date:${latest}`, today],
+            ],
+            expected: [`date:${today}`],
+          },
+          {
+            schedule: AfterCompletionSchedule.make({ start: old, everyDays: 2 }),
+            rows: [
+              [old, old],
+              [today, today],
+              [latest, tomorrow],
+            ],
+            expected: [today, latest],
+          },
+        ];
+
+        const query = { from: `${today}T00:00:00Z`, to: `${latest}T00:00:00Z`, ...utcZone };
+        const completions = sql(taskCompletionsTable);
+
+        for (const { schedule, rows, expected } of schedules) {
+          const { id } = yield* client.tasks.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), ...taskDetails({ schedule }) },
+          });
+
+          for (const [key, day] of rows) {
+            const at = `${day}T00:00:00Z`;
+            const atMs = Temporal.Instant.from(at).epochMilliseconds;
+            yield* sql`
+              INSERT INTO ${completions} (task_id, occurrence_key, part_of_day, slot, status, at, at_ms, local_day)
+              VALUES (${id}, ${key}, '', '', 'done', ${at}, ${atMs}, ${day})
+            `;
+          }
+
+          statements.length = 0;
+          const items = yield* client.tasks.occurrences({ query });
+          assert.equal(items.find((item) => item.taskId === id)?.slots[0]?.status, "done");
+
+          const selects = statements.filter(
+            ([statement, params]) =>
+              statement.includes(taskCompletionsTable) && params.includes(id),
+          );
+
+          assert.lengthOf(selects, 1);
+          const [select] = selects;
+          assert.isDefined(select);
+          const [statement, params] = select;
+          const read = yield* sql.unsafe<{ occurrence_key: string }>(statement, params);
+          assert.deepEqual(read.map((row) => row.occurrence_key).sort(), expected);
+        }
+      }),
+    );
+
+    it.effect("validates repeating completion keys and restores an after-completion cycle", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const date = "2026-01-02";
+
+        const repeating = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({
+              schedule: RepeatingSchedule.make({
+                start: DateValue.make({ value: date }),
+                rrule: { freq: "DAILY", count: 1 },
+              }),
+            }),
+          },
+        });
+
+        const completion = {
+          taskId: repeating.id,
+          occurrenceKey: `date:${date}`,
+          partOfDay: null,
+          status: "done",
+        } as const;
+
+        yield* client.tasks.complete({ query: utcZone, payload: completion });
+        const read = yield* client.tasks.occurrences({ query: occurrenceRange });
+        assert.equal(read.find(({ taskId }) => taskId === repeating.id)?.slots[0]?.status, "done");
+
+        const invalid = yield* Effect.flip(
+          client.tasks.complete({
+            query: utcZone,
+            payload: { ...completion, occurrenceKey: "date:2026-01-03" },
+          }),
+        );
+
+        assert.instanceOf(invalid, InvalidTaskRequest);
+
+        const relative = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({
+              schedule: AfterCompletionSchedule.make({ start: date, everyDays: 2 }),
+            }),
+          },
+        });
+
+        const payload = { ...completion, taskId: relative.id, occurrenceKey: date };
+
+        const cycles = client.tasks
+          .occurrences({ query: taskHistory })
+          .pipe(Effect.map((items) => items.filter(({ taskId }) => taskId === relative.id)));
+
+        yield* client.tasks.complete({ query: utcZone, payload });
+        yield* client.tasks.complete({ query: utcZone, payload });
+        const completed = yield* cycles;
+
+        assert.lengthOf(completed, 2);
+        assert.equal(
+          completed.find(({ occurrenceKey }) => occurrenceKey === date)?.slots[0]?.status,
+          "done",
+        );
+
+        yield* client.tasks.undo({
+          query: { taskId: relative.id, occurrenceKey: date, ...utcZone },
+        });
+        const restored = yield* cycles;
+        assert.deepEqual(
+          restored.map(({ occurrenceKey }) => occurrenceKey),
+          [date],
+        );
+        assert.isNull(restored[0]?.slots[0]?.at);
+      }),
+    );
+
+    it.effect("shares after-completion keys across time zones and protects earlier cycles", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const firstDay = "1969-12-31";
+        const secondDay = "1970-01-01";
+        const firstAt = "1970-01-01T00:00:00Z";
+        const losAngeles = { timeZone: "America/Los_Angeles" };
+
+        const { id: taskId } = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({
+              schedule: AfterCompletionSchedule.make({ start: firstDay, everyDays: 1 }),
+            }),
+          },
+        });
+
+        const first = { taskId, occurrenceKey: firstDay, partOfDay: null, status: "done" } as const;
+        const second = { ...first, occurrenceKey: secondDay };
+
+        const cycles = (timeZone: string) =>
+          client.tasks
+            .occurrences({ query: { ...taskHistory, timeZone } })
+            .pipe(Effect.map((items) => items.filter((item) => item.taskId === taskId)));
+
+        yield* client.tasks.complete({ query: losAngeles, payload: first });
+
+        for (const { timeZone } of [losAngeles, utcZone]) {
+          assert.deepEqual(
+            (yield* cycles(timeZone)).map(({ occurrenceKey, slots }) => [
+              occurrenceKey,
+              slots[0]?.at,
+            ]),
+            [
+              [firstDay, firstAt],
+              [secondDay, null],
+            ],
+          );
+        }
+
+        yield* client.tasks.complete({ query: utcZone, payload: second });
+        const afterCompletion = yield* cycles("UTC");
+        assert.deepEqual(
+          afterCompletion.map(({ occurrenceKey, slots }) => [occurrenceKey, slots[0]?.at]),
+          [
+            [firstDay, firstAt],
+            [secondDay, firstAt],
+            ["1970-01-02", null],
+          ],
+        );
+
+        assert.deepEqual(
+          yield* Effect.flip(
+            client.tasks.undo({ query: { taskId, occurrenceKey: firstDay, ...utcZone } }),
+          ),
+          new Conflict({ id: taskId }),
+        );
+        assert.deepEqual(yield* cycles("UTC"), afterCompletion);
+
+        yield* client.tasks.undo({ query: { taskId, occurrenceKey: secondDay, ...utcZone } });
+        assert.deepEqual(
+          (yield* cycles("UTC")).map(({ occurrenceKey, slots }) => [occurrenceKey, slots[0]?.at]),
+          [
+            [firstDay, firstAt],
+            [secondDay, null],
+          ],
+        );
+      }),
+    );
+
+    it.effect("seeds editable task board presets and version-checks saved views", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const views = yield* client.taskViews.list();
+        const byPerson = views.find(({ id }) => id === "by-person");
+        const byTime = views.find(({ id }) => id === "by-time-of-day");
+        assert.isDefined(byPerson);
+        assert.equal(byPerson.groupBy, "member");
+        assert.equal(byPerson.layout, "columns");
+        assert.equal(byTime?.groupBy, "partOfDay");
+        assert.equal(byTime?.layout, "list");
+
+        const viewId = SecureRandom.uuidV4Unsafe();
+        const params = { viewId };
+
+        const created = yield* client.taskViews.create({
+          payload: { ...byPerson, id: viewId, name: "Week" },
+        });
+
+        const updated = yield* client.taskViews.update({
+          params,
+          payload: { ...created, range: "week" },
+        });
+
+        const stale = { version: created.version };
+
+        assert.deepInclude(yield* client.taskViews.list(), updated);
+        assert.notEqual(updated.version, created.version);
+        assert.deepEqual(
+          yield* Effect.flip(client.taskViews.update({ params, payload: created })),
+          new Conflict({ id: viewId }),
+        );
+        assert.deepEqual(
+          yield* Effect.flip(client.taskViews.remove({ params, query: stale })),
+          new Conflict({ id: viewId }),
+        );
+
+        yield* client.taskViews.remove({ params, query: { version: updated.version } });
+        assert.deepEqual(
+          yield* Effect.flip(
+            client.taskViews.remove({ params, query: { version: updated.version } }),
+          ),
+          new NotFound({ id: viewId }),
+        );
+      }),
+    );
+
+    it.effect("publishes committed task writes on the shared change stream", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const payload = { id: SecureRandom.uuidV4Unsafe(), ...taskDetails() };
+        const stream = yield* client.events.changes();
+
+        const changes = yield* stream.pipe(
+          Stream.tap((change) =>
+            change === "ready" ? client.tasks.create({ payload }) : Effect.void,
+          ),
+          Stream.take(2),
+          Stream.runCollect,
+        );
+
+        assert.deepEqual(changes, ["ready", "changed"]);
+        assert.deepInclude(yield* client.tasks.get({ params: { taskId: payload.id } }), payload);
       }),
     );
 
@@ -478,12 +1012,12 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         statements.length = 0;
         assert.deepEqual(yield* client.calendars.get({ params }), current);
         assert.lengthOf(statements, 1);
-        assert.match(statements[0] ?? "", /LEFT JOIN "fridgedoor_calendar_owners"/);
+        assert.match(statements[0]?.[0] ?? "", /LEFT JOIN "fridgedoor_calendar_owners"/);
 
         statements.length = 0;
         assert.deepInclude(yield* client.calendars.list(), current);
         assert.lengthOf(statements, 1);
-        assert.match(statements[0] ?? "", /LEFT JOIN "fridgedoor_calendar_owners"/);
+        assert.match(statements[0]?.[0] ?? "", /LEFT JOIN "fridgedoor_calendar_owners"/);
 
         yield* client.calendars.remove({ params, query: { version: current.version } });
         yield* client.members.remove({

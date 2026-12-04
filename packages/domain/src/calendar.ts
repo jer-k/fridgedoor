@@ -128,7 +128,7 @@ export class NotFound extends Schema.TaggedError<NotFound, { readonly brand: uni
   { id: Id },
 ) {}
 
-/** HTTP 409 for a stale revision or an ID that is already in use. */
+/** HTTP 409 when a write conflicts with the resource's current state. */
 export class Conflict extends Schema.TaggedError<Conflict, { readonly brand: unique symbol }>()(
   "Conflict",
   { id: Id },

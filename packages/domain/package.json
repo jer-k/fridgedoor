@@ -9,7 +9,8 @@
     "./calendar": "./src/calendar.ts",
     "./caldav": "./src/caldav.ts",
     "./google": "./src/google.ts",
-    "./health": "./src/health.ts"
+    "./health": "./src/health.ts",
+    "./tasks": "./src/tasks.ts"
   },
   "dependencies": {
     "@fridgedoor/calendar": "workspace:*",

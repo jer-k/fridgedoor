@@ -17,6 +17,8 @@ import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsSubscriptions } from "./ics-subscriptions.ts";
 import { SyncScheduler } from "./sync-scheduler.ts";
+import { TasksHandlers, TaskViewsHandlers } from "./task-api.ts";
+import { TaskStore } from "./tasks/store.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
   FridgedoorApi,
@@ -48,9 +50,12 @@ export const ApiLive = HttpApiBuilder.layer(FridgedoorApi).pipe(
     MembersHandlers,
     GoogleHandlers,
     CalDavHandlers,
+    TasksHandlers,
+    TaskViewsHandlers,
     HttpServer.layerServices,
   ]),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(SyncScheduler.layer),
   Layer.provide(Household.layer),
+  Layer.provide(TaskStore.layer),
 );
