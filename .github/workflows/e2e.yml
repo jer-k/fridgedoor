@@ -16,6 +16,7 @@ jobs:
   components:
     name: Components (${{ matrix.browser }}, ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -39,6 +40,7 @@ jobs:
   app:
     name: App (${{ matrix.database }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

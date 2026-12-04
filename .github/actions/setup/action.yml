@@ -32,4 +32,87 @@ runs:
     - name: Install Playwright browsers
       if: inputs.browsers != ''
       shell: bash
-      run: pnpm exec playwright install --with-deps ${{ inputs.browsers }}
+      env:
+        PLAYWRIGHT_BROWSERS: ${{ inputs.browsers }}
+      run: |
+        read -ra browsers <<< "$PLAYWRIGHT_BROWSERS"
+        pnpm exec playwright install "${browsers[@]}"
+
+    - name: Locate Playwright apt cache
+      if: inputs.browsers != '' && runner.os == 'Linux'
+      id: playwright-apt
+      shell: bash
+      env:
+        PLAYWRIGHT_BROWSERS: ${{ inputs.browsers }}
+      run: |
+        source /etc/os-release
+        archives="$RUNNER_TEMP/playwright-apt"
+        playwright_version=$(node -p 'require("@playwright/test/package.json").version')
+        mkdir -p "$archives"
+        {
+          echo "path=$archives"
+          echo "key-prefix=playwright-apt-$RUNNER_OS-$RUNNER_ARCH-$ID-$VERSION_ID-$PLAYWRIGHT_BROWSERS-$playwright_version"
+          echo "image-version=${ImageVersion:-$(date -u +%G-%V)}"
+        } >> "$GITHUB_OUTPUT"
+    - if: inputs.browsers != '' && runner.os == 'Linux'
+      uses: actions/cache@v5
+      with:
+        path: ${{ steps.playwright-apt.outputs.path }}/*.deb
+        key: ${{ steps.playwright-apt.outputs.key-prefix }}-${{ steps.playwright-apt.outputs.image-version }}
+        restore-keys: |
+          ${{ steps.playwright-apt.outputs.key-prefix }}-
+          ${{ steps.playwright-apt.outputs.key-prefix }}
+    - name: Install Playwright system dependencies
+      if: inputs.browsers != '' && runner.os == 'Linux'
+      shell: bash
+      env:
+        APT_ARCHIVES: ${{ steps.playwright-apt.outputs.path }}
+        PLAYWRIGHT_BROWSERS: ${{ inputs.browsers }}
+      run: |
+        sudo -n rm -f /etc/apt/apt.conf.d/docker-clean
+        sudo -n tee /etc/apt/apt.conf.d/99-playwright-ci >/dev/null <<EOF
+        Acquire::Retries "1";
+        Acquire::http::Timeout "15";
+        Acquire::https::Timeout "15";
+        Dir::Cache::archives "$APT_ARCHIVES/";
+        APT::Keep-Downloaded-Packages "true";
+        Binary::apt::APT::Keep-Downloaded-Packages "true";
+        EOF
+
+        read -ra browsers <<< "$PLAYWRIGHT_BROWSERS"
+        playwright_cli=$(node -p 'require.resolve("@playwright/test/cli")')
+        # Capture the package arguments from Playwright's APT simulation.
+        simulation=$(mktemp -d)
+        trap 'rm -rf "$simulation"' EXIT
+        export PLAYWRIGHT_APT_PACKAGES="$simulation/packages"
+        cat > "$simulation/apt-get" <<'EOF'
+        #!/usr/bin/env bash
+        if [[ $# -lt 4 || $1 != install || $2 != -s || $3 != --no-install-recommends ]]; then
+          echo "Unexpected Playwright APT simulation arguments" >&2
+          exit 1
+        fi
+        shift 3
+        printf '%s\n' "$@" > "$PLAYWRIGHT_APT_PACKAGES"
+        EOF
+        chmod +x "$simulation/apt-get"
+        PATH="$simulation:$PATH" node "$playwright_cli" install-deps --dry-run "${browsers[@]}"
+        mapfile -t packages < "$PLAYWRIGHT_APT_PACKAGES"
+
+        for attempt in 1 2 3; do
+          if sudo -n timeout --kill-after=10s 3m bash -c '
+            apt-get update -o APT::Update::Error-Mode=any &&
+              apt-get install -y --no-install-recommends --download-only -- "$@"
+          ' bash "${packages[@]}"; then
+            break
+          else
+            status=$?
+            echo "Playwright dependency download attempt $attempt failed (exit $status)"
+            if (( attempt == 3 )); then exit "$status"; fi
+          fi
+          sleep 5
+        done
+
+        sudo -n DEBIAN_FRONTEND=noninteractive "$(command -v node)" "$playwright_cli" install-deps "${browsers[@]}"
+        sudo -n apt-get autoclean
+        sudo -n find "$APT_ARCHIVES" -maxdepth 1 -type f -name '*.deb' \
+          -exec chown "$(id -u):$(id -g)" {} + -exec chmod 0644 {} +
