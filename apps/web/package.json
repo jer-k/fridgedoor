@@ -14,8 +14,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@effect/ui": "catalog:",
-    "@effect/ui-kit": "catalog:",
     "@fridgedoor/calendar": "workspace:*",
     "@fridgedoor/carousel": "workspace:*",
     "@fridgedoor/domain": "workspace:*",

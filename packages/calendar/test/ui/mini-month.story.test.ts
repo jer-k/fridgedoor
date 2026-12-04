@@ -1,4 +1,4 @@
-import { Story } from "@effect/ui/testing";
+import { Story } from "effect/ui/testing";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { busyMonth } from "./mini-month.cases.ts";

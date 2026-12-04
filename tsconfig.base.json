@@ -17,7 +17,7 @@
     // Node runs the server's .ts directly, so only erasable syntax is allowed.
     "erasableSyntaxOnly": true,
     "allowJs": false,
-    // @effect/ui needs both of these.
+    // Effect UI needs both of these.
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "noUnusedLocals": true,

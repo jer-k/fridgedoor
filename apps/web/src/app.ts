@@ -1,6 +1,6 @@
 import { GetHealth } from "#queries/get-health";
-import { Component, Router, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Component, Router, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { TasksPage } from "./pages/tasks.ts";

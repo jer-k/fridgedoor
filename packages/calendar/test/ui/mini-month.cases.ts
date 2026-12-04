@@ -1,7 +1,7 @@
-import type { Component } from "@effect/ui";
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import type { Component } from "effect/ui";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Schema } from "effect";
 import { MiniMonth, MiniMonthProps } from "../../src/ui/mini-month.ts";
 

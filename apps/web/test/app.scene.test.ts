@@ -1,5 +1,5 @@
-import { HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
 import { Effect } from "effect";

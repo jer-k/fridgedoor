@@ -5,6 +5,8 @@ for swiping through adjacent pages. The consumer owns the absolute page
 index and renders each page. The Pager supplies gestures, navigation requests,
 motion and accessibility. Its layout stylesheet is optional.
 
+The package uses the UI subpaths shipped with its `effect` peer (`^4.2.0`).
+
 ## Usage
 
 In an Effect UI component whose model owns `index`, handle a requested page

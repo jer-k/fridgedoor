@@ -34,21 +34,7 @@
   "devDependencies": {
     "@effect/sql-pg": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
-    "@effect/ui": "catalog:",
-    "@effect/ui-kit": "catalog:",
     "@effect/vitest": "catalog:",
     "@fridgedoor/carousel": "workspace:*"
-  },
-  "peerDependencies": {
-    "@effect/ui": "catalog:",
-    "@effect/ui-kit": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "@effect/ui": {
-      "optional": true
-    },
-    "@effect/ui-kit": {
-      "optional": true
-    }
   }
 }

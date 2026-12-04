@@ -1,6 +1,6 @@
 import { GetHealth } from "#queries/get-health";
-import { Router } from "@effect/ui";
-import { Case } from "@effect/ui/testing";
+import { Router } from "effect/ui";
+import { Case } from "effect/ui/testing";
 import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";

@@ -1,4 +1,4 @@
-import { Case } from "@effect/ui/testing";
+import { Case } from "effect/ui/testing";
 import { CarouselDemo } from "./carousel-demo.ts";
 
 export const CarouselDemoCases = Case.make(CarouselDemo, {

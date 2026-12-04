@@ -1,7 +1,7 @@
-import { Html } from "@effect/ui/html";
-import { HtmlScene } from "@effect/ui/html/testing";
-import { Calendar, CalendarEvents } from "@effect/ui-kit";
-import { Locator } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { HtmlScene } from "effect/ui/html/testing";
+import { Calendar, CalendarEvents } from "effect/ui/kit";
+import { Locator } from "effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { DateTime, Effect, Schema } from "effect";
 import { busyMonth, MiniMonthMarkup } from "./mini-month.cases.ts";

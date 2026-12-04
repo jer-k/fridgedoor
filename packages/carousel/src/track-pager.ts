@@ -1,4 +1,4 @@
-import { Mount } from "@effect/ui";
+import { Mount } from "effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { axisSign, dragOffset, rebaseOffset, settleDuration } from "./gesture.ts";
 import { isSwiping, trackSwipe } from "./internal/swipe.ts";

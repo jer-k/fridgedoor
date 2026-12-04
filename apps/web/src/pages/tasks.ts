@@ -1,5 +1,5 @@
-import { Command, Head, Router, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Command, Head, Router, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { AppRoute } from "../routes.ts";
 import { TaskBoard } from "../tasks/task-board.ts";

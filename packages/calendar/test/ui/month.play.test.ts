@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { UiSchema } from "@effect/ui";
-import { BrowserHost, Html } from "@effect/ui/html";
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { UiSchema } from "effect/ui";
+import { BrowserHost, Html } from "effect/ui/html";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { assert, expect, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
 import { vi } from "vitest";

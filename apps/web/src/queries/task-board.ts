@@ -1,4 +1,4 @@
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { Member } from "@fridgedoor/domain/calendar";
 import { Task, TaskOccurrence, TaskOccurrenceQuery, TaskView } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";

@@ -1,5 +1,5 @@
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Carousel } from "@fridgedoor/carousel/carousel";
 import { Schema } from "effect";
 import { Look } from "./photo-fixtures.ts";

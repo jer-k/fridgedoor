@@ -1,6 +1,6 @@
-import { Html, HtmlCommand } from "@effect/ui/html";
-import { HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { AgendaMarkup, dstDay, multiDay } from "./agenda.cases.ts";

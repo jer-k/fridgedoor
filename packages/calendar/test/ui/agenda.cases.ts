@@ -1,7 +1,7 @@
-import type { Component } from "@effect/ui";
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import type { Component } from "effect/ui";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Schema } from "effect";
 import { date, event, utc } from "../../src/testing.ts";
 import type { Occurrence } from "../../src/model.ts";

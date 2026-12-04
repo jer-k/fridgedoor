@@ -1,6 +1,6 @@
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Schema } from "effect";
 import { Carousel, CarouselProps } from "../src/carousel.ts";
 import { Pager } from "../src/pager.ts";

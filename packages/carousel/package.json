@@ -15,16 +15,12 @@
     "./looks.css": "./src/looks.css"
   },
   "devDependencies": {
-    "@effect/ui": "catalog:",
-    "@effect/ui-kit": "catalog:",
     "@effect/vitest": "catalog:",
     "effect": "catalog:",
     "everystate": "0.4.1",
     "fast-check": "^4.11.0"
   },
   "peerDependencies": {
-    "@effect/ui": "catalog:",
-    "@effect/ui-kit": "catalog:",
     "effect": "catalog:"
   }
 }

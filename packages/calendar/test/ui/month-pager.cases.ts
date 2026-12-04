@@ -1,6 +1,6 @@
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Case } from "@effect/ui/testing";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
 import { Pager } from "@fridgedoor/carousel/pager";
 import { Schema } from "effect";
 import { shiftMonth } from "../../src/ui/month-dates.ts";

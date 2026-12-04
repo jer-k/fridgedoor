@@ -1,6 +1,6 @@
-import { Html } from "@effect/ui/html";
-import { HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
 import { apiaMonth, denseMonth, emptyMonth, householdMonth, MonthMarkup } from "./month.cases.ts";

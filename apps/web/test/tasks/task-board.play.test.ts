@@ -1,6 +1,6 @@
 import { ListTaskOccurrences, ListTaskViews } from "#queries/task-board";
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Clock, Deferred, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";

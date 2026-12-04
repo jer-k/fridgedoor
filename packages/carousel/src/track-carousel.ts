@@ -1,4 +1,4 @@
-import { Mount } from "@effect/ui";
+import { Mount } from "effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { CarouselMessage, CarouselProps, followsHeight, RotationHold } from "./carousel-state.ts";
 import { axisSign, settleDuration } from "./gesture.ts";

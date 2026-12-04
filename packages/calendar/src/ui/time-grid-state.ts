@@ -1,5 +1,5 @@
-import { Command, Renderer, Subscription, UiSchema } from "@effect/ui";
-import { Html, HtmlCommand } from "@effect/ui/html";
+import { Command, Renderer, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Clock, Effect, Option, Schema, Stream } from "effect";
 import { addDays, localDay, slotInstant } from "../layout-dates.ts";
 import { allDayLanes, dayColumns, dayOverflow, nowPosition } from "../layout.ts";

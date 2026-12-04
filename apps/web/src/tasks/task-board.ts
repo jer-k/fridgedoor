@@ -1,7 +1,7 @@
 import { ListMembers, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
-import { Command, Component, Subscription, UiSchema } from "@effect/ui";
-import { Html, HtmlSubscription } from "@effect/ui/html";
-import { Menu, Tabs } from "@effect/ui-kit";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
+import { Menu, Tabs } from "effect/ui/kit";
 import type { Member } from "@fridgedoor/domain/calendar";
 import {
   Task,
