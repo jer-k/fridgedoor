@@ -1,0 +1,168 @@
+import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
+import { Locator } from "@effect/ui/testing";
+import { Menu, MenuEvents } from "@effect/ui-kit";
+import { it } from "@effect/vitest";
+import { Effect } from "effect";
+import { TaskBoardNoDeps, WriteCompletion } from "../../src/tasks/task-board.ts";
+import {
+  boardProps,
+  definitions,
+  exampleOccurrence,
+  household,
+  personView,
+  routinesView,
+  savedViews,
+  sharedDone,
+} from "./board-fixtures.ts";
+
+const pending = exampleOccurrence("Wash dishes");
+
+const finished = {
+  ...pending,
+  slots: [{ memberId: null, status: "done" as const, at: null, completedBy: null }],
+};
+
+const button = (name: string) => HtmlLocator.role("button", { name });
+
+const mark = button("Mark Wash dishes done");
+
+const undo = button("Undo Wash dishes");
+
+const menu = HtmlLocator.role("button", { name: "Actions for Wash dishes", expanded: true });
+
+const alert = HtmlLocator.role("alert");
+
+const key = JSON.stringify(["unassigned", JSON.stringify([pending.id, null])]);
+
+const scene = (occurrence: typeof pending, viewId?: string) =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(TaskBoardNoDeps, { ...boardProps, viewId });
+
+    return scene
+      .loaded("members", household)
+      .loaded("tasks", definitions([occurrence]))
+      .loaded("views", savedViews)
+      .loaded("occurrences", [occurrence]);
+  });
+
+it.effect("credits Max for a shared completion in each assignee’s column", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(sharedDone);
+    board
+      .expect(button("Undo Set the table for Ada"))
+      .toExist()
+      .expect(Locator.text("Done by Max", { exact: true }))
+      .toHaveCount(3);
+  }),
+);
+
+it.effect("shows the assignees and completion credit beside a shared list toggle", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(sharedDone, routinesView.id);
+    board
+      .expect(button("Undo Set the table"))
+      .toHaveCount(1)
+      .expect(Locator.text("Done by Max", { exact: true }))
+      .toHaveCount(1)
+      .expect(Locator.attr("data-part", "task-member-chip"))
+      .toHaveCount(3);
+  }),
+);
+
+it.effect("shows and names the day of each occurrence in a weekly member column", () =>
+  Effect.gen(function* () {
+    const today = exampleOccurrence("cat-today", {
+      taskId: "cat",
+      title: "Feed cat",
+      assignees: ["rosa"],
+      occurrenceKey: "2026-12-01",
+    });
+
+    const tomorrow = {
+      ...today,
+      id: "cat-tomorrow",
+      day: "2026-12-02",
+      occurrenceKey: "2026-12-02",
+    };
+
+    const board = yield* HtmlScene.make(TaskBoardNoDeps, boardProps);
+    board
+      .loaded("members", household)
+      .loaded("tasks", definitions([today]))
+      .loaded("views", [{ ...personView, range: "week" }])
+      .loaded("occurrences", [today, tomorrow])
+      .expect(Locator.text("Today", { exact: true }))
+      .toExist()
+      .expect(Locator.text("Wed, Dec 2", { exact: true }))
+      .toExist()
+      .expect(button("Mark Feed cat done for Rosa today"))
+      .toExist()
+      .expect(button("Mark Feed cat done for Rosa on Wed, Dec 2"))
+      .toExist()
+      .expect(button("Actions for Feed cat for Rosa today"))
+      .toExist()
+      .expect(button("Actions for Feed cat for Rosa on Wed, Dec 2"))
+      .toExist();
+  }),
+);
+
+it.effect("shows the original toggle and a dismissible error after a failed write", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(pending);
+    board
+      .click(mark)
+      .expectExact(WriteCompletion)
+      .fail(WriteCompletion, "unavailable")
+      .expect(Locator.attr("aria-pressed", "false"))
+      .toExist()
+      .expect(alert)
+      .toHaveText("Couldn’t save this change. Try again.")
+      .click(button("Dismiss error"))
+      .expect(alert)
+      .toBeAbsent();
+  }),
+);
+
+it.effect("shows a conflict when undoing a cycle with later activity", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(finished);
+    board
+      .click(undo)
+      .expectExact(WriteCompletion)
+      .fail(WriteCompletion, "conflict")
+      .expect(Locator.attr("aria-pressed", "true"))
+      .toExist()
+      .expect(alert)
+      .toHaveText("Can’t undo this task because a later cycle already has activity.");
+  }),
+);
+
+it.effect("offers skip and unskip through the task menu", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(pending);
+    board
+      .childEmit(Menu, key, MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null }))
+      .expect(menu)
+      .toExist()
+      .childEmit(Menu, key, MenuEvents.Picked({ value: "skipped" }))
+      .expectExact(WriteCompletion)
+      .expect(mark)
+      .toBeDisabled()
+      .resolve(WriteCompletion, undefined)
+      .loaded("occurrences", [
+        {
+          ...pending,
+          slots: [{ memberId: null, status: "skipped", at: null, completedBy: null }],
+        },
+      ])
+      .childEmit(Menu, key, MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null }))
+      .expect(HtmlLocator.role("menuitem", { name: "Unskip" }))
+      .toExist()
+      .childEmit(Menu, key, MenuEvents.Picked({ value: "undo" }))
+      .expectExact(WriteCompletion)
+      .resolve(WriteCompletion, undefined)
+      .loaded("occurrences", [pending])
+      .expect(mark)
+      .toBeDisabled(false);
+  }),
+);

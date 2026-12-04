@@ -1,0 +1,53 @@
+import { Clock, Context, Duration, Effect, Layer, Stream } from "effect";
+import { Api } from "../services/api.ts";
+
+const initialDelay = 1000;
+
+const maxDelay = 30000;
+
+const stableConnection = Duration.toNanosUnsafe("30 seconds");
+
+export class BoardChanges extends Context.Service<
+  BoardChanges,
+  Stream.Stream<"ready" | "changed">
+>()("tasks/BoardChanges") {
+  static readonly layer = Layer.effect(
+    this,
+    Effect.map(Api, (api) =>
+      Stream.suspend(() => {
+        let delay = initialDelay;
+
+        const connect = Stream.unwrap(
+          Effect.gen(function* () {
+            const changes = yield* api.events.changes();
+            const connectedAt = yield* Clock.monotonicTimeNanos;
+
+            return changes.pipe(
+              Stream.ignore,
+              Stream.concat(
+                Stream.fromEffectDrain(
+                  Effect.gen(function* () {
+                    const disconnectedAt = yield* Clock.monotonicTimeNanos;
+
+                    if (disconnectedAt - connectedAt >= stableConnection) delay = initialDelay;
+                  }),
+                ),
+              ),
+            );
+          }),
+        ).pipe(Stream.ignore);
+
+        const backoff = Stream.fromEffectDrain(
+          Effect.suspend(() => {
+            const wait = delay;
+            delay = Math.min(delay * 2, maxDelay);
+
+            return Effect.sleep(wait);
+          }),
+        );
+
+        return connect.pipe(Stream.concat(backoff), Stream.forever);
+      }),
+    ),
+  );
+}

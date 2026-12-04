@@ -21,7 +21,7 @@ const staticWorkbenchSpec = "static-workbench.spec.ts";
  * Specs that load the production preview build and the API server, and so
  * depend on the database. Every other spec runs against the workbench.
  */
-const appSpecs = ["smoke.spec.ts"];
+const appSpecs = ["smoke.spec.ts", "tasks.spec.ts"];
 
 const suites = ["all", "components", "app"] as const;
 

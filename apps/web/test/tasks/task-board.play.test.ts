@@ -1,0 +1,195 @@
+import { ListTaskOccurrences } from "#queries/task-board";
+import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
+import { Locator, TestHost } from "@effect/ui/testing";
+import { expect, it } from "@effect/vitest";
+import { Clock, Deferred, Effect, Layer, Queue, Stream } from "effect";
+import { TestClock } from "effect/testing";
+import { TaskBoardNoDeps, WriteCompletion } from "../../src/tasks/task-board.ts";
+import { boardFake, boardProps, exampleOccurrence } from "./board-fixtures.ts";
+
+it.effect("starts live work only for the mounted live board and rolls over at local midnight", () =>
+  Effect.gen(function* () {
+    const beforeMidnight = Date.parse("2026-12-02T07:59:59Z");
+    yield* TestClock.setTime(beforeMidnight);
+
+    let opened = 0;
+    let closed = 0;
+
+    const changes = Stream.unwrap(
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          opened++;
+
+          return Stream.make("ready" as const).pipe(Stream.concat(Stream.never));
+        }),
+        () =>
+          Effect.sync(() => {
+            closed++;
+          }),
+      ),
+    );
+
+    const board = boardFake([], [], undefined, changes);
+    const props = { timeZone: "America/Los_Angeles", initialTime: beforeMidnight };
+    const date = Locator.attr("data-part", "task-date");
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...props, live: false });
+      yield* play.expect(HtmlLocator.role("tab", { name: "By person" })).toExist();
+      expect(opened).toBe(0);
+    }).pipe(Effect.provide(board), Effect.scoped);
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...props, live: true });
+      yield* play.expect(date).toHaveText(/Dec 1/);
+      expect(opened).toBe(1);
+      expect(closed).toBe(0);
+
+      yield* TestClock.adjust("1 second");
+
+      yield* play.expect(date).toHaveText(/Dec 2/);
+      expect(
+        play.root.entry(ListTaskOccurrences, {
+          from: "2026-12-02T08:00:00.000Z",
+          to: "2026-12-03T08:00:00.000Z",
+          timeZone: props.timeZone,
+        }),
+      ).toBeDefined();
+      expect(opened).toBe(1);
+    }).pipe(Effect.provide(board), Effect.scoped);
+
+    expect(closed).toBe(1);
+    yield* TestClock.adjust("3 days");
+    expect(opened).toBe(1);
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("renders a pending optimistic write immediately and restores the row on failure", () =>
+  Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+    const mark = HtmlLocator.role("button", { name: "Mark Wash dishes done" });
+    const undo = HtmlLocator.role("button", { name: "Undo Wash dishes" });
+
+    yield* play.click(mark);
+    yield* play.expect(Locator.and(undo, Locator.attr("aria-pressed", "true"))).toExist();
+    yield* play.expect(undo).toBeDisabled();
+
+    yield* TestClock.adjust("1 second");
+
+    yield* play.expect(Locator.and(mark, Locator.attr("aria-pressed", "false"))).toExist();
+    yield* play
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText("Couldn’t save this change. Try again.");
+  }).pipe(
+    Effect.provide(
+      Layer.merge(
+        boardFake([exampleOccurrence("Wash dishes")]),
+        WriteCompletion.toLayer(() =>
+          Effect.sleep("1 second").pipe(Effect.andThen(Effect.fail("unavailable" as const))),
+        ),
+      ).pipe(Layer.provideMerge(TestHost.layer())),
+    ),
+  ),
+);
+
+it.effect("waits through a backward clock adjustment and resamples on visibility", () =>
+  Effect.gen(function* () {
+    const midnight = Date.parse("2026-12-02T08:00:00Z");
+    const start = midnight - 1000;
+    yield* TestClock.setTime(start);
+
+    const clock = yield* Clock.Clock;
+    let wallOffset = 0;
+    const currentTimeMillisUnsafe = () => clock.currentTimeMillisUnsafe() + wallOffset;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, {
+        live: true,
+        timeZone: "America/Los_Angeles",
+        initialTime: start,
+      });
+
+      const date = Locator.attr("data-part", "task-date");
+      yield* play.expect(date).toHaveText(/Dec 1/);
+
+      wallOffset = -600_000;
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(date).toHaveText(/Dec 1/);
+
+      yield* TestClock.adjust(599_999);
+      yield* play.expect(date).toHaveText(/Dec 1/);
+      yield* TestClock.adjust(1);
+      yield* play.expect(date).toHaveText(/Dec 2/);
+
+      yield* TestHost.setVisible(false);
+      wallOffset += 86_400_000;
+      yield* TestHost.setVisible(true);
+      yield* play.expect(date).toHaveText(/Dec 3/);
+    }).pipe(
+      Effect.provideService(Clock.Clock, {
+        ...clock,
+        currentTimeMillisUnsafe,
+        currentTimeMillis: Effect.sync(currentTimeMillisUnsafe),
+      }),
+    );
+  }).pipe(Effect.provide(Layer.merge(boardFake([]), TestHost.layer()))),
+);
+
+it.effect(
+  "keeps both shared toggles patched through a stale refetch and rolls back only the write",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(boardProps.initialTime);
+      const changes = yield* Queue.unbounded<"changed">();
+      const write = yield* Deferred.make<void, "unavailable">();
+      const shared = exampleOccurrence("Set the table", { assignees: ["ada", "max"] });
+      const other = exampleOccurrence("Wash dishes");
+      let occurrences = [shared, other];
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, live: true });
+        const markAda = HtmlLocator.role("button", { name: "Mark Set the table done for Ada" });
+        const markMax = HtmlLocator.role("button", { name: "Mark Set the table done for Max" });
+        const updated = HtmlLocator.role("button", { name: "Undo Wash dishes" });
+
+        yield* play.click(markAda);
+        occurrences = [
+          shared,
+          {
+            ...other,
+            slots: [{ memberId: null, status: "done", at: null, completedBy: "rosa" }],
+          },
+        ];
+        yield* Queue.offer(changes, "changed");
+        yield* TestHost.settle;
+        yield* play.expect(updated).toExist();
+
+        for (const name of ["Ada", "Max"]) {
+          const undo = HtmlLocator.role("button", { name: `Undo Set the table for ${name}` });
+          yield* play.expect(Locator.and(undo, Locator.attr("aria-pressed", "true"))).toExist();
+          yield* play.expect(undo).toBeDisabled();
+        }
+
+        yield* Deferred.fail(write, "unavailable");
+        yield* play
+          .expect(HtmlLocator.role("alert"))
+          .toHaveText("Couldn’t save this change. Try again.");
+
+        for (const mark of [markAda, markMax]) {
+          yield* play.expect(Locator.and(mark, Locator.attr("aria-pressed", "false"))).toExist();
+          yield* play.expect(mark).toBeDisabled(false);
+        }
+
+        yield* play.expect(updated).toExist();
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            boardFake(occurrences, undefined, undefined, Stream.fromQueue(changes)),
+            ListTaskOccurrences.toLayer(() => Effect.sync(() => occurrences)),
+            WriteCompletion.toLayer(() => Deferred.await(write)),
+            TestHost.layer(),
+          ),
+        ),
+      );
+    }),
+);
