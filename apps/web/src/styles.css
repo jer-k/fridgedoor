@@ -52,7 +52,8 @@ body {
 }
 
 [data-task-board] {
-  --task-target: 44px;
+  /* Keep sampled edge points a full CSS pixel inside fractional hit-test bounds. */
+  --task-target: 45px;
   --task-check-size: 34px;
   --task-check-stroke: 3px;
   --task-gap: 0.85rem;
@@ -282,7 +283,6 @@ body {
   block-size: var(--task-target);
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: transparent;
   color: var(--accent);
   cursor: pointer;
@@ -296,6 +296,15 @@ body {
   block-size: var(--task-check-size);
   border: var(--task-check-stroke) solid currentColor;
   border-radius: 50%;
+}
+
+[data-task-board] [data-part="task-toggle"]:focus-visible {
+  outline: none;
+}
+
+[data-part="task-toggle"]:focus-visible [data-part="task-check"] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 [data-part="task-toggle"][aria-pressed="true"] [data-part="task-check"] {
@@ -396,6 +405,7 @@ body {
 }
 
 [data-part="task-title"] {
+  min-inline-size: var(--task-target);
   min-block-size: var(--task-target);
   max-inline-size: 100%;
   padding: 0;
@@ -562,13 +572,15 @@ body {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-block-size: 44px;
+  min-block-size: 45px;
   cursor: pointer;
 }
 
 .editor-checkbox input {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  margin: 0;
   accent-color: var(--accent);
 }
 

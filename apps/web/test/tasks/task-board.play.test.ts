@@ -13,6 +13,8 @@ import {
 import {
   boardFake,
   boardProps,
+  chores,
+  day,
   exampleOccurrence,
   personView,
   routinesView,
@@ -250,4 +252,79 @@ it.effect("repairs the route once when the selected view is deleted remotely", (
       ),
     );
   }),
+);
+
+it.effect(
+  "preserves the morning occurrence on rename and updates its completion slots on edit",
+  () => {
+    const [teeth] = chores;
+
+    if (!teeth) throw new Error("Expected the Brush teeth fixture");
+
+    const done = { memberId: "ada", status: "done", at: null, completedBy: "ada" } as const;
+
+    const pending = (memberId: string | null) =>
+      ({ memberId, status: "pending", at: null, completedBy: null }) as const;
+
+    const initial = { ...teeth, slots: [done, pending("max")] };
+
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, {
+        ...boardProps,
+        viewId: routinesView.id,
+      });
+
+      const title = HtmlLocator.role("textbox", { name: "Title" });
+      const save = HtmlLocator.role("button", { name: "Save task" });
+      const renamed = HtmlLocator.role("button", { name: "Brush and floss" });
+
+      const read = () => {
+        const result = play.root.entry(ListTaskOccurrences, {
+          from: `${day}T00:00:00.000Z`,
+          to: "2026-12-02T00:00:00.000Z",
+          timeZone: boardProps.timeZone,
+        })?.stored;
+
+        return result?._tag === "Success" ? result.value : undefined;
+      };
+
+      yield* play.click(HtmlLocator.role("button", { name: "Brush teeth" }));
+      yield* play.type(title, "Brush and floss");
+      yield* play.submit(save);
+      expect(read()).toEqual([{ ...initial, title: "Brush and floss" }]);
+
+      yield* play.click(renamed);
+      yield* play.click(HtmlLocator.role("button", { name: "Max" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Sam" }));
+      yield* play.submit(save);
+      expect(read()).toEqual([
+        {
+          ...initial,
+          title: "Brush and floss",
+          assignees: ["ada", "sam"],
+          slots: [done, pending("sam")],
+        },
+      ]);
+
+      yield* play.click(renamed);
+      yield* play.change(HtmlLocator.role("combobox", { name: "Who completes it" }), "any");
+      yield* play.submit(save);
+      expect(read()).toEqual([
+        {
+          ...initial,
+          title: "Brush and floss",
+          assignees: ["ada", "sam"],
+          completion: "any",
+          slots: [pending(null)],
+        },
+      ]);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          boardFake([initial], undefined, undefined, undefined, "editable"),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  },
 );

@@ -52,3 +52,11 @@ has an accepted indeterminate finding.
   bound and moves one photo in each direction.
 
 - [Device and health probes](carousel/probes.md) records the Carousel and Pager baseline.
+
+### Tasks
+
+- [Board](tasks/board.md) covers completion, undo, skip, preset views and overdue markers.
+- [Task editor](tasks/task-editor.md) covers schedule payloads, validation, cancel and delete.
+- [Task conflict](tasks/task-conflict.md) covers the blocked save and versioned retry.
+- [View editor](tasks/view-editor.md) covers filter validation, selection and delete fallback.
+- [Device and health probes](tasks/probes.md) records the task cases across device sizes.

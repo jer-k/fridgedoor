@@ -136,6 +136,28 @@ node "$verify/log.ts" state 1 --at 8 --json
 node "$verify/log.ts" capture --out checkpoint
 ```
 
+For form journeys, use `tap` for touch, `fill` for text, date, time and
+number inputs, and `select` with the native option value. Add
+`--within-role dialog --within-name 'Add task'` to scope an action to a
+Drawer or Dialog. Scope a confirmation button to its own `alertdialog`
+because the confirmation may be in a separate portal. Use exact
+`--label` for a labelled field, including native date and time controls.
+Pass `--value ''` to clear an input. Use `expect --value` to check its
+current value or `expect --absent` to wait for the locator to disappear.
+A scoped action or expectation requires exactly one matching scope.
+
+```sh
+node "$verify/browser.ts" tap --role button --name 'Add task'
+node "$verify/browser.ts" fill --label Title --value 'Wash towels' --within-role dialog --within-name 'Add task'
+node "$verify/browser.ts" select --role combobox --name Repeat --value daily
+node "$verify/browser.ts" expect --role combobox --name Repeat --value daily
+node "$verify/log.ts" expect-entry "$submitted" --message _tag=SubmittedTask --command 0.name=tasks/SaveTask --command 0.args.details.title='Wash towels'
+```
+
+Use `--command` with a zero-based index and dotted path to assert fields
+in an entry's issued Commands. Pass a JSON object for exact payload
+comparison. Inputs and their values are recorded in `actions.jsonl`.
+
 Flags are command-specific. Rejected flags show the command's accepted flags.
 Use the IDs returned in the
 current run for entry and instance arguments. The browser worker preserves
@@ -200,7 +222,9 @@ node "$verify/probe.ts" all --all-cases --component CarouselExample --component 
   44×44 CSS pixel square. The outer samples sit half a CSS pixel inside the
   boundary. If Chromium routes a fractional edge sample to a box directly
   beside the target, the probe rechecks the interior pixel. Each sample
-  must hit the enabled control or a descendant. When every miss falls
+  must hit the enabled control, a descendant or a label associated with the
+  control. A label with room for the sample square supplies the centre when
+  the control is smaller. When every miss falls
   outside the nearest clipping ancestor, it reports `target-clipped` as a
   warning with the ancestor and visible fraction. This keeps deliberately
   partial slides visible in the report. A miss inside the clip still fails.

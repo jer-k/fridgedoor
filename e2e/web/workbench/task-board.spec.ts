@@ -46,3 +46,30 @@ test("gives wall boards larger targets and shows late and missed states", async 
     page.getByRole("listitem").filter({ hasText: "Stretch" }).getByText("Missed"),
   ).toBeVisible();
 });
+
+test("gives task titles and rings a full 44-pixel touch target", async ({ page }) => {
+  await page.goto(`${workbenchURL}TaskBoardExample/by-person?bare`);
+
+  const title = page.getByRole("button", { name: "Take out recycling", exact: true });
+  const toggle = page.getByRole("button", { name: "Mark Brush teeth done for Ada", exact: true });
+
+  for (const control of [toggle, title]) {
+    await control.scrollIntoViewIfNeeded();
+    expect(
+      await control.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+
+        return [-21.5, 0, 21.5].every((dx) =>
+          [-21.5, 0, 21.5].every((dy) =>
+            element.contains(
+              document.elementFromPoint(
+                rect.x + rect.width / 2 + dx,
+                rect.y + rect.height / 2 + dy,
+              ),
+            ),
+          ),
+        );
+      }),
+    ).toBe(true);
+  }
+});
