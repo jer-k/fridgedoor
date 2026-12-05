@@ -19,7 +19,7 @@ import { HttpClient } from "effect/http";
 import { SqlClient, SqlError } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import { Household } from "./household.ts";
-import { IcsFeedPolicy } from "./ics-feed-network.ts";
+import { IcsFeedPolicy } from "./feed-policy.ts";
 import { IcsByteLimit, RequestTimeout } from "./ics-subscriptions.ts";
 import { caldavAccountsTable, caldavCalendarsTable } from "./migrations/index.ts";
 import { SyncScheduler } from "./sync-scheduler.ts";
@@ -74,7 +74,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
   const household = yield* Household;
-  const { withPermit, nextAttempt, register } = yield* SyncScheduler;
+  const { withPermit, nextAttempt, register, reschedule } = yield* SyncScheduler;
   const { checkDestination } = yield* IcsFeedPolicy;
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* RequestTimeout;
@@ -173,6 +173,8 @@ const makeCalDavCalendars = Effect.gen(function* () {
     `;
 
       if (rows.length === 0) return yield* new NotFound({ id: accountId });
+
+      yield* reschedule;
     },
     Effect.catchTag("SqlError", Effect.die),
   );
@@ -343,7 +345,8 @@ const makeCalDavCalendars = Effect.gen(function* () {
 
       return result.calendar;
     },
-    (effect, payload, _expected?: string) => withPermit(payload.value.id)(effect),
+    (effect, payload, _expected?: string) =>
+      withPermit(payload.value.id)(effect).pipe(Effect.tap(() => reschedule)),
   );
 
   const sync = Effect.fn(function* (calendarId: string, row: LinkRow) {
@@ -412,7 +415,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
 
       return yield* household.getCalendar(calendarId);
     },
-    (effect, id) => withPermit(id)(effect),
+    (effect, id) => withPermit(id)(effect).pipe(Effect.ensuring(reschedule)),
   );
 
   const due = (now: string, limit: number) =>
@@ -432,9 +435,15 @@ const makeCalDavCalendars = Effect.gen(function* () {
     }
   });
 
+  const next = sql<{ readonly next: string | null }>`
+    SELECT MIN(next_attempt_at) AS next FROM ${links}
+    WHERE namespace = ${namespace} AND enabled = 1
+  `.pipe(Effect.map(([row]) => row?.next ?? null));
+
   yield* register({
     name: "CalDAV calendars",
     due,
+    next,
     poll: (calendarId, cutoff) =>
       poll(calendarId, cutoff).pipe(Effect.provideService(CalendarStore, store)),
   });

@@ -1,3 +1,4 @@
+import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { calendar, event } from "@fridgedoor/calendar/testing";
@@ -15,9 +16,9 @@ import { SecureRandom } from "effect/crypto";
 import { HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { inspect } from "node:util";
-import { ApiLive } from "../src/api.ts";
-import { layerUrl } from "../src/database.ts";
-import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { apiLayer } from "../src/api.ts";
+import { layerUrl } from "../src/node/database.ts";
+import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 
 const pgUrl = process.env["TEST_DATABASE_URL"];
 
@@ -31,8 +32,8 @@ describe.each(databases)("CalDAV API ($dialect)", ({ url }) => {
   const logs: string[] = [];
   const spans: Tracer.Span[] = [];
 
-  const server = HttpRouter.serve(ApiLive, { disableListenLog: true }).pipe(
-    Layer.provide([fake.layer, IcsFeedPolicy.layer]),
+  const server = HttpRouter.serve(apiLayer(NodeSyncScheduler), { disableListenLog: true }).pipe(
+    Layer.provide([fake.layer, IcsFeedPolicyLive]),
     Layer.provideMerge(layerUrl(url, "caldav_api_calendar_")),
     Layer.provideMerge(NodeHttpServer.layerTest),
     Layer.provide(

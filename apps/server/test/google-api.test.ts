@@ -1,3 +1,4 @@
+import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { calendar, event } from "@fridgedoor/calendar/testing";
@@ -20,12 +21,11 @@ import {
   makeFakeGoogle,
   timed,
 } from "@fridgedoor/calendar/testing/google";
-import { ApiLive } from "../src/api.ts";
-import { layerUrl } from "../src/database.ts";
+import { apiLayer } from "../src/api.ts";
+import { layerUrl } from "../src/node/database.ts";
 import { GoogleCalendars } from "../src/google-calendars.ts";
 import { Household } from "../src/household.ts";
-import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
-import { SyncScheduler } from "../src/sync-scheduler.ts";
+import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { ics } from "./fake-ics-feed.ts";
 
 const la = "America/Los_Angeles";
@@ -55,9 +55,9 @@ const TestServer = (
   config: Record<string, string>,
   spans: Tracer.Span[] = [],
 ) =>
-  HttpRouter.serve(ApiLive, { disableListenLog: true }).pipe(
+  HttpRouter.serve(apiLayer(NodeSyncScheduler), { disableListenLog: true }).pipe(
     Layer.provide(fake.layer),
-    Layer.provide(IcsFeedPolicy.layer),
+    Layer.provide(IcsFeedPolicyLive),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
     Layer.provideMerge(layerUrl(url, prefix)),
     Layer.provideMerge(NodeHttpServer.layerTest),
@@ -496,7 +496,7 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
           const client = yield* HttpApiClient.make(FridgedoorApi);
 
           const seed = GoogleCalendars.layer.pipe(
-            Layer.provide([SyncScheduler.layer, Household.layer, fake.layer, IcsFeedPolicy.layer]),
+            Layer.provide([NodeSyncScheduler, Household.layer, fake.layer, IcsFeedPolicyLive]),
             Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(configured))),
           );
 

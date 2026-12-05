@@ -1,7 +1,7 @@
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
 import { Effect, Layer } from "effect";
-import { HttpServer } from "effect/http";
+import { HttpServer, type HttpClient } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 
@@ -12,11 +12,14 @@ import {
   GoogleHandlers,
   MembersHandlers,
 } from "./calendar-api.ts";
+import type { CalendarStore } from "@fridgedoor/calendar/sql";
+import type { CalendarNamespace } from "./database.ts";
+import type { IcsFeedPolicy } from "./feed-policy.ts";
 import { CalDavCalendars } from "./caldav-calendars.ts";
 import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsSubscriptions } from "./ics-subscriptions.ts";
-import { SyncScheduler } from "./sync-scheduler.ts";
+import type { SyncScheduler } from "./sync-scheduler.ts";
 import { TasksHandlers, TaskViewsHandlers } from "./task-api.ts";
 import { TaskStore } from "./tasks/store.ts";
 
@@ -42,7 +45,7 @@ const SystemHandlers = HttpApiBuilder.group(
   }),
 );
 
-export const ApiLive = HttpApiBuilder.layer(FridgedoorApi).pipe(
+const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide([
     SystemHandlers,
     CalendarsHandlers,
@@ -55,7 +58,17 @@ export const ApiLive = HttpApiBuilder.layer(FridgedoorApi).pipe(
     HttpServer.layerServices,
   ]),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
-  Layer.provide(SyncScheduler.layer),
   Layer.provide(Household.layer),
   Layer.provide(TaskStore.layer),
 );
+
+type ApiPlatform =
+  | SqlClient.SqlClient
+  | CalendarStore
+  | CalendarNamespace
+  | HttpClient.HttpClient
+  | IcsFeedPolicy
+  | SyncScheduler;
+
+export const apiLayer = <A extends ApiPlatform, E, R>(platform: Layer.Layer<A, E, R>) =>
+  routes.pipe(Layer.provideMerge(platform));

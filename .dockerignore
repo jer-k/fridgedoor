@@ -1,0 +1,15 @@
+.git
+.github
+**/node_modules
+**/dist
+**/dist-workbench
+build
+coverage
+**/data
+**/.env
+**/.env.*
+**/.alchemy
+.verify
+playwright-report
+test-results
+**/*.tsbuildinfo

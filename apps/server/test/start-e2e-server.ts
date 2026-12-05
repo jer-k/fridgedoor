@@ -12,4 +12,4 @@ if (pgUrl === undefined) {
   process.env["DATABASE_URL"] = pgUrl;
 }
 
-await import("../src/main.ts");
+await import("../src/node/main.ts");

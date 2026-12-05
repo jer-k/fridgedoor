@@ -12,7 +12,7 @@ import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import { Household } from "./household.ts";
-import { IcsFeedPolicy } from "./ics-feed-network.ts";
+import { IcsFeedPolicy } from "./feed-policy.ts";
 import { subscriptionsTable } from "./migrations/index.ts";
 import { SyncScheduler } from "./sync-scheduler.ts";
 
@@ -46,7 +46,7 @@ const makeSubscriptions = Effect.gen(function* () {
   const household = yield* Household;
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* RequestTimeout;
-  const { withPermit, nextAttempt, register } = yield* SyncScheduler;
+  const { withPermit, nextAttempt, register, reschedule } = yield* SyncScheduler;
   const intervalDefault = yield* defaultPollInterval;
   const { checkDestination } = yield* IcsFeedPolicy;
   const subscriptions = sql(subscriptionsTable);
@@ -144,7 +144,8 @@ const makeSubscriptions = Effect.gen(function* () {
         }),
       );
     },
-    (effect, payload, _expected?: string) => withPermit(payload.value.id)(effect),
+    (effect, payload, _expected?: string) =>
+      withPermit(payload.value.id)(effect).pipe(Effect.tap(() => reschedule)),
   );
 
   const sync = Effect.fn(function* (id: string, row: Subscription) {
@@ -185,7 +186,7 @@ const makeSubscriptions = Effect.gen(function* () {
 
       return yield* household.getCalendar(id);
     },
-    (effect, id) => withPermit(id)(effect),
+    (effect, id) => withPermit(id)(effect).pipe(Effect.ensuring(reschedule)),
   );
 
   const poll = Effect.fn(function* (id: string, cutoff: string) {
@@ -205,9 +206,15 @@ const makeSubscriptions = Effect.gen(function* () {
       ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
     `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
 
+  const next = sql<{ readonly next: string | null }>`
+    SELECT MIN(next_attempt_at) AS next FROM ${subscriptions}
+    WHERE namespace = ${namespace} AND enabled = 1
+  `.pipe(Effect.map(([row]) => row?.next ?? null));
+
   yield* register({
     name: "ICS subscriptions",
     due,
+    next,
     poll: (id, cutoff) => poll(id, cutoff).pipe(Effect.provideService(CalendarStore, store)),
   });
 

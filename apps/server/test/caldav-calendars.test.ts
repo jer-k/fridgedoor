@@ -1,3 +1,4 @@
+import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { assert, describe, layer } from "@effect/vitest";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { calendar } from "@fridgedoor/calendar/testing";
@@ -12,9 +13,9 @@ import { Clock, ConfigProvider, Effect, Fiber, Latch, Layer, Redacted } from "ef
 import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 import { CalDavCalendars } from "../src/caldav-calendars.ts";
-import { layerUrl } from "../src/database.ts";
+import { layerUrl } from "../src/node/database.ts";
 import { Household } from "../src/household.ts";
-import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
 
 const pgUrl = process.env["TEST_DATABASE_URL"];
@@ -30,8 +31,8 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
       const fake = makeFakeCalDav();
 
       const worker = CalDavCalendars.layer.pipe(
-        Layer.provideMerge([SyncScheduler.layer, Household.layer]),
-        Layer.provide([fake.layer, IcsFeedPolicy.layer]),
+        Layer.provideMerge([NodeSyncScheduler, Household.layer]),
+        Layer.provide([fake.layer, IcsFeedPolicyLive]),
       );
 
       return Effect.gen(function* () {
@@ -94,8 +95,8 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
         const fake = makeFakeCalDav();
 
         const worker = CalDavCalendars.layer.pipe(
-          Layer.provideMerge([SyncScheduler.layer, Household.layer]),
-          Layer.provide([fake.layer, IcsFeedPolicy.layer]),
+          Layer.provideMerge([NodeSyncScheduler, Household.layer]),
+          Layer.provide([fake.layer, IcsFeedPolicyLive]),
           Layer.provide(
             ConfigProvider.layer(
               ConfigProvider.fromUnknown({ CALENDAR_CALDAV_POLL_INTERVAL_SECONDS: 10 }),

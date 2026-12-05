@@ -1,3 +1,4 @@
+import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { assert, describe, layer } from "@effect/vitest";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import {
@@ -24,10 +25,10 @@ import { SecureRandom } from "effect/crypto";
 import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { layerUrl } from "../src/database.ts";
+import { layerUrl } from "../src/node/database.ts";
 import { Household } from "../src/household.ts";
 import { IcsSubscriptions } from "../src/ics-subscriptions.ts";
-import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
 import { googleUrl, ics, lastModified, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
@@ -361,10 +362,10 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
           const fake = makeFakeFeed(({ url }) => Queue.offerUnsafe(arrivals, url));
 
           const worker = IcsSubscriptions.layer.pipe(
-            Layer.provideMerge(SyncScheduler.layer),
+            Layer.provideMerge(NodeSyncScheduler),
             Layer.provideMerge(Household.layer),
             Layer.provide(fake.layer),
-            Layer.provide(IcsFeedPolicy.layer),
+            Layer.provide(IcsFeedPolicyLive),
             Layer.provide(
               ConfigProvider.layer(
                 ConfigProvider.fromUnknown({ CALENDAR_ICS_POLL_INTERVAL_SECONDS: 10 }),

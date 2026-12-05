@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Random, Schedule, Semaphore } from "effect";
+import { Clock, Context, Effect, Fiber, Layer, Random, Semaphore, type Scope } from "effect";
 
 const maxBackoffSeconds = 86_400;
 
@@ -9,6 +9,7 @@ const maxConcurrentPolls = 16;
 interface Source {
   readonly due: (now: string, limit: number) => Effect.Effect<ReadonlyArray<string>>;
   readonly poll: (id: string, cutoff: string) => Effect.Effect<void>;
+  readonly next: Effect.Effect<string | null>;
 }
 
 /**
@@ -19,108 +20,154 @@ export interface PollSource<E1, E2> {
   readonly name: string;
   readonly due: (now: string, limit: number) => Effect.Effect<ReadonlyArray<string>, E1>;
   readonly poll: (id: string, cutoff: string) => Effect.Effect<void, E2>;
+  readonly next: Effect.Effect<string | null, E1>;
 }
 
-const makeScheduler = Effect.gen(function* () {
-  const locks = new Map<string, { readonly gate: Semaphore.Semaphore; references: number }>();
-  const polling = new Set<string>();
-  const sources: Source[] = [];
+export interface SyncDriver {
+  readonly start: (
+    dispatch: Effect.Effect<void, never, Scope.Scope>,
+  ) => Effect.Effect<void, never, Scope.Scope>;
+  readonly reschedule: (nextDue: Effect.Effect<number | null>) => Effect.Effect<void>;
+}
 
-  const withPermit =
-    (id: string) =>
-    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-      Effect.acquireUseRelease(
-        Effect.sync(() => {
-          const lock = locks.get(id) ?? { gate: Semaphore.makeUnsafe(1), references: 0 };
-          lock.references++;
-          locks.set(id, lock);
+const makeScheduler = (driver: SyncDriver) =>
+  Effect.gen(function* () {
+    const locks = new Map<string, { readonly gate: Semaphore.Semaphore; references: number }>();
+    const polling = new Set<string>();
+    const sources: Source[] = [];
 
-          return lock;
-        }),
-        ({ gate }) => gate.withPermit(effect),
-        (lock) =>
+    const withPermit =
+      (id: string) =>
+      <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        Effect.acquireUseRelease(
           Effect.sync(() => {
-            lock.references--;
+            const lock = locks.get(id) ?? { gate: Semaphore.makeUnsafe(1), references: 0 };
+            lock.references++;
+            locks.set(id, lock);
 
-            if (lock.references === 0) locks.delete(id);
+            return lock;
           }),
+          ({ gate }) => gate.withPermit(effect),
+          (lock) =>
+            Effect.sync(() => {
+              lock.references--;
+
+              if (lock.references === 0) locks.delete(id);
+            }),
+        );
+
+    const nextAttempt = Effect.fn(function* (
+      intervalSeconds: number,
+      failures: number,
+      minimumSeconds = 0,
+    ) {
+      const now = yield* Clock.currentTimeMillis;
+      const jitter = yield* Random.nextBetween(0.9, 1.1);
+
+      const backoff = Math.min(
+        intervalSeconds * 2 ** Math.min(failures, 17) * jitter,
+        maxBackoffSeconds,
       );
 
-  const nextAttempt = Effect.fn(function* (
-    intervalSeconds: number,
-    failures: number,
-    minimumSeconds = 0,
-  ) {
-    const now = yield* Clock.currentTimeMillis;
-    const jitter = yield* Random.nextBetween(0.9, 1.1);
+      const delay = Math.max(backoff, minimumSeconds) * 1000;
+      const next = Math.min(now + Math.round(delay), latestAttemptMillis);
 
-    const backoff = Math.min(
-      intervalSeconds * 2 ** Math.min(failures, 17) * jitter,
-      maxBackoffSeconds,
-    );
-
-    const delay = Math.max(backoff, minimumSeconds) * 1000;
-    const next = Math.min(now + Math.round(delay), latestAttemptMillis);
-
-    return new Date(next).toISOString();
-  });
-
-  const register = <E1, E2>(source: PollSource<E1, E2>) =>
-    Effect.sync(() => {
-      sources.push({
-        due: (now, limit) =>
-          source
-            .due(now, limit)
-            .pipe(
-              Effect.catch(() =>
-                Effect.as(Effect.logWarning(`Could not query due ${source.name}`), []),
-              ),
-            ),
-        poll: (id, cutoff) =>
-          withPermit(id)(source.poll(id, cutoff)).pipe(
-            Effect.catch(() => Effect.logWarning(`Could not update ${source.name}`)),
-          ),
-      });
+      return new Date(next).toISOString();
     });
 
-  const pollDue = Effect.gen(function* () {
-    const now = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const register = <E1, E2>(source: PollSource<E1, E2>) =>
+      Effect.sync(() => {
+        sources.push({
+          next: source.next.pipe(
+            Effect.catch(() =>
+              Effect.as(
+                Effect.logWarning(`Could not schedule ${source.name}`),
+                new Date(0).toISOString(),
+              ),
+            ),
+          ),
+          due: (now, limit) =>
+            source
+              .due(now, limit)
+              .pipe(
+                Effect.catch(() =>
+                  Effect.as(Effect.logWarning(`Could not query due ${source.name}`), []),
+                ),
+              ),
+          poll: (id, cutoff) =>
+            withPermit(id)(source.poll(id, cutoff)).pipe(
+              Effect.catch(() => Effect.logWarning(`Could not update ${source.name}`)),
+            ),
+        });
+      });
 
-    for (const source of sources) {
-      if (polling.size >= maxConcurrentPolls) break;
+    const pollDue = Effect.gen(function* () {
+      const now = new Date(yield* Clock.currentTimeMillis).toISOString();
+      const fibers: Array<Fiber.Fiber<void>> = [];
 
-      for (const id of yield* source.due(now, maxConcurrentPolls)) {
+      for (const source of sources) {
         if (polling.size >= maxConcurrentPolls) break;
 
-        if (polling.has(id)) continue;
+        for (const id of yield* source.due(now, maxConcurrentPolls)) {
+          if (polling.size >= maxConcurrentPolls) break;
 
-        polling.add(id);
+          if (polling.has(id)) continue;
 
-        yield* source.poll(id, now).pipe(
-          Effect.ensuring(
-            Effect.sync(() => {
-              polling.delete(id);
-            }),
-          ),
-          Effect.forkScoped,
-        );
+          polling.add(id);
+
+          const fiber = yield* source.poll(id, now).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                polling.delete(id);
+              }),
+            ),
+            Effect.forkScoped,
+          );
+
+          fibers.push(fiber);
+        }
       }
-    }
+
+      return fibers;
+    });
+
+    const nextDue = Effect.gen(function* () {
+      let next = Infinity;
+
+      for (const source of sources) {
+        const timestamp = yield* source.next;
+
+        if (timestamp !== null) next = Math.min(next, Date.parse(timestamp));
+      }
+
+      return Number.isFinite(next) ? next : null;
+    });
+
+    const runStep = Effect.scoped(
+      pollDue.pipe(Effect.flatMap(Fiber.joinAll), Effect.andThen(nextDue)),
+    );
+
+    yield* driver.start(Effect.asVoid(pollDue));
+
+    return {
+      withPermit,
+      nextAttempt,
+      register,
+      runStep,
+      nextDue,
+      reschedule: driver.reschedule(nextDue),
+    };
   });
 
-  yield* pollDue.pipe(Effect.repeat(Schedule.spaced("1 second")), Effect.forkScoped);
-
-  return { withPermit, nextAttempt, register };
-});
-
 /**
- * One scoped worker that polls every registered source with a shared concurrency cap of 16 calendars.
+ * Coordinates polling for every registered source with a shared concurrency cap of 16 calendars.
  * Per-calendar locks are created on demand and freed when idle. Attempts use ±10% jitter and
  * doubling backoff after failures. Backoff caps at 24 hours and Retry-After can delay an attempt longer.
  */
 export class SyncScheduler extends Context.Service<
   SyncScheduler,
-  Effect.Success<typeof makeScheduler>
+  Effect.Success<ReturnType<typeof makeScheduler>>
 >()("@fridgedoor/server/SyncScheduler") {
-  static readonly layer = Layer.effect(SyncScheduler, makeScheduler);
+  static readonly layer = (driver: SyncDriver) =>
+    Layer.effect(SyncScheduler, makeScheduler(driver));
 }

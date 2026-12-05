@@ -185,7 +185,11 @@ export const CalendarsHandlers = HttpApiBuilder.group(
               yield* household.removeOwner(calendarId);
             }),
           )
-          .pipe(scheduler.withPermit(calendarId), mapStoreErrors),
+          .pipe(
+            scheduler.withPermit(calendarId),
+            Effect.tap(() => scheduler.reschedule),
+            mapStoreErrors,
+          ),
       )
       .handle("refresh", ({ params: { calendarId } }) =>
         Effect.gen(function* () {

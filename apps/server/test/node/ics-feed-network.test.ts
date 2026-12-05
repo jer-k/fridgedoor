@@ -4,12 +4,13 @@ import { fetchIcsFeed } from "@fridgedoor/calendar/sync";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
-import { IcsFeedHttpLive, IcsFeedPolicy } from "../src/ics-feed-network.ts";
-import { ics, vevent } from "./fake-ics-feed.ts";
+import { IcsFeedHttpLive, IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
+import { IcsFeedPolicy } from "../../src/feed-policy.ts";
+import { ics, vevent } from "../fake-ics-feed.ts";
 
 const network = (allowedHosts: string) =>
   IcsFeedHttpLive.pipe(
-    Layer.provideMerge(IcsFeedPolicy.layer),
+    Layer.provideMerge(IcsFeedPolicyLive),
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({ CALENDAR_ICS_ALLOWED_HOSTS: allowedHosts }),
@@ -81,7 +82,7 @@ it.effect("accepts private destinations from either calendar allowlist", () =>
     );
   }).pipe(
     Effect.provide(
-      IcsFeedPolicy.layer.pipe(
+      IcsFeedPolicyLive.pipe(
         Layer.provide(
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({
