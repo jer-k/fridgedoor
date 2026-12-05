@@ -17,6 +17,14 @@ state. Both the base and Previews verify the signed Access JWT, issuer,
 audience, and expiration before serving the SPA or API.
 [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
 
+## Trust model
+
+Same-repository PR code runs with the Cloudflare deployment token, which can
+edit the account's Workers and Access apps. Anyone who can push branches to
+this repository is trusted with that access. PRs from forks are skipped. For
+stricter isolation, use a separate Cloudflare account for Previews with its
+own base Worker, Access app, and deployment token.
+
 ## One-time setup
 
 1. Enable Zero Trust in the Cloudflare account that hosts the workbench.
@@ -78,7 +86,9 @@ audience, and expiration before serving the SPA or API.
    | Variable | `FRIDGEDOOR_ACCESS_TEAM`       | The Zero Trust team name, without `.cloudflareaccess.com` |
    | Variable | `FRIDGEDOOR_ACCESS_POLICY_ID`  | The reusable policy UUID from step 3                      |
 
-6. Once the workflow is on `main`, use **Actions → Deploy main Worker →
+6. Configure the [main deployment settings](#main-deployment-settings) if
+   the base needs custom settings. Once the workflow is on `main`, use
+   **Actions → Deploy main Worker →
    Run workflow** and select `main`. Wait for the base deploy before running
    a Preview. Subsequent pushes to `main` update the base. In **Zero Trust →
    Access controls → Applications**, confirm that the `fridgedoor`
@@ -95,7 +105,39 @@ audience, and expiration before serving the SPA or API.
    the least recently deployed Preview when it exceeds the limit.
    [Worker Previews limits](https://developers.cloudflare.com/workers/previews/#limits)
 
+## Main deployment settings
+
+GitHub Actions owns the `main` stage. Configure these optional settings under
+**Settings → Environments → main**. The workflow passes each setting to Alchemy
+with the same name. With every setting unset, the base uses Durable Object
+SQLite and seeds demo data on a fresh database. CI Previews always use Durable
+Object SQLite and demo data.
+
+| Kind     | Name                                    | Value or default                                         |
+| -------- | --------------------------------------- | -------------------------------------------------------- |
+| Variable | `FRIDGEDOOR_STORE`                      | `do-sqlite` by default. Use `hyperdrive` for Postgres.   |
+| Variable | `FRIDGEDOOR_PG_HOST`                    | Required with Hyperdrive.                                |
+| Variable | `FRIDGEDOOR_PG_PORT`                    | Defaults to `5432` with Hyperdrive.                      |
+| Variable | `FRIDGEDOOR_PG_DATABASE`                | Required with Hyperdrive.                                |
+| Variable | `FRIDGEDOOR_PG_USER`                    | Required with Hyperdrive.                                |
+| Secret   | `FRIDGEDOOR_PG_PASSWORD`                | Required with Hyperdrive.                                |
+| Variable | `FRIDGEDOOR_DEMO_DATA`                  | `true` for SQLite and `false` for Hyperdrive by default. |
+| Variable | `FRIDGEDOOR_DEMO_TIME_ZONE`             | Defaults to `America/Los_Angeles`.                       |
+| Variable | `GOOGLE_CLIENT_ID`                      | OAuth client ID for Google Calendar.                     |
+| Secret   | `GOOGLE_CLIENT_SECRET`                  | OAuth client secret for Google Calendar.                 |
+| Variable | `GOOGLE_REDIRECT_URI`                   | HTTPS callback URL for Google Calendar.                  |
+| Variable | `CALENDAR_TABLE_PREFIX`                 | Defaults to `calendar_`.                                 |
+| Variable | `CALENDAR_ICS_MAX_BYTES`                | Defaults to 10 MiB.                                      |
+| Variable | `CALENDAR_ICS_TIMEOUT_MS`               | Defaults to 20,000 ms.                                   |
+| Variable | `CALENDAR_ICS_POLL_INTERVAL_SECONDS`    | Defaults to 900 seconds.                                 |
+| Variable | `CALENDAR_GOOGLE_POLL_INTERVAL_SECONDS` | Defaults to 300 seconds.                                 |
+| Variable | `CALENDAR_CALDAV_POLL_INTERVAL_SECONDS` | Defaults to 300 seconds.                                 |
+
 ## Deploy or clean up by hand
+
+Use the **Deploy main Worker** workflow for base changes. If you run
+`pnpm app:deploy` by hand, use the same settings as the `main` GitHub
+environment. The next successful CI deploy reapplies those settings.
 
 Use the same Cloudflare account and Access settings as CI. For environment
 authentication, load the two secrets and the Access settings above into your
@@ -104,15 +146,15 @@ subdomain for local deploy commands. The GitHub workflows pass the repository
 variable as Alchemy's `CLOUDFLARE_WORKERS_SUBDOMAIN` override.
 
 ```sh
-pnpm app:deploy
 pnpm app:preview --stage pr-42
 pnpm app:destroy --stage pr-42
 ```
 
 Use a lowercase Preview name of at most 52 characters. Start with a letter,
 end with a letter or digit, and use only letters, digits, and hyphens.
-`main` identifies the base stage. GitHub cancels superseded deploy runs
-and serializes Preview operations per PR. Cleanup uses the Preview's
+`main` identifies the base stage. GitHub queues Preview operations per PR.
+Queued deploys skip superseded commits and closed PRs. Cleanup for a closed
+PR waits for any in-progress deploy. Cleanup uses the Preview's
 recorded ID in its own stage and leaves the base Worker and Access application
 available. If a deploy is interrupted before Alchemy saves the Preview ID,
 check the Worker's **Previews** tab for an orphan with the matching PR name
