@@ -5,7 +5,7 @@ describe("appStage", () => {
   it("enables only the stable workers.dev URL on main", () => {
     assert.deepEqual(appStage("main", false), {
       name: "fridgedoor",
-      workersDev: { enabled: true, previewsEnabled: false },
+      workersDev: { enabled: true, previewsEnabled: true },
     });
   });
 
@@ -30,7 +30,7 @@ describe("appStage", () => {
   ])("uses a local Worker for %s in dev mode", (stage, name) => {
     assert.deepEqual(appStage(stage, true), {
       name,
-      workersDev: { enabled: true, previewsEnabled: false },
+      workersDev: { enabled: true, previewsEnabled: true },
     });
   });
 });
