@@ -672,6 +672,39 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect("publishes member creates, updates and removals on the shared change stream", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const memberId = SecureRandom.uuidV4Unsafe();
+        const params = { memberId };
+
+        const expectChange = <A, E>(write: Effect.Effect<A, E>) =>
+          Effect.gen(function* () {
+            const events = yield* client.events.changes();
+
+            const received = yield* events.pipe(
+              Stream.tap((event) => (event === "ready" ? write : Effect.void)),
+              Stream.take(2),
+              Stream.runCollect,
+            );
+
+            assert.deepEqual(received, ["ready", "changed"]);
+          });
+
+        yield* expectChange(
+          client.members.create({ payload: { id: memberId, name: "Ada", colour: "green" } }),
+        );
+        const member = yield* client.members.get({ params });
+        yield* expectChange(
+          client.members.update({ params, payload: { ...member, name: "Adeline" } }),
+        );
+        const updated = yield* client.members.get({ params });
+        assert.equal(updated.name, "Adeline");
+        yield* expectChange(client.members.remove({ params, query: { version: updated.version } }));
+        assert.instanceOf(yield* client.members.get({ params }).pipe(Effect.flip), NotFound);
+      }),
+    );
+
     it.effect("creates, updates, reads and deletes members and owned calendars", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);

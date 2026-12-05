@@ -20,7 +20,7 @@ export const SettingsPageNoDeps = Html.component({
   view: (h) =>
     h.div.class("settings-page").children(
       h.h1("Settings"),
-      HouseholdSettings(h, { props: {} }),
+      HouseholdSettings(h, { props: { live: true } }),
       h.section.class("settings-panel").children(
         h.h2("About"),
         h.p.attr("role", "status").children(

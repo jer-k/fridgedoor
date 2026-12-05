@@ -1,13 +1,14 @@
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
 import { Member, MemberDetails } from "@fridgedoor/domain/calendar";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
+import { HouseholdChanges } from "../services/household-changes.ts";
 
 const colours = [
   ["Forest", "#27634c"],
@@ -28,6 +29,8 @@ export const HouseholdSettingsMessage = UiSchema.TaggedEnum({
   RequestedOpenRemoveDialog: {},
   RequestedCloseRemoveDialog: {},
   ConfirmedRemoveMember: {},
+  ReceivedChange: {},
+  FoundChangedMember: {},
   SucceededSaveMember: {},
   FailedSaveMember: { reason: Schema.String },
   SucceededRemoveMember: {},
@@ -35,6 +38,15 @@ export const HouseholdSettingsMessage = UiSchema.TaggedEnum({
 });
 
 const Message = HouseholdSettingsMessage;
+
+const changedMember = "This member changed on another device. Reopen their details to try again.";
+
+export class RefreshMembers extends Command.Service<RefreshMembers>()("household/RefreshMembers", {
+  args: {},
+  invalidates: () => [ListMembers],
+}) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
 
 export class SaveMember extends Command.Service<SaveMember>()("household/SaveMember", {
   args: { original: Schema.NullOr(Member), details: MemberDetails },
@@ -55,12 +67,10 @@ export class SaveMember extends Command.Service<SaveMember>()("household/SaveMem
         Effect.match({
           onSuccess: () => Message.SucceededSaveMember(),
           onFailure: (error) =>
-            Message.FailedSaveMember({
-              reason:
-                Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error)
-                  ? "This member changed on another device. Cancel and reopen their details."
-                  : "Couldn’t save this member. Try again.",
-            }),
+            original !== null &&
+            (Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error))
+              ? Message.FoundChangedMember()
+              : Message.FailedSaveMember({ reason: "Couldn’t save this member. Try again." }),
         }),
       );
     }),
@@ -83,14 +93,39 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
               query: { version: member.version },
             })
             .pipe(
-              Effect.match({
-                onSuccess: () => Message.SucceededRemoveMember(),
-                onFailure: (error) =>
-                  Message.FailedRemoveMember({
-                    reason: Predicate.isTagged("Conflict")(error)
-                      ? "This member may have changed or still own a calendar. Reopen their details before trying again."
-                      : "Couldn’t remove this member. Check the member list and try again.",
-                  }),
+              Effect.matchEffect({
+                onSuccess: () => Effect.succeed(Message.SucceededRemoveMember()),
+                onFailure: (error) => {
+                  if (Predicate.isTagged("NotFound")(error)) {
+                    return Effect.succeed(Message.FoundChangedMember());
+                  }
+
+                  if (Predicate.isTagged("Conflict")(error)) {
+                    return api.members.get({ params: { memberId: member.id } }).pipe(
+                      Effect.match({
+                        onSuccess: (current) =>
+                          current.version !== member.version
+                            ? Message.FoundChangedMember()
+                            : Message.FailedRemoveMember({
+                                reason:
+                                  "This member still owns a calendar. Remove or reassign it first.",
+                              }),
+                        onFailure: (error) =>
+                          Predicate.isTagged("NotFound")(error)
+                            ? Message.FoundChangedMember()
+                            : Message.FailedRemoveMember({
+                                reason: "Couldn’t verify this member’s details. Try again.",
+                              }),
+                      }),
+                    );
+                  }
+
+                  return Effect.succeed(
+                    Message.FailedRemoveMember({
+                      reason: "Couldn’t remove this member. Check the member list and try again.",
+                    }),
+                  );
+                },
               }),
             ),
     ),
@@ -105,8 +140,9 @@ const Draft = Schema.Struct({
 
 export const HouseholdSettingsNoDeps = Html.component({
   name: "HouseholdSettings",
-  props: Schema.Struct({}),
+  props: Schema.Struct({ live: Schema.Boolean }),
   model: Schema.Struct({
+    live: Schema.Boolean,
     draft: Schema.NullOr(Draft),
     confirming: Schema.Boolean,
     busy: Schema.Boolean,
@@ -116,8 +152,24 @@ export const HouseholdSettingsNoDeps = Html.component({
   message: Message,
   queries: { members: { query: ListMembers, args: () => ({}) } },
 }).make({
-  init: () => ({ draft: null, confirming: false, busy: false, error: null }),
+  init: ({ props }) => ({
+    live: props.live,
+    draft: null,
+    confirming: false,
+    busy: false,
+    error: null,
+  }),
+  subscriptions: ({ model }) => [
+    model.live &&
+      Subscription.make(
+        "changes",
+        Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedChange())),
+      ),
+  ],
   update: {
+    ReceivedChange: ($) => $.run(RefreshMembers.make({})),
+    FoundChangedMember: ($) =>
+      $.evolve({ draft: null, confirming: false, busy: false, error: changedMember }),
     ClickedAddMember: ($) =>
       $.evolve({ draft: { original: null, name: "", colour: colours[0][1] }, error: null }),
     ClickedEditMember: ($, { member }) =>
@@ -190,6 +242,7 @@ export const HouseholdSettingsNoDeps = Html.component({
                 ),
               ),
       }),
+      error === null ? null : h.p.attr("role", "alert").class("editor-error").children(error),
       draft === null
         ? h.button
             .class("editor-button editor-primary")
@@ -232,9 +285,6 @@ export const HouseholdSettingsNoDeps = Html.component({
                     ),
                   ),
               ),
-              error === null
-                ? null
-                : h.p.attr("role", "alert").class("editor-error").children(error),
               h.div.class("editor-actions").children(
                 original == null
                   ? null
@@ -299,8 +349,12 @@ export const HouseholdSettingsNoDeps = Html.component({
 
 export const HouseholdSettings = HouseholdSettingsNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(ListMembers.layer, SaveMember.layer, RemoveMember.layer).pipe(
-      Layer.provide(Api.layer),
-    ),
+    Layer.mergeAll(
+      ListMembers.layer,
+      SaveMember.layer,
+      RemoveMember.layer,
+      RefreshMembers.layer,
+      HouseholdChanges.layer,
+    ).pipe(Layer.provide(Api.layer)),
   ),
 );

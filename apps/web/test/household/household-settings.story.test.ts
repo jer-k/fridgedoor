@@ -1,9 +1,12 @@
+import { ListMembers } from "#queries/list-members";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Component, Query } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import {
   HouseholdSettingsMessage as Message,
   HouseholdSettingsNoDeps,
+  RefreshMembers,
   RemoveMember,
   SaveMember,
 } from "../../src/household/household-settings.ts";
@@ -11,7 +14,7 @@ import { ada } from "./household-settings.cases.ts";
 
 it.effect("validates a name and preserves the revision when saving member details", () =>
   Effect.gen(function* () {
-    const story = yield* Story.make(HouseholdSettingsNoDeps, {});
+    const story = yield* Story.make(HouseholdSettingsNoDeps, { live: false });
 
     story
       .loaded("members", [ada])
@@ -38,7 +41,7 @@ it.effect("validates a name and preserves the revision when saving member detail
 
 it.effect("waits for confirmation and sends the member revision", () =>
   Effect.gen(function* () {
-    const story = yield* Story.make(HouseholdSettingsNoDeps, {});
+    const story = yield* Story.make(HouseholdSettingsNoDeps, { live: false });
 
     story
       .loaded("members", [ada])
@@ -52,5 +55,21 @@ it.effect("waits for confirmation and sends the member revision", () =>
       .resolve(RemoveMember, Message.SucceededRemoveMember())
       .loaded("members", [])
       .check(({ model }) => expect(model.confirming).toBe(false));
+  }),
+);
+
+it.effect("invalidates the member query on a server change or reconnect", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(HouseholdSettingsNoDeps, { live: true });
+
+    story
+      .loaded("members", [ada])
+      .send(Message.ReceivedChange())
+      .expectExact(RefreshMembers)
+      .check(({ pending }) => {
+        const command = pending[0]?.command;
+        expect(command && Query.invalidatesEntry(command, ListMembers, {})).toBe(true);
+      })
+      .resolve(RefreshMembers, Component.noop);
   }),
 );

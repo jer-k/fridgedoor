@@ -55,7 +55,7 @@ const HouseholdExample = Html.component({
   view: (h) => {
     const content = h.div
       .class("settings-page")
-      .children(h.h1("Settings"), HouseholdSettingsNoDeps(h, { props: {} }));
+      .children(h.h1("Settings"), HouseholdSettingsNoDeps(h, { props: { live: false } }));
 
     return AppShell<never, never, { content: typeof content }>(h, {
       props: { route: AppRoute.Settings({ search: { density: h.props.density } }) },
