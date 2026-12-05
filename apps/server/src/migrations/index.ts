@@ -24,6 +24,8 @@ export const taskCompletionsTable = "fridgedoor_task_completions";
 
 export const taskViewsTable = "fridgedoor_task_views";
 
+export const demoInitializationTable = "fridgedoor_demo_initialization";
+
 const presetFilter = {
   members: null,
   includeUnassigned: true,
@@ -256,5 +258,12 @@ export const migrations = {
       yield* sql`INSERT INTO ${views} (id, data, version)
         VALUES (${id}, ${JSON.stringify(details)}, 'initial')`;
     }
+  }),
+  "6_demo_initialization": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`CREATE TABLE ${sql(demoInitializationTable)} (
+      id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1)
+    )`;
   }),
 };

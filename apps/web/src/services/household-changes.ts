@@ -1,5 +1,5 @@
 import { Clock, Context, Duration, Effect, Layer, Stream } from "effect";
-import { Api } from "../services/api.ts";
+import { Api } from "./api.ts";
 
 const initialDelay = 1000;
 
@@ -7,10 +7,10 @@ const maxDelay = 30000;
 
 const stableConnection = Duration.toNanosUnsafe("30 seconds");
 
-export class BoardChanges extends Context.Service<
-  BoardChanges,
+export class HouseholdChanges extends Context.Service<
+  HouseholdChanges,
   Stream.Stream<"ready" | "changed">
->()("tasks/BoardChanges") {
+>()("services/HouseholdChanges") {
   static readonly layer = Layer.effect(
     this,
     Effect.map(Api, (api) =>

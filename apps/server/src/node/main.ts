@@ -3,6 +3,7 @@ import { Config, Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
+import { DemoInitialization } from "../demo-data.ts";
 import { apiLayer } from "../api.ts";
 import { DatabaseLive } from "./database.ts";
 import { IcsFeedHttpLive, IcsFeedPolicyLive } from "./ics-feed-network.ts";
@@ -23,7 +24,7 @@ const platform = Layer.mergeAll(IcsFeedHttpLive, IcsFeedPolicyLive, NodeSyncSche
 const assets = staticApp(fileURLToPath(new URL("../../../web/dist/", import.meta.url)));
 
 const Main = HttpRouter.serve(Layer.merge(apiLayer(platform), assets)).pipe(
-  Layer.provide([DatabaseLive, HttpLive]),
+  Layer.provide([DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)), HttpLive]),
 );
 
 Layer.launch(Main).pipe(NodeRuntime.runMain);

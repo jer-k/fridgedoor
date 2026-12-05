@@ -18,7 +18,8 @@ editor shows an error and issues no write.
 ```sh
 open TaskBoardExample/editable
 view_editor='/TaskBoardExample/TaskBoard[]/TaskViewEditor[]'
-b tap --role button --name 'Add view'
+b tap --role button --name Views
+b tap --role menuitem --name 'Add view'
 b expect --role dialog --name 'Add view'
 b fill --role textbox --name 'View name' --value 'Unclaimed chores'
 b tap --role checkbox --name 'Only selected members'
@@ -56,7 +57,8 @@ Open Edit view and confirm deletion. The active tab disappears, the
 board reports the missing view and By person becomes selected.
 
 ```sh
-b tap --role button --name 'Edit view'
+b tap --role button --name Views
+b tap --role menuitem --name 'Edit view'
 b expect --role dialog --name 'Edit view'
 b expect --role textbox --name 'View name' --value 'Unclaimed chores'
 b tap --role button --name 'Delete view'

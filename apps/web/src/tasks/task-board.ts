@@ -1,4 +1,6 @@
-import { ListMembers, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
+import { FirstRun } from "#components/first-run";
+import { ListMembers } from "#queries/list-members";
+import { ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Menu, Tabs } from "effect/ui/kit";
@@ -14,7 +16,7 @@ import {
 import { Clock, Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Api } from "../services/api.ts";
-import { BoardChanges } from "./board-changes.ts";
+import { HouseholdChanges } from "../services/household-changes.ts";
 import {
   boardRange,
   dayLabel,
@@ -54,6 +56,8 @@ const CompletionPatch = Schema.Struct({
 export const TaskBoardMessage = UiSchema.TaggedEnum({
   ClickedAddTask: {},
   ClickedTaskTitle: { taskId: Schema.String },
+  RequestedOpenViewsMenu: {},
+  RequestedCloseViewsMenu: {},
   ClickedAddView: {},
   ClickedEditView: { viewId: Schema.String },
   RequestedCloseTaskEditor: {},
@@ -185,6 +189,7 @@ const Board = Html.component({
     density: Schema.optional(Schema.Literal("wall")),
     timeZone: TaskOccurrenceQuery.fields.timeZone,
     live: Schema.Boolean,
+    settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
     initialError: Schema.optional(WriteError),
   }),
@@ -195,6 +200,7 @@ const Board = Html.component({
     error: Schema.NullOr(WriteError),
     pendingWrites: Schema.Array(CompletionPatch),
     editor: Schema.NullOr(BoardEditor),
+    viewsMenuOpen: Schema.Boolean,
   }),
   restore: false,
   message: TaskBoardMessage,
@@ -476,6 +482,7 @@ export const TaskBoardNoDeps = Board.make({
     error: props.initialError ?? null,
     pendingWrites: [],
     editor: null,
+    viewsMenuOpen: false,
   }),
   update: {
     ClickedAddTask: ($) =>
@@ -493,8 +500,11 @@ export const TaskBoardNoDeps = Board.make({
             editor: BoardEditor.Task({ id: task.id }),
           });
     },
+    RequestedOpenViewsMenu: ($) => $.evolve({ viewsMenuOpen: true }),
+    RequestedCloseViewsMenu: ($) => $.evolve({ viewsMenuOpen: false }),
     ClickedAddView: ($) =>
       $.evolve({
+        viewsMenuOpen: false,
         editor: BoardEditor.NewView({
           position: nextPosition(getValue($.queries.views) ?? []),
         }),
@@ -505,6 +515,7 @@ export const TaskBoardNoDeps = Board.make({
       return view === undefined
         ? $.model
         : $.evolve({
+            viewsMenuOpen: false,
             editor: BoardEditor.View({ id: view.id }),
           });
     },
@@ -577,7 +588,7 @@ export const TaskBoardNoDeps = Board.make({
       missingView,
       Subscription.make(
         "changes",
-        Stream.unwrap(BoardChanges).pipe(Stream.as(TaskBoardMessage.ReceivedChange())),
+        Stream.unwrap(HouseholdChanges).pipe(Stream.as(TaskBoardMessage.ReceivedChange())),
       ),
       Subscription.make("clock", wakeAt, (wakeAt) =>
         Stream.fromEffect(
@@ -638,6 +649,20 @@ export const TaskBoardNoDeps = Board.make({
         !AsyncResult.isSuccess(occurrences)
       )
         return h.p.attr("role", "status").children("Loading tasks…");
+
+      if (tasks.value.length === 0) {
+        return h.div
+          .class("onboarding")
+          .children(
+            h.h3("Add your first task"),
+            h.p("Start with a chore or routine you want the household to see."),
+            h.button
+              .class("editor-button editor-primary")
+              .attr("type", "button")
+              .on("click", TaskBoardMessage.ClickedAddTask())
+              .children("Add first task"),
+          );
+      }
 
       const byId = new Map(members.value.map((member) => [member.id, member]));
       const today = localDay(model.now, timeZone);
@@ -733,9 +758,28 @@ export const TaskBoardNoDeps = Board.make({
           })
         : null;
 
+    if (
+      h.props.settingsHref !== undefined &&
+      memberList.length === 0 &&
+      getValue(tasks)?.length === 0 &&
+      AsyncResult.isSuccess(members)
+    ) {
+      return h.section
+        .attrs({ "data-task-board": "", "data-density": density })
+        .children(
+          h.header.attr("data-part", "task-header").children(h.h1("Tasks")),
+          FirstRun(h, { props: { settingsHref: h.props.settingsHref } }),
+        );
+    }
+
+    const viewActions = [
+      { value: "add", label: "Add view" },
+      ...(view === undefined ? [] : [{ value: "edit", label: "Edit view" }]),
+    ];
+
     return h.section.attrs({ "data-task-board": "", "data-density": density }).children(
       h.header.attr("data-part", "task-header").children(
-        h.h2("Tasks"),
+        h.h1("Tasks"),
         dateText === undefined
           ? null
           : h.p
@@ -743,31 +787,64 @@ export const TaskBoardNoDeps = Board.make({
               .children(
                 dateText.length === 1 ? dateText[0] : `${dateText[0]} – ${dateText.at(-1)}`,
               ),
-        h.button
-          .class("editor-button editor-primary")
-          .attrs({ type: "button", "aria-haspopup": "dialog" })
-          .disabled(
-            model.now === null || !AsyncResult.isSuccess(tasks) || !AsyncResult.isSuccess(members),
-          )
-          .on("click", TaskBoardMessage.ClickedAddTask())
-          .children("Add task"),
+        h.div.class("task-header-actions").children(
+          h.button
+            .class("editor-button editor-primary")
+            .attrs({ type: "button", "aria-haspopup": "dialog" })
+            .disabled(
+              model.now === null ||
+                !AsyncResult.isSuccess(tasks) ||
+                !AsyncResult.isSuccess(members),
+            )
+            .on("click", TaskBoardMessage.ClickedAddTask())
+            .children("Add task"),
+          Menu(h, {
+            key: "views",
+            props: {
+              open: model.viewsMenuOpen,
+              items: viewActions,
+              disabled: !AsyncResult.isSuccess(views) || !AsyncResult.isSuccess(members),
+            },
+            onEmit: {
+              RequestedOpen: () => TaskBoardMessage.RequestedOpenViewsMenu(),
+              RequestedClose: () => TaskBoardMessage.RequestedCloseViewsMenu(),
+              Picked: ({ value }) => {
+                if (value === "add") return TaskBoardMessage.ClickedAddView();
+
+                if (view !== undefined)
+                  return TaskBoardMessage.ClickedEditView({ viewId: view.id });
+              },
+              Highlighted: () => undefined,
+              RequestedQuery: () => undefined,
+              Settled: () => undefined,
+            },
+            view: (menu) =>
+              h.div(
+                menu
+                  .trigger({ element: h.button.class("editor-button task-views-trigger") })
+                  .children("Views"),
+                menu.positioner(h.div).children(
+                  menu
+                    .popup(h.div)
+                    .attrs({ "data-part": "task-menu", "aria-label": "Views" })
+                    .children(
+                      viewActions.map(({ value, label }) =>
+                        menu
+                          .item({ element: h.div.key(value), value })
+                          .attr("data-part", "task-menu-item")
+                          .children(label),
+                      ),
+                    ),
+                ),
+              ),
+          }),
+        ),
       ),
-      h.div.class("task-view-actions").children(
-        h.button
-          .class("editor-button")
-          .attrs({ type: "button", "aria-haspopup": "dialog" })
-          .disabled(!AsyncResult.isSuccess(views) || !AsyncResult.isSuccess(members))
-          .on("click", TaskBoardMessage.ClickedAddView())
-          .children("Add view"),
-        view === undefined
-          ? null
-          : h.button
-              .class("editor-button")
-              .attrs({ type: "button", "aria-haspopup": "dialog" })
-              .disabled(!AsyncResult.isSuccess(members))
-              .on("click", TaskBoardMessage.ClickedEditView({ viewId: view.id }))
-              .children("Edit view"),
-      ),
+      h.props.settingsHref !== undefined &&
+        memberList.length === 0 &&
+        AsyncResult.isSuccess(members)
+        ? FirstRun(h, { props: { settingsHref: h.props.settingsHref } })
+        : null,
       taskEditor,
       viewEditor,
       view === undefined
@@ -830,7 +907,7 @@ export const TaskBoard = TaskBoardNoDeps.pipe(
       DeleteView.layer,
       RefreshBoard.layer,
       SampleBoardClock.layer,
-      BoardChanges.layer,
+      HouseholdChanges.layer,
     ).pipe(Layer.provide(Api.layer)),
   ),
 );

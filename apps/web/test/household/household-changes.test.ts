@@ -3,7 +3,7 @@ import { Clock, Effect, Layer, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { Api } from "../../src/services/api.ts";
-import { BoardChanges } from "../../src/tasks/board-changes.ts";
+import { HouseholdChanges } from "../../src/services/household-changes.ts";
 
 it.effect("backs off after short SSE connections and resets after a stable one", () =>
   Effect.gen(function* () {
@@ -30,8 +30,8 @@ it.effect("backs off after short SSE connections and resets after a stable one",
 
     const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
-    const changes = yield* BoardChanges.pipe(
-      Effect.provide(BoardChanges.layer.pipe(Layer.provide(api))),
+    const changes = yield* HouseholdChanges.pipe(
+      Effect.provide(HouseholdChanges.layer.pipe(Layer.provide(api))),
     );
 
     const received: Array<"ready" | "changed"> = [];

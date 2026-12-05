@@ -1,0 +1,40 @@
+import { GetHealth } from "#queries/get-health";
+import { Layer, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Component, Head } from "effect/ui";
+import { Html } from "effect/ui/html";
+import webPackage from "../../package.json" with { type: "json" };
+import { HouseholdSettings } from "../household/household-settings.ts";
+import { Api } from "../services/api.ts";
+
+export const SettingsPageNoDeps = Html.component({
+  name: "SettingsPage",
+  props: Schema.Struct({}),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+  queries: { health: { query: GetHealth, args: () => ({}) } },
+}).make({
+  init: () => ({}),
+  update: {},
+  head: () => [Head.title("Settings · fridgedoor")],
+  view: (h) =>
+    h.div.class("settings-page").children(
+      h.h1("Settings"),
+      HouseholdSettings(h, { props: { live: true } }),
+      h.section.class("settings-panel").children(
+        h.h2("About"),
+        h.p.attr("role", "status").children(
+          AsyncResult.match(h.queries.health, {
+            onInitial: () => "Connecting…",
+            onFailure: () => "Server unavailable",
+            onSuccess: ({ value }) => `Connected · ${value.database}`,
+          }),
+        ),
+        h.p(`App version ${webPackage.version}`),
+      ),
+    ),
+});
+
+export const SettingsPage = SettingsPageNoDeps.pipe(
+  Component.provide(GetHealth.layer.pipe(Layer.provide(Api.layer))),
+);

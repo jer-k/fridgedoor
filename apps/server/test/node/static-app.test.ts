@@ -25,6 +25,10 @@ it.effect("serves files and SPA routes alongside the API", () =>
     yield* Effect.promise(() => writeFile(index, "<main>Fridgedoor</main>"));
     yield* Effect.promise(() => writeFile(join(directory, "app.js"), "export {};"));
 
+    yield* Effect.promise(() => writeFile(join(directory, "manifest.webmanifest"), "{}"));
+    yield* Effect.promise(() => writeFile(join(directory, "icon.svg"), "<svg/>"));
+    yield* Effect.promise(() => writeFile(join(directory, "icon.png"), ""));
+
     const server = HttpRouter.serve(
       Layer.merge(
         staticApp(directory),
@@ -39,6 +43,15 @@ it.effect("serves files and SPA routes alongside the API", () =>
       const root = yield* client.get("/");
       const deep = yield* client.get("/settings/calendars");
       const script = yield* client.get("/app.js");
+
+      for (const [path, type] of [
+        ["/manifest.webmanifest", "application/manifest+json"],
+        ["/icon.svg", "image/svg+xml"],
+        ["/icon.png", "image/png"],
+      ] as const) {
+        const asset = yield* client.get(path);
+        assert.include(asset.headers["content-type"], type);
+      }
 
       assert.strictEqual(yield* health.text, "healthy");
       assert.strictEqual(yield* root.text, "<main>Fridgedoor</main>");

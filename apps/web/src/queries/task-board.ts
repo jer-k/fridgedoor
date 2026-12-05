@@ -1,5 +1,4 @@
 import { Query } from "effect/ui";
-import { Member } from "@fridgedoor/domain/calendar";
 import { Task, TaskOccurrence, TaskOccurrenceQuery, TaskView } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { Api } from "../services/api.ts";
@@ -8,19 +7,6 @@ class BoardReadFailed extends Schema.TaggedError<
   BoardReadFailed,
   { readonly brand: unique symbol }
 >()("BoardReadFailed", {}) {}
-
-export class ListMembers extends Query.Service<ListMembers>()("tasks/ListMembers", {
-  success: Schema.Array(Member),
-  error: BoardReadFailed,
-  staleTime: "30 seconds",
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      Api,
-      (api) => () => api.members.list().pipe(Effect.mapError(() => new BoardReadFailed())),
-    ),
-  );
-}
 
 export class ListTaskViews extends Query.Service<ListTaskViews>()("tasks/ListTaskViews", {
   success: Schema.Array(TaskView),

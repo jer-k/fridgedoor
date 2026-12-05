@@ -9,7 +9,7 @@ test("the static workbench lists cases and opens a case by its URL", async ({ pa
 
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Workbench" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "App/connected-sqlite" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "App/page-not-found" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "TaskBoardExample/wall", exact: true }),
   ).toBeVisible();

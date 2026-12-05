@@ -19,6 +19,7 @@ const redirectToTasks: Route.Redirect["to"] = (_, search) =>
 export const AppRoute = Route.union(
   {
     Tasks: Route.make("/tasks", { search: tasksSearch }),
+    Settings: Route.make("/settings", { search: tasksSearch }),
     NotFound: Route.make("/*"),
   },
   Route.redirect("/", redirectToTasks),

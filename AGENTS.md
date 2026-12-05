@@ -49,6 +49,7 @@ Tooling is pinned in `mise.toml` (Node 26, pnpm 12). Run them from the repo root
 
 ```sh
 pnpm install
+FRIDGEDOOR_DEMO_DATA=true pnpm dev  # seed a fresh local demo household
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
 pnpm dev:cloudflare  # local Worker and Durable Object on :1337
 pnpm app:deploy --stage prod  # same Cloudflare account as the workbench
@@ -144,6 +145,14 @@ Alchemy keeps deployment state in Cloudflare.
   secrets and authorization codes out of responses, logs and errors. The
   fake Google server is `@fridgedoor/calendar/testing/google`. Setup steps
   are in `docs/google-setup.md`.
+- **Demo data**: Node defaults to off. Set `FRIDGEDOOR_DEMO_DATA=true` before
+  the first startup of a fresh database to seed the sample household. Cloudflare
+  Durable Object SQLite defaults to on for local and preview stages, with
+  `false` as an opt-out. Hyperdrive defaults to off on every stage. Use
+  `true` to seed a fresh Hyperdrive database dedicated to a local or preview stage.
+  The `e2e` stage always starts without demo data and `prod` rejects `true`.
+  `FRIDGEDOOR_DEMO_TIME_ZONE` sets the sample schedules’ time zone and defaults
+  to `America/Los_Angeles`. Initialization is recorded once per database.
 - **API access**: the server API has no authentication. It is meant for a
   trusted household network. Deployed Workers require Cloudflare Access
   and verify its signed JWT for the SPA and API. Every stage links to a
