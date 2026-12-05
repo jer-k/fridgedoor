@@ -235,6 +235,102 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect(
+      "saves a section move and global reorder together, preserves history, and rolls back conflicts",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const id = SecureRandom.uuidV4Unsafe();
+
+          const member = yield* client.members.create({
+            payload: { id, name: "Board member", colour: "blue" },
+          });
+
+          const firstId = `${id}-a`;
+          const secondId = `${id}-b`;
+
+          const first = yield* client.tasks.create({
+            payload: { id: firstId, ...taskDetails({ assignees: [member.id] }) },
+          });
+
+          const second = yield* client.tasks.create({
+            payload: { id: secondId, ...taskDetails({ position: 1 }) },
+          });
+
+          yield* client.tasks.complete({
+            query: utcZone,
+            payload: {
+              taskId: firstId,
+              occurrenceKey: "once",
+              partOfDay: null,
+              memberId: member.id,
+              status: "done",
+            },
+          });
+
+          const entries = [
+            { id: firstId, version: first.version, position: 1, assignees: [] },
+            { id: secondId, version: second.version, position: 0 },
+          ];
+
+          const stream = yield* client.events.changes();
+
+          const events = yield* stream.pipe(
+            Stream.tap((event) =>
+              event === "ready" ? client.tasks.reorder({ payload: entries }) : Effect.void,
+            ),
+            Stream.take(2),
+            Stream.runCollect,
+          );
+
+          assert.deepEqual(events, ["ready", "changed"]);
+          const getFirst = client.tasks.get({ params: { taskId: firstId } });
+          const getSecond = client.tasks.get({ params: { taskId: secondId } });
+          const moved = yield* getFirst;
+          const reordered = yield* getSecond;
+          assert.deepEqual(moved.assignees, []);
+          assert.equal(moved.position, 1);
+          assert.equal(reordered.position, 0);
+
+          const stale = yield* Effect.flip(
+            client.tasks.reorder({
+              payload: [
+                { id: firstId, version: moved.version, position: 0, assignees: [member.id] },
+                { id: secondId, version: second.version, position: 1 },
+              ],
+            }),
+          );
+
+          assert.deepEqual(stale, new Conflict({ id: secondId }));
+          assert.deepEqual(yield* getFirst, moved);
+          assert.deepEqual(yield* getSecond, reordered);
+
+          const missing = yield* Effect.flip(
+            client.tasks.reorder({
+              payload: [
+                { id: firstId, version: moved.version, position: 0 },
+                {
+                  id: secondId,
+                  version: reordered.version,
+                  position: 1,
+                  assignees: [`${id}-missing`],
+                },
+              ],
+            }),
+          );
+
+          assert.deepEqual(missing, new UnknownTaskMember({ memberId: `${id}-missing` }));
+          assert.deepEqual(yield* getFirst, moved);
+          assert.deepEqual(yield* getSecond, reordered);
+
+          yield* client.tasks.reorder({
+            payload: [{ id: firstId, version: moved.version, position: 1, assignees: [member.id] }],
+          });
+          const items = yield* client.tasks.occurrences({ query: taskHistory });
+          assert.equal(items.find(({ taskId }) => taskId === firstId)?.slots[0]?.status, "done");
+        }),
+    );
+
     it.effect("completes, skips, retries and undoes tasks while filtering personal slots", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);

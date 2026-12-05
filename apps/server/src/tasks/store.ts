@@ -9,6 +9,7 @@ import {
   type Task,
   type TaskCompletion,
   type TaskCompletionTarget,
+  type TaskOrder,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Context, Effect, Layer, Predicate, Schema, Struct } from "effect";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
@@ -166,6 +167,28 @@ const makeTaskStore = Effect.gen(function* () {
       yield* setAssignees(id, details.assignees);
 
       return yield* getTask(id);
+    },
+    write,
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const reorder = Effect.fn(
+    function* (entries: TaskOrder) {
+      const ordered = [...entries].sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));
+
+      for (const { id, version, position, partsOfDay, assignees } of ordered) {
+        const task = yield* getTask(id);
+
+        const data = yield* encodeTask({
+          ...task,
+          position,
+          partsOfDay: partsOfDay ?? task.partsOfDay,
+        });
+
+        yield* taskWrites.update(id, data, version);
+
+        if (assignees !== undefined) yield* setAssignees(id, assignees);
+      }
     },
     write,
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
@@ -375,6 +398,7 @@ const makeTaskStore = Effect.gen(function* () {
     getTask,
     createTask,
     updateTask,
+    reorder,
     removeTask,
     occurrences,
     complete,
