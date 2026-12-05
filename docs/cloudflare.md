@@ -23,15 +23,18 @@ separate Cloudflare account for Previews with its own base Worker and token.
 
 ## One-time setup
 
-1. Create a custom Cloudflare API token scoped to the account that hosts the
-   workbench. The account needs an existing `workers.dev` subdomain. Give
-   the token these account-level permissions for the pinned Alchemy provider.
+1. Create an account-owned Cloudflare API token for the account that hosts
+   the workbench. The account needs an existing `workers.dev` subdomain.
+   Give the token these permissions.
 
-   | Permission      | Level | Used for                                                                                                                                                                                            |
-   | --------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Workers Scripts | Edit  | Deploy the base Worker and its assets, manage Previews, read and configure Workers subdomains, discover Durable Object namespaces, and run Alchemy's state-store Worker and temporary edge session. |
-   | Secrets Store   | Edit  | List and create the store and secrets that Alchemy uses for remote state.                                                                                                                           |
-   | Hyperdrive      | Edit  | Manage the Hyperdrive connection. Add this only if the base uses `FRIDGEDOOR_STORE=hyperdrive`.                                                                                                     |
+   | Permission    | Level | Scope                       | Used for                                                                                                                                                                                                      |
+   | ------------- | ----- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Workers       | Admin | All Workers (product scope) | Create the base Worker, create and delete Previews, deploy assets, configure `workers.dev`, discover Durable Object namespaces, and run Alchemy's state-store Worker. Editor cannot create or delete Workers. |
+   | Secrets Store | Edit  | Account                     | List and create the store and secrets that Alchemy uses for remote state.                                                                                                                                     |
+   | Hyperdrive    | Edit  | Account                     | Manage the Hyperdrive connection. Add this only if the base uses `FRIDGEDOOR_STORE=hyperdrive`.                                                                                                               |
+
+   Workers Admin replaces the legacy Workers Scripts Edit permission, which
+   maps only to Editor.
 
 2. In GitHub under **Settings → Secrets and variables → Actions**, add the
    following repository settings. On the first deploy, Alchemy bootstraps
