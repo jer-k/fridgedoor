@@ -656,7 +656,7 @@ const SlotControls = (
                       "data-part": "task-menu-trigger",
                     })
                     .children("⋯"),
-                  menu.positioner(h.div).children(
+                  menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
                     menu
                       .popup(h.div)
                       .attr("data-part", "task-menu")
@@ -1229,7 +1229,7 @@ export const TaskBoardNoDeps = Board.make({
                 menu
                   .trigger({ element: h.button.class("editor-button task-views-trigger") })
                   .children("Views"),
-                menu.positioner(h.div).children(
+                menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
                   menu
                     .popup(h.div)
                     .attrs({ "data-part": "task-menu", "aria-label": "Views" })

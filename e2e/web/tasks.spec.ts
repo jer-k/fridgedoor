@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
 
 async function addHouseholdMember(request: APIRequestContext) {
   const id = randomUUID();
@@ -285,6 +285,16 @@ test("saves the draft on retry after another device edits the task", async ({ pa
   await expect(editor).toHaveCount(0);
 });
 
+async function expectMenuWithoutNativeChrome(menu: Locator) {
+  const positioner = menu.locator("..");
+
+  await expect(menu).toHaveCSS("outline-style", "none");
+  await expect(positioner).toHaveCSS("outline-style", "none");
+  await expect(positioner).toHaveCSS("border-top-width", "0px");
+  await expect(positioner).toHaveCSS("padding-top", "0px");
+  await expect(positioner).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+}
+
 test("toggles settled ordering, keeps completion feedback and restores order on undo on a phone", async ({
   page,
   request,
@@ -349,7 +359,7 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
   await page.goto(`/tasks?view=${id}`);
   await page.getByRole("button", { name: "Views", exact: true }).tap();
   const viewsMenu = page.getByRole("menu", { name: "Views" });
-  await expect(viewsMenu).toHaveCSS("outline-style", "none");
+  await expectMenuWithoutNativeChrome(viewsMenu);
   await viewsMenu.getByRole("menuitem", { name: "Edit view" }).tap();
   const settings = page.getByRole("dialog", { name: "Edit view" });
   await settings.getByRole("checkbox", { name: "Settle checked-off chores" }).check();
@@ -362,8 +372,7 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
   const menuTrigger = page.getByRole("button", { name: `Actions for ${first} for ${member}` });
   await menuTrigger.tap();
   const menu = page.getByRole("menu");
-  await expect(menu).toHaveCSS("outline-style", "none");
-  await expect(menu.locator("..")).toHaveCSS("outline-style", "none");
+  await expectMenuWithoutNativeChrome(menu);
   await menu.evaluate((node) => {
     const options = { preventScroll: true, focusVisible: true };
     node.focus(options);

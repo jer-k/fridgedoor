@@ -532,6 +532,13 @@ body {
   cursor: default;
 }
 
+[data-part="task-menu-positioner"] {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+
 [data-part="task-menu"] {
   outline: none;
   max-block-size: var(--available-height, max-content);
