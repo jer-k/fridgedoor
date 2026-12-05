@@ -17,7 +17,6 @@
     "@fridgedoor/domain": "workspace:*",
     "effect": "catalog:",
     "ipaddr.js": "2.2.0",
-    "jose": "6.2.3",
     "temporal-polyfill": "0.3.2"
   },
   "devDependencies": {
