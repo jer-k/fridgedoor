@@ -1,0 +1,85 @@
+import { expect, test } from "@playwright/test";
+
+test("serves the SPA and commits and undoes a task completion on workerd", async ({ request }) => {
+  const health = await request.get("/api/health");
+  const dialect = process.env["FRIDGEDOOR_STORE"] === "hyperdrive" ? "pg" : "sqlite";
+
+  expect(await health.json()).toEqual({ status: "ok", database: dialect });
+
+  const root = await request.get("/");
+  const deepLink = await request.get("/settings/calendars");
+
+  expect(root.ok()).toBe(true);
+  expect(await root.text()).toContain('id="app"');
+  expect(await deepLink.text()).toBe(await root.text());
+  expect((await request.get("/api/missing")).status()).toBe(404);
+
+  const id = crypto.randomUUID();
+
+  const task = {
+    id,
+    title: "Water plants",
+    assignees: [],
+    partsOfDay: [],
+    // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- send the API wire format directly
+    schedule: { _tag: "Once" },
+    completion: "each",
+    position: 0,
+  };
+
+  const created = await request.post("/api/tasks", { data: task });
+
+  expect(created.status()).toBe(201);
+
+  const { version } = await created.json();
+
+  try {
+    const timeZone = "UTC";
+    const target = { taskId: id, occurrenceKey: "once" };
+    const payload = { ...target, partOfDay: null, status: "done" };
+
+    const occurrenceParams = {
+      timeZone,
+      from: "2024-01-01T00:00:00Z",
+      to: "2030-01-01T00:00:00Z",
+    };
+
+    const completion = await request.put("/api/task-completions", {
+      params: { timeZone },
+      data: payload,
+    });
+
+    expect(completion.ok()).toBe(true);
+    expect(await completion.json()).toEqual(payload);
+
+    const completed = await request.get("/api/task-occurrences", { params: occurrenceParams });
+
+    expect(await completed.json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          taskId: id,
+          slots: [expect.objectContaining({ status: "done" })],
+        }),
+      ]),
+    );
+
+    const undone = await request.delete("/api/task-completions", {
+      params: { ...target, timeZone },
+    });
+
+    expect(undone.status()).toBe(204);
+
+    const active = await request.get("/api/task-occurrences", { params: occurrenceParams });
+
+    expect(await active.json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          taskId: id,
+          slots: [expect.objectContaining({ status: "pending" })],
+        }),
+      ]),
+    );
+  } finally {
+    await request.delete(`/api/tasks/${id}`, { params: { version } });
+  }
+});

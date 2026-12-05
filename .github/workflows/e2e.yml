@@ -68,7 +68,19 @@ jobs:
           browsers: chromium webkit
       - name: Configure Postgres
         if: matrix.database == 'pg'
-        run: echo "TEST_DATABASE_URL=postgresql://fridgedoor:fridgedoor@127.0.0.1:5432/fridgedoor_test" >> "$GITHUB_ENV"
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" createdb -U fridgedoor fridgedoor_worker
+          {
+            echo "TEST_DATABASE_URL=postgresql://fridgedoor:fridgedoor@127.0.0.1:5432/fridgedoor_test"
+            echo "FRIDGEDOOR_STORE=hyperdrive"
+            echo "FRIDGEDOOR_PG_HOST=127.0.0.1"
+            echo "FRIDGEDOOR_PG_PORT=5432"
+            echo "FRIDGEDOOR_PG_DATABASE=fridgedoor_worker"
+            echo "FRIDGEDOOR_PG_USER=fridgedoor"
+            echo "FRIDGEDOOR_PG_PASSWORD=fridgedoor"
+          } >> "$GITHUB_ENV"
       - run: pnpm build
       - run: pnpm test:e2e
 

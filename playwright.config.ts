@@ -15,6 +15,10 @@ export const workbenchURL = `http://127.0.0.1:${workbenchPort}/__workbench/`;
 
 const staticWorkbenchURL = `http://127.0.0.1:${staticWorkbenchPort}`;
 
+const cloudflareSpec = "cloudflare.spec.ts";
+
+const cloudflareURL = "http://127.0.0.1:4176";
+
 const staticWorkbenchSpec = "static-workbench.spec.ts";
 
 /**
@@ -23,7 +27,7 @@ const staticWorkbenchSpec = "static-workbench.spec.ts";
  */
 const appSpecs = ["smoke.spec.ts", "tasks.spec.ts"];
 
-const suites = ["all", "components", "app"] as const;
+const suites = ["all", "components", "app", "cloudflare"] as const;
 
 const suite = process.env["E2E_SUITE"] ?? "all";
 
@@ -36,19 +40,33 @@ const browsers: ReadonlyArray<"chromium" | "webkit"> =
     ? ["chromium"]
     : ["chromium", "webkit"];
 
-const projects: Project[] = browsers.flatMap((browserName) =>
-  viewports.map(({ name, width, height }) => ({
-    name: `${browserName} / ${name}`,
-    testIgnore: suite === "components" ? [...appSpecs, staticWorkbenchSpec] : staticWorkbenchSpec,
-    use: { browserName, viewport: { width, height }, hasTouch: true },
-  })),
-);
+const projects: Project[] =
+  suite === "cloudflare"
+    ? []
+    : browsers.flatMap((browserName) =>
+        viewports.map(({ name, width, height }) => ({
+          name: `${browserName} / ${name}`,
+          testIgnore:
+            suite === "components"
+              ? [...appSpecs, staticWorkbenchSpec, cloudflareSpec]
+              : [staticWorkbenchSpec, cloudflareSpec],
+          use: { browserName, viewport: { width, height }, hasTouch: true },
+        })),
+      );
 
-if (suite !== "app") {
+if (suite === "all" || suite === "components") {
   projects.push({
     name: "chromium / static workbench",
     testMatch: staticWorkbenchSpec,
     use: { browserName: "chromium", baseURL: staticWorkbenchURL },
+  });
+}
+
+if (suite !== "components") {
+  projects.push({
+    name: "cloudflare",
+    testMatch: cloudflareSpec,
+    use: { baseURL: cloudflareURL },
   });
 }
 
@@ -76,15 +94,24 @@ const appServers = [
   },
 ];
 
+const cloudflareServer = {
+  command: "pnpm exec alchemy dev --config alchemy.app.ts --stage e2e",
+  env: { FRIDGEDOOR_DEV_PORT: "4176", ALCHEMY_HOME: ".alchemy/e2e-home" },
+  url: `${cloudflareURL}/api/health`,
+  timeout: 60_000,
+  gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5000 },
+};
+
 export default defineConfig({
   testDir: "./e2e",
-  ...(suite === "app" && { testMatch: appSpecs }),
+  ...(suite === "app" && { testMatch: [...appSpecs, cloudflareSpec] }),
   fullyParallel: true,
   reporter: [["list"], ["html", { open: "never" }]],
   projects,
   use: { baseURL, trace: "retain-on-failure" },
   webServer: [
-    ...(suite === "app" ? [] : [workbenchServer, staticWorkbenchServer]),
-    ...(suite === "components" ? [] : appServers),
+    ...(suite === "app" || suite === "cloudflare" ? [] : [workbenchServer, staticWorkbenchServer]),
+    ...(suite === "components" || suite === "cloudflare" ? [] : appServers),
+    ...(suite === "components" ? [] : [cloudflareServer]),
   ],
 });

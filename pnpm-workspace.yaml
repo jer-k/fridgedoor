@@ -5,6 +5,8 @@ packages:
 catalog:
   "@effect/ui-devtools": ^4.2.0
   effect: ^4.2.0
+  "@effect/platform-cloudflare": ^4.2.0
+  "@effect/sql-sqlite-do": ^4.2.0
   "@effect/platform-browser": ^4.2.0
   "@effect/platform-node": ^4.2.0
   "@effect/sql-pg": ^4.2.0
