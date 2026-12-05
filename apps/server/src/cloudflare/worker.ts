@@ -14,7 +14,6 @@ import { apiLayer } from "../api.ts";
 import { calendarPrefix, migratedDatabase } from "../database.ts";
 import { DemoInitialization } from "../demo-data.ts";
 import { SyncScheduler } from "../sync-scheduler.ts";
-import { authorize } from "./access.ts";
 import { WorkerFeedPolicy } from "./feed-policy.ts";
 import { alarmDriver, runAlarm } from "./sync-driver.ts";
 
@@ -25,9 +24,6 @@ interface Env {
   readonly FRIDGEDOOR_STORE: "do-sqlite" | "hyperdrive";
   readonly FRIDGEDOOR_DEMO_DATA?: "true" | "false";
   readonly FRIDGEDOOR_DEMO_TIME_ZONE?: string;
-  readonly FRIDGEDOOR_LOCAL?: "true";
-  readonly ACCESS_ISSUER?: string;
-  readonly ACCESS_AUD?: string;
 }
 
 const database = (state: DurableObjectState, env: Env) =>
@@ -90,14 +86,7 @@ export class Household {
 }
 
 export default {
-  async fetch(request: WorkerRequest, env: Env) {
-    if (
-      env.FRIDGEDOOR_LOCAL !== "true" &&
-      !(await authorize(request, env.ACCESS_ISSUER, env.ACCESS_AUD))
-    ) {
-      return new Response("Forbidden", { status: 403 });
-    }
-
+  fetch(request: WorkerRequest, env: Env) {
     const { pathname } = new URL(request.url);
 
     if (pathname === "/api" || pathname.startsWith("/api/")) {

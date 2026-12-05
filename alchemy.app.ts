@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
 
+import { appStage } from "./apps/server/src/cloudflare/app-stage.ts";
 import { demoDataForStage } from "./apps/server/src/cloudflare/demo-stage.ts";
 
 const configBindings = Effect.gen(function* () {
@@ -34,33 +35,6 @@ const configBindings = Effect.gen(function* () {
   return bindings;
 });
 
-const accessSettings = (name: string) =>
-  Effect.gen(function* () {
-    const subdomain = yield* Config.String("FRIDGEDOOR_WORKERS_SUBDOMAIN");
-    const team = yield* Config.String("FRIDGEDOOR_ACCESS_TEAM");
-    const policyId = yield* Config.String("FRIDGEDOOR_ACCESS_POLICY_ID");
-
-    if (!/^[a-z0-9-]+$/.test(subdomain) || !/^[a-z0-9-]+$/.test(team)) {
-      return yield* Effect.die("Set a valid workers.dev subdomain and Access team");
-    }
-
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(policyId)) {
-      return yield* Effect.die("Set FRIDGEDOOR_ACCESS_POLICY_ID to a reusable Access policy UUID");
-    }
-
-    const application = yield* Cloudflare.Access.Application("AppAccess", {
-      type: "self_hosted",
-      name,
-      domain: `${name}.${subdomain}.workers.dev`,
-      policies: [policyId],
-    });
-
-    return {
-      ACCESS_ISSUER: `https://${team}.cloudflareaccess.com`,
-      ACCESS_AUD: application.aud,
-    };
-  });
-
 const hyperdrive = (dev: boolean) =>
   Effect.gen(function* () {
     const host = yield* Config.String("FRIDGEDOOR_PG_HOST");
@@ -88,23 +62,17 @@ const state = Layer.unwrap(
 );
 
 export default Alchemy.Stack(
-  "fridgedoor",
+  "fridgedoor-app",
   { providers: Cloudflare.providers(), state },
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
     const { dev } = yield* Alchemy.AlchemyContext;
 
-    const name = stage === "prod" ? "fridgedoor" : `fridgedoor-${stage}`;
+    const routing = appStage(stage, dev);
 
-    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(stage) || name.length > 63) {
+    if (!routing) {
       return yield* Effect.die(
-        "Use a lowercase hostname label for the fridgedoor stage (1–52 characters, starting and ending with a letter or digit)",
-      );
-    }
-
-    if (stage === "workbench" || stage.startsWith("workbench-")) {
-      return yield* Effect.die(
-        "The workbench and workbench-* stages are reserved by the workbench stack",
+        "Use a lowercase Preview name starting with a letter and ending with a letter or digit, up to 52 characters",
       );
     }
 
@@ -118,12 +86,10 @@ export default Alchemy.Stack(
 
     const demo = demoDataForStage(stage, store, Option.getOrUndefined(requestedDemo));
 
-    if (demo.error !== undefined) return yield* Effect.die(demo.error);
-
     const port = yield* Config.Port("FRIDGEDOOR_DEV_PORT").pipe(Config.withDefault(1337));
 
     const secretBindings = yield* configBindings;
-    const access = dev ? { FRIDGEDOOR_LOCAL: "true" } : yield* accessSettings(name);
+
     const connection = store === "hyperdrive" ? yield* hyperdrive(dev) : undefined;
 
     const storageBindings: Record<string, Cloudflare.Hyperdrive.Connection> = {};
@@ -131,12 +97,11 @@ export default Alchemy.Stack(
     if (connection) storageBindings["HYPERDRIVE"] = connection;
 
     const worker = yield* Cloudflare.Worker("app", {
-      name,
+      ...routing,
       dev: { host: "127.0.0.1", port, strictPort: true },
       main: "./apps/server/src/cloudflare/worker.ts",
       compatibility: { date: "2026-10-26", flags: ["nodejs_compat", "enable_request_signal"] },
       observability: { enabled: false },
-      workersDev: { enabled: true, previewsEnabled: false },
       assets: {
         directory: "./apps/web/dist",
         notFoundHandling: "single-page-application",
@@ -144,9 +109,8 @@ export default Alchemy.Stack(
       },
       env: {
         ...secretBindings,
-        ...access,
         FRIDGEDOOR_STORE: store,
-        FRIDGEDOOR_DEMO_DATA: demo.enabled ? "true" : "false",
+        FRIDGEDOOR_DEMO_DATA: demo ? "true" : "false",
         HOUSEHOLD: Cloudflare.DurableObject("Household", { storage: "sqlite" }),
         ...storageBindings,
       },
