@@ -711,23 +711,35 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.isDefined(byPerson);
         assert.equal(byPerson.groupBy, "member");
         assert.equal(byPerson.layout, "columns");
+        assert.isFalse(byPerson.settled);
         assert.equal(byTime?.groupBy, "partOfDay");
         assert.equal(byTime?.layout, "list");
+        assert.isFalse(byTime?.settled);
 
         const viewId = SecureRandom.uuidV4Unsafe();
         const params = { viewId };
 
-        const created = yield* client.taskViews.create({
-          payload: { ...byPerson, id: viewId, name: "Week" },
-        });
+        const { settled: _, ...legacy } = byPerson;
+
+        const response = yield* HttpClient.execute(
+          HttpClientRequest.post("/api/task-views").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ ...legacy, id: viewId, name: "Week" }),
+          ),
+        );
+
+        assert.equal(response.status, 201);
+        const created = (yield* client.taskViews.list()).find(({ id }) => id === viewId);
+        assert.isDefined(created);
+        assert.isFalse(created.settled);
 
         const updated = yield* client.taskViews.update({
           params,
-          payload: { ...created, range: "week" },
+          payload: { ...created, settled: true, range: "week" },
         });
 
         const stale = { version: created.version };
 
+        assert.isTrue(updated.settled);
         assert.deepInclude(yield* client.taskViews.list(), updated);
         assert.notEqual(updated.version, created.version);
         assert.deepEqual(

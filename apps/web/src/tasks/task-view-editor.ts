@@ -27,6 +27,7 @@ export const TaskViewEditorMessage = UiSchema.TaggedEnum({
   PickedGrouping: { groupBy: options.groupBy },
   PickedLayout: { layout: options.layout },
   PickedSort: { sort: options.sort },
+  ToggledSettled: {},
   PickedRange: { range: options.range },
   ToggledMemberFilter: {},
   ToggledPartFilter: {},
@@ -137,11 +138,24 @@ function Checkbox(
   label: string,
   checked: boolean,
   changed: typeof TaskViewEditorMessage.Type,
+  hint?: string,
 ) {
   return h.label
     .key(label)
     .class("editor-checkbox")
-    .children(h.input.attr("type", "checkbox").checked(checked).on("change", changed), label);
+    .children(
+      h.input
+        .attr("type", "checkbox")
+        .attr("aria-description", hint)
+        .checked(checked)
+        .on("change", changed),
+      h.span(
+        label,
+        hint === undefined
+          ? null
+          : h.small.class("editor-hint").attr("aria-hidden", "true").children(hint),
+      ),
+    );
 }
 
 export const TaskViewEditorNoDeps = Html.component({
@@ -160,6 +174,7 @@ export const TaskViewEditorNoDeps = Html.component({
       groupBy: view?.groupBy ?? "member",
       layout: view?.layout ?? "columns",
       sort: view?.sort ?? "manual",
+      settled: view?.settled ?? false,
       range: view?.range ?? "today",
       filter: view?.filter ?? defaultFilter,
       position: view?.position ?? position,
@@ -201,8 +216,15 @@ export const TaskViewEditorNoDeps = Html.component({
         filter: { ...filter, partsOfDay: toggleChoice(filter.partsOfDay ?? [], part) },
       });
     },
+    ToggledSettled: ($) =>
+      $.model.settled
+        ? $.evolve({ settled: false })
+        : $.evolve({ settled: true, filter: { ...$.model.filter, showCompleted: true } }),
     ToggledVisibility: ($, { name }) =>
-      $.evolve({ filter: { ...$.model.filter, [name]: !$.model.filter[name] } }),
+      $.evolve({
+        filter: { ...$.model.filter, [name]: !$.model.filter[name] },
+        settled: name === "showCompleted" ? false : $.model.settled,
+      }),
     RequestedCloseDialog: ($) =>
       $.model.busy ? $.model : $.emit(TaskViewEditorEvents.RequestedClose()),
     RequestedOpenDeleteDialog: ($) => $.evolve({ confirming: true }),
@@ -218,6 +240,7 @@ export const TaskViewEditorNoDeps = Html.component({
         layout,
         sort,
         range,
+        settled,
         filter,
         position,
       } = $.model;
@@ -255,6 +278,7 @@ export const TaskViewEditorNoDeps = Html.component({
             layout,
             sort,
             range,
+            settled,
             filter,
             position: view?.position ?? position,
           },
@@ -402,6 +426,13 @@ export const TaskViewEditorNoDeps = Html.component({
                             ],
                             (range) => TaskViewEditorMessage.PickedRange({ range }),
                           ),
+                        ),
+                        Checkbox(
+                          h,
+                          "Settle checked-off chores",
+                          model.settled,
+                          TaskViewEditorMessage.ToggledSettled(),
+                          "Checked-off chores move to the bottom",
                         ),
                         h.fieldset.children(
                           h.legend("Filters"),

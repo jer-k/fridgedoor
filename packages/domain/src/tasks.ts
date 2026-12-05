@@ -6,7 +6,7 @@ import {
   UtcValue,
   ZonedValue,
 } from "@fridgedoor/calendar/model";
-import { Schema, Struct } from "effect";
+import { Effect, Schema, Struct } from "effect";
 import { HttpApiSchema } from "effect/http-api";
 import { Conflict, Id, NotFound, OccurrenceQuery, Version } from "./calendar.ts";
 
@@ -163,6 +163,7 @@ export const TaskViewDetails = Schema.Struct({
     showSkipped: Schema.Boolean,
   }),
   sort: Schema.Literals(["manual", "due", "title"]),
+  settled: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   range: Schema.Literals(["today", "week"]),
   position: Schema.Int,
 });

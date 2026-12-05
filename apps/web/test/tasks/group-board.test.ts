@@ -95,6 +95,41 @@ describe("task grouping", () => {
     ]);
   });
 
+  it("settles only fully finished visible rows, keeping late and manually ordered rows in their tiers", () => {
+    const row = (id: string, statuses: ReadonlyArray<Slot["status"]>) =>
+      exampleOccurrence(id, {
+        assignees: ["ada", "max"],
+        completion: "each",
+        slots: statuses.map((status, index) => ({
+          memberId: index === 0 ? "ada" : "max",
+          status,
+          at: null,
+          completedBy: null,
+        })),
+      });
+
+    const items = [
+      row("first", ["done", "done"]),
+      row("second", ["pending", "done"]),
+      row("late", ["late"]),
+      row("missed", ["missed"]),
+      row("skipped", ["skipped"]),
+    ];
+
+    const view = { ...routinesView, settled: true };
+
+    const names = (view: TaskView) =>
+      groupBoard(view, items, household, options)
+        .find(({ id }) => id === "anytime")
+        ?.rows.map(({ occurrence }) => occurrence.id);
+
+    expect(names(view)).toEqual(["late", "second", "missed", "skipped", "first"]);
+    expect(names({ ...view, filter: { ...view.filter, members: ["max"] } })).toEqual([
+      "first",
+      "second",
+    ]);
+  });
+
   it("places every visible personal slot in its member's group exactly once", () => {
     fc.assert(
       fc.property(occurrences, filters, (items, filter) => {

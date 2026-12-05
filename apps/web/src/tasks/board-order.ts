@@ -1,0 +1,253 @@
+import {
+  PartOfDay,
+  type Task,
+  type TaskOccurrence,
+  type TaskOrder,
+  type TaskView,
+} from "@fridgedoor/domain/tasks";
+import { reorder } from "@fridgedoor/dnd";
+import { Predicate, Schema } from "effect";
+import { incompleteStatus } from "./board-time.ts";
+import type { Section } from "./group-board.ts";
+
+export const DragSource = Schema.Struct({
+  viewId: Schema.String,
+  sectionId: Schema.String,
+  rowId: Schema.String,
+  version: Schema.String,
+});
+
+export interface DropTarget {
+  readonly sectionId: string;
+  readonly rowId: string | null;
+  readonly after: boolean;
+}
+
+type Move = Pick<TaskOrder[number], "assignees" | "partsOfDay">;
+
+type MoveSection = Pick<Section, "id" | "title">;
+
+const memberId = (section: MoveSection) =>
+  section.id.startsWith("member:") ? section.id.slice("member:".length) : null;
+
+const partOf = (section: MoveSection) => (Schema.is(PartOfDay)(section.id) ? section.id : null);
+
+export function sectionMove(
+  task: Task,
+  groupBy: TaskView["groupBy"],
+  from: MoveSection,
+  to: MoveSection,
+): Move | string {
+  if (from.id === to.id) return {};
+
+  if (groupBy === "member") {
+    const source = memberId(from);
+    const target = memberId(to);
+
+    if (target !== null && task.assignees.includes(target)) {
+      return `${to.title} already has this chore.`;
+    }
+
+    const assignees = task.assignees.filter((id) => id !== source);
+
+    return { assignees: target === null ? assignees : [...assignees, target] };
+  }
+
+  if (groupBy === "partOfDay") {
+    const source = partOf(from);
+    const target = partOf(to);
+
+    if (target === null) return { partsOfDay: [] };
+
+    if (task.partsOfDay.includes(target)) return `This chore is already in ${to.title}.`;
+
+    return { partsOfDay: [...task.partsOfDay.filter((part) => part !== source), target] };
+  }
+
+  return "This view only supports reordering within a section.";
+}
+
+/** Map a row boundary to the position it can occupy within its ordering tier. */
+export function dropPlacement(
+  section: Section,
+  taskId: string,
+  priority: number,
+  target: DropTarget,
+) {
+  const index = section.rows.findIndex(({ occurrence }) => occurrence.id === target.rowId);
+
+  const boundary =
+    index < 0 ? (target.after ? section.rows.length : 0) : index + Number(target.after);
+
+  const candidates = section.rows.filter(
+    ({ occurrence, priority: tier }) => occurrence.taskId !== taskId && tier === priority,
+  );
+
+  const hit = section.rows[index];
+
+  if (hit !== undefined && candidates.includes(hit)) {
+    return { anchor: { id: hit.occurrence.taskId, after: target.after }, target };
+  }
+
+  const before = section.rows
+    .slice(boundary)
+    .find(({ occurrence, priority: tier }) => occurrence.taskId !== taskId && tier === priority);
+
+  const anchorRow = before ?? candidates.at(-1);
+
+  const anchor =
+    anchorRow === undefined
+      ? null
+      : { id: anchorRow.occurrence.taskId, after: before === undefined };
+
+  const nextTier = section.rows.find((row) => row.priority > priority);
+  const indicatorRow = anchorRow ?? nextTier ?? section.rows.at(-1);
+
+  return {
+    anchor,
+    target: {
+      sectionId: section.id,
+      rowId: indicatorRow?.occurrence.id ?? null,
+      after: anchor?.after ?? nextTier === undefined,
+    },
+  };
+}
+
+export function changesSectionOrder(
+  section: Section,
+  taskId: string,
+  priority: number,
+  anchor: ReturnType<typeof dropPlacement>["anchor"],
+) {
+  if (anchor === null) return false;
+
+  const ids = [
+    ...new Set(
+      section.rows.flatMap(({ occurrence, priority: tier }) =>
+        tier === priority ? [occurrence.taskId] : [],
+      ),
+    ),
+  ];
+
+  return (
+    reorder(ids, {
+      item: taskId,
+      zone: anchor.id,
+      placement: anchor.after ? "after" : "before",
+    }) !== ids
+  );
+}
+
+export function positionChanges(
+  tasks: ReadonlyArray<Task>,
+  task: Task,
+  anchor: { readonly id: string; readonly after: boolean } | null,
+  move: Move,
+): TaskOrder {
+  const moved = move.assignees !== undefined || move.partsOfDay !== undefined;
+
+  if (anchor === null || anchor.id === task.id) {
+    return moved ? [{ id: task.id, version: task.version, position: task.position, ...move }] : [];
+  }
+
+  const ordered = [...tasks].sort(
+    (a, b) => a.position - b.position || (a.id < b.id ? -1 : Number(a.id > b.id)),
+  );
+
+  const ids = ordered.map(({ id }) => id);
+
+  const reordered = reorder(ids, {
+    item: task.id,
+    zone: anchor.id,
+    placement: anchor.after ? "after" : "before",
+  });
+
+  if (reordered === ids) {
+    return moved ? [{ id: task.id, version: task.version, position: task.position, ...move }] : [];
+  }
+
+  const byId = new Map(ordered.map((item) => [item.id, item]));
+
+  const hasTies = ordered.some(({ position }, index) => position === ordered[index - 1]?.position);
+
+  return reordered.flatMap((id, index) => {
+    const item = byId.get(id);
+
+    if (item === undefined) return [];
+
+    const position = hasTies ? index : (ordered[index]?.position ?? index);
+    const assignment = item.id === task.id && moved;
+
+    const entry = { id: item.id, version: item.version, position };
+
+    if (assignment) return [{ ...entry, ...move }];
+
+    return position === item.position ? [] : [entry];
+  });
+}
+
+/** Project the pending definition edit onto the loaded occurrences until the server refetches. */
+export function projectMove(
+  occurrences: ReadonlyArray<TaskOccurrence>,
+  task: Task,
+  move: Move,
+  now: number,
+  timeZone: string,
+): ReadonlyArray<TaskOccurrence> {
+  const { assignees, partsOfDay } = move;
+
+  if (assignees === undefined && partsOfDay === undefined) return occurrences;
+
+  const cycles = new Map<string, TaskOccurrence[]>();
+  const other: TaskOccurrence[] = [];
+
+  for (const item of occurrences) {
+    if (item.taskId !== task.id) {
+      other.push(item);
+      continue;
+    }
+
+    const cycle = cycles.get(item.occurrenceKey) ?? [];
+    cycle.push(item);
+    cycles.set(item.occurrenceKey, cycle);
+  }
+
+  const members = assignees ?? task.assignees;
+  const slots = task.completion === "each" && members.length > 0 ? members : [null];
+
+  for (const cycle of cycles.values()) {
+    const [first] = cycle;
+
+    if (first === undefined) continue;
+
+    const parts = partsOfDay ?? cycle.map(({ partOfDay }) => partOfDay);
+
+    for (const partOfDay of parts.length === 0 ? [null] : parts) {
+      const previous = cycle.find((item) => item.partOfDay === partOfDay);
+      const item = { ...first, ...previous, partOfDay, assignees: members };
+
+      const status = incompleteStatus(
+        item,
+        Predicate.isTagged("Repeating")(task.schedule),
+        now,
+        timeZone,
+      );
+
+      other.push({
+        ...item,
+        id: previous?.id ?? JSON.stringify([task.id, item.occurrenceKey, partOfDay ?? "-"]),
+        slots: slots.map(
+          (memberId) =>
+            previous?.slots.find((slot) => slot.memberId === memberId) ?? {
+              memberId,
+              status,
+              completedBy: null,
+              at: null,
+            },
+        ),
+      });
+    }
+  }
+
+  return other;
+}

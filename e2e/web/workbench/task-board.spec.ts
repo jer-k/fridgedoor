@@ -73,3 +73,129 @@ test("gives task titles and rings a full 44-pixel touch target", async ({ page }
     ).toBe(true);
   }
 });
+
+test("touch reorders chores and auto-scrolls to move one across member columns on a phone", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Touch drag uses the Chromium DevTools Protocol");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${workbenchURL}TaskBoardExample/settled-and-draggable?bare`);
+
+  const section = (name: string) =>
+    page.locator("[data-task-section-id]").filter({
+      has: page.getByRole("heading", { name, exact: true }),
+    });
+
+  const ada = section("Ada");
+  const sam = section("Sam");
+  const grip = ada.getByRole("button", { name: "Reorder Brush teeth" });
+  const target = ada.getByRole("listitem").filter({ hasText: "Put toys away" });
+  const titles = ada.getByRole("button", { name: /^(Brush teeth|Put toys away|Set the table)$/ });
+  await expect(titles).toHaveText(["Brush teeth", "Put toys away", "Set the table"]);
+
+  await page.clock.install();
+  const session = await page.context().newCDPSession(page);
+  let touching = false;
+
+  const touch = async (
+    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+    point?: { x: number; y: number },
+  ) => {
+    await session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: point === undefined ? [] : [point],
+    });
+    touching = point !== undefined;
+  };
+
+  const pickup = async () => {
+    const box = await grip.boundingBox();
+
+    if (box === null) throw new Error("The reorder grip is missing");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await touch("touchStart", { x, y });
+    await page.clock.runFor(200);
+
+    return { x, y };
+  };
+
+  try {
+    const { x } = await pickup();
+    const box = await target.boundingBox();
+
+    if (box === null) throw new Error("The target row is missing");
+    await touch("touchMove", { x, y: box.y + box.height - 4 });
+    await expect(target).toHaveAttribute("data-task-drop", "after");
+    await touch("touchEnd");
+    await page.clock.runFor(1100);
+    await expect(titles).toHaveText(["Put toys away", "Brush teeth", "Set the table"]);
+    await expect(grip).toBeEnabled();
+
+    const { y } = await pickup();
+    const pane = page.locator("[data-part=task-sections]");
+    const bounds = await pane.boundingBox();
+
+    if (bounds === null) throw new Error("The columns are missing");
+    await touch("touchMove", { x: bounds.x + bounds.width - 4, y });
+    await page.clock.runFor(270);
+    const destination = await sam.boundingBox();
+
+    if (destination === null) throw new Error("Sam’s column is missing");
+    expect(await pane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(210);
+    await touch("touchMove", {
+      x: Math.min(destination.x + destination.width / 2, bounds.x + bounds.width - 45),
+      y,
+    });
+    await expect(sam).toHaveAttribute("data-task-destination", "");
+    await touch("touchEnd");
+    await expect(sam.getByRole("button", { name: "Brush teeth", exact: true })).toBeVisible();
+    await expect(ada.getByRole("button", { name: "Brush teeth", exact: true })).toHaveCount(0);
+  } finally {
+    if (touching) await touch("touchCancel");
+    await session.detach();
+  }
+});
+
+test("uses a keyboard grip and Actions menu to move tasks, and animates settled ordering", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${workbenchURL}TaskBoardExample/settled-and-draggable?bare`);
+
+  const ada = page.locator("[data-task-section-id]").filter({
+    has: page.getByRole("heading", { name: "Ada", exact: true }),
+  });
+
+  const titles = ada.getByRole("button", { name: /^(Brush teeth|Put toys away|Set the table)$/ });
+  const grip = ada.getByRole("button", { name: "Reorder Put toys away" });
+  await grip.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Picked up Put toys away" })).toHaveCount(
+    1,
+  );
+  await grip.press("ArrowUp");
+  await grip.press("Enter");
+  await expect(titles).toHaveText(["Put toys away", "Brush teeth", "Set the table"]);
+  await expect(grip).toBeEnabled();
+
+  await page.getByRole("button", { name: "Actions for Put toys away for Ada" }).press("ArrowDown");
+  const move = page.getByRole("menuitem", { name: "Move to Max" });
+  await move.press("Enter");
+  await expect(page.getByRole("button", { name: "Mark Put toys away done for Max" })).toBeVisible();
+
+  await expect(titles).toHaveText(["Brush teeth", "Set the table"]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.getByRole("button", { name: "Mark Brush teeth done for Ada" }).tap();
+  const undo = page.getByRole("button", { name: "Undo Brush teeth for Ada" });
+  await expect(undo).toHaveAttribute("aria-pressed", "true");
+  await expect(titles).toHaveText(["Brush teeth", "Set the table"]);
+  await page.clock.runFor(180);
+  await expect(titles).toHaveText(["Set the table", "Brush teeth"]);
+  expect(await undo.evaluate((node) => node.closest("li")?.getAnimations().length)).toBe(1);
+  await page.clock.runFor(1000);
+  await undo.tap();
+  await page.clock.runFor(180);
+  await expect(titles).toHaveText(["Brush teeth", "Set the table"]);
+});

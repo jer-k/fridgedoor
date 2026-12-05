@@ -1,9 +1,15 @@
+import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { Menu, MenuEvents } from "effect/ui/kit";
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
-import { TaskBoardNoDeps, WriteCompletion } from "../../src/tasks/task-board.ts";
+import {
+  RefreshBoard,
+  TaskBoardNoDeps,
+  WriteCompletion,
+  WriteTaskOrder,
+} from "../../src/tasks/task-board.ts";
 import {
   boardProps,
   definitions,
@@ -165,4 +171,24 @@ it.effect("offers skip and unskip through the task menu", () =>
       .expect(mark)
       .toBeDisabled(false);
   }),
+);
+
+it.effect(
+  "projects a menu move immediately and restores the original row after a rejected write",
+  () =>
+    Effect.gen(function* () {
+      const board = yield* scene(pending);
+      board
+        .childEmit(Menu, key, MenuEvents.Picked({ value: "member:ada" }))
+        .expectExact(WriteTaskOrder)
+        .expect(button("Mark Wash dishes done for Ada"))
+        .toExist()
+        .fail(WriteTaskOrder, "Couldn’t move this chore. Try again.")
+        .expectExact(RefreshBoard.make({ all: true }))
+        .resolve(RefreshBoard, Component.noop)
+        .expect(mark)
+        .toExist()
+        .expect(alert)
+        .toHaveText("Couldn’t move this chore. Try again.");
+    }),
 );
