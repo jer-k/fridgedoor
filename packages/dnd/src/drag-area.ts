@@ -314,16 +314,19 @@ const visiblePart = (element: HTMLElement, rect: Rect): Rect | null => {
   return shown;
 };
 
-/**
- * The zones in document order that show on screen, without those inside the
- * held item: an item cannot be dropped into itself.
- */
+/** Drop zones in document order, excluding descendants of the held item. */
+const zoneElements = (root: HTMLElement, held: HTMLElement) =>
+  Array.from(root.querySelectorAll<HTMLElement>(`[${ZONE}]`)).filter(
+    (element) => element === held || !held.contains(element),
+  );
+
+/** Drop zones with hit boxes clipped to the visible portions of their scroll panes. */
 const zonesIn = (root: HTMLElement, held: HTMLElement): Array<ZoneBox> =>
-  Array.from(root.querySelectorAll<HTMLElement>(`[${ZONE}]`)).flatMap((element) => {
+  zoneElements(root, held).flatMap((element) => {
     const id = element.getAttribute(ZONE);
     const axis = element.getAttribute(AXIS);
 
-    if (id === null || (element !== held && held.contains(element))) return [];
+    if (id === null) return [];
 
     const { left, top, width, height } =
       element === held ? naturalRect(element) : element.getBoundingClientRect();
@@ -356,13 +359,36 @@ const zonesIn = (root: HTMLElement, held: HTMLElement): Array<ZoneBox> =>
  * own lands before it and one after lands after it, so each arrow press moves
  * the item one place.
  */
-const keyboardStops = (zones: ReadonlyArray<ZoneBox>, item: string) => {
-  const own = zones.findIndex((zone) => zone.id === item);
+const keyboardStops = (root: HTMLElement, held: Held) => {
+  const zones = zoneElements(root, held.element).flatMap((element) => {
+    const zone = element.getAttribute(ZONE);
+    const { width, height } = element.getBoundingClientRect();
 
-  const stops = zones.map((zone, index): Target => ({
-    zone: zone.id,
-    placement: zone.axis === null ? "inside" : index > own && own >= 0 ? "after" : "before",
-  }));
+    return zone === null ||
+      width <= 0 ||
+      height <= 0 ||
+      getComputedStyle(element).visibility === "hidden"
+      ? []
+      : [{ zone, element }];
+  });
+
+  const own = zones.findIndex(({ zone }) => zone === held.id);
+
+  const stops = zones.map(({ zone, element }, index) => {
+    const axis = element.getAttribute(AXIS);
+
+    const target: Target = {
+      zone,
+      placement:
+        axis !== "vertical" && axis !== "horizontal"
+          ? "inside"
+          : index > own && own >= 0
+            ? "after"
+            : "before",
+    };
+
+    return { target, element };
+  });
 
   return { stops, start: own };
 };
@@ -401,8 +427,10 @@ const TrackDrag = Mount.makeStream(
         let press: Press | null = null;
         let pointerDrag: { readonly pointerId: number; readonly held: Held } | null = null;
 
-        let keyboard: { readonly held: Held; readonly stops: Array<Target>; index: number } | null =
-          null;
+        let keyboard: {
+          readonly stops: ReturnType<typeof keyboardStops>["stops"];
+          index: number;
+        } | null = null;
 
         let last: Point = { x: 0, y: 0 };
         let frame: number | undefined;
@@ -630,13 +658,22 @@ const TrackDrag = Mount.makeStream(
           if (keyboard === null || keyboard.stops.length === 0) return;
 
           keyboard.index = Math.min(keyboard.stops.length - 1, Math.max(0, keyboard.index + by));
+          const stop = keyboard.stops[keyboard.index];
+
+          stop?.element.scrollIntoView({
+            block: "nearest",
+            inline: "nearest",
+            behavior: view?.matchMedia("(prefers-reduced-motion: reduce)").matches
+              ? "instant"
+              : "smooth",
+          });
           send(
             DragAreaMessage.Moved({
               x: 0,
               y: 0,
               left: 0,
               top: 0,
-              over: keyboard.stops[keyboard.index] ?? null,
+              over: stop?.target ?? null,
             }),
           );
         };
@@ -648,7 +685,7 @@ const TrackDrag = Mount.makeStream(
             if (key === "ArrowDown" || key === "ArrowRight") step(1);
             else if (key === "ArrowUp" || key === "ArrowLeft") step(-1);
             else if (isPickKey(key)) {
-              const over = keyboard.stops[keyboard.index] ?? null;
+              const over = keyboard.stops[keyboard.index]?.target ?? null;
 
               keyboard = null;
               send(DragAreaMessage.Released({ over }));
@@ -670,9 +707,9 @@ const TrackDrag = Mount.makeStream(
 
           event.preventDefault();
 
-          const { stops, start: index } = keyboardStops(zonesIn(node, held.element), held.id);
+          const { stops, start: index } = keyboardStops(node, held);
 
-          keyboard = { held, stops, index };
+          keyboard = { stops, index };
           send(
             DragAreaMessage.PickedUp({
               drag: {
@@ -686,7 +723,7 @@ const TrackDrag = Mount.makeStream(
                 height: 0,
                 left: 0,
                 top: 0,
-                over: stops[index] ?? null,
+                over: stops[index]?.target ?? null,
               },
             }),
           );

@@ -199,3 +199,27 @@ test("uses a keyboard grip and Actions menu to move tasks, and animates settled 
   await page.clock.runFor(180);
   await expect(titles).toHaveText(["Brush teeth", "Set the table"]);
 });
+
+test("keyboard dragging scrolls to a clipped member column on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`${workbenchURL}TaskBoardExample/settled-and-draggable?bare`);
+
+  const pane = page.locator("[data-part=task-sections]");
+  const sam = pane.locator("[data-task-section-id='member:sam']");
+  const grip = page.getByRole("button", { name: "Reorder Put toys away" });
+  await grip.focus();
+  await expect(sam).not.toBeInViewport();
+
+  await page.keyboard.press("Enter");
+
+  for (let step = 0; step < 6; step++) await page.keyboard.press("ArrowDown");
+  await expect(sam).toHaveAttribute("data-task-destination", "");
+  await expect(sam).toBeInViewport();
+  expect(await pane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await expect(grip).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(sam.getByRole("button", { name: "Put toys away", exact: true })).toBeInViewport();
+  await expect(page.locator("[data-part=task-announcement]")).toHaveText("Chore moved.");
+});

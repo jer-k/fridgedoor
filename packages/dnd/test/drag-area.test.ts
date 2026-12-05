@@ -325,6 +325,41 @@ describe("DragArea by keyboard", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect(
+    "moves a keyboard drag past the last visible row and scrolls the target into view",
+    () =>
+      Effect.gen(function* () {
+        const app = yield* mounted({ handles: true });
+        const pane = app.querySelector<HTMLElement>(".pane")!;
+        const rowB = app.querySelector<HTMLElement>(".row-b")!;
+        const rowC = app.querySelector<HTMLElement>(".row-c")!;
+        const grip = app.querySelector<HTMLElement>(".grip-a")!;
+        const scrolled: string[] = [];
+
+        pane.getBoundingClientRect = () => DOMRect.fromRect({ width: 200, height: 80 });
+        rowB.scrollIntoView = () => {
+          scrolled.push("b");
+        };
+
+        rowC.scrollIntoView = () => {
+          scrolled.push("c");
+        };
+
+        assert.isAtLeast(rowC.getBoundingClientRect().top, pane.getBoundingClientRect().bottom);
+        key(grip, " ");
+        key(grip, "ArrowDown");
+        key(grip, "ArrowDown");
+        yield* tick;
+        assert.deepStrictEqual(scrolled, ["b", "c"]);
+        assert.strictEqual(textOf(app, ".announcer"), "Alpha is after Gamma.");
+
+        key(grip, " ");
+        yield* tick;
+        assert.deepStrictEqual(rowsOf(app), ["b", "c", "a"]);
+        assert.deepStrictEqual(logOf(app), ["dropped a after c"]);
+      }).pipe(Effect.scoped),
+  );
+
   it.effect("the arrows reach a plain zone after the list", () =>
     Effect.gen(function* () {
       const app = yield* mounted();
