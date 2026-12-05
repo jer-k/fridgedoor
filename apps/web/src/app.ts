@@ -1,49 +1,40 @@
-import { GetHealth } from "#queries/get-health";
-import { Component, Router, UiSchema } from "effect/ui";
+import { Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Layer, Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import { Schema } from "effect";
+import { AppShell } from "#components/app-shell";
+import { SettingsPage } from "./pages/settings.ts";
 import { TasksPage } from "./pages/tasks.ts";
 import { AppRoute } from "./routes.ts";
-import { Api } from "./services/api.ts";
 
-const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
+export const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
 export const AppNoDeps = Html.component({
   name: "App",
   props: Schema.Struct({ route: AppRoute }),
   model: Schema.Struct({ route: AppRoute }),
   message: AppMessage,
-  queries: { health: { query: GetHealth, args: () => ({}) } },
 }).make({
   init: ({ props }) => ({ route: props.route }),
   update: { ChangedRoute: ($, { route }) => $.evolve({ route }) },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
   ],
-  view: (h, { route }) =>
-    h.main.class("app").children(
-      h.header.class("app-header").children(
-        h.h1("fridgedoor"),
-        h.p.class("status").children(
-          AsyncResult.match(h.queries.health, {
-            onInitial: () => "Connecting…",
-            onFailure: () => "Server unavailable",
-            onSuccess: ({ value }) => `Connected · ${value.database}`,
-          }),
+  view: (h, { route }) => {
+    const content = AppRoute.match(route, {
+      Tasks: (route) => TasksPage(h, { props: { route } }),
+      Settings: () => SettingsPage(h, { props: {} }),
+      NotFound: () =>
+        h.section(
+          h.h1("Page not found"),
+          h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
         ),
-      ),
-      AppRoute.match(route, {
-        Tasks: (route) => TasksPage(h, { props: { route } }),
-        NotFound: () =>
-          h.section(
-            h.h2("Page not found"),
-            h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
-          ),
-      }),
-    ),
+    });
+
+    return AppShell<typeof AppMessage.Type, never, { content: typeof content }>(h, {
+      props: { route },
+      slots: { content },
+    });
+  },
 });
 
-export const App = AppNoDeps.pipe(
-  Component.provide(GetHealth.layer.pipe(Layer.provide(Api.layer))),
-);
+export const App = AppNoDeps;

@@ -26,6 +26,7 @@ export const TasksPage = Html.component({
         viewId: h.props.route.search.view,
         density: h.props.route.search.density,
         timeZone,
+        settingsHref: AppRoute.Settings.href({ search: h.props.route.search }),
         live: true,
       },
       onEmit: {

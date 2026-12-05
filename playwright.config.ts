@@ -25,7 +25,7 @@ const staticWorkbenchSpec = "static-workbench.spec.ts";
  * Specs that load the production preview build and the API server, and so
  * depend on the database. Every other spec runs against the workbench.
  */
-const appSpecs = ["smoke.spec.ts", "tasks.spec.ts"];
+const appSpecs = ["smoke.spec.ts", "tasks.spec.ts", "household.spec.ts"];
 
 const suites = ["all", "components", "app", "cloudflare"] as const;
 
@@ -44,14 +44,17 @@ const projects: Project[] =
   suite === "cloudflare"
     ? []
     : browsers.flatMap((browserName) =>
-        viewports.map(({ name, width, height }) => ({
-          name: `${browserName} / ${name}`,
-          testIgnore:
-            suite === "components"
-              ? [...appSpecs, staticWorkbenchSpec, cloudflareSpec]
-              : [staticWorkbenchSpec, cloudflareSpec],
-          use: { browserName, viewport: { width, height }, hasTouch: true },
-        })),
+        viewports
+          .filter(({ name }) => suite !== "components" || name !== "phone portrait")
+          .map(({ name, width, height }) => ({
+            name: `${browserName} / ${name}`,
+            ...(name === "phone portrait" && { testMatch: appSpecs }),
+            testIgnore:
+              suite === "components"
+                ? [...appSpecs, staticWorkbenchSpec, cloudflareSpec]
+                : [staticWorkbenchSpec, cloudflareSpec],
+            use: { browserName, viewport: { width, height }, hasTouch: true },
+          })),
       );
 
 if (suite === "all" || suite === "components") {

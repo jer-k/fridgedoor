@@ -1,0 +1,306 @@
+import { ListMembers } from "#queries/list-members";
+import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
+import { Member, MemberDetails } from "@fridgedoor/domain/calendar";
+import { Effect, Layer, Predicate, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { AlertDialog } from "effect/ui/kit";
+import { Api } from "../services/api.ts";
+
+const colours = [
+  ["Forest", "#27634c"],
+  ["Ocean", "#3979a8"],
+  ["Plum", "#76508e"],
+  ["Clay", "#ba5c46"],
+  ["Goldenrod", "#d7a235"],
+  ["Mint", "#8acfb2"],
+] as const;
+
+export const HouseholdSettingsMessage = UiSchema.TaggedEnum({
+  ClickedAddMember: {},
+  ClickedEditMember: { member: Member },
+  UpdatedName: { value: Schema.String },
+  UpdatedColour: { value: Schema.String },
+  SubmittedMember: {},
+  ClickedCancel: {},
+  RequestedOpenRemoveDialog: {},
+  RequestedCloseRemoveDialog: {},
+  ConfirmedRemoveMember: {},
+  SucceededSaveMember: {},
+  FailedSaveMember: { reason: Schema.String },
+  SucceededRemoveMember: {},
+  FailedRemoveMember: { reason: Schema.String },
+});
+
+const Message = HouseholdSettingsMessage;
+
+export class SaveMember extends Command.Service<SaveMember>()("household/SaveMember", {
+  args: { original: Schema.NullOr(Member), details: MemberDetails },
+  success: Message,
+  invalidates: () => [ListMembers],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(Api, (api) => ({ original, details }) => {
+      const save =
+        original === null
+          ? api.members.create({ payload: { id: SecureRandom.uuidV4Unsafe(), ...details } })
+          : api.members.update({
+              params: { memberId: original.id },
+              payload: { ...details, version: original.version },
+            });
+
+      return save.pipe(
+        Effect.match({
+          onSuccess: () => Message.SucceededSaveMember(),
+          onFailure: (error) =>
+            Message.FailedSaveMember({
+              reason:
+                Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error)
+                  ? "This member changed on another device. Cancel and reopen their details."
+                  : "Couldn’t save this member. Try again.",
+            }),
+        }),
+      );
+    }),
+  );
+}
+
+export class RemoveMember extends Command.Service<RemoveMember>()("household/RemoveMember", {
+  args: { member: Member },
+  success: Message,
+  invalidates: () => [ListMembers, ListTasks, ListTaskOccurrences],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) =>
+        ({ member }) =>
+          api.members
+            .remove({
+              params: { memberId: member.id },
+              query: { version: member.version },
+            })
+            .pipe(
+              Effect.match({
+                onSuccess: () => Message.SucceededRemoveMember(),
+                onFailure: (error) =>
+                  Message.FailedRemoveMember({
+                    reason: Predicate.isTagged("Conflict")(error)
+                      ? "This member may have changed or still own a calendar. Reopen their details before trying again."
+                      : "Couldn’t remove this member. Check the member list and try again.",
+                  }),
+              }),
+            ),
+    ),
+  );
+}
+
+const Draft = Schema.Struct({
+  original: Schema.NullOr(Member),
+  name: Schema.String,
+  colour: Schema.String,
+});
+
+export const HouseholdSettingsNoDeps = Html.component({
+  name: "HouseholdSettings",
+  props: Schema.Struct({}),
+  model: Schema.Struct({
+    draft: Schema.NullOr(Draft),
+    confirming: Schema.Boolean,
+    busy: Schema.Boolean,
+    error: Schema.NullOr(Schema.String),
+  }),
+  restore: false,
+  message: Message,
+  queries: { members: { query: ListMembers, args: () => ({}) } },
+}).make({
+  init: () => ({ draft: null, confirming: false, busy: false, error: null }),
+  update: {
+    ClickedAddMember: ($) =>
+      $.evolve({ draft: { original: null, name: "", colour: colours[0][1] }, error: null }),
+    ClickedEditMember: ($, { member }) =>
+      $.evolve({
+        draft: { original: member, name: member.name, colour: member.colour },
+        error: null,
+      }),
+    UpdatedName: ($, { value }) =>
+      $.model.draft === null ? $.model : $.evolve({ draft: { ...$.model.draft, name: value } }),
+    UpdatedColour: ($, { value }) =>
+      $.model.draft === null ? $.model : $.evolve({ draft: { ...$.model.draft, colour: value } }),
+    SubmittedMember: ($) => {
+      const { busy, draft } = $.model;
+
+      if (busy || draft === null) return $.model;
+      const details = { name: draft.name.trim(), colour: draft.colour.trim() };
+
+      if (details.name === "") return $.evolve({ error: "Enter a name." });
+
+      return $.evolve({ busy: true, error: null }).run(
+        SaveMember.make({ original: draft.original, details }).pipe(
+          Command.afterRefetch("5 seconds"),
+        ),
+      );
+    },
+    ClickedCancel: ($) => $.evolve({ draft: null, error: null }),
+    RequestedOpenRemoveDialog: ($) => $.evolve({ confirming: true }),
+    RequestedCloseRemoveDialog: ($) => ($.model.busy ? $.model : $.evolve({ confirming: false })),
+    ConfirmedRemoveMember: ($) => {
+      const { busy, draft } = $.model;
+
+      if (busy || !draft?.original) return $.model;
+
+      return $.evolve({ busy: true, error: null }).run(
+        RemoveMember.make({ member: draft.original }).pipe(Command.afterRefetch("5 seconds")),
+      );
+    },
+    SucceededSaveMember: ($) => $.evolve({ draft: null, busy: false }),
+    FailedSaveMember: ($, { reason }) => $.evolve({ error: reason, busy: false }),
+    SucceededRemoveMember: ($) => $.evolve({ draft: null, confirming: false, busy: false }),
+    FailedRemoveMember: ($, { reason }) =>
+      $.evolve({ error: reason, confirming: false, busy: false }),
+  },
+  view: (h, { draft, confirming, busy, error }) => {
+    const original = draft?.original;
+
+    return h.section.class("settings-panel").children(
+      h.h2("Household"),
+      AsyncResult.match(h.queries.members, {
+        onInitial: () => h.p.attr("role", "status").children("Loading members…"),
+        onFailure: () => h.p.attr("role", "alert").children("Couldn’t load household members."),
+        onSuccess: ({ value }) =>
+          value.length === 0
+            ? h.p("Your household has no members yet.")
+            : h.ul.class("member-list").children(
+                value.map((member) =>
+                  h.li.key(member.id).children(
+                    h.span
+                      .class("member-colour")
+                      .attr("aria-hidden", "true")
+                      .style({ backgroundColor: member.colour }),
+                    h.span.class("member-name").children(member.name),
+                    h.button
+                      .class("editor-button")
+                      .attrs({ type: "button", "aria-label": `Edit ${member.name}` })
+                      .disabled(draft !== null)
+                      .on("click", Message.ClickedEditMember({ member }))
+                      .children("Edit"),
+                  ),
+                ),
+              ),
+      }),
+      draft === null
+        ? h.button
+            .class("editor-button editor-primary")
+            .attr("type", "button")
+            .on("click", Message.ClickedAddMember())
+            .children("Add member")
+        : h.form
+            .class("member-form")
+            .on("submit", Message.SubmittedMember())
+            .children(
+              h.h3(original ? `Edit ${original.name}` : "Add member"),
+              h.fieldset.disabled(busy).children(
+                h.label.class("editor-field").children(
+                  "Name",
+                  h.input
+                    .value(draft.name)
+                    .on("input", ({ value }) => Message.UpdatedName({ value })),
+                ),
+                h.label.class("editor-field").children(
+                  "Colour",
+                  h.input
+                    .value(draft.colour)
+                    .on("input", ({ value }) => Message.UpdatedColour({ value })),
+                ),
+                h.div
+                  .class("editor-choices")
+                  .attrs({ role: "group", "aria-label": "Preset colours" })
+                  .children(
+                    colours.map(([name, colour]) =>
+                      h.button
+                        .key(colour)
+                        .class("editor-button member-swatch")
+                        .attrs({
+                          type: "button",
+                          "aria-label": name,
+                          "aria-pressed": draft.colour === colour ? "true" : "false",
+                        })
+                        .on("click", Message.UpdatedColour({ value: colour }))
+                        .children(h.span.class("member-colour").style({ backgroundColor: colour })),
+                    ),
+                  ),
+              ),
+              error === null
+                ? null
+                : h.p.attr("role", "alert").class("editor-error").children(error),
+              h.div.class("editor-actions").children(
+                original == null
+                  ? null
+                  : AlertDialog(h, {
+                      props: { open: confirming },
+                      onEmit: {
+                        RequestedOpen: () => Message.RequestedOpenRemoveDialog(),
+                        RequestedClose: () => Message.RequestedCloseRemoveDialog(),
+                        Settled: () => undefined,
+                      },
+                      view: (dialog) =>
+                        h.div(
+                          dialog
+                            .trigger(h.button.class("editor-button editor-danger"))
+                            .attr("type", "button")
+                            .disabled(busy)
+                            .children("Remove member"),
+                          dialog.portal(h.div)?.children(
+                            dialog.backdrop(h.div.class("editor-backdrop")),
+                            dialog.viewport(h.div.class("editor-viewport")).children(
+                              dialog.popup(h.div.class("editor-panel")).children(
+                                dialog.title(h.h2).children(`Remove ${original.name}?`),
+                                dialog
+                                  .description(h.p)
+                                  .children(
+                                    "Their tasks stay on the board. Tasks with no remaining assignees move to Up for Grabs. Recorded completions stay in the task history. Move any calendars they own before removing them.",
+                                  ),
+                                h.div.class("editor-actions").children(
+                                  dialog
+                                    .initialFocus(dialog.close(h.button.class("editor-button")))
+                                    .attr("type", "button")
+                                    .disabled(busy)
+                                    .children("Cancel"),
+                                  h.button
+                                    .class("editor-button editor-danger")
+                                    .attr("type", "button")
+                                    .disabled(busy)
+                                    .on("click", Message.ConfirmedRemoveMember())
+                                    .children("Confirm removal"),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    }),
+                h.button
+                  .class("editor-button")
+                  .attr("type", "button")
+                  .disabled(busy)
+                  .on("click", Message.ClickedCancel())
+                  .children("Cancel"),
+                h.button
+                  .class("editor-button editor-primary")
+                  .attr("type", "submit")
+                  .disabled(busy)
+                  .children("Save member"),
+              ),
+            ),
+    );
+  },
+});
+
+export const HouseholdSettings = HouseholdSettingsNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(ListMembers.layer, SaveMember.layer, RemoveMember.layer).pipe(
+      Layer.provide(Api.layer),
+    ),
+  ),
+);

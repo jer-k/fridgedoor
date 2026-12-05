@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+
+async function addHouseholdMember(request: APIRequestContext) {
+  const id = randomUUID();
+
+  const response = await request.post("/api/members", {
+    data: { id, name: `Housemate ${id.slice(0, 8)}`, colour: "#27634c" },
+  });
+
+  expect(response.ok()).toBe(true);
+}
 
 test("finishes, undoes and skips tasks, switches views and receives live changes", async ({
   page,
@@ -94,8 +104,9 @@ test("refetches tasks created while the SSE connection was down", async ({ page,
   });
 
   try {
+    await addHouseholdMember(request);
     await page.goto("/tasks");
-    await expect(page.getByRole("heading", { name: "Up for Grabs" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add task", exact: true })).toBeEnabled();
 
     const id = randomUUID();
     const title = `Offline chore ${id.slice(0, 8)}`;
@@ -132,8 +143,9 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   const name = `Chores ${suffix}`;
   const renamed = `Weekly chores ${suffix}`;
 
+  await addHouseholdMember(request);
   await page.goto("/tasks?view=by-person");
-  await page.getByRole("button", { name: "Add task" }).tap();
+  await page.getByRole("button", { name: "Add task", exact: true }).tap();
 
   const task = page.getByRole("dialog", { name: "Add task" });
   await task.getByRole("button", { name: "Save task" }).tap();

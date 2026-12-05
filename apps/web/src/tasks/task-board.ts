@@ -1,4 +1,6 @@
-import { ListMembers, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
+import { FirstRun } from "#components/first-run";
+import { ListMembers } from "#queries/list-members";
+import { ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Menu, Tabs } from "effect/ui/kit";
@@ -185,6 +187,7 @@ const Board = Html.component({
     density: Schema.optional(Schema.Literal("wall")),
     timeZone: TaskOccurrenceQuery.fields.timeZone,
     live: Schema.Boolean,
+    settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
     initialError: Schema.optional(WriteError),
   }),
@@ -639,6 +642,20 @@ export const TaskBoardNoDeps = Board.make({
       )
         return h.p.attr("role", "status").children("Loading tasks…");
 
+      if (tasks.value.length === 0) {
+        return h.div
+          .class("onboarding")
+          .children(
+            h.h3("Add your first task"),
+            h.p("Start with a chore or routine you want the household to see."),
+            h.button
+              .class("editor-button editor-primary")
+              .attr("type", "button")
+              .on("click", TaskBoardMessage.ClickedAddTask())
+              .children("Add first task"),
+          );
+      }
+
       const byId = new Map(members.value.map((member) => [member.id, member]));
       const today = localDay(model.now, timeZone);
       const showRowDay = view.range === "week" && view.groupBy !== "due";
@@ -733,9 +750,21 @@ export const TaskBoardNoDeps = Board.make({
           })
         : null;
 
+    if (
+      h.props.settingsHref !== undefined &&
+      memberList.length === 0 &&
+      getValue(tasks)?.length === 0 &&
+      AsyncResult.isSuccess(members)
+    ) {
+      return h.div(
+        h.h1.class("visually-hidden").children("Tasks"),
+        FirstRun(h, { props: { settingsHref: h.props.settingsHref } }),
+      );
+    }
+
     return h.section.attrs({ "data-task-board": "", "data-density": density }).children(
       h.header.attr("data-part", "task-header").children(
-        h.h2("Tasks"),
+        h.h1("Tasks"),
         dateText === undefined
           ? null
           : h.p
@@ -752,6 +781,11 @@ export const TaskBoardNoDeps = Board.make({
           .on("click", TaskBoardMessage.ClickedAddTask())
           .children("Add task"),
       ),
+      h.props.settingsHref !== undefined &&
+        memberList.length === 0 &&
+        AsyncResult.isSuccess(members)
+        ? FirstRun(h, { props: { settingsHref: h.props.settingsHref } })
+        : null,
       h.div.class("task-view-actions").children(
         h.button
           .class("editor-button")

@@ -5,10 +5,10 @@ import { Effect } from "effect";
 import { AppCases } from "./app.cases.ts";
 
 it.layer(TestHost.layer())("App cases", (it) => {
-  it.effect("renders the health result from the workbench case", () =>
+  it.effect("renders the fallback route", () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.fromCase(AppCases["connected-pg"]);
-      yield* play.expect(Locator.tag("p")).toHaveText("Connected · pg");
+      const play = yield* HtmlPlay.fromCase(AppCases["page-not-found"]);
+      yield* play.expect(Locator.tag("h1")).toHaveText("Page not found");
     }),
   );
 });
