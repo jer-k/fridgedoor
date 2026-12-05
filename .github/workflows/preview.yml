@@ -12,10 +12,6 @@ permissions:
   contents: read
   pull-requests: write
 
-concurrency:
-  group: worker-preview-${{ github.event.pull_request.number }}-${{ github.event.action == 'closed' && github.run_id || 'deploy' }}
-  cancel-in-progress: ${{ github.event.action != 'closed' }}
-
 jobs:
   preview:
     if: github.event.pull_request.head.repo.full_name == github.repository
@@ -52,6 +48,21 @@ jobs:
       - name: Build
         if: steps.pr.outputs.current == 'true' && github.event.action != 'closed'
         run: pnpm build
+      - name: Verify Preview target
+        if: steps.pr.outputs.current == 'true'
+        run: |
+          node --input-type=module <<'JS'
+          import { isEffect } from "effect/Effect";
+          import stack from "./alchemy.app.ts";
+
+          const { PR_NUMBER, PREVIEW_STAGE } = process.env;
+          if (!/^[1-9][0-9]*$/.test(PR_NUMBER ?? "") || PREVIEW_STAGE !== `pr-${PR_NUMBER}`) {
+            throw new Error(`Expected the Preview stage for PR ${PR_NUMBER}, got ${PREVIEW_STAGE}`);
+          }
+          if (!isEffect(stack) || stack.stackName !== "fridgedoor-app") {
+            throw new Error(`Expected Alchemy stack fridgedoor-app, got ${stack?.stackName}`);
+          }
+          JS
       - name: Apply Preview change
         id: preview
         if: steps.pr.outputs.current == 'true'
