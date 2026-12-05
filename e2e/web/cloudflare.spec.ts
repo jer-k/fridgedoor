@@ -5,6 +5,7 @@ test("serves the SPA and commits and undoes a task completion on workerd", async
   const dialect = process.env["FRIDGEDOOR_STORE"] === "hyperdrive" ? "pg" : "sqlite";
 
   expect(await health.json()).toEqual({ status: "ok", database: dialect });
+  expect(await (await request.get("/api/members")).json()).toEqual([]);
 
   const root = await request.get("/");
   const deepLink = await request.get("/settings/calendars");
@@ -13,6 +14,19 @@ test("serves the SPA and commits and undoes a task completion on workerd", async
   expect(await root.text()).toContain('id="app"');
   expect(await deepLink.text()).toBe(await root.text());
   expect((await request.get("/api/missing")).status()).toBe(404);
+
+  const manifest = await request.get("/manifest.webmanifest");
+  expect(manifest.headers()["content-type"]).toContain("application/manifest+json");
+  expect(await manifest.json()).toMatchObject({ display: "standalone", start_url: "/" });
+
+  for (const [path, type] of [
+    ["/icons/fridgedoor.svg", "image/svg+xml"],
+    ["/icons/fridgedoor-192.png", "image/png"],
+    ["/icons/fridgedoor-512.png", "image/png"],
+    ["/icons/fridgedoor-maskable.png", "image/png"],
+  ] as const) {
+    expect((await request.get(path)).headers()["content-type"]).toContain(type);
+  }
 
   const id = crypto.randomUUID();
 
