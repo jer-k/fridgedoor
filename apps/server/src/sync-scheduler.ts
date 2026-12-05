@@ -6,6 +6,8 @@ const latestAttemptMillis = Date.parse("9999-12-31T23:59:59.999Z");
 
 const maxConcurrentPolls = 16;
 
+export const syncScheduleRetryMillis = 60_000;
+
 interface Source {
   readonly due: (now: string, limit: number) => Effect.Effect<ReadonlyArray<string>>;
   readonly poll: (id: string, cutoff: string) => Effect.Effect<void>;
@@ -80,10 +82,12 @@ const makeScheduler = (driver: SyncDriver) =>
         sources.push({
           next: source.next.pipe(
             Effect.catch(() =>
-              Effect.as(
-                Effect.logWarning(`Could not schedule ${source.name}`),
-                new Date(0).toISOString(),
-              ),
+              Effect.gen(function* () {
+                yield* Effect.logWarning(`Could not schedule ${source.name}`);
+                const now = yield* Clock.currentTimeMillis;
+
+                return new Date(now + syncScheduleRetryMillis).toISOString();
+              }),
             ),
           ),
           due: (now, limit) =>

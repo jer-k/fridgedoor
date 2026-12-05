@@ -62,7 +62,8 @@ pnpm google:connect --server URL  # connect a Google account through a loopback 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
 
 CI runs the same steps as separate workflows. `check.yml` runs the static
-checks once and Vitest on SQLite and Postgres. `e2e.yml` shards the
+checks once, runs Vitest on SQLite and Postgres, and builds and smoke-tests
+the Docker image. `e2e.yml` shards the
 workbench specs by browser and runs the app specs (`smoke`, which uses the
 preview build, API and database) per database. Set `E2E_SUITE=components`
 or `E2E_SUITE=app` to run one group locally and start only its servers.

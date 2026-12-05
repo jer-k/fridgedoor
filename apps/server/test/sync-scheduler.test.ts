@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
 
 it.effect("runs due polls before reporting the earliest remaining attempt", () =>
@@ -24,6 +25,26 @@ it.effect("runs due polls before reporting the earliest remaining attempt", () =
 
     assert.strictEqual(yield* scheduler.runStep, 30_000);
     assert.strictEqual(Date.parse(next), 60_000);
+  }).pipe(
+    Effect.provide(
+      SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void }),
+    ),
+  ),
+);
+
+it.effect("retries a failed next attempt query in one minute", () =>
+  Effect.gen(function* () {
+    const scheduler = yield* SyncScheduler;
+    yield* TestClock.setTime(120_000);
+    yield* scheduler.register({
+      name: "unavailable feed",
+      due: () => Effect.succeed([]),
+      poll: () => Effect.void,
+      next: Effect.fail("database unavailable"),
+    });
+
+    assert.strictEqual(yield* scheduler.nextDue, 180_000);
+    assert.strictEqual(yield* scheduler.runStep, 180_000);
   }).pipe(
     Effect.provide(
       SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void }),
