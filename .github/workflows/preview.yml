@@ -82,6 +82,16 @@ jobs:
             url=$(pnpm exec alchemy state read --config alchemy.app.ts --log-level error \
               "fridgedoor-app/$PREVIEW_STAGE/output" |
               jq -er --arg expected "$expected_url" '.url | select(. == $expected)')
+            for attempt in $(seq 1 24); do
+              if curl -fsS --max-time 10 "$url/api/health" | jq -e '.status == "ok"' >/dev/null; then
+                break
+              fi
+              if [[ "$attempt" == 24 ]]; then
+                echo "::error::The Preview at $url did not answer /api/health. Check that the base Worker has Preview URLs enabled."
+                exit 1
+              fi
+              sleep 5
+            done
             echo "url=$url" >> "$GITHUB_OUTPUT"
           fi
       - name: Update Preview comment

@@ -52,8 +52,10 @@ separate Cloudflare account for Previews with its own base Worker and token.
    running a Preview. Subsequent pushes to `main` update the base.
 
 Alchemy's pinned release uses the named Worker Preview API, which it
-labels private beta. The stable base uses `workers.dev`. Per-version URLs
-are disabled. If the base exists and Preview lookup or creation reports an
+labels private beta. The base uses `workers.dev` with Preview URLs turned
+on, because that one setting serves both named Previews and per-version URLs.
+Everything is public either way. The Preview workflow waits for the new
+Preview's `/api/health` before it comments. If the base exists and Preview lookup or creation reports an
 unavailable endpoint, confirm that the account supports named Worker Previews.
 
 ## Main deployment settings
