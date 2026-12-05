@@ -1,22 +1,38 @@
 # Deploy fridgedoor on Cloudflare
 
-## One-time Cloudflare setup
+The `main` stage serves what's on main at
+`https://fridgedoor.<subdomain>.workers.dev`. Each same-repository PR gets a
+named [Worker Preview](https://developers.cloudflare.com/workers/previews/)
+at `https://pr-<number>-fridgedoor.<subdomain>.workers.dev`. A Preview has its
+own code, SPA assets, variables, and household Durable Object namespace.
+Redeploying a Preview keeps its data. Deleting it removes its Durable Object
+storage. GitHub publishes the stable URL and commit in one PR comment and
+updates the comment after cleanup.
+
+The base stage owns one self-hosted Access application. Alchemy enrolls the
+Worker's immutable ID as both a `worker` and a `preview_worker` destination.
+The application links to the reusable household Allow policy by UUID.
+Previews reference the application's audience in the `main` stage's Alchemy
+state. Both the base and Previews verify the signed Access JWT, issuer,
+audience, and expiration before serving the SPA or API.
+[Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
+
+## One-time setup
 
 1. Enable Zero Trust in the Cloudflare account that hosts the workbench.
-   Configure a household login method such as One-time PIN. Sign in with
-   `pnpm alchemy profile edit --add Cloudflare` using a profile that can
-   manage Workers, Durable Objects, and Access applications. The Postgres
-   store also requires Hyperdrive permissions.
-2. In the Cloudflare dashboard, go to **Zero Trust → Access controls → Policies**
-   and select **Add a policy**. Name it `fridgedoor-household`, choose **Allow**,
-   choose a session duration, and add an **Include** rule with the **Emails**
-   selector and the allowed household addresses. Save the policy.
-   [Cloudflare's reusable policy setup](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/policy-management/)
-3. Retrieve the policy UUID once. Set `CLOUDFLARE_ACCOUNT_ID` and supply
-   `CLOUDFLARE_API_TOKEN` with **Access: Apps and Policies Read** permission
-   through your local secret manager. This command prints only the UUID.
-   Increment the `page` parameter if the policy is on a later page.
-   [Cloudflare's list policies API](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/policies/methods/list/)
+   Set up a login method in **Zero Trust → Integrations → Identity providers**
+   such as One-time PIN. Confirm that the account has a `workers.dev`
+   subdomain in **Workers & Pages**.
+2. In **Zero Trust → Access controls → Policies**, select **Add a policy**.
+   Name it `fridgedoor-household`, set the action to **Allow**, and add an
+   **Include** rule with the **Emails** selector and the allowed household
+   addresses. Manage household membership here.
+   [Reusable policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/policy-management/)
+3. Get the policy UUID. Use the account ID and a temporary token with
+   **Account → Access: Apps and Policies → Read**. Load both into the local
+   environment through your secret manager. The following command prints
+   only the matching UUID. Increment `page` if the policy is on a later page.
+   [List reusable policies](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/policies/methods/list/)
 
    ```sh
    curl --fail --silent --show-error \
@@ -26,36 +42,87 @@
        | if length == 1 then .[0] else error("Expected one matching Allow policy") end'
    ```
 
-4. Set the deployment environment values below. Use the same policy UUID for
-   every stage. Manage household membership in the shared policy in Cloudflare.
+4. In **My Profile → API Tokens → Create Token → Create Custom Token**, scope
+   the deployment token to the one account. Use these permissions for the
+   pinned Alchemy provider. [Cloudflare API token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/)
 
-| Variable                       | Value                                                                |
-| ------------------------------ | -------------------------------------------------------------------- |
-| `FRIDGEDOOR_WORKERS_SUBDOMAIN` | The account's existing workers.dev subdomain, without `.workers.dev` |
-| `FRIDGEDOOR_ACCESS_TEAM`       | The Zero Trust team name, without `.cloudflareaccess.com`            |
-| `FRIDGEDOOR_ACCESS_POLICY_ID`  | The UUID of the reusable household Allow policy                      |
-| `FRIDGEDOOR_STORE`             | `do-sqlite` by default, or `hyperdrive`                              |
+   | Scope   | Permission      | Level | Used for                                                                                                                                                                                               |
+   | ------- | --------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | Account | Workers Scripts | Edit  | Worker and Preview uploads and deletion, asset uploads, Workers subdomain reads and script-level toggles, Durable Object class migrations and namespace discovery, state-store Worker and edge session |
+   | Account | Access: Apps    | Edit  | Create, read, and update the self-hosted application and attach the existing policy                                                                                                                    |
+   | Account | Secrets Store   | Edit  | Bootstrap the state store and bind its auth token in Alchemy's temporary edge worker on later runs                                                                                                     |
+   | Account | Hyperdrive      | Edit  | Create, read, update, and delete a Hyperdrive connection when deploying with `FRIDGEDOOR_STORE=hyperdrive`                                                                                             |
 
-## Deploy a stage
+   The supplied account ID removes the account discovery step in CI.
+   **Account → Account Settings → Read** is useful for tooling that lists
+   accounts, and the deployment workflows supply the ID directly. Workers
+   Scripts covers both the workers.dev and Durable Object calls.
+   [Workers subdomain API](https://developers.cloudflare.com/api/resources/workers/subresources/subdomains/methods/get/)
+   · [Durable Object namespace API](https://developers.cloudflare.com/api/resources/durable_objects/subresources/namespaces/methods/list/)
+   · [Access application API](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/applications/methods/create/)
+   · [Secrets Store token permissions](https://developers.cloudflare.com/secrets-store/access-control/#api-token-permissions)
 
-Run `pnpm app:deploy --stage prod`. The app uses the workbench account's
-workers.dev subdomain. The production Worker is `fridgedoor` and every other
-stage uses `fridgedoor-<stage>`. Stage names are 1–52 characters and may
-contain lowercase ASCII letters, digits, and hyphens. Start and end with a
-letter or digit. The workbench reserves `workbench` and `workbench-*`.
-Stages such as `staging` and `pr-42` each get their own Worker, Access
-application, and Durable Object namespace. `pnpm app:destroy --stage staging`
-tears down that stage and can remove its Durable Object data.
+5. Set the following in GitHub under **Settings → Secrets and variables →
+   Actions**. CI supplies the Cloudflare token and account ID directly to
+   Alchemy's environment authentication. The first deploy bootstraps the
+   account's `alchemy-state-store` Worker if needed. On later runners Alchemy
+   uses a temporary Cloudflare edge session on that state-store Worker to read
+   the state-store auth token from Secrets Store. All stages use the same
+   remote state store, with a separate state record per stage.
 
-Each stage's hostname-based Access application links to the reusable Allow
-policy by UUID. The Worker verifies the signed Access JWT against the team's
-public keys, the application audience, and the token expiration before
-serving the SPA or API. Preview and version URLs are disabled by the stack.
-After the first deploy, confirm the exact hostname in Zero Trust → Access →
-Applications, check Workers & Pages → your Worker → Settings → Domains & Routes
-for the disabled version URLs, and sign in from a private window. A request
-without a valid sign-in should receive an Access challenge or a refusal.
-See [Cloudflare's Access configuration guide](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+   | Kind     | Name                           | Value                                                     |
+   | -------- | ------------------------------ | --------------------------------------------------------- |
+   | Secret   | `CLOUDFLARE_API_TOKEN`         | The custom deployment token                               |
+   | Secret   | `CLOUDFLARE_ACCOUNT_ID`        | The account ID                                            |
+   | Variable | `FRIDGEDOOR_WORKERS_SUBDOMAIN` | The existing account subdomain, without `.workers.dev`    |
+   | Variable | `FRIDGEDOOR_ACCESS_TEAM`       | The Zero Trust team name, without `.cloudflareaccess.com` |
+   | Variable | `FRIDGEDOOR_ACCESS_POLICY_ID`  | The reusable policy UUID from step 3                      |
+
+6. Once the workflow is on `main`, use **Actions → Deploy main Worker →
+   Run workflow** and select `main`. Wait for the base deploy before running
+   a Preview. Subsequent pushes to `main` update the base. In **Zero Trust →
+   Access controls → Applications**, confirm that the `fridgedoor`
+   application covers the Worker and its Previews. Open the base and a PR
+   Preview in a private window and confirm both prompt for sign-in and load
+   the app once signed in. Verify the two households are independent.
+7. The installed Alchemy release labels the Preview API private beta. If the
+   first Preview fails during Preview lookup or creation, check that the base
+   exists, the deployment token has the permissions above, and the Preview
+   toggle is enabled in the Worker's **Domains** tab. If the **Previews** tab
+   is unavailable and the API reports an unavailable or unsupported Preview
+   endpoint, ask Cloudflare to confirm account access. Cloudflare allows
+   100 Previews per Worker on free plans and 500 on paid plans, and evicts
+   the least recently deployed Preview when it exceeds the limit.
+   [Worker Previews limits](https://developers.cloudflare.com/workers/previews/#limits)
+
+## Deploy or clean up by hand
+
+Use the same Cloudflare account and Access settings as CI. For environment
+authentication, load the two secrets and the Access settings above into your
+environment and set `CI=true`. Alchemy can discover the account's workers.dev
+subdomain for local deploy commands. The GitHub workflows pass the repository
+variable as Alchemy's `CLOUDFLARE_WORKERS_SUBDOMAIN` override.
+
+```sh
+pnpm app:deploy
+pnpm app:preview --stage pr-42
+pnpm app:destroy --stage pr-42
+```
+
+Use a lowercase Preview name of at most 52 characters. Start with a letter,
+end with a letter or digit, and use only letters, digits, and hyphens.
+`main` identifies the base stage. GitHub cancels superseded deploy runs
+and serializes Preview operations per PR. Cleanup uses the Preview's
+recorded ID in its own stage and leaves the base Worker and Access application
+available. If a deploy is interrupted before Alchemy saves the Preview ID,
+check the Worker's **Previews** tab for an orphan with the matching PR name
+and delete it there.
+
+The app uses the `fridgedoor-app` Alchemy state namespace. If the account
+already has a `fridgedoor` Worker from the previous stack, resolve ownership
+and back up any required household data before the first base deployment.
+The old standalone stages and hostname applications require a separate
+migration or retirement.
 
 ## Database and configuration
 
@@ -70,9 +137,12 @@ To deploy on Hyperdrive, set `FRIDGEDOOR_STORE=hyperdrive` and supply
 `FRIDGEDOOR_PG_DATABASE`, `FRIDGEDOOR_PG_USER` and
 `FRIDGEDOOR_PG_PASSWORD`. Supply the password through your deploy environment's
 secret manager. The stack creates a Hyperdrive connection with caching disabled
-and binds its connection string to the household Durable Object. Use a separate
-database per stage. Switching stores selects a different data store, so plan
-any data transfer separately.
+and binds its connection string to the household Durable Object. A connection
+per stage only isolates data if each stage points to a separate Postgres
+database. Preview deletion removes the stage's Hyperdrive connection and leaves
+Postgres rows in the origin database. CI Previews use Durable Object SQLite.
+Switching stores selects a different data store, so plan any data transfer
+separately.
 
 The Worker uses the `2026-10-26` compatibility date with `nodejs_compat` and
 `enable_request_signal`. Invocation logging is disabled to keep OAuth callback
@@ -94,7 +164,9 @@ Optional Worker bindings come from the deployment environment.
 `CALENDAR_ICS_TIMEOUT_MS`, and the three calendar polling intervals use the
 same defaults as Node. For Google Calendar, supply `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` for that stage. Alchemy binds
-the client secret as a Worker secret. Register the stage's HTTPS callback
+the client secret as a Worker secret. Alchemy creates Previews with
+`ignoreBaseConfig: true` and sends the stage's bindings explicitly. Use separate
+test OAuth credentials for Previews. Register the stage's HTTPS callback
 `/api/google/oauth/callback` in Google's OAuth configuration. If the Durable
 Object restarts mid-sign-in, start the authorization again.
 
@@ -126,14 +198,13 @@ host and CIDR allowlist.
 
 ## Demo household
 
-A fresh Durable Object SQLite database in a local or preview stage starts
+A fresh Durable Object SQLite database in local dev, `main`, or a Preview starts
 with sample members and chores, including when you use `pnpm dev:cloudflare`.
 Set `FRIDGEDOOR_DEMO_DATA=false` to start with an empty household. Hyperdrive
 defaults to an empty household on every stage because its connection can
 point to a database shared by several stages. Set `FRIDGEDOOR_DEMO_DATA=true`
-to seed a fresh Hyperdrive database dedicated to a local or preview stage.
-The smoke test’s `e2e` stage always starts empty. The `prod` stage always
-starts without demo data and rejects `FRIDGEDOOR_DEMO_DATA=true`.
+to seed a fresh Hyperdrive database dedicated to that stage.
+The smoke test's `e2e` stage always starts empty.
 
 Set `FRIDGEDOOR_DEMO_TIME_ZONE` to choose the IANA time zone used for sample
 dates and timed chores. It defaults to `America/Los_Angeles`. The first
