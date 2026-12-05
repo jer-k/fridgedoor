@@ -1,3 +1,5 @@
+import { DragArea, DragAreaEvents } from "@fridgedoor/dnd";
+import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
@@ -12,6 +14,8 @@ import {
 } from "../../src/tasks/task-board.ts";
 import {
   boardProps,
+  chores,
+  day,
   definitions,
   exampleOccurrence,
   household,
@@ -191,4 +195,113 @@ it.effect(
         .expect(alert)
         .toHaveText("Couldn’t move this chore. Try again.");
     }),
+);
+
+const teeth = chores.find(({ id }) => id === "teeth")!;
+
+const teethMenu = JSON.stringify(["member:ada", JSON.stringify([teeth.id, "ada"])]);
+
+const teethIn = (section: string) =>
+  Locator.inside(Locator.attr("data-task-section-id", section), button(teeth.title));
+
+for (const action of ["menu", "drop"] as const) {
+  it.effect(`moves a chore with personal slots into Up for Grabs via the ${action}`, () =>
+    Effect.gen(function* () {
+      const board = yield* scene(teeth);
+
+      if (action === "menu") {
+        board.childEmit(Menu, teethMenu, MenuEvents.Picked({ value: "unassigned" }));
+      } else {
+        const item = JSON.stringify({
+          viewId: personView.id,
+          sectionId: "member:ada",
+          rowId: teeth.id,
+          version: "1",
+        });
+
+        board.childEmit(
+          DragArea,
+          personView.id,
+          DragAreaEvents.Dropped({
+            item,
+            zone: "unassigned",
+            placement: "inside",
+          }),
+        );
+      }
+
+      const unassigned = exampleOccurrence(teeth.id, {
+        title: teeth.title,
+        partOfDay: teeth.partOfDay,
+      });
+
+      board
+        .expectExact(WriteTaskOrder)
+        .expect(teethIn("unassigned"))
+        .toExist()
+        .expect(teethIn("member:ada"))
+        .toBeAbsent()
+        .expect(teethIn("member:max"))
+        .toBeAbsent()
+        .resolve(WriteTaskOrder, undefined)
+        .loaded("tasks", definitions([unassigned]))
+        .loaded("occurrences", [unassigned])
+        .expect(teethIn("unassigned"))
+        .toExist()
+        .expect(Locator.attr("data-part", "task-announcement"))
+        .toHaveText("Chore moved.");
+    }),
+  );
+}
+
+it.effect("rejects moving a finished cycle when it would disappear from the destination", () =>
+  Effect.gen(function* () {
+    const completed = {
+      ...teeth,
+      occurrenceKey: day,
+      slots: teeth.slots.map((slot) => ({
+        ...slot,
+        status: "done" as const,
+        at: `${day}T08:00:00Z`,
+      })),
+    };
+
+    const board = yield* scene(completed);
+
+    board
+      .loaded(
+        "tasks",
+        definitions([completed]).map((task) => ({
+          ...task,
+          schedule: AfterCompletionSchedule.make({ start: day, everyDays: 1 }),
+        })),
+      )
+      .childEmit(Menu, teethMenu, MenuEvents.Picked({ value: "unassigned" }))
+      .expect(teethIn("member:ada"))
+      .toExist()
+      .expect(teethIn("unassigned"))
+      .toBeAbsent()
+      .expect(alert)
+      .toHaveText("This chore can’t appear in Up for Grabs in this view.");
+  }),
+);
+
+it.effect("withholds the move announcement if the refreshed destination is empty", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(teeth);
+
+    board
+      .childEmit(Menu, teethMenu, MenuEvents.Picked({ value: "unassigned" }))
+      .expect(teethIn("unassigned"))
+      .toExist()
+      .resolve(WriteTaskOrder, undefined)
+      .loaded("tasks", definitions([teeth]))
+      .loaded("occurrences", [])
+      .expect(teethIn("unassigned"))
+      .toBeAbsent()
+      .expect(Locator.attr("data-part", "task-announcement"))
+      .toHaveText("")
+      .expect(alert)
+      .toHaveText("This chore can’t appear in Up for Grabs in this view.");
+  }),
 );

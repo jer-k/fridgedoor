@@ -48,9 +48,9 @@ export function sectionMove(
       return `${to.title} already has this chore.`;
     }
 
-    const assignees = task.assignees.filter((id) => id !== source);
+    if (target === null) return { assignees: [] };
 
-    return { assignees: target === null ? assignees : [...assignees, target] };
+    return { assignees: [...task.assignees.filter((id) => id !== source), target] };
   }
 
   if (groupBy === "partOfDay") {
@@ -218,12 +218,20 @@ export function projectMove(
   }
 
   const members = assignees ?? task.assignees;
-  const slots = task.completion === "each" && members.length > 0 ? members : [null];
+
+  const slots: ReadonlyArray<string | null> =
+    task.completion === "each" && members.length > 0 ? members : [null];
 
   for (const cycle of cycles.values()) {
     const [first] = cycle;
 
     if (first === undefined) continue;
+
+    const finished =
+      Predicate.isTagged("AfterCompletion")(task.schedule) &&
+      cycle.every(({ slots }) =>
+        slots.every(({ status }) => status === "done" || status === "skipped"),
+      );
 
     const parts = partsOfDay ?? cycle.map(({ partOfDay }) => partOfDay);
 
@@ -238,18 +246,21 @@ export function projectMove(
         timeZone,
       );
 
+      const projectedSlots = slots.flatMap<TaskOccurrence["slots"][number]>((memberId) => {
+        const slot = previous?.slots.find((slot) => slot.memberId === memberId);
+
+        if (slot !== undefined) return [slot];
+
+        return finished ? [] : [{ memberId, status, completedBy: null, at: null }];
+      });
+
+      if (projectedSlots.length === 0) continue;
+
       other.push({
         ...item,
         id: previous?.id ?? JSON.stringify([task.id, item.occurrenceKey, partOfDay ?? "-"]),
-        slots: slots.map(
-          (memberId) =>
-            previous?.slots.find((slot) => slot.memberId === memberId) ?? {
-              memberId,
-              status,
-              completedBy: null,
-              at: null,
-            },
-        ),
+        completion: slots[0] === null ? "any" : task.completion,
+        slots: projectedSlots,
       });
     }
   }

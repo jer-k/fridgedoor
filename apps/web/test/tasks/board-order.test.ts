@@ -40,7 +40,7 @@ const anytime = { id: "anytime", title: "Anytime" };
 it("replaces only the source assignee, rejects duplicates and handles either side of Up for Grabs", () => {
   expect(sectionMove(wash!, "member", ada, sam)).toEqual({ assignees: ["max", "sam"] });
   expect(sectionMove(wash!, "member", ada, max)).toBe("Max already has this chore.");
-  expect(sectionMove(wash!, "member", ada, free)).toEqual({ assignees: ["max"] });
+  expect(sectionMove(wash!, "member", ada, free)).toEqual({ assignees: [] });
   expect(sectionMove(feed!, "member", free, sam)).toEqual({ assignees: ["sam"] });
 });
 

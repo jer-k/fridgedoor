@@ -65,10 +65,21 @@ const CompletionPatch = Schema.Struct({
   patchStatus: TaskSlotStatus,
 });
 
+const MoveDestination = Schema.Struct({
+  viewId: Schema.String,
+  sectionId: Schema.String,
+  title: Schema.NullOr(Schema.String),
+  taskId: Schema.String,
+  occurrenceKey: Schema.String,
+});
+
+const missingDestination = (title: string | null) =>
+  `This chore can’t appear in ${title ?? "the destination"} in this view.`;
+
 export const TaskBoardMessage = UiSchema.TaggedEnum({
   DroppedTask: { item: Schema.String, zone: Schema.String, placement: Placement },
   PickedMove: { source: DragSource, sectionId: Schema.String },
-  SavedTaskOrder: {},
+  SavedTaskOrder: { destination: Schema.NullOr(MoveDestination) },
   RejectedTaskOrder: { reason: Schema.String },
   WaitedToSettle: { revision: Schema.Int },
   ClickedAddTask: {},
@@ -369,7 +380,17 @@ function readBoard(
       held.get(slotKey(occurrence, slot.memberId)) ?? slot.status,
   });
 
-  return { sections, view, tasks, members, today, days, now, timeZone: props.timeZone };
+  return {
+    sections,
+    view,
+    tasks,
+    members,
+    occurrences,
+    today,
+    days,
+    now,
+    timeZone: props.timeZone,
+  };
 }
 
 type BoardState = NonNullable<ReturnType<typeof readBoard>>;
@@ -408,11 +429,17 @@ function planDrop(board: BoardState, source: typeof DragSource.Type, target: Dro
     const placement = dropPlacement(destination, task.id, row.priority, target);
 
     return changesSectionOrder(section, task.id, row.priority, placement.anchor)
-      ? { task, move, destination, ...placement }
+      ? { task, move, destination, occurrenceKey: null, ...placement }
       : null;
   }
 
-  const projected = projectMove([row.occurrence], task, move, board.now, board.timeZone);
+  const { occurrenceKey } = row.occurrence;
+
+  const cycle = board.occurrences.filter(
+    (item) => item.taskId === task.id && item.occurrenceKey === occurrenceKey,
+  );
+
+  const projected = projectMove(cycle, task, move, board.now, board.timeZone);
 
   const preview = groupBoard(board.view, projected, board.members, {
     days: board.days,
@@ -423,13 +450,14 @@ function planDrop(board: BoardState, source: typeof DragSource.Type, target: Dro
   const destinationRow = preview.find(({ id }) => id === destination.id)?.rows[0];
 
   if (destinationRow === undefined) {
-    return { task, move, destination, anchor: null, target: { ...target, rowId: null } };
+    return missingDestination(destination.title);
   }
 
   return {
     task,
     move,
     destination,
+    occurrenceKey,
     ...dropPlacement(destination, task.id, destinationRow.priority, target),
   };
 }
@@ -453,7 +481,7 @@ function saveDrop($: BoardUpdate, source: typeof DragSource.Type, target: DropTa
 
   if (Predicate.isString(plan)) return closed.evolve({ moveError: plan, announcement: "" });
 
-  const { task, destination, move, anchor } = plan;
+  const { task, destination, occurrenceKey, move, anchor } = plan;
   const entries = positionChanges(board.tasks, task, anchor, move);
 
   if (entries.length === 0) return closed.evolve({ announcement: "Order unchanged." });
@@ -468,7 +496,19 @@ function saveDrop($: BoardUpdate, source: typeof DragSource.Type, target: DropTa
     .run(
       WriteTaskOrder.make({ entries }).pipe(
         Command.match({
-          onSuccess: () => TaskBoardMessage.SavedTaskOrder(),
+          onSuccess: () =>
+            TaskBoardMessage.SavedTaskOrder({
+              destination:
+                occurrenceKey === null
+                  ? null
+                  : {
+                      viewId: board.view.id,
+                      sectionId: destination.id,
+                      title: destination.title,
+                      taskId: task.id,
+                      occurrenceKey,
+                    },
+            }),
           onFailure: (reason) => TaskBoardMessage.RejectedTaskOrder({ reason }),
         }),
         Command.afterRefetch("5 seconds"),
@@ -774,7 +814,31 @@ export const TaskBoardNoDeps = Board.make({
       return source === undefined || target === null ? $.model : saveDrop($, source, target);
     },
     PickedMove: writeOrder,
-    SavedTaskOrder: ($) => $.evolve({ pendingOrder: null, announcement: "Chore moved." }),
+    SavedTaskOrder: ($, { destination }) => {
+      const saved = $.evolve({ pendingOrder: null });
+
+      if (destination !== null) {
+        const board = readBoard($.queries, $.props, { ...$.model, pendingOrder: null });
+
+        if (board?.view.id === destination.viewId) {
+          const section = board.sections.find(({ id }) => id === destination.sectionId);
+
+          const landed = section?.rows.some(
+            ({ occurrence }) =>
+              occurrence.taskId === destination.taskId &&
+              occurrence.occurrenceKey === destination.occurrenceKey,
+          );
+
+          if (!landed)
+            return saved.evolve({
+              moveError: missingDestination(destination.title),
+              announcement: "",
+            });
+        }
+      }
+
+      return saved.evolve({ announcement: "Chore moved." });
+    },
     RejectedTaskOrder: ($, { reason }) =>
       $.evolve({ pendingOrder: null, moveError: reason, announcement: "" }).run(
         RefreshBoard.make({ all: true }),
