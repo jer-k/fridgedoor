@@ -533,6 +533,9 @@ body {
 }
 
 [data-part="task-menu"] {
+  outline: none;
+  max-block-size: var(--available-height, max-content);
+  overflow: auto;
   border-radius: 0.65rem;
   border: 1px solid var(--line);
   padding: 0.25em;
@@ -553,6 +556,8 @@ body {
 [data-part="task-menu-item"][data-highlighted],
 [data-part="task-menu-item"]:focus-visible {
   background: var(--accent-bg);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 [data-part="task-toast"] {
