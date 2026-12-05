@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-test("serves the SPA and commits and undoes a task completion on workerd", async ({ request }) => {
+test("serves the SPA and allows task completion and undo without signing in on workerd", async ({
+  request,
+}) => {
   const health = await request.get("/api/health");
   const dialect = process.env["FRIDGEDOOR_STORE"] === "hyperdrive" ? "pg" : "sqlite";
 
+  expect(health.ok()).toBe(true);
   expect(await health.json()).toEqual({ status: "ok", database: dialect });
   expect(await (await request.get("/api/members")).json()).toEqual([]);
 

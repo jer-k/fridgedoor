@@ -35,31 +35,6 @@ const configBindings = Effect.gen(function* () {
   return bindings;
 });
 
-const accessApplication = (base: boolean) =>
-  Effect.gen(function* () {
-    if (!base) return yield* Cloudflare.Access.Application.ref("AppAccess", { stage: "main" });
-
-    const policyId = yield* Config.String("FRIDGEDOOR_ACCESS_POLICY_ID");
-
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(policyId)) {
-      return yield* Effect.die("Set FRIDGEDOOR_ACCESS_POLICY_ID to a reusable Access policy UUID");
-    }
-
-    return yield* Cloudflare.Access.Application("AppAccess", {
-      type: "self_hosted",
-      name: "fridgedoor",
-      policies: [policyId],
-    });
-  });
-
-const accessIssuer = Config.String("FRIDGEDOOR_ACCESS_TEAM").pipe(
-  Effect.flatMap((team) =>
-    /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(team)
-      ? Effect.succeed(`https://${team}.cloudflareaccess.com`)
-      : Effect.die("Set FRIDGEDOOR_ACCESS_TEAM to the Zero Trust team name"),
-  ),
-);
-
 const hyperdrive = (dev: boolean) =>
   Effect.gen(function* () {
     const host = yield* Config.String("FRIDGEDOOR_PG_HOST");
@@ -93,9 +68,9 @@ export default Alchemy.Stack(
     const { stage } = yield* Alchemy.Stack;
     const { dev } = yield* Alchemy.AlchemyContext;
 
-    const target = appStage(stage, dev);
+    const routing = appStage(stage, dev);
 
-    if (!target) {
+    if (!routing) {
       return yield* Effect.die(
         "Use a lowercase Preview name starting with a letter and ending with a letter or digit, up to 52 characters",
       );
@@ -114,22 +89,6 @@ export default Alchemy.Stack(
     const port = yield* Config.Port("FRIDGEDOOR_DEV_PORT").pipe(Config.withDefault(1337));
 
     const secretBindings = yield* configBindings;
-
-    const application =
-      target.kind === "local" ? undefined : yield* accessApplication(target.kind === "base");
-
-    const accessBindings = application
-      ? { ACCESS_ISSUER: yield* accessIssuer, ACCESS_AUD: application.aud }
-      : { FRIDGEDOOR_LOCAL: "true" };
-
-    const routing =
-      target.kind === "preview"
-        ? { preview: target.preview }
-        : {
-            name: target.name,
-            workersDev: { enabled: true, previewsEnabled: target.kind === "base" },
-            ...(target.kind === "base" && application && { access: application }),
-          };
 
     const connection = store === "hyperdrive" ? yield* hyperdrive(dev) : undefined;
 
@@ -150,7 +109,6 @@ export default Alchemy.Stack(
       },
       env: {
         ...secretBindings,
-        ...accessBindings,
         FRIDGEDOOR_STORE: store,
         FRIDGEDOOR_DEMO_DATA: demo ? "true" : "false",
         HOUSEHOLD: Cloudflare.DurableObject("Household", { storage: "sqlite" }),
