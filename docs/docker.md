@@ -17,3 +17,18 @@ the container. Other server settings, including Google OAuth, can be passed
 through as container environment variables.
 
 Keep the published port on a trusted network or behind an authenticated proxy.
+
+## Demo household
+
+To initialize a fresh app volume with sample members and tasks, run:
+
+```sh
+FRIDGEDOOR_DEMO_DATA=true docker compose up --build app
+```
+
+For local development without Docker, use `FRIDGEDOOR_DEMO_DATA=true pnpm dev`.
+Node defaults to an empty household. The first startup records the
+initialization decision, so use a fresh database or volume for a demo.
+`FRIDGEDOOR_DEMO_TIME_ZONE` controls which local date the sample tasks start
+on and defaults to `America/Los_Angeles`. Cloudflare’s `prod` stage rejects
+demo data.

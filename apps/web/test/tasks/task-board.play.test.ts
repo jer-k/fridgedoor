@@ -216,7 +216,8 @@ it.effect("repairs the route once when the selected view is deleted remotely", (
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TaskBoardNoDeps, props);
 
-      yield* play.click(HtmlLocator.role("button", { name: "Edit view" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Views" }));
+      yield* play.click(HtmlLocator.role("menuitem", { name: "Edit view" }));
       expect(play.root.emitted).toEqual([]);
 
       views = [personView];

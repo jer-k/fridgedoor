@@ -123,3 +123,19 @@ addresses and local hostnames. It uses Workers' public fetch networking and
 does not resolve DNS itself. Private LAN and Tailscale feeds require a future
 Workers VPC or Tunnel configuration. For those feeds today, use Node with its
 host and CIDR allowlist.
+
+## Demo household
+
+A fresh Durable Object SQLite database in a local or preview stage starts
+with sample members and chores, including when you use `pnpm dev:cloudflare`.
+Set `FRIDGEDOOR_DEMO_DATA=false` to start with an empty household. Hyperdrive
+defaults to an empty household on every stage because its connection can
+point to a database shared by several stages. Set `FRIDGEDOOR_DEMO_DATA=true`
+to seed a fresh Hyperdrive database dedicated to a local or preview stage.
+The smoke test’s `e2e` stage always starts empty. The `prod` stage always
+starts without demo data and rejects `FRIDGEDOOR_DEMO_DATA=true`.
+
+Set `FRIDGEDOOR_DEMO_TIME_ZONE` to choose the IANA time zone used for sample
+dates and timed chores. It defaults to `America/Los_Angeles`. The first
+startup records the decision in the database, and subsequent startups keep
+its household data.

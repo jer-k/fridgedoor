@@ -162,8 +162,7 @@ Flags are command-specific. Rejected flags show the command's accepted flags.
 Use the IDs returned in the
 current run for entry and instance arguments. The browser worker preserves
 the page, focus, clock and media across commands. Its private `browser.ts
---serve <socket>` invocation is started by `open`. Viewports are `tablet
-portrait` (default), `tablet landscape` and `wall display`, shared with E2E.
+--serve <socket>` invocation is started by `open`. Viewports are `phone portrait`, `tablet portrait` (default), `tablet landscape` and `wall display`, shared with E2E.
 Swipe supports `touch` (default) and `mouse` and takes a signed horizontal
 fraction of the target width. Use `--axis vertical` for a signed fraction
 of the target height. `--rest` pauses before release. `clock install`

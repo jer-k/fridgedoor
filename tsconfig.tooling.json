@@ -11,8 +11,11 @@
     "e2e",
     "tools/oxlint/fridgedoor"
   ],
+  "references": [{ "path": "apps/server" }],
   "compilerOptions": {
     "types": ["node"],
+    "rewriteRelativeImportExtensions": false,
+    "allowImportingTsExtensions": true,
     "outDir": "build/tsc-tooling"
   }
 }

@@ -1,5 +1,6 @@
 import { EditorWriteError } from "../../src/tasks/editor-controls.ts";
-import { ListMembers, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
+import { ListMembers } from "#queries/list-members";
+import { ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
 import { UtcValue } from "@fridgedoor/calendar/model";
 import type { Member } from "@fridgedoor/domain/calendar";
 import {
@@ -9,7 +10,7 @@ import {
   type TaskView,
 } from "@fridgedoor/domain/tasks";
 import { Deferred, Effect, Layer, Stream, Struct } from "effect";
-import { BoardChanges } from "../../src/tasks/board-changes.ts";
+import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import { RefreshBoard, SampleBoardClock, WriteCompletion } from "../../src/tasks/task-board.ts";
 
 import { DeleteTask, SaveTask } from "../../src/tasks/task-editor.ts";
@@ -261,7 +262,7 @@ export const boardFake = (
         ),
         RefreshBoard.layer,
         SampleBoardClock.layer,
-        Layer.succeed(BoardChanges, writes === "conflict" ? remoteEdit : changes),
+        Layer.succeed(HouseholdChanges, writes === "conflict" ? remoteEdit : changes),
         WriteCompletion.toLayer(({ target, slotMemberId, patchStatus }) =>
           Effect.sync(() => {
             occurrences = occurrences.map((item) =>

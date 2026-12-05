@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
+
+async function addHouseholdMember(request: APIRequestContext) {
+  const id = randomUUID();
+
+  const response = await request.post("/api/members", {
+    data: { id, name: `Housemate ${id.slice(0, 8)}`, colour: "#27634c" },
+  });
+
+  expect(response.ok()).toBe(true);
+}
 
 test("finishes, undoes and skips tasks, switches views and receives live changes", async ({
   page,
@@ -94,8 +104,9 @@ test("refetches tasks created while the SSE connection was down", async ({ page,
   });
 
   try {
+    await addHouseholdMember(request);
     await page.goto("/tasks");
-    await expect(page.getByRole("heading", { name: "Up for Grabs" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add task", exact: true })).toBeEnabled();
 
     const id = randomUUID();
     const title = `Offline chore ${id.slice(0, 8)}`;
@@ -132,8 +143,9 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   const name = `Chores ${suffix}`;
   const renamed = `Weekly chores ${suffix}`;
 
+  await addHouseholdMember(request);
   await page.goto("/tasks?view=by-person");
-  await page.getByRole("button", { name: "Add task" }).tap();
+  await page.getByRole("button", { name: "Add task", exact: true }).tap();
 
   const task = page.getByRole("dialog", { name: "Add task" });
   await task.getByRole("button", { name: "Save task" }).tap();
@@ -163,7 +175,8 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("button", { name: updated, exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Add view" }).tap();
+  await page.getByRole("button", { name: "Views", exact: true }).tap();
+  await page.getByRole("menuitem", { name: "Add view" }).tap();
   const add = page.getByRole("dialog", { name: "Add view" });
   await add.getByRole("textbox", { name: "View name" }).fill(name);
   await add.getByRole("combobox", { name: "Group by" }).selectOption("due");
@@ -188,7 +201,8 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   });
   await expect(page).toHaveURL((url) => url.searchParams.get("view") === saved.id);
 
-  await page.getByRole("button", { name: "Edit view" }).tap();
+  await page.getByRole("button", { name: "Views", exact: true }).tap();
+  await page.getByRole("menuitem", { name: "Edit view" }).tap();
   const settings = page.getByRole("dialog", { name: "Edit view" });
   await expect(settings.getByRole("combobox", { name: "Date range" })).toHaveValue("week");
   await settings.getByRole("textbox", { name: "View name" }).fill(renamed);
@@ -197,7 +211,8 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
     "aria-selected",
     "true",
   );
-  await page.getByRole("button", { name: "Edit view" }).tap();
+  await page.getByRole("button", { name: "Views", exact: true }).tap();
+  await page.getByRole("menuitem", { name: "Edit view" }).tap();
   await settings.getByRole("button", { name: "Delete view" }).tap();
   await page
     .getByRole("alertdialog", { name: "Delete view?" })
