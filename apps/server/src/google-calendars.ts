@@ -205,15 +205,21 @@ const makeGoogleCalendars = Effect.gen(function* () {
   });
 
   const disconnect = Effect.fn(function* (accountId: string) {
-    const rows = yield* sql`
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const rows = yield* sql`
       DELETE FROM ${accounts} WHERE namespace = ${namespace} AND id = ${accountId} RETURNING id
     `;
 
-    credentials.delete(accountId);
+        if (rows.length === 0) return yield* new NotFound({ id: accountId });
 
-    if (rows.length === 0) return yield* new NotFound({ id: accountId });
-
-    yield* reschedule;
+        yield* sql.afterCommit(
+          Effect.sync(() => {
+            credentials.delete(accountId);
+          }).pipe(Effect.andThen(reschedule)),
+        );
+      }),
+    );
   });
 
   const calendarsOf = Effect.fn(function* (accountId: string) {
@@ -402,6 +408,8 @@ const makeGoogleCalendars = Effect.gen(function* () {
                   changes,
                 )).state;
 
+          yield* sql.afterCommit(reschedule);
+
           if (link === undefined) return yield* household.getCalendar(calendarId);
 
           const settingsChanged =
@@ -427,8 +435,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
         }),
       );
     },
-    (effect, payload, _expected?: string) =>
-      withPermit(payload.value.id)(effect).pipe(Effect.tap(() => reschedule)),
+    (effect, payload, _expected?: string) => withPermit(payload.value.id)(effect),
   );
 
   const sync = Effect.fn(function* (calendarId: string, row: LinkRow) {
@@ -544,22 +551,23 @@ const makeGoogleCalendars = Effect.gen(function* () {
     }
   });
 
-  const due = (now: string, limit: number) =>
-    sql<{ readonly calendar_id: string }>`
-      SELECT calendar_id FROM ${links}
-      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
+  const scheduled = (limit: number) =>
+    sql<{ readonly calendar_id: string; readonly next_attempt_at: string }>`
+      SELECT calendar_id, next_attempt_at FROM ${links}
+      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at IS NOT NULL
       ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
-    `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
-
-  const next = sql<{ readonly next: string | null }>`
-    SELECT MIN(next_attempt_at) AS next FROM ${links}
-    WHERE namespace = ${namespace} AND enabled = 1
-  `.pipe(Effect.map(([row]) => row?.next ?? null));
+    `.pipe(
+      Effect.map((rows) =>
+        rows.map((row) => ({
+          id: row.calendar_id,
+          at: Date.parse(row.next_attempt_at),
+        })),
+      ),
+    );
 
   yield* register({
     name: "Google calendars",
-    due,
-    next,
+    scheduled,
     poll: (calendarId, cutoff) =>
       poll(calendarId, cutoff).pipe(Effect.provideService(CalendarStore, store)),
   });

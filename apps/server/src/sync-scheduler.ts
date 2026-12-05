@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Fiber, Layer, Random, Semaphore, type Scope } from "effect";
+import { Cause, Clock, Context, Effect, Fiber, Layer, Random, Semaphore, type Scope } from "effect";
 
 const maxBackoffSeconds = 86_400;
 
@@ -8,21 +8,22 @@ const maxConcurrentPolls = 16;
 
 export const syncScheduleRetryMillis = 60_000;
 
-interface Source {
-  readonly due: (now: string, limit: number) => Effect.Effect<ReadonlyArray<string>>;
-  readonly poll: (id: string, cutoff: string) => Effect.Effect<void>;
-  readonly next: Effect.Effect<string | null>;
+interface Attempt {
+  readonly id: string;
+  readonly at: number;
 }
 
-/**
- * Calendars of one source kind that the scheduler polls. `due` lists calendar IDs whose next attempt is at or before `now`.
- * `poll` runs under the calendar's lock and must re-check that the calendar is still due.
- */
+interface Source {
+  readonly scheduled: (now: number, limit: number) => Effect.Effect<ReadonlyArray<Attempt> | null>;
+  readonly poll: (id: string, cutoff: string) => Effect.Effect<void>;
+}
+
+/** Calendars of one source kind, with attempts ordered by time and then by calendar ID. */
 export interface PollSource<E1, E2> {
   readonly name: string;
-  readonly due: (now: string, limit: number) => Effect.Effect<ReadonlyArray<string>, E1>;
+  readonly scheduled: (limit: number) => Effect.Effect<ReadonlyArray<Attempt>, E1>;
+  /** Runs under the calendar's lock and re-checks that the calendar is still due. */
   readonly poll: (id: string, cutoff: string) => Effect.Effect<void, E2>;
-  readonly next: Effect.Effect<string | null, E1>;
 }
 
 export interface SyncDriver {
@@ -79,47 +80,79 @@ const makeScheduler = (driver: SyncDriver) =>
 
     const register = <E1, E2>(source: PollSource<E1, E2>) =>
       Effect.sync(() => {
-        sources.push({
-          next: source.next.pipe(
-            Effect.catch(() =>
-              Effect.gen(function* () {
-                yield* Effect.logWarning(`Could not schedule ${source.name}`);
-                const now = yield* Clock.currentTimeMillis;
+        const retries = new Map<string, number>();
 
-                return new Date(now + syncScheduleRetryMillis).toISOString();
-              }),
-            ),
-          ),
-          due: (now, limit) =>
-            source
-              .due(now, limit)
-              .pipe(
-                Effect.catch(() =>
-                  Effect.as(Effect.logWarning(`Could not query due ${source.name}`), []),
-                ),
+        sources.push({
+          scheduled: (now, limit) =>
+            Effect.gen(function* () {
+              const expandedLimit = limit + retries.size;
+              const attempts = yield* source.scheduled(expandedLimit);
+
+              if (retries.size > 0) {
+                const scheduled = new Set(attempts.map(({ id }) => id));
+
+                for (const [id, retry] of retries) {
+                  if (!scheduled.has(id) && (attempts.length < expandedLimit || retry <= now)) {
+                    retries.delete(id);
+                  }
+                }
+              }
+
+              return attempts.map(({ id, at }) => ({
+                id,
+                at: Math.max(at, retries.get(id) ?? at),
+              }));
+            }).pipe(
+              Effect.catch(() =>
+                Effect.gen(function* () {
+                  for (const [id, retry] of retries) {
+                    if (retry <= now) retries.delete(id);
+                  }
+
+                  yield* Effect.logWarning(`Could not query ${source.name} schedule`);
+
+                  return null;
+                }),
               ),
+            ),
           poll: (id, cutoff) =>
             withPermit(id)(source.poll(id, cutoff)).pipe(
-              Effect.catch(() => Effect.logWarning(`Could not update ${source.name}`)),
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  retries.delete(id);
+                }),
+              ),
+              Effect.catchCause((cause) =>
+                Cause.hasInterruptsOnly(cause)
+                  ? Effect.interrupt
+                  : Effect.gen(function* () {
+                      const now = yield* Clock.currentTimeMillis;
+                      retries.set(id, now + syncScheduleRetryMillis);
+                      yield* Effect.logWarning(`Could not update ${source.name}`);
+                    }),
+              ),
             ),
         });
       });
 
     const pollDue = Effect.gen(function* () {
-      const now = new Date(yield* Clock.currentTimeMillis).toISOString();
+      const now = yield* Clock.currentTimeMillis;
+      const cutoff = new Date(now).toISOString();
       const fibers: Array<Fiber.Fiber<void>> = [];
 
       for (const source of sources) {
         if (polling.size >= maxConcurrentPolls) break;
 
-        for (const id of yield* source.due(now, maxConcurrentPolls)) {
+        const attempts = yield* source.scheduled(now, maxConcurrentPolls + polling.size);
+
+        for (const { id, at } of attempts ?? []) {
           if (polling.size >= maxConcurrentPolls) break;
 
-          if (polling.has(id)) continue;
+          if (at > now || polling.has(id)) continue;
 
           polling.add(id);
 
-          const fiber = yield* source.poll(id, now).pipe(
+          const fiber = yield* source.poll(id, cutoff).pipe(
             Effect.ensuring(
               Effect.sync(() => {
                 polling.delete(id);
@@ -136,12 +169,18 @@ const makeScheduler = (driver: SyncDriver) =>
     });
 
     const nextDue = Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
       let next = Infinity;
 
       for (const source of sources) {
-        const timestamp = yield* source.next;
+        const attempts = yield* source.scheduled(now, 1);
 
-        if (timestamp !== null) next = Math.min(next, Date.parse(timestamp));
+        if (attempts === null) {
+          next = Math.min(next, now + syncScheduleRetryMillis);
+          continue;
+        }
+
+        for (const { at } of attempts) next = Math.min(next, Math.max(at, now));
       }
 
       return Number.isFinite(next) ? next : null;

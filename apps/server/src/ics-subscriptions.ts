@@ -140,12 +140,13 @@ const makeSubscriptions = Effect.gen(function* () {
           enabled = excluded.enabled, next_attempt_at = excluded.next_attempt_at
       `;
 
+          yield* sql.afterCommit(reschedule);
+
           return yield* household.getCalendar(id);
         }),
       );
     },
-    (effect, payload, _expected?: string) =>
-      withPermit(payload.value.id)(effect).pipe(Effect.tap(() => reschedule)),
+    (effect, payload, _expected?: string) => withPermit(payload.value.id)(effect),
   );
 
   const sync = Effect.fn(function* (id: string, row: Subscription) {
@@ -199,22 +200,23 @@ const makeSubscriptions = Effect.gen(function* () {
     }
   });
 
-  const due = (now: string, limit: number) =>
-    sql<{ readonly calendar_id: string }>`
-      SELECT calendar_id FROM ${subscriptions}
-      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
+  const scheduled = (limit: number) =>
+    sql<{ readonly calendar_id: string; readonly next_attempt_at: string }>`
+      SELECT calendar_id, next_attempt_at FROM ${subscriptions}
+      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at IS NOT NULL
       ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
-    `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
-
-  const next = sql<{ readonly next: string | null }>`
-    SELECT MIN(next_attempt_at) AS next FROM ${subscriptions}
-    WHERE namespace = ${namespace} AND enabled = 1
-  `.pipe(Effect.map(([row]) => row?.next ?? null));
+    `.pipe(
+      Effect.map((rows) =>
+        rows.map((row) => ({
+          id: row.calendar_id,
+          at: Date.parse(row.next_attempt_at),
+        })),
+      ),
+    );
 
   yield* register({
     name: "ICS subscriptions",
-    due,
-    next,
+    scheduled,
     poll: (id, cutoff) => poll(id, cutoff).pipe(Effect.provideService(CalendarStore, store)),
   });
 

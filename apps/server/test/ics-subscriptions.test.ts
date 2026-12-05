@@ -334,6 +334,76 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
       }),
     );
 
+    it.effect("reschedules a committed subscription even if the save is interrupted", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        yield* Effect.addFinalizer(() =>
+          store.getCalendar(id).pipe(
+            Effect.flatMap(({ version }) => store.deleteCalendar(id, version)),
+            Effect.ignore,
+          ),
+        );
+
+        const fake = makeFakeFeed();
+        fake.replies.set(googleUrl, snapshot('"1"', recurring));
+
+        let scheduled: number | null = null;
+
+        const scheduler = SyncScheduler.layer({
+          start: () => Effect.void,
+          reschedule: (nextDue) =>
+            Effect.gen(function* () {
+              scheduled = yield* nextDue;
+            }),
+        });
+
+        const services = yield* Layer.build(
+          IcsSubscriptions.layer.pipe(
+            Layer.provide(scheduler),
+            Layer.provide(Household.layer),
+            Layer.provide(fake.layer),
+            Layer.provide(IcsFeedPolicyLive),
+          ),
+        );
+
+        const subscriptions = Context.get(services, IcsSubscriptions);
+        const committed = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+
+        const save = yield* sql
+          .withTransaction(
+            Effect.gen(function* () {
+              yield* sql.afterCommit(
+                Deferred.succeed(committed, undefined).pipe(
+                  Effect.andThen(Deferred.await(release)),
+                ),
+              );
+
+              yield* subscriptions.save({
+                value: calendar({ id }),
+                source: "ics",
+                ownerId: null,
+                url: googleUrl,
+              });
+            }),
+          )
+          .pipe(Effect.forkScoped);
+
+        yield* Deferred.await(committed);
+        const scheduledAtCommit = scheduled;
+        yield* Fiber.interrupt(save).pipe(Effect.forkScoped({ startImmediately: true }));
+        yield* Deferred.succeed(release, undefined);
+
+        const exit = yield* Fiber.await(save);
+        assert.isTrue(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
+        assert.strictEqual((yield* store.getCalendar(id)).value.id, id);
+        assert.isNull(scheduledAtCommit);
+        assert.isNumber(scheduled);
+      }),
+    );
+
     it.effect(
       "polls at the configured interval, backs off, recovers, and stops when its scope closes",
       () =>

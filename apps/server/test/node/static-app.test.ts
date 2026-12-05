@@ -2,21 +2,27 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpRouter, HttpServerResponse } from "effect/http";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { staticApp } from "../../src/node/static-app.ts";
 
 it.effect("serves files and SPA routes alongside the API", () =>
   Effect.gen(function* () {
-    const directory = yield* Effect.acquireRelease(
+    const temporary = yield* Effect.acquireRelease(
       Effect.promise(() => mkdtemp(join(tmpdir(), "fridgedoor-static-"))),
       (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
     );
 
-    yield* Effect.promise(() =>
-      writeFile(join(directory, "index.html"), "<main>Fridgedoor</main>"),
-    );
+    const directory = join(temporary, "dist");
+    const outside = join(temporary, "outside.txt");
+    const index = join(directory, "index.html");
+    yield* Effect.promise(() => mkdir(directory));
+    yield* Effect.promise(() => writeFile(outside, "Outside the asset root"));
+    yield* Effect.promise(() => symlink(outside, join(directory, "outside.txt")));
+    yield* Effect.promise(() => symlink(outside, join(directory, "outside")));
+
+    yield* Effect.promise(() => writeFile(index, "<main>Fridgedoor</main>"));
     yield* Effect.promise(() => writeFile(join(directory, "app.js"), "export {};"));
 
     const server = HttpRouter.serve(
@@ -40,6 +46,13 @@ it.effect("serves files and SPA routes alongside the API", () =>
       assert.strictEqual(yield* script.text, "export {};");
       assert.strictEqual((yield* client.get("/api/missing")).status, 404);
       assert.strictEqual((yield* client.get("/missing.js")).status, 404);
+      assert.strictEqual((yield* client.get("/outside.txt")).status, 404);
+      assert.strictEqual((yield* client.get("/outside")).status, 404);
+
+      yield* Effect.promise(() => rm(index));
+      yield* Effect.promise(() => symlink(outside, index));
+      assert.strictEqual((yield* client.get("/")).status, 404);
+      assert.strictEqual((yield* client.get("/settings/calendars")).status, 404);
     }).pipe(Effect.provide(server));
   }),
 );
