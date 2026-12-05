@@ -45,6 +45,7 @@ const done = (key: string, at: string, localDay = at.slice(0, 10)): CompletionRo
   status: "done",
   at,
   local_day: localDay,
+  cycle_finished: 0,
 });
 
 const occurrences = (

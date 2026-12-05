@@ -23,6 +23,7 @@ import {
 import {
   compareOccurrences,
   completionSlot,
+  cycleFinisher,
   occurrenceRange,
   planTaskOccurrences,
   validCompletionKey,
@@ -161,8 +162,31 @@ const makeTaskStore = Effect.gen(function* () {
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
   );
 
+  const lockTask = Effect.fn(function* (id: string) {
+    const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
+    const [locked] = yield* sql`SELECT id FROM ${tasks} WHERE id = ${id} ${lock}`;
+
+    if (locked === undefined) return yield* new NotFound({ id });
+
+    return yield* getTask(id);
+  });
+
+  const preserveCycleFinish = Effect.fn(function* (task: Task) {
+    if (!isAfterCompletion(task.schedule)) return;
+
+    const rows = yield* latestCycleRows(task.id);
+    const finish = cycleFinisher(task, rows);
+
+    if (finish === undefined || finish.cycle_finished === 1) return;
+
+    yield* sql`UPDATE ${completions} SET cycle_finished = 1 WHERE task_id = ${task.id}
+      AND occurrence_key = ${finish.occurrence_key} AND part_of_day = ${finish.part_of_day}
+      AND slot = ${finish.slot}`;
+  });
+
   const updateTask = Effect.fn(
     function* (id: string, details: TaskDetails, version: string) {
+      yield* preserveCycleFinish(yield* lockTask(id));
       yield* taskWrites.update(id, yield* encodeTask(details), version);
       yield* setAssignees(id, details.assignees);
 
@@ -177,7 +201,9 @@ const makeTaskStore = Effect.gen(function* () {
       const ordered = [...entries].sort((a, b) => (a.id < b.id ? -1 : Number(a.id > b.id)));
 
       for (const { id, version, position, partsOfDay, assignees } of ordered) {
-        const task = yield* getTask(id);
+        const task = yield* lockTask(id);
+
+        if (partsOfDay !== undefined || assignees !== undefined) yield* preserveCycleFinish(task);
 
         const data = yield* encodeTask({
           ...task,
@@ -208,7 +234,7 @@ const makeTaskStore = Effect.gen(function* () {
       `;
 
   const completionRows = (taskId: string, filter: Statement.Fragment) => sql<CompletionRow>`
-    SELECT occurrence_key, part_of_day, slot, completed_by, status, at, local_day
+    SELECT occurrence_key, part_of_day, slot, completed_by, status, at, local_day, cycle_finished
     FROM ${completions} WHERE task_id = ${taskId} AND ${filter}
   `;
 
@@ -283,12 +309,7 @@ const makeTaskStore = Effect.gen(function* () {
   const writeCompletion = Effect.fn(
     function* (target: TaskCompletionTarget, zone: string, status?: TaskCompletion["status"]) {
       const { taskId, occurrenceKey, partOfDay, memberId } = target;
-      const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
-      const [locked] = yield* sql`SELECT id FROM ${tasks} WHERE id = ${taskId} ${lock}`;
-
-      if (locked === undefined) return yield* new NotFound({ id: taskId });
-
-      const task = yield* getTask(taskId);
+      const task = yield* lockTask(taskId);
       const slot = yield* Effect.fromResult(completionSlot(task, target));
       const part = partOfDay ?? "";
 
@@ -332,6 +353,11 @@ const makeTaskStore = Effect.gen(function* () {
           return yield* new Conflict({ id: taskId });
         }
 
+        if (existing !== undefined && isAfterCompletion(task.schedule)) {
+          yield* sql`UPDATE ${completions} SET cycle_finished = 0 WHERE task_id = ${taskId}
+            AND occurrence_key = ${occurrenceKey} AND cycle_finished = 1`;
+        }
+
         yield* sql`DELETE FROM ${completions} WHERE task_id = ${taskId}
           AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND slot = ${slot}`;
 
@@ -350,6 +376,8 @@ const makeTaskStore = Effect.gen(function* () {
       const at = Temporal.Instant.fromEpochMilliseconds(atMs);
       const localDay = at.toZonedDateTimeISO(zone).toPlainDate().toString();
 
+      yield* preserveCycleFinish(task);
+
       yield* sql`
         INSERT INTO ${completions} (task_id, occurrence_key, part_of_day, slot, completed_by, status, at, at_ms, local_day)
         VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot}, ${actor}, ${status}, ${at.toString()}, ${atMs}, ${localDay})
@@ -357,6 +385,8 @@ const makeTaskStore = Effect.gen(function* () {
         SET completed_by = excluded.completed_by, status = excluded.status,
             at = excluded.at, at_ms = excluded.at_ms, local_day = excluded.local_day
       `;
+
+      yield* preserveCycleFinish(task);
     },
     write,
     Effect.catchTag("SqlError", Effect.die),

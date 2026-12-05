@@ -154,6 +154,120 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
   const fake = makeFakeFeed();
 
+  const idleScheduler = SyncScheduler.layer({
+    start: () => Effect.void,
+    reschedule: () => Effect.void,
+  });
+
+  layer(TestServer(url, [], fake.layer, idleScheduler))((it) => {
+    for (const edit of ["reassign", "change part", "edit definition"] as const) {
+      it.effect(`keeps Tuesday current after finishing Monday’s cycle and applying ${edit}`, () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const monday = "1970-01-05";
+          const tuesday = "1970-01-06";
+          const wednesday = "1970-01-07";
+
+          const ada = yield* client.members.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "blue" },
+          });
+
+          const sam = yield* client.members.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), name: "Sam", colour: "green" },
+          });
+
+          const details = taskDetails({
+            schedule: AfterCompletionSchedule.make({ start: monday, everyDays: 1 }),
+            assignees: [ada.id],
+            partsOfDay: ["morning"],
+          });
+
+          const { id, version } = yield* client.tasks.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), ...details },
+          });
+
+          yield* TestClock.setTime(Date.parse(`${monday}T09:00:00Z`));
+          yield* client.tasks.complete({
+            query: utcZone,
+            payload: {
+              taskId: id,
+              occurrenceKey: monday,
+              partOfDay: "morning",
+              memberId: ada.id,
+              status: "done",
+            },
+          });
+
+          yield* TestClock.setTime(Date.parse(`${tuesday}T09:00:00Z`));
+
+          const query = { from: `${tuesday}T00:00:00Z`, to: `${wednesday}T00:00:00Z`, ...utcZone };
+
+          const cycles = client.tasks
+            .occurrences({ query })
+            .pipe(Effect.map((items) => items.filter((item) => item.taskId === id)));
+
+          assert.deepEqual(
+            (yield* cycles).map((item) => item.occurrenceKey),
+            [tuesday],
+          );
+
+          const move =
+            edit === "change part"
+              ? { partsOfDay: ["afternoon"] as const }
+              : { assignees: [sam.id] };
+
+          if (edit === "edit definition") {
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`UPDATE ${sql(taskCompletionsTable)} SET cycle_finished = 0 WHERE task_id = ${id}`;
+
+            yield* client.tasks.update({
+              params: { taskId: id },
+              payload: { ...details, ...move, version },
+            });
+          } else {
+            yield* client.tasks.reorder({ payload: [{ id, version, position: 0, ...move }] });
+          }
+
+          const items = yield* cycles;
+          assert.deepEqual(
+            items.map((item) => item.occurrenceKey),
+            [tuesday],
+          );
+          const [item] = items;
+          assert.isDefined(item);
+          const partOfDay = edit === "change part" ? "afternoon" : "morning";
+          const memberId = edit === "change part" ? ada.id : sam.id;
+
+          assert.equal(item.partOfDay, partOfDay);
+          assert.equal(item.slots[0]?.memberId, memberId);
+          assert.isNull(item.slots[0]?.at);
+
+          yield* client.tasks.complete({
+            query: utcZone,
+            payload: {
+              taskId: id,
+              occurrenceKey: item.occurrenceKey,
+              partOfDay,
+              memberId,
+              status: "done",
+            },
+          });
+
+          yield* client.tasks.undo({
+            query: {
+              taskId: id,
+              occurrenceKey: item.occurrenceKey,
+              partOfDay,
+              memberId,
+              ...utcZone,
+            },
+          });
+          assert.deepEqual(yield* cycles, items);
+        }),
+      );
+    }
+  });
+
   layer(TestServer(url, statements, fake.layer))((it) => {
     it.effect("reports a healthy database", () =>
       Effect.gen(function* () {

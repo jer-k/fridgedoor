@@ -278,4 +278,10 @@ export const migrations = {
       yield* sql`UPDATE ${views} SET data = ${encoded} WHERE id = ${row.id}`;
     }
   }),
+  "8_task_cycle_finish": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`ALTER TABLE ${sql(taskCompletionsTable)}
+      ADD COLUMN cycle_finished INTEGER NOT NULL DEFAULT 0 CHECK (cycle_finished IN (0, 1))`;
+  }),
 };
