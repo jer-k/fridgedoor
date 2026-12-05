@@ -1,3 +1,4 @@
+import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { parse } from "@fridgedoor/calendar/ics";
@@ -29,10 +30,11 @@ import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient, Statement } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { ApiLive } from "../src/api.ts";
+import { SyncScheduler } from "../src/sync-scheduler.ts";
+import { apiLayer } from "../src/api.ts";
 import { ownersTable, subscriptionsTable, taskCompletionsTable } from "../src/migrations/index.ts";
-import { layerUrl } from "../src/database.ts";
-import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { layerUrl } from "../src/node/database.ts";
+import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { googleUrl, ics, icloudUrl, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
 const tablePrefix = "api_test_calendar_";
@@ -67,6 +69,7 @@ const TestServer = (
   url: string,
   statements: Array<ReturnType<Statement.Statement<unknown>["compile"]>>,
   feeds: Layer.Layer<HttpClient.HttpClient>,
+  scheduler = NodeSyncScheduler,
 ) => {
   const collect: Statement.Transformer = (statement) =>
     Effect.sync(() => {
@@ -75,13 +78,13 @@ const TestServer = (
       return statement;
     });
 
-  return HttpRouter.serve(ApiLive, {
+  return HttpRouter.serve(apiLayer(scheduler), {
     disableListenLog: true,
     disableLogger: true,
     middleware: Effect.provideService(Statement.CurrentTransformer, collect),
   }).pipe(
     Layer.provide(feeds),
-    Layer.provide(IcsFeedPolicy.layer),
+    Layer.provide(IcsFeedPolicyLive),
     Layer.provide(
       ConfigProvider.layer(ConfigProvider.fromUnknown({ CALENDAR_ICS_MAX_BYTES: uploadLimit })),
     ),
@@ -89,6 +92,55 @@ const TestServer = (
     Layer.provideMerge(NodeHttpServer.layerTest),
   );
 };
+
+const schedulingFeed = makeFakeFeed();
+
+const rescheduled: Array<number | null> = [];
+
+const schedulingDriver = SyncScheduler.layer({
+  start: () => Effect.void,
+  reschedule: (nextDue) =>
+    Effect.tap(nextDue, (next) =>
+      Effect.sync(() => {
+        rescheduled.push(next);
+      }),
+    ),
+});
+
+layer(TestServer(":memory:", [], schedulingFeed.layer, schedulingDriver))((it) => {
+  it.effect("reschedules after adding, changing and deleting a subscription", () =>
+    Effect.gen(function* () {
+      schedulingFeed.replies.set(googleUrl, { kind: "snapshot", body: ics(), etag: '"1"' });
+      const client = yield* HttpApiClient.make(FridgedoorApi);
+      const calendarId = SecureRandom.uuidV4Unsafe();
+
+      const payload = {
+        value: calendar({ id: calendarId }),
+        source: "ics" as const,
+        ownerId: null,
+        url: googleUrl,
+      };
+
+      const created = yield* client.calendars.create({ payload });
+
+      const updated = yield* client.calendars.update({
+        params: { calendarId },
+        payload: { ...payload, pollIntervalSeconds: 60, version: created.version },
+      });
+
+      yield* client.calendars.remove({
+        params: { calendarId },
+        query: { version: updated.version },
+      });
+
+      assert.deepEqual(rescheduled, [
+        Date.parse(created.sync?.nextAttemptAt ?? ""),
+        Date.parse(updated.sync?.nextAttemptAt ?? ""),
+        null,
+      ]);
+    }),
+  );
+});
 
 const pgUrl = process.env["TEST_DATABASE_URL"];
 

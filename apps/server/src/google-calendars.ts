@@ -23,7 +23,7 @@ import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import { Household } from "./household.ts";
-import { IcsFeedPolicy } from "./ics-feed-network.ts";
+import { IcsFeedPolicy } from "./feed-policy.ts";
 import { IcsByteLimit, RequestTimeout } from "./ics-subscriptions.ts";
 import { googleAccountsTable, googleCalendarsTable } from "./migrations/index.ts";
 import { SyncScheduler } from "./sync-scheduler.ts";
@@ -75,7 +75,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
   const household = yield* Household;
-  const { withPermit, nextAttempt, register } = yield* SyncScheduler;
+  const { withPermit, nextAttempt, register, reschedule } = yield* SyncScheduler;
   const { checkDestination } = yield* IcsFeedPolicy;
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* RequestTimeout;
@@ -205,13 +205,21 @@ const makeGoogleCalendars = Effect.gen(function* () {
   });
 
   const disconnect = Effect.fn(function* (accountId: string) {
-    const rows = yield* sql`
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const rows = yield* sql`
       DELETE FROM ${accounts} WHERE namespace = ${namespace} AND id = ${accountId} RETURNING id
     `;
 
-    credentials.delete(accountId);
+        if (rows.length === 0) return yield* new NotFound({ id: accountId });
 
-    if (rows.length === 0) return yield* new NotFound({ id: accountId });
+        yield* sql.afterCommit(
+          Effect.sync(() => {
+            credentials.delete(accountId);
+          }).pipe(Effect.andThen(reschedule)),
+        );
+      }),
+    );
   });
 
   const calendarsOf = Effect.fn(function* (accountId: string) {
@@ -400,6 +408,8 @@ const makeGoogleCalendars = Effect.gen(function* () {
                   changes,
                 )).state;
 
+          yield* sql.afterCommit(reschedule);
+
           if (link === undefined) return yield* household.getCalendar(calendarId);
 
           const settingsChanged =
@@ -524,7 +534,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
       return yield* household.getCalendar(calendarId);
     },
-    (effect, calendarId) => withPermit(calendarId)(effect),
+    (effect, calendarId) => withPermit(calendarId)(effect).pipe(Effect.ensuring(reschedule)),
   );
 
   const poll = Effect.fn(function* (calendarId: string, cutoff: string) {
@@ -541,16 +551,23 @@ const makeGoogleCalendars = Effect.gen(function* () {
     }
   });
 
-  const due = (now: string, limit: number) =>
-    sql<{ readonly calendar_id: string }>`
-      SELECT calendar_id FROM ${links}
-      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
+  const scheduled = (limit: number) =>
+    sql<{ readonly calendar_id: string; readonly next_attempt_at: string }>`
+      SELECT calendar_id, next_attempt_at FROM ${links}
+      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at IS NOT NULL
       ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
-    `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
+    `.pipe(
+      Effect.map((rows) =>
+        rows.map((row) => ({
+          id: row.calendar_id,
+          at: Date.parse(row.next_attempt_at),
+        })),
+      ),
+    );
 
   yield* register({
     name: "Google calendars",
-    due,
+    scheduled,
     poll: (calendarId, cutoff) =>
       poll(calendarId, cutoff).pipe(Effect.provideService(CalendarStore, store)),
   });

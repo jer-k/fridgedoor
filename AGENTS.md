@@ -18,7 +18,7 @@ Every device shares one server, so they all see the same data.
   `node_modules/effect/ai-docs/src/90_ui/11_kit/LLMS.md`. DevTools are
   published separately as `@effect/ui-devtools`.
 - The **server** is an Effect `HttpApi` on Node 26, which runs the `.ts`
-  sources directly by stripping types.
+  sources directly by stripping types and serves the built web app.
 - The **database** is SQLite (`node:sqlite`) or Postgres, chosen at runtime by
   `DATABASE_URL`.
 
@@ -28,7 +28,8 @@ Every device shares one server, so they all see the same data.
 packages/calendar Calendar model, recurrence, ICS, SQL store, feed sync, layout and headless views
 packages/carousel Headless Pager, Carousel, Lightbox and shared gestures
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
-apps/server       HttpApi handlers, SqlClient layer, migrations and subscription worker
+apps/server       Runtime-independent HttpApi, migrations and feed scheduler
+apps/server/src/node  Node HTTP, database and feed adapters, and Google loopback CLI
 apps/web          Effect UI app (Vite)
 ```
 
@@ -48,6 +49,7 @@ pnpm install
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
 pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
 pnpm verify       # check, build, and run E2E
+docker compose up --build app  # optional single-container app
 pnpm test:e2e     # Playwright E2E (build the app first when running app specs)
 pnpm format       # write formatting with oxfmt
 pnpm format:check # verify formatting with oxfmt
@@ -60,7 +62,8 @@ pnpm google:connect --server URL  # connect a Google account through a loopback 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
 
 CI runs the same steps as separate workflows. `check.yml` runs the static
-checks once and Vitest on SQLite and Postgres. `e2e.yml` shards the
+checks once, runs Vitest on SQLite and Postgres, and builds and smoke-tests
+the Docker image. `e2e.yml` shards the
 workbench specs by browser and runs the app specs (`smoke`, which uses the
 preview build, API and database) per database. Set `E2E_SUITE=components`
 or `E2E_SUITE=app` to run one group locally and start only its servers.
@@ -107,7 +110,7 @@ Alchemy keeps deployment state in Cloudflare.
   plugins and the local fridgedoor plugin have separate Vitest projects.
   Both projects enable globals for Oxlint's RuleTester.
 
-- **Database portability**: code outside `apps/server/src/database.ts`
+- **Database portability**: shared code outside runtime database adapters
   depends only on `SqlClient`. Write SQL that runs on both SQLite and
   Postgres, and use `sql.onDialectOrElse` only where they truly differ.
   Calendar migrations live in `packages/calendar/src/sql/migrations.ts`

@@ -1,36 +1,15 @@
 import { CalendarStore, InvalidTablePrefix } from "@fridgedoor/calendar/sql";
-import { PgClient } from "@effect/sql-pg";
-import { SqliteClient } from "@effect/sql-sqlite-node";
-import { Config, Context, Effect, Layer, Redacted } from "effect";
-import { Migrator, type SqlClient, type SqlError } from "effect/sql";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { Config, Context, Effect, Layer } from "effect";
+import { Migrator, type SqlClient } from "effect/sql";
 import { migrations } from "./migrations/index.ts";
-
-/**
- * SQLite file path or `:memory:`. Use a `postgres://` or `postgresql://` URL for Postgres.
- */
-export const DatabaseUrl = Config.String("DATABASE_URL").pipe(
-  Config.withDefault("./data/fridgedoor.db"),
-);
 
 export class CalendarNamespace extends Context.Service<CalendarNamespace, string>()(
   "@fridgedoor/server/CalendarNamespace",
 ) {}
 
-const isPostgres = (url: string) => /^postgres(ql)?:\/\//.test(url);
-
-export const clientLayer = (url: string): Layer.Layer<SqlClient.SqlClient, SqlError.SqlError> => {
-  if (isPostgres(url)) {
-    return PgClient.layer({ url: Redacted.make(url) });
-  }
-
-  if (url !== ":memory:") {
-    mkdirSync(dirname(url), { recursive: true });
-  }
-
-  return SqliteClient.layer({ filename: url });
-};
+export const calendarPrefix = Config.String("CALENDAR_TABLE_PREFIX").pipe(
+  Config.withDefault("calendar_"),
+);
 
 const runMigrations = Migrator.make({})({
   loader: Migrator.fromRecord(migrations),
@@ -45,8 +24,10 @@ const MigrationsLive = Layer.effectDiscard(
   ),
 );
 
-/** A migrated database for `url`, for tests and scripts. */
-export const layerUrl = (url: string, prefix = "calendar_") =>
+export const migratedDatabase = <E, R>(
+  client: Layer.Layer<SqlClient.SqlClient, E, R>,
+  prefix: string,
+) =>
   Layer.unwrap(
     Effect.gen(function* () {
       if (prefix === "fridgedoor_") return yield* new InvalidTablePrefix({ prefix });
@@ -55,19 +36,6 @@ export const layerUrl = (url: string, prefix = "calendar_") =>
         MigrationsLive,
         CalendarStore.layerMigrated({ tablePrefix: prefix }),
         Layer.succeed(CalendarNamespace, prefix),
-      ).pipe(Layer.provideMerge(clientLayer(url)));
+      ).pipe(Layer.provideMerge(client));
     }),
   );
-
-/** The `SqlClient` from `DATABASE_URL`, migrated before anything uses it. */
-export const DatabaseLive = Layer.unwrap(
-  Effect.gen(function* () {
-    const url = yield* DatabaseUrl;
-
-    const prefix = yield* Config.String("CALENDAR_TABLE_PREFIX").pipe(
-      Config.withDefault("calendar_"),
-    );
-
-    return layerUrl(url, prefix);
-  }),
-);

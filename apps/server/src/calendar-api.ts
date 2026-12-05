@@ -183,6 +183,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
             Effect.gen(function* () {
               yield* store.deleteCalendar(calendarId, version);
               yield* household.removeOwner(calendarId);
+              yield* sql.afterCommit(scheduler.reschedule);
             }),
           )
           .pipe(scheduler.withPermit(calendarId), mapStoreErrors),

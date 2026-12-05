@@ -3,6 +3,7 @@ import { IcsFeedError } from "@fridgedoor/calendar/sync";
 import { Config, Context, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { lookup } from "node:dns";
+import { IcsFeedPolicy } from "../feed-policy.ts";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 
 const ipFamily = (address: string): "ipv4" | "ipv6" | undefined => {
@@ -147,19 +148,23 @@ const makePolicy = Effect.gen(function* () {
   return { checkDestination, connectLookup };
 });
 
-export class IcsFeedPolicy extends Context.Service<
+const NodeFeedNetworkService = Context.Service<Effect.Success<typeof makePolicy>>(
+  "@fridgedoor/server/NodeFeedNetwork",
+);
+
+const NodeFeedNetwork = Layer.effect(NodeFeedNetworkService, makePolicy);
+
+export const IcsFeedPolicyLive = Layer.effect(
   IcsFeedPolicy,
-  Effect.Success<typeof makePolicy>
->()("@fridgedoor/server/IcsFeedPolicy") {
-  static readonly layer = Layer.effect(IcsFeedPolicy, makePolicy);
-}
+  Effect.map(NodeFeedNetworkService, ({ checkDestination }) => ({ checkDestination })),
+).pipe(Layer.provide(NodeFeedNetwork));
 
 export const IcsFeedHttpLive = FetchHttpClient.layer.pipe(
   Layer.provide(
     Layer.effect(
       FetchHttpClient.Fetch,
       Effect.gen(function* () {
-        const { connectLookup } = yield* IcsFeedPolicy;
+        const { connectLookup } = yield* NodeFeedNetworkService;
 
         const dispatcher = yield* NodeHttpClient.makeDispatcherOptions({
           connect: { lookup: connectLookup },
@@ -173,4 +178,5 @@ export const IcsFeedHttpLive = FetchHttpClient.layer.pipe(
       }),
     ),
   ),
+  Layer.provide(NodeFeedNetwork),
 );

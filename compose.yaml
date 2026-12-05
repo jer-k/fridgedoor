@@ -9,5 +9,13 @@ services:
       - "5432:5432"
     volumes:
       - postgres:/var/lib/postgresql
+  app:
+    profiles: [app]
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - app:/data
 volumes:
+  app:
   postgres:

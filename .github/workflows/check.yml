@@ -51,3 +51,26 @@ jobs:
         if: matrix.database == 'pg'
         run: echo "TEST_DATABASE_URL=postgresql://fridgedoor:fridgedoor@127.0.0.1:5432/fridgedoor_test" >> "$GITHUB_ENV"
       - run: pnpm test --run
+
+  docker:
+    name: Docker smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t fridgedoor:smoke .
+      - name: Check health and SPA fallback
+        id: smoke
+        run: |
+          docker run -d --name fridgedoor-smoke -p 127.0.0.1:3000:3000 fridgedoor:smoke
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 --max-time 5 \
+            http://127.0.0.1:3000/api/health | jq -e '.status == "ok" and .database == "sqlite"'
+          docker cp fridgedoor-smoke:/app/apps/web/dist/index.html "$RUNNER_TEMP/index.html"
+          curl -fsS http://127.0.0.1:3000/ -o "$RUNNER_TEMP/root.html"
+          curl -fsS http://127.0.0.1:3000/tasks -o "$RUNNER_TEMP/tasks.html"
+          cmp "$RUNNER_TEMP/index.html" "$RUNNER_TEMP/root.html"
+          cmp "$RUNNER_TEMP/index.html" "$RUNNER_TEMP/tasks.html"
+      - if: failure() && steps.smoke.outcome == 'failure'
+        run: docker logs fridgedoor-smoke
+      - if: always() && steps.smoke.outcome != 'skipped'
+        run: docker rm -f fridgedoor-smoke

@@ -1,3 +1,4 @@
+import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { assert, describe, layer } from "@effect/vitest";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { calendar } from "@fridgedoor/calendar/testing";
@@ -22,10 +23,10 @@ import {
   timed,
   type FakeGoogle,
 } from "@fridgedoor/calendar/testing/google";
-import { layerUrl } from "../src/database.ts";
+import { layerUrl } from "../src/node/database.ts";
 import { GoogleCalendars } from "../src/google-calendars.ts";
 import { Household } from "../src/household.ts";
-import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { googleAccountsTable } from "../src/migrations/index.ts";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
 
@@ -53,9 +54,9 @@ const configured = {
 
 const worker = (fake: FakeGoogle, config: Record<string, string | number>) =>
   GoogleCalendars.layer.pipe(
-    Layer.provideMerge(SyncScheduler.layer),
+    Layer.provideMerge(NodeSyncScheduler),
     Layer.provideMerge(Household.layer),
-    Layer.provide([fake.layer, IcsFeedPolicy.layer]),
+    Layer.provide([fake.layer, IcsFeedPolicyLive]),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
   );
 

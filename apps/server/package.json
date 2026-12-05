@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=.env src/main.ts",
-    "start": "node --env-file-if-exists=.env src/main.ts",
-    "google:connect": "node --env-file-if-exists=.env src/google-connect.ts"
+    "dev": "node --watch --env-file-if-exists=.env src/node/main.ts",
+    "start": "node --env-file-if-exists=.env src/node/main.ts",
+    "google:connect": "node --env-file-if-exists=.env src/node/google-connect.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

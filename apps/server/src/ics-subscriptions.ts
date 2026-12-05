@@ -12,7 +12,7 @@ import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import { Household } from "./household.ts";
-import { IcsFeedPolicy } from "./ics-feed-network.ts";
+import { IcsFeedPolicy } from "./feed-policy.ts";
 import { subscriptionsTable } from "./migrations/index.ts";
 import { SyncScheduler } from "./sync-scheduler.ts";
 
@@ -46,7 +46,7 @@ const makeSubscriptions = Effect.gen(function* () {
   const household = yield* Household;
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* RequestTimeout;
-  const { withPermit, nextAttempt, register } = yield* SyncScheduler;
+  const { withPermit, nextAttempt, register, reschedule } = yield* SyncScheduler;
   const intervalDefault = yield* defaultPollInterval;
   const { checkDestination } = yield* IcsFeedPolicy;
   const subscriptions = sql(subscriptionsTable);
@@ -140,6 +140,8 @@ const makeSubscriptions = Effect.gen(function* () {
           enabled = excluded.enabled, next_attempt_at = excluded.next_attempt_at
       `;
 
+          yield* sql.afterCommit(reschedule);
+
           return yield* household.getCalendar(id);
         }),
       );
@@ -185,7 +187,7 @@ const makeSubscriptions = Effect.gen(function* () {
 
       return yield* household.getCalendar(id);
     },
-    (effect, id) => withPermit(id)(effect),
+    (effect, id) => withPermit(id)(effect).pipe(Effect.ensuring(reschedule)),
   );
 
   const poll = Effect.fn(function* (id: string, cutoff: string) {
@@ -198,16 +200,23 @@ const makeSubscriptions = Effect.gen(function* () {
     }
   });
 
-  const due = (now: string, limit: number) =>
-    sql<{ readonly calendar_id: string }>`
-      SELECT calendar_id FROM ${subscriptions}
-      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at <= ${now}
+  const scheduled = (limit: number) =>
+    sql<{ readonly calendar_id: string; readonly next_attempt_at: string }>`
+      SELECT calendar_id, next_attempt_at FROM ${subscriptions}
+      WHERE namespace = ${namespace} AND enabled = 1 AND next_attempt_at IS NOT NULL
       ORDER BY next_attempt_at, calendar_id LIMIT ${limit}
-    `.pipe(Effect.map((rows) => rows.map(({ calendar_id }) => calendar_id)));
+    `.pipe(
+      Effect.map((rows) =>
+        rows.map((row) => ({
+          id: row.calendar_id,
+          at: Date.parse(row.next_attempt_at),
+        })),
+      ),
+    );
 
   yield* register({
     name: "ICS subscriptions",
-    due,
+    scheduled,
     poll: (id, cutoff) => poll(id, cutoff).pipe(Effect.provideService(CalendarStore, store)),
   });
 

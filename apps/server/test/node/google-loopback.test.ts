@@ -1,3 +1,4 @@
+import { NodeSyncScheduler } from "../../src/node/sync-driver.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
@@ -11,18 +12,21 @@ import {
   makeFakeGoogle,
   tokenHost,
 } from "@fridgedoor/calendar/testing/google";
-import { ApiLive } from "../src/api.ts";
-import { layerUrl } from "../src/database.ts";
-import { connectWithLoopback } from "../src/google-loopback.ts";
-import { IcsFeedPolicy } from "../src/ics-feed-network.ts";
+import { apiLayer } from "../../src/api.ts";
+import { layerUrl } from "../../src/node/database.ts";
+import { connectWithLoopback } from "../../src/node/google-loopback.ts";
+import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 
 const fake = makeFakeGoogle();
 
 fake.addCalendar("ada@example.test", { primary: true });
 
-const TestServer = HttpRouter.serve(ApiLive, { disableListenLog: true, disableLogger: true }).pipe(
+const TestServer = HttpRouter.serve(apiLayer(NodeSyncScheduler), {
+  disableListenLog: true,
+  disableLogger: true,
+}).pipe(
   Layer.provide(fake.layer),
-  Layer.provide(IcsFeedPolicy.layer),
+  Layer.provide(IcsFeedPolicyLive),
   Layer.provide(
     ConfigProvider.layer(
       ConfigProvider.fromUnknown({
