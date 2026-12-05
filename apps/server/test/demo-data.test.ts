@@ -3,7 +3,6 @@ import { assert, describe, it } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { OnceSchedule } from "@fridgedoor/domain/tasks";
 import { ConfigProvider, Effect, Layer } from "effect";
-import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql";
@@ -12,10 +11,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apiLayer } from "../src/api.ts";
-import { DemoInitialization } from "../src/demo-data.ts";
-import { clientLayer, layerUrl } from "../src/node/database.ts";
+import { DemoInitialization, initializeDemoData } from "../src/demo-data.ts";
+import { Household } from "../src/household.ts";
+import { demoInitializationTable } from "../src/migrations/index.ts";
+import { TaskStore } from "../src/tasks/store.ts";
+import { layerUrl } from "../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
+import { isolatedPostgresUrl } from "./isolated-postgres.ts";
 
 const pgUrl = process.env["TEST_DATABASE_URL"];
 
@@ -30,26 +33,7 @@ const isolatedDatabase = (pg: string | undefined) =>
       return join(directory, "household.sqlite");
     }
 
-    const schema = `demo_${SecureRandom.uuidV4Unsafe().replaceAll("-", "")}`;
-    const client = clientLayer(pg);
-    yield* Effect.acquireRelease(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-
-        yield* sql`CREATE SCHEMA ${sql(schema)}`;
-      }).pipe(Effect.provide(client)),
-      () =>
-        Effect.gen(function* () {
-          const sql = yield* SqlClient.SqlClient;
-
-          yield* sql`DROP SCHEMA ${sql(schema)} CASCADE`;
-        }).pipe(Effect.provide(client), Effect.orDie),
-    );
-
-    const url = new URL(pg);
-    url.searchParams.set("options", `-csearch_path=${schema}`);
-
-    return url.toString();
+    return yield* isolatedPostgresUrl(pg);
   });
 
 const server = (url: string, demo?: "true" | "false") => {
@@ -141,6 +125,53 @@ describe.each(
       const cleared = yield* readHousehold.pipe(Effect.provide(server(url, "true")));
       assert.deepEqual(cleared.members, []);
       assert.deepEqual(cleared.tasks, []);
+    }),
+  );
+
+  it.effect("rolls back the first member and the initialization marker before retrying", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* TestClock.setTime(now);
+      const failure = new Error("Interrupted demo write");
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const household = yield* Household;
+        const markers = sql`SELECT id FROM ${sql(demoInitializationTable)}`;
+
+        const result = yield* initializeDemoData.pipe(
+          Effect.provideService(Household, {
+            ...household,
+            createMember: (id, details) =>
+              id === "demo-robin"
+                ? household.createMember(id, details)
+                : Effect.gen(function* () {
+                    assert.deepEqual(
+                      (yield* household.listMembers()).map(({ id }) => id),
+                      ["demo-robin"],
+                    );
+                    assert.deepEqual(yield* markers, [{ id: 1 }]);
+
+                    return yield* Effect.die(failure);
+                  }),
+          }),
+          Effect.catchDefect((defect) => Effect.succeed(defect)),
+        );
+
+        assert.strictEqual(result, failure);
+        assert.deepEqual(yield* household.listMembers(), []);
+        assert.deepEqual(yield* markers, []);
+        yield* initializeDemoData;
+        assert.lengthOf(yield* household.listMembers(), 3);
+        assert.deepEqual(yield* markers, [{ id: 1 }]);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            Layer.merge(Household.layer, TaskStore.layer).pipe(Layer.provideMerge(layerUrl(url))),
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ FRIDGEDOOR_DEMO_DATA: "true" })),
+          ),
+        ),
+      );
     }),
   );
 

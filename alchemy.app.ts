@@ -108,19 +108,19 @@ export default Alchemy.Stack(
       );
     }
 
+    const store = yield* Config.Literals(["do-sqlite", "hyperdrive"], "FRIDGEDOOR_STORE").pipe(
+      Config.withDefault("do-sqlite"),
+    );
+
     const requestedDemo = yield* Config.option(
       Config.Literals(["true", "false"], "FRIDGEDOOR_DEMO_DATA"),
     );
 
-    const demo = demoDataForStage(stage, Option.getOrUndefined(requestedDemo));
+    const demo = demoDataForStage(stage, store, Option.getOrUndefined(requestedDemo));
 
     if (demo.error !== undefined) return yield* Effect.die(demo.error);
 
     const port = yield* Config.Port("FRIDGEDOOR_DEV_PORT").pipe(Config.withDefault(1337));
-
-    const store = yield* Config.Literals(["do-sqlite", "hyperdrive"], "FRIDGEDOOR_STORE").pipe(
-      Config.withDefault("do-sqlite"),
-    );
 
     const secretBindings = yield* configBindings;
     const access = dev ? { FRIDGEDOOR_LOCAL: "true" } : yield* accessSettings(name);

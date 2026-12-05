@@ -147,7 +147,9 @@ Alchemy keeps deployment state in Cloudflare.
   are in `docs/google-setup.md`.
 - **Demo data**: Node defaults to off. Set `FRIDGEDOOR_DEMO_DATA=true` before
   the first startup of a fresh database to seed the sample household. Cloudflare
-  defaults to on for local and preview stages, with `false` as an opt-out.
+  Durable Object SQLite defaults to on for local and preview stages, with
+  `false` as an opt-out. Hyperdrive defaults to off on every stage. Use
+  `true` to seed a fresh Hyperdrive database dedicated to a local or preview stage.
   The `e2e` stage always starts without demo data and `prod` rejects `true`.
   `FRIDGEDOOR_DEMO_TIME_ZONE` sets the sample schedules’ time zone and defaults
   to `America/Los_Angeles`. Initialization is recorded once per database.
