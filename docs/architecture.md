@@ -16,10 +16,10 @@ requests to Node. The Google loopback CLI runs on Node. In CI, `check.yml`
 builds the Docker image and checks that the container serves a healthy API and
 the built SPA at both `/` and `/tasks`.
 
-The shared scheduler registers a due queue and earliest pending time for each
-feed source. Node dispatches due polls every second with a shared concurrency
-limit. If a feed source's next-attempt query fails, the scheduler logs a
-warning and reports a retry one minute later for that source. The Cloudflare
+The shared scheduler reads pending attempts from each feed source. Node
+dispatches due polls every second with a shared concurrency limit. The
+scheduler delays an unexpected poll failure by one minute for that calendar
+and a failed schedule query by one minute for that source. The Cloudflare
 adapters live in `apps/server/src/cloudflare`. The Worker serves static assets
 and forwards API requests to one Durable Object per household. Each alarm runs
 a batch of due polls to completion and reschedules from the current earliest

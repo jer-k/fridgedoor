@@ -146,7 +146,9 @@ Alchemy keeps deployment state in Cloudflare.
   are in `docs/google-setup.md`.
 - **API access**: the server API has no authentication. It is meant for a
   trusted household network. Deployed Workers require Cloudflare Access
-  and verify its signed JWT for the SPA and API. See `docs/cloudflare.md`.
+  and verify its signed JWT for the SPA and API. Every stage links to a
+  reusable household policy through `FRIDGEDOOR_ACCESS_POLICY_ID`. Manage
+  household email addresses in Cloudflare Zero Trust. See `docs/cloudflare.md`.
 - **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and external calendar response limit in
   bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
   `calendars` or `members` filter. ICS import atomically upserts masters and

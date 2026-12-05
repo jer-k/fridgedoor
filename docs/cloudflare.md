@@ -1,31 +1,55 @@
 # Deploy fridgedoor on Cloudflare
 
-Enable Zero Trust for the same Cloudflare account that hosts the workbench.
-In Zero Trust, configure a login method for the household, such as One-time
-PIN. Use a Cloudflare profile that can manage Workers, Durable Objects and
-Access applications. It also needs Hyperdrive permissions for the Postgres
-store. Sign in with `pnpm alchemy profile edit --add Cloudflare`.
+## One-time Cloudflare setup
 
-Set these values in the deployment environment:
+1. Enable Zero Trust in the Cloudflare account that hosts the workbench.
+   Configure a household login method such as One-time PIN. Sign in with
+   `pnpm alchemy profile edit --add Cloudflare` using a profile that can
+   manage Workers, Durable Objects, and Access applications. The Postgres
+   store also requires Hyperdrive permissions.
+2. In the Cloudflare dashboard, go to **Zero Trust → Access controls → Policies**
+   and select **Add a policy**. Name it `fridgedoor-household`, choose **Allow**,
+   choose a session duration, and add an **Include** rule with the **Emails**
+   selector and the allowed household addresses. Save the policy.
+   [Cloudflare's reusable policy setup](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/policy-management/)
+3. Retrieve the policy UUID once. Set `CLOUDFLARE_ACCOUNT_ID` and supply
+   `CLOUDFLARE_API_TOKEN` with **Access: Apps and Policies Read** permission
+   through your local secret manager. This command prints only the UUID.
+   Increment the `page` parameter if the policy is on a later page.
+   [Cloudflare's list policies API](https://developers.cloudflare.com/api/resources/zero_trust/subresources/access/subresources/policies/methods/list/)
+
+   ```sh
+   curl --fail --silent --show-error \
+     -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+     "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/access/policies?per_page=1000&page=1" |
+     jq -er '[.result[] | select(.name == "fridgedoor-household" and .decision == "allow") | .id]
+       | if length == 1 then .[0] else error("Expected one matching Allow policy") end'
+   ```
+
+4. Set the deployment environment values below. Use the same policy UUID for
+   every stage. Manage household membership in the shared policy in Cloudflare.
 
 | Variable                       | Value                                                                |
 | ------------------------------ | -------------------------------------------------------------------- |
 | `FRIDGEDOOR_WORKERS_SUBDOMAIN` | The account's existing workers.dev subdomain, without `.workers.dev` |
 | `FRIDGEDOOR_ACCESS_TEAM`       | The Zero Trust team name, without `.cloudflareaccess.com`            |
-| `FRIDGEDOOR_ACCESS_EMAILS`     | Comma-separated email addresses allowed to sign in                   |
+| `FRIDGEDOOR_ACCESS_POLICY_ID`  | The UUID of the reusable household Allow policy                      |
 | `FRIDGEDOOR_STORE`             | `do-sqlite` by default, or `hyperdrive`                              |
 
-Run `pnpm app:deploy --stage prod`. The app uses the workbench account's
-workers.dev subdomain. The production Worker is `fridgedoor` and any other
-stage uses `fridgedoor-<stage>` with lowercase, hostname-safe stage names.
-For example, `--stage staging` creates a separate Worker, Access application,
-and Durable Object namespace. `pnpm app:destroy --stage staging` tears down
-that stage and can remove its Durable Object data. The workbench commands
-continue to manage the separate workbench stack.
+## Deploy a stage
 
-The stack creates a hostname-based Access application and an email allow policy
-for each deployed stage. The Worker also verifies the signed Access JWT against
-the team's public keys, the application audience and the token expiration before
+Run `pnpm app:deploy --stage prod`. The app uses the workbench account's
+workers.dev subdomain. The production Worker is `fridgedoor` and every other
+stage uses `fridgedoor-<stage>`. Stage names are 1–52 characters and may
+contain lowercase ASCII letters, digits, and hyphens. Start and end with a
+letter or digit. The workbench reserves `workbench` and `workbench-*`.
+Stages such as `staging` and `pr-42` each get their own Worker, Access
+application, and Durable Object namespace. `pnpm app:destroy --stage staging`
+tears down that stage and can remove its Durable Object data.
+
+Each stage's hostname-based Access application links to the reusable Allow
+policy by UUID. The Worker verifies the signed Access JWT against the team's
+public keys, the application audience, and the token expiration before
 serving the SPA or API. Preview and version URLs are disabled by the stack.
 After the first deploy, confirm the exact hostname in Zero Trust → Access →
 Applications, check Workers & Pages → your Worker → Settings → Domains & Routes
@@ -54,8 +78,9 @@ The Worker uses the `2026-10-26` compatibility date with `nodejs_compat` and
 `enable_request_signal`. Invocation logging is disabled to keep OAuth callback
 query parameters out of Worker logs.
 Each Durable Object alarm runs the due polls and reschedules from the earliest
-pending attempt. A failed next-attempt query supplies a retry time one minute
-later for that source. The alarm logs unexpected polling failures and still
+pending attempt. An unexpected poll failure delays the affected calendar by
+one minute. A failed schedule query supplies a retry time one minute later
+for that source. The alarm logs unexpected polling failures and still
 reschedules. If calculating the next alarm fails unexpectedly, it logs a warning
 and schedules a retry in one minute.
 
@@ -80,7 +105,10 @@ Object restarts mid-sign-in, start the authorization again.
 the Access bypass only in dev mode. Set `FRIDGEDOOR_DEV_PORT` to choose a
 different port. To test Hyperdrive, use the same database settings and point
 them at a local Postgres instance, such as `docker compose up -d postgres`.
-Workerd uses its local Hyperdrive binding for that connection.
+Workerd uses its local Hyperdrive binding for that connection. The gitignored
+`.alchemy/` directory stores any `GOOGLE_CLIENT_SECRET` or
+`FRIDGEDOOR_PG_PASSWORD` supplied to `pnpm dev:cloudflare` in recoverable
+form. Use development-only credentials locally.
 
 Run `pnpm build` followed by `E2E_SUITE=cloudflare pnpm test:e2e` to start an
 isolated local stage and exercise static serving, health, and task transactions.

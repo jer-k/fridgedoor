@@ -35,27 +35,21 @@ const accessSettings = (name: string) =>
   Effect.gen(function* () {
     const subdomain = yield* Config.String("FRIDGEDOOR_WORKERS_SUBDOMAIN");
     const team = yield* Config.String("FRIDGEDOOR_ACCESS_TEAM");
-    const configuredEmails = yield* Config.Redacted("FRIDGEDOOR_ACCESS_EMAILS");
+    const policyId = yield* Config.String("FRIDGEDOOR_ACCESS_POLICY_ID");
 
-    const emails = Redacted.value(configuredEmails)
-      .split(",")
-      .map((email) => email.trim());
+    if (!/^[a-z0-9-]+$/.test(subdomain) || !/^[a-z0-9-]+$/.test(team)) {
+      return yield* Effect.die("Set a valid workers.dev subdomain and Access team");
+    }
 
-    if (
-      !/^[a-z0-9-]+$/.test(subdomain) ||
-      !/^[a-z0-9-]+$/.test(team) ||
-      emails.some((email) => !/^[^\s@]+@[^\s@]+$/.test(email))
-    ) {
-      return yield* Effect.die(
-        "Set a valid workers.dev subdomain, Access team and Access email list",
-      );
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(policyId)) {
+      return yield* Effect.die("Set FRIDGEDOOR_ACCESS_POLICY_ID to a reusable Access policy UUID");
     }
 
     const application = yield* Cloudflare.Access.Application("AppAccess", {
       type: "self_hosted",
       name,
       domain: `${name}.${subdomain}.workers.dev`,
-      policies: [{ decision: "allow", include: emails.map((email) => ({ email })) }],
+      policies: [policyId],
     });
 
     return {
@@ -97,10 +91,19 @@ export default Alchemy.Stack(
     const { stage } = yield* Alchemy.Stack;
     const { dev } = yield* Alchemy.AlchemyContext;
 
-    const name =
-      stage === "prod"
-        ? "fridgedoor"
-        : `fridgedoor-${stage.toLowerCase().replaceAll(/[^a-z0-9-]/g, "-")}`;
+    const name = stage === "prod" ? "fridgedoor" : `fridgedoor-${stage}`;
+
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(stage) || name.length > 63) {
+      return yield* Effect.die(
+        "Use a lowercase hostname label for the fridgedoor stage (1–52 characters, starting and ending with a letter or digit)",
+      );
+    }
+
+    if (stage === "workbench" || stage.startsWith("workbench-")) {
+      return yield* Effect.die(
+        "The workbench and workbench-* stages are reserved by the workbench stack",
+      );
+    }
 
     const port = yield* Config.Port("FRIDGEDOOR_DEV_PORT").pipe(Config.withDefault(1337));
 
