@@ -12,6 +12,7 @@ import { ConfigProvider, Effect, Layer, ManagedRuntime, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { apiLayer } from "../api.ts";
 import { calendarPrefix, migratedDatabase } from "../database.ts";
+import { DemoInitialization } from "../demo-data.ts";
 import { SyncScheduler } from "../sync-scheduler.ts";
 import { authorize } from "./access.ts";
 import { WorkerFeedPolicy } from "./feed-policy.ts";
@@ -22,6 +23,8 @@ interface Env {
   readonly ASSETS: Fetcher;
   readonly HYPERDRIVE?: Hyperdrive;
   readonly FRIDGEDOOR_STORE: "do-sqlite" | "hyperdrive";
+  readonly FRIDGEDOOR_DEMO_DATA?: "true" | "false";
+  readonly FRIDGEDOOR_DEMO_TIME_ZONE?: string;
   readonly FRIDGEDOOR_LOCAL?: "true";
   readonly ACCESS_ISSUER?: string;
   readonly ACCESS_AUD?: string;
@@ -50,7 +53,7 @@ const makeHousehold = async (state: DurableObjectState, env: Env) => {
   const scheduler = await runtime.runPromise(SyncScheduler);
 
   const platform = Layer.mergeAll(
-    database(state, env),
+    DemoInitialization.pipe(Layer.provideMerge(database(state, env))),
     FetchHttpClient.layer,
     WorkerFeedPolicy,
     Layer.succeed(SyncScheduler, scheduler),

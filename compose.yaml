@@ -12,6 +12,9 @@ services:
   app:
     profiles: [app]
     build: .
+    environment:
+      FRIDGEDOOR_DEMO_DATA: "${FRIDGEDOOR_DEMO_DATA:-false}"
+      FRIDGEDOOR_DEMO_TIME_ZONE: "${FRIDGEDOOR_DEMO_TIME_ZONE:-America/Los_Angeles}"
     ports:
       - "3000:3000"
     volumes:

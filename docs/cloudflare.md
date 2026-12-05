@@ -123,3 +123,17 @@ addresses and local hostnames. It uses Workers' public fetch networking and
 does not resolve DNS itself. Private LAN and Tailscale feeds require a future
 Workers VPC or Tunnel configuration. For those feeds today, use Node with its
 host and CIDR allowlist.
+
+## Demo household
+
+A fresh database in a local or non-production stage starts with sample
+members and chores. This includes `pnpm dev:cloudflare`. Set
+`FRIDGEDOOR_DEMO_DATA=false` when creating a stage for an empty household.
+The smoke test’s `e2e` stage always starts empty. The `prod` stage always
+starts without demo data and fails configuration if
+`FRIDGEDOOR_DEMO_DATA=true` is set.
+
+Set `FRIDGEDOOR_DEMO_TIME_ZONE` to choose the IANA time zone used for sample
+dates and timed chores. It defaults to `America/Los_Angeles`. The first
+startup records the decision in the database, and subsequent startups keep
+its household data.

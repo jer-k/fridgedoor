@@ -2,9 +2,12 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
 
+import { demoDataForStage } from "./apps/server/src/cloudflare/demo-stage.ts";
+
 const configBindings = Effect.gen(function* () {
   const names = [
     "CALENDAR_TABLE_PREFIX",
+    "FRIDGEDOOR_DEMO_TIME_ZONE",
     "CALENDAR_ICS_MAX_BYTES",
     "CALENDAR_ICS_TIMEOUT_MS",
     "CALENDAR_ICS_POLL_INTERVAL_SECONDS",
@@ -105,6 +108,14 @@ export default Alchemy.Stack(
       );
     }
 
+    const requestedDemo = yield* Config.option(
+      Config.Literals(["true", "false"], "FRIDGEDOOR_DEMO_DATA"),
+    );
+
+    const demo = demoDataForStage(stage, Option.getOrUndefined(requestedDemo));
+
+    if (demo.error !== undefined) return yield* Effect.die(demo.error);
+
     const port = yield* Config.Port("FRIDGEDOOR_DEV_PORT").pipe(Config.withDefault(1337));
 
     const store = yield* Config.Literals(["do-sqlite", "hyperdrive"], "FRIDGEDOOR_STORE").pipe(
@@ -135,6 +146,7 @@ export default Alchemy.Stack(
         ...secretBindings,
         ...access,
         FRIDGEDOOR_STORE: store,
+        FRIDGEDOOR_DEMO_DATA: demo.enabled ? "true" : "false",
         HOUSEHOLD: Cloudflare.DurableObject("Household", { storage: "sqlite" }),
         ...storageBindings,
       },
