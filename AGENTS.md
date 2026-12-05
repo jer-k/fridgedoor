@@ -32,7 +32,7 @@ packages/carousel Headless Pager, Carousel, Lightbox and shared gestures
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 apps/server       Runtime-independent HttpApi, migrations and feed scheduler
 apps/server/src/node  Node HTTP, database and feed adapters, and Google loopback CLI
-apps/server/src/cloudflare  Worker entry, Durable Object, alarms and Access
+apps/server/src/cloudflare  Worker entry, Durable Object and alarms
 apps/web          Effect UI app (Vite)
 ```
 
@@ -52,8 +52,8 @@ pnpm install
 FRIDGEDOOR_DEMO_DATA=true pnpm dev  # seed a fresh local demo household
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
 pnpm dev:cloudflare  # local Worker and Durable Object on :1337
-pnpm app:deploy  # update the base main Worker
-pnpm app:preview --stage pr-42
+pnpm app:deploy  # update the public base main Worker
+pnpm app:preview --stage pr-42  # deploy a public Preview
 pnpm app:destroy --stage pr-42
 pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
 pnpm verify       # check, build, and run E2E
@@ -76,8 +76,17 @@ the app specs against Node SQLite and Node Postgres. The same jobs run the
 local workerd smoke test against Durable Object SQLite and Hyperdrive Postgres.
 `deploy-main.yml` deploys the base Worker from `main`. `preview.yml` deploys
 and cleans up same-repository PR Previews and updates their PR comments.
+Both workflows publish public URLs. PR Previews start with demo data.
 Set `E2E_SUITE=components` or `E2E_SUITE=app` to run one group locally.
 Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
+
+For the deployment workflows, actionlint 1.7.12 needs an exclusion for the
+`concurrency.queue` key.
+
+```sh
+actionlint -ignore 'unexpected key "queue" for "concurrency" section' \
+  .github/workflows/preview.yml .github/workflows/deploy-main.yml
+```
 
 Run `pnpm dev:web` to browse component cases at http://localhost:5173/__workbench/.
 Run `pnpm build:workbench` to build the static site in `apps/web/dist-workbench`.
@@ -156,12 +165,10 @@ Alchemy keeps deployment state in Cloudflare.
   The `e2e` stage always starts without demo data.
   `FRIDGEDOOR_DEMO_TIME_ZONE` sets the sample schedules’ time zone and defaults
   to `America/Los_Angeles`. Initialization is recorded once per database.
-- **API access**: the server API has no authentication. It is meant for a
-  trusted household network. The base Worker and PR Previews share a
-  Cloudflare Access application and verify its signed JWT for the SPA and API.
-  The base stage links the reusable household policy through
-  `FRIDGEDOOR_ACCESS_POLICY_ID`. Manage household email addresses in Cloudflare
-  Zero Trust. See `docs/cloudflare.md`.
+- **API access**: the API is unauthenticated on every runtime. Run Node on a
+  trusted household network. The base Worker and PR Previews are public,
+  and anyone with a URL can read and change that deployment's data. Use only
+  demo data in Previews. Authentication is planned. See `docs/cloudflare.md`.
 - **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and external calendar response limit in
   bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
   `calendars` or `members` filter. ICS import atomically upserts masters and
