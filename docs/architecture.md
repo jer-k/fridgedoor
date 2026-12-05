@@ -30,5 +30,8 @@ also request rescheduling. The same Durable Object coordinates both database
 choices. In CI, `e2e.yml` exercises Node and local workerd against SQLite and
 Postgres, using separate Postgres databases for each runtime.
 
-The API assumes a trusted household network. Public Cloudflare deployments sit
-behind Cloudflare Access, with signed Access tokens verified by the Worker.
+The Node API assumes a trusted household network. Cloudflare hosts a base
+Worker from `main` and named Worker Previews for same-repository pull requests.
+Each Preview has isolated Durable Object storage. Both the base and Previews
+verify signed JWTs for the single Cloudflare Access application owned by the
+base stage. See [Cloudflare setup](cloudflare.md) for CI, Access, and deployment.
