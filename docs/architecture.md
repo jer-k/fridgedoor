@@ -23,8 +23,12 @@ warning and reports a retry one minute later for that source. The Cloudflare
 adapters live in `apps/server/src/cloudflare`. The Worker serves static assets
 and forwards API requests to one Durable Object per household. Each alarm runs
 a batch of due polls to completion and reschedules from the current earliest
-attempt. Subscription writes also request rescheduling. The same Durable
-Object coordinates both database choices.
+attempt. If the poll step fails unexpectedly, the Durable Object logs the
+failure and still reschedules. If calculating the next alarm fails, it logs
+that failure and schedules a retry one minute later. Subscription writes
+also request rescheduling. The same Durable Object coordinates both database
+choices. In CI, `e2e.yml` exercises Node and local workerd against SQLite and
+Postgres, using separate Postgres databases for each runtime.
 
 The API assumes a trusted household network. Public Cloudflare deployments sit
 behind Cloudflare Access, with signed Access tokens verified by the Worker.

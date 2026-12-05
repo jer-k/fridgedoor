@@ -53,10 +53,15 @@ any data transfer separately.
 The Worker uses the `2026-10-26` compatibility date with `nodejs_compat` and
 `enable_request_signal`. Invocation logging is disabled to keep OAuth callback
 query parameters out of Worker logs.
-The Hyperdrive path passed health and task create, complete, and undo on local
-workerd with Alchemy 2.0.0-beta.87 and PostgreSQL 18. Local Hyperdrive connects
-directly to its development origin and uses plaintext on the local link. Live
-Hyperdrive pooling and origin TLS require validation at first deployment.
+Each Durable Object alarm runs the due polls and reschedules from the earliest
+pending attempt. A failed next-attempt query supplies a retry time one minute
+later for that source. The alarm logs unexpected polling failures and still
+reschedules. If calculating the next alarm fails unexpectedly, it logs a warning
+and schedules a retry in one minute.
+
+Local Hyperdrive connects directly to its development origin and uses plaintext
+on the local link. Live Hyperdrive pooling and origin TLS require validation at
+first deployment.
 See [Cloudflare's PostgreSQL driver guidance](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/).
 
 Optional Worker bindings come from the deployment environment.
@@ -80,6 +85,10 @@ Workerd uses its local Hyperdrive binding for that connection.
 Run `pnpm build` followed by `E2E_SUITE=cloudflare pnpm test:e2e` to start an
 isolated local stage and exercise static serving, health, and task transactions.
 Set the Hyperdrive environment variables to run the same test against Postgres.
+CI runs both variants in the app matrix. The SQLite job uses Durable Object
+SQLite. The Postgres job uses Hyperdrive with a separate database on the job's
+Postgres service. Both jobs use local Alchemy state and an isolated
+`ALCHEMY_HOME`, and require no Cloudflare credentials.
 
 The Worker checks each feed destination for literal private and special-use IP
 addresses and local hostnames. It uses Workers' public fetch networking and

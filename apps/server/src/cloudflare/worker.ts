@@ -15,7 +15,7 @@ import { calendarPrefix, migratedDatabase } from "../database.ts";
 import { SyncScheduler } from "../sync-scheduler.ts";
 import { authorize } from "./access.ts";
 import { WorkerFeedPolicy } from "./feed-policy.ts";
-import { alarmDriver } from "./sync-driver.ts";
+import { alarmDriver, runAlarm } from "./sync-driver.ts";
 
 interface Env {
   readonly HOUSEHOLD: DurableObjectNamespace;
@@ -82,7 +82,7 @@ export class Household {
   async alarm() {
     const { scheduler } = await this.app;
 
-    await Effect.runPromise(scheduler.runStep.pipe(Effect.andThen(scheduler.reschedule)));
+    await Effect.runPromise(runAlarm(scheduler));
   }
 }
 

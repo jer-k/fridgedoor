@@ -1,8 +1,16 @@
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import { Clock, Effect, Semaphore } from "effect";
-import type { SyncDriver } from "../sync-scheduler.ts";
+import { syncScheduleRetryMillis, type SyncDriver, type SyncScheduler } from "../sync-scheduler.ts";
 
-export const alarmDriver = (storage: DurableObjectStorage): SyncDriver => {
+export const runAlarm = (scheduler: Pick<SyncScheduler["Service"], "runStep" | "reschedule">) =>
+  scheduler.runStep.pipe(
+    Effect.catchDefect(() => Effect.logWarning("Calendar sync alarm step failed")),
+    Effect.ensuring(scheduler.reschedule),
+  );
+
+export const alarmDriver = (
+  storage: Pick<DurableObjectStorage, "deleteAlarm" | "setAlarm">,
+): SyncDriver => {
   const gate = Semaphore.makeUnsafe(1);
 
   return {
@@ -10,7 +18,16 @@ export const alarmDriver = (storage: DurableObjectStorage): SyncDriver => {
     reschedule: (nextDue) =>
       gate.withPermit(
         Effect.gen(function* () {
-          const next = yield* nextDue;
+          const next = yield* nextDue.pipe(
+            Effect.catchDefect(() =>
+              Effect.gen(function* () {
+                yield* Effect.logWarning("Could not calculate the next calendar sync alarm");
+                const now = yield* Clock.currentTimeMillis;
+
+                return now + syncScheduleRetryMillis;
+              }),
+            ),
+          );
 
           if (next === null) {
             yield* Effect.promise(() => storage.deleteAlarm());
