@@ -162,11 +162,18 @@ export function positionChanges(
     placement: anchor.after ? "after" : "before",
   });
 
-  if (reordered === ids) {
-    return moved ? [{ id: task.id, version: task.version, position: task.position, ...move }] : [];
-  }
-
   const byId = new Map(ordered.map((item) => [item.id, item]));
+  const anchorTask = byId.get(anchor.id);
+
+  if (reordered === ids) {
+    if (!moved) return [];
+
+    const entry = { id: task.id, version: task.version, position: task.position, ...move };
+
+    return anchorTask === undefined
+      ? [entry]
+      : [entry, { id: anchorTask.id, version: anchorTask.version, position: anchorTask.position }];
+  }
 
   const hasTies = ordered.some(({ position }, index) => position === ordered[index - 1]?.position);
 
@@ -176,13 +183,11 @@ export function positionChanges(
     if (item === undefined) return [];
 
     const position = hasTies ? index : (ordered[index]?.position ?? index);
-    const assignment = item.id === task.id && moved;
-
     const entry = { id: item.id, version: item.version, position };
 
-    if (assignment) return [{ ...entry, ...move }];
+    if (id === task.id) return [{ ...entry, ...move }];
 
-    return position === item.position ? [] : [entry];
+    return position === item.position && id !== anchor.id ? [] : [entry];
   });
 }
 

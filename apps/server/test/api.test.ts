@@ -445,6 +445,46 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         }),
     );
 
+    it.effect("checks unchanged reorder positions and rolls back a stale placement", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const prefix = SecureRandom.uuidV4Unsafe();
+        const ids = ["a", "b", "c"].map((suffix) => `${prefix}-${suffix}`);
+
+        const [a, b, c] = yield* Effect.forEach(ids, (id) =>
+          client.tasks.create({ payload: { id, ...taskDetails() } }),
+        );
+
+        assert.isDefined(a);
+        assert.isDefined(b);
+        assert.isDefined(c);
+
+        const read = (taskId: string) => client.tasks.get({ params: { taskId } });
+        const dragged = { id: c.id, version: c.version, position: 0 };
+        yield* client.tasks.reorder({ payload: [dragged] });
+        assert.deepEqual(yield* read(c.id), c);
+
+        yield* client.tasks.reorder({ payload: [{ ...dragged, position: 10 }] });
+        const moved = yield* read(c.id);
+
+        const result = yield* Effect.flip(
+          client.tasks.reorder({
+            payload: [
+              { id: a.id, version: a.version, position: 1 },
+              { id: b.id, version: b.version, position: 2 },
+              dragged,
+            ],
+          }),
+        );
+
+        assert.deepEqual(result, new Conflict({ id: c.id }));
+        assert.deepEqual(yield* read(a.id), a);
+        assert.deepEqual(yield* read(b.id), b);
+        assert.deepEqual(yield* read(c.id), moved);
+        assert.equal(moved.position, 10);
+      }),
+    );
+
     it.effect("completes, skips, retries and undoes tasks while filtering personal slots", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);

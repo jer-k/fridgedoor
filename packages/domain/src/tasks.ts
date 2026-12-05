@@ -79,7 +79,10 @@ export const Task = Schema.Struct({ id: Id, ...TaskDetails.fields, version: Vers
 /** Decoded task with identity and revision. */
 export type Task = typeof Task.Type;
 
-/** Versioned position and optional definition changes for a board drop. */
+/**
+ * Versioned position and optional definition changes for a board drop.
+ * An unchanged position with no definition changes checks the version alone.
+ */
 export const TaskOrderEntry = Schema.Struct({
   id: Id,
   version: Version,

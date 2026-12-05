@@ -83,8 +83,18 @@ it("rotates global positions around the drop anchor with a version check on ever
 it("resolves legacy position ties without changing the relative order of other chores", () => {
   const tied = [wash!, feed!, fold!].map((task) => ({ ...task, position: 0 }));
   expect(positionChanges(tied, tied[0]!, { id: "feed", after: false }, {})).toEqual([
+    { id: "wash", version: "1", position: 0 },
     { id: "feed", version: "1", position: 1 },
     { id: "fold", version: "1", position: 2 },
+  ]);
+});
+
+it("checks the anchor version when a cross-section move keeps both positions", () => {
+  expect(
+    positionChanges([wash!, feed!], wash!, { id: "feed", after: false }, { assignees: [] }),
+  ).toEqual([
+    { id: "wash", version: "1", position: 0, assignees: [] },
+    { id: "feed", version: "1", position: 1 },
   ]);
 });
 

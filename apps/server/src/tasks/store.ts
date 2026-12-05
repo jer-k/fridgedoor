@@ -203,6 +203,11 @@ const makeTaskStore = Effect.gen(function* () {
       for (const { id, version, position, partsOfDay, assignees } of ordered) {
         const task = yield* lockTask(id);
 
+        if (task.version !== version) return yield* new Conflict({ id });
+
+        if (position === task.position && partsOfDay === undefined && assignees === undefined)
+          continue;
+
         if (partsOfDay !== undefined || assignees !== undefined) yield* preserveCycleFinish(task);
 
         const data = yield* encodeTask({
