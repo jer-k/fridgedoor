@@ -18,9 +18,11 @@ Every device shares one server, so they all see the same data.
   `node_modules/effect/ai-docs/src/90_ui/11_kit/LLMS.md`. DevTools are
   published separately as `@effect/ui-devtools`.
 - The **server** is an Effect `HttpApi` on Node 26, which runs the `.ts`
-  sources directly by stripping types and serves the built web app.
-- The **database** is SQLite (`node:sqlite`) or Postgres, chosen at runtime by
-  `DATABASE_URL`.
+  sources directly by stripping types or in a Cloudflare Durable Object. Both
+  runtimes serve the built web app.
+- The **database** is SQLite (`node:sqlite`) or Postgres on Node, chosen by
+  `DATABASE_URL`. Workers default to Durable Object SQLite and can use
+  Hyperdrive Postgres instead.
 
 ## Layout
 
@@ -30,6 +32,7 @@ packages/carousel Headless Pager, Carousel, Lightbox and shared gestures
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 apps/server       Runtime-independent HttpApi, migrations and feed scheduler
 apps/server/src/node  Node HTTP, database and feed adapters, and Google loopback CLI
+apps/server/src/cloudflare  Worker entry, Durable Object, alarms and Access
 apps/web          Effect UI app (Vite)
 ```
 
@@ -47,6 +50,9 @@ Tooling is pinned in `mise.toml` (Node 26, pnpm 12). Run them from the repo root
 ```sh
 pnpm install
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
+pnpm dev:cloudflare  # local Worker and Durable Object on :1337
+pnpm app:deploy --stage prod  # same Cloudflare account as the workbench
+pnpm app:destroy --stage prod
 pnpm check        # format check, lint, typecheck, Effect diagnostics, and tests
 pnpm verify       # check, build, and run E2E
 docker compose up --build app  # optional single-container app
@@ -67,6 +73,7 @@ the Docker image. `e2e.yml` shards the
 workbench specs by browser and runs the app specs (`smoke`, which uses the
 preview build, API and database) per database. Set `E2E_SUITE=components`
 or `E2E_SUITE=app` to run one group locally and start only its servers.
+Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
 
 Run `pnpm dev:web` to browse component cases at http://localhost:5173/__workbench/.
 Run `pnpm build:workbench` to build the static site in `apps/web/dist-workbench`.
@@ -112,7 +119,9 @@ Alchemy keeps deployment state in Cloudflare.
 
 - **Database portability**: shared code outside runtime database adapters
   depends only on `SqlClient`. Write SQL that runs on both SQLite and
-  Postgres, and use `sql.onDialectOrElse` only where they truly differ.
+  Postgres, and use `sql.onDialectOrElse` only where they truly differ. The
+  supported targets are Node SQLite, Node Postgres, Durable Object SQLite
+  and Hyperdrive Postgres.
   Calendar migrations live in `packages/calendar/src/sql/migrations.ts`
   and use the validated calendar prefix (default `calendar_`, configured
   for the server through `CALENDAR_TABLE_PREFIX`). Their history lives in
@@ -136,7 +145,8 @@ Alchemy keeps deployment state in Cloudflare.
   fake Google server is `@fridgedoor/calendar/testing/google`. Setup steps
   are in `docs/google-setup.md`.
 - **API access**: the server API has no authentication. It is meant for a
-  trusted household network, so don't expose it publicly.
+  trusted household network. Deployed Workers require Cloudflare Access
+  and verify its signed JWT for the SPA and API. See `docs/cloudflare.md`.
 - **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and external calendar response limit in
   bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
   `calendars` or `members` filter. ICS import atomically upserts masters and
@@ -146,8 +156,9 @@ Alchemy keeps deployment state in Cloudflare.
   snapshots remove omitted UIDs and overrides, preserve unchanged versions
   and notify only when calendar content changes. Calendars with source
   `ics`, `google` or `caldav` reject event mutations and manual ICS imports. Feed URLs can contain
-  secrets and are write-only in the API. The server blocks private-network
-  destinations on every hop. `CALENDAR_ALLOWED_HOSTS` accepts a
+  secrets and are write-only in the API. Each runtime checks feed destinations
+  on every hop. The Worker uses public fetch and blocks literal private IPs
+  and local hostnames. On Node, `CALENDAR_ALLOWED_HOSTS` accepts a
   comma-separated list of exact hostnames or IP CIDRs for intentional LAN
   and Tailscale calendar servers. `CALENDAR_ICS_ALLOWED_HOSTS` is a legacy
   alias, and entries from both settings are combined. Tailscale IPv4 addresses use `100.64.0.0/10`.

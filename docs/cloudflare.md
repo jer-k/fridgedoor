@@ -1,0 +1,88 @@
+# Deploy fridgedoor on Cloudflare
+
+Enable Zero Trust for the same Cloudflare account that hosts the workbench.
+In Zero Trust, configure a login method for the household, such as One-time
+PIN. Use a Cloudflare profile that can manage Workers, Durable Objects and
+Access applications. It also needs Hyperdrive permissions for the Postgres
+store. Sign in with `pnpm alchemy profile edit --add Cloudflare`.
+
+Set these values in the deployment environment:
+
+| Variable                       | Value                                                                |
+| ------------------------------ | -------------------------------------------------------------------- |
+| `FRIDGEDOOR_WORKERS_SUBDOMAIN` | The account's existing workers.dev subdomain, without `.workers.dev` |
+| `FRIDGEDOOR_ACCESS_TEAM`       | The Zero Trust team name, without `.cloudflareaccess.com`            |
+| `FRIDGEDOOR_ACCESS_EMAILS`     | Comma-separated email addresses allowed to sign in                   |
+| `FRIDGEDOOR_STORE`             | `do-sqlite` by default, or `hyperdrive`                              |
+
+Run `pnpm app:deploy --stage prod`. The app uses the workbench account's
+workers.dev subdomain. The production Worker is `fridgedoor` and any other
+stage uses `fridgedoor-<stage>` with lowercase, hostname-safe stage names.
+For example, `--stage staging` creates a separate Worker, Access application,
+and Durable Object namespace. `pnpm app:destroy --stage staging` tears down
+that stage and can remove its Durable Object data. The workbench commands
+continue to manage the separate workbench stack.
+
+The stack creates a hostname-based Access application and an email allow policy
+for each deployed stage. The Worker also verifies the signed Access JWT against
+the team's public keys, the application audience and the token expiration before
+serving the SPA or API. Preview and version URLs are disabled by the stack.
+After the first deploy, confirm the exact hostname in Zero Trust → Access →
+Applications, check Workers & Pages → your Worker → Settings → Domains & Routes
+for the disabled version URLs, and sign in from a private window. A request
+without a valid sign-in should receive an Access challenge or a refusal.
+See [Cloudflare's Access configuration guide](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+
+## Database and configuration
+
+The first API request initializes the household Durable Object and waits for
+the app and calendar migrations. DO SQLite uses the full DurableObjectStorage
+binding. The shared `effect/sql` migrator runs through the client's storage
+transactions. The adapter-specific `SqliteMigrator` delegates to the same
+shared migrator and uses the same loader.
+
+To deploy on Hyperdrive, set `FRIDGEDOOR_STORE=hyperdrive` and supply
+`FRIDGEDOOR_PG_HOST`, `FRIDGEDOOR_PG_PORT` (defaults to 5432),
+`FRIDGEDOOR_PG_DATABASE`, `FRIDGEDOOR_PG_USER` and
+`FRIDGEDOOR_PG_PASSWORD`. Supply the password through your deploy environment's
+secret manager. The stack creates a Hyperdrive connection with caching disabled
+and binds its connection string to the household Durable Object. Use a separate
+database per stage. Switching stores selects a different data store, so plan
+any data transfer separately.
+
+The Worker uses the `2026-10-26` compatibility date with `nodejs_compat` and
+`enable_request_signal`. Invocation logging is disabled to keep OAuth callback
+query parameters out of Worker logs.
+The Hyperdrive path passed health and task create, complete, and undo on local
+workerd with Alchemy 2.0.0-beta.87 and PostgreSQL 18. Local Hyperdrive connects
+directly to its development origin and uses plaintext on the local link. Live
+Hyperdrive pooling and origin TLS require validation at first deployment.
+See [Cloudflare's PostgreSQL driver guidance](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/).
+
+Optional Worker bindings come from the deployment environment.
+`CALENDAR_TABLE_PREFIX`, `CALENDAR_ICS_MAX_BYTES`,
+`CALENDAR_ICS_TIMEOUT_MS`, and the three calendar polling intervals use the
+same defaults as Node. For Google Calendar, supply `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` for that stage. Alchemy binds
+the client secret as a Worker secret. Register the stage's HTTPS callback
+`/api/google/oauth/callback` in Google's OAuth configuration. If the Durable
+Object restarts mid-sign-in, start the authorization again.
+
+## Local development and limits
+
+`pnpm dev:cloudflare` builds the SPA and starts local workerd at
+`http://127.0.0.1:1337`. It uses local Alchemy state and the stack supplies
+the Access bypass only in dev mode. Set `FRIDGEDOOR_DEV_PORT` to choose a
+different port. To test Hyperdrive, use the same database settings and point
+them at a local Postgres instance, such as `docker compose up -d postgres`.
+Workerd uses its local Hyperdrive binding for that connection.
+
+Run `pnpm build` followed by `E2E_SUITE=cloudflare pnpm test:e2e` to start an
+isolated local stage and exercise static serving, health, and task transactions.
+Set the Hyperdrive environment variables to run the same test against Postgres.
+
+The Worker checks each feed destination for literal private and special-use IP
+addresses and local hostnames. It uses Workers' public fetch networking and
+does not resolve DNS itself. Private LAN and Tailscale feeds require a future
+Workers VPC or Tunnel configuration. For those feeds today, use Node with its
+host and CIDR allowlist.

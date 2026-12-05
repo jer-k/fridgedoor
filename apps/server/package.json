@@ -11,9 +11,16 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/sql-pg": "catalog:",
+    "@effect/sql-sqlite-do": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@fridgedoor/calendar": "workspace:*",
     "@fridgedoor/domain": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "ipaddr.js": "2.2.0",
+    "jose": "6.2.3",
+    "temporal-polyfill": "0.3.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1"
   }
 }
