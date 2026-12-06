@@ -139,6 +139,31 @@ export default defineConfig({
       },
     },
     {
+      files: ["packages/calendar/test/**/*.stories.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["@fridgedoor/**", "!@fridgedoor/storybook", "!@fridgedoor/carousel/pager"],
+              },
+              { regex: "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["packages/storybook/src/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [{ regex: "^(@fridgedoor/|@effect/sql-|effect/(sql|reactivity)(/|$)|/)" }] },
+        ],
+      },
+    },
+    {
       files: [
         "packages/calendar/test/ui/month-pager.cases.ts",
         "packages/calendar/test/ui/time-grid.cases.ts",

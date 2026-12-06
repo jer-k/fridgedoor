@@ -5,13 +5,14 @@
     ".agents/skills/verify-component/scripts",
     "alchemy.run.ts",
     "alchemy.app.ts",
+    "alchemy.storybook.ts",
     "oxlint.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",
     "e2e",
     "tools/oxlint/fridgedoor"
   ],
-  "references": [{ "path": "apps/server" }],
+  "references": [{ "path": "apps/server" }, { "path": "apps/web" }],
   "compilerOptions": {
     "types": ["node"],
     "rewriteRelativeImportExtensions": false,

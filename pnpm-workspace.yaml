@@ -24,4 +24,5 @@ minimumReleaseAgeExclude:
   - "@effect/*"
 
 allowBuilds:
+  esbuild: false
   workerd: false

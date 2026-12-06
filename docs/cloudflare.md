@@ -6,8 +6,15 @@ named [Worker Preview](https://developers.cloudflare.com/workers/previews/)
 at `https://pr-<number>-fridgedoor.<subdomain>.workers.dev`. A Preview has its
 own code, SPA assets, variables, and household Durable Object namespace.
 Redeploying a Preview keeps its data. Deleting it removes its Durable Object
-storage. GitHub publishes the stable URL and commit in one PR comment and
-updates the comment after cleanup.
+storage. GitHub publishes the app and Storybook Preview URLs and the commit
+in one PR comment and updates it after cleanup.
+
+Storybook uses an assets-only Worker in the `fridgedoor-storybook` Alchemy
+stack. The base serves `https://fridgedoor-storybook.<subdomain>.workers.dev`.
+Each same-repository PR gets a named Preview at
+`https://pr-<number>-fridgedoor-storybook.<subdomain>.workers.dev`.
+The workflow checks that the Preview serves a populated `index.json` before
+adding its link and removes the Preview when the PR closes.
 
 ## Public deployments
 
@@ -48,8 +55,11 @@ separate Cloudflare account for Previews with its own base Worker and token.
    | Variable | `FRIDGEDOOR_WORKERS_SUBDOMAIN` | The account subdomain without `.workers.dev` |
 
 3. Once the workflow is on `main`, open **Actions → Deploy main Worker →
-   Run workflow** and select `main`. Wait for the base deployment before
-   running a Preview. Subsequent pushes to `main` update the base.
+   Run workflow** and select `main`, or push to `main`. This deploys both
+   base Workers with Preview URLs enabled. The `fridgedoor-storybook` base
+   Worker must exist with Preview URLs enabled before its first PR Preview.
+   You can also create it once by running `pnpm storybook:deploy` locally.
+   Subsequent pushes to `main` update both bases.
 
 Alchemy's pinned release uses the named Worker Preview API, which it
 labels private beta. The base uses `workers.dev` with Preview URLs turned
@@ -101,10 +111,13 @@ The GitHub workflows pass the repository variable as Alchemy's
 ```sh
 pnpm app:preview --stage pr-42
 pnpm app:destroy --stage pr-42
+pnpm storybook:preview --stage pr-42
+pnpm storybook:destroy --stage pr-42
 ```
 
-Use a lowercase Preview name of at most 52 characters. Start with a letter,
-end with a letter or digit, and use only letters, digits, and hyphens.
+Use a lowercase Preview name of at most 52 characters for the app or 42
+for Storybook. Start with a letter, end with a letter or digit, and use
+only letters, digits, and hyphens.
 `main` identifies the base stage. GitHub queues Preview operations per PR.
 Queued deploys skip superseded commits and closed PRs. Cleanup for a closed
 PR waits for any in-progress deploy. Cleanup uses the Preview's

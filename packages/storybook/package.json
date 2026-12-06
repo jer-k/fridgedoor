@@ -1,0 +1,68 @@
+{
+  "name": "@fridgedoor/storybook",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Storybook framework and renderer for Effect UI components",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./preset": "./src/preset.ts",
+    "./renderer/preset": "./src/renderer/preset.ts",
+    "./entry-preview": "./src/entry-preview.ts"
+  },
+  "publishConfig": {
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./node": {
+        "types": "./dist/node.d.ts",
+        "default": "./dist/node.js"
+      },
+      "./preset": {
+        "types": "./dist/preset.d.ts",
+        "default": "./dist/preset.js"
+      },
+      "./renderer/preset": {
+        "types": "./dist/renderer/preset.d.ts",
+        "default": "./dist/renderer/preset.js"
+      },
+      "./entry-preview": {
+        "types": "./dist/entry-preview.d.ts",
+        "default": "./dist/entry-preview.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@storybook/builder-vite": "11.0.2"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "happy-dom": "catalog:",
+    "storybook": "11.0.2",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "peerDependencies": {
+    "effect": "catalog:",
+    "storybook": "^11.0.2",
+    "vite": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
