@@ -1,4 +1,4 @@
-import { DragArea, DragAreaEvents } from "@fridgedoor/dnd";
+import { DragArea, DragAreaEvents } from "@fridgedoor/components/dnd";
 import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";

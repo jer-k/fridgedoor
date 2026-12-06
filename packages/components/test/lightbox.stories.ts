@@ -3,7 +3,7 @@ import { Lightbox } from "../src/lightbox.ts";
 import { LightboxCases } from "./lightbox.cases.ts";
 
 const meta: Meta = {
-  title: "Carousel/Lightbox",
+  title: "Components/Lightbox",
   component: componentStory(fromCase(LightboxCases.gallery).component, { target: Lightbox }),
   parameters: {
     styleLayers: "lightbox",

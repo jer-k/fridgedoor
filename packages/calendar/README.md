@@ -369,7 +369,7 @@ and `--fd-calendar-event-span`. Mini-month's busy dot accepts
 `--fd-calendar-busy-dot`. The theme uses CSS subgrid for MonthGrid's lanes.
 
 The `MonthPagerExample/swipe` workbench case places previous, current and
-next month grids in three plain pages of `@fridgedoor/carousel/pager`.
+next month grids in three plain pages of `@fridgedoor/components/pager`.
 The calendar runtime can be used independently of Pager.
 
 ## Feed synchronization

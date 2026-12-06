@@ -3,7 +3,7 @@ import { Carousel } from "../src/carousel.ts";
 import { CarouselCases } from "./carousel.cases.ts";
 
 const meta: Meta = {
-  title: "Carousel/Carousel",
+  title: "Components/Carousel",
   component: componentStory(fromCase(CarouselCases.photo).component, { target: Carousel }),
   parameters: {
     styleLayers: "carousel",

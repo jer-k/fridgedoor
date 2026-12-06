@@ -5,7 +5,7 @@ import {
   type TaskOrder,
   type TaskView,
 } from "@fridgedoor/domain/tasks";
-import { reorder } from "@fridgedoor/dnd";
+import { reorder } from "@fridgedoor/components/dnd";
 import { Predicate, Schema } from "effect";
 import { incompleteStatus } from "./board-time.ts";
 import type { Section } from "./group-board.ts";

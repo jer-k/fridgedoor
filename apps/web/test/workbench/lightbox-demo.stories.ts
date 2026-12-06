@@ -1,9 +1,9 @@
-import { Lightbox } from "@fridgedoor/carousel/lightbox";
+import { Lightbox } from "@fridgedoor/components/lightbox";
 import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
 import { LightboxDemoCases } from "./lightbox-demo.cases.ts";
 
 const meta: Meta = {
-  title: "Carousel/Lightbox",
+  title: "Components/Lightbox",
   component: componentStory(fromCase(LightboxDemoCases["album-gallery"]).component, {
     target: Lightbox,
   }),

@@ -1,6 +1,6 @@
 import { Mount } from "effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
-import { axisSign, dragOffset, rebaseOffset, settleDuration } from "./gesture.ts";
+import { axisSign, dragOffset, rebaseOffset, settleDuration } from "./internal/gesture.ts";
 import { isSwiping, trackSwipe } from "./internal/swipe.ts";
 import type { Gesture } from "./internal/swipe.ts";
 import { PagerMessage, TrackPagerArgs } from "./pager-state.ts";

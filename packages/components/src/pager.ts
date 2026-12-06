@@ -1,4 +1,4 @@
-import { axisSign, neighbor } from "./gesture.ts";
+import { axisSign, neighbor } from "./internal/gesture.ts";
 import { PagerDef, PagerMessage, directionOf, keyboardStep, pagerBehavior } from "./pager-state.ts";
 import { TrackPager } from "./track-pager.ts";
 

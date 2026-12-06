@@ -291,12 +291,12 @@ coverage for those views.
     minimum target size and slot height. Each event also gets
     `--fd-calendar-event-accent`/`-bg`/`-text`, which fridgedoor sets from
     the member colour.
-- **Swipe paging.** Use the headless Pager in `@fridgedoor/carousel/pager` for
+- **Swipe paging.** Use the headless Pager in `@fridgedoor/components/pager` for
   day, week and month navigation. The headless Carousel in
-  `@fridgedoor/carousel/carousel` shares its gesture engine and supports
+  `@fridgedoor/components/carousel` shares its gesture engine and supports
   responsive strips, free dragging, automatic height and looping fade
   slideshows. Use fade mode for the wall-display photo frame and the
-  headless Lightbox in `@fridgedoor/carousel/lightbox` for opening and
+  headless Lightbox in `@fridgedoor/components/lightbox` for opening and
   zooming photos in a modal.
 - **Default theme:** `@fridgedoor/calendar/ui/styles.css`, opt-in.
   - Plain CSS scoped to the calendar root, keyed on the data attributes and

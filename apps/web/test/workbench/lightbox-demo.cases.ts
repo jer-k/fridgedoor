@@ -1,7 +1,7 @@
 import { Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Lightbox } from "@fridgedoor/carousel/lightbox";
+import { Lightbox } from "@fridgedoor/components/lightbox";
 import { Effect, Schema, Stream } from "effect";
 import { Look, photoDate, photos } from "./photo-fixtures.ts";
 

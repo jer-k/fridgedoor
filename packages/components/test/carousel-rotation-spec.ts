@@ -19,9 +19,9 @@ export function rotationSpec(consumer: "Accept" | "Refuse" | "Lag") {
 
 /** The repository paths the rotation model's coverage record describes. */
 export const coveredFiles = [
-  "packages/carousel/src/carousel-state.ts",
-  "packages/carousel/src/track-carousel.ts",
-  "packages/carousel/src/carousel.ts",
+  "packages/components/src/carousel-state.ts",
+  "packages/components/src/track-carousel.ts",
+  "packages/components/src/carousel.ts",
 ] as const;
 
 /**

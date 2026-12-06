@@ -1,5 +1,5 @@
-import { recordSample, velocity } from "./gesture.ts";
-import type { Sample } from "./gesture.ts";
+import { recordSample, velocity } from "./internal/gesture.ts";
+import type { Sample } from "./internal/gesture.ts";
 import { clampPosition, glide, unbandPosition } from "./internal/momentum.ts";
 import { boundPan, panLimits, shouldDismiss, zoomPan } from "./lightbox-math.ts";
 import type { Point, Size } from "./lightbox-math.ts";

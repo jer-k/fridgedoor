@@ -1,9 +1,9 @@
-import { Carousel } from "@fridgedoor/carousel/carousel";
+import { Carousel } from "@fridgedoor/components/carousel";
 import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
 import { NestedCountdownCases } from "./nested-countdown.cases.ts";
 
 const meta: Meta = {
-  title: "Carousel/Carousel",
+  title: "Components/Carousel",
   component: componentStory(fromCase(NestedCountdownCases.gallery).component, { target: Carousel }),
   parameters: { effect: { globalArgs: { look: "look" } } },
 };

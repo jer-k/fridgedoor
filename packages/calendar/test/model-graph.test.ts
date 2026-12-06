@@ -10,7 +10,7 @@ test.each(["model", "layout", "ui", "ui/month", "ui/mini-month", "ui/time-grid"]
       String.raw`
       import { registerHooks } from "node:module";
 
-      const forbidden = /(?:^|\/)(?:@fridgedoor\/carousel|packages\/carousel|rrule-temporal|saxes|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
+      const forbidden = /(?:^|\/)(?:@fridgedoor\/components|packages\/components|rrule-temporal|saxes|ical\.js|timezones-ical-library|temporal-polyfill|polyfill)(?:\/|$)/;
       const ui = /(?:^|\/)effect\/(?:(?:src|dist)\/)?ui(?:\/|$)/;
       const uiKit = /(?:^|\/)effect\/(?:(?:src|dist)\/)?ui\/kit(?:\/|$)/;
       const allowUi = process.argv[2] === "ui" || process.argv[2].startsWith("ui/");

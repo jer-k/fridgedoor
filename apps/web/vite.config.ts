@@ -21,7 +21,7 @@ const fields = ["reason", "index", "step", "motion", "playing"];
 const workbenchCases = [
   "test/**/*.cases.ts",
   "../../packages/calendar/test/ui/**/*.cases.ts",
-  "../../packages/carousel/test/**/*.cases.ts",
+  "../../packages/components/test/**/*.cases.ts",
 ];
 
 const workbenchSetup = [
@@ -39,12 +39,12 @@ const workbenchSetup = [
   "@fridgedoor/calendar/ui/styles.css",
   "@fridgedoor/calendar/ui/looks.css",
   "../../packages/calendar/test/ui/month-demo.cases.css",
-  "@fridgedoor/carousel/pager/styles.css",
-  "@fridgedoor/carousel/carousel/styles.css",
-  "@fridgedoor/carousel/lightbox/styles.css",
-  "@fridgedoor/carousel/looks.css",
+  "@fridgedoor/components/pager/styles.css",
+  "@fridgedoor/components/carousel/styles.css",
+  "@fridgedoor/components/lightbox/styles.css",
+  "@fridgedoor/components/looks.css",
   "/test/workbench/photo-demos.css",
-  "../../packages/carousel/test/carousel.cases.css",
+  "../../packages/components/test/carousel.cases.css",
 ];
 
 const workbenchClientId = normalizePath(

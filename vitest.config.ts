@@ -20,17 +20,9 @@ export default defineConfig({
       },
       {
         test: {
-          name: "@fridgedoor/carousel",
-          root: "packages/carousel",
+          name: "@fridgedoor/components",
+          root: "packages/components",
           include: ["test/**/*.test.ts"],
-        },
-      },
-      {
-        test: {
-          name: "@fridgedoor/dnd",
-          root: "packages/dnd",
-          include: ["test/**/*.test.ts"],
-          environment: "happy-dom",
         },
       },
       {

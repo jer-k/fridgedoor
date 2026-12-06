@@ -1,7 +1,7 @@
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Pager } from "@fridgedoor/carousel/pager";
+import { Pager } from "@fridgedoor/components/pager";
 import { Clock, Effect, Layer, Schema } from "effect";
 import { addDays } from "../../src/layout-dates.ts";
 import type { Occurrence } from "../../src/model-entry.ts";
