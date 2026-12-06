@@ -50,13 +50,16 @@ const volunteer = timed(
 
 const park = timed("park", "Walk at the park", "2026-11-02T00:00:00Z", "2026-11-02T01:00:00Z");
 
-const birthday = allDay("birthday", "Maya’s birthday", "2026-11-01", "2026-11-02");
+/** An all-day birthday on November 1. */
+export const birthday = allDay("birthday", "Maya’s birthday", "2026-11-01", "2026-11-02");
 
-const visit = allDay("visit", "Grandparents visiting", "2026-10-31", "2026-11-03");
+/** A three-day visit spanning the fall-back transition. */
+export const visit = allDay("visit", "Grandparents visiting", "2026-10-31", "2026-11-03");
 
 const drive = timed("drive", "Overnight train", "2026-11-02T05:00:00Z", "2026-11-02T15:00:00Z");
 
-function exampleProps(...occurrences: Occurrence[]): AgendaProps {
+/** Agenda input for November 1–2 with the given occurrences, coloured in turn. */
+export function exampleProps(...occurrences: Occurrence[]): AgendaProps {
   return {
     range: { from: "2026-11-01", to: "2026-11-03" },
     zone: "America/Los_Angeles",
@@ -72,7 +75,8 @@ function exampleProps(...occurrences: Occurrence[]): AgendaProps {
 /** Shared Agenda input for the multi-day workbench case and interaction tests. */
 export const multiDay = exampleProps(visit, birthday, volunteer, drive);
 
-const dense = exampleProps(
+/** A busy November 1 with overlapping appointments. */
+export const dense = exampleProps(
   birthday,
   volunteer,
   timed("garden", "Community garden workday", "2026-11-01T18:30:00Z", "2026-11-01T20:30:00Z"),

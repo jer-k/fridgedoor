@@ -1,0 +1,29 @@
+import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { Lightbox } from "../src/lightbox.ts";
+import { LightboxCases } from "./lightbox.cases.ts";
+
+const meta: Meta = {
+  title: "Carousel/Lightbox",
+  component: componentStory(fromCase(LightboxCases.gallery).component, { target: Lightbox }),
+  parameters: {
+    effect: {
+      presets: {
+        "Thumbnail grid": fromCase(LightboxCases.gallery).args,
+        "Thumbnail strip": fromCase(LightboxCases["thumbnail-strip"]).args,
+        "Open on a portrait photo": fromCase(LightboxCases["portrait-and-landscape"]).args,
+      },
+      key: ({ preset, open, index, strip }) => `${preset}/${open}/${index}/${strip}`,
+    },
+  },
+  argTypes: {
+    slides: { table: { disable: true } },
+    openedFrom: { table: { disable: true } },
+    id: { table: { disable: true } },
+    hideSecond: { table: { disable: true } },
+  },
+};
+
+export default meta;
+
+/** Thumbnails that open a zoomable, swipeable photo viewer. */
+export const Photos: StoryObj = {};

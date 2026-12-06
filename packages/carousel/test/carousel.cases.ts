@@ -319,7 +319,8 @@ export const photoProps = {
   keyboard: true,
 } satisfies CarouselProps;
 
-const slideshowProps = {
+/** Photo props for a looping, fading slideshow that plays. */
+export const slideshowProps = {
   ...photoProps,
   transition: "fade",
   playing: true,

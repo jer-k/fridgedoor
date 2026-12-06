@@ -27,6 +27,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: "@fridgedoor/storybook",
+          root: "packages/storybook",
+          include: ["test/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "@fridgedoor/server",
           root: "apps/server",
           include: ["test/**/*.test.ts"],
