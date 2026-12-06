@@ -154,6 +154,120 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
   const fake = makeFakeFeed();
 
+  const idleScheduler = SyncScheduler.layer({
+    start: () => Effect.void,
+    reschedule: () => Effect.void,
+  });
+
+  layer(TestServer(url, [], fake.layer, idleScheduler))((it) => {
+    for (const edit of ["reassign", "change part", "edit definition"] as const) {
+      it.effect(`keeps Tuesday current after finishing Monday’s cycle and applying ${edit}`, () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const monday = "1970-01-05";
+          const tuesday = "1970-01-06";
+          const wednesday = "1970-01-07";
+
+          const ada = yield* client.members.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "blue" },
+          });
+
+          const sam = yield* client.members.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), name: "Sam", colour: "green" },
+          });
+
+          const details = taskDetails({
+            schedule: AfterCompletionSchedule.make({ start: monday, everyDays: 1 }),
+            assignees: [ada.id],
+            partsOfDay: ["morning"],
+          });
+
+          const { id, version } = yield* client.tasks.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), ...details },
+          });
+
+          yield* TestClock.setTime(Date.parse(`${monday}T09:00:00Z`));
+          yield* client.tasks.complete({
+            query: utcZone,
+            payload: {
+              taskId: id,
+              occurrenceKey: monday,
+              partOfDay: "morning",
+              memberId: ada.id,
+              status: "done",
+            },
+          });
+
+          yield* TestClock.setTime(Date.parse(`${tuesday}T09:00:00Z`));
+
+          const query = { from: `${tuesday}T00:00:00Z`, to: `${wednesday}T00:00:00Z`, ...utcZone };
+
+          const cycles = client.tasks
+            .occurrences({ query })
+            .pipe(Effect.map((items) => items.filter((item) => item.taskId === id)));
+
+          assert.deepEqual(
+            (yield* cycles).map((item) => item.occurrenceKey),
+            [tuesday],
+          );
+
+          const move =
+            edit === "change part"
+              ? { partsOfDay: ["afternoon"] as const }
+              : { assignees: [sam.id] };
+
+          if (edit === "edit definition") {
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`UPDATE ${sql(taskCompletionsTable)} SET cycle_finished = 0 WHERE task_id = ${id}`;
+
+            yield* client.tasks.update({
+              params: { taskId: id },
+              payload: { ...details, ...move, version },
+            });
+          } else {
+            yield* client.tasks.reorder({ payload: [{ id, version, position: 0, ...move }] });
+          }
+
+          const items = yield* cycles;
+          assert.deepEqual(
+            items.map((item) => item.occurrenceKey),
+            [tuesday],
+          );
+          const [item] = items;
+          assert.isDefined(item);
+          const partOfDay = edit === "change part" ? "afternoon" : "morning";
+          const memberId = edit === "change part" ? ada.id : sam.id;
+
+          assert.equal(item.partOfDay, partOfDay);
+          assert.equal(item.slots[0]?.memberId, memberId);
+          assert.isNull(item.slots[0]?.at);
+
+          yield* client.tasks.complete({
+            query: utcZone,
+            payload: {
+              taskId: id,
+              occurrenceKey: item.occurrenceKey,
+              partOfDay,
+              memberId,
+              status: "done",
+            },
+          });
+
+          yield* client.tasks.undo({
+            query: {
+              taskId: id,
+              occurrenceKey: item.occurrenceKey,
+              partOfDay,
+              memberId,
+              ...utcZone,
+            },
+          });
+          assert.deepEqual(yield* cycles, items);
+        }),
+      );
+    }
+  });
+
   layer(TestServer(url, statements, fake.layer))((it) => {
     it.effect("reports a healthy database", () =>
       Effect.gen(function* () {
@@ -232,6 +346,142 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           ),
           new NotFound({ id: taskId }),
         );
+      }),
+    );
+
+    it.effect(
+      "saves a section move and global reorder together, preserves history, and rolls back conflicts",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const id = SecureRandom.uuidV4Unsafe();
+
+          const member = yield* client.members.create({
+            payload: { id, name: "Board member", colour: "blue" },
+          });
+
+          const firstId = `${id}-a`;
+          const secondId = `${id}-b`;
+
+          const first = yield* client.tasks.create({
+            payload: { id: firstId, ...taskDetails({ assignees: [member.id] }) },
+          });
+
+          const second = yield* client.tasks.create({
+            payload: { id: secondId, ...taskDetails({ position: 1 }) },
+          });
+
+          yield* client.tasks.complete({
+            query: utcZone,
+            payload: {
+              taskId: firstId,
+              occurrenceKey: "once",
+              partOfDay: null,
+              memberId: member.id,
+              status: "done",
+            },
+          });
+
+          const entries = [
+            { id: firstId, version: first.version, position: 1, assignees: [] },
+            { id: secondId, version: second.version, position: 0 },
+          ];
+
+          const stream = yield* client.events.changes();
+
+          const events = yield* stream.pipe(
+            Stream.tap((event) =>
+              event === "ready" ? client.tasks.reorder({ payload: entries }) : Effect.void,
+            ),
+            Stream.take(2),
+            Stream.runCollect,
+          );
+
+          assert.deepEqual(events, ["ready", "changed"]);
+          const getFirst = client.tasks.get({ params: { taskId: firstId } });
+          const getSecond = client.tasks.get({ params: { taskId: secondId } });
+          const moved = yield* getFirst;
+          const reordered = yield* getSecond;
+          assert.deepEqual(moved.assignees, []);
+          assert.equal(moved.position, 1);
+          assert.equal(reordered.position, 0);
+
+          const stale = yield* Effect.flip(
+            client.tasks.reorder({
+              payload: [
+                { id: firstId, version: moved.version, position: 0, assignees: [member.id] },
+                { id: secondId, version: second.version, position: 1 },
+              ],
+            }),
+          );
+
+          assert.deepEqual(stale, new Conflict({ id: secondId }));
+          assert.deepEqual(yield* getFirst, moved);
+          assert.deepEqual(yield* getSecond, reordered);
+
+          const missing = yield* Effect.flip(
+            client.tasks.reorder({
+              payload: [
+                { id: firstId, version: moved.version, position: 0 },
+                {
+                  id: secondId,
+                  version: reordered.version,
+                  position: 1,
+                  assignees: [`${id}-missing`],
+                },
+              ],
+            }),
+          );
+
+          assert.deepEqual(missing, new UnknownTaskMember({ memberId: `${id}-missing` }));
+          assert.deepEqual(yield* getFirst, moved);
+          assert.deepEqual(yield* getSecond, reordered);
+
+          yield* client.tasks.reorder({
+            payload: [{ id: firstId, version: moved.version, position: 1, assignees: [member.id] }],
+          });
+          const items = yield* client.tasks.occurrences({ query: taskHistory });
+          assert.equal(items.find(({ taskId }) => taskId === firstId)?.slots[0]?.status, "done");
+        }),
+    );
+
+    it.effect("checks unchanged reorder positions and rolls back a stale placement", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const prefix = SecureRandom.uuidV4Unsafe();
+        const ids = ["a", "b", "c"].map((suffix) => `${prefix}-${suffix}`);
+
+        const [a, b, c] = yield* Effect.forEach(ids, (id) =>
+          client.tasks.create({ payload: { id, ...taskDetails() } }),
+        );
+
+        assert.isDefined(a);
+        assert.isDefined(b);
+        assert.isDefined(c);
+
+        const read = (taskId: string) => client.tasks.get({ params: { taskId } });
+        const dragged = { id: c.id, version: c.version, position: 0 };
+        yield* client.tasks.reorder({ payload: [dragged] });
+        assert.deepEqual(yield* read(c.id), c);
+
+        yield* client.tasks.reorder({ payload: [{ ...dragged, position: 10 }] });
+        const moved = yield* read(c.id);
+
+        const result = yield* Effect.flip(
+          client.tasks.reorder({
+            payload: [
+              { id: a.id, version: a.version, position: 1 },
+              { id: b.id, version: b.version, position: 2 },
+              dragged,
+            ],
+          }),
+        );
+
+        assert.deepEqual(result, new Conflict({ id: c.id }));
+        assert.deepEqual(yield* read(a.id), a);
+        assert.deepEqual(yield* read(b.id), b);
+        assert.deepEqual(yield* read(c.id), moved);
+        assert.equal(moved.position, 10);
       }),
     );
 
@@ -615,23 +865,35 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.isDefined(byPerson);
         assert.equal(byPerson.groupBy, "member");
         assert.equal(byPerson.layout, "columns");
+        assert.isFalse(byPerson.settled);
         assert.equal(byTime?.groupBy, "partOfDay");
         assert.equal(byTime?.layout, "list");
+        assert.isFalse(byTime?.settled);
 
         const viewId = SecureRandom.uuidV4Unsafe();
         const params = { viewId };
 
-        const created = yield* client.taskViews.create({
-          payload: { ...byPerson, id: viewId, name: "Week" },
-        });
+        const { settled: _, ...legacy } = byPerson;
+
+        const response = yield* HttpClient.execute(
+          HttpClientRequest.post("/api/task-views").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ ...legacy, id: viewId, name: "Week" }),
+          ),
+        );
+
+        assert.equal(response.status, 201);
+        const created = (yield* client.taskViews.list()).find(({ id }) => id === viewId);
+        assert.isDefined(created);
+        assert.isFalse(created.settled);
 
         const updated = yield* client.taskViews.update({
           params,
-          payload: { ...created, range: "week" },
+          payload: { ...created, settled: true, range: "week" },
         });
 
         const stale = { version: created.version };
 
+        assert.isTrue(updated.settled);
         assert.deepInclude(yield* client.taskViews.list(), updated);
         assert.notEqual(updated.version, created.version);
         assert.deepEqual(

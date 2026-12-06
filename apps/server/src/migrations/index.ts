@@ -1,5 +1,5 @@
-import { Effect } from "effect";
-import type { TaskViewDetails } from "@fridgedoor/domain/tasks";
+import { TaskViewDetails } from "@fridgedoor/domain/tasks";
+import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
 export const membersTable = "fridgedoor_members";
@@ -55,7 +55,7 @@ const presetViews = [
     sort: "manual",
     range: "today",
   },
-] as const satisfies ReadonlyArray<{ id: string } & TaskViewDetails>;
+] as const satisfies ReadonlyArray<{ id: string } & typeof TaskViewDetails.Encoded>;
 
 /** Append new migrations by numeric ID. Each must run on SQLite and Postgres. */
 export const migrations = {
@@ -265,5 +265,23 @@ export const migrations = {
     yield* sql`CREATE TABLE ${sql(demoInitializationTable)} (
       id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1)
     )`;
+  }),
+  "7_settled_task_views": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const views = sql(taskViewsTable);
+    const data = Schema.fromJsonString(TaskViewDetails);
+    const rows = yield* sql<{ id: string; data: string }>`SELECT id, data FROM ${views}`;
+
+    for (const row of rows) {
+      const details = yield* Schema.decodeEffect(data)(row.data);
+      const encoded = yield* Schema.encodeEffect(data)(details);
+      yield* sql`UPDATE ${views} SET data = ${encoded} WHERE id = ${row.id}`;
+    }
+  }),
+  "8_task_cycle_finish": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`ALTER TABLE ${sql(taskCompletionsTable)}
+      ADD COLUMN cycle_finished INTEGER NOT NULL DEFAULT 0 CHECK (cycle_finished IN (0, 1))`;
   }),
 };

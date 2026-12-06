@@ -18,6 +18,7 @@
   "dependencies": {
     "@fridgedoor/calendar": "workspace:*",
     "@fridgedoor/carousel": "workspace:*",
+    "@fridgedoor/dnd": "workspace:*",
     "@fridgedoor/domain": "workspace:*",
     "effect": "catalog:"
   },

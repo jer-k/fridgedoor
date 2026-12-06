@@ -532,7 +532,17 @@ body {
   cursor: default;
 }
 
+[data-part="task-menu-positioner"] {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+
 [data-part="task-menu"] {
+  outline: none;
+  max-block-size: var(--available-height, max-content);
+  overflow: auto;
   border-radius: 0.65rem;
   border: 1px solid var(--line);
   padding: 0.25em;
@@ -553,6 +563,8 @@ body {
 [data-part="task-menu-item"][data-highlighted],
 [data-part="task-menu-item"]:focus-visible {
   background: var(--accent-bg);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 [data-part="task-toast"] {
@@ -779,4 +791,90 @@ body {
 .editor-danger,
 .editor-error {
   color: var(--warning);
+}
+
+[data-task-grip] {
+  flex: none;
+  inline-size: var(--task-target);
+  block-size: var(--task-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+[data-task-grip] span {
+  font-size: 1.3em;
+}
+
+[data-task-grip][aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+[data-task-dnd][data-dragging] [data-part="task-sections"] {
+  align-items: stretch;
+  scroll-snap-type: none;
+  cursor: grabbing;
+  user-select: none;
+}
+
+[data-part="task-row"][data-dragging] {
+  opacity: 0.55;
+}
+
+[data-task-destination] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+[data-task-drop] {
+  position: relative;
+}
+
+[data-task-drop]::after {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  height: 3px;
+  border-radius: 1rem;
+  background: var(--accent);
+  content: "";
+  pointer-events: none;
+}
+
+[data-task-drop="before"]::after {
+  inset-block-start: -2px;
+}
+
+[data-task-drop="after"]::after {
+  inset-block-end: -2px;
+}
+
+[data-part="task-announcement"] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.editor-hint {
+  display: block;
+  color: var(--muted);
+}
+
+[data-part="task-drag-preview"] {
+  display: grid;
+  align-content: center;
+  padding: 0.5em 0.75em;
+  border: 2px solid var(--accent);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  box-shadow: 0 0.25rem 0.75rem #0003;
 }

@@ -8,6 +8,8 @@ import {
   boardProps,
   chores,
   exampleOccurrence,
+  personView,
+  savedViews,
   routinesView,
   sharedDone,
 } from "./board-fixtures.ts";
@@ -55,6 +57,20 @@ const TaskBoardExample = Html.component({
 
 export const TaskBoardCases = Case.make(TaskBoardExample, {
   editable: { props: {}, layer: boardFake(chores, undefined, undefined, undefined, "editable") },
+  "settled-and-draggable": {
+    props: {},
+    layer: boardFake(
+      chores,
+      undefined,
+      [{ ...personView, settled: true }, routinesView],
+      undefined,
+      "editable",
+    ),
+  },
+  "sorted-by-title": {
+    props: {},
+    layer: boardFake(chores, undefined, [{ ...personView, sort: "title" }, ...savedViews.slice(1)]),
+  },
   "recovering-conflict": {
     props: { live: true },
     layer: boardFake(chores, undefined, undefined, undefined, "conflict"),

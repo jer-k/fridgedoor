@@ -27,6 +27,14 @@ export default defineConfig({
       },
       {
         test: {
+          name: "@fridgedoor/dnd",
+          root: "packages/dnd",
+          include: ["test/**/*.test.ts"],
+          environment: "happy-dom",
+        },
+      },
+      {
+        test: {
           name: "@fridgedoor/storybook",
           root: "packages/storybook",
           include: ["test/**/*.test.ts"],

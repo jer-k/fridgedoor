@@ -1,19 +1,21 @@
 import { FirstRun } from "#components/first-run";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Menu, Tabs } from "effect/ui/kit";
+import { DragArea, Placement } from "@fridgedoor/dnd";
 import type { Member } from "@fridgedoor/domain/calendar";
 import {
   Task,
   TaskCompletionTarget,
   TaskOccurrenceQuery,
+  TaskOrder,
   TaskSlotStatus,
   type TaskOccurrence,
   TaskView,
 } from "@fridgedoor/domain/tasks";
-import { Clock, Effect, Layer, Predicate, Schema, Stream } from "effect";
+import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -24,7 +26,17 @@ import {
   localDay,
   nextBoardRefresh,
 } from "./board-time.ts";
-import { groupBoard, type BoardRow, type Slot } from "./group-board.ts";
+import { AnimateSettling } from "./board-motion.ts";
+import {
+  DragSource,
+  type DropTarget,
+  dropPlacement,
+  changesSectionOrder,
+  positionChanges,
+  projectMove,
+  sectionMove,
+} from "./board-order.ts";
+import { groupBoard, type BoardRow, type Section, type Slot } from "./group-board.ts";
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
 import { DeleteView, SaveView, TaskViewEditorNoDeps } from "./task-view-editor.ts";
 
@@ -53,7 +65,23 @@ const CompletionPatch = Schema.Struct({
   patchStatus: TaskSlotStatus,
 });
 
+const MoveDestination = Schema.Struct({
+  viewId: Schema.String,
+  sectionId: Schema.String,
+  title: Schema.NullOr(Schema.String),
+  taskId: Schema.String,
+  occurrenceKey: Schema.String,
+});
+
+const missingDestination = (title: string | null) =>
+  `This chore can’t appear in ${title ?? "the destination"} in this view.`;
+
 export const TaskBoardMessage = UiSchema.TaggedEnum({
+  DroppedTask: { item: Schema.String, zone: Schema.String, placement: Placement },
+  PickedMove: { source: DragSource, sectionId: Schema.String },
+  SavedTaskOrder: { destination: Schema.NullOr(MoveDestination) },
+  RejectedTaskOrder: { reason: Schema.String },
+  WaitedToSettle: { revision: Schema.Int },
   ClickedAddTask: {},
   ClickedTaskTitle: { taskId: Schema.String },
   RequestedOpenViewsMenu: {},
@@ -148,6 +176,30 @@ export class WriteCompletion extends Command.Service<WriteCompletion>()("tasks/W
   );
 }
 
+export class WriteTaskOrder extends Command.Service<WriteTaskOrder>()("tasks/WriteTaskOrder", {
+  args: { entries: TaskOrder },
+  success: Schema.Void,
+  error: Schema.String,
+  invalidates: () => [ListTasks, ListTaskOccurrences],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) =>
+        ({ entries }) =>
+          api.tasks
+            .reorder({ payload: entries })
+            .pipe(
+              Effect.mapError((error) =>
+                Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error)
+                  ? "The board changed on another device. Try moving the chore again."
+                  : "Couldn’t move this chore. Try again.",
+              ),
+            ),
+    ),
+  );
+}
+
 export class RefreshBoard extends Command.Service<RefreshBoard>()("tasks/RefreshBoard", {
   args: { all: Schema.Boolean },
   invalidates: ({ all }) =>
@@ -199,6 +251,12 @@ const Board = Html.component({
     openMenu: Schema.NullOr(Schema.String),
     error: Schema.NullOr(WriteError),
     pendingWrites: Schema.Array(CompletionPatch),
+    heldStatuses: Schema.Array(CompletionPatch),
+    settleRevision: Schema.Int,
+    animatedRevision: Schema.Int,
+    pendingOrder: Schema.NullOr(TaskOrder),
+    moveError: Schema.NullOr(Schema.String),
+    announcement: Schema.String,
     editor: Schema.NullOr(BoardEditor),
     viewsMenuOpen: Schema.Boolean,
   }),
@@ -229,7 +287,8 @@ const writeSlot = Board.update("PickedTaskMenuAction", ($, { slot, status }) => 
   const { slotId } = slot;
   const { now, pendingWrites } = $.model;
 
-  if (pendingWrites.some((write) => write.slotId === slotId)) return $.model;
+  if ($.model.pendingOrder !== null || pendingWrites.some((write) => write.slotId === slotId))
+    return $.model;
 
   const occurrence = getValue($.queries.occurrences)?.find((occurrence) =>
     matchesTarget(occurrence, slot.target),
@@ -244,8 +303,24 @@ const writeSlot = Board.update("PickedTaskMenuAction", ($, { slot, status }) => 
       : status;
 
   const patch: typeof CompletionPatch.Type = { ...slot, patchStatus };
+  const view = selectedView(getValue($.queries.views) ?? [], $.props.viewId);
+  const previous = occurrence.slots.find(({ memberId }) => memberId === slot.slotMemberId);
+  const { heldStatuses, settleRevision } = $.model;
+  const settling = view?.settled === true && previous !== undefined;
 
-  return $.evolve({ openMenu: null, error: null, pendingWrites: [...pendingWrites, patch] }).run(
+  const held =
+    settling && !heldStatuses.some((item) => item.slotId === slotId)
+      ? [...heldStatuses, { ...slot, patchStatus: previous.status }]
+      : heldStatuses;
+
+  return $.evolve({
+    openMenu: null,
+    error: null,
+    moveError: null,
+    pendingWrites: [...pendingWrites, patch],
+    heldStatuses: held,
+    settleRevision: settleRevision + Number(settling),
+  }).run(
     WriteCompletion.make({ ...patch, status, timeZone }).pipe(
       Command.match({
         onSuccess: () => TaskBoardMessage.SucceededWriteCompletion({ slotId }),
@@ -256,6 +331,207 @@ const writeSlot = Board.update("PickedTaskMenuAction", ($, { slot, status }) => 
   );
 });
 
+type BoardUpdate = Parameters<typeof writeSlot>[0];
+
+const slotKey = (occurrence: TaskOccurrence, memberId: string | null) =>
+  JSON.stringify([occurrence.id, memberId]);
+
+function readBoard(
+  queries: BoardUpdate["queries"],
+  props: BoardUpdate["props"],
+  model: BoardUpdate["model"],
+) {
+  const view = selectedView(getValue(queries.views) ?? [], props.viewId);
+  const tasks = getValue(queries.tasks);
+  const members = getValue(queries.members);
+  const items = getValue(queries.occurrences);
+  const { now, pendingOrder, pendingWrites, heldStatuses } = model;
+
+  if (
+    view === undefined ||
+    tasks === undefined ||
+    members === undefined ||
+    items === undefined ||
+    now === null
+  )
+    return null;
+
+  const today = localDay(now, props.timeZone);
+  const positions = new Map(tasks.map(({ id, position }) => [id, position]));
+  let occurrences = pendingWrites.reduce(patchSlot, items);
+
+  for (const entry of pendingOrder ?? []) {
+    positions.set(entry.id, entry.position);
+    const task = tasks.find(({ id }) => id === entry.id);
+
+    if (task !== undefined) {
+      occurrences = projectMove(occurrences, task, entry, now, props.timeZone);
+    }
+  }
+
+  const held = new Map(heldStatuses.map(({ slotId, patchStatus }) => [slotId, patchStatus]));
+  const { days } = boardRange(now, props.timeZone, view.range);
+
+  const sections = groupBoard(view, occurrences, members, {
+    today,
+    days,
+    positions,
+    orderingStatus: (occurrence, slot) =>
+      held.get(slotKey(occurrence, slot.memberId)) ?? slot.status,
+  });
+
+  return {
+    sections,
+    view,
+    tasks,
+    members,
+    occurrences,
+    today,
+    days,
+    now,
+    timeZone: props.timeZone,
+  };
+}
+
+type BoardState = NonNullable<ReturnType<typeof readBoard>>;
+
+function rowSource(board: BoardState, source: typeof DragSource.Type) {
+  if (board.view.id !== source.viewId || board.view.sort !== "manual") return null;
+
+  const section = board.sections.find(({ id }) => id === source.sectionId);
+  const row = section?.rows.find(({ occurrence }) => occurrence.id === source.rowId);
+  const task = board.tasks.find(({ id }) => id === row?.occurrence.taskId);
+
+  return section === undefined || row === undefined || task === undefined
+    ? null
+    : { section, row, task };
+}
+
+function planDrop(board: BoardState, source: typeof DragSource.Type, target: DropTarget) {
+  const origin = rowSource(board, source);
+  const destination = board.sections.find(({ id }) => id === target.sectionId);
+
+  if (origin === null || destination === undefined) return null;
+
+  const { section, row, task } = origin;
+
+  if (task.version !== source.version) {
+    return "The board changed on another device. Try moving the chore again.";
+  }
+
+  const move = sectionMove(task, board.view.groupBy, section, destination);
+
+  if (Predicate.isString(move)) return move;
+
+  if (source.sectionId === target.sectionId && target.rowId === source.rowId) return null;
+
+  if (section.id === destination.id) {
+    const placement = dropPlacement(destination, task.id, row.priority, target);
+
+    return changesSectionOrder(section, task.id, row.priority, placement.anchor)
+      ? { task, move, destination, occurrenceKey: null, ...placement }
+      : null;
+  }
+
+  const { occurrenceKey } = row.occurrence;
+
+  const cycle = board.occurrences.filter(
+    (item) => item.taskId === task.id && item.occurrenceKey === occurrenceKey,
+  );
+
+  const projected = projectMove(cycle, task, move, board.now, board.timeZone);
+
+  const preview = groupBoard(board.view, projected, board.members, {
+    days: board.days,
+    today: board.today,
+    positions: new Map(),
+  });
+
+  const destinationRow = preview.find(({ id }) => id === destination.id)?.rows[0];
+
+  if (destinationRow === undefined) {
+    return missingDestination(destination.title);
+  }
+
+  return {
+    task,
+    move,
+    destination,
+    occurrenceKey,
+    ...dropPlacement(destination, task.id, destinationRow.priority, target),
+  };
+}
+
+const writeOrder = Board.update("PickedMove", ($, message) => {
+  const { source, sectionId } = message;
+  const target = { sectionId, rowId: null, after: true };
+
+  return saveDrop($, source, target);
+});
+
+function saveDrop($: BoardUpdate, source: typeof DragSource.Type, target: DropTarget) {
+  const closed = $.evolve({ openMenu: null });
+
+  if ($.model.pendingOrder !== null || $.model.pendingWrites.length > 0) return closed;
+
+  const board = readBoard($.queries, $.props, $.model);
+  const plan = board === null ? null : planDrop(board, source, target);
+
+  if (board === null || plan === null) return closed;
+
+  if (Predicate.isString(plan)) return closed.evolve({ moveError: plan, announcement: "" });
+
+  const { task, destination, occurrenceKey, move, anchor } = plan;
+  const entries = positionChanges(board.tasks, task, anchor, move);
+
+  if (entries.length === 0) return closed.evolve({ announcement: "Order unchanged." });
+
+  return closed
+    .evolve({
+      pendingOrder: entries,
+      moveError: null,
+      error: null,
+      announcement: `Moving ${task.title}${destination.title === null ? "" : ` in ${destination.title}`}.`,
+    })
+    .run(
+      WriteTaskOrder.make({ entries }).pipe(
+        Command.match({
+          onSuccess: () =>
+            TaskBoardMessage.SavedTaskOrder({
+              destination:
+                occurrenceKey === null
+                  ? null
+                  : {
+                      viewId: board.view.id,
+                      sectionId: destination.id,
+                      title: destination.title,
+                      taskId: task.id,
+                      occurrenceKey,
+                    },
+            }),
+          onFailure: (reason) => TaskBoardMessage.RejectedTaskOrder({ reason }),
+        }),
+        Command.afterRefetch("5 seconds"),
+      ),
+    );
+}
+
+const readDragSource = Schema.decodeUnknownOption(Schema.fromJsonString(DragSource));
+
+function dropTarget(zone: string, placement: typeof Placement.Type): DropTarget | null {
+  if (placement === "inside") return { sectionId: zone, rowId: null, after: true };
+
+  const target = Option.getOrUndefined(readDragSource(zone));
+
+  return target === undefined
+    ? null
+    : { sectionId: target.sectionId, rowId: target.rowId, after: placement === "after" };
+}
+
+type BoardNode = View.Content<typeof TaskBoardMessage.Type>;
+
+type DragParts = Component.Headless.Parts<typeof DragArea>;
+
 type BoardHtml = Html.H<typeof TaskBoardMessage.Type>;
 
 interface RowContext {
@@ -265,6 +541,11 @@ interface RowContext {
   readonly openMenu: string | null;
   readonly day: string | null;
   readonly busySlots: ReadonlySet<string>;
+  readonly source: typeof DragSource.Type | null;
+  readonly destinations: ReadonlyArray<Section>;
+  readonly dragArea?: DragParts | undefined;
+  readonly landing?: DropTarget | null | undefined;
+  readonly orderBusy: boolean;
 }
 
 const MemberDot = (h: BoardHtml, member: typeof Member.Type) =>
@@ -324,7 +605,7 @@ const SlotControls = (
   if (day !== null) daySuffix = day === "Today" ? " today" : ` on ${day}`;
 
   const label = `${title}${memberSuffix}${daySuffix}`;
-  const slotId = JSON.stringify([occurrence.id, current.memberId]);
+  const slotId = slotKey(occurrence, current.memberId);
   const menuId = JSON.stringify([sectionId, slotId]);
 
   const slot = {
@@ -341,13 +622,23 @@ const SlotControls = (
   const isDone = current.status === "done";
   const isSkipped = current.status === "skipped";
   const isMissed = current.status === "missed";
-  const busy = busySlots.has(slotId);
+  const busy = busySlots.has(slotId) || context.orderBusy;
 
-  const menuItems = isDone
-    ? [{ value: "undo", label: "Undo" }]
-    : isSkipped
-      ? [{ value: "undo", label: "Unskip" }]
-      : [{ value: "skipped", label: "Skip" }];
+  const actions = isMissed
+    ? []
+    : isDone
+      ? [{ value: "undo", label: "Undo" }]
+      : isSkipped
+        ? [{ value: "undo", label: "Unskip" }]
+        : [{ value: "skipped", label: "Skip" }];
+
+  const moveItems = context.destinations.map(({ id, title }) => ({
+    value: id,
+    label: `Move to ${title}`,
+    disabled: busySlots.size > 0,
+  }));
+
+  const menuItems = [...actions, ...moveItems];
 
   return h.div
     .key(slotId)
@@ -374,7 +665,7 @@ const SlotControls = (
               .attrs({ "data-part": "task-check", "aria-hidden": "true" })
               .style({ "--task-check-fill": assigned?.colour }),
           ),
-        isMissed
+        menuItems.length === 0
           ? null
           : Menu(h, {
               key: menuId,
@@ -389,7 +680,9 @@ const SlotControls = (
                 Picked: ({ value }) =>
                   value === "undo" || value === "skipped"
                     ? TaskBoardMessage.PickedTaskMenuAction({ slot, status: value })
-                    : undefined,
+                    : context.source === null
+                      ? undefined
+                      : TaskBoardMessage.PickedMove({ source: context.source, sectionId: value }),
                 Highlighted: () => undefined,
                 RequestedQuery: () => undefined,
                 Settled: () => undefined,
@@ -403,7 +696,7 @@ const SlotControls = (
                       "data-part": "task-menu-trigger",
                     })
                     .children("⋯"),
-                  menu.positioner(h.div).children(
+                  menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
                     menu
                       .popup(h.div)
                       .attr("data-part", "task-menu")
@@ -422,13 +715,34 @@ const SlotControls = (
     );
 };
 
-const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: string) => {
+const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: string): BoardNode => {
   const { occurrence, slots, late } = row;
   const { title, icon, due, dueInstant } = occurrence;
   const finished = slots.every(({ status }) => status === "done" || status === "skipped");
   const missed = slots.every(({ status }) => status === "missed");
   const inline = context.layout === "columns" && slots.length === 1;
   const firstSlot = slots[0];
+  const { source, dragArea, landing } = context;
+  const id = JSON.stringify(source);
+  const marked = landing?.sectionId === context.sectionId && landing.rowId === occurrence.id;
+  const item = h.li.key(occurrence.id);
+
+  const rowElement =
+    dragArea === undefined || source === null
+      ? item
+      : dragArea.zone(dragArea.item(item, id, { handle: true }), id, "vertical");
+
+  const grip =
+    dragArea === undefined || source === null
+      ? null
+      : dragArea
+          .handle(h.button, id)
+          .attrs({
+            type: "button",
+            "data-task-grip": "",
+            "aria-label": `Reorder ${title}${context.day === null ? "" : ` on ${context.day}`}`,
+          })
+          .children(h.span.attr("aria-hidden", "true").children("⠿"));
 
   const time =
     dueInstant !== null && due?._tag !== "Date"
@@ -437,14 +751,16 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
         )
       : null;
 
-  return h.li
-    .key(occurrence.id)
+  return rowElement
     .attrs({
       "data-part": "task-row",
+      "data-task-row-id": occurrence.id,
+      "data-task-drop": marked ? (landing.after ? "after" : "before") : undefined,
       "data-state": missed ? "missed" : finished ? "finished" : "open",
       "data-inline-controls": inline ? "" : undefined,
     })
     .children(
+      grip,
       h.div.attr("data-part", "task-description").children(
         icon === undefined
           ? null
@@ -481,10 +797,56 @@ export const TaskBoardNoDeps = Board.make({
     openMenu: null,
     error: props.initialError ?? null,
     pendingWrites: [],
+    heldStatuses: [],
+    settleRevision: 0,
+    animatedRevision: 0,
+    pendingOrder: null,
+    moveError: null,
+    announcement: "",
     editor: null,
     viewsMenuOpen: false,
   }),
   update: {
+    DroppedTask: ($, { item, zone, placement }) => {
+      const source = Option.getOrUndefined(readDragSource(item));
+      const target = dropTarget(zone, placement);
+
+      return source === undefined || target === null ? $.model : saveDrop($, source, target);
+    },
+    PickedMove: writeOrder,
+    SavedTaskOrder: ($, { destination }) => {
+      const saved = $.evolve({ pendingOrder: null });
+
+      if (destination !== null) {
+        const board = readBoard($.queries, $.props, { ...$.model, pendingOrder: null });
+
+        if (board?.view.id === destination.viewId) {
+          const section = board.sections.find(({ id }) => id === destination.sectionId);
+
+          const landed = section?.rows.some(
+            ({ occurrence }) =>
+              occurrence.taskId === destination.taskId &&
+              occurrence.occurrenceKey === destination.occurrenceKey,
+          );
+
+          if (!landed)
+            return saved.evolve({
+              moveError: missingDestination(destination.title),
+              announcement: "",
+            });
+        }
+      }
+
+      return saved.evolve({ announcement: "Chore moved." });
+    },
+    RejectedTaskOrder: ($, { reason }) =>
+      $.evolve({ pendingOrder: null, moveError: reason, announcement: "" }).run(
+        RefreshBoard.make({ all: true }),
+      ),
+    WaitedToSettle: ($, { revision }) =>
+      revision === $.model.settleRevision
+        ? $.evolve({ heldStatuses: [], animatedRevision: revision })
+        : $.model,
     ClickedAddTask: ($) =>
       $.evolve({
         editor: BoardEditor.NewTask({
@@ -535,7 +897,9 @@ export const TaskBoardNoDeps = Board.make({
         : $.emit(TaskBoardEvents.RequestedView({ viewId: fallback?.id }));
     },
     SelectedViewTabs: ($, { viewId }) =>
-      $.evolve({ openMenu: null }).emit(TaskBoardEvents.RequestedView({ viewId })),
+      $.evolve({ openMenu: null, heldStatuses: [] }).emit(
+        TaskBoardEvents.RequestedView({ viewId }),
+      ),
     RequestedOpenTaskMenu: ($, { menuId }) => $.evolve({ openMenu: menuId }),
     RequestedCloseTaskMenu: ($, { menuId }) =>
       $.model.openMenu === menuId ? $.evolve({ openMenu: null }) : $.model,
@@ -554,8 +918,9 @@ export const TaskBoardNoDeps = Board.make({
       $.evolve({
         pendingWrites: $.model.pendingWrites.filter((write) => write.slotId !== slotId),
         error: reason,
+        heldStatuses: $.model.heldStatuses.filter((write) => write.slotId !== slotId),
       }),
-    DismissedError: ($) => $.evolve({ error: null }),
+    DismissedError: ($) => $.evolve({ error: null, moveError: null }),
     ClickedRetry: ($) => $.run(RefreshBoard.make({ all: true })),
     ReceivedChange: ($) => $.run(RefreshBoard.make({ all: true })),
     ResumedBoard: ($) => $.run(SampleBoardClock.make()),
@@ -577,7 +942,18 @@ export const TaskBoardNoDeps = Board.make({
           )
         : null;
 
-    if (!model.live) return [missingView];
+    const settle =
+      model.heldStatuses.length === 0
+        ? null
+        : Subscription.make("settle", model.settleRevision, (revision) =>
+            Stream.fromEffect(
+              Effect.sleep("160 millis").pipe(
+                Effect.as(TaskBoardMessage.WaitedToSettle({ revision })),
+              ),
+            ),
+          );
+
+    if (!model.live) return [missingView, settle];
 
     const wakeAt =
       model.now === null
@@ -586,6 +962,7 @@ export const TaskBoardNoDeps = Board.make({
 
     return [
       missingView,
+      settle,
       Subscription.make(
         "changes",
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(TaskBoardMessage.ReceivedChange())),
@@ -664,61 +1041,154 @@ export const TaskBoardNoDeps = Board.make({
           );
       }
 
+      const board = readBoard(h.queries, h.props, model);
+
+      if (board === null) return null;
+
+      const { sections, today } = board;
       const byId = new Map(members.value.map((member) => [member.id, member]));
-      const today = localDay(model.now, timeZone);
+      const taskById = new Map(board.tasks.map((task) => [task.id, task]));
       const showRowDay = view.range === "week" && view.groupBy !== "due";
-
       const busySlots = new Set(model.pendingWrites.map(({ slotId }) => slotId));
-      const rows = model.pendingWrites.reduce(patchSlot, occurrences.value);
+      const manual = view.sort === "manual";
 
-      const sections = groupBoard(view, rows, members.value, {
-        today,
-        days: range.days,
-        positions: new Map(tasks.value.map(({ id, position }) => [id, position])),
-      });
+      const sourceFor = (sectionId: string, row: BoardRow) => {
+        const task = taskById.get(row.occurrence.taskId);
 
-      return h.div.attrs({ "data-part": "task-sections", "data-layout": view.layout }).children(
-        sections.length === 0
-          ? h.p("No tasks in this view.")
-          : sections.map((section) =>
-              h.section
-                .key(section.id)
-                .attr("data-part", "task-section")
-                .children(
-                  section.title === null
-                    ? null
-                    : h.h3
-                        .attr("data-part", "task-section-title")
-                        .children(
-                          section.member === undefined ? null : MemberDot(h, section.member),
-                          section.title,
-                        ),
-                  section.rows.length === 0
-                    ? h.p.attr("data-part", "task-empty").children("No tasks")
-                    : h.ul.attr("data-part", "task-rows").children(
-                        section.rows.map((row) =>
-                          TaskRow(
-                            h,
-                            row,
-                            {
-                              sectionId: section.id,
-                              layout: view.layout,
-                              byId,
-                              openMenu: model.openMenu,
-                              busySlots,
-                              day: showRowDay
-                                ? row.occurrence.day === today
-                                  ? "Today"
-                                  : dayLabel(row.occurrence.day)
-                                : null,
-                            },
-                            timeZone,
+        return manual && task !== undefined
+          ? { viewId: view.id, sectionId, rowId: row.occurrence.id, version: task.version }
+          : null;
+      };
+
+      const canMove = view.groupBy === "member" || view.groupBy === "partOfDay";
+      const orderBusy = model.pendingOrder !== null;
+
+      const layout = sections.flatMap(({ id, rows }) => [
+        id,
+        ...rows.map(({ occurrence, slots, late }) => JSON.stringify([occurrence.id, late, slots])),
+      ]);
+
+      const renderSections = (dragArea?: DragParts): ReturnType<BoardHtml["div"]["attr"]> => {
+        const source = Option.getOrUndefined(readDragSource(dragArea?.dragging ?? ""));
+
+        const hit =
+          dragArea?.over == null ? null : dropTarget(dragArea.over.zone, dragArea.over.placement);
+
+        const plan = source === undefined || hit === null ? null : planDrop(board, source, hit);
+        const landing = Predicate.isString(plan) ? null : plan?.target;
+        const columns = h.div.attrs({ "data-part": "task-sections", "data-layout": view.layout });
+
+        return columns.children(
+          sections.length === 0
+            ? h.p("No tasks in this view.")
+            : sections.map((section) => {
+                const base = h.section.key(section.id);
+                const zone = dragArea === undefined ? base : dragArea.zone(base, section.id);
+
+                return zone
+                  .attrs({
+                    "data-part": "task-section",
+                    "data-task-section-id": section.id,
+                    "data-task-destination": landing?.sectionId === section.id ? "" : undefined,
+                  })
+                  .children(
+                    section.title === null
+                      ? null
+                      : h.h3
+                          .attr("data-part", "task-section-title")
+                          .children(
+                            section.member === undefined ? null : MemberDot(h, section.member),
+                            section.title,
+                          ),
+                    section.rows.length === 0
+                      ? h.p.attr("data-part", "task-empty").children("No tasks")
+                      : h.ul.attr("data-part", "task-rows").children(
+                          section.rows.map((row) =>
+                            TaskRow(
+                              h,
+                              row,
+                              {
+                                sectionId: section.id,
+                                layout: view.layout,
+                                byId,
+                                busySlots,
+                                dragArea,
+                                landing,
+                                openMenu: model.openMenu,
+                                orderBusy,
+                                source: sourceFor(section.id, row),
+                                destinations:
+                                  manual && canMove
+                                    ? sections.filter(({ id }) => id !== section.id)
+                                    : [],
+                                day: showRowDay
+                                  ? row.occurrence.day === today
+                                    ? "Today"
+                                    : dayLabel(row.occurrence.day)
+                                  : null,
+                              },
+                              timeZone,
+                            ),
                           ),
                         ),
-                      ),
-                ),
-            ),
+                  );
+              }),
+        );
+      };
+
+      const labels = Object.fromEntries(
+        sections.flatMap<readonly [string, string]>((section) => [
+          [section.id, section.title ?? "Tasks"],
+          ...section.rows.map(
+            (row) =>
+              [
+                JSON.stringify(sourceFor(section.id, row)),
+                section.title === null
+                  ? row.occurrence.title
+                  : `${row.occurrence.title} in ${section.title}`,
+              ] as const,
+          ),
+        ]),
       );
+
+      const content: BoardNode = manual
+        ? DragArea(h, {
+            key: view.id,
+            props: {
+              labels,
+              pressDelay: 180,
+              disabled: orderBusy || busySlots.size > 0 || model.editor !== null,
+            },
+            onEmit: {
+              Dropped: ({ item, zone, placement }) =>
+                TaskBoardMessage.DroppedTask({ item, zone, placement }),
+              PutBack: () => undefined,
+            },
+            view: (dragArea: DragParts): BoardNode =>
+              dragArea
+                .root(h.div.attr("data-task-dnd", ""))
+                .children(
+                  renderSections(dragArea),
+                  dragArea.via === "pointer" && dragArea.dragging !== null
+                    ? dragArea
+                        .preview(h.div.attr("data-part", "task-drag-preview"))
+                        .children(labels[dragArea.dragging])
+                    : null,
+                  dragArea.announcer(h.div.attr("data-part", "task-drag-announcement")),
+                  dragArea.instructions(h.div.attr("data-part", "task-drag-instructions")),
+                ),
+          })
+        : renderSections();
+
+      return view.settled
+        ? h.div
+            .onMount(
+              AnimateSettling({ revision: model.animatedRevision, layout }).pipe(
+                Mount.map(() => Component.noop),
+              ),
+            )
+            .children(content)
+        : content;
     };
 
     const memberList = getValue(members) ?? [];
@@ -823,7 +1293,7 @@ export const TaskBoardNoDeps = Board.make({
                 menu
                   .trigger({ element: h.button.class("editor-button task-views-trigger") })
                   .children("Views"),
-                menu.positioner(h.div).children(
+                menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
                   menu
                     .popup(h.div)
                     .attrs({ "data-part": "task-menu", "aria-label": "Views" })
@@ -872,7 +1342,15 @@ export const TaskBoardNoDeps = Board.make({
                   ?.children(renderBoard()),
               ),
           }),
-      model.error === null
+      h.span
+        .attrs({
+          "data-part": "task-announcement",
+          role: "status",
+          "aria-live": "polite",
+          "aria-atomic": "true",
+        })
+        .children(model.announcement),
+      model.error === null && model.moveError === null
         ? null
         : h.div
             .attr("data-part", "task-toast")
@@ -880,9 +1358,10 @@ export const TaskBoardNoDeps = Board.make({
               h.p
                 .attr("role", "alert")
                 .children(
-                  model.error === "conflict"
-                    ? "Can’t undo this task because a later cycle already has activity."
-                    : "Couldn’t save this change. Try again.",
+                  model.moveError ??
+                    (model.error === "conflict"
+                      ? "Can’t undo this task because a later cycle already has activity."
+                      : "Couldn’t save this change. Try again."),
                 ),
               h.button
                 .attrs({ type: "button", "aria-label": "Dismiss error" })
@@ -901,6 +1380,7 @@ export const TaskBoard = TaskBoardNoDeps.pipe(
       ListTasks.layer,
       ListTaskOccurrences.layer,
       WriteCompletion.layer,
+      WriteTaskOrder.layer,
       SaveTask.layer,
       DeleteTask.layer,
       SaveView.layer,

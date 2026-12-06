@@ -46,6 +46,7 @@ import {
   TaskErrors,
   TaskOccurrence,
   TaskOccurrenceQuery,
+  TaskOrder,
   TaskView,
   TaskViewDetails,
 } from "./tasks.ts";
@@ -291,6 +292,11 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
   HttpApiEndpoint.delete("remove", "/api/tasks/:taskId", {
     params: taskParams,
     query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("reorder", "/api/task-order", {
+    payload: TaskOrder,
     success: HttpApiSchema.NoContent,
     error: TaskErrors,
   }),

@@ -103,16 +103,40 @@ cleanup
 
 Open the Late and Missed Workbench case. The occurrence query is a static
 snapshot and the board runs with a fixed clock. Laundry remains actionable.
-Stretch has a disabled ring and no Actions menu.
+Stretch has a disabled ring and offers section moves in its Actions menu.
 
 ```sh
 open TaskBoardExample/late-and-missed
 b expect --role button --name 'Mark Laundry done' --enabled
 b expect --role button --name 'Mark Stretch done' --disabled
-b expect --role button --name 'Actions for Stretch' --absent
+b expect --role button --name 'Actions for Stretch' --enabled
 l expect-state --path "$board" --props live=false --model now=1796119200000
 snap overdue
 rg -A 4 -F 'button "Laundry"' "$(b run-dir)/overdue.aria.txt" | rg -F 'Late'
 rg -A 4 -F 'button "Stretch"' "$(b run-dir)/overdue.aria.txt" | rg -F 'Missed'
+cleanup
+```
+
+## Section moves and settled order
+
+Open `TaskBoardExample/settled-and-draggable` in phone portrait. Tap Ada's
+Brush teeth Actions menu and pick Move to Sam. After the write, check that
+Sam has the task. Check it off and capture the resulting order with a live
+ARIA snapshot. The receipt includes the versioned order write and the
+settled transition.
+
+```sh
+node "$verify/instance.ts" launch
+node "$verify/instance.ts" doctor
+b open TaskBoardExample/settled-and-draggable --bare --viewport 'phone portrait'
+b tap --role button --name 'Actions for Brush teeth for Ada'
+b expect --role menuitem --name 'Move to Sam'
+snap move-menu
+b tap --role menuitem --name 'Move to Sam'
+b expect --role button --name 'Mark Brush teeth done for Sam' --enabled
+l expect-entry "$(last PickedMove)" --command 0.name=tasks/WriteTaskOrder
+b tap --role button --name 'Mark Brush teeth done for Sam'
+b expect --role button --name 'Undo Brush teeth for Sam' --enabled
+snap settled
 cleanup
 ```

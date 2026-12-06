@@ -5,6 +5,7 @@
   "references": [
     { "path": "../../packages/domain" },
     { "path": "../../packages/carousel" },
+    { "path": "../../packages/dnd" },
     { "path": "../../packages/calendar" },
     { "path": "../../packages/storybook" }
   ],

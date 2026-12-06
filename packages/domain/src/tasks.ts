@@ -6,7 +6,7 @@ import {
   UtcValue,
   ZonedValue,
 } from "@fridgedoor/calendar/model";
-import { Schema, Struct } from "effect";
+import { Effect, Schema, Struct } from "effect";
 import { HttpApiSchema } from "effect/http-api";
 import { Conflict, Id, NotFound, OccurrenceQuery, Version } from "./calendar.ts";
 
@@ -79,6 +79,29 @@ export const Task = Schema.Struct({ id: Id, ...TaskDetails.fields, version: Vers
 /** Decoded task with identity and revision. */
 export type Task = typeof Task.Type;
 
+/**
+ * Versioned position and optional definition changes for a board drop.
+ * An unchanged position with no definition changes checks the version alone.
+ */
+export const TaskOrderEntry = Schema.Struct({
+  id: Id,
+  version: Version,
+  position: TaskDetails.fields.position,
+  assignees: Schema.optionalKey(TaskDetails.fields.assignees),
+  partsOfDay: Schema.optionalKey(TaskDetails.fields.partsOfDay),
+});
+
+/** An indivisible set of task position changes, optionally including a section move. */
+export const TaskOrder = Schema.Array(TaskOrderEntry).check(
+  Schema.isNonEmpty(),
+  Schema.makeFilter((entries) => new Set(entries.map(({ id }) => id)).size === entries.length, {
+    expected: "unique task IDs",
+  }),
+);
+
+/** A decoded board drop. */
+export type TaskOrder = typeof TaskOrder.Type;
+
 /** Computed status for an individual or shared completion slot. */
 export const TaskSlotStatus = Schema.Literals(["pending", "done", "skipped", "late", "missed"]);
 
@@ -143,6 +166,7 @@ export const TaskViewDetails = Schema.Struct({
     showSkipped: Schema.Boolean,
   }),
   sort: Schema.Literals(["manual", "due", "title"]),
+  settled: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   range: Schema.Literals(["today", "week"]),
   position: Schema.Int,
 });

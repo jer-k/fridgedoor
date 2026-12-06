@@ -11,7 +11,13 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Deferred, Effect, Layer, Stream, Struct } from "effect";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
-import { RefreshBoard, SampleBoardClock, WriteCompletion } from "../../src/tasks/task-board.ts";
+import { projectMove } from "../../src/tasks/board-order.ts";
+import {
+  RefreshBoard,
+  SampleBoardClock,
+  WriteCompletion,
+  WriteTaskOrder,
+} from "../../src/tasks/task-board.ts";
 
 import { DeleteTask, SaveTask } from "../../src/tasks/task-editor.ts";
 import { DeleteView, SaveView } from "../../src/tasks/task-view-editor.ts";
@@ -36,6 +42,7 @@ export const personView: TaskView = {
   groupBy: "member",
   range: "today",
   sort: "manual",
+  settled: false,
   position: 0,
   version: "1",
   filter: {
@@ -259,6 +266,19 @@ export const boardFake = (
             : Effect.sync(() => {
                 currentViews = currentViews.filter((view) => view.id !== id);
               }),
+        ),
+        WriteTaskOrder.toLayer(({ entries }) =>
+          Effect.sync(() => {
+            for (const { id, version: _, ...patch } of entries) {
+              const task = tasks.find((item) => item.id === id);
+
+              if (task === undefined) continue;
+              occurrences = projectMove(occurrences, task, patch, initialTime, "UTC");
+              tasks = tasks.map((item) =>
+                item.id === id ? { ...task, ...patch, version: crypto.randomUUID() } : item,
+              );
+            }
+          }).pipe(Effect.delay("1 second")),
         ),
         RefreshBoard.layer,
         SampleBoardClock.layer,

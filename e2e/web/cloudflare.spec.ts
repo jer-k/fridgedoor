@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("serves the SPA and allows task completion and undo without signing in on workerd", async ({
+test("serves the SPA and allows task completion, undo and reordering without signing in on workerd", async ({
   request,
 }) => {
   const health = await request.get("/api/health");
@@ -48,7 +48,7 @@ test("serves the SPA and allows task completion and undo without signing in on w
 
   expect(created.status()).toBe(201);
 
-  const { version } = await created.json();
+  let { version } = await created.json();
 
   try {
     const timeZone = "UTC";
@@ -96,6 +96,18 @@ test("serves the SPA and allows task completion and undo without signing in on w
         }),
       ]),
     );
+
+    const order = await request.put("/api/task-order", {
+      data: [{ id, version, position: 4, partsOfDay: ["evening"] }],
+    });
+
+    expect(order.status()).toBe(204);
+
+    const changed = await (await request.get(`/api/tasks/${id}`)).json();
+
+    expect(changed.version).not.toBe(version);
+    version = changed.version;
+    expect(changed).toMatchObject({ position: 4, partsOfDay: ["evening"] });
   } finally {
     await request.delete(`/api/tasks/${id}`, { params: { version } });
   }

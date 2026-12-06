@@ -11,9 +11,10 @@ export interface BoardRow {
   readonly slots: ReadonlyArray<Slot>;
   readonly credit: Member | null;
   readonly late: boolean;
+  readonly priority: number;
 }
 
-interface Section {
+export interface Section {
   readonly id: string;
   readonly title: string | null;
   readonly member?: Member;
@@ -44,10 +45,12 @@ export function groupBoard(
     today,
     days,
     positions,
+    orderingStatus = (_, slot) => slot.status,
   }: {
     readonly today: string;
     readonly days: ReadonlyArray<string>;
     readonly positions: ReadonlyMap<string, number>;
+    readonly orderingStatus?: (occurrence: TaskOccurrence, slot: Slot) => Slot["status"];
   },
 ): ReadonlyArray<Section> {
   const { filter } = view;
@@ -102,6 +105,14 @@ export function groupBoard(
 
     const append = (key: string, visible: ReadonlyArray<Slot>) => {
       const section = sections.get(key);
+      const statuses = visible.map((slot) => orderingStatus(occurrence, slot));
+
+      const late = statuses.some(
+        (status) => status === "late" || (unfinished(status) && occurrence.day < today),
+      );
+
+      const settled = view.settled && statuses.every((status) => !unfinished(status));
+
       section?.rows.push({
         occurrence,
         slots: visible,
@@ -109,6 +120,7 @@ export function groupBoard(
         late: visible.some(
           ({ status }) => status === "late" || (unfinished(status) && occurrence.day < today),
         ),
+        priority: 2 * Number(settled) - Number(late),
       });
     };
 
@@ -159,8 +171,9 @@ export function groupBoard(
   for (const { rows } of result) {
     rows.sort(
       (a, b) =>
-        Number(b.late) - Number(a.late) ||
+        a.priority - b.priority ||
         order(a, b) ||
+        (view.sort === "manual" ? compareText(a.occurrence.taskId, b.occurrence.taskId) : 0) ||
         compareText(a.occurrence.id, b.occurrence.id) ||
         compareText(a.slots[0]?.memberId ?? "", b.slots[0]?.memberId ?? ""),
     );

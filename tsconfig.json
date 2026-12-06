@@ -8,6 +8,8 @@
     { "path": "packages/calendar/tsconfig.test.json" },
     { "path": "packages/carousel" },
     { "path": "packages/carousel/tsconfig.test.json" },
+    { "path": "packages/dnd" },
+    { "path": "packages/dnd/tsconfig.test.json" },
     { "path": "packages/storybook" },
     { "path": "packages/storybook/tsconfig.test.json" },
     { "path": "apps/server" },

@@ -20,6 +20,7 @@ export interface CompletionRow {
   readonly status: TaskCompletion["status"];
   readonly at: string;
   readonly local_day: string;
+  readonly cycle_finished: number;
 }
 
 interface Range {
@@ -123,6 +124,35 @@ export function completionSlot(
     : Result.fail(requestError("A personal completion requires an assignee"));
 }
 
+/** Find the recorded cycle boundary, or recover it from matching legacy slots. */
+export function cycleFinisher(
+  task: Task,
+  rows: ReadonlyArray<CompletionRow>,
+): CompletionRow | undefined {
+  const recorded = rows.find((row) => row.cycle_finished === 1);
+
+  if (recorded !== undefined) return recorded;
+
+  const index = new Map(rows.map((row) => [completionId("", row.part_of_day, row.slot), row]));
+  let last: CompletionRow | undefined;
+
+  for (const part of parts(task)) {
+    for (const slot of slotIds(task)) {
+      const row = index.get(completionId("", part ?? "", slot));
+
+      if (row === undefined) return undefined;
+
+      if (
+        last === undefined ||
+        earlier(Temporal.Instant.from(last.at), Temporal.Instant.from(row.at))
+      )
+        last = row;
+    }
+  }
+
+  return last;
+}
+
 /**
  * After all slots are finished, the next cycle starts on the later of the last
  * completion's stored local date plus everyDays and the previous due date plus
@@ -133,10 +163,6 @@ function currentCycle(
   schedule: Extract<Task["schedule"], { _tag: "AfterCompletion" }>,
   rows: ReadonlyArray<CompletionRow>,
 ): string {
-  const index = new Map(
-    rows.map((row) => [completionId(row.occurrence_key, row.part_of_day, row.slot), row]),
-  );
-
   const dates = [
     ...new Set(
       rows
@@ -152,21 +178,10 @@ function currentCycle(
 
   if (latest === undefined) return schedule.start;
 
-  const slots = parts(task).flatMap((part) =>
-    slotIds(task).map((slot) => index.get(completionId(latest, part ?? "", slot))),
+  const lastFinished = cycleFinisher(
+    task,
+    rows.filter((row) => row.occurrence_key === latest),
   );
-
-  if (slots.includes(undefined)) return latest;
-
-  const lastFinished = slots
-    .filter((row) => row !== undefined)
-    .reduce<CompletionRow | undefined>(
-      (last, row) =>
-        last === undefined || earlier(Temporal.Instant.from(last.at), Temporal.Instant.from(row.at))
-          ? row
-          : last,
-      undefined,
-    );
 
   if (lastFinished === undefined) return latest;
 

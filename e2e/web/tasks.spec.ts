@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
 
 async function addHouseholdMember(request: APIRequestContext) {
   const id = randomUUID();
@@ -283,4 +283,115 @@ test("saves the draft on retry after another device edits the task", async ({ pa
   await expect(editor.getByRole("button")).toHaveText(["Close"]);
   await editor.getByRole("button", { name: "Close" }).tap();
   await expect(editor).toHaveCount(0);
+});
+
+async function expectMenuWithoutNativeChrome(menu: Locator) {
+  const positioner = menu.locator("..");
+
+  await expect(menu).toHaveCSS("outline-style", "none");
+  await expect(positioner).toHaveCSS("outline-style", "none");
+  await expect(positioner).toHaveCSS("border-top-width", "0px");
+  await expect(positioner).toHaveCSS("padding-top", "0px");
+  await expect(positioner).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+}
+
+test("toggles settled ordering, keeps completion feedback and restores order on undo on a phone", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.skip(!testInfo.project.name.endsWith("phone portrait"), "Exercises the 390×844 app layout");
+  const id = randomUUID();
+  const member = `Kit ${id.slice(0, 8)}`;
+  const first = `A Wash ${id.slice(0, 8)}`;
+  const second = `B Fold ${id.slice(0, 8)}`;
+  const viewName = `Chores ${id.slice(0, 8)}`;
+
+  expect(
+    (
+      await request.post("/api/members", {
+        data: { id, name: member, colour: "#27634c" },
+      })
+    ).ok(),
+  ).toBe(true);
+
+  for (const [position, title] of [first, second].entries()) {
+    expect(
+      (
+        await request.post("/api/tasks", {
+          data: {
+            id: `${id}-task-${position}`,
+            title,
+            assignees: [id],
+            completion: "any",
+            // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- Public wire format.
+            schedule: { _tag: "Once" },
+            partsOfDay: [],
+            position,
+          },
+        })
+      ).ok(),
+    ).toBe(true);
+  }
+
+  expect(
+    (
+      await request.post("/api/task-views", {
+        data: {
+          id,
+          name: viewName,
+          sort: "manual",
+          groupBy: "member",
+          range: "today",
+          layout: "list",
+          filter: {
+            members: [id],
+            partsOfDay: null,
+            includeUnassigned: false,
+            showCompleted: false,
+            showSkipped: false,
+          },
+          position: 2,
+        },
+      })
+    ).ok(),
+  ).toBe(true);
+
+  await page.goto(`/tasks?view=${id}`);
+  await page.getByRole("button", { name: "Views", exact: true }).tap();
+  const viewsMenu = page.getByRole("menu", { name: "Views" });
+  await expectMenuWithoutNativeChrome(viewsMenu);
+  await viewsMenu.getByRole("menuitem", { name: "Edit view" }).tap();
+  const settings = page.getByRole("dialog", { name: "Edit view" });
+  await settings.getByRole("checkbox", { name: "Settle checked-off chores" }).check();
+  await expect(settings.getByRole("checkbox", { name: "Show completed tasks" })).toBeChecked();
+  await settings.getByRole("button", { name: "Save view" }).tap();
+  await expect(settings).toHaveCount(0);
+
+  const titles = page.getByRole("button", { name: new RegExp(`^(?:${first}|${second})$`) });
+  await expect(titles).toHaveText([first, second]);
+  const menuTrigger = page.getByRole("button", { name: `Actions for ${first} for ${member}` });
+  await menuTrigger.tap();
+  const menu = page.getByRole("menu");
+  await expectMenuWithoutNativeChrome(menu);
+  await menu.evaluate((node) => {
+    const options = { preventScroll: true, focusVisible: true };
+    node.focus(options);
+  });
+  await expect(menu).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Escape");
+  await menuTrigger.press("ArrowDown");
+  const skip = menu.getByRole("menuitem", { name: "Skip" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Escape");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const toggle = page.getByRole("button", { name: `Mark ${first} done for ${member}` });
+  const undo = page.getByRole("button", { name: `Undo ${first} for ${member}` });
+  await toggle.tap();
+  await expect(undo).toHaveAttribute("aria-pressed", "true");
+  await expect(titles).toHaveText([second, first]);
+  await expect(undo).toBeEnabled();
+  await undo.tap();
+  await expect(titles).toHaveText([first, second]);
 });
