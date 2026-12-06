@@ -1,5 +1,5 @@
 import { Carousel } from "@fridgedoor/components/carousel";
-import { componentStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { componentStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { CarouselDemo } from "./carousel-demo.ts";
 
 const meta: Meta = {

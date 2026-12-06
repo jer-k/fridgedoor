@@ -1,5 +1,10 @@
 import { Carousel } from "@fridgedoor/components/carousel";
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { NestedCountdownCases } from "./nested-countdown.cases.ts";
 
 const meta: Meta = {

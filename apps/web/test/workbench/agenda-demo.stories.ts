@@ -1,5 +1,10 @@
 import { Agenda } from "@fridgedoor/calendar/ui";
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { AgendaDemoCases } from "./agenda-demo.cases.ts";
 
 const meta: Meta = {

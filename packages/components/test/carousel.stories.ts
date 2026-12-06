@@ -1,4 +1,9 @@
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { Carousel } from "../src/carousel.ts";
 import { CarouselCases } from "./carousel.cases.ts";
 

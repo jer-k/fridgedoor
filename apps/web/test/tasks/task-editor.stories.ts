@@ -1,5 +1,10 @@
 import type { Component } from "effect/ui";
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { TaskEditorNoDeps } from "../../src/tasks/task-editor.ts";
 import {
   customTask,

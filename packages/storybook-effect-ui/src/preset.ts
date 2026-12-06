@@ -4,7 +4,7 @@ import type { StorybookConfigRaw } from "storybook/internal/types";
 /** Pairs the Vite builder with the Effect UI renderer. */
 export const core = {
   builder: fileURLToPath(import.meta.resolve("@storybook/builder-vite")),
-  renderer: fileURLToPath(import.meta.resolve("@fridgedoor/storybook/renderer/preset")),
+  renderer: fileURLToPath(import.meta.resolve("@fridgedoor/storybook-effect-ui/renderer/preset")),
 };
 
 /**

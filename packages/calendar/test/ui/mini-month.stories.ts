@@ -1,4 +1,4 @@
-import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { MiniMonth, type MiniMonthProps } from "../../src/ui/mini-month.ts";
 import { busyMonth, MiniMonthMarkup } from "./mini-month.cases.ts";
 

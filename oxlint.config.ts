@@ -155,7 +155,7 @@ export default defineConfig({
           {
             patterns: [
               {
-                group: ["@fridgedoor/**", "!@fridgedoor/storybook"],
+                group: ["@fridgedoor/**", "!@fridgedoor/storybook-effect-ui"],
               },
               { regex: "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
             ],
@@ -164,7 +164,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/storybook/src/**/*.ts"],
+      files: ["packages/storybook-effect-ui/src/**/*.ts"],
       rules: {
         "no-restricted-imports": [
           "error",

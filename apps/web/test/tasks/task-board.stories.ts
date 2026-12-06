@@ -1,5 +1,10 @@
 import type { Component } from "effect/ui";
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import { boardProps, personView, routinesView } from "./board-fixtures.ts";
 import { TaskBoardCases } from "./task-board.cases.ts";

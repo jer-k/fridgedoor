@@ -1,4 +1,4 @@
-import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { TimeGrid, type TimeGridProps } from "../../src/ui/time-grid.ts";
 import {
   demos,

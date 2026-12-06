@@ -1,4 +1,4 @@
-import type { Decorator, Preview } from "@fridgedoor/storybook";
+import type { Decorator, Preview } from "@fridgedoor/storybook-effect-ui";
 
 const defaultMode = "Layout + looks";
 

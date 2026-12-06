@@ -1,4 +1,4 @@
-import { componentStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { componentStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { TaskViewEditorNoDeps } from "../../src/tasks/task-view-editor.ts";
 import { routinesView } from "./board-fixtures.ts";
 import { viewEditorLayer, viewEditorProps } from "./task-view-editor.cases.ts";

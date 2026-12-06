@@ -1,4 +1,4 @@
-# @fridgedoor/storybook
+# @fridgedoor/storybook-effect-ui
 
 A Storybook 11 framework for Effect UI components. It pairs Storybook's Vite
 builder with a renderer that mounts components through `BrowserHost`. Configure
@@ -10,8 +10,15 @@ Use Node 22.12 or later. Install the framework and its peer dependencies in
 your Storybook project.
 
 ```sh
-pnpm add -D @fridgedoor/storybook effect@^4.2.0 storybook@^11.0.2 vite@^8.4.0
+pnpm add -D @fridgedoor/storybook-effect-ui effect@^4.2.0 vite@^8.4.0 \
+  storybook@11.0.2 @storybook/builder-vite@11.0.2
 ```
+
+## Compatibility
+
+The package check covers Effect 4.2.0, Storybook and builder-vite 11.0.2,
+Vite 8.4.0 and TypeScript 7.0.2 with `skipLibCheck`. Keep `storybook` and
+`@storybook/builder-vite` on the same version when upgrading.
 
 ## Setup
 
@@ -19,10 +26,10 @@ Set the framework and story globs in `.storybook/main.ts`.
 
 ```ts
 // .storybook/main.ts
-import type { StorybookConfig } from "@fridgedoor/storybook/node";
+import type { StorybookConfig } from "@fridgedoor/storybook-effect-ui/node";
 
 const config: StorybookConfig = {
-  framework: { name: "@fridgedoor/storybook", options: {} },
+  framework: { name: "@fridgedoor/storybook-effect-ui", options: {} },
   stories: ["../test/**/*.stories.ts"],
 };
 
@@ -52,7 +59,7 @@ A story's `component` comes from one of two helpers:
 story can start from a test fixture.
 
 ```ts
-import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 
 const meta: Meta<MonthGridProps> = {
   title: "Calendar/Month",
@@ -111,3 +118,19 @@ entries and the identity of `component.definition`. The framework also
 uses unstable `storybook/internal` APIs for types and core events. Check
 compatibility when upgrading either peer, including within the ranges
 above.
+
+## Verify the npm package
+
+From the repository root, run the same check as CI. It packs the framework,
+lints the tarball, and uses npm to install it in a temporary consumer where
+TypeScript, Storybook and Chromium exercise it. The consumer runs only its own
+binaries and installs the Chromium its own Playwright needs.
+
+```sh
+pnpm --filter @fridgedoor/storybook-effect-ui verify:package
+```
+
+Pass an absolute `.tgz` path as the final argument to keep the verified tarball.
+The preview server listens on port 6173. Set `CONSUMER_PORT` to use another
+port, for example when two checkouts run the check at once.
+See the repository's [release guide](https://github.com/jer-k/fridgedoor/blob/main/docs/releasing.md).

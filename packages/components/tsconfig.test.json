@@ -6,5 +6,5 @@
     "tsBuildInfoFile": "./build/tsc/tsconfig.test.tsbuildinfo"
   },
   "include": ["test"],
-  "references": [{ "path": "." }, { "path": "../storybook" }]
+  "references": [{ "path": "." }, { "path": "../storybook-effect-ui" }]
 }

@@ -1,4 +1,4 @@
-import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { MonthGrid, type MonthGridProps } from "../../src/ui/month.ts";
 import { dstDay } from "./agenda.cases.ts";
 import { apiaMonth, denseMonth, emptyMonth, householdMonth, MonthMarkup } from "./month.cases.ts";

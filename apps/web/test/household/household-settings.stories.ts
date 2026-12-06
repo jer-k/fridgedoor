@@ -1,4 +1,9 @@
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { HouseholdSettingsNoDeps } from "../../src/household/household-settings.ts";
 import { HouseholdCases } from "./household-settings.cases.ts";
 

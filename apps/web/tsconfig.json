@@ -6,7 +6,7 @@
     { "path": "../../packages/domain" },
     { "path": "../../packages/components" },
     { "path": "../../packages/calendar" },
-    { "path": "../../packages/storybook" }
+    { "path": "../../packages/storybook-effect-ui" }
   ],
   "compilerOptions": {
     "lib": ["ES2024", "ESNext.Temporal", "DOM", "DOM.Iterable"],

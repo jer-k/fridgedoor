@@ -1,11 +1,28 @@
 {
-  "name": "@fridgedoor/storybook",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@fridgedoor/storybook-effect-ui",
+  "version": "0.1.0",
   "description": "Storybook framework and renderer for Effect UI components",
+  "keywords": [
+    "effect",
+    "effect-ui",
+    "storybook",
+    "storybook-framework",
+    "vite"
+  ],
+  "homepage": "https://github.com/jer-k/fridgedoor/tree/main/packages/storybook-effect-ui",
+  "bugs": {
+    "url": "https://github.com/jer-k/fridgedoor/issues"
+  },
   "license": "MIT",
+  "author": "Jeremy Kreutzbender",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jer-k/fridgedoor.git",
+    "directory": "packages/storybook-effect-ui"
+  },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -39,25 +56,29 @@
         "types": "./dist/entry-preview.d.ts",
         "default": "./dist/entry-preview.js"
       }
-    }
+    },
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "prepack": "pnpm build"
-  },
-  "dependencies": {
-    "@storybook/builder-vite": "11.0.2"
+    "prepack": "pnpm build",
+    "verify:package": "bash scripts/verify-package.sh"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@effect/vitest": "catalog:",
+    "@storybook/builder-vite": "11.0.2",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "happy-dom": "catalog:",
+    "publint": "0.3.25",
     "storybook": "11.0.2",
     "typescript": "catalog:",
     "vite": "catalog:"
   },
   "peerDependencies": {
+    "@storybook/builder-vite": "^11.0.2",
     "effect": "catalog:",
     "storybook": "^11.0.2",
     "vite": "catalog:"

@@ -1,4 +1,4 @@
-import { componentStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { componentStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { FirstRunNoDeps } from "../../src/components/first-run.ts";
 
 const meta: Meta = {

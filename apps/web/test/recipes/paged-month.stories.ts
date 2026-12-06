@@ -1,5 +1,10 @@
 import { Pager } from "@fridgedoor/components/pager";
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { MonthPagerCases } from "./paged-month.cases.ts";
 
 const meta: Meta = {

@@ -57,7 +57,7 @@ export const CounterPair = Html.component({
 
 /** A greeting a story's Layer provides. */
 export class Greeting extends Context.Service<Greeting, { readonly text: string }>()(
-  "@fridgedoor/storybook/test/Greeting",
+  "@fridgedoor/storybook-effect-ui/test/Greeting",
 ) {}
 
 /** A counter story that needs a `Greeting` to mount and labels itself with it. */

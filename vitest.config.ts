@@ -27,8 +27,8 @@ export default defineConfig({
       },
       {
         test: {
-          name: "@fridgedoor/storybook",
-          root: "packages/storybook",
+          name: "@fridgedoor/storybook-effect-ui",
+          root: "packages/storybook-effect-ui",
           include: ["test/**/*.test.ts"],
         },
       },

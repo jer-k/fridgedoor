@@ -1,0 +1,51 @@
+name: Release Storybook for Effect UI
+
+on:
+  push:
+    tags: [storybook-effect-ui-v*]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify release tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          browsers: chromium
+      - name: Check tag version
+        run: |
+          version=$(node -p 'require("./packages/storybook-effect-ui/package.json").version')
+          if [[ "$GITHUB_REF_NAME" != "storybook-effect-ui-v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package version $version"
+            exit 1
+          fi
+      - run: pnpm --filter @fridgedoor/storybook-effect-ui verify:package "$RUNNER_TEMP/storybook-effect-ui.tgz"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: storybook-effect-ui
+          path: ${{ runner.temp }}/storybook-effect-ui.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: storybook-effect-ui
+          path: ${{ runner.temp }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26.12.0"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm publish "$RUNNER_TEMP/storybook-effect-ui.tgz" --access public --provenance

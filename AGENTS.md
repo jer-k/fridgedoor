@@ -30,7 +30,7 @@ Every device shares one server, so they all see the same data.
 packages/calendar Calendar model, recurrence, ICS, SQL store, feed sync, layout and headless views
 packages/components Headless Pager, Carousel, Lightbox and drag and drop
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
-packages/storybook Storybook framework and renderer for Effect UI components
+packages/storybook-effect-ui Storybook framework and renderer for Effect UI components
 apps/server       Runtime-independent HttpApi, migrations and feed scheduler
 apps/server/src/node  Node HTTP, database and feed adapters, and Google loopback CLI
 apps/server/src/cloudflare  Worker entry, Durable Object and alarms
@@ -128,9 +128,10 @@ Alchemy keeps deployment state in Cloudflare.
   Lightbox expose optional layout CSS by subpath. The `dnd` subpath also
   exports the pure `reorder` and `moveBetween` helpers.
 
-- **Storybook library**: keep `packages/storybook` independent of fridgedoor.
+- **Storybook library**: keep `packages/storybook-effect-ui` independent of fridgedoor.
   Workspace consumers use TypeScript source. The npm tarball uses JavaScript
-  and declarations from `dist/`, built by `prepack`.
+  and declarations from `dist/`, built by `prepack`. See the
+  [release guide](docs/releasing.md).
 
 - **Filenames** use lowercase kebab-case for TypeScript and JavaScript. Use
   lowercase package subpaths and test suffixes such as `.scene.test.ts`.
@@ -226,9 +227,9 @@ Alchemy keeps deployment state in Cloudflare.
   the cases they draw on. A story varies through Controls, presets and toolbar
   globals rather than through more stories. Cases stay the test fixtures:
   stories reuse them through `fromCase` and exported fixtures but never
-  replace them. Stories use `@fridgedoor/storybook`. The app's looks, themes
-  and CSS live in `apps/web/.storybook/preview.ts`. The Pager, Carousel and
-  Lightbox package stories opt into a `styles` control. Headless keeps the
+  replace them. Stories use `@fridgedoor/storybook-effect-ui`. The app's looks,
+  themes and CSS live in `apps/web/.storybook/preview.ts`. The Pager, Carousel
+  and Lightbox package stories opt into a `styles` control. Headless keeps the
   fixtures' inline content and sizing, including a width cap for the viewer's
   large fixture images. Layout adds the component's package
   layout CSS, including Carousel for Lightbox. Layout + looks also applies
