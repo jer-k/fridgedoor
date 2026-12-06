@@ -1,6 +1,6 @@
 {
   "name": "@fridgedoor/storybook-effect-ui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Storybook framework and renderer for Effect UI components",
   "keywords": [
     "effect",
