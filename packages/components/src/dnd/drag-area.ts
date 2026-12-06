@@ -146,6 +146,8 @@ const overPhrase = (props: DragAreaProps, item: string, over: Target | null): st
 const sameTarget = (a: Target | null, b: Target | null): boolean =>
   a === null || b === null ? a === b : a.zone === b.zone && a.placement === b.placement;
 
+const ROOT = "data-dnd-root";
+
 const ITEM = "data-dnd-item";
 
 const ZONE = "data-dnd-zone";
@@ -314,10 +316,11 @@ const visiblePart = (element: HTMLElement, rect: Rect): Rect | null => {
   return shown;
 };
 
-/** Drop zones in document order, excluding descendants of the held item. */
+/** Drop zones owned by this area in document order, excluding descendants of the held item and zones of nested areas. */
 const zoneElements = (root: HTMLElement, held: HTMLElement) =>
   Array.from(root.querySelectorAll<HTMLElement>(`[${ZONE}]`)).filter(
-    (element) => element === held || !held.contains(element),
+    (element) =>
+      (element === held || !held.contains(element)) && element.closest(`[${ROOT}]`) === root,
   );
 
 /** Drop zones with hit boxes clipped to the visible portions of their scroll panes. */
@@ -435,6 +438,12 @@ const TrackDrag = Mount.makeStream(
         let last: Point = { x: 0, y: 0 };
         let frame: number | undefined;
         const view = document.defaultView;
+
+        const rootNode = node.getRootNode();
+
+        const keyRoot: Document | ShadowRoot =
+          view !== null && rootNode instanceof view.ShadowRoot ? rootNode : document;
+
         let listening: AbortController | undefined;
 
         const send = (message: DragAreaMessage) => {
@@ -678,7 +687,19 @@ const TrackDrag = Mount.makeStream(
           );
         };
 
-        const onKey = (event: KeyboardEvent) => {
+        /** Intercept drag keys at the area's document or shadow root, before the HTML host delegates them from its container. */
+        const onKey = (event: Event) => {
+          if (view === null || !(event instanceof view.KeyboardEvent)) return;
+
+          const target = event.composedPath()[0] ?? event.target;
+
+          if (
+            event.defaultPrevented ||
+            !(target instanceof Element) ||
+            target.closest(`[${ROOT}]`) !== node
+          )
+            return;
+
           if (keyboard !== null) {
             const { key } = event;
 
@@ -694,18 +715,22 @@ const TrackDrag = Mount.makeStream(
               send(DragAreaMessage.Cancelled());
             } else return;
 
-            if (key !== "Tab") event.preventDefault();
+            if (key !== "Tab") {
+              event.preventDefault();
+              event.stopPropagation();
+            }
 
             return;
           }
 
           if (settings.disabled || pointerDrag !== null || !isPickKey(event.key)) return;
 
-          const held = itemAt(node, event.target);
+          const held = itemAt(node, target);
 
-          if (held === null || held.grip !== event.target) return;
+          if (held === null || held.grip !== target) return;
 
           event.preventDefault();
+          event.stopPropagation();
 
           const { stops, start: index } = keyboardStops(node, held);
 
@@ -732,13 +757,13 @@ const TrackDrag = Mount.makeStream(
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             node.addEventListener("pointerdown", onDown);
-            node.addEventListener("keydown", onKey);
+            keyRoot.addEventListener("keydown", onKey, true);
             view?.addEventListener("blur", onBlur);
           }),
           () =>
             Effect.sync(() => {
               node.removeEventListener("pointerdown", onDown);
-              node.removeEventListener("keydown", onKey);
+              keyRoot.removeEventListener("keydown", onKey, true);
               view?.removeEventListener("blur", onBlur);
               endPress();
             }),
@@ -926,15 +951,21 @@ export const DragArea = Html.component({
       over,
       via: drag === null ? null : drag.via,
       root: p.part((b) =>
-        b.attrs({ "data-dragging": flag(drag !== null), "data-disabled": flag(disabled) }).onMount(
-          TrackDrag({
-            disabled,
-            distance: p.props.distance ?? 8,
-            pressDelay: p.props.pressDelay ?? 0,
-            collision: p.props.collision ?? "pointer",
-            autoScroll: p.props.autoScroll ?? true,
-          }),
-        ),
+        b
+          .attrs({
+            [ROOT]: "",
+            "data-dragging": flag(drag !== null),
+            "data-disabled": flag(disabled),
+          })
+          .onMount(
+            TrackDrag({
+              disabled,
+              distance: p.props.distance ?? 8,
+              pressDelay: p.props.pressDelay ?? 0,
+              collision: p.props.collision ?? "pointer",
+              autoScroll: p.props.autoScroll ?? true,
+            }),
+          ),
       ),
       item: p.part((b, id: string, options?: ItemOptions) => {
         const off = disabled || options?.disabled === true;

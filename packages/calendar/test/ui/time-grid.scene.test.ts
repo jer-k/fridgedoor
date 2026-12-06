@@ -47,6 +47,62 @@ describe("TimeGrid parts", () => {
       }),
   );
 
+  it.effect("exposes stable slot, day, all-day and occurrence drop hooks", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(TimeGridNoDeps, foldGrid, {
+        elements: Html.vocabulary,
+        view: (grid, h) =>
+          h.div.children(
+            TimeGridMarkup(h, grid),
+            grid
+              .allDayStrip(h.div)
+              .children(grid.days.map(({ day, allDayCell }) => allDayCell(h.div.key(day)))),
+          ),
+      });
+
+      s.expect(label(`1:30 AM, ${sunday}`)).toHaveAttributes({
+        "data-calendar-day": "2026-11-01",
+        "data-calendar-minute": "90",
+      });
+      s.expect(Locator.attr("data-part", "day-column")).toHaveAttribute(
+        "data-calendar-day",
+        "2026-11-01",
+      );
+      s.expect(Locator.attr("data-part", "all-day-cell")).toHaveAttribute(
+        "data-calendar-day",
+        "2026-11-01",
+      );
+      s.expect(label("1:30 AM – 1:45 AM, Early bakery run")).toHaveAttribute(
+        "data-calendar-occurrence",
+        JSON.stringify(["test-calendar", "first"]),
+      );
+    }),
+  );
+
+  it.effect("requests neighboring weeks with the focus date and optional slot", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(
+        TimeGridNoDeps,
+        {
+          ...foldGrid,
+          view: "week",
+          pageNavigation: true,
+        },
+        options,
+      );
+
+      const slot = label("1:30 AM, Monday, November 2, 2026");
+      const event = label("1:30 AM – 1:45 AM, Early bakery run");
+
+      s.keydown(slot, "PageUp").emitted(
+        TimeGridEvents.RequestedWeek({ startDay: "2026-10-25", day: "2026-10-26", minutes: 90 }),
+      );
+      s.keydown(event, "PageDown").emitted(
+        TimeGridEvents.RequestedWeek({ startDay: "2026-11-08", day: "2026-11-08" }),
+      );
+    }),
+  );
+
   it.effect("marks the earlier fold slot past during the second occurrence of the hour", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(TimeGridNoDeps, foldGrid, options);

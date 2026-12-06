@@ -3,6 +3,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Clock, Effect, Option, Schema, Stream } from "effect";
 import { addDays, localDay, slotInstant } from "../layout-dates.ts";
 import { allDayLanes, dayColumns, dayOverflow, nowPosition } from "../layout.ts";
+import { clampDisplayDay } from "./month-dates.ts";
 import { DateString, UtcDateTime } from "../model-entry.ts";
 import { AgendaProps, dayKey, identity, occurrenceKey, occurrenceTarget } from "./agenda-state.ts";
 
@@ -23,6 +24,8 @@ const NavigationKey = Schema.Literals([
   "ArrowRight",
   "Home",
   "End",
+  "PageUp",
+  "PageDown",
 ]);
 
 /** The controlled inputs for a 1–7 day time grid, starting on a Gregorian date. */
@@ -32,6 +35,7 @@ export const TimeGridProps = Schema.Struct({
   locale: AgendaProps.fields.locale,
   view: Schema.Literals(["week", "day"]),
   startDay: DateString,
+  pageNavigation: Schema.optionalKey(Schema.Boolean),
   dayCount: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 7 }))),
   slotMinutes: Schema.optionalKey(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1440 })),
@@ -67,8 +71,12 @@ export const TimeGridModel = Schema.Struct({
 /** Decoded TimeGrid state. */
 export type TimeGridModel = typeof TimeGridModel.Type;
 
-/** Native presses emitted by TimeGrid. */
+/**
+ * Native presses and controlled week navigation requests emitted by TimeGrid.
+ * RequestedWeek carries the destination day and, for a focused slot, its wall-clock minutes.
+ */
 export const TimeGridEvents = UiSchema.TaggedEnum({
+  RequestedWeek: { startDay: DateString, day: DateString, minutes: Schema.optionalKey(Schema.Int) },
   PressedDay: { day: DateString },
   PressedSlot: { ...SlotTarget.fields, instant: UtcDateTime },
   PressedOccurrence: OccurrenceTarget.fields,
@@ -248,6 +256,9 @@ function destination(props: TimeGridProps, key: string, move: typeof NavigationK
         : slotKey(next.day, Math.floor(minutes / step) * step);
     }
 
+    case "PageUp":
+    case "PageDown":
+      return;
     case "Home":
       return dayKey(day.day);
     case "End":
@@ -345,6 +356,30 @@ export const timeGridBehavior: Pick<
       $.emit(TimeGridEvents.PressedOverflow({ day, hiddenCount })),
     FocusedTarget: ($, { key }) => $.evolve({ tabStop: key }),
     PressedKey: ($, { key, move }) => {
+      if (move === "PageUp" || move === "PageDown") {
+        if ($.props.view !== "week" || $.props.pageNavigation !== true) return $.model;
+
+        const offset = move === "PageUp" ? -7 : 7;
+        const startDay = addDays($.props.startDay, offset);
+
+        if (clampDisplayDay(startDay) !== startDay) return $.model;
+
+        const source = gridOf($.props).days.find(({ targets }) =>
+          targets.some((target) => target.key === key),
+        );
+
+        if (source === undefined) return $.model;
+
+        const day = addDays(source.day, offset);
+        const slot = source.slots.find((slot) => slot.key === key);
+
+        return $.emit(
+          TimeGridEvents.RequestedWeek(
+            slot === undefined ? { startDay, day } : { startDay, day, minutes: slot.minutes },
+          ),
+        );
+      }
+
       const target = destination($.props, key, move);
 
       return target === undefined || target === key

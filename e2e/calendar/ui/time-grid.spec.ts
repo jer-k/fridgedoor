@@ -200,6 +200,23 @@ test("wall slots have at least a 56px touchscreen target", async ({ page }) => {
   expect(bounds?.width).toBeGreaterThanOrEqual(56);
 });
 
+test("keeps the weekday and time slot focused through keyboard week paging", async ({ page }) => {
+  await page.goto(`${workbenchURL}WeekPagerExample/time-grid?bare`);
+
+  const pager = page.getByRole("region", { name: "Calendar weeks" });
+
+  const slot = (day: number) =>
+    pager.getByRole("button", { name: `10:30 AM, Monday, November ${day}, 2026` });
+
+  await slot(2).focus();
+  await page.keyboard.press("PageDown");
+  await expect(slot(9)).toBeFocused();
+  await page.keyboard.press("PageDown");
+  await expect(slot(16)).toBeFocused();
+  await page.keyboard.press("PageUp");
+  await expect(slot(9)).toBeFocused();
+});
+
 test("a vertical touch scroll stays on the week and a horizontal swipe pages", async ({
   page,
   browserName,

@@ -368,9 +368,80 @@ and layout values `--fd-calendar-row-count`, `--fd-calendar-event-row`
 and `--fd-calendar-event-span`. Mini-month's busy dot accepts
 `--fd-calendar-busy-dot`. The theme uses CSS subgrid for MonthGrid's lanes.
 
-The `MonthPagerExample/swipe` workbench case places previous, current and
-next month grids in three plain pages of `@fridgedoor/components/pager`.
-The calendar runtime can be used independently of Pager.
+## Composing with Pager and DragArea
+
+The [Paged month](../../apps/web/test/recipes/paged-month.cases.ts),
+[Paged week](../../apps/web/test/recipes/paged-week.cases.ts), and
+[Draggable week](../../apps/web/test/recipes/draggable-week.cases.ts) Storybook
+recipes draw both packages' public parts in consumer code.
+
+Use `@fridgedoor/calendar/paging` for Gregorian date arithmetic. `shiftMonth`
+preserves the day number where possible and clamps it at month end.
+`shiftWeek` shifts by seven dates. `monthAtPage` and `pageOfMonth` map
+between signed indices and months, and `weekAtPage` and `pageOfWeek`
+map between signed indices and weeks starting on the anchor's weekday.
+Page zero starts in the anchor month or on the anchor date. Within the
+calendar's supported range, converting an index to a period and back returns
+the same index. A date inside a period maps to that period's index.
+The shift functions and page-to-period functions throw a RangeError when the
+resulting month or date falls outside years 0001 through 9999.
+
+Keep one index in the parent and accept Pager's `RequestedPage({ index })`
+by updating it. Each page uses its own index to derive MonthGrid's `month`
+or TimeGrid's `startDay`. Keep the Pager and its track mounted and key the
+pages by absolute index. Map MonthGrid's `RequestedMonth({ month, day })`
+through `pageOfMonth(anchor, month)`. Opt into TimeGrid's PageUp and PageDown
+handling with `pageNavigation: true` in week view and map
+`RequestedWeek({ startDay, day, minutes? })` through `pageOfWeek(anchor, startDay)`.
+Apply Pager's bounds to both kinds of requests. The recipes use consumer
+refs to focus the requested day on the newly active page. In week view,
+focus the slot at the requested wall-clock minutes when supplied, with the
+same day's header as the fallback.
+
+Apply the DragArea and calendar parts to the same builder, such as
+`event.button(area.item(h.button, event.occurrenceId))` in TimeGrid. Apply
+the calendar part last to preserve the chip's roving tab stop and selection.
+For a month, use `event.event` on each event and `dayCell` on each date.
+Give DragArea a unique zone ID for each rendered target and look up the
+drop target in the consumer's model. Use these calendar fields and attributes:
+
+| Element                   | Fields and attributes                                                                                                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MonthGrid day cell        | `day`, `data-calendar-day`                                                                                                                                                                                             |
+| TimeGrid day column       | `day`, `data-calendar-day`                                                                                                                                                                                             |
+| TimeGrid time slot        | `day` from the enclosing column, `minutes` from the slot, `data-calendar-day`, `data-calendar-minute`                                                                                                                  |
+| TimeGrid all-day strip    | `data-calendar-start-day`. Render each day's optional `allDayCell` before the events for a drop zone with `data-calendar-day`. Give the cells a minimum height so an empty row accepts drops.                          |
+| Event chip in either grid | `occurrenceId`, `data-calendar-occurrence`. Both equal `calendarOccurrenceId(occurrence)`, a JSON tuple of calendar ID and occurrence ID shared by all rendered segments. Keep each segment's own `key` for rendering. |
+
+The calendar root export provides the Temporal-based edit helpers:
+
+- Check `isMovableCalendar(source)` when attaching the item and again before
+  applying the drop. ICS, Google and CalDAV sources are read-only.
+- `moveOccurrenceTimes(occurrence, target, { timeZone })` returns the start and
+  end fields of an edit. A `date` keeps the event kind and puts a timed
+  occurrence on that date at the start clock the grid shows, so it stays on
+  the dropped cell. The result keeps the event's own value kind and zone.
+  An `all-day` target rounds timed elapsed duration up to whole days with
+  a minimum of one day. A `slot` target makes an occurrence timed and
+  converts each all-day date to 24 elapsed hours. Timed-to-timed moves keep
+  the exact elapsed duration, and all-day-to-all-day moves keep the
+  number of dates.
+- Slots floor to the selected day's `slotMinutes` increment, which must be
+  a whole number from 1 through 1440. Date and slot targets use the move's
+  `timeZone` as the grid's zone. Pass `timeZone` in the target when the
+  grid shows another zone. Both paths use the earlier offset on a fold.
+  A slot in a gap lands at the first valid instant, matching TimeGrid.
+  A date-only move shifts a nonexistent start clock forward by the gap
+  length, matching date-based recurrence. An endpoint in the later fold
+  may be returned as UTC to preserve the exact instant. If the consumer
+  knows the original event zone after this normalization, pass it as
+  `eventTimeZone` in the move options.
+- `moveOccurrence(master, overrides, occurrence, target, { timeZone })`
+  calls the existing occurrence edit at the original `recurrenceId` for
+  recurring events. The resulting override retains that ID on repeated
+  moves. For a standalone event it edits the master. If persistence is
+  remote, send the start/end patch through the existing `this` or `all`
+  edit action with the current version.
 
 ## Feed synchronization
 
