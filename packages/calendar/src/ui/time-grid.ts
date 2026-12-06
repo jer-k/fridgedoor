@@ -21,6 +21,8 @@ export {
   TimeGridProps,
 } from "./time-grid-state.ts";
 
+export { identity as calendarOccurrenceId } from "./agenda-state.ts";
+
 const flag = (condition: boolean) => (condition ? "" : undefined);
 
 function eventTime(
@@ -109,7 +111,13 @@ export const TimeGridNoDeps = TimeGridDef.make({
           .on(
             "keydown",
             ({ key: move, alt, ctrl, meta, shift }) =>
-              !alt && !ctrl && !meta && !shift && isNavigationKey(move)
+              !alt &&
+              !ctrl &&
+              !meta &&
+              !shift &&
+              isNavigationKey(move) &&
+              ((props.view === "week" && props.pageNavigation === true) ||
+                (move !== "PageUp" && move !== "PageDown"))
                 ? TimeGridMessage.PressedKey({ key, move })
                 : undefined,
             { preventDefault: true },
@@ -144,6 +152,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
 
       return {
         key,
+        occurrenceId: identity(occurrence),
         title,
         time,
         allDay: item.allDay,
@@ -152,6 +161,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
           TimeGridMessage.PressedOccurrence(target),
           {
             "data-part": "event",
+            "data-calendar-occurrence": identity(occurrence),
             "data-all-day": flag(item.allDay),
             "data-continues-before": flag(item.continuesBefore),
             "data-continues-after": flag(item.continuesAfter),
@@ -169,6 +179,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
     };
 
     const columns = `repeat(${days.length}, minmax(0, 1fr))`;
+    const allDayRows = Math.max(1, ...strip.map(({ item }) => item.lane + 1));
 
     return {
       root: p.part(["div", "section", "article"], (b) =>
@@ -199,9 +210,11 @@ export const TimeGridNoDeps = TimeGridDef.make({
       schedule: p.part((b) => b.attr("data-part", "schedule")),
       dayBand: p.part((b) => b.attr("data-part", "day-band")),
       dayHeaders: p.part((b) => b.attr("data-part", "day-headers")),
+      slotMinutes: step,
       allDayStrip: p.part((b) =>
         b.attrs({
           "data-part": "all-day-strip",
+          "data-calendar-start-day": props.startDay,
           role: "group",
           "aria-label": labels?.allDay ?? "All day",
         }),
@@ -263,6 +276,17 @@ export const TimeGridNoDeps = TimeGridDef.make({
           day,
           label: shortDate.format(date),
           dateLabel,
+          allDayCell: p.part("div", (b) =>
+            b
+              .attrs({
+                "data-part": "all-day-cell",
+                "data-calendar-day": day,
+              })
+              .style({
+                gridColumn: String(index + 2),
+                gridRow: `1 / span ${allDayRows}`,
+              }),
+          ),
           header: targetPart(
             dayKey(day),
             TimeGridMessage.PressedDay({ day }),
@@ -299,6 +323,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
               .attrs({
                 ...dayAttrs,
                 "data-part": "day-column",
+                "data-calendar-day": day,
                 "aria-label": dateLabel,
                 role: "group",
               })
@@ -323,6 +348,8 @@ export const TimeGridNoDeps = TimeGridDef.make({
               TimeGridMessage.PressedSlot({ day, minutes }),
               {
                 "data-part": "time-slot",
+                "data-calendar-day": day,
+                "data-calendar-minute": String(minutes),
                 "data-today": flag(isToday),
                 "data-past": flag(
                   past ||

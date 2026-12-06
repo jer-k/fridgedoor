@@ -13,6 +13,7 @@
     "./testing/google": "./test/google/fake-google.ts",
     "./testing/caldav": "./test/caldav/fake-caldav.ts",
     "./sql": "./src/sql/index.ts",
+    "./paging": "./src/paging.ts",
     "./layout": "./src/layout.ts",
     "./ui": "./src/ui/agenda.ts",
     "./ui/time-grid": "./src/ui/time-grid.ts",
@@ -35,7 +36,6 @@
     "@effect/sql-pg": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@fridgedoor/components": "workspace:*",
     "@fridgedoor/storybook": "workspace:*"
   }
 }

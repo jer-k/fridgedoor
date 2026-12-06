@@ -4,7 +4,7 @@ import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
-import { DragArea, reorder } from "../../src/dnd/index.ts";
+import { DragArea, type DragAreaEvents, reorder } from "../../src/dnd/index.ts";
 
 const tick = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
 
@@ -388,6 +388,109 @@ describe("DragArea by keyboard", () => {
       yield* tick;
       assert.deepStrictEqual(logOf(app), ["put back b"]);
       assert.deepStrictEqual(rowsOf(app), ["a", "b", "c"]);
+    }).pipe(Effect.scoped),
+  );
+});
+
+const Nested = Html.component({
+  name: "Nested",
+  model: Schema.Struct({ log: Schema.Array(Schema.String) }),
+  message: Message,
+}).make({
+  init: () => ({ log: [] }),
+  update: {
+    Dropped: ($, { item, zone, placement }) =>
+      $.evolve({ log: (log) => [...log, `dropped ${item} ${placement} ${zone}`] }),
+    PutBack: ($, { item }) => $.evolve({ log: (log) => [...log, `put back ${item}`] }),
+  },
+  view: (h, model) => {
+    const onEmit = (event: DragAreaEvents) =>
+      Predicate.isTagged("Dropped")(event)
+        ? Message.Dropped({ item: event.item, zone: event.zone, placement: event.placement })
+        : Message.PutBack({ item: event.item });
+
+    return h.div.children(
+      DragArea(h, {
+        props: {},
+        onEmit,
+        view: (outer) =>
+          outer.root(h.div.class("outer")).children(
+            outer.item(h.div.class("row row-x"), "x").children("x"),
+            outer.zone(h.div.class("outer-bin"), "outer-bin").children("Outer bin"),
+            DragArea(h, {
+              props: {},
+              onEmit,
+              view: (inner) =>
+                inner
+                  .root(h.div.class("inner"))
+                  .children(
+                    inner.zone(h.div.class("inner-bin"), "inner-bin").children("Inner bin"),
+                  ),
+            }),
+          ),
+      }),
+      h.ol
+        .class("log")
+        .children(model.log.map((line, index) => h.li.key(String(index)).children(line))),
+    );
+  },
+});
+
+const boxes = (app: ParentNode) =>
+  app.querySelectorAll<HTMLElement>(".row, .outer-bin, .inner-bin").forEach((element, index) => {
+    element.getBoundingClientRect = () =>
+      DOMRect.fromRect({ x: 0, y: index * 40, width: 200, height: 40 });
+  });
+
+describe("DragArea ownership", () => {
+  it.effect("keyboard drags stop at the area's own zones and skip a nested area", () =>
+    Effect.gen(function* () {
+      const app = yield* container;
+
+      yield* BrowserHost.mountEffect(Nested, {}, app);
+      yield* tick;
+      boxes(app);
+
+      const row = app.querySelector<HTMLElement>(".row-x")!;
+
+      key(row, " ");
+      key(row, "ArrowDown");
+      key(row, "ArrowDown");
+      key(row, "ArrowDown");
+      key(row, " ");
+      yield* tick;
+      assert.deepStrictEqual(logOf(app), ["dropped x inside outer-bin"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keyboard drags work inside a closed shadow root", () =>
+    Effect.gen(function* () {
+      const host = yield* container;
+      const shadow = host.attachShadow({ mode: "closed" });
+      const app = shadow.appendChild(document.createElement("div"));
+
+      yield* BrowserHost.mountEffect(Page, {}, app);
+      yield* tick;
+      layOut(app);
+
+      const rowA = app.querySelector<HTMLElement>(".row-a")!;
+
+      const composedKey = (name: string) =>
+        rowA.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: name,
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }),
+        );
+
+      composedKey(" ");
+      composedKey("ArrowDown");
+      composedKey(" ");
+      yield* tick;
+      assert.deepStrictEqual(rowsOf(app), ["b", "a", "c"]);
+      assert.deepStrictEqual(logOf(app), ["dropped a after b"]);
     }).pipe(Effect.scoped),
   );
 });

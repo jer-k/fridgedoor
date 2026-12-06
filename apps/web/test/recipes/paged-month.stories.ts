@@ -1,9 +1,9 @@
 import { Pager } from "@fridgedoor/components/pager";
 import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
-import { MonthPagerCases } from "./month-pager.cases.ts";
+import { MonthPagerCases } from "./paged-month.cases.ts";
 
 const meta: Meta = {
-  title: "Calendar/Month pager",
+  title: "Recipes/Paged month",
   component: componentStory(fromCase(MonthPagerCases.swipe).component, { target: Pager }),
 };
 

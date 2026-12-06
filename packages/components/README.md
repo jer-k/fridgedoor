@@ -674,3 +674,16 @@ Local changes from upstream:
 - Included clipped drop zones in keyboard navigation and scrolled each selected target into view, with instant scrolling for reduced motion.
 
 The root mount accepts the untagged Effect UI part’s host node as `unknown` and checks it for `HTMLElement` before attaching listeners. Its parameter has a one-line lint exception.
+
+## Composing with Calendar
+
+See the [Paged month](../../apps/web/test/recipes/paged-month.cases.ts),
+[Paged week](../../apps/web/test/recipes/paged-week.cases.ts), and
+[Draggable week](../../apps/web/test/recipes/draggable-week.cases.ts)
+Storybook recipes. The consumer maps Pager's absolute index to a calendar
+period and handles navigation requests from both components. For drag and
+drop, pass the element builder through DragArea's part and then the calendar
+part to retain calendar selection and roving focus attributes. While a
+keyboard drag is active, DragArea handles the arrow keys before the grid's
+navigation. Use the drop event's item and zone IDs to look up the expanded
+occurrence and destination in the consumer.
