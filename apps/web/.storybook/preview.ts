@@ -1,4 +1,4 @@
-import type { Preview } from "@fridgedoor/storybook";
+import type { Preview } from "@fridgedoor/storybook-effect-ui";
 import "../src/styles.css";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";

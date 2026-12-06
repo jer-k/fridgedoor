@@ -1,4 +1,4 @@
-import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { Agenda, type AgendaProps } from "../../src/ui/agenda.ts";
 import {
   AgendaMarkup,

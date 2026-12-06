@@ -1,4 +1,4 @@
-import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
 import { Pager, type PagerProps } from "../src/pager.ts";
 import { dayProps, PagerMarkup } from "./pager.cases.ts";
 

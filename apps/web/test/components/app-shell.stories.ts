@@ -1,4 +1,9 @@
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import { AppShellCases } from "./app-shell.cases.ts";
 

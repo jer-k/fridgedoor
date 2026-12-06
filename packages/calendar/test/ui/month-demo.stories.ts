@@ -1,4 +1,9 @@
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { MonthGrid } from "../../src/ui/month.ts";
 import { MonthDemoCases } from "./month-demo.cases.ts";
 

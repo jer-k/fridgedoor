@@ -1,11 +1,11 @@
 import { DevToolsVite } from "@effect/ui-devtools/node";
-import type { StorybookConfig } from "@fridgedoor/storybook/node";
+import type { StorybookConfig } from "@fridgedoor/storybook-effect-ui/node";
 
 const fields = ["reason", "index", "step", "motion", "playing"];
 
 const config: StorybookConfig = {
   framework: {
-    name: "@fridgedoor/storybook",
+    name: "@fridgedoor/storybook-effect-ui",
     options: { builder: { viteConfigPath: null } },
   },
   core: { disableWhatsNewNotifications: true, disableTelemetry: true },

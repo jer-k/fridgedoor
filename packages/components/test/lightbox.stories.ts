@@ -1,4 +1,9 @@
-import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
 import { Lightbox } from "../src/lightbox.ts";
 import { LightboxCases } from "./lightbox.cases.ts";
 

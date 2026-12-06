@@ -1,0 +1,19 @@
+{
+  "name": "storybook-effect-ui-consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "storybook build",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@storybook/builder-vite": "11.0.2",
+    "@types/node": "26.6.11",
+    "effect": "4.2.0",
+    "storybook": "11.0.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
+  }
+}
