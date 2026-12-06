@@ -15,8 +15,6 @@
     "storybook:destroy": "alchemy destroy --config alchemy.storybook.ts",
     "build:workbench": "pnpm --filter @fridgedoor/web build:workbench",
     "alchemy": "alchemy",
-    "workbench:deploy": "alchemy deploy --stage prod",
-    "workbench:destroy": "alchemy destroy --stage prod",
     "lint": "oxlint .",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

@@ -31,7 +31,7 @@ separate Cloudflare account for Previews with its own base Worker and token.
 ## One-time setup
 
 1. Create an account-owned Cloudflare API token for the account that hosts
-   the workbench. The account needs an existing `workers.dev` subdomain.
+   the app and Storybook. The account needs an existing `workers.dev` subdomain.
    Give the token these permissions.
 
    | Permission    | Level | Scope                       | Used for                                                                                                                                                                                                      |
@@ -103,8 +103,11 @@ Use the **Deploy main Worker** workflow for base changes. If you run
 environment. The next successful CI deploy reapplies those settings.
 
 Use the same Cloudflare account as CI. For environment authentication, load
-the two secrets above into your environment and set `CI=true`. Alchemy can
-discover the account's workers.dev subdomain for local deploy commands.
+the two secrets above into your environment and set `CI=true`. To use an
+interactive Alchemy profile instead, sign in once with
+`pnpm alchemy profile edit --add Cloudflare`. Alchemy keeps deployment
+state in Cloudflare and can discover the account's workers.dev subdomain
+for local deploy commands.
 The GitHub workflows pass the repository variable as Alchemy's
 `CLOUDFLARE_WORKERS_SUBDOMAIN` override.
 

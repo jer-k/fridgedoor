@@ -3,7 +3,6 @@
   "extends": "./tsconfig.base.json",
   "include": [
     ".agents/skills/verify-component/scripts",
-    "alchemy.run.ts",
     "alchemy.app.ts",
     "alchemy.storybook.ts",
     "oxlint.config.ts",
