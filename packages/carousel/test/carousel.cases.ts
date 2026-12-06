@@ -24,6 +24,7 @@ const controls = {
 
 const ExampleProps = Schema.Struct({
   ...CarouselProps.fields,
+  dots: Schema.optional(Schema.Boolean),
   swipeResponse: Schema.optional(Schema.Literals([1, 3, "refuse"])),
   layout: Schema.optional(
     Schema.Literals(["cards", "loop", "variable", "synced", "free-strip", "window"]),
@@ -88,7 +89,7 @@ const CarouselExample = Html.component({
     RequestedPlayback: ($, { playing }) => $.evolve({ playing }),
   },
   view: (h, model) => {
-    const { layout, swipeResponse, ...props } = h.props;
+    const { layout, swipeResponse, dots, ...props } = h.props;
 
     const start =
       layout === "window"
@@ -165,7 +166,11 @@ const CarouselExample = Html.component({
                         indicator(h.button.key(id))
                           .attr("aria-label", id)
                           .style({ ...controls, fontWeight: selected ? "bold" : "normal" })
-                          .children(String(start + index + 1)),
+                          .children(
+                            dots
+                              ? h.span.attrs({ "data-part": "dot", "aria-hidden": "true" })
+                              : String(start + index + 1),
+                          ),
                       ),
                     ),
               props.playLabel === undefined

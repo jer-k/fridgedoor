@@ -6,10 +6,11 @@ const meta: Meta = {
   title: "Carousel/Carousel",
   component: componentStory(fromCase(CarouselCases.photo).component, { target: Carousel }),
   parameters: {
+    styleLayers: "carousel",
     effect: {
       presets: {
         Photos: fromCase(CarouselCases.photo).args,
-        Slideshow: fromCase(CarouselCases.fade).args,
+        Slideshow: { ...fromCase(CarouselCases.fade).args, dots: true },
         Cards: fromCase(CarouselCases.cards).args,
         Loop: fromCase(CarouselCases.loop).args,
         "Variable widths": fromCase(CarouselCases.variable).args,
@@ -31,7 +32,7 @@ const meta: Meta = {
 export default meta;
 
 /**
- * Generated landscapes in a carousel. Presets cover slideshows, cards, loops
- * and thumbnails; the rest are Controls.
+ * Generated landscapes with selectable styles. Use the Slideshow preset to
+ * see fade transitions and rotating dots, and use the Look toolbar to vary the countdown.
  */
 export const Photos: StoryObj = {};

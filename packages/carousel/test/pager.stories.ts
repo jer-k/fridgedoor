@@ -9,11 +9,12 @@ const meta: Meta<PagerProps> = {
   ),
   args: { ...dayProps, mouse: true },
   parameters: {
+    styleLayers: "pager",
     effect: { eventArgs: { RequestedPage: ({ index }) => ({ index }) } },
   },
 };
 
 export default meta;
 
-/** Days paged by swipe, drag, keys or buttons. Bounds, axis and direction are Controls. */
+/** Swipe or page through days. Use orientation and styles to compare the two axes and CSS layers. */
 export const DayPager: StoryObj<PagerProps> = { name: "Pager" };

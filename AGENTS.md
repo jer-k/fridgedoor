@@ -225,7 +225,13 @@ Alchemy keeps deployment state in Cloudflare.
   globals rather than through more stories. Cases stay the test fixtures:
   stories reuse them through `fromCase` and exported fixtures but never
   replace them. Stories use `@fridgedoor/storybook`. The app's looks, themes
-  and CSS live in `apps/web/.storybook/preview.ts`.
+  and CSS live in `apps/web/.storybook/preview.ts`. The Pager, Carousel and
+  Lightbox package stories opt into a `styles` control. Headless keeps the
+  fixtures' inline content and sizing, including a width cap for the viewer's
+  large fixture images. Layout adds the component's package
+  layout CSS, including Carousel for Lightbox. Layout + looks also applies
+  the package looks and Storybook fixture styles. Photo Wall and Family Album
+  show consumer-rendered photo frames, captions and filmstrip thumbnails.
 - **Devices**: design for touch first and large targets, readable from across
   a room. The UI must work in portrait and landscape, and be usable without a
   keyboard. The wall display runs unattended for days, so avoid memory leaks

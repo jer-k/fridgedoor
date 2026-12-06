@@ -6,6 +6,7 @@ const meta: Meta = {
   title: "Carousel/Lightbox",
   component: componentStory(fromCase(LightboxCases.gallery).component, { target: Lightbox }),
   parameters: {
+    styleLayers: "lightbox",
     effect: {
       presets: {
         "Thumbnail grid": fromCase(LightboxCases.gallery).args,
@@ -25,5 +26,5 @@ const meta: Meta = {
 
 export default meta;
 
-/** Thumbnails that open a zoomable, swipeable photo viewer. */
+/** Open and close a thumbnail to see the viewer transition with the selected styles. */
 export const Photos: StoryObj = {};

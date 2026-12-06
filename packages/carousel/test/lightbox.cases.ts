@@ -199,7 +199,9 @@ const LightboxExample = Html.component({
                           .attr("aria-label", id)
                           .style({ position: "relative" })
                           .children(
-                            zoomable(h.div).children(near ? image(index) : undefined),
+                            zoomable(h.div).children(
+                              near ? image(index).style({ maxInlineSize: "100%" }) : undefined,
+                            ),
                             h.props.photoButton
                               ? h.button
                                   .style({

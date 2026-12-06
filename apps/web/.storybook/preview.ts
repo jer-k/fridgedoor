@@ -13,19 +13,32 @@ import "@fontsource/caveat/latin-700.css";
 import "@fridgedoor/calendar/ui/styles.css";
 import "@fridgedoor/calendar/ui/looks.css";
 import "../../../packages/calendar/test/ui/month-demo.cases.css";
-import "@fridgedoor/carousel/pager/styles.css";
-import "@fridgedoor/carousel/carousel/styles.css";
-import "@fridgedoor/carousel/lightbox/styles.css";
-import "@fridgedoor/carousel/looks.css";
-import "../test/workbench/photo-demos.css";
-import "../../../packages/carousel/test/carousel.cases.css";
+import pagerLayout from "@fridgedoor/carousel/pager/styles.css?inline";
+import carouselLayout from "@fridgedoor/carousel/carousel/styles.css?inline";
+import lightboxLayout from "@fridgedoor/carousel/lightbox/styles.css?inline";
+import carouselLooks from "@fridgedoor/carousel/looks.css?inline";
+import photoDemos from "../test/workbench/photo-demos.css?inline";
+import carouselCases from "../../../packages/carousel/test/carousel.cases.css?inline";
 import "./preview.css";
+import { styleLayers } from "./style-layers.ts";
+
+const carouselStyles = styleLayers({
+  layouts: { pager: pagerLayout, carousel: carouselLayout, lightbox: lightboxLayout },
+  looks: [carouselLooks],
+  fixtures: [photoDemos, carouselCases],
+});
 
 const preview: Preview = {
+  ...carouselStyles,
   decorators: [
+    ...carouselStyles.decorators,
     (story, { globals }) => ({
       ...story(),
-      dataset: { look: globals["look"], theme: globals["theme"], density: globals["density"] },
+      dataset: {
+        look: globals["look"],
+        theme: globals["theme"] === "system" ? undefined : globals["theme"],
+        density: globals["density"],
+      },
     }),
   ],
   globalTypes: {
@@ -50,6 +63,7 @@ const preview: Preview = {
         items: [
           { value: "light", title: "Light" },
           { value: "dark", title: "Dark" },
+          { value: "system", title: "System" },
         ],
         dynamicTitle: true,
       },
