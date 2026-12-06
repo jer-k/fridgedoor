@@ -27,6 +27,12 @@ it.effect(
 
       const day = Locator.attr("aria-label", "Sunday, November 1, 2026");
       scene.expect(Locator.attr("role", "grid")).toHaveAttribute("aria-label", "November 2026");
+      scene
+        .expect(Locator.attr("data-calendar-day", "2026-11-01"))
+        .toHaveAttribute("role", "gridcell");
+      scene
+        .expect(Locator.text("Maya’s birthday", { exact: true }))
+        .toHaveAttribute("data-calendar-occurrence", JSON.stringify(["test-calendar", "birthday"]));
       scene.expect(day).toHaveAttributes({
         "aria-current": "date",
         "data-today": "",

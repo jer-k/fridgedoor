@@ -1,9 +1,7 @@
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Pager } from "@fridgedoor/components/pager";
 import { Clock, Effect, Layer, Schema } from "effect";
-import { addDays } from "../../src/layout-dates.ts";
 import type { Occurrence } from "../../src/model-entry.ts";
 import { date, event, utc } from "../../src/testing.ts";
 import { TimeGrid, TimeGridProps } from "../../src/ui/time-grid.ts";
@@ -291,6 +289,7 @@ function example(name: string) {
           TimeGrid(h, {
             props: { ...h.props.grid, ...model.selection },
             onEmit: {
+              RequestedWeek: () => undefined,
               PressedDay: (event) => ExampleMessage.PressedGridDay(event),
               PressedSlot: (event) => ExampleMessage.PressedGridSlot(event),
               PressedOccurrence: (event) => ExampleMessage.PressedGridOccurrence(event),
@@ -365,74 +364,3 @@ export const TimeGridDemos = Case.make(TimeGridDemo, {
     },
   },
 });
-
-const PagerMessage = UiSchema.TaggedEnum({
-  RequestedWeek: { index: Schema.Int },
-});
-
-const WeekPagerExample = Html.component({
-  name: "WeekPagerExample",
-  model: Schema.Struct({ index: Schema.Int }),
-  message: PagerMessage,
-}).make({
-  init: () => ({ index: 0 }),
-  update: { RequestedWeek: ($, { index }) => $.evolve({ index }) },
-  view: (h, model) =>
-    Pager(h, {
-      props: {
-        index: model.index,
-        label: "Calendar weeks",
-        roleDescription: "week pager",
-        mouse: true,
-      },
-      onEmit: { RequestedPage: ({ index }) => PagerMessage.RequestedWeek({ index }) },
-      view: (pager) =>
-        pager.root(h.section).children(
-          h.div
-            .style({ display: "flex", gap: "8px", marginBlockEnd: "8px" })
-            .children(
-              pager.previous(h.button).style({ minHeight: "44px" }).children("Previous week"),
-              pager.next(h.button).style({ minHeight: "44px" }).children("Next week"),
-            ),
-          pager
-            .viewport(h.div)
-            .attrs({ role: "group", "aria-label": "Week pages" })
-            .style({ height: "min(75dvh, 780px)" })
-            .children(
-              pager.track(h.div).children(
-                pager.pages.map(({ index, page }) => {
-                  const startDay = addDays(emptyGrid.startDay, index * 7);
-
-                  return page(h.article.key(String(index))).children(
-                    TimeGrid(h, {
-                      key: String(index),
-                      props: {
-                        ...emptyGrid,
-                        startDay,
-                        occurrences: demos,
-                        labels: { grid: `Week of ${startDay}` },
-                      },
-                      view: (timeGrid) => TimeGridMarkup(h, timeGrid),
-                    }),
-                  );
-                }),
-              ),
-            ),
-          pager
-            .announcer(h.p)
-            .children(
-              pager.announcedIndex === null
-                ? ""
-                : `Week of ${addDays(emptyGrid.startDay, pager.announcedIndex * 7)}`,
-            ),
-        ),
-    }),
-});
-
-/** Horizontal Pager whose pages contain independently scrolling time grids. */
-export const WeekPagerCases = Case.make(
-  Component.provide(WeekPagerExample, onDate, { local: true }),
-  {
-    "time-grid": {},
-  },
-);

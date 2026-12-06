@@ -42,16 +42,6 @@ export function weekendOf(locale: string): ReadonlySet<number> {
   return new Set(info?.weekend.map((day) => day % 7) ?? [0, 6]);
 }
 
-/** Shift a Gregorian date by months, clamping to the final day when necessary. */
-export function shiftMonth(day: string, months: number): string {
-  const first = new Date(`${day.slice(0, 7)}-01`);
-  first.setUTCMonth(first.getUTCMonth() + months + 1);
-  first.setUTCDate(0);
-  first.setUTCDate(Math.min(first.getUTCDate(), Number(day.slice(8))));
-
-  return first.toISOString().split("T", 1)[0] ?? "";
-}
-
 /** Get the ISO week number containing a Gregorian date. */
 export function isoWeek(day: string): number {
   const weekday = new Date(day).getUTCDay() || 7;

@@ -69,6 +69,15 @@ export default defineConfig({
       },
     },
     {
+      files: ["apps/web/test/recipes/draggable-week.cases.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [{ regex: "^@fridgedoor/calendar/(?:sql|ics|caldav|testing)(?:/|$)" }] },
+        ],
+      },
+    },
+    {
       files: ["packages/calendar/src/**/*.ts"],
       rules: {
         "no-restricted-imports": [
@@ -146,11 +155,7 @@ export default defineConfig({
           {
             patterns: [
               {
-                group: [
-                  "@fridgedoor/**",
-                  "!@fridgedoor/storybook",
-                  "!@fridgedoor/components/pager",
-                ],
+                group: ["@fridgedoor/**", "!@fridgedoor/storybook"],
               },
               { regex: "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
             ],
@@ -164,23 +169,6 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           { patterns: [{ regex: "^(@fridgedoor/|@effect/sql-|effect/(sql|reactivity)(/|$)|/)" }] },
-        ],
-      },
-    },
-    {
-      files: [
-        "packages/calendar/test/ui/month-pager.cases.ts",
-        "packages/calendar/test/ui/time-grid.cases.ts",
-      ],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [
-              { group: ["@fridgedoor/**", "!@fridgedoor/components/pager"] },
-              { regex: "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
-            ],
-          },
         ],
       },
     },

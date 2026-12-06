@@ -20,6 +20,8 @@ export {
   MonthGridProps,
 } from "./month-state.ts";
 
+export { identity as calendarOccurrenceId } from "./agenda-state.ts";
+
 /** Headless month grid of local dates, occurrence lanes and per-date overflow controls. */
 export const MonthGridNoDeps = MonthGridDef.make({
   ...monthGridBehavior,
@@ -158,6 +160,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
               dayCell: p.part((b) =>
                 b.attrs({
                   "data-part": "day-cell",
+                  "data-calendar-day": day,
                   role: "gridcell",
                   "aria-selected": day === props.selectedDay ? "true" : "false",
                   ...state,
@@ -208,6 +211,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
 
                   return {
                     key,
+                    occurrenceId: identity(occurrence),
                     title,
                     time: timing,
                     event: p.part("button", (b) =>
@@ -215,6 +219,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
                         .attrs({
                           type: "button",
                           "data-part": "event",
+                          "data-calendar-occurrence": identity(occurrence),
                           "data-all-day": flag(item.allDay),
                           "data-selected": flag(isSelected),
                           "data-continues-before": flag(item.continuesBefore),

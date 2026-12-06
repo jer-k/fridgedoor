@@ -6,7 +6,8 @@ import { addDays, localDay } from "../layout-dates.ts";
 import { monthWeeks } from "../layout.ts";
 import { DateString } from "../model-entry.ts";
 import { AgendaProps } from "./agenda-state.ts";
-import { clampDisplayDay, DisplayMonth, shiftMonth, WeekdayIndex } from "./month-dates.ts";
+import { shiftMonth } from "../paging.ts";
+import { clampDisplayDay, DisplayMonth, firstDisplayDay, WeekdayIndex } from "./month-dates.ts";
 
 /** Controlled month, occurrences and selection, with optional lane, weekday and label settings. */
 export const MonthGridProps = Schema.Struct({
@@ -127,7 +128,7 @@ function dateAfter(props: MonthGridProps, day: string, move: typeof NavigationKe
     case "End":
       return week?.at(-1) ?? day;
     case "PageUp":
-      return shiftMonth(day, -1);
+      return day.slice(0, 7) <= firstDisplayDay.slice(0, 7) ? firstDisplayDay : shiftMonth(day, -1);
     case "PageDown":
       return shiftMonth(day, 1);
   }
