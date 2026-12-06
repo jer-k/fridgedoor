@@ -1,6 +1,6 @@
 ---
 name: verify-carousel-rotation
-description: Model-check and conform the headless Carousel's autoplay rotation rules (who stopped rotation, what latches, what resumes). Use before and after any change to Carousel autoplay, the rotation button, focus or hover pauses, reduced motion, end-of-carousel stops, RequestedRotation, or the track's rotation timer in packages/carousel.
+description: Model-check and conform the headless Carousel's autoplay rotation rules (who stopped rotation, what latches, what resumes). Use before and after any change to Carousel autoplay, the rotation button, focus or hover pauses, reduced motion, end-of-carousel stops, RequestedRotation, or the track's rotation timer in packages/components.
 ---
 
 # Verify Carousel rotation
@@ -50,7 +50,7 @@ Each property is checked under three consumer configs:
 From the repo root:
 
 ```sh
-pnpm vitest --run packages/carousel/test/carousel-rotation
+pnpm vitest --run packages/components/test/carousel-rotation
 ```
 
 This runs, in about 3 seconds (all of it is also in `pnpm check`):
@@ -132,15 +132,15 @@ pass.
 
 Yes, if it changes any of:
 
-- `packages/carousel/src/carousel-state.ts`: `rotationBlocked`,
+- `packages/components/src/carousel-state.ts`: `rotationBlocked`,
   `rotationHeld`, `RotationHold`, `playing`, the update for `Navigated`
   (autoplay), `FocusedWithin`, `ChangedRotationHold` or `PressedRotation`,
   or `RequestedRotation`.
-- `packages/carousel/src/track-carousel.ts`: `armRotation`, `rotationHold`,
+- `packages/components/src/track-carousel.ts`: `armRotation`, `rotationHold`,
   `hold`, `focusPending`, `onFocus`, `setHovered`, `visibility`,
   `reduced`, `changedMotion`, `measure` (`size`), `caught`, or the rotation
   parts of `sync`.
-- `packages/carousel/src/carousel.ts`: how the rotation button or root wires
+- `packages/components/src/carousel.ts`: how the rotation button or root wires
   those messages, what the button shows, `data-rotation-held`, or the
   announcer's `aria-live`.
 - The rotation tests, this folder, or the `everystate` pin.
@@ -163,8 +163,8 @@ skill=.agents/skills/verify-carousel-rotation/SKILL.md
 [ "$(git rev-parse --is-shallow-repository)" = false ] || git fetch --unshallow
 record=$(git show "HEAD:$skill" | grep -E '^\*\*Covered fingerprint:\*\* `sha256:[0-9a-f]{64}`$')
 reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
-[ -n "$reviewed" ] && git diff "$reviewed" -- packages/carousel/src/carousel-state.ts \
-  packages/carousel/src/track-carousel.ts packages/carousel/src/carousel.ts
+[ -n "$reviewed" ] && git diff "$reviewed" -- packages/components/src/carousel-state.ts \
+  packages/components/src/track-carousel.ts packages/components/src/carousel.ts
 ```
 
 If the diff doesn't reach anything the coverage record names, go straight to
@@ -256,10 +256,10 @@ recording the new fingerprint (below). Otherwise update the model first.
 | `ChangedMotion`                      | `changedMotion` (swipe, wheel and settle)                                                                                                       |
 | Trace conversion                     | `rotationTrace` in `carousel-rotation-trace.ts`                                                                                                 |
 
-Files covered: `packages/carousel/src/carousel-state.ts`,
-`packages/carousel/src/track-carousel.ts`, `packages/carousel/src/carousel.ts`.
+Files covered: `packages/components/src/carousel-state.ts`,
+`packages/components/src/track-carousel.ts`, `packages/components/src/carousel.ts`.
 
-**Covered fingerprint:** `sha256:d63b732f1b4fa80dfa8e9906dbac517697012bf2dbf064f5cae952063bae11c0`
+**Covered fingerprint:** `sha256:e55e8a14334e0bf51fb1741047fdf95f1a902a4498b6b535bc1b3229d1a24fde`
 
 To record a new fingerprint:
 

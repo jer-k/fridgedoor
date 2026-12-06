@@ -1,6 +1,6 @@
 # Pager
 
-`@fridgedoor/carousel/pager` is a browser-only, headless Effect UI component
+`@fridgedoor/components/pager` is a browser-only, headless Effect UI component
 for swiping through adjacent pages. The consumer owns the absolute page
 index and renders each page. The Pager supplies gestures, navigation requests,
 motion and accessibility. Its layout stylesheet is optional.
@@ -15,8 +15,8 @@ by evolving that model to the requested index. The following example assumes
 date in the user's locale.
 
 ```ts
-import { Pager } from "@fridgedoor/carousel/pager";
-import "@fridgedoor/carousel/pager/styles.css";
+import { Pager } from "@fridgedoor/components/pager";
+import "@fridgedoor/components/pager/styles.css";
 
 // Inside the consumer's view
 Pager(h, {
@@ -132,7 +132,7 @@ clipping style.
 
 # Carousel
 
-`@fridgedoor/carousel/carousel` exports the headless `Carousel`
+`@fridgedoor/components/carousel` exports the headless `Carousel`
 (`CarouselNoDeps` is the same component), `CarouselProps` and
 `CarouselEvents`. The consumer owns the slide index, playback and slide
 content. Use stable, unique slide IDs as both Schema data and view keys.
@@ -145,8 +145,8 @@ The consumer below handles `RequestedPhoto` by updating its own index.
 Each photo has an ID, source and alternative text.
 
 ```ts
-import { Carousel } from "@fridgedoor/carousel/carousel";
-import "@fridgedoor/carousel/carousel/styles.css";
+import { Carousel } from "@fridgedoor/components/carousel";
+import "@fridgedoor/components/carousel/styles.css";
 
 Carousel(h, {
   props: {
@@ -413,11 +413,11 @@ the same slide-repositioning principle documented by [Embla](https://www.embla-c
 
 # Lightbox
 
-`@fridgedoor/carousel/lightbox` exports `Lightbox`, `LightboxNoDeps`,
+`@fridgedoor/components/lightbox` exports `Lightbox`, `LightboxNoDeps`,
 `LightboxTrigger`, `LightboxProps`, `LightboxSlide` and `LightboxEvents`. The Lightbox composes
 the UI Kit Dialog and the Carousel. The consumer controls which photo is
 open and renders the thumbnails and full-size images. Import
-`@fridgedoor/carousel/lightbox/styles.css` for the optional layout, including
+`@fridgedoor/components/lightbox/styles.css` for the optional layout, including
 the Carousel styles.
 
 ## Usage
@@ -428,8 +428,8 @@ and `index`, accepts `PagedPhoto` by setting `index`, and accepts
 dimensions, thumbnail and full-size URLs, and localized alternative text.
 
 ```ts
-import { Lightbox } from "@fridgedoor/carousel/lightbox";
-import "@fridgedoor/carousel/lightbox/styles.css";
+import { Lightbox } from "@fridgedoor/components/lightbox";
+import "@fridgedoor/components/lightbox/styles.css";
 
 Lightbox(h, {
   props: {
@@ -599,7 +599,7 @@ its animation.
 ## Optional looks
 
 Import the layout stylesheet for each component you use, then add
-`@fridgedoor/carousel/looks.css` for the visual treatment. The look stylesheet
+`@fridgedoor/components/looks.css` for the visual treatment. The look stylesheet
 covers Pager, Carousel and Lightbox. Use it with your own layout and content.
 
 ```html
@@ -657,3 +657,20 @@ workbench fixtures. The photos are covered by the
 - Biscuit by [Yamon Figurs](https://unsplash.com/photos/2zlxFmByClI)
 - Last light by [Joshua Hibbert](https://unsplash.com/photos/Pn6iimgM-wo)
 - Mountain reflections by [Daniel Roe](https://unsplash.com/photos/lpjb_UMOyx8)
+
+# Drag and drop
+
+Vendored from [Butch78/effect-ui-dnd at 65579446330173d2889d03e68f43cbbbd3b06d34](https://github.com/Butch78/effect-ui-dnd/tree/65579446330173d2889d03e68f43cbbbd3b06d34), dated 2026-11-26. The original copyright and MIT grant are in [LICENSE-effect-ui-dnd](LICENSE-effect-ui-dnd).
+
+`@fridgedoor/components/dnd` exports `DragArea`, `reorder` and `moveBetween`.
+
+`DragArea` supplies parts for a root, items, handles, nested drop zones, a pointer preview and keyboard announcements. Render sections as plain zones and rows as sortable zones. It emits an item ID, zone ID and placement on drop. Consumers own data changes. The pure `reorder` and `moveBetween` functions cover ordered lists and boards.
+
+Local changes from upstream:
+
+- Switched snapshot imports to Effect 4.2's `effect/ui` exports. Kept the upstream API and used the workspace Effect catalog.
+- Lowercased filenames, added declaration JSDoc, moved explanatory comments to declarations, and applied repository lint and formatting. The original tests run with the workspace Vitest and Happy DOM setup.
+- Made announcements polite. Cleared capture and temporary listeners on window blur or lost capture and cancelled a pending touch hold if the area became disabled.
+- Included clipped drop zones in keyboard navigation and scrolled each selected target into view, with instant scrolling for reduced motion.
+
+The root mount accepts the untagged Effect UI part’s host node as `unknown` and checks it for `HTMLElement` before attaching listeners. Its parameter has a one-line lint exception.

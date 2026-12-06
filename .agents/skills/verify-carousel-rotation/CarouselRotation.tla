@@ -1,5 +1,5 @@
 ---- MODULE CarouselRotation ----
-\* Autoplay rotation of the headless Carousel in packages/carousel.
+\* Autoplay rotation of the headless Carousel in packages/components.
 \* Each action names the code it describes. See SKILL.md for the coverage
 \* record, bounds and assumptions.
 EXTENDS Naturals

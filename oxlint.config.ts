@@ -146,7 +146,11 @@ export default defineConfig({
           {
             patterns: [
               {
-                group: ["@fridgedoor/**", "!@fridgedoor/storybook", "!@fridgedoor/carousel/pager"],
+                group: [
+                  "@fridgedoor/**",
+                  "!@fridgedoor/storybook",
+                  "!@fridgedoor/components/pager",
+                ],
               },
               { regex: "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
             ],
@@ -173,7 +177,7 @@ export default defineConfig({
           "error",
           {
             patterns: [
-              { group: ["@fridgedoor/**", "!@fridgedoor/carousel/pager"] },
+              { group: ["@fridgedoor/**", "!@fridgedoor/components/pager"] },
               { regex: "^(@effect/sql-|node:|effect/(sql|reactivity)(/|$)|/)" },
             ],
           },

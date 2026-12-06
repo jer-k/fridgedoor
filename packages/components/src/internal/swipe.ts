@@ -1,5 +1,5 @@
-import { recordSample, velocity } from "../gesture.ts";
-import type { Sample } from "../gesture.ts";
+import { recordSample, velocity } from "./gesture.ts";
+import type { Sample } from "./gesture.ts";
 
 interface Movement {
   baseline: Sample;

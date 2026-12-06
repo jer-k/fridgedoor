@@ -1,4 +1,4 @@
-import { Pager } from "@fridgedoor/carousel/pager";
+import { Pager } from "@fridgedoor/components/pager";
 import { componentStory, fromCase, type Meta, type StoryObj } from "@fridgedoor/storybook";
 import { WeekPagerCases } from "./time-grid.cases.ts";
 

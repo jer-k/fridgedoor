@@ -1,8 +1,10 @@
+// @vitest-environment happy-dom
+
 import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Predicate, Schema } from "effect";
-import { DragArea, moveBetween } from "../src/index.ts";
+import { DragArea, moveBetween } from "../../src/dnd/index.ts";
 
 const tick = Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
 

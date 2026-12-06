@@ -1,7 +1,7 @@
 import { Mount } from "effect/ui";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { CarouselMessage, CarouselProps, followsHeight, RotationHold } from "./carousel-state.ts";
-import { axisSign, settleDuration } from "./gesture.ts";
+import { axisSign, settleDuration } from "./internal/gesture.ts";
 import { clampPosition, glide, rubberBand, unbandPosition } from "./internal/momentum.ts";
 import { isSwiping, trackSwipe } from "./internal/swipe.ts";
 import {

@@ -1,25 +1,27 @@
 {
-  "name": "@fridgedoor/carousel",
+  "name": "@fridgedoor/components",
   "version": "0.0.0",
   "private": true,
-  "description": "Headless Pager, Carousel and Lightbox for Effect UI",
+  "description": "Headless Pager, Carousel, Lightbox and drag and drop for Effect UI",
   "license": "MIT",
   "type": "module",
   "exports": {
     "./pager": "./src/pager.ts",
-    "./pager/styles.css": "./src/styles.css",
+    "./pager/styles.css": "./src/pager.css",
     "./carousel": "./src/carousel.ts",
     "./carousel/styles.css": "./src/carousel.css",
     "./lightbox": "./src/lightbox.ts",
     "./lightbox/styles.css": "./src/lightbox.css",
-    "./looks.css": "./src/looks.css"
+    "./looks.css": "./src/looks.css",
+    "./dnd": "./src/dnd/index.ts"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@fridgedoor/storybook": "workspace:*",
     "effect": "catalog:",
     "everystate": "0.4.1",
-    "fast-check": "^4.11.0"
+    "fast-check": "^4.11.0",
+    "happy-dom": "catalog:"
   },
   "peerDependencies": {
     "effect": "catalog:"

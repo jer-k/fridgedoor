@@ -35,7 +35,7 @@
     "@effect/sql-pg": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@fridgedoor/carousel": "workspace:*",
+    "@fridgedoor/components": "workspace:*",
     "@fridgedoor/storybook": "workspace:*"
   }
 }

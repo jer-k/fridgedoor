@@ -4,8 +4,7 @@
   "include": ["src", "test", "vite.config.ts", "package.json"],
   "references": [
     { "path": "../../packages/domain" },
-    { "path": "../../packages/carousel" },
-    { "path": "../../packages/dnd" },
+    { "path": "../../packages/components" },
     { "path": "../../packages/calendar" },
     { "path": "../../packages/storybook" }
   ],

@@ -19,7 +19,7 @@ const config: StorybookConfig = {
   },
   stories: [
     "../../../packages/calendar/test/**/*.stories.ts",
-    "../../../packages/carousel/test/**/*.stories.ts",
+    "../../../packages/components/test/**/*.stories.ts",
     "../test/**/*.stories.ts",
   ],
 };

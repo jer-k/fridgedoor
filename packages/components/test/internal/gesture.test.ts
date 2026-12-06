@@ -8,7 +8,7 @@ import {
   releasedPage,
   settleDuration,
   velocity,
-} from "../src/gesture.ts";
+} from "../../src/internal/gesture.ts";
 
 describe("pager gesture maths", () => {
   it("uses distance or a recent flick to request one page in reading order", () => {

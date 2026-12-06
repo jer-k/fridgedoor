@@ -3,7 +3,7 @@ import { Pager, type PagerProps } from "../src/pager.ts";
 import { dayProps, PagerMarkup } from "./pager.cases.ts";
 
 const meta: Meta<PagerProps> = {
-  title: "Carousel/Pager",
+  title: "Components/Pager",
   component: headlessStory(Pager, (h, pager, { args }) =>
     PagerMarkup(h, pager, args["orientation"] === "vertical" ? "vertical" : "horizontal"),
   ),

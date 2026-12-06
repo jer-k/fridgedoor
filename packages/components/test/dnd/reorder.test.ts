@@ -1,5 +1,7 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it } from "vitest";
-import { moveBetween, reorder } from "../src/reorder.ts";
+import { moveBetween, reorder } from "../../src/dnd/reorder.ts";
 
 const ids = ["a", "b", "c", "d"];
 

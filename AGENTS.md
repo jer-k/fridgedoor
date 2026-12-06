@@ -28,7 +28,7 @@ Every device shares one server, so they all see the same data.
 
 ```text
 packages/calendar Calendar model, recurrence, ICS, SQL store, feed sync, layout and headless views
-packages/carousel Headless Pager, Carousel, Lightbox and shared gestures
+packages/components Headless Pager, Carousel, Lightbox and drag and drop
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
 packages/storybook Storybook framework and renderer for Effect UI components
 apps/server       Runtime-independent HttpApi, migrations and feed scheduler
@@ -121,10 +121,12 @@ Alchemy keeps deployment state in Cloudflare.
   through Effect's `HttpClient`. Polling and subscription settings belong
   to the server.
 
-- **Carousel library**: keep `packages/carousel` independent of fridgedoor and
-  browser-only. Pager and Carousel share a gesture engine. The Lightbox
-  composes Carousel and Effect UI Kit Dialog. Each exposes optional layout
-  CSS by subpath.
+- **Components library**: keep `packages/components` independent of fridgedoor
+  and browser-only. Pager, Carousel, Lightbox and DragArea have separate
+  subpath exports. Pager and Carousel share an internal gesture engine.
+  Lightbox composes Carousel and Effect UI Kit Dialog. Pager, Carousel and
+  Lightbox expose optional layout CSS by subpath. The `dnd` subpath also
+  exports the pure `reorder` and `moveBetween` helpers.
 
 - **Storybook library**: keep `packages/storybook` independent of fridgedoor.
   Workspace consumers use TypeScript source. The npm tarball uses JavaScript
@@ -216,7 +218,7 @@ Alchemy keeps deployment state in Cloudflare.
   `packages/calendar/test/ui/month.story.test.ts`, `month.scene.test.ts`,
   `month.play.test.ts` and `month.cases.ts`. Use `@effect/vitest` for UI and
   server tests. Playwright specs mirror the code they cover under `e2e/`
-  (`e2e/calendar/ui/month.spec.ts`, `e2e/carousel/pager.spec.ts`,
+  (`e2e/calendar/ui/month.spec.ts`, `e2e/components/pager.spec.ts`,
   `e2e/web/smoke.spec.ts`), with shared helpers in `e2e/support/`. Use role
   or text locators.
 - **Stories**: Storybook stories are few and curated, about one per

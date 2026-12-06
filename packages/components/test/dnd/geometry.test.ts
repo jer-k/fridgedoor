@@ -1,5 +1,7 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it } from "vitest";
-import { clip, movedPast, scrollSpeed, targetAt, type ZoneBox } from "../src/geometry.ts";
+import { clip, movedPast, scrollSpeed, targetAt, type ZoneBox } from "../../src/dnd/geometry.ts";
 
 const box = (
   id: string,

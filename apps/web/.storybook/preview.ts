@@ -13,12 +13,12 @@ import "@fontsource/caveat/latin-700.css";
 import "@fridgedoor/calendar/ui/styles.css";
 import "@fridgedoor/calendar/ui/looks.css";
 import "../../../packages/calendar/test/ui/month-demo.cases.css";
-import pagerLayout from "@fridgedoor/carousel/pager/styles.css?inline";
-import carouselLayout from "@fridgedoor/carousel/carousel/styles.css?inline";
-import lightboxLayout from "@fridgedoor/carousel/lightbox/styles.css?inline";
-import carouselLooks from "@fridgedoor/carousel/looks.css?inline";
+import pagerLayout from "@fridgedoor/components/pager/styles.css?inline";
+import carouselLayout from "@fridgedoor/components/carousel/styles.css?inline";
+import lightboxLayout from "@fridgedoor/components/lightbox/styles.css?inline";
+import carouselLooks from "@fridgedoor/components/looks.css?inline";
 import photoDemos from "../test/workbench/photo-demos.css?inline";
-import carouselCases from "../../../packages/carousel/test/carousel.cases.css?inline";
+import carouselCases from "../../../packages/components/test/carousel.cases.css?inline";
 import "./preview.css";
 import { styleLayers } from "./style-layers.ts";
 

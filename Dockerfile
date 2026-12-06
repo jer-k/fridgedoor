@@ -11,8 +11,7 @@ FROM base AS runtime
 ENV NODE_ENV=production DATABASE_URL=/data/fridgedoor.db
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web/package.json apps/web/package.json
-COPY packages/carousel/package.json packages/carousel/package.json
-COPY packages/dnd/package.json packages/dnd/package.json
+COPY packages/components/package.json packages/components/package.json
 COPY apps/server/ apps/server/
 COPY packages/calendar/ packages/calendar/
 COPY packages/domain/ packages/domain/
