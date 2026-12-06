@@ -6,7 +6,8 @@
     { "path": "../../packages/domain" },
     { "path": "../../packages/carousel" },
     { "path": "../../packages/dnd" },
-    { "path": "../../packages/calendar" }
+    { "path": "../../packages/calendar" },
+    { "path": "../../packages/storybook" }
   ],
   "compilerOptions": {
     "lib": ["ES2024", "ESNext.Temporal", "DOM", "DOM.Iterable"],

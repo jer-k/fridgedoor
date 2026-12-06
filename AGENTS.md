@@ -30,6 +30,7 @@ Every device shares one server, so they all see the same data.
 packages/calendar Calendar model, recurrence, ICS, SQL store, feed sync, layout and headless views
 packages/carousel Headless Pager, Carousel, Lightbox and shared gestures
 packages/domain   Schemas, errors and the HttpApi contract (FridgedoorApi)
+packages/storybook Storybook framework and renderer for Effect UI components
 apps/server       Runtime-independent HttpApi, migrations and feed scheduler
 apps/server/src/node  Node HTTP, database and feed adapters, and Google loopback CLI
 apps/server/src/cloudflare  Worker entry, Durable Object and alarms
@@ -65,6 +66,11 @@ pnpm lint         # oxlint, including the anti-slop rules
 pnpm typecheck    # TypeScript and strict Effect diagnostics across all project references
 pnpm test         # Vitest (add --run for a single run)
 pnpm google:connect --server URL  # connect a Google account through a loopback redirect
+pnpm storybook    # Storybook on :6006, with DevTools on :4777
+pnpm build:storybook  # static Storybook in apps/web/build/storybook-static
+pnpm storybook:deploy  # update the public base Storybook Worker
+pnpm storybook:preview --stage pr-42
+pnpm storybook:destroy --stage pr-42
 ```
 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
@@ -74,9 +80,10 @@ checks once, runs Vitest on SQLite and Postgres, and builds and smoke-tests
 the Docker image. `e2e.yml` shards the workbench specs by browser and runs
 the app specs against Node SQLite and Node Postgres. The same jobs run the
 local workerd smoke test against Durable Object SQLite and Hyperdrive Postgres.
-`deploy-main.yml` deploys the base Worker from `main`. `preview.yml` deploys
-and cleans up same-repository PR Previews and updates their PR comments.
-Both workflows publish public URLs. PR Previews start with demo data.
+`deploy-main.yml` deploys the app and Storybook base Workers from `main`.
+`preview.yml` deploys and cleans up both named Previews for same-repository
+PRs and links them in one PR comment. Both workflows publish public URLs.
+App PR Previews start with demo data.
 Set `E2E_SUITE=components` or `E2E_SUITE=app` to run one group locally.
 Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
 
@@ -118,6 +125,10 @@ Alchemy keeps deployment state in Cloudflare.
   browser-only. Pager and Carousel share a gesture engine. The Lightbox
   composes Carousel and Effect UI Kit Dialog. Each exposes optional layout
   CSS by subpath.
+
+- **Storybook library**: keep `packages/storybook` independent of fridgedoor.
+  Workspace consumers use TypeScript source. The npm tarball uses JavaScript
+  and declarations from `dist/`, built by `prepack`.
 
 - **Filenames** use lowercase kebab-case for TypeScript and JavaScript. Use
   lowercase package subpaths and test suffixes such as `.scene.test.ts`.
@@ -208,6 +219,19 @@ Alchemy keeps deployment state in Cloudflare.
   (`e2e/calendar/ui/month.spec.ts`, `e2e/carousel/pager.spec.ts`,
   `e2e/web/smoke.spec.ts`), with shared helpers in `e2e/support/`. Use role
   or text locators.
+- **Stories**: Storybook stories are few and curated, about one per
+  component, grouped by area. They live in `test/` as `x.stories.ts` beside
+  the cases they draw on. A story varies through Controls, presets and toolbar
+  globals rather than through more stories. Cases stay the test fixtures:
+  stories reuse them through `fromCase` and exported fixtures but never
+  replace them. Stories use `@fridgedoor/storybook`. The app's looks, themes
+  and CSS live in `apps/web/.storybook/preview.ts`. The Pager, Carousel and
+  Lightbox package stories opt into a `styles` control. Headless keeps the
+  fixtures' inline content and sizing, including a width cap for the viewer's
+  large fixture images. Layout adds the component's package
+  layout CSS, including Carousel for Lightbox. Layout + looks also applies
+  the package looks and Storybook fixture styles. Photo Wall and Family Album
+  show consumer-rendered photo frames, captions and filmstrip thumbnails.
 - **Devices**: design for touch first and large targets, readable from across
   a room. The UI must work in portrait and landscape, and be usable without a
   keyboard. The wall display runs unattended for days, so avoid memory leaks

@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "storybook": "storybook dev --port 6006",
+    "build-storybook": "storybook build --output-dir build/storybook-static",
     "build:workbench": "vite build --mode workbench-static",
     "preview": "vite preview"
   },
@@ -28,7 +30,9 @@
     "@fontsource/fraunces": "5.3.0",
     "@fontsource/inter": "5.3.0",
     "@fontsource/nunito": "5.3.0",
+    "@fridgedoor/storybook": "workspace:*",
     "@types/node": "catalog:",
+    "storybook": "11.0.2",
     "vite": "catalog:"
   }
 }

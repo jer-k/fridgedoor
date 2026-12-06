@@ -10,8 +10,11 @@
     { "path": "packages/carousel/tsconfig.test.json" },
     { "path": "packages/dnd" },
     { "path": "packages/dnd/tsconfig.test.json" },
+    { "path": "packages/storybook" },
+    { "path": "packages/storybook/tsconfig.test.json" },
     { "path": "apps/server" },
     { "path": "apps/web" },
+    { "path": "apps/web/tsconfig.storybook.json" },
     { "path": "tsconfig.tooling.json" }
   ]
 }

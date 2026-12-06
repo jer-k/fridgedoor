@@ -49,7 +49,8 @@ function coloured(occurrences: ReadonlyArray<Occurrence>) {
   }));
 }
 
-function fixedClock(instant: string) {
+/** A Clock stopped at `instant`, so the now line stays put. */
+export function fixedClock(instant: string) {
   const now = Date.parse(instant);
   const nanos = BigInt(now) * 1_000_000n;
   const live = Clock.Clock.defaultValue();
@@ -74,7 +75,8 @@ export const emptyGrid: TimeGridProps = {
   occurrences: [],
 };
 
-const dense = coloured([
+/** Four overlapping appointments on November 1. */
+export const dense = coloured([
   timed("market", "Farmers’ market", "2026-11-01T17:00:00Z", "2026-11-01T19:00:00Z"),
   timed("piano", "Piano lesson", "2026-11-01T17:30:00Z", "2026-11-01T18:30:00Z"),
   timed("dentist", "Dentist", "2026-11-01T18:00:00Z", "2026-11-01T18:45:00Z"),
@@ -120,7 +122,8 @@ export const multiDayGrid: TimeGridProps = {
   selectedDay: "2026-11-02",
 };
 
-const demos = [
+/** A household week of all-day and timed appointments. */
+export const demos = [
   ...multiDay,
   ...dense.filter(({ occurrence }) => occurrence.id !== "dentist"),
   ...coloured([
