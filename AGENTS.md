@@ -107,7 +107,8 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   free of Node APIs. The root and ICS exports are pure and use a plain JSON
   model. The model, layout and UI entry points are browser-safe and use
   expanded occurrences with resolved instants. Only `packages/calendar/src/ui`
-  loads the Effect UI subpaths. The `@fridgedoor/calendar/sql`
+  loads the Effect UI subpaths. The calendar ships `ui/base.css` for layout
+  and `ui/default.css` for the optional theme. The `@fridgedoor/calendar/sql`
   subpath persists the model through Effect's `SqlClient`. SQL drivers belong
   to the server and may be used by the calendar package's integration tests. The
   `@fridgedoor/calendar/sync` subpath fetches authoritative ICS snapshots
@@ -118,8 +119,19 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   and browser-only. Pager, Carousel, Lightbox and DragArea have separate
   subpath exports. Pager and Carousel share an internal gesture engine.
   Lightbox composes Carousel and Effect UI Kit Dialog. Pager, Carousel and
-  Lightbox expose optional layout CSS by subpath. The `dnd` subpath also
-  exports the pure `reorder` and `moveBetween` helpers.
+  Lightbox each export `base.css` and `default.css` under their subpaths.
+  The `dnd` subpath also exports the pure `reorder` and `moveBetween` helpers.
+
+- **Component boundary**: headless package TypeScript owns state, accessibility,
+  input and parts. Inline styles carry geometry and raw values. Package
+  `base.css` supplies layout and interaction mechanics, and `default.css`
+  supplies the opt-in neutral theme via custom properties. App wrappers and
+  styling belong in `apps/web/src/components/`, following Effect UI's
+  [styled wrappers guide](node_modules/effect/ai-docs/src/90_ui/11_kit/20_styled-wrappers.ts).
+  `fridgedoor/no-package-ui-imports` keeps app imports of package UI within
+  that directory. `fridgedoor/no-package-color-literals` keeps CSS colour
+  literals and expressions out of shipped package TypeScript, excluding test
+  fixtures.
 
 - **Storybook library**: keep `packages/storybook-effect-ui` independent of fridgedoor.
   Workspace consumers use TypeScript source. The npm tarball uses JavaScript
@@ -220,14 +232,13 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   the cases they draw on. A story varies through Controls, presets and toolbar
   globals rather than through more stories. Cases stay the test fixtures:
   stories reuse them through `fromCase` and exported fixtures but never
-  replace them. Stories use `@fridgedoor/storybook-effect-ui`. The app's looks,
-  themes and CSS live in `apps/web/.storybook/preview.ts`. The Pager, Carousel
-  and Lightbox package stories opt into a `styles` control. Headless keeps the
-  fixtures' inline content and sizing, including a width cap for the viewer's
-  large fixture images. Layout adds the component's package
-  layout CSS, including Carousel for Lightbox. Layout + looks also applies
-  the package looks and Storybook fixture styles. Photo Wall and Family Album
-  show consumer-rendered photo frames, captions and filmstrip thumbnails.
+  replace them. Stories use `@fridgedoor/storybook-effect-ui`. Storybook loads
+  the package themes through `apps/web/.storybook/preview.ts`. Pager, Carousel
+  and Lightbox stories offer Headless, Base, and Base + default (the default
+  selection). Headless retains inline fixture sizing. Base adds the mechanics
+  stylesheet. Base + default also adds the neutral theme and fixture CSS.
+  Photo Wall and Family Album show consumer-rendered photo frames, captions
+  and filmstrip thumbnails.
 - **Devices**: design for touch first and large targets, readable from across
   a room. The UI must work in portrait and landscape, and be usable without a
   keyboard. The wall display runs unattended for days, so avoid memory leaks

@@ -117,8 +117,8 @@ describe("presets", () => {
 describe("withGlobalArgs", () => {
   it("copies the named toolbar globals into the args", () => {
     assert.deepStrictEqual(
-      withGlobalArgs({ look: "gallery", count: 1 }, { look: "look" }, { look: "ambient" }),
-      { look: "ambient", count: 1 },
+      withGlobalArgs({ theme: "light", count: 1 }, { theme: "theme" }, { theme: "dark" }),
+      { theme: "dark", count: 1 },
     );
     assert.deepStrictEqual(withGlobalArgs({ look: "gallery" }, { look: "look" }, {}), {
       look: "gallery",

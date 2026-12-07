@@ -16,7 +16,7 @@ date in the user's locale.
 
 ```ts
 import { Pager } from "@fridgedoor/components/pager";
-import "@fridgedoor/components/pager/styles.css";
+import "@fridgedoor/components/pager/base.css";
 
 // Inside the consumer's view
 Pager(h, {
@@ -146,7 +146,7 @@ Each photo has an ID, source and alternative text.
 
 ```ts
 import { Carousel } from "@fridgedoor/components/carousel";
-import "@fridgedoor/components/carousel/styles.css";
+import "@fridgedoor/components/carousel/base.css";
 
 Carousel(h, {
   props: {
@@ -417,7 +417,7 @@ the same slide-repositioning principle documented by [Embla](https://www.embla-c
 `LightboxTrigger`, `LightboxProps`, `LightboxSlide` and `LightboxEvents`. The Lightbox composes
 the UI Kit Dialog and the Carousel. The consumer controls which photo is
 open and renders the thumbnails and full-size images. Import
-`@fridgedoor/components/lightbox/styles.css` for the optional layout, including
+`@fridgedoor/components/lightbox/base.css` for the optional layout, including
 the Carousel styles.
 
 ## Usage
@@ -429,7 +429,7 @@ dimensions, thumbnail and full-size URLs, and localized alternative text.
 
 ```ts
 import { Lightbox } from "@fridgedoor/components/lightbox";
-import "@fridgedoor/components/lightbox/styles.css";
+import "@fridgedoor/components/lightbox/base.css";
 
 Lightbox(h, {
   props: {
@@ -596,45 +596,43 @@ its animation.
   animation finishes. If no thumbnail is available, the image fades.
   Reduced motion skips the transition.
 
-## Optional looks
+## Optional default theme
 
-Import the layout stylesheet for each component you use, then add
-`@fridgedoor/components/looks.css` for the visual treatment. The look stylesheet
-covers Pager, Carousel and Lightbox. Use it with your own layout and content.
+Import `@fridgedoor/components/<component>/base.css` for layout and
+mechanics. Add `@fridgedoor/components/<component>/default.css` for the
+neutral theme. Replace `<component>` with `pager`, `carousel` or `lightbox`.
+Lightbox’s base stylesheet also includes the Carousel base.
 
 ```html
-<html lang="en" data-look="ambient" data-theme="dark" data-density="wall"></html>
+<html lang="en" data-theme="dark" data-density="wall"></html>
 ```
 
-The component root or any ancestor can set these attributes. The nearest
-setting wins on each axis.
+Set these attributes on the component root or an ancestor. The nearest
+setting applies.
 
-| Attribute      | Values                              | Default                     |
-| -------------- | ----------------------------------- | --------------------------- |
-| `data-look`    | `gallery`, `ambient`, `fridge-door` | Gallery                     |
-| `data-theme`   | `light`, `dark`                     | System color scheme         |
-| `data-density` | `standard`, `wall`                  | Standard, with 44px targets |
+| Attribute      | Values             | Default                     |
+| -------------- | ------------------ | --------------------------- |
+| `data-theme`   | `light`, `dark`    | System color scheme         |
+| `data-density` | `standard`, `wall` | Standard, with 44px targets |
 
 Wall density scales the text and uses 56px targets. The Lightbox uses a
-dark viewing palette in either color scheme. Gallery uses Inter, Ambient
-uses Figtree, and Fridge-door uses Nunito, Fraunces and Caveat. The stylesheet
-declares fallback stacks. Supply the fonts in your app if you want them.
+dark viewing palette in either color scheme. The default theme uses system
+fonts.
 
-Override the `--fd-carousel-*` custom properties on the component or in its
-look scope. The main tokens include `--fd-carousel-surface`,
+Override the `--fd-carousel-*` custom properties on the component or an
+ancestor. The main tokens include `--fd-carousel-surface`,
 `--fd-carousel-card`, `--fd-carousel-ink`, `--fd-carousel-accent`,
 `--fd-carousel-focus`, `--fd-carousel-radius`,
 `--fd-carousel-button-radius` and `--fd-carousel-target`. The
-`--fd-carousel-viewer-*` tokens style the Lightbox. The calendar's optional
-Agenda looks use the same attributes.
+`--fd-carousel-viewer-*` tokens style the Lightbox. The calendar default theme
+uses the same attributes.
 
 Use `data-part="photo-frame"` on a figure or inner wrapper inside a slide
-and `data-part="caption"` on its caption. The Fridge-door look rotates only
-the inner frame. For a visual indicator, put an aria-hidden
-`data-part="dot"` inside the named indicator button. Lightbox consumers can
-use `data-part="info"` for a details panel and `data-part="filmstrip"` for
-the thumbnail list. Mark its buttons with `data-part="thumbnail"` and use
-`aria-current="true"` for the selected photo.
+and `data-part="caption"` on its caption. For a visual indicator, put an
+aria-hidden `data-part="dot"` inside the named indicator button. Lightbox
+consumers can use `data-part="info"` for a details panel and
+`data-part="filmstrip"` for the thumbnail list. Mark its buttons with
+`data-part="thumbnail"` and use `aria-current="true"` for the selected photo.
 
 ## Workbench photo credits
 

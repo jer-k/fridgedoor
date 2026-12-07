@@ -143,12 +143,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
           ? model.now !== null && Date.parse(occurrence.endInstant) <= model.now
           : occurrence.end.value <= today;
 
-      if (colour !== undefined) {
-        style["--fd-calendar-event-accent"] = colour;
-        style["--fd-calendar-event-bg"] =
-          "color-mix(in srgb, var(--fd-calendar-event-accent) 15%, var(--fd-calendar-surface))";
-        style["--fd-calendar-event-text"] = "var(--fd-calendar-text)";
-      }
+      if (colour !== undefined) style["--fd-calendar-event-color"] = colour;
 
       return {
         key,
@@ -185,7 +180,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
       root: p.part(["div", "section", "article"], (b) =>
         b
           .attrs({
-            "data-fridgedoor-calendar": "",
+            "data-calendar-root": "",
             "data-view": props.view,
             "data-part": "root",
             "aria-label":

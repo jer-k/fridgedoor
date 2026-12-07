@@ -1,4 +1,4 @@
-@import "./carousel.css";
+@import "../carousel/base.css";
 
 [data-lightbox-root] {
   --lightbox-dismiss-progress: 0;
@@ -7,7 +7,6 @@
 [data-lightbox-backdrop] {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 88%);
   opacity: calc(1 - var(--lightbox-dismiss-progress));
 }
 
@@ -16,7 +15,6 @@
   inset: max(44px, 6dvh) max(24px, 6vw);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 8px;
 }
 
 [data-lightbox-viewport][data-carousel-viewport] {
@@ -65,14 +63,17 @@
   visibility: hidden;
 }
 
-[data-lightbox-popup]
-  :is(
-    [data-part="close"],
-    [data-part="zoom-in"],
-    [data-part="zoom-out"],
-    [data-part="previous"],
-    [data-part="next"]
+:where([data-lightbox-root])
+  :where(
+    button:is(
+      [data-part="previous"],
+      [data-part="next"],
+      [data-part="close"],
+      [data-part="zoom-in"],
+      [data-part="zoom-out"],
+      [data-part="thumbnail"]
+    )
   ) {
-  min-inline-size: 44px;
-  min-block-size: 44px;
+  min-inline-size: max(44px, var(--fd-carousel-target, 44px));
+  min-block-size: max(44px, var(--fd-carousel-target, 44px));
 }

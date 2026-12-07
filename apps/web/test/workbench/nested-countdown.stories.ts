@@ -9,8 +9,9 @@ import { NestedCountdownCases } from "./nested-countdown.cases.ts";
 
 const meta: Meta = {
   title: "Components/Carousel",
-  component: componentStory(fromCase(NestedCountdownCases.gallery).component, { target: Carousel }),
-  parameters: { effect: { globalArgs: { look: "look" } } },
+  component: componentStory(fromCase(NestedCountdownCases.slideshow).component, {
+    target: Carousel,
+  }),
 };
 
 export default meta;

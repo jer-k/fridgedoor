@@ -1,0 +1,38 @@
+@import "../theme.css";
+
+:where([data-pager-root]) {
+  color-scheme: var(--fd-carousel-scheme, var(--fd-carousel-system-scheme, light));
+  color: var(--fd-carousel-ink);
+  font: var(--fd-carousel-font-size, 1rem) / 1.4 var(--fd-carousel-font);
+}
+
+:where([data-pager-root]) :where([data-part="viewport"]) {
+  border-radius: var(--fd-carousel-radius);
+  background: var(--fd-carousel-surface);
+}
+
+:where([data-pager-root]) :where(button:is([data-part="previous"], [data-part="next"])) {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0.35em 0.65em;
+  background: var(--fd-carousel-card);
+  color: var(--fd-carousel-ink);
+  border: var(--fd-carousel-button-border);
+  border-radius: var(--fd-carousel-button-radius);
+  box-shadow: var(--fd-carousel-button-shadow);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:where([data-pager-root]) :where(button:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:where([data-pager-root]):focus-visible,
+:where([data-pager-root]) :where(button):focus-visible {
+  outline: 3px solid var(--fd-carousel-focus);
+  outline-offset: 2px;
+}

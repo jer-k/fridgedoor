@@ -132,18 +132,13 @@ export const AgendaNoDeps = AgendaDef.make({
 
         return colour === undefined
           ? button
-          : button.style({
-              "--fd-calendar-event-accent": colour,
-              "--fd-calendar-event-bg":
-                "color-mix(in srgb, var(--fd-calendar-event-accent) 12%, var(--fd-calendar-surface))",
-              "--fd-calendar-event-text": "var(--fd-calendar-text)",
-            });
+          : button.style({ "--fd-calendar-event-color": colour });
       });
 
     return {
       root: p.part((b) =>
         b.attrs({
-          "data-fridgedoor-calendar": "",
+          "data-calendar-root": "",
           "data-view": "agenda",
           "data-part": "root",
           "aria-label": props.labels?.agenda ?? "Agenda",

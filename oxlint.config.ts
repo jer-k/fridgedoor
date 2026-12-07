@@ -175,6 +175,8 @@ export default defineConfig({
   ],
   rules: {
     "fridgedoor/no-inline-comments": "error",
+    "fridgedoor/no-package-color-literals": "error",
+    "fridgedoor/no-package-ui-imports": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",

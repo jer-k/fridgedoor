@@ -3,7 +3,7 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Lightbox } from "@fridgedoor/components/lightbox";
 import { Effect, Schema, Stream } from "effect";
-import { Look, photoDate, photos } from "./photo-fixtures.ts";
+import { photoDate, photos } from "./photo-fixtures.ts";
 
 const album = [
   photos["873"],
@@ -64,7 +64,6 @@ const LightboxDemoMessage = UiSchema.TaggedEnum({
 
 const LightboxDemo = Html.component({
   name: "LightboxDemo",
-  props: Schema.Struct({ look: Look }),
   model: Schema.Struct({ open: Schema.Boolean, index: Schema.Int }),
   message: LightboxDemoMessage,
 }).make({
@@ -76,7 +75,6 @@ const LightboxDemo = Html.component({
     PressedFilmstripPhoto: ($, { index }) => $.evolve({ index }),
   },
   view: (h, model) => {
-    const { look } = h.props;
     const current = album[model.index]!;
 
     const filmstrip = h.nav
@@ -101,142 +99,133 @@ const LightboxDemo = Html.component({
         RequestedClose: () => LightboxDemoMessage.RequestedLightboxClose(),
       },
       view: (lightbox) =>
-        h.main
-          .class("photo-demo photo-album")
-          .attr("data-look", look)
-          .children(
-            h.h1.children("Family album"),
-            h.div.class("photo-album-grid").children(
-              album.map((photo) =>
-                lightbox
-                  .trigger(photo.id)(h.button.key(photo.id))
-                  .class("photo-album-card")
-                  .children(
-                    h.img.attrs({
-                      src: photo.thumb.url,
-                      alt: "",
-                      width: String(photo.thumb.width),
-                      height: String(photo.thumb.height),
-                      draggable: "false",
-                      loading: "lazy",
-                    }),
-                    h.span.children(photo.caption),
-                  ),
-              ),
-            ),
-            lightbox.root(h.div.class("photo-viewer"))?.children(
-              lightbox.backdrop(h.div),
-              lightbox.popup(h.div).children(
-                h.header
-                  .class("photo-viewer-header")
-                  .children(
-                    h.p
-                      .class("photo-viewer-count")
-                      .children(`${model.index + 1} of ${album.length}`),
-                    h.div
-                      .class("photo-viewer-actions")
-                      .children(
-                        lightbox
-                          .zoomOut(h.button)
-                          .children(h.span.attr("aria-hidden", "true").children("−")),
-                        lightbox
-                          .zoomIn(h.button)
-                          .children(h.span.attr("aria-hidden", "true").children("+")),
-                        lightbox.close(h.button).children("Close"),
-                      ),
-                  ),
-                h.div.class("photo-viewer-stage").children(
-                  lightbox
-                    .previous(h.button)
-                    .children(
-                      h.span.class("photo-icon photo-icon-previous").attr("aria-hidden", "true"),
-                    ),
-                  lightbox.carousel.root(h.section).children(
-                    lightbox.carousel.viewport(h.div).children(
-                      lightbox.carousel.track(h.div).children(
-                        lightbox.slides.map(({ id, index, slide, zoomable, near }) => {
-                          const photo = album[index]!;
-
-                          return slide(h.div.key(id))
-                            .attr("aria-label", photo.caption)
-                            .children(
-                              zoomable(h.div).children(
-                                near
-                                  ? h.img.attrs({
-                                      src: photo.zoom.url,
-                                      alt: photo.alt,
-                                      width: String(photo.width),
-                                      height: String(photo.height),
-                                      draggable: "false",
-                                    })
-                                  : undefined,
-                              ),
-                            );
-                        }),
-                      ),
-                    ),
-                  ),
-                  lightbox
-                    .next(h.button)
-                    .children(
-                      h.span.class("photo-icon photo-icon-next").attr("aria-hidden", "true"),
-                    ),
+        h.main.class("photo-demo photo-album").children(
+          h.h1.children("Family album"),
+          h.div.class("photo-album-grid").children(
+            album.map((photo) =>
+              lightbox
+                .trigger(photo.id)(h.button.key(photo.id))
+                .class("photo-album-card")
+                .children(
+                  h.img.attrs({
+                    src: photo.thumb.url,
+                    alt: "",
+                    width: String(photo.thumb.width),
+                    height: String(photo.thumb.height),
+                    draggable: "false",
+                    loading: "lazy",
+                  }),
+                  h.span.children(photo.caption),
                 ),
-                h.aside
-                  .class("photo-viewer-details")
-                  .attr("data-part", "info")
-                  .children(
-                    h.div
-                      .class("photo-viewer-caption")
-                      .attr("data-part", "caption")
-                      .children(
-                        h.h2.children(current.caption),
-                        h.time.attr("datetime", current.date).children(photoDate(current)),
-                        h.a
-                          .attrs({
-                            href: current.unsplash,
-                            target: "_blank",
-                            rel: "noopener noreferrer",
-                          })
-                          .children(current.photographer),
-                      ),
-                    (model.open
-                      ? filmstrip.onMount(RevealFilmstripPhoto({ index: model.index }))
-                      : filmstrip
-                    ).children(
-                      album.map((photo, index) =>
-                        h.button
-                          .key(photo.id)
-                          .attrs({
-                            type: "button",
-                            "data-part": "thumbnail",
-                            "aria-current": index === model.index ? "true" : undefined,
-                            "aria-label": photo.caption,
-                          })
-                          .on("click", LightboxDemoMessage.PressedFilmstripPhoto({ index }))
-                          .children(
-                            h.img.attrs({ src: photo.thumb.url, alt: "", draggable: "false" }),
-                          ),
-                      ),
-                    ),
-                  ),
-                lightbox
-                  .announcer(h.p)
-                  .class("photo-sr-only")
-                  .children(
-                    lightbox.announcedIndex === null
-                      ? ""
-                      : `Photo ${lightbox.announcedIndex + 1} of ${album.length}`,
-                  ),
-              ),
             ),
           ),
+          lightbox.root(h.div.class("photo-viewer"))?.children(
+            lightbox.backdrop(h.div),
+            lightbox.popup(h.div).children(
+              h.header
+                .class("photo-viewer-header")
+                .children(
+                  h.p.class("photo-viewer-count").children(`${model.index + 1} of ${album.length}`),
+                  h.div
+                    .class("photo-viewer-actions")
+                    .children(
+                      lightbox
+                        .zoomOut(h.button)
+                        .children(h.span.attr("aria-hidden", "true").children("−")),
+                      lightbox
+                        .zoomIn(h.button)
+                        .children(h.span.attr("aria-hidden", "true").children("+")),
+                      lightbox.close(h.button).children("Close"),
+                    ),
+                ),
+              h.div.class("photo-viewer-stage").children(
+                lightbox
+                  .previous(h.button)
+                  .children(
+                    h.span.class("photo-icon photo-icon-previous").attr("aria-hidden", "true"),
+                  ),
+                lightbox.carousel.root(h.section).children(
+                  lightbox.carousel.viewport(h.div).children(
+                    lightbox.carousel.track(h.div).children(
+                      lightbox.slides.map(({ id, index, slide, zoomable, near }) => {
+                        const photo = album[index]!;
+
+                        return slide(h.div.key(id))
+                          .attr("aria-label", photo.caption)
+                          .children(
+                            zoomable(h.div).children(
+                              near
+                                ? h.img.attrs({
+                                    src: photo.zoom.url,
+                                    alt: photo.alt,
+                                    width: String(photo.width),
+                                    height: String(photo.height),
+                                    draggable: "false",
+                                  })
+                                : undefined,
+                            ),
+                          );
+                      }),
+                    ),
+                  ),
+                ),
+                lightbox
+                  .next(h.button)
+                  .children(h.span.class("photo-icon photo-icon-next").attr("aria-hidden", "true")),
+              ),
+              h.aside
+                .class("photo-viewer-details")
+                .attr("data-part", "info")
+                .children(
+                  h.div
+                    .class("photo-viewer-caption")
+                    .attr("data-part", "caption")
+                    .children(
+                      h.h2.children(current.caption),
+                      h.time.attr("datetime", current.date).children(photoDate(current)),
+                      h.a
+                        .attrs({
+                          href: current.unsplash,
+                          target: "_blank",
+                          rel: "noopener noreferrer",
+                        })
+                        .children(current.photographer),
+                    ),
+                  (model.open
+                    ? filmstrip.onMount(RevealFilmstripPhoto({ index: model.index }))
+                    : filmstrip
+                  ).children(
+                    album.map((photo, index) =>
+                      h.button
+                        .key(photo.id)
+                        .attrs({
+                          type: "button",
+                          "data-part": "thumbnail",
+                          "aria-current": index === model.index ? "true" : undefined,
+                          "aria-label": photo.caption,
+                        })
+                        .on("click", LightboxDemoMessage.PressedFilmstripPhoto({ index }))
+                        .children(
+                          h.img.attrs({ src: photo.thumb.url, alt: "", draggable: "false" }),
+                        ),
+                    ),
+                  ),
+                ),
+              lightbox
+                .announcer(h.p)
+                .class("photo-sr-only")
+                .children(
+                  lightbox.announcedIndex === null
+                    ? ""
+                    : `Photo ${lightbox.announcedIndex + 1} of ${album.length}`,
+                ),
+            ),
+          ),
+        ),
     });
   },
 });
 
 export const LightboxDemoCases = Case.make(LightboxDemo, {
-  "album-gallery": { props: { look: "gallery" } },
-  "album-ambient": { props: { look: "ambient" } },
-  "album-fridge-door": { props: { look: "fridge-door" } },
+  album: {},
 });

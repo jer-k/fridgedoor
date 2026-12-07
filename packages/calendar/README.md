@@ -244,17 +244,20 @@ edges. Enter and Space activate the focused button through native clicks.
 
 ### Styling contract and default theme
 
-The root carries `data-fridgedoor-calendar` and `data-view="agenda"`. Stable
+The root carries `data-calendar-root` and `data-view="agenda"`. Stable
 `data-part` values are `root`, `day-list`, `empty`, `day`, `day-heading`,
 `day-button`, `event-list`, `event-row`, `event`, `event-time` and
 `event-title`. State attributes appear independently with empty values
 when true: `data-today`, `data-all-day`, `data-continues-before`,
 `data-continues-after`, `data-selected` and `data-focused`.
 
-Import `@fridgedoor/calendar/ui/styles.css` to opt in to the plain CSS theme.
+Import `@fridgedoor/calendar/ui/base.css` for calendar layout and mechanics.
+Add `@fridgedoor/calendar/ui/default.css` for the neutral theme and system fonts.
 The theme follows `prefers-color-scheme`. Set `data-theme="light"` or
-`data-theme="dark"` on the root to override it. Set `data-density="wall"` for
-larger text, spacing and 56px targets. Standard targets are at least 44px.
+`data-theme="dark"` on the root or an ancestor to override it. Set
+`data-density="standard"` or `data-density="wall"` on the root or an ancestor.
+Wall density uses larger text, spacing and 56px targets. Standard targets are
+at least 44px.
 The theme exposes these custom properties:
 
 | Purpose           | Custom properties                                                                                                                        |
@@ -264,28 +267,10 @@ The theme exposes these custom properties:
 | Dimensions        | `--fd-calendar-radius`, `--fd-calendar-font-size`, `--fd-calendar-min-target-size`, `--fd-calendar-slot-height`, `--fd-calendar-spacing` |
 | Occurrence colour | `--fd-calendar-event-accent`, `--fd-calendar-event-bg`, `--fd-calendar-event-text`                                                       |
 
-Coloured event buttons set the three occurrence properties inline. The default
-background mixes 12% accent into the active surface and uses the theme's
-foreground for readable text. Slot height and the now-line colour are reserved
-for the time grid.
-
-### Optional looks
-
-Import `@fridgedoor/calendar/ui/looks.css` after `@fridgedoor/calendar/ui/styles.css`
-to opt in to the three Agenda looks. Gallery is the default. Set
-`data-look="gallery"`, `data-look="ambient"` or `data-look="fridge-door"` on
-the Agenda root or any ancestor. The nearest setting applies, so an
-attribute on `<html>` can style Agenda alongside Pager, Carousel and Lightbox
-when their optional looks are loaded.
-
-The look, color scheme and density are independent. With the look stylesheet,
-`data-theme="light|dark"` and `data-density="standard|wall"` also inherit from
-ancestors. The default scheme follows `prefers-color-scheme`. The looks use
-the existing `--fd-calendar-*` theme properties for colors and sizing, with
-inherited defaults under `--fd-calendar-look-*`. The additional
-`--fd-calendar-font` and `--fd-calendar-heading-font` properties use Inter
-for Gallery, Figtree for Ambient, and Nunito and Caveat for Fridge-door.
-The app can supply these fonts or use the fallback stacks.
+Coloured event buttons expose the raw `--fd-calendar-event-color`. The default
+theme derives the accent, mixes 12% accent into the active surface (15% for
+TimeGrid), and uses the theme’s foreground for readable text. Slot height and
+the now-line colour are reserved for the time grid.
 
 ## Headless month grid
 
@@ -354,9 +339,9 @@ padding outside the range. Keyboard navigation clamps to the nearest
 supported date. MiniMonth disables Previous in the first month and Next
 in the last month.
 
-Both views use the Agenda stylesheet imports, theme tokens, three optional
-looks and wall density described above. Their roots expose
-`data-fridgedoor-calendar` and `data-view="month"` or `"mini-month"`.
+Both views use the shared base and default stylesheets, theme tokens and wall
+density described above. Their roots expose
+`data-calendar-root` and `data-view="month"` or `"mini-month"`.
 Both expose `root`, `header-row`, `weekday-header`, `week-row`,
 `day-cell` and `day-number` parts. Month adds `week-number`, `event` and
 `overflow-trigger`. Mini-month adds `heading`, `grid`, `previous` and
@@ -687,7 +672,7 @@ scroller so it stays in view.
 Stable `data-part` values include `day-header`, `all-day-strip`,
 `time-axis`, `hour-label`, `day-column`, `time-slot`, `event`,
 `overflow-trigger`, and `now-line`. Events also have `event-time`
-and `event-title` parts. The root sets `data-fridgedoor-calendar` and
+and `event-title` parts. The root sets `data-calendar-root` and
 `data-view`. True state flags appear independently as empty attributes
 (`data-today`, `data-selected`, `data-past`, `data-all-day`,
 `data-continues-before`, `data-continues-after`). Selection is exposed
@@ -704,9 +689,8 @@ changing its inputs. The first clock reading and explicit scroll requests
 run the ref-based scroll command. It scrolls only the timeline, using the
 current wall time when today is visible or `scrollToHour` (default 7).
 
-Import `@fridgedoor/calendar/ui/styles.css` for layout and the light and
-dark defaults, plus `@fridgedoor/calendar/ui/looks.css` for Gallery, Ambient
-and Fridge Door. The Agenda theme tokens above also apply to TimeGrid.
+TimeGrid uses `@fridgedoor/calendar/ui/base.css` for its schedule layout. Add
+`@fridgedoor/calendar/ui/default.css` to apply the theme tokens above.
 `--fd-calendar-slot-height` sets the height of one slot and therefore the
 vertical time scale. `--fd-calendar-min-target-size` sets its lower bound,
 with at least 44px in standard density and 56px in wall density.

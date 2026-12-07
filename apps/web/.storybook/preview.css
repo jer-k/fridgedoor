@@ -1,5 +1,5 @@
 .effect-story {
-  background: var(--fd-calendar-look-card);
+  background: var(--fd-calendar-card);
   color-scheme: var(--fd-calendar-scheme, var(--fd-calendar-system-scheme, light));
   min-block-size: 100vh;
   padding: clamp(12px, 2vw, 32px);

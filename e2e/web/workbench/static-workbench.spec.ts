@@ -36,20 +36,17 @@ test("the static workbench hides the inspector for a bare case URL", async ({ pa
   await expect(page.getByTitle("Effect UI inspector")).toHaveCount(0);
 });
 
-test("a static demo deep link bundles the photos and fonts", async ({ page }) => {
+test("a static demo deep link bundles the photos and default theme", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
 
-  await page.goto("/__workbench/LightboxDemo/album-ambient?bare");
+  await page.goto("/__workbench/LightboxDemo/album?bare");
   await page.getByRole("button", { name: "Mountain reflections" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Photo viewer" });
   const photo = dialog.getByRole("img", { name: "Mountains reflected in a turquoise lake" });
 
   await expect(photo).toHaveJSProperty("naturalHeight", 2400);
-  await expect(dialog).toHaveCSS("font-family", "Figtree, system-ui, sans-serif");
-  expect(
-    await page.evaluate(async () => (await document.fonts.load("700 1em Figtree")).length),
-  ).toBeGreaterThan(0);
+  await expect(dialog).toHaveCSS("font-family", "system-ui, sans-serif");
   expect(errors).toEqual([]);
 });

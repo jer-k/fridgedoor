@@ -30,7 +30,6 @@ const busyDays = groups.map(({ day }) => day);
 
 const MonthDemo = Html.component({
   name: "MonthDemo",
-  props: Schema.Struct({ look: Schema.Literals(["gallery", "ambient", "fridge-door"]) }),
   model: Schema.Struct({
     month: Schema.String,
     day: Schema.String,
@@ -67,67 +66,62 @@ const MonthDemo = Html.component({
       };
     }
 
-    return h.main
-      .class("month-demo")
-      .attr("data-look", h.props.look)
-      .children(
-        h.header.class("month-demo-header").children(h.h1("Household calendar")),
-        h.div.class("month-demo-layout").children(
-          MonthGrid(h, {
-            props,
-            onEmit: {
-              PressedDay: messages.PressedDay,
-              PressedOccurrence: messages.PressedOccurrence,
-              PressedOverflow: messages.PressedOverflow,
-              RequestedMonth: messages.RequestedMonth,
-            },
-            view: (monthGrid) =>
-              h.section
-                .class("month-demo-main")
-                .children(h.h2(monthGrid.title), MonthMarkup(h, monthGrid)),
-          }),
-          h.aside.class("month-demo-sidebar").children(
-            MiniMonth(h, {
-              props: {
-                month: props.month,
-                selectedDay: props.selectedDay,
-                zone: props.zone,
-                locale: props.locale,
-                now: props.now,
-                weekStartsOn: 0,
-                busyDays,
-              },
-              onEmit: { PressedDay: messages.PressedDay, RequestedMonth: messages.RequestedMonth },
-              view: (miniMonth) => MiniMonthMarkup(h, miniMonth),
-            }),
+    return h.main.class("month-demo").children(
+      h.header.class("month-demo-header").children(h.h1("Household calendar")),
+      h.div.class("month-demo-layout").children(
+        MonthGrid(h, {
+          props,
+          onEmit: {
+            PressedDay: messages.PressedDay,
+            PressedOccurrence: messages.PressedOccurrence,
+            PressedOverflow: messages.PressedOverflow,
+            RequestedMonth: messages.RequestedMonth,
+          },
+          view: (monthGrid) =>
             h.section
-              .class("month-demo-plans")
-              .attr("aria-label", "Daily plans")
-              .children(
-                h.h3(dateLabel),
-                plan === undefined
-                  ? h.p("No plans")
-                  : h.ul(
-                      plan.items.map(({ occurrence }) =>
-                        h.li
-                          .key(occurrence.id)
-                          .attr(
-                            "data-selected",
-                            occurrence.id === model.occurrenceId ? "" : undefined,
-                          )
-                          .children(occurrence.event.title),
-                      ),
+              .class("month-demo-main")
+              .children(h.h2(monthGrid.title), MonthMarkup(h, monthGrid)),
+        }),
+        h.aside.class("month-demo-sidebar").children(
+          MiniMonth(h, {
+            props: {
+              month: props.month,
+              selectedDay: props.selectedDay,
+              zone: props.zone,
+              locale: props.locale,
+              now: props.now,
+              weekStartsOn: 0,
+              busyDays,
+            },
+            onEmit: { PressedDay: messages.PressedDay, RequestedMonth: messages.RequestedMonth },
+            view: (miniMonth) => MiniMonthMarkup(h, miniMonth),
+          }),
+          h.section
+            .class("month-demo-plans")
+            .attr("aria-label", "Daily plans")
+            .children(
+              h.h3(dateLabel),
+              plan === undefined
+                ? h.p("No plans")
+                : h.ul(
+                    plan.items.map(({ occurrence }) =>
+                      h.li
+                        .key(occurrence.id)
+                        .attr(
+                          "data-selected",
+                          occurrence.id === model.occurrenceId ? "" : undefined,
+                        )
+                        .children(occurrence.event.title),
                     ),
-              ),
-          ),
+                  ),
+            ),
         ),
-      );
+      ),
+    );
   },
 });
 
-/** Coordinated month and mini-month in each calendar look. */
+/** Coordinated month and mini-month with the household’s plans. */
 export const MonthDemoCases = Case.make(MonthDemo, {
-  gallery: { props: { look: "gallery" } },
-  ambient: { props: { look: "ambient" } },
-  "fridge-door": { props: { look: "fridge-door" } },
+  household: {},
 });

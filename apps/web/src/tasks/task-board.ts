@@ -4,7 +4,8 @@ import { ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-boa
 import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Menu, Tabs } from "effect/ui/kit";
-import { DragArea, Placement } from "@fridgedoor/components/dnd";
+import { Placement } from "@fridgedoor/components/dnd";
+import { DragArea } from "#components/drag-area";
 import type { Member } from "@fridgedoor/domain/calendar";
 import {
   Task,

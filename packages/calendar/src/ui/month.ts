@@ -73,7 +73,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
       root: p.part((b) =>
         b
           .attrs({
-            "data-fridgedoor-calendar": "",
+            "data-calendar-root": "",
             "data-part": "root",
             "data-view": "month",
             "data-week-numbers": flag(hasWeeks),
@@ -228,11 +228,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
                           "aria-pressed": isSelected ? "true" : "false",
                         })
                         .style({
-                          "--fd-calendar-event-accent":
-                            colours.get(identity(occurrence)) ?? "var(--fd-calendar-grid-line)",
-                          "--fd-calendar-event-bg":
-                            "color-mix(in srgb, var(--fd-calendar-event-accent) 12%, var(--fd-calendar-surface))",
-                          "--fd-calendar-event-text": "var(--fd-calendar-text)",
+                          "--fd-calendar-event-color": colours.get(identity(occurrence)),
                           "--fd-calendar-event-span": String(item.columnSpan),
                           "--fd-calendar-event-row": String(item.lane + 2),
                         })

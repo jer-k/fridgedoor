@@ -1,0 +1,115 @@
+@import "../theme.css";
+
+:where([data-lightbox-root]) {
+  color-scheme: var(--fd-carousel-scheme, var(--fd-carousel-system-scheme, light));
+  color: var(--fd-carousel-ink);
+  font: var(--fd-carousel-font-size, 1rem) / 1.4 var(--fd-carousel-font);
+}
+
+:where([data-lightbox-root])
+  :where(
+    button:is(
+      [data-part="previous"],
+      [data-part="next"],
+      [data-part="close"],
+      [data-part="zoom-in"],
+      [data-part="zoom-out"],
+      [data-part="thumbnail"]
+    )
+  ) {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0.35em 0.65em;
+  background: var(--fd-carousel-card);
+  color: var(--fd-carousel-ink);
+  border: var(--fd-carousel-button-border);
+  border-radius: var(--fd-carousel-button-radius);
+  box-shadow: var(--fd-carousel-button-shadow);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:where([data-lightbox-root]) :where([data-part="rotation"]) {
+  background: var(--fd-carousel-tonal);
+  color: var(--fd-carousel-accent);
+}
+
+:where([data-lightbox-root]) :where(button:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:where([data-lightbox-root]):focus-visible,
+:where([data-lightbox-root]) :where(button, [data-part="panel"]):focus-visible {
+  outline: 3px solid var(--fd-carousel-focus);
+  outline-offset: 2px;
+}
+
+:where([data-lightbox-root]) {
+  --fd-carousel-focus: var(--fd-carousel-viewer-selected);
+  color: var(--fd-carousel-viewer-text);
+}
+
+[data-lightbox-root] [data-lightbox-backdrop] {
+  background: var(--fd-carousel-viewer);
+}
+
+:where([data-lightbox-root]) :where([data-lightbox-popup]) {
+  color: var(--fd-carousel-viewer-text);
+}
+
+:where([data-lightbox-root])
+  :where(
+    button:is(
+      [data-part="close"],
+      [data-part="zoom-in"],
+      [data-part="zoom-out"],
+      [data-part="next"],
+      [data-part="previous"],
+      [data-part="thumbnail"]
+    )
+  ) {
+  color: var(--fd-carousel-viewer-text);
+  background: var(--fd-carousel-viewer-button);
+}
+
+:where([data-lightbox-root])
+  :where([data-part="caption"], [data-part="info"], [data-part="filmstrip"]) {
+  color: var(--fd-carousel-viewer-text);
+}
+
+:where([data-lightbox-root]) :where([data-part="info"]) {
+  background: var(--fd-carousel-viewer-panel);
+  border-radius: var(--fd-carousel-radius);
+}
+
+:where([data-lightbox-root]) :where([data-part="thumbnail"]) {
+  box-shadow: none;
+  border: 0;
+  border-radius: var(--fd-carousel-viewer-thumb-radius);
+  padding: var(--fd-carousel-viewer-thumb-padding);
+  padding-block-end: var(--fd-carousel-viewer-thumb-bottom);
+}
+
+:where([data-lightbox-root]) :where([data-part="thumbnail"][aria-current="true"]) {
+  outline: 2px solid var(--fd-carousel-viewer-selected);
+  outline-offset: 2px;
+}
+
+:where([data-lightbox-root]) :where([data-part="thumbnail"][aria-current="true"]:focus-visible) {
+  outline: 3px dashed var(--fd-carousel-viewer-selected);
+  outline-offset: 3px;
+}
+
+:where([data-lightbox-root]) :where([data-lightbox-photo] > img) {
+  box-sizing: border-box;
+  border: var(--fd-carousel-viewer-frame) solid var(--fd-carousel-viewer-frame-color);
+  border-block-end-width: calc(3 * var(--fd-carousel-viewer-frame));
+  background: var(--fd-carousel-viewer-frame-color);
+}
+
+[data-lightbox-popup] {
+  gap: 8px;
+}

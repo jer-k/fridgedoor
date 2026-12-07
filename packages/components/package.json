@@ -7,12 +7,14 @@
   "type": "module",
   "exports": {
     "./pager": "./src/pager.ts",
-    "./pager/styles.css": "./src/pager.css",
+    "./pager/base.css": "./src/pager/base.css",
+    "./pager/default.css": "./src/pager/default.css",
     "./carousel": "./src/carousel.ts",
-    "./carousel/styles.css": "./src/carousel.css",
+    "./carousel/base.css": "./src/carousel/base.css",
+    "./carousel/default.css": "./src/carousel/default.css",
     "./lightbox": "./src/lightbox.ts",
-    "./lightbox/styles.css": "./src/lightbox.css",
-    "./looks.css": "./src/looks.css",
+    "./lightbox/base.css": "./src/lightbox/base.css",
+    "./lightbox/default.css": "./src/lightbox/default.css",
     "./dnd": "./src/dnd/index.ts"
   },
   "devDependencies": {

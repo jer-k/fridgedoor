@@ -1,0 +1,163 @@
+@import "../theme.css";
+
+:where([data-carousel-root]) {
+  color-scheme: var(--fd-carousel-scheme, var(--fd-carousel-system-scheme, light));
+  color: var(--fd-carousel-ink);
+  font: var(--fd-carousel-font-size, 1rem) / 1.4 var(--fd-carousel-font);
+}
+
+:where([data-carousel-root]) :where([data-part="viewport"]):not(:where([data-lightbox-viewport])) {
+  border-radius: var(--fd-carousel-radius);
+  background: var(--fd-carousel-surface);
+}
+
+:where([data-carousel-root])
+  :where(
+    button:is(
+      [data-part="previous"],
+      [data-part="next"],
+      [data-part="rotation"],
+      [data-part="indicator"]
+    )
+  ) {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0.35em 0.65em;
+  background: var(--fd-carousel-card);
+  color: var(--fd-carousel-ink);
+  border: var(--fd-carousel-button-border);
+  border-radius: var(--fd-carousel-button-radius);
+  box-shadow: var(--fd-carousel-button-shadow);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:where([data-carousel-root]) :where([data-part="rotation"]) {
+  background: var(--fd-carousel-tonal);
+  color: var(--fd-carousel-accent);
+}
+
+:where([data-carousel-root]) :where([data-part="indicator"]) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+:where([data-carousel-root]) :where([data-part="indicator"] > [data-part="dot"]) {
+  display: block;
+  inline-size: var(--fd-carousel-dot-inline-size);
+  block-size: var(--fd-carousel-dot-block-size);
+  border-radius: 100vw;
+  background: var(--fd-carousel-dot-color);
+  box-shadow: var(--fd-carousel-dot-shadow);
+}
+
+:where([data-carousel-root])
+  :where([data-part="indicator"][aria-selected="true"] > [data-part="dot"]) {
+  inline-size: var(--fd-carousel-dot-selected-inline-size);
+  background: var(--fd-carousel-dot-selected-color);
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+
+@property --fd-carousel-countdown {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@keyframes fd-carousel-countdown-a {
+  from {
+    --fd-carousel-countdown: 0%;
+  }
+
+  to {
+    --fd-carousel-countdown: 100%;
+  }
+}
+
+@keyframes fd-carousel-countdown-b {
+  from {
+    --fd-carousel-countdown: 0%;
+  }
+
+  to {
+    --fd-carousel-countdown: 100%;
+  }
+}
+
+@scope ([data-carousel-root]) to ([data-carousel-root], [data-pager-root], [data-lightbox-root]) {
+  :scope[data-rotation-cycle="a"] {
+    --fd-carousel-countdown-name: fd-carousel-countdown-a;
+  }
+
+  :scope[data-rotation-cycle="b"] {
+    --fd-carousel-countdown-name: fd-carousel-countdown-b;
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"]:has(~ [data-part="indicator"][aria-selected="true"])
+    > [data-part="dot"] {
+    background: var(--fd-carousel-countdown-completed, var(--fd-carousel-dot-color));
+  }
+
+  :where([data-part="indicator"] > [data-part="dot"], [data-part="rotation"]) {
+    position: relative;
+  }
+
+  :scope[data-rotation-cycle] [data-part="indicator"][aria-selected="true"] > [data-part="dot"] {
+    outline-color: var(--fd-carousel-countdown-outline, var(--fd-carousel-focus));
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"][aria-selected="true"]
+    > [data-part="dot"]::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: var(--fd-carousel-countdown-name) var(--carousel-rotation-interval) linear both;
+  }
+
+  :scope[data-rotation-cycle]
+    [data-part="indicator"][aria-selected="true"]
+    > [data-part="dot"]::after {
+    content: var(--fd-carousel-countdown-fill);
+    background: linear-gradient(
+      to right,
+      var(--fd-carousel-dot-selected-color) var(--fd-carousel-countdown),
+      var(--fd-carousel-countdown-track, var(--fd-carousel-dot-color)) 0
+    );
+  }
+}
+
+:where([data-carousel-root]) :where(button:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:where([data-carousel-root]):focus-visible,
+:where([data-carousel-root]) :where(button, [data-part="panel"]):focus-visible {
+  outline: 3px solid var(--fd-carousel-focus);
+  outline-offset: 2px;
+}
+
+:where([data-carousel-root]) :where([data-part="photo-frame"]) {
+  position: relative;
+  box-sizing: border-box;
+  margin: var(--fd-carousel-frame-space);
+  padding: var(--fd-carousel-frame-padding);
+  border-radius: var(--fd-carousel-frame-radius);
+  background: var(--fd-carousel-frame-color);
+  color: var(--fd-carousel-frame-ink);
+  box-shadow: var(--fd-carousel-frame-shadow);
+}
+
+:where([data-carousel-root]) :where([data-part="caption"]) {
+  padding: 0.65em 0.85em;
+  font-family: var(--fd-carousel-caption-font);
+  font-weight: 700;
+}

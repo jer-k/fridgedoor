@@ -2,41 +2,20 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Carousel } from "@fridgedoor/components/carousel";
 import { Schema } from "effect";
-import { Look, photoDate, photos, photoWeekday } from "./photo-fixtures.ts";
+import { photoDate, photos } from "./photo-fixtures.ts";
 
 const wallPhotos = [photos["1011"], photos["695"], photos["837"], photos["1035"], photos["1051"]];
 
-const cardPhotos = {
-  gallery: [
-    photos["1001"],
-    photos["1035"],
-    photos["674"],
-    photos["1051"],
-    photos["429"],
-    photos["549"],
-  ],
-  ambient: [
-    photos["699"],
-    photos["1051"],
-    photos["1001"],
-    photos["674"],
-    photos["429"],
-    photos["549"],
-  ],
-  "fridge-door": [
-    photos["674"],
-    photos["1001"],
-    photos["699"],
-    photos["1051"],
-    photos["429"],
-    photos["549"],
-  ],
-};
-
-const initialWallPhoto = { gallery: 0, ambient: 1, "fridge-door": 2 };
+const cardPhotos = [
+  photos["1001"],
+  photos["1035"],
+  photos["674"],
+  photos["1051"],
+  photos["429"],
+  photos["549"],
+];
 
 const CarouselDemoProps = Schema.Struct({
-  look: Look,
   layout: Schema.Literals(["slideshow", "cards", "synced"]),
 });
 
@@ -52,7 +31,7 @@ export const CarouselDemo = Html.component({
   message: CarouselDemoMessage,
 }).make({
   init: ({ props }) => ({
-    index: props.layout === "slideshow" ? initialWallPhoto[props.look] : 0,
+    index: 0,
     playing: props.layout === "slideshow",
   }),
   update: {
@@ -60,12 +39,11 @@ export const CarouselDemo = Html.component({
     RequestedCarouselRotation: ($, { playing }) => $.evolve({ playing }),
   },
   view: (h, model) => {
-    const { layout, look } = h.props;
+    const { layout } = h.props;
     const slideshow = layout === "slideshow";
-    const album = layout === "cards" ? cardPhotos[look] : wallPhotos;
+    const album = layout === "cards" ? cardPhotos : wallPhotos;
     const current = album[model.index]!;
     const cards = layout === "cards";
-    const ambientWall = slideshow && look === "ambient";
 
     return Carousel(h, {
       props: {
@@ -95,7 +73,6 @@ export const CarouselDemo = Html.component({
           .root(h.section)
           .class("photo-carousel")
           .attrs({
-            "data-look": look,
             "data-density": slideshow ? "wall" : undefined,
             "data-photo-layout": layout,
           })
@@ -128,38 +105,18 @@ export const CarouselDemo = Html.component({
                                     objectPosition: photo.id === "1001" ? "75% center" : undefined,
                                   })
                               : undefined,
-                            ambientWall
-                              ? undefined
-                              : h.figcaption
-                                  .attr("data-part", "caption")
-                                  .children(
-                                    h.span.class("photo-caption-title").children(photo.caption),
-                                    h.time.attr("datetime", photo.date).children(photoDate(photo)),
-                                  ),
+                            h.figcaption
+                              .attr("data-part", "caption")
+                              .children(
+                                h.span.class("photo-caption-title").children(photo.caption),
+                                h.time.attr("datetime", photo.date).children(photoDate(photo)),
+                              ),
                           ),
                         ),
                     );
                 }),
               ),
             ),
-            ambientWall
-              ? h.div
-                  .attr("data-part", "caption")
-                  .children(
-                    h.span.class("photo-caption-title").children(current.caption),
-                    h.time.attr("datetime", current.date).children(photoDate(current)),
-                  )
-              : undefined,
-            slideshow && look !== "gallery"
-              ? h.div
-                  .class("photo-wall-date")
-                  .children(
-                    h.span.children(photoWeekday(current)),
-                    look === "fridge-door"
-                      ? h.time.attr("datetime", current.date).children(photoDate(current))
-                      : undefined,
-                  )
-              : undefined,
             h.div
               .class("photo-carousel-controls")
               .children(

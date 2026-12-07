@@ -9,13 +9,12 @@ import { LightboxDemoCases } from "./lightbox-demo.cases.ts";
 
 const meta: Meta = {
   title: "Components/Lightbox",
-  component: componentStory(fromCase(LightboxDemoCases["album-gallery"]).component, {
+  component: componentStory(fromCase(LightboxDemoCases.album).component, {
     target: Lightbox,
   }),
-  parameters: { effect: { globalArgs: { look: "look" } } },
 };
 
 export default meta;
 
-/** A family album that opens photos in a viewer with a filmstrip, in the toolbar's look. */
+/** A family album that opens photos in a viewer with a filmstrip. */
 export const FamilyAlbum: StoryObj = {};

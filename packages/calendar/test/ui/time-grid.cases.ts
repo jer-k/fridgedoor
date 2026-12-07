@@ -124,8 +124,15 @@ export const multiDayGrid: TimeGridProps = {
 export const demos = [
   ...multiDay,
   ...dense.filter(({ occurrence }) => occurrence.id !== "dentist"),
+  {
+    occurrence: timed(
+      "library",
+      "Library volunteer shift",
+      "2026-11-02T17:00:00Z",
+      "2026-11-02T18:30:00Z",
+    ),
+  },
   ...coloured([
-    timed("library", "Library volunteer shift", "2026-11-02T17:00:00Z", "2026-11-02T18:30:00Z"),
     timed("bake", "Bake sourdough", "2026-11-03T17:00:00Z", "2026-11-03T19:30:00Z"),
     timed("soccer", "Soccer practice", "2026-11-04T23:00:00Z", "2026-11-05T00:30:00Z"),
     timed("school", "School conference", "2026-11-05T19:00:00Z", "2026-11-05T20:00:00Z"),
@@ -214,7 +221,6 @@ const ExampleProps = Schema.Struct({
   grid: TimeGridProps,
   showToday: Schema.optionalKey(Schema.Boolean),
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
-  look: Schema.optionalKey(Schema.Literals(["gallery", "ambient", "fridge-door"])),
   heading: Schema.optionalKey(Schema.String),
 });
 
@@ -264,7 +270,6 @@ function example(name: string) {
     },
     view: (h, model) =>
       h.main
-        .attr("data-look", h.props.look)
         .style({
           display: "grid",
           gridTemplateRows: "auto minmax(0, 1fr) auto",
@@ -340,26 +345,11 @@ export const TimeGridCases = Case.make(TimeGridExample, {
   },
 });
 
-/** Gallery, Ambient and Fridge Door treatments of the same household schedule. */
+/** A household schedule for the Workbench and Storybook. */
 export const TimeGridDemos = Case.make(TimeGridDemo, {
-  gallery: {
+  household: {
     props: {
       grid: { ...emptyGrid, occurrences: demos },
-      look: "gallery",
-      heading: "November 1–7, 2026",
-    },
-  },
-  ambient: {
-    props: {
-      grid: { ...emptyGrid, occurrences: demos },
-      look: "ambient",
-      heading: "November 1–7, 2026",
-    },
-  },
-  "fridge-door": {
-    props: {
-      grid: { ...emptyGrid, occurrences: demos },
-      look: "fridge-door",
       heading: "November 1–7, 2026",
     },
   },

@@ -1,30 +1,22 @@
 import type { Preview } from "@fridgedoor/storybook-effect-ui";
 import "../src/styles.css";
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-600.css";
-import "@fontsource/inter/latin-700.css";
-import "@fontsource/figtree/latin-400.css";
-import "@fontsource/figtree/latin-600.css";
-import "@fontsource/figtree/latin-700.css";
-import "@fontsource/fraunces/latin-700.css";
-import "@fontsource/nunito/latin-400.css";
-import "@fontsource/nunito/latin-700.css";
-import "@fontsource/caveat/latin-700.css";
-import "@fridgedoor/calendar/ui/styles.css";
-import "@fridgedoor/calendar/ui/looks.css";
+import "@fridgedoor/calendar/ui/base.css";
+import "@fridgedoor/calendar/ui/default.css";
 import "../../../packages/calendar/test/ui/month-demo.cases.css";
-import pagerLayout from "@fridgedoor/components/pager/styles.css?inline";
-import carouselLayout from "@fridgedoor/components/carousel/styles.css?inline";
-import lightboxLayout from "@fridgedoor/components/lightbox/styles.css?inline";
-import carouselLooks from "@fridgedoor/components/looks.css?inline";
+import pagerBase from "@fridgedoor/components/pager/base.css?inline";
+import carouselBase from "@fridgedoor/components/carousel/base.css?inline";
+import lightboxBase from "@fridgedoor/components/lightbox/base.css?inline";
+import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
+import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
+import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
 import photoDemos from "../test/workbench/photo-demos.css?inline";
 import carouselCases from "../../../packages/components/test/carousel.cases.css?inline";
 import "./preview.css";
 import { styleLayers } from "./style-layers.ts";
 
 const carouselStyles = styleLayers({
-  layouts: { pager: pagerLayout, carousel: carouselLayout, lightbox: lightboxLayout },
-  looks: [carouselLooks],
+  bases: { pager: pagerBase, carousel: carouselBase, lightbox: lightboxBase },
+  themes: { pager: pagerDefault, carousel: carouselDefault, lightbox: lightboxDefault },
   fixtures: [photoDemos, carouselCases],
 });
 
@@ -35,26 +27,12 @@ const preview: Preview = {
     (story, { globals }) => ({
       ...story(),
       dataset: {
-        look: globals["look"],
         theme: globals["theme"] === "system" ? undefined : globals["theme"],
         density: globals["density"],
       },
     }),
   ],
   globalTypes: {
-    look: {
-      description: "Visual look",
-      toolbar: {
-        title: "Look",
-        icon: "paintbrush",
-        items: [
-          { value: "gallery", title: "Gallery" },
-          { value: "ambient", title: "Ambient" },
-          { value: "fridge-door", title: "Fridge door" },
-        ],
-        dynamicTitle: true,
-      },
-    },
     theme: {
       description: "Colour scheme",
       toolbar: {
@@ -81,7 +59,7 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: { look: "gallery", theme: "light", density: "standard" },
+  initialGlobals: { theme: "light", density: "standard" },
   parameters: { layout: "fullscreen" },
 };
 

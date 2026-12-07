@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { loadWorkbenchTheme } from "../../support/workbench-theme.ts";
 import { drag, setReducedMotion } from "../../support/browser-interactions.ts";
 
 test("renders month lanes at wall density without horizontal overflow", async ({ page }) => {
   await page.goto(`${workbenchURL}MonthExample/wall-density?bare`);
+  await loadWorkbenchTheme(page, "calendar");
   const grid = page.getByRole("grid", { name: "November 2026" });
   const first = grid.getByRole("button", { name: /Coastal road trip, All day/ });
   const second = grid.getByRole("button", { name: /Coastal road trip, Continues/ });
