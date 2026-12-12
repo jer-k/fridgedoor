@@ -1,3 +1,4 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarDetails, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
 import { MonthGridEvents, calendarOccurrenceId, renderMonthGrid } from "#components/month-grid";
@@ -373,6 +374,7 @@ export const MonthView = MonthViewNoDeps.pipe(
       GetDeparturePreparation.layer,
       ListPreparationChoices.layer,
       ChangeEventPreparation.layer,
+      SetPreparationCompletion.layer,
       RefreshEventPreparation.layer,
     ).pipe(Layer.provide(Api.layer)),
   ),

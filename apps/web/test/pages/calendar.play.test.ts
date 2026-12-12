@@ -1,3 +1,4 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import {
   CalendarReadFailed,
@@ -46,6 +47,7 @@ const preparationLayer = Layer.mergeAll(
   ),
   ListPreparationChoices.toLayer(() => Effect.die("Unexpected preparation choices read")),
   ChangeEventPreparation.toLayer(() => Effect.die("Unexpected preparation change")),
+  SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation completion")),
   RefreshEventPreparation.layer,
 );
 
