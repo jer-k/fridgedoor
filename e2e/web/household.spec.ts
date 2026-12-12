@@ -1156,7 +1156,9 @@ test.describe("Calendar month view", () => {
 });
 
 test.describe("Wall idle return", () => {
-  test.use({ timezoneId: "America/Los_Angeles" });
+  const timezoneId = "America/Los_Angeles";
+
+  test.use({ timezoneId });
 
   const idleMs = 120_000;
   const search = "?view=by-person&density=wall";
@@ -1178,7 +1180,12 @@ test.describe("Wall idle return", () => {
   }
 
   test.beforeEach(async ({ page, request, emptyHousehold }) => {
-    const time = Date.parse("2026-12-02T18:00:00Z");
+    const day = Temporal.Now.plainDateISO(timezoneId);
+    const time = day.toZonedDateTime({
+      timeZone: timezoneId,
+      plainTime: "10:00",
+    }).epochMilliseconds;
+
     await page.clock.install({ time });
     await page.clock.pauseAt(time + 1_000);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -1195,7 +1202,7 @@ test.describe("Wall idle return", () => {
         title: "Water the plants",
         completion: "each",
         assignees: ["ada"],
-        schedule: OnceSchedule.make({ due: DateValue.make({ value: "2026-12-02" }) }),
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: day.toString() }) }),
         partsOfDay: [],
         position: 0,
       },
