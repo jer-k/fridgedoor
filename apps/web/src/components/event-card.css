@@ -1,0 +1,51 @@
+.fd-event-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--fd-orchard-gap);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: calc(var(--fd-orchard-gap) * 1.5);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-orchard-text-size);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.fd-event-card > :is(h2, p) {
+  margin: 0;
+}
+
+.fd-event-card-title {
+  font-family: var(--fd-orchard-heading-font);
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.fd-event-card-timing {
+  color: var(--fd-orchard-muted);
+}
+
+.fd-event-card-timing time {
+  unicode-bidi: isolate;
+}
+
+.fd-event-card-date {
+  display: block;
+  color: var(--fd-orchard-ink);
+  font-weight: 600;
+}
+
+.fd-event-card-owner {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--fd-orchard-gap) / 2);
+}
+
+.fd-event-card-description {
+  white-space: pre-wrap;
+}
