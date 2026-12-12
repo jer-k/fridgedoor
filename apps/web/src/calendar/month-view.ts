@@ -2,6 +2,7 @@ import { CalendarDetails, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
 import { MonthGridEvents, calendarOccurrenceId, renderMonthGrid } from "#components/month-grid";
 import { GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
+import { GetEventTravel } from "#queries/travel";
 import { monthWeeks } from "@fridgedoor/calendar/layout";
 import { TimeZone, UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { monthAtPage, pageOfMonth, shiftMonth } from "@fridgedoor/calendar/paging";
@@ -14,6 +15,7 @@ import { Api } from "../services/api.ts";
 import { CalendarDate, firstCalendarDate, lastCalendarDate } from "./day-range.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
+import { eventTravelEditor, SaveEventTravel } from "./event-travel-editor.ts";
 import "./month-view.css";
 
 const lastPage = pageOfMonth(firstCalendarDate, lastCalendarDate);
@@ -248,6 +250,8 @@ export const MonthViewNoDeps = Html.component({
     const calendar = selected === null ? undefined : calendars.get(selected.calendarId);
     const occurrence = selectedOccurrence(selected, h.props, occurrences);
 
+    const travel = h.props.editable ? eventTravelEditor(h, occurrence) : undefined;
+
     const detailTriggerId = (day: string, occurrenceId: string) =>
       h.id("month-event", JSON.stringify([day, occurrenceId]));
 
@@ -330,12 +334,18 @@ export const MonthViewNoDeps = Html.component({
         MonthViewMessage.ClosedDetails(),
         triggerId,
         undefined,
-        h.props.editable && occurrence && calendar?.source === "local" && triggerId !== undefined
-          ? EditLocalEventAction(h, {
+        [
+          h.props.editable &&
+            occurrence &&
+            calendar?.source === "local" &&
+            triggerId !== undefined &&
+            EditLocalEventAction(h, {
               props: { occurrence, calendar, timeZone, triggerId },
               onEmit: { ClickedEditEvent: MonthViewMessage.ClickedEditEvent },
-            })
-          : undefined,
+            }),
+          travel,
+        ],
+        travel !== undefined,
       ),
     );
   },
@@ -344,6 +354,11 @@ export const MonthViewNoDeps = Html.component({
 /** Read-only month view with the HTTP occurrence query supplied. */
 export const MonthView = MonthViewNoDeps.pipe(
   Component.provide(
-    Layer.merge(ListEventOccurrences.layer, GetStoredEvent.layer).pipe(Layer.provide(Api.layer)),
+    Layer.mergeAll(
+      ListEventOccurrences.layer,
+      GetStoredEvent.layer,
+      GetEventTravel.layer,
+      SaveEventTravel.layer,
+    ).pipe(Layer.provide(Api.layer)),
   ),
 );

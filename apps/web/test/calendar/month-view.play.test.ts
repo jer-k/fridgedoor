@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { CalendarReadFailed, GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
+import { GetEventTravel } from "#queries/travel";
 import { assert, expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { OccurrenceQuery } from "@fridgedoor/domain/calendar";
@@ -9,6 +10,7 @@ import { BrowserHost } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { vi } from "vitest";
+import { SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
 import {
   MonthViewEvents,
   MonthViewNoDeps as EditableMonthViewNoDeps,
@@ -18,7 +20,13 @@ import { household } from "../tasks/board-fixtures.ts";
 import { allDay, timed } from "../today/today-fixtures.ts";
 
 const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
-  Component.provide(GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed()))),
+  Component.provide(
+    Layer.mergeAll(
+      GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
+    ),
+  ),
 );
 
 type Query = typeof OccurrenceQuery.Type;

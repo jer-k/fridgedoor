@@ -14,7 +14,13 @@ import {
   TodayDashboardNoDeps,
   WriteTodayChore,
 } from "../../src/today/today-dashboard.ts";
-import { emptyCountdowns, emptyDinner, noWeather, timed } from "./today-fixtures.ts";
+import {
+  emptyCountdowns,
+  emptyDepartures,
+  emptyDinner,
+  noWeather,
+  timed,
+} from "./today-fixtures.ts";
 
 it.effect("returns focus to the current trigger when the selected event changes position", () =>
   Effect.gen(function* () {
@@ -31,6 +37,7 @@ it.effect("returns focus to the current trigger when the selected event changes 
       Component.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyDepartures,
           noWeather,
           emptyCountdowns,
           emptyDinner,

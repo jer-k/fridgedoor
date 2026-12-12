@@ -1,10 +1,13 @@
 import { ListCountdowns } from "#queries/countdowns";
 import { GetDinnerDay } from "#queries/dinners";
+import { ListDepartures } from "#queries/travel";
 import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calendar/model";
 import { Effect, Layer } from "effect";
 
 export const emptyCountdowns = ListCountdowns.toLayer(() => Effect.succeed([]));
+
+export const emptyDepartures = ListDepartures.toLayer(() => Effect.succeed([]));
 
 export const emptyDinner = GetDinnerDay.toLayer(({ date }) =>
   Effect.succeed({ date, version: null, dinner: null }),
