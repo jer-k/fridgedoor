@@ -37,7 +37,7 @@ export const DateNavigatorExample = Html.component({
     return h.div.attrs({ dir: direction, "data-density": density }).children(
       DateNavigator(h, {
         ...h.props,
-        label: [previousRange, todayRange, nextRange][index],
+        label: ([previousRange, todayRange, nextRange] as const)[index],
         previousDisabled: index === 0,
         nextDisabled: index === 2,
         todayDisabled: index === 1,
@@ -89,4 +89,4 @@ export const DateNavigatorCases = Case.make(DateNavigatorExample, {
     },
   },
   wall: { props: { ...week, density: "wall" } },
-});
+} as const);

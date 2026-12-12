@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { fromCase } from "@fridgedoor/storybook-effect-ui";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { DateNavigatorCases } from "./date-navigator.cases.ts";
@@ -12,8 +13,9 @@ describe("DateNavigator", () => {
         DateNavigatorCases.month,
         DateNavigatorCases.rtl,
       ]) {
-        const scene = yield* HtmlScene.make(example.component, example.props);
-        const { previousLabel, nextLabel, todayLabel, todayRange } = example.props;
+        const { component, args } = fromCase(example);
+        const scene = yield* HtmlScene.make(component, args);
+        const { previousLabel, nextLabel, todayLabel, todayRange } = args;
 
         scene
           .expect(HtmlLocator.role("heading", { name: todayRange }))
@@ -29,8 +31,9 @@ describe("DateNavigator", () => {
   it.effect("delivers enabled presses and cancels presses at each boundary", () =>
     Effect.gen(function* () {
       const example = DateNavigatorCases.week;
-      const scene = yield* HtmlScene.make(example.component, example.props);
-      const { previousLabel, nextLabel, previousRange, todayRange, nextRange } = example.props;
+      const { component, args } = fromCase(example);
+      const scene = yield* HtmlScene.make(component, args);
+      const { previousLabel, nextLabel, previousRange, todayRange, nextRange } = args;
       const heading = HtmlLocator.role("heading");
       const previous = HtmlLocator.role("button", { name: previousLabel });
       const next = HtmlLocator.role("button", { name: nextLabel });
