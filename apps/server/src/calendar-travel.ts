@@ -1,5 +1,5 @@
 import { Event } from "@fridgedoor/calendar/model";
-import { CalendarStore, calendarTables } from "@fridgedoor/calendar/sql";
+import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, InvalidCalendarRequest, NotFound } from "@fridgedoor/domain/calendar";
 import type { Departure, EventTravel, OccurrenceQuery } from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Predicate, Schema } from "effect";
@@ -125,7 +125,7 @@ const makeCalendarTravel = Effect.gen(function* () {
       ? sql`AND calendar_id IN (${scope})`
       : scope === undefined
         ? sql``
-        : sql`AND ${sql.in("calendar_id", scope)}`;
+        : sql`AND calendar_id IN (${selectIds(sql, scope)})`;
 
     const active = sql`FROM ${travel}
       WHERE namespace = ${namespace} AND travel_minutes IS NOT NULL ${calendarFilter}`;
@@ -190,7 +190,7 @@ const makeCalendarTravel = Effect.gen(function* () {
       }
     }
 
-    return result.sort((a, b) => a.departureInstant.localeCompare(b.departureInstant));
+    return result.sort((a, b) => Temporal.Instant.compare(a.departureInstant, b.departureInstant));
   });
 
   return { get, set, departures };

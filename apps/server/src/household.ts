@@ -1,5 +1,10 @@
 import { Calendar } from "@fridgedoor/calendar/model";
-import { CalendarStore, NotFound as StoreNotFound, calendarTables } from "@fridgedoor/calendar/sql";
+import {
+  CalendarStore,
+  NotFound as StoreNotFound,
+  calendarTables,
+  selectIds,
+} from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound, ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
 import type { CalendarSource, MemberDetails, StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Schema } from "effect";
@@ -271,11 +276,11 @@ const makeHousehold = Effect.gen(function* () {
     calendarIds?: ReadonlyArray<string>,
   ): Statement.Fragment => {
     const selected =
-      calendarIds === undefined ? sql`` : sql`AND ${sql.in("calendar_id", calendarIds)}`;
+      calendarIds === undefined ? sql`` : sql`AND calendar_id IN (${selectIds(sql, calendarIds)})`;
 
     return sql`
       SELECT calendar_id AS id FROM ${owners}
-      WHERE namespace = ${namespace} AND ${sql.in("member_id", memberIds)} ${selected}
+      WHERE namespace = ${namespace} AND member_id IN (${selectIds(sql, memberIds)}) ${selected}
     `;
   };
 

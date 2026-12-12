@@ -327,6 +327,20 @@ for (const database of databases) {
             [],
           );
 
+          const ids = [...Array.from({ length: 199 }, (_, i) => String(i)), "home"];
+
+          for (const filters of [
+            { members: ids },
+            { calendars: ids },
+            { members: ids, calendars: ids },
+          ]) {
+            assert.deepEqual(yield* events.departures({ query: { ...query, ...filters } }), [
+              dstDeparture,
+              movedDeparture,
+              earlyDeparture,
+            ]);
+          }
+
           const boundary = { from: "2026-03-09T06:20:00Z", to: "2026-03-09T06:45:00Z", timeZone };
           assert.deepEqual(yield* events.departures({ query: boundary }), [movedDeparture]);
           assert.deepEqual(

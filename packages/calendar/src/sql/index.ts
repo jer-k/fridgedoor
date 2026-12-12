@@ -139,6 +139,16 @@ function decodeSeries(rows: ReadonlyArray<SeriesRow>) {
   return [...result.values()];
 }
 
+/** Use one bound JSON value to keep large caller-supplied ID lists below either SQL dialect's parameter limit. */
+export function selectIds(sql: SqlClient.SqlClient, ids: ReadonlyArray<string>) {
+  const json = JSON.stringify(ids);
+
+  return sql.onDialectOrElse({
+    pg: () => sql`SELECT json_array_elements_text(${json}::json) AS id`,
+    orElse: () => sql`SELECT value AS id FROM json_each(${json})`,
+  });
+}
+
 const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();
   const names = yield* calendarTables(options);
@@ -433,16 +443,6 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
     return [yield* saveSeries(result, true, timeZone)];
   }, write);
 
-  /** Use one bound JSON value to keep large caller-supplied ID lists below either SQL dialect's parameter limit. */
-  const selectCalendarIds = (ids: ReadonlyArray<string>) => {
-    const json = JSON.stringify(ids);
-
-    return sql.onDialectOrElse({
-      pg: () => sql`SELECT json_array_elements_text(${json}::json) AS id`,
-      orElse: () => sql`SELECT value AS id FROM json_each(${json})`,
-    });
-  };
-
   /** Load every override for each candidate series. Optional scopes select calendars by id and series by (calendar_id, uid). */
   const occurrences = Effect.fn(function* (
     input: ExpandRange,
@@ -457,7 +457,7 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
       ? calendarScope
       : calendarScope === undefined
         ? undefined
-        : selectCalendarIds(calendarScope);
+        : selectIds(sql, calendarScope);
 
     const selected = scope === undefined ? sql`` : sql`selected_calendars AS (${scope}),`;
 

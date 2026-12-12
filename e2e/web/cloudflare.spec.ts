@@ -1,3 +1,4 @@
+import { UtcValue } from "../../packages/calendar/src/model-entry.ts";
 import { expect, test } from "@playwright/test";
 
 test("serves the SPA and allows task completion, undo and reordering without signing in on workerd", async ({
@@ -201,4 +202,63 @@ test("guards countdown edits and replays deletes on workerd", async ({ request }
   expect((await remove()).status()).toBe(204);
   expect((await request.get(path)).status()).toBe(404);
   expect((await request.post(collection, { data: original })).status()).toBe(409);
+});
+
+test("filters travel departures at the calendar and member ID limits", async ({ request }) => {
+  const calendarId = crypto.randomUUID();
+  const value = { id: calendarId, name: "Pool", colour: "blue", timeZone: "UTC" };
+  const url = `/api/calendars/${calendarId}`;
+
+  const created = await request.post("/api/calendars", {
+    data: { value, source: "local", ownerId: null },
+  });
+
+  expect(created.ok()).toBe(true);
+
+  try {
+    const event = {
+      calendarId,
+      uid: "swim",
+      title: "Swim",
+      start: UtcValue.make({ value: "2032-01-02T00:10:00Z" }),
+      duration: "PT1H",
+    };
+
+    const saved = await request.post(`${url}/events`, { data: { event, overrides: [] } });
+    expect(saved.ok()).toBe(true);
+
+    const travel = await request.put(`${url}/events/swim/travel`, {
+      data: { travelMinutes: 30, version: null, eventVersion: (await saved.json()).version },
+    });
+
+    expect(travel.ok()).toBe(true);
+
+    const params = new URLSearchParams({
+      from: "2032-01-01T00:00:00Z",
+      to: "2032-01-02T00:00:00Z",
+      timeZone: "UTC",
+    });
+
+    for (let i = 0; i < 199; i++) params.append("calendars", String(i));
+    params.append("calendars", calendarId);
+
+    const departures = await request.get("/api/departures", { params });
+    expect(departures.ok()).toBe(true);
+    expect(await departures.json()).toMatchObject([
+      { departureInstant: "2032-01-01T23:40:00Z", occurrence: { uid: "swim" } },
+    ]);
+
+    for (let i = 0; i < 200; i++) params.append("members", String(i));
+    const filtered = await request.get("/api/departures", { params });
+    expect(filtered.ok()).toBe(true);
+    expect(await filtered.json()).toEqual([]);
+  } finally {
+    const calendar = await request.get(url);
+
+    const removed = await request.delete(url, {
+      params: { version: (await calendar.json()).version },
+    });
+
+    expect(removed.ok()).toBe(true);
+  }
 });

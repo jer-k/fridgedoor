@@ -7,6 +7,7 @@ import {
   TimedOccurrence,
   TimeValue,
   TimeZone,
+  UtcDateTime,
   type RRule,
 } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
@@ -251,7 +252,7 @@ export const EventTravel = Schema.Struct({
 export const Departure = Schema.Struct({
   occurrence: TimedOccurrence,
   travelMinutes: TravelMinutes,
-  departureInstant: Schema.String,
+  departureInstant: UtcDateTime,
 });
 
 /** Feed signal indicating subscription readiness or a committed change that callers can refetch. */
