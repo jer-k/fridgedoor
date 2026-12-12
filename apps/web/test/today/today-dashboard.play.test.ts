@@ -441,6 +441,7 @@ it.effect("shows the load failure and retries to an empty day", () =>
       unavailable = false;
       yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
       yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
+      yield* play.expect(HtmlLocator.role("radiogroup", { name: "Filter by person" })).toBeAbsent();
       yield* play.expect(checkbox("Wash towels")).toExist();
     }).pipe(
       Effect.provide(

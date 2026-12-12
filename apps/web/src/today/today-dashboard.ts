@@ -65,6 +65,7 @@ const Message = UiSchema.TaggedEnum({
   UnavailableMember: { memberId: Id },
   ChangedDetailFilter: {},
   ClickedRetry: {},
+  ClickedMembersRetry: {},
   ClickedChoresRetry: {},
   ToggledChore: { day: DayFields.day, target: TaskCompletionTarget, checked: Schema.Boolean },
   SavedChore: { slotId: Schema.String },
@@ -81,11 +82,14 @@ const Message = UiSchema.TaggedEnum({
 });
 
 export class RefreshToday extends Command.Service<RefreshToday>()("today/RefreshToday", {
-  args: { area: Schema.Literals(["all", "calendar", "chores"]) },
-  invalidates: ({ area }) => [
-    ...(area === "chores" ? [] : [ListEventOccurrences, ListCalendars, ListMembers]),
-    ...(area === "calendar" ? [] : [ListTaskOccurrences]),
-  ],
+  args: { area: Schema.Literals(["all", "calendar", "chores", "members"]) },
+  invalidates: ({ area }) =>
+    area === "members"
+      ? [ListMembers]
+      : [
+          ...(area === "chores" ? [] : [ListEventOccurrences, ListCalendars, ListMembers]),
+          ...(area === "calendar" ? [] : [ListTaskOccurrences]),
+        ],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
@@ -300,6 +304,7 @@ export const TodayDashboardNoDeps = Html.component({
         : $.evolve({ selection: null });
     },
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
+    ClickedMembersRetry: ($) => $.run(RefreshToday.make({ area: "members" })),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
     ToggledChore: ($, { day, target, checked }) => {
       const result = $.queries.chores;
@@ -483,27 +488,39 @@ export const TodayDashboardNoDeps = Html.component({
         .class("today-supporting")
         .children(agenda, h.div.key("today-chores").class("today-chores").children(choresCard));
 
+    const calendarFeedback = (agenda: View.Content<typeof Message.Type>) =>
+      h.div.class("today-calendar").children(supportingCards(agenda));
+
     const calendar = () => {
-      if (
-        AsyncResult.isFailure(occurrences) ||
-        AsyncResult.isFailure(calendars) ||
-        AsyncResult.isFailure(members)
-      ) {
-        return h.div
-          .class("today-calendar")
+      if (AsyncResult.isFailure(members)) {
+        const retryMembers = h.div
+          .class("today-feedback")
           .children(
-            supportingCards(
-              h.div
-                .class("today-feedback")
-                .children(
-                  h.p.attr("role", "alert").children("Couldn’t load today’s calendar."),
-                  h.button
-                    .class("today-action")
-                    .on("click", Message.ClickedRetry())
-                    .children("Try again"),
-                ),
-            ),
+            h.p.attr("role", "alert").children("Couldn’t load household members."),
+            h.button
+              .class("today-action")
+              .disabled(members.waiting)
+              .on("click", Message.ClickedMembersRetry())
+              .children("Retry members"),
           );
+
+        return memberId !== null && (roster === undefined || !hasMember(roster, memberId))
+          ? retryMembers
+          : calendarFeedback(retryMembers);
+      }
+
+      if (AsyncResult.isFailure(occurrences) || AsyncResult.isFailure(calendars)) {
+        return calendarFeedback(
+          h.div
+            .class("today-feedback")
+            .children(
+              h.p.attr("role", "alert").children("Couldn’t load today’s calendar."),
+              h.button
+                .class("today-action")
+                .on("click", Message.ClickedRetry())
+                .children("Try again"),
+            ),
+        );
       }
 
       if (
@@ -513,16 +530,9 @@ export const TodayDashboardNoDeps = Html.component({
         !AsyncResult.isSuccess(calendars) ||
         !AsyncResult.isSuccess(members)
       ) {
-        return h.div
-          .class("today-calendar")
-          .children(
-            supportingCards(
-              h.p
-                .class("today-feedback")
-                .attr("role", "status")
-                .children("Loading today’s calendar…"),
-            ),
-          );
+        return calendarFeedback(
+          h.p.class("today-feedback").attr("role", "status").children("Loading today’s calendar…"),
+        );
       }
 
       const day = range.dates.from;
@@ -670,6 +680,7 @@ export const TodayDashboardNoDeps = Html.component({
             ),
           !wall && OrchardIllustration(h),
           roster &&
+            roster.length > 0 &&
             MemberPicker(h, {
               props: { members: roster, value: memberId },
               onEmit: { PickedMember: Message.PickedMember },
