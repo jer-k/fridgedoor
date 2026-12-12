@@ -26,6 +26,11 @@ import {
   occurrencesOnDay,
 } from "../calendar/day-range.ts";
 import { JumpToDate } from "../calendar/jump-to-date.ts";
+import {
+  calendarMonthLabel,
+  calendarMonthPeriod,
+  MonthViewNoDeps,
+} from "../calendar/month-view.ts";
 import { CalendarTimeViewsNoDeps, compactCalendarMedia } from "../calendar/time-views.ts";
 import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
 import { Api } from "../services/api.ts";
@@ -39,6 +44,20 @@ const { calendarId, occurrenceId } = AgendaEvents.cases.PressedOccurrence.fields
 const eventFields = { day, calendarId, occurrenceId };
 
 const stepLabels = { 1: "day", 3: "3 days", 7: "week" };
+
+function calendarNavigation(date: string, locale: string, monthly: boolean, dayCount: 1 | 3 | 7) {
+  if (monthly) {
+    return { ...calendarMonthPeriod(date), label: calendarMonthLabel(date, locale), step: "month" };
+  }
+
+  const period = calendarPeriod(date, dayCount);
+
+  return {
+    ...period,
+    label: calendarPeriodLabel(period.dateAt(period.index), period.daysAt(period.index), locale),
+    step: stepLabels[dayCount],
+  };
+}
 
 const Selection = UiSchema.TaggedEnum({ Day: { day }, Event: eventFields });
 
@@ -55,6 +74,7 @@ const PageMessage = UiSchema.TaggedEnum({
   ReceivedHouseholdChange: {},
   ClickedRetry: {},
   PickedDate: { date: Schema.optional(CalendarDate) },
+  PickedMonthAgendaDate: { date: CalendarDate },
   PickedMember: { memberId: Schema.NullOr(Id) },
   PickedView: { view: HouseholdCalendarView },
   ChangedCalendarWidth: { compact: Schema.Boolean },
@@ -291,6 +311,17 @@ export const CalendarPageNoDeps = Html.component({
               },
             ).pipe(Command.asNoop),
           ),
+    PickedMonthAgendaDate: ($, { date }) =>
+      $.props.route.search.calendarView === "month"
+        ? $.run(
+            Router.patchSearch(
+              AppRoute,
+              $.props.route,
+              { date, calendarView: "agenda" },
+              { history: "push" },
+            ).pipe(Command.asNoop),
+          )
+        : $.model,
     PickedMember: ($, { memberId }) =>
       $.run(
         Router.patchSearch(
@@ -341,8 +372,11 @@ export const CalendarPageNoDeps = Html.component({
 
     const date = requestedDate ?? today;
     const dayCount = calendarView === "week" ? (compact ? 3 : 7) : 1;
-    const period = date === undefined ? undefined : calendarPeriod(date, dayCount);
-    const step = stepLabels[dayCount];
+
+    const navigation =
+      date === undefined
+        ? undefined
+        : calendarNavigation(date, locale, calendarView === "month", dayCount);
 
     const calendar = () => {
       if (AsyncResult.isFailure(calendars) || AsyncResult.isFailure(members)) {
@@ -368,22 +402,39 @@ export const CalendarPageNoDeps = Html.component({
           );
       }
 
+      const display = { date, timeZone, locale, members: roster };
+
+      if (calendarView === "month") {
+        return MonthViewNoDeps(h, {
+          props: { ...display, now, member, calendars: calendars.value },
+          onEmit: {
+            RequestedMonthDate: PageMessage.PickedDate,
+            RequestedDateAgenda: PageMessage.PickedMonthAgendaDate,
+          },
+        });
+      }
+
       const memberIds = new Set(roster.map(({ id }) => id));
 
       const visibleCalendars = calendars.value.filter(({ ownerId }) =>
         member === undefined ? ownerId === null || memberIds.has(ownerId) : ownerId === member,
       );
 
-      const display = { date, timeZone, locale, members: roster, calendars: visibleCalendars };
-
       return calendarView === "agenda"
         ? DayAgenda(h, {
             key: JSON.stringify([date, member]),
-            props: { ...display, now, member },
+            props: { ...display, now, member, calendars: visibleCalendars },
           })
         : CalendarTimeViewsNoDeps(h, {
             key: JSON.stringify([calendarView, dayCount, member]),
-            props: { ...display, route, view: calendarView, dayCount, today },
+            props: {
+              ...display,
+              route,
+              view: calendarView,
+              dayCount,
+              today,
+              calendars: visibleCalendars,
+            },
             onEmit: { ClickedRetry: () => PageMessage.ClickedRetry() },
           });
     };
@@ -397,27 +448,26 @@ export const CalendarPageNoDeps = Html.component({
           key: "calendar-view",
           value: calendarView,
           views: HouseholdCalendarView.literals,
-          onPick: (view) => (view === "month" ? undefined : PageMessage.PickedView({ view })),
+          onPick: (view) => PageMessage.PickedView({ view }),
         }),
         date !== undefined &&
           now !== null &&
-          period !== undefined &&
+          navigation !== undefined &&
           DateNavigator(h, {
-            label: calendarPeriodLabel(
-              period.dateAt(period.index),
-              period.daysAt(period.index),
-              locale,
-            ),
-            previousLabel: `Previous ${step}`,
-            nextLabel: `Next ${step}`,
-            previousDisabled: period.index === 0,
-            nextDisabled: period.index === period.max,
+            label: navigation.label,
+            previousLabel: `Previous ${navigation.step}`,
+            nextLabel: `Next ${navigation.step}`,
+            previousDisabled: navigation.index === 0,
+            nextDisabled: navigation.index === navigation.max,
             todayDisabled: requestedDate === undefined,
             onPrevious: PageMessage.PickedDate({
-              date: period.index === 0 ? date : period.dateIn(period.index - 1),
+              date: navigation.index === 0 ? date : navigation.dateIn(navigation.index - 1),
             }),
             onNext: PageMessage.PickedDate({
-              date: period.index === period.max ? date : period.dateIn(period.index + 1),
+              date:
+                navigation.index === navigation.max
+                  ? date
+                  : navigation.dateIn(navigation.index + 1),
             }),
             onToday: PageMessage.PickedDate({}),
             action: JumpToDate(h, {

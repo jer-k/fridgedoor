@@ -969,7 +969,10 @@ test.describe("Calendar time views", () => {
 
     await expect(schedule.getByRole("group")).toHaveCount(7);
     await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
-    await expect(page.getByRole("radio", { name: "Month" })).toHaveCount(0);
+    await expect(page.getByRole("radio", { name: "Month" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
 
     await event.press("Enter");
     const details = page.getByRole("dialog", { name: "Swim lesson" });
@@ -999,5 +1002,155 @@ test.describe("Calendar time views", () => {
     await page.goBack();
     await page.goBack();
     await expect(schedule.getByRole("group")).toHaveCount(7);
+  });
+});
+
+test.describe("Calendar month view", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  const calendarUrl = (origin: string, date: string, view = "month") =>
+    `${origin}/calendar?view=by-person&density=wall&date=${date}&calendarView=${view}&member=ada`;
+
+  test.beforeEach(async ({ page, request, emptyHousehold }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T18:00:00Z"));
+    const api = `${emptyHousehold}/api`;
+    const ada = { id: "ada", name: "Ada", colour: "#27634c" };
+
+    expect((await request.post(`${api}/members`, { data: ada })).status()).toBe(201);
+
+    const calendar = await request.post(`${api}/calendars`, {
+      data: {
+        value: {
+          id: "family",
+          name: "Family",
+          colour: ada.colour,
+          timeZone: "America/Los_Angeles",
+        },
+        ownerId: ada.id,
+        source: "local",
+      },
+    });
+
+    expect(calendar.status()).toBe(201);
+
+    for (const [uid, title, start, end] of [
+      ["market", "November market", "2026-11-30", "2026-12-01"],
+      ["breakfast", "Breakfast", "2026-12-17", "2026-12-18"],
+      ["dog-walk", "Dog walk", "2026-12-17", "2026-12-18"],
+      ["groceries", "Grocery pickup", "2026-12-17", "2026-12-18"],
+      ["brunch", "New Year brunch", "2027-01-01", "2027-01-02"],
+    ] as const) {
+      const response = await request.post(`${api}/calendars/family/events`, {
+        data: {
+          event: {
+            uid,
+            calendarId: "family",
+            title,
+            start: DateValue.make({ value: start }),
+            end: DateValue.make({ value: end }),
+          },
+          overrides: [],
+        },
+      });
+
+      expect(response.status()).toBe(201);
+    }
+  });
+
+  test("shows adjacent dates, restores event and keyboard focus, and opens Agenda through history", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    const decemberUrl = calendarUrl(emptyHousehold, "2026-12-31");
+    await page.goto(decemberUrl);
+
+    const month = page.getByRole("region", { name: "Month calendar" });
+    const december = month.getByRole("grid", { name: "December 2026" });
+    const january = month.getByRole("grid", { name: "January 2027" });
+    const brunch = december.getByRole("button", { name: /^New Year brunch,/ });
+    const monthRadio = page.getByRole("radio", { name: "Month", exact: true });
+
+    await expect(monthRadio).toBeChecked();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(brunch).toBeVisible();
+    await expectNoPageOverflow(page);
+
+    for (const name of [
+      "Thursday, December 31, 2026",
+      /^New Year brunch,/,
+      "+1 more event, Thursday, December 17, 2026",
+    ]) {
+      const box = await december.getByRole("button", { name, exact: true }).boundingBox();
+
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await expect(december.getByRole("button", { name: /^November market,/ })).toBeVisible();
+    await expect(brunch).toBeVisible();
+
+    await brunch.press("Enter");
+    const details = page.getByRole("dialog", { name: "New Year brunch" });
+    await expect(details.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(details.getByText("Calendar: Family")).toBeVisible();
+    await expect(details.getByRole("button", { name: "Close" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(brunch).toBeFocused();
+
+    await december.getByRole("button", { name: "Thursday, December 31, 2026" }).press("PageDown");
+    await expect(page).toHaveURL(calendarUrl(emptyHousehold, "2027-01-31"));
+    await expect(january.getByRole("button", { name: "Sunday, January 31, 2027" })).toBeFocused();
+
+    await page.goBack();
+    await expect(page).toHaveURL(decemberUrl);
+    await december
+      .getByRole("button", { name: "+1 more event, Thursday, December 17, 2026" })
+      .click();
+    const overflowUrl = calendarUrl(emptyHousehold, "2026-12-17", "agenda");
+    await expect(page).toHaveURL(overflowUrl);
+    await expect(page.getByRole("button", { name: /Grocery pickup/ })).toBeVisible();
+
+    await page.goBack();
+    await expect(monthRadio).toBeChecked();
+    await page.goForward();
+    await expect(page).toHaveURL(overflowUrl);
+    await expect(page.getByRole("radio", { name: "Agenda" })).toBeChecked();
+    await page.goBack();
+
+    await december.getByRole("button", { name: "Friday, January 1, 2027", exact: true }).click();
+    await expect(page).toHaveURL(calendarUrl(emptyHousehold, "2027-01-01", "agenda"));
+    await expect(page.getByRole("button", { name: /New Year brunch/ })).toBeVisible();
+  });
+
+  test("swipes between real calendar months on a phone", async ({
+    page,
+    browserName,
+    emptyHousehold,
+  }) => {
+    test.skip(browserName !== "chromium", "Touch drag uses the Chromium DevTools Protocol");
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const decemberUrl = calendarUrl(emptyHousehold, "2026-12-31");
+    await page.goto(decemberUrl);
+    const month = page.getByRole("region", { name: "Month calendar" });
+    const december = month.getByRole("grid", { name: "December 2026" });
+    const january = month.getByRole("grid", { name: "January 2027" });
+
+    await expect(december.getByRole("button", { name: /^New Year brunch,/ })).toBeVisible();
+    await december.scrollIntoViewIfNeeded();
+    await expectNoPageOverflow(page);
+    await drag(page, december, "touch", -0.41);
+
+    await expect(page).toHaveURL(calendarUrl(emptyHousehold, "2027-01-31"));
+    await expect(january.getByRole("button", { name: /^New Year brunch,/ })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Ada" })).toBeChecked();
+    await expectNoPageOverflow(page);
+
+    await page.goBack();
+    await expect(page).toHaveURL(decemberUrl);
+    await expect(december).toBeVisible();
   });
 });
