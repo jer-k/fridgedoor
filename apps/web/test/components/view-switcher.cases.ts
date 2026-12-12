@@ -46,4 +46,4 @@ export const ViewSwitcherCases = Case.make(ViewSwitcherExample, {
   wall: { props: { initialView: "month", density: "wall" } },
   rtl: { props: { initialView: "agenda", direction: "rtl" } },
   held: { props: { initialView: "day", holdSelection: true, label: "Household calendar view" } },
-});
+} as const);

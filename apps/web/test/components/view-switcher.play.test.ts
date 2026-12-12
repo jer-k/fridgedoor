@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import { fromCase } from "@fridgedoor/storybook-effect-ui";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
@@ -50,7 +51,8 @@ describe("ViewSwitcher", () => {
 
   it.effect("keeps the selection controlled by the parent value", () =>
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.fromCase(ViewSwitcherCases.held);
+      const { component, args } = fromCase(ViewSwitcherCases.held);
+      const play = yield* HtmlPlay.make(component, args);
       const day = radio("Day");
       const week = radio("Week");
 
@@ -62,7 +64,11 @@ describe("ViewSwitcher", () => {
       yield* play.expect(day).toHaveAttribute("aria-checked", "true");
       yield* play.expect(week).toHaveAttribute("aria-checked", "false");
 
-      play.root.setProps({ ...ViewSwitcherCases.held.props, initialView: "week", label: " " });
+      play.root.setProps({
+        ...args,
+        initialView: "week",
+        label: " ",
+      });
       yield* play.expect(day).toHaveAttribute("aria-checked", "false");
       yield* play.expect(week).toHaveAttributes({ "aria-checked": "true", tabindex: "0" });
       yield* play.expect(HtmlLocator.role("radiogroup", { name: "Calendar view" })).toExist();
