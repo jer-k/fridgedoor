@@ -1,6 +1,8 @@
 import type { Occurrence } from "@fridgedoor/calendar/model";
+import type { MemberDetails } from "@fridgedoor/domain/calendar";
 import { DateTime } from "effect";
 import type { Html } from "effect/ui/html";
+import { MemberAvatar } from "./member-avatar.ts";
 import "./up-next-card.css";
 
 /** An expanded occurrence with resolved UTC start and end instants. */
@@ -16,7 +18,7 @@ export interface UpNextCardOptions {
   /** Locale used to format times and durations. Defaults to the runtime locale. */
   readonly locale?: string | undefined;
   /** The calendar's owner, when known. A household member may be passed directly. */
-  readonly owner?: { readonly name: string } | null | undefined;
+  readonly owner?: MemberDetails | null | undefined;
 }
 
 const minute = 60_000;
@@ -107,23 +109,33 @@ export function UpNextCard<M>(
         .attr("dir", "auto")
         .children(event.title.trim() || "Untitled event"),
     ),
-    h.p
-      .class("fd-up-next-card-details")
+    h.div
+      .class("fd-up-next-card-meta")
       .children(
-        h.time
-          .class("fd-up-next-card-start")
-          .attr("datetime", startInstant)
-          .children(clockLabel(start)),
-        " ",
-        duration > 0 &&
-          h.span.children(
-            h.span.class("fd-up-next-card-duration-label").children("Duration "),
-            durationLabel(duration, locale),
+        h.p
+          .class("fd-up-next-card-details")
+          .children(
+            h.time
+              .class("fd-up-next-card-start")
+              .attr("datetime", startInstant)
+              .children(clockLabel(start)),
+            " ",
+            duration > 0 &&
+              h.span.children(
+                h.span.class("fd-up-next-card-duration-label").children("Duration "),
+                durationLabel(duration, locale),
+              ),
+            " ",
+            location && h.bdi.children(location),
           ),
-        " ",
-        location && h.bdi.children(location),
+        owner &&
+          ownerName &&
+          h.p
+            .class("fd-up-next-card-owner")
+            .children(
+              MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+              h.bdi.children(ownerName),
+            ),
       ),
-    ownerName &&
-      h.p.class("fd-up-next-card-owner").children("Owned by ", h.bdi.children(ownerName)),
   );
 }

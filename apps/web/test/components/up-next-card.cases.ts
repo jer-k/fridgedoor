@@ -87,7 +87,7 @@ export const UpNextCardExample = Html.component({
         now: Date.parse(occurrence.startInstant) + minutesFromStart * 60_000,
         timeZone: h.props.timeZone,
         locale,
-        owner: showOwner ? { name: "Robin Chen" } : null,
+        owner: showOwner ? { name: "Robin Chen", colour: "#27634c" } : null,
       }),
     );
   },

@@ -22,7 +22,12 @@ test("shows the selected appointment before and after it starts", async ({ page 
   await expect(card.getByText("Up next", { exact: true })).toBeVisible();
   await expect(card.getByText("In 18 min", { exact: true })).toBeVisible();
   await expect(card.getByText("West entrance, Cedar Grove")).toBeVisible();
-  await expect(card.getByText("Owned by Robin Chen")).toBeVisible();
+  const owner = card.getByText("Robin Chen", { exact: true });
+  const avatar = owner.locator("..").getByText("RC", { exact: true });
+  await expect(owner).toBeVisible();
+  await expect(avatar).toBeVisible();
+  await expect(avatar).toHaveAttribute("aria-hidden", "true");
+  await expect(card.getByText(/Owned by/)).toHaveCount(0);
 
   await page.goto(`${workbenchURL}UpNextCardExample/ongoing?bare`);
   await expect(title).toBeVisible();

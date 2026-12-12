@@ -62,7 +62,17 @@
   white-space: nowrap;
 }
 
+.fd-up-next-card-meta,
 .fd-up-next-card-owner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35em 1em;
+}
+
+.fd-up-next-card-owner {
+  min-inline-size: 0;
+  column-gap: 0.4em;
   margin: 0;
   color: var(--fd-orchard-muted);
   font-size: 0.9em;

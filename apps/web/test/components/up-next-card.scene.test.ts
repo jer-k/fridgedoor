@@ -16,7 +16,8 @@ it.effect("shows the upcoming appointment with its resolved start and details", 
     scene.expect(Locator.attr("datetime", "2026-10-18T16:30:00Z")).toHaveText(/^9:30\s+AM$/u);
     scene.expect(text("Duration 45 min")).toExist();
     scene.expect(text("West entrance, Cedar Grove")).toExist();
-    scene.expect(text("Owned by Robin Chen")).toExist();
+    scene.expect(text("Robin Chen")).toExist();
+    scene.expect(text("RC")).toHaveAttributes({ "aria-hidden": "true" });
     scene.expect(Locator.attr("aria-live")).toHaveCount(0);
     scene.expect(Locator.attr("role", "status")).toHaveCount(0);
     scene.expect(Locator.tag("button")).toHaveCount(0);
