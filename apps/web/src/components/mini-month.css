@@ -1,0 +1,170 @@
+.fd-mini-month[data-calendar-root][data-view="mini-month"] {
+  --fd-mini-month-target: max(44px, var(--fd-orchard-target-size));
+
+  box-sizing: border-box;
+  inline-size: min(100%, 23em);
+  min-inline-size: 0;
+  overflow: visible;
+  padding-block: var(--fd-orchard-gap);
+  padding-inline: clamp(
+    0px,
+    (100% - 7 * var(--fd-mini-month-target) - 2px) / 2,
+    var(--fd-orchard-gap)
+  );
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  box-shadow: none;
+  color: var(--fd-orchard-ink);
+  color-scheme: inherit;
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-orchard-text-size);
+  line-height: 1.3;
+
+  & .fd-mini-month__header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: calc(var(--fd-orchard-gap) / 2);
+    margin-block-end: calc(var(--fd-orchard-gap) / 2);
+  }
+
+  & [data-part="heading"] {
+    margin: 0;
+    font-family: var(--fd-orchard-heading-font);
+    font-size: 1.25em;
+    font-weight: 600;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  & .fd-mini-month__scroll {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  & [data-part="grid"] {
+    border-collapse: collapse;
+    inline-size: 100%;
+    min-inline-size: calc(7 * var(--fd-mini-month-target));
+    table-layout: fixed;
+  }
+
+  & [data-part="header-row"] {
+    border-block-end: 1px solid var(--fd-orchard-line);
+  }
+
+  & [data-part="weekday-header"] {
+    padding: 0.4em 0;
+    color: var(--fd-orchard-muted);
+    font-size: 0.8125em;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  & [data-part="day-cell"] {
+    padding: 0;
+  }
+
+  & :is([data-part="previous"], [data-part="next"], [data-part="day-number"]) {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    min-inline-size: var(--fd-mini-month-target);
+    min-block-size: var(--fd-mini-month-target);
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: var(--fd-orchard-control-radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  & :is([data-part="previous"], [data-part="next"]) {
+    padding: 0;
+    border-color: var(--fd-orchard-control-border);
+    color: var(--fd-orchard-accent);
+  }
+
+  & .fd-mini-month__chevron {
+    font-size: 1.5em;
+    line-height: 1;
+  }
+
+  & [data-part="day-number"] {
+    position: relative;
+    inline-size: 100%;
+    padding: 0 0 0.15em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & [data-part="day-number"][data-outside-month] {
+    color: var(--fd-orchard-muted);
+  }
+
+  & [data-part="day-number"][data-today] {
+    border-color: var(--fd-orchard-accent);
+    background: var(--fd-orchard-accent-surface);
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
+  }
+
+  & [data-part="day-number"][data-selected] {
+    border-color: var(--fd-orchard-accent);
+    background: var(--fd-orchard-accent);
+    color: var(--fd-orchard-on-accent);
+    font-weight: 700;
+  }
+
+  & [data-part="day-number"][data-has-events]::after {
+    position: absolute;
+    inset-block-end: 0.25em;
+    inset-inline: 0;
+    box-sizing: border-box;
+    inline-size: 0.3em;
+    block-size: 0.3em;
+    margin-inline: auto;
+    border: 0.15em solid var(--fd-orchard-accent);
+    border-radius: 50%;
+    background: transparent;
+    content: "";
+  }
+
+  & [data-part="day-number"][data-has-events][data-selected]::after {
+    border-color: currentColor;
+  }
+
+  & :is([data-part="previous"], [data-part="next"], [data-part="day-number"]):disabled {
+    background: var(--fd-orchard-canvas);
+    color: var(--fd-orchard-muted);
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    &
+      :is([data-part="previous"], [data-part="next"], [data-part="day-number"]):enabled:not(
+        [data-selected]
+      ):hover {
+      background: var(--fd-orchard-accent-surface);
+    }
+  }
+
+  & :is([data-part="previous"], [data-part="next"], [data-part="day-number"]):focus-visible {
+    outline: 3px solid var(--fd-orchard-focus);
+    outline-offset: -3px;
+  }
+
+  & [data-part="day-number"][data-selected]:focus-visible {
+    outline-color: var(--fd-orchard-on-accent);
+  }
+
+  @media (forced-colors: active) {
+    & [data-part="day-number"][data-selected] {
+      border: 3px double;
+    }
+  }
+}
