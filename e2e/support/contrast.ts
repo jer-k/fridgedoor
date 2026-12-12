@@ -1,9 +1,11 @@
 import type { Locator } from "@playwright/test";
 
-/** Measure rendered foreground and background colours on an opaque element. */
-export async function contrast(target: Locator) {
-  return target.evaluate((element) => {
-    const styles = getComputedStyle(element);
+/** Measure rendered foreground against the target's background or an opaque ancestor. */
+export async function contrast(target: Locator, backgroundSelector?: string) {
+  return target.evaluate((element, selector) => {
+    const backgroundElement = selector === undefined ? element : element.closest(selector);
+
+    if (backgroundElement === null) throw new Error(`Missing contrast background: ${selector}`);
     const canvas = document.createElement("canvas");
     canvas.width = 1;
     canvas.height = 1;
@@ -26,12 +28,12 @@ export async function contrast(target: Locator) {
       return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
     };
 
-    const ink = luminance(styles.color);
-    const background = luminance(styles.backgroundColor);
+    const ink = luminance(getComputedStyle(element).color);
+    const background = luminance(getComputedStyle(backgroundElement).backgroundColor);
 
     return {
       ratio: (Math.max(ink, background) + 0.05) / (Math.min(ink, background) + 0.05),
       lightInk: ink > background,
     };
-  });
+  }, backgroundSelector);
 }

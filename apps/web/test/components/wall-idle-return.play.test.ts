@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { assert, expect, it } from "@effect/vitest";
 import { Effect, Scheduler, Schema, Stream } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { Router, UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
@@ -47,6 +48,14 @@ const timerCount = TestClock.testClockWith((clock) =>
   Effect.sync(() => clock.stateUnsafe().sleeps.length),
 );
 
+const http = HttpClient.make((request, url) =>
+  url.pathname === "/api/kitchen-timers"
+    ? Effect.sync(() =>
+        HttpClientResponse.fromWeb(request, Response.json({ serverNowMs: 0, timers: [] })),
+      )
+    : Effect.never,
+).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
 const mountShell = Effect.fnUntraced(function* () {
   const router = yield* Router.Router;
   const root = document.createElement("div");
@@ -60,7 +69,10 @@ const mountShell = Effect.fnUntraced(function* () {
 
   yield* BrowserHost.mountEffect(RoutedShell, Router.props(AppRoute), root, {
     head: false,
-  }).pipe(Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")));
+  }).pipe(
+    Effect.provideService(HttpClient.HttpClient, http),
+    Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
+  );
 
   yield* settle;
   expect(root.querySelector("nav"), root.innerHTML).not.toBeNull();
@@ -152,6 +164,8 @@ it.effect(
       yield* advance(idleMs);
       expect(shell.url()).toBe(AppRoute.print(today));
       yield* shell.navigate(settings);
+      expect(shell.root.querySelector("[data-idle-zone]")).toBeNull();
+      yield* advance(5 * 60_000);
       expect(yield* timerCount).toBe(0);
     }).pipe(Effect.provide(Router.memory({ routes: AppRoute, url: AppRoute.print(calendar) }))),
 );
@@ -296,6 +310,7 @@ it.effect("renders a standalone wall shell without starting a timer", () =>
     });
 
     yield* BrowserHost.mountEffect(StandaloneShell, {}, root, { head: false }).pipe(
+      Effect.provideService(HttpClient.HttpClient, http),
       Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
     );
     yield* settle;

@@ -323,11 +323,6 @@ test("keeps the joined wall and phone readable with a departure and long weather
       data: { id: "trip", name: "Family trip", date: date.add({ days: 3 }).toString() },
     }),
   ).toBeOK();
-  await expect(
-    await request.post(`${demoHousehold}/api/kitchen-timers`, {
-      data: { id: "dinner-timer", name: "Warm tortillas for family dinner", durationMs: 600_000 },
-    }),
-  ).toBeOK();
 
   await page.route(`${demoHousehold}/api/weather/settings`, (route) =>
     route.fulfill({
@@ -368,12 +363,10 @@ test("keeps the joined wall and phone readable with a departure and long weather
   const countdown = page.getByRole("region", { name: "Countdown", exact: true });
   const hero = page.getByRole("heading", { name: "Family dinner", exact: true });
   const picker = page.getByRole("radio", { name: "Everyone" });
-  const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
-  await expect(timers).toContainText("Warm tortillas for family dinner");
   await expect(countdown).toContainText("Family trip");
   await expect(dinner).toContainText("Vegetable tacos");
 
-  for (const item of [weather, attribution, picker, leaveBy, dinner, countdown, hero, timers])
+  for (const item of [weather, attribution, picker, leaveBy, dinner, countdown, hero])
     await expect(item).toBeInViewport({ ratio: 1 });
 
   const pending = page
@@ -386,7 +379,7 @@ test("keeps the joined wall and phone readable with a departure and long weather
 
   await page.setViewportSize({ width: 320, height: 700 });
 
-  for (const item of [weather, attribution, leaveBy, dinner, countdown, hero, timers])
+  for (const item of [weather, attribution, leaveBy, dinner, countdown, hero])
     await expect(item).toBeVisible();
 
   for (const radio of await page.getByRole("radio").all())

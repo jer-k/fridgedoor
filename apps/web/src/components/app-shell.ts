@@ -2,6 +2,7 @@ import { ListKitchenTimers } from "#queries/kitchen-timers";
 import { Predicate, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { AppRoute } from "../routes.ts";
 import {
   isWallIdleView,
@@ -119,6 +120,7 @@ export const AppShellNoDeps = Html.component({
               .class("wall-night-clock")
               .children(
                 WallNightClock(h),
+                FinishedTimers(h, { props: { refreshOnHouseholdChange: !today } }),
                 idle
                   .wakeButton(h.button.class("wall-night-wake").attr("type", "button"))
                   .children(h.span("Wake display")),

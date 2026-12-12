@@ -1,6 +1,13 @@
 import type { KitchenTimer } from "@fridgedoor/domain/kitchen-timers";
 import type { TimedKitchenTimerList } from "#queries/kitchen-timers";
 
+export function timerDeadlineMillis(
+  timer: Extract<KitchenTimer, { state: "running" }>,
+  snapshot: TimedKitchenTimerList,
+) {
+  return snapshot.sampledAtMs + (timer.deadlineMs - snapshot.serverNowMs);
+}
+
 export function remainingMillis(
   timer: KitchenTimer,
   snapshot: TimedKitchenTimerList,
@@ -8,9 +15,10 @@ export function remainingMillis(
 ): number {
   if (timer.state !== "running") return timer.remainingMs;
 
-  const elapsed = Math.max(monotonicNowMs, snapshot.receivedAtMs) - snapshot.sampledAtMs;
-
-  return Math.max(0, timer.deadlineMs - snapshot.serverNowMs - elapsed);
+  return Math.max(
+    0,
+    timerDeadlineMillis(timer, snapshot) - Math.max(monotonicNowMs, snapshot.receivedAtMs),
+  );
 }
 
 export function timerDisplay(snapshot: TimedKitchenTimerList | null, monotonicNowMs: number) {

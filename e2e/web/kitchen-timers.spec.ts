@@ -1,9 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { Schema } from "effect";
-import { KitchenTimerList } from "../../packages/domain/src/kitchen-timers.ts";
+import {
+  KitchenTimerList,
+  KitchenTimerSnapshot,
+} from "../../packages/domain/src/kitchen-timers.ts";
+import { contrast } from "../support/contrast.ts";
 import { test } from "../support/isolated-household.ts";
 
 const readTimers = Schema.decodeUnknownSync(KitchenTimerList);
+
+const readTimer = Schema.decodeUnknownSync(KitchenTimerSnapshot);
 
 const opener = (page: Page) => page.getByRole("button", { name: "Kitchen timers", exact: true });
 
@@ -11,6 +17,165 @@ const manager = (page: Page) => page.getByRole("dialog", { name: "Kitchen timers
 
 const remainingSeconds = async (timer: Locator) =>
   (await timer.innerText()).split(":").reduce((total, part) => total * 60 + Number(part), 0);
+
+test.describe("dim clock timers", () => {
+  test.use({ timezoneId: "UTC" });
+
+  for (const path of ["today", "calendar"] as const) {
+    test(`shows expiry and peer changes on a dimmed ${path} display`, async ({
+      context,
+      page,
+      request,
+      emptyHousehold,
+    }) => {
+      const now = Date.parse("2026-12-12T06:10:00Z");
+      const id = "20000000-0000-4000-a000-000000000001";
+      const url = `${emptyHousehold}/${path}?density=wall`;
+      const timers = `${emptyHousehold}/api/kitchen-timers`;
+      const wake = page.getByRole("button", { name: "Wake display" });
+      const finished = page.getByText("1 timer finished", { exact: true });
+
+      const schedule = await request.put(`${emptyHousehold}/api/displays/${id}/night-schedule`, {
+        data: { version: 0, enabled: true, start: "05:00", end: "08:00" },
+      });
+
+      await expect(schedule).toBeOK();
+
+      const running = await request.post(timers, {
+        data: { id: "bread", name: "Bread", durationMs: 600_000 },
+      });
+
+      await expect(running).toBeOK();
+      const { timer: bread } = readTimer(await running.json());
+
+      await page.clock.install({ time: now });
+      await page.clock.pauseAt(now + 1000);
+      await page.addInitScript((displayId) => {
+        localStorage.setItem("fridgedoor.display-id", displayId);
+        document.addEventListener(
+          "readystatechange",
+          () => {
+            const browser: Window = window;
+            const scheduleTimeout = browser.setTimeout.bind(browser);
+            let idleDeadlines = 0;
+
+            browser.setTimeout = (callback, delay, ...args) => {
+              const timer = scheduleTimeout(callback, delay, ...args);
+
+              if (delay !== undefined && delay >= 119_000 && delay <= 120_000)
+                document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
+
+              return timer;
+            };
+          },
+          { once: true },
+        );
+      }, id);
+
+      const waitForIdle = (count: number) =>
+        expect(page.locator("html")).toHaveAttribute("data-e2e-idle-deadlines", String(count));
+
+      const reads = (hasTimer: (snapshot: ReturnType<typeof readTimers>) => boolean) =>
+        page.waitForResponse(async (response) =>
+          response.url() === timers && response.request().method() === "GET" && response.ok()
+            ? hasTimer(readTimers(await response.json()))
+            : false,
+        );
+
+      await page.goto(url);
+
+      if (path === "today") await expect(opener(page)).toContainText("Bread");
+      await waitForIdle(1);
+      await page.clock.runFor(119_000);
+      await expect(wake).toBeHidden();
+
+      const dimmedRead =
+        path === "calendar"
+          ? reads(({ timers }) => timers.some(({ id }) => id === bread.id))
+          : null;
+
+      await page.clock.runFor(2000);
+      await expect(wake).toBeFocused();
+      await dimmedRead;
+      await expect(finished).toHaveCount(0);
+      await page.clock.resume();
+
+      const breadRemoved = reads(({ timers }) => timers.length === 0);
+      await expect(
+        await request.post(`${timers}/${bread.id}/cancel`, { data: { version: bread.version } }),
+      ).toBeOK();
+      await breadRemoved;
+
+      const observedRequests: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().startsWith(timers)) observedRequests.push(request.method());
+      });
+
+      const shortRead = reads(({ timers }) =>
+        timers.some(({ id, state }) => id === "tea" && state === "running"),
+      );
+
+      const started = await request.post(timers, {
+        data: { id: "tea", name: "Tea", durationMs: 4000 },
+      });
+
+      await expect(started).toBeOK();
+      const { timer: tea } = readTimer(await started.json());
+      await shortRead;
+      const calls = observedRequests.length;
+      await expect(finished).toBeVisible({ timeout: 8000 });
+      expect(observedRequests).toHaveLength(calls);
+      await expect(finished).toBeInViewport({ ratio: 1 });
+      await expect(wake).toBeFocused();
+      await expect(page.locator(".wall-night-clock").getByRole("status")).toHaveCount(0);
+      await expect(page).toHaveURL(url);
+
+      const dimContrast = await contrast(finished, ".wall-night-clock");
+      expect(dimContrast.lightInk).toBe(true);
+      expect(dimContrast.ratio).toBeGreaterThanOrEqual(4.5);
+      await page.emulateMedia({ colorScheme: "dark" });
+      expect(await contrast(finished, ".wall-night-clock")).toEqual(dimContrast);
+
+      await context.setOffline(true);
+      await expect(finished).toBeVisible();
+      const reconnected = reads(({ timers }) => timers.some(({ id }) => id === tea.id));
+      await context.setOffline(false);
+      await reconnected;
+      await expect(finished).toBeVisible();
+      await expect(wake).toBeFocused();
+
+      if (path === "today") {
+        await page.keyboard.press("Tab");
+        await expect(wake).toBeHidden();
+        const summary = opener(page).getByText("1 finished", { exact: true });
+
+        for (const colorScheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme });
+          await expect(summary).toBeVisible();
+          await expect(summary).toHaveClass("kitchen-timer-finished");
+          expect((await contrast(summary, "button")).ratio).toBeGreaterThanOrEqual(4.5);
+        }
+
+        await waitForIdle(2);
+        await page.clock.fastForward(121_000);
+        await expect(finished).toBeVisible();
+        await expect(wake).toBeFocused();
+      }
+
+      await expect(
+        await request.post(`${timers}/${tea.id}/dismiss`, { data: { version: tea.version } }),
+      ).toBeOK();
+      await expect(finished).toHaveCount(0);
+      await expect(wake).toBeFocused();
+      await wake.tap();
+      await expect(wake).toBeHidden();
+      await expect(
+        page.getByRole("heading", { name: path === "today" ? "Today" : "Calendar", level: 1 }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(url);
+    });
+  }
+});
 
 test("keeps skewed displays in sync after reconnect and leaves finished timers visible", async ({
   browser,
@@ -104,6 +269,56 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
   } finally {
     await peerContext.close();
   }
+});
+
+test("refetches after a cancel reaches the server at expiry and waits for an explicit dismiss", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = `${emptyHousehold}/api/kitchen-timers`;
+  await page.goto(`${emptyHousehold}/today`);
+  await opener(page).press("Enter");
+  const timers = manager(page);
+
+  const response = await request.post(url, {
+    data: { id: "tea", name: "Tea", durationMs: 4000 },
+  });
+
+  await expect(response).toBeOK();
+  const { timer } = readTimer(await response.json());
+  const endpoint = `${url}/${timer.id}`;
+  const writes: string[] = [];
+
+  page.on("request", (request) => {
+    if (request.url().startsWith(endpoint) && request.method() === "POST")
+      writes.push(request.url());
+  });
+
+  await page.route(`${endpoint}/cancel`, async (route) => {
+    await expect
+      .poll(async () => readTimer(await (await request.get(endpoint)).json()).timer.state)
+      .toBe("expired");
+    await route.continue();
+  });
+
+  const cancel = page.waitForResponse((response) => response.url() === `${endpoint}/cancel`);
+
+  const refetch = page.waitForResponse(async (response) =>
+    response.url() === url && response.request().method() === "GET" && response.ok()
+      ? readTimers(await response.json()).timers.some(({ state }) => state === "expired")
+      : false,
+  );
+
+  await timers.getByRole("button", { name: "Cancel Tea" }).press("Enter");
+  expect((await cancel).status()).toBe(409);
+  await refetch;
+  await expect(timers.getByRole("alert")).toContainText("The timer changed");
+  expect(writes).toEqual([`${endpoint}/cancel`]);
+
+  await timers.getByRole("button", { name: "Dismiss Tea" }).press("Enter");
+  await expect(timers.getByRole("status")).toHaveText("No timers");
+  expect(writes).toEqual([`${endpoint}/cancel`, `${endpoint}/dismiss`]);
 });
 
 test("retries lost start and action replies and refreshes a version conflict without losing a draft", async ({

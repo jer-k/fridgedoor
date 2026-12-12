@@ -309,13 +309,15 @@ export const KitchenTimersNoDeps = Html.component({
       undefined,
     );
 
-    const counts = [
-      running.length > 0 && `${running.length} running`,
-      paused > 0 && `${paused} paused`,
-      finished > 0 && `${finished} finished`,
-    ]
+    const pausedCount = paused > 0 ? `${paused} paused` : null;
+    const finishedCount = finished > 0 ? `${finished} finished` : null;
+
+    const counts = [running.length > 0 && `${running.length} running`, pausedCount, finishedCount]
       .filter(Boolean)
       .join(" · ");
+
+    const finishedLabel =
+      finishedCount !== null && h.strong.class("kitchen-timer-finished").children(finishedCount);
 
     const unavailable = AsyncResult.isFailure(result);
 
@@ -355,12 +357,11 @@ export const KitchenTimersNoDeps = Html.component({
                       ? [
                           h.bdi.children(next.timer.name),
                           h.span.class("kitchen-timer-time").children(timerTime(next.remaining)),
-                          finished > 0 &&
-                            h.strong
-                              .class("kitchen-timer-finished")
-                              .children(`${finished} finished`),
+                          finishedLabel,
                         ]
-                      : status,
+                      : finishedCount !== null
+                        ? [pausedCount !== null && `${pausedCount} ·`, finishedLabel]
+                        : status,
                   ),
               ),
             !open &&
