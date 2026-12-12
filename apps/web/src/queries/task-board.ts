@@ -54,7 +54,10 @@ export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
     Effect.map(
       Api,
       (api) => (query) =>
-        api.tasks.occurrences({ query }).pipe(Effect.mapError(() => new BoardReadFailed())),
+        api.tasks.occurrences({ query }).pipe(
+          Effect.timeout("8 seconds"),
+          Effect.mapError(() => new BoardReadFailed()),
+        ),
     ),
   );
 }
