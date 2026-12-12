@@ -1280,8 +1280,10 @@ test.describe("Wall idle return", () => {
     await page.clock.fastForward(idleMs - 1_000);
     await expect(page).toHaveURL(calendar);
 
-    await jump.press("Shift");
-    await page.clock.fastForward(idleMs - 1_000);
+    await expect(jump).toBeFocused();
+    await page.keyboard.press("Shift");
+    await page.clock.runFor(500);
+    await page.clock.fastForward(idleMs - 1_500);
     await expect(page).toHaveURL(calendar);
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
