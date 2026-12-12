@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { DemoInitialization } from "../demo-data.ts";
 import { apiLayer } from "../api.ts";
 import { DatabaseLive } from "./database.ts";
+import { NodeIcsFeedAliases } from "./ics-feed-aliases.ts";
 import { IcsFeedHttpLive, IcsFeedPolicyLive } from "./ics-feed-network.ts";
 import { staticApp } from "./static-app.ts";
 import { NodeSyncScheduler } from "./sync-driver.ts";
@@ -13,5 +14,5 @@ const platform = Layer.mergeAll(IcsFeedHttpLive, IcsFeedPolicyLive, NodeSyncSche
 const assets = staticApp(fileURLToPath(new URL("../../../web/dist/", import.meta.url)));
 
 export const NodeApp = HttpRouter.serve(Layer.merge(apiLayer(platform), assets)).pipe(
-  Layer.provide(DemoInitialization.pipe(Layer.provideMerge(DatabaseLive))),
+  Layer.provide([DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)), NodeIcsFeedAliases]),
 );

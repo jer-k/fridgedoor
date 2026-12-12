@@ -101,6 +101,20 @@ export const MembersHandlers = HttpApiBuilder.group(
   }),
 );
 
+export const IcsFeedAliasesHandlers = HttpApiBuilder.group(
+  FridgedoorApi,
+  "icsFeedAliases",
+  Effect.fn(function* (handlers) {
+    const { listAliases, subscribeAlias } = yield* IcsSubscriptions;
+
+    return handlers
+      .handle("list", listAliases)
+      .handle("subscribe", ({ params, payload }) =>
+        subscribeAlias(params.aliasId, payload).pipe(mapSubscriptionErrors),
+      );
+  }),
+);
+
 export const CalendarsHandlers = HttpApiBuilder.group(
   FridgedoorApi,
   "calendars",

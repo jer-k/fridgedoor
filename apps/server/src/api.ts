@@ -10,6 +10,7 @@ import {
   CalendarsHandlers,
   EventsHandlers,
   GoogleHandlers,
+  IcsFeedAliasesHandlers,
   MembersHandlers,
 } from "./calendar-api.ts";
 import type { CalendarStore } from "@fridgedoor/calendar/sql";
@@ -58,6 +59,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide([
     SystemHandlers,
     CalendarsHandlers,
+    IcsFeedAliasesHandlers,
     EventsHandlers,
     MembersHandlers,
     GoogleHandlers,
