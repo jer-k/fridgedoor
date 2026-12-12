@@ -63,7 +63,7 @@ export function Agenda<M>(
 
   const triggerAttrs = (event: AgendaEvents) => ({
     id: detailTriggerId?.(event),
-    "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
+    "aria-haspopup": detailTriggerId === undefined ? undefined : ("dialog" as const),
   });
 
   return CalendarAgenda(h, {
