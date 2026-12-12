@@ -17,6 +17,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
+import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./ingredient-review.css";
@@ -53,6 +54,7 @@ const rejectionText: Record<typeof Rejection.Type, string> = {
 
 const Message = UiSchema.TaggedEnum({
   ClosedDialog: {},
+  ClickedCloseUnconfirmed: {},
   ChangedList: { listId: Schema.NullOr(ListId) },
   ChangedIngredient: { index: Schema.Int, included: Schema.Boolean },
   ClickedLatestMeal: {},
@@ -157,7 +159,16 @@ class SendIngredients extends Command.Service<SendIngredients>()(
         if (!retry) {
           const current = yield* Effect.result(
             Effect.all(
-              [api.meals.get({ params: { mealId: review.meal.id } }), api.lists.get({ params })],
+              [
+                api.meals.get({ params: { mealId: review.meal.id } }),
+                api.lists
+                  .get({ params })
+                  .pipe(
+                    Effect.mapError((error) =>
+                      Predicate.isTagged(error, "NotFound") ? ("missing" as const) : error,
+                    ),
+                  ),
+              ],
               {
                 concurrency: 2,
               },
@@ -166,7 +177,12 @@ class SendIngredients extends Command.Service<SendIngredients>()(
 
           if (Result.isFailure(current)) {
             return Message.RejectedSend({
-              reason: Predicate.isTagged(current.failure, "NotFound") ? "changed" : "read",
+              reason:
+                current.failure === "missing"
+                  ? "missing"
+                  : Predicate.isTagged(current.failure, "NotFound")
+                    ? "changed"
+                    : "read",
             });
           }
 
@@ -197,6 +213,7 @@ class SendIngredients extends Command.Service<SendIngredients>()(
 
 const Props = Schema.Struct({
   initialMeal: Meal,
+  view: Schema.optional(Schema.String),
   triggerId: Schema.optionalKey(Schema.String),
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
 });
@@ -327,7 +344,15 @@ function picking(
   if (lists.value.length === 0) {
     return h.div(
       h.p("Create a list before adding ingredients."),
-      h.a.class("editor-button").attr("href", "/lists").children("Open Lists"),
+      h.a
+        .class("editor-button")
+        .attr(
+          "href",
+          AppRoute.Lists.href({
+            search: { view: props.view, density: props.density === "wall" ? "wall" : undefined },
+          }),
+        )
+        .children("Open Lists"),
     );
   }
 
@@ -425,6 +450,8 @@ export const IngredientReviewNoDeps = Html.component({
       ),
   ],
   update: {
+    ClickedCloseUnconfirmed: ($) =>
+      Phase.guards.Unconfirmed($.model.phase) ? $.emit(IngredientReviewEvents.Closed()) : $.model,
     ClosedDialog: ($) =>
       isPending($.model.phase) ? $.model : $.emit(IngredientReviewEvents.Closed()),
     ChangedList: ($, { listId }) =>
@@ -487,7 +514,11 @@ export const IngredientReviewNoDeps = Html.component({
       );
     },
     RejectedSend: ($, { reason }) =>
-      $.evolve({ phase: Phase.Picking(), rejection: reason }).run(RefreshReview.make({})),
+      $.evolve({
+        phase: Phase.Picking(),
+        rejection: reason,
+        listId: reason === "missing" ? null : $.model.listId,
+      }).run(RefreshReview.make({})),
     UnconfirmedSend: ($) => {
       const { phase } = $.model;
 
@@ -553,6 +584,11 @@ export const IngredientReviewNoDeps = Html.component({
 
                     const needsReview = changed || (latest === undefined && !waiting);
 
+                    const unavailable =
+                      Option.contains(AsyncResult.error(h.queries.lists), "unavailable") ||
+                      Option.contains(AsyncResult.error(h.queries.meal), "unavailable") ||
+                      Option.contains(AsyncResult.error(h.queries.destination), "unavailable");
+
                     return h.div(
                       h.p(`Add to ${review.list.name}`),
                       h.ul
@@ -566,7 +602,9 @@ export const IngredientReviewNoDeps = Html.component({
                         h.p
                           .attr("role", "alert")
                           .children(
-                            "The meal or list changed. Go back to review the latest ingredients.",
+                            unavailable
+                              ? "Couldn’t check the latest meal and list. Go back to try again."
+                              : "The meal or list changed. Go back to review the latest ingredients.",
                           ),
                       waiting &&
                         !needsReview &&
@@ -587,9 +625,14 @@ export const IngredientReviewNoDeps = Html.component({
                       h.p
                         .attr("role", "alert")
                         .children(
-                          `Couldn’t confirm the add to ${attempt.review.list.name}. Retry to check the result and complete the same add.`,
+                          `Couldn’t confirm the add to ${attempt.review.list.name}. The items may already be on the list. Retry to confirm, or close and check the list before adding again.`,
                         ),
-                      button(h, "Retry add", Message.ClickedAdd(), { primary: true }),
+                      h.div
+                        .class("editor-actions")
+                        .children(
+                          button(h, "Retry add", Message.ClickedAdd(), { primary: true }),
+                          button(h, "Close without confirming", Message.ClickedCloseUnconfirmed()),
+                        ),
                     ),
                   Sent: ({ listName, result }) =>
                     h.p

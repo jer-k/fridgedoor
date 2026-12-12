@@ -30,4 +30,4 @@ The server checks exact active text again during the atomic batch. If another de
 
 The planner passes the selected, versioned `Meal` and display density to `IngredientReview`. It keeps the same dialog instance while meal and dinner data refresh. Closing returns focus to **Add ingredients**, or to the dinner editor button if that action disappeared after a plan change. The dialog uses the same open markup that the wall idle controller recognizes.
 
-When a send is unconfirmed, **Retry add** sends the saved request to the original destination even if another device changes the meal or plan. A confirmed response reports the numbers added and skipped. Reloading or leaving the page clears the in-memory request.
+When a send is unconfirmed, **Retry add** sends the saved request to the original destination even if another device changes the meal or plan. A confirmed response reports the numbers added and skipped. **Close without confirming** discards the in-memory request, as does reloading or leaving the page. Items may already be saved, so check the original list before sending another batch.

@@ -237,6 +237,27 @@ it.effect("offers a retry on read failure and links to Lists when there are no d
         .expect(HtmlLocator.role("link", { name: "Open Lists" }))
         .toHaveAttribute("href", "/lists");
       yield* play.expect(review).toBeAbsent();
+      play.root.setProps({ initialMeal: meal, view: "by-person", density: "wall" });
+      yield* play
+        .expect(HtmlLocator.role("link", { name: "Open Lists" }))
+        .toHaveAttribute("href", "/lists?view=by-person&density=wall");
+    }).pipe(Effect.provide(http));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("explicitly closes an unconfirmed add without posting it again", () =>
+  Effect.gen(function* () {
+    const { state, calls, http } = yield* fixture();
+    state.batchStatus = 503;
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(IngredientReview, { initialMeal: meal });
+      yield* play.change(list, groceries.id);
+      yield* play.click(review);
+      yield* play.click(button("Add 5 to list"));
+      yield* play.expect(alert).toHaveText(/may already be on the list/);
+      yield* play.click(button("Close without confirming"));
+      expect(play.root.emitted).toEqual([IngredientReviewEvents.Closed()]);
+      expect(calls).toHaveLength(1);
     }).pipe(Effect.provide(http));
   }).pipe(Effect.provide(TestHost.layer())),
 );

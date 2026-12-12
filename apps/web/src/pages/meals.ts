@@ -543,6 +543,7 @@ export const MealsPageNoDeps = Html.component({
             props: {
               initialMeal: ingredientReview.meal,
               triggerId: reviewTrigger,
+              view: h.props.route.search.view,
               density: density ?? "standard",
             },
             onEmit: {
