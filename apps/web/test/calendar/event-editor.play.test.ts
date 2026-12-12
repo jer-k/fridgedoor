@@ -1,4 +1,4 @@
-import { GetStoredEvent } from "#queries/calendar";
+import { CheckSeriesOccurrence, GetStoredEvent } from "#queries/calendar";
 import { expect, it } from "@effect/vitest";
 import {
   DateValue,
@@ -13,12 +13,14 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { isAppEventUid, newEventDraft } from "../../src/calendar/event-draft.ts";
 import {
-  EditLocalEventAction,
+  EditLocalEventActionNoDeps,
   LocalEventEditorEvents,
   LocalEventEditorNoDeps,
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
+import { LoadSeriesValidator } from "../../src/calendar/series-edit.ts";
+import * as validator from "../../src/calendar/series-edit-validator.ts";
 
 const zone = "UTC";
 
@@ -372,24 +374,35 @@ it.effect("offers editing only when the listed instance matches the stored moved
     const props = { calendar: calendars[0], timeZone: zone, triggerId: "event-trigger" };
     const edit = HtmlLocator.role("button", { name: "Edit event" });
 
+    const reads = Layer.merge(
+      GetStoredEvent.toLayer(() => Effect.succeed(original)),
+      CheckSeriesOccurrence.layerNoDeps.pipe(
+        Layer.provide(Layer.succeed(LoadSeriesValidator, Effect.succeed(validator))),
+      ),
+    );
+
     yield* Effect.gen(function* () {
-      const stale = yield* HtmlPlay.make(EditLocalEventAction, {
+      const play = yield* HtmlPlay.make(EditLocalEventActionNoDeps, {
+        ...props,
+        occurrence: listed,
+      });
+
+      yield* play.expect(edit).toExist();
+      play.root.setProps({
         ...props,
         occurrence: { ...listed, event: { ...listed.event, title: "Stale title" } },
       });
+      yield* play.expect(edit).toBeAbsent();
 
-      yield* stale.expect(edit).toBeAbsent();
-
-      const current = yield* HtmlPlay.make(EditLocalEventAction, { ...props, occurrence: listed });
-
-      yield* current.click(edit);
-      expect(current.root.emitted).toMatchObject([
+      play.root.setProps({ ...props, occurrence: listed });
+      yield* play.click(edit);
+      expect(play.root.emitted).toMatchObject([
         {
           original,
           recurrenceId,
           initial: { title, startDate: start.value },
         },
       ]);
-    }).pipe(Effect.provide(GetStoredEvent.toLayer(() => Effect.succeed(original))));
+    }).pipe(Effect.provide(reads));
   }).pipe(Effect.provide(TestHost.layer())),
 );
