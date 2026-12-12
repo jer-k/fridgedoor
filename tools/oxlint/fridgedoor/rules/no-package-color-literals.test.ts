@@ -19,6 +19,9 @@ tester.run("fridgedoor/no-package-color-literals", noPackageColorLiteralsRule, {
     { filename: source, code: "element.webkitMatchesSelector('main #abc');" },
     { filename: source, code: "new URL('#abc', base);" },
     { filename: source, code: "const ref = 'url(#abc)'; const id = '#calendar';" },
+    { filename: source, code: "const label = 'Orange'; const team = { name: 'Red' };" },
+    { filename: source, code: "const transparency = 'transparent';" },
+    { filename: source, code: "const style = { color: 'var(--red)', background: 'url(red)' };" },
     {
       filename: source,
       code: "const tag = '#abcdef-more'; const raw = `--event-color: ${color}`;",
@@ -46,5 +49,13 @@ tester.run("fridgedoor/no-package-color-literals", noPackageColorLiteralsRule, {
     "const style = 'color(display-p3 0.2 0.4 0.8)';",
     "element.setAttribute('style', 'color: #abc');",
     "const style = 'color-mix(in srgb, var(--accent) 20%, transparent)';",
+    "const style = 'light-dark(var(--day), var(--night))';",
+    "const style = 'contrast-color(var(--surface))';",
+    "const color = 'red';",
+    "const style = { background: 'RebeccaPurple' };",
+    "const style = { backgroundColor: `var(--surface, white)` };",
+    "const style = { 'border-color': 'transparent' };",
+    "const style = { border: '1px solid navy' };",
+    "element.setAttribute('style', 'color: blue;');",
   ].map((code) => ({ code, filename: source, errors: [error] })),
 });
