@@ -1,8 +1,7 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
 import { Effect, Predicate } from "effect";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { createServer } from "node:net";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
 
 async function withHouseholdServer(
@@ -11,48 +10,59 @@ async function withHouseholdServer(
   use: (origin: string) => Promise<void>,
   demoData: boolean,
 ) {
-  const listener = createServer().listen(0, "127.0.0.1");
-  await once(listener, "listening");
-  const address = listener.address();
-
-  if (address === null || Predicate.isString(address)) throw new Error("Expected a TCP address");
-  await new Promise<void>((resolve) => listener.close(() => resolve()));
-
-  const origin = `http://127.0.0.1:${address.port}`;
-
-  const server = spawn(process.execPath, ["apps/server/src/node/main.ts"], {
+  const server = spawn(process.execPath, ["apps/server/test/isolated-household-server.ts"], {
     env: {
       ...process.env,
-      PORT: String(address.port),
+      NODE_ENV: "test",
       DATABASE_URL: databaseUrl,
       FRIDGEDOOR_DEMO_DATA: String(demoData),
       FRIDGEDOOR_DEMO_TIME_ZONE: "America/Los_Angeles",
     },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
 
-  const closed = once(server, "close");
+  const closed = new Promise<void>((resolve) => server.once("close", () => resolve()));
   let logs = "";
-  server.stdout.on("data", (chunk: Buffer) => {
+  server.stdout?.on("data", (chunk: Buffer) => {
     logs += chunk.toString();
   });
-  server.stderr.on("data", (chunk: Buffer) => {
+  server.stderr?.on("data", (chunk: Buffer) => {
     logs += chunk.toString();
   });
 
   try {
-    await expect
-      .poll(async () => (await fetch(`${origin}/api/health`).catch(() => undefined))?.ok, {
-        timeout: 10_000,
-      })
-      .toBe(true);
+    const signal = AbortSignal.timeout(10_000);
+
+    const ready = async () => {
+      const [port] = await once(server, "message", { signal });
+
+      if (!Predicate.isNumber(port) || !Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error("Expected the bound household server port");
+      }
+
+      const origin = `http://127.0.0.1:${port}`;
+      const response = await fetch(`${origin}/api/health`, { signal });
+
+      if (!response.ok) throw new Error(`Household health check failed with ${response.status}`);
+
+      return origin;
+    };
+
+    const exited = once(server, "exit").then(([code, reason]) => {
+      throw new Error(`Household server exited during startup (${code ?? reason})`);
+    });
+
+    const origin = await Promise.race([ready(), exited]);
     await use(origin);
   } catch (cause) {
     throw new Error(`Household test server logs:\n${logs}`, { cause });
   } finally {
-    await page.close();
-    server.kill("SIGTERM");
-    await closed;
+    try {
+      await page.close();
+    } finally {
+      server.kill("SIGTERM");
+      await closed;
+    }
   }
 }
 
