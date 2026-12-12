@@ -10,7 +10,9 @@ import { Command, Component, Head, Router, Subscription, type View } from "effec
 import { Html } from "effect/ui/html";
 import { visibleCalendarClock } from "../calendar/calendar-clock.ts";
 import { calendarDateLabel, calendarPeriodLabel } from "../calendar/day-range.ts";
+import { IngredientReview } from "../meals/ingredient-review.ts";
 import {
+  DinnerIngredientReview,
   MealDraft,
   MealWrite,
   MealWriteAttempt,
@@ -93,6 +95,18 @@ function currentValue<A, E>(result: AsyncResult.AsyncResult<A, E>) {
 
 type Message = typeof Message.Type;
 
+function dinnerEditorTriggerId(h: Html.H<Message>, date: string) {
+  return h.id(`edit-dinner-${date}`);
+}
+
+function ingredientReviewTriggerId(h: Html.H<Message>, date: string) {
+  return h.id(`review-ingredients-${date}`);
+}
+
+function mealWithIngredients(dinner: DinnerDay["dinner"]) {
+  return dinner?.kind === "meal" && dinner.meal.ingredients.length > 0 ? dinner.meal : undefined;
+}
+
 function ReloadableRead<A, E>(
   h: Html.H<Message>,
   result: AsyncResult.AsyncResult<A, E>,
@@ -138,7 +152,8 @@ function DinnerWeek(
       .children(
         days.map((day) => {
           const { date, dinner } = day;
-          const triggerId = h.id(`edit-dinner-${date}`);
+          const triggerId = dinnerEditorTriggerId(h, date);
+          const meal = mealWithIngredients(dinner);
           const label = calendarDateLabel(date, locale);
           const action = dinner === null ? "Add dinner" : "Edit dinner";
           const stamp = Date.parse(date);
@@ -172,6 +187,16 @@ function DinnerWeek(
                   })
                   .on("click", Message.OpenedDinnerEditor({ day, triggerId }))
                   .children(action),
+                meal !== undefined &&
+                  h.button
+                    .class("editor-button meals-day-button")
+                    .attrs({
+                      id: ingredientReviewTriggerId(h, date),
+                      "aria-label": `Add ingredients for ${label}`,
+                      "aria-haspopup": "dialog",
+                    })
+                    .on("click", Message.OpenedIngredientReview({ date, meal }))
+                    .children("Add ingredients"),
               ),
             );
         }),
@@ -217,6 +242,7 @@ export const MealsPageNoDeps = Html.component({
     visible: Schema.Boolean,
     today: Schema.NullOr(DateString),
     draft: Schema.NullOr(MealDraft),
+    ingredientReview: Schema.NullOr(DinnerIngredientReview),
     invalid: Schema.Boolean,
     attempt: Schema.NullOr(MealWriteAttempt),
   }),
@@ -264,6 +290,7 @@ export const MealsPageNoDeps = Html.component({
       visible: false,
       today: null,
       draft: null,
+      ingredientReview: null,
       invalid: false,
       attempt: null,
     };
@@ -289,11 +316,22 @@ export const MealsPageNoDeps = Html.component({
             ),
           ),
     OpenedDinnerEditor: ($, { day, triggerId }) =>
-      $.model.draft === null ? $.evolve({ draft: draftDinner(day, triggerId) }) : $.model,
+      $.model.draft === null && $.model.ingredientReview === null
+        ? $.evolve({ draft: draftDinner(day, triggerId) })
+        : $.model,
+    OpenedIngredientReview: ($, { date, meal }) =>
+      $.model.draft === null && $.model.ingredientReview === null
+        ? $.evolve({ ingredientReview: { date, meal } })
+        : $.model,
+    ClosedIngredientReview: ($) => $.evolve({ ingredientReview: null }),
     OpenedNewMeal: ($, { mealId, triggerId }) =>
-      $.model.draft === null ? $.evolve({ draft: draftMeal(mealId, triggerId) }) : $.model,
+      $.model.draft === null && $.model.ingredientReview === null
+        ? $.evolve({ draft: draftMeal(mealId, triggerId) })
+        : $.model,
     OpenedMealEditor: ($, { meal, triggerId }) =>
-      $.model.draft === null ? $.evolve({ draft: draftMeal(meal.id, triggerId, meal) }) : $.model,
+      $.model.draft === null && $.model.ingredientReview === null
+        ? $.evolve({ draft: draftMeal(meal.id, triggerId, meal) })
+        : $.model,
     ChangedDinnerText: ($, { text }) => {
       const { draft, attempt } = $.model;
 
@@ -406,7 +444,7 @@ export const MealsPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Meals · fridgedoor")],
-  view: (h, { today, locale, draft, attempt, invalid }) => {
+  view: (h, { today, locale, draft, ingredientReview, attempt, invalid }) => {
     const { date: selected, density } = h.props.route.search;
     const { days, meals, currentDinner, currentMeal } = h.queries;
 
@@ -432,6 +470,18 @@ export const MealsPageNoDeps = Html.component({
           };
 
     const addTrigger = h.id("new-meal");
+
+    const reviewDay =
+      ingredientReview !== null && AsyncResult.isSuccess(days)
+        ? days.value.find(({ date }) => date === ingredientReview.date)
+        : undefined;
+
+    const reviewTrigger =
+      reviewDay === undefined
+        ? addTrigger
+        : mealWithIngredients(reviewDay.dinner) === undefined
+          ? dinnerEditorTriggerId(h, reviewDay.date)
+          : ingredientReviewTriggerId(h, reviewDay.date);
 
     return h.div
       .class("meals-page")
@@ -488,6 +538,18 @@ export const MealsPageNoDeps = Html.component({
             ReloadableRead(h, meals, "saved meals", () => MealLibrary(h, mealList)),
           ),
         MealEditor(h, draft, attempt, invalid, mealList, currentResource, locale, density),
+        ingredientReview !== null &&
+          IngredientReview(h, {
+            props: {
+              initialMeal: ingredientReview.meal,
+              triggerId: reviewTrigger,
+              density: density ?? "standard",
+            },
+            onEmit: {
+              AddedIngredients: () => undefined,
+              Closed: () => Message.ClosedIngredientReview(),
+            },
+          }),
       );
   },
 });

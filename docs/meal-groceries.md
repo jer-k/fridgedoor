@@ -1,6 +1,6 @@
 # Send meal ingredients to a shared list
 
-Open ingredient review for a reusable meal, choose a list by name, and uncheck anything you already have. The review flags text already on an unchecked list item and offers each identical ingredient line once. Checked list items are eligible again. Differences in quantity, case, spaces or punctuation remain separate lines. Review the selected lines and destination before adding them.
+In Meals, choose **Add ingredients** beside **Edit dinner** on a planned meal with ingredient lines. Choose a list by name and uncheck anything you already have. The review flags text already on an unchecked list item and offers each identical ingredient line once. Checked list items are eligible again. Differences in quantity, case, spaces or punctuation remain separate lines. Review the selected lines and destination before adding them.
 
 ## Direct HTTP flow
 
@@ -28,6 +28,6 @@ The server checks exact active text again during the atomic batch. If another de
 
 ## Web integration
 
-Render `IngredientReview(h, { props: { initialMeal, triggerId, density }, onEmit })` from the planner when someone requests ingredient review for a selected reusable meal. Pass the full, versioned `Meal`, the launcher button’s optional DOM ID for focus restoration, and optional `"standard"` or `"wall"` density. Keep the same component instance mounted through confirmation and any retry. The `AddedIngredients` event reports `{ listId, result }` after a confirmed response or replay. It leaves the confirmation visible. Remove the review in response to `Closed` and mount a new instance for the next review.
+The planner passes the selected, versioned `Meal` and display density to `IngredientReview`. It keeps the same dialog instance while meal and dinner data refresh. Closing returns focus to **Add ingredients**, or to the dinner editor button if that action disappeared after a plan change. The dialog uses the same open markup that the wall idle controller recognizes.
 
-The open dialog holds an unconfirmed request in memory and keeps its destination and selected lines locked until the retry resolves. Reloading or leaving the page clears that in-memory request.
+When a send is unconfirmed, **Retry add** sends the saved request to the original destination even if another device changes the meal or plan. A confirmed response reports the numbers added and skipped. Reloading or leaving the page clears the in-memory request.
