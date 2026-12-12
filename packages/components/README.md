@@ -3,6 +3,8 @@
 `@fridgedoor/components/countdown` is a browser-only, headless Effect UI
 component. The consumer supplies a deadline and renders the time remaining.
 
+## Usage
+
 ```ts
 import { Countdown } from "@fridgedoor/components/countdown";
 
@@ -30,7 +32,8 @@ Countdown(h, {
 - `deadlineMs` is an absolute Unix timestamp in integer milliseconds. Pass
   `null` for an idle timer. An active timer samples Effect's clock immediately,
   at each remaining-second boundary, and at expiry. A delayed wake samples
-  the actual time and catches up in one update.
+  the actual time and catches up in one update. Browsers can throttle timers
+  in background tabs, so the completion event may arrive after the deadline.
 - `remainingMs` is the exact time remaining at the last sample, clamped to
   zero. `remainingSeconds` rounds up so the display reaches zero at expiry.
   Both are `null` while idle or waiting for the first sample of a deadline.
