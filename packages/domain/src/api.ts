@@ -55,13 +55,14 @@ import {
   PartOfDay,
   Task,
   TaskCompletion,
+  TaskCompletionGuard,
   TaskDetails,
   TaskErrors,
-  TaskOccurrence,
   TaskOccurrenceQuery,
   TaskOrder,
   TaskRoutine,
   TaskRoutineQuery,
+  VersionedTaskOccurrence,
   TaskView,
   TaskViewDetails,
 } from "./tasks.ts";
@@ -325,6 +326,11 @@ const viewParams = { viewId: Id };
 
 const completionQuery = {
   timeZone: TimeZone,
+  guard: Schema.optionalKey(
+    Schema.fromJsonString(TaskCompletionGuard).annotate({
+      description: "JSON object with observed task, slot, and actor versions and a retry ID.",
+    }),
+  ),
   expectedPersonalSlot: Schema.optionalKey(
     Id.annotate({
       description: "Require memberId to match this member's current personal completion slot.",
@@ -364,7 +370,7 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
   }),
   HttpApiEndpoint.get("occurrences", "/api/task-occurrences", {
     query: TaskOccurrenceQuery,
-    success: Schema.Array(TaskOccurrence),
+    success: Schema.Array(VersionedTaskOccurrence),
     error: TaskErrors,
   }),
   HttpApiEndpoint.get("routine", "/api/task-routine", {

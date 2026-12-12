@@ -131,6 +131,16 @@ export const TaskOccurrence = Schema.Struct({
 /** Expanded task occurrence with one slot per assignee or one shared slot. */
 export type TaskOccurrence = typeof TaskOccurrence.Type;
 
+/** Occurrence snapshot used to make conditional completion writes. */
+export const VersionedTaskOccurrence = Schema.Struct({
+  ...TaskOccurrence.fields,
+  taskVersion: Version,
+  slots: Schema.Array(Schema.Struct({ ...TaskSlot.fields, slotVersion: Version })),
+});
+
+/** Decoded occurrence with the observed task and canonical slot revisions. */
+export type VersionedTaskOccurrence = typeof VersionedTaskOccurrence.Type;
+
 /** Half-open instant range and read zone. The optional member filter accepts up to 200 IDs. */
 export const TaskOccurrenceQuery = OccurrenceQuery.mapFields(Struct.omit(["calendars"]));
 
@@ -172,6 +182,17 @@ export const TaskCompletionTarget = Schema.Struct({
 
 /** Decoded completion target used by writes and undo. */
 export type TaskCompletionTarget = typeof TaskCompletionTarget.Type;
+
+/** Observed task, slot, and actor revisions and the retry identity of one logical write. */
+export const TaskCompletionGuard = Schema.Struct({
+  taskVersion: Version,
+  slotVersion: Version,
+  actorVersion: Schema.NullOr(Version),
+  operationId: Schema.String.check(Schema.isUUID(4)),
+});
+
+/** Decoded precondition shared by conditional complete, skip, and undo requests. */
+export type TaskCompletionGuard = typeof TaskCompletionGuard.Type;
 
 /** A write to mark an occurrence slot done or skipped. */
 export const TaskCompletion = Schema.Struct({

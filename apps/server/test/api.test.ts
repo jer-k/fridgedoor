@@ -264,7 +264,15 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
               ...utcZone,
             },
           });
-          assert.deepEqual(yield* cycles, items);
+
+          const restored = yield* cycles;
+          const slotVersion = restored[0]?.slots[0]?.slotVersion;
+
+          assert.isDefined(slotVersion);
+          assert.notEqual(slotVersion, item.slots[0]?.slotVersion);
+          assert.deepEqual(restored, [
+            { ...item, slots: item.slots.map((slot) => ({ ...slot, slotVersion })) },
+          ]);
         }),
       );
     }
@@ -674,7 +682,20 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.deepEqual((yield* readSlots(ada.id))[0], morning);
         yield* client.tasks.undo({ query: { ...target, ...writeQuery } });
 
-        assert.deepEqual(yield* readSlots(ada.id), adaBefore);
+        const restored = yield* readSlots(ada.id);
+        const slotVersion = restored[0]?.slots[0]?.slotVersion;
+
+        assert.isDefined(slotVersion);
+        assert.notEqual(slotVersion, adaBefore[0]?.slots[0]?.slotVersion);
+        assert.notEqual(slotVersion, morning?.slots[0]?.slotVersion);
+        assert.deepEqual(
+          restored,
+          adaBefore.map((item) =>
+            item.partOfDay === "morning"
+              ? { ...item, slots: item.slots.map((slot) => ({ ...slot, slotVersion })) }
+              : item,
+          ),
+        );
         assert.deepEqual(yield* readSlots(max.id), maxBefore);
       }),
     );

@@ -1,5 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node";
-import { assert, describe, it, layer } from "@effect/vitest";
+import { assert, describe, expect, it, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict, NotFound, type Change } from "@fridgedoor/domain/calendar";
 import type { TaskRecognitionQuery } from "@fridgedoor/domain/task-recognition";
@@ -547,8 +547,14 @@ describe.each([
             query: { ...zone, from: `${firstDay}T00:00:00Z`, to: `${secondDay}T00:00:00Z` },
           });
 
-          assert.deepEqual(history.find((item) => item.taskId === task.id)?.slots, [
-            { memberId: ada.id, completedBy: ada.id, status: "done", at: firstAt },
+          expect(history.find((item) => item.taskId === task.id)?.slots).toEqual([
+            {
+              memberId: ada.id,
+              completedBy: ada.id,
+              status: "done",
+              at: firstAt,
+              slotVersion: expect.any(String),
+            },
           ]);
 
           yield* complete;
@@ -600,13 +606,13 @@ describe.each([
         const complete = tasks.complete({ query: zone, payload: { ...target, status: "done" } });
 
         assert.deepEqual(yield* list, []);
-        assert.deepEqual((yield* history).find((item) => item.taskId === target.taskId)?.slots, [
-          done,
+        expect((yield* history).find((item) => item.taskId === target.taskId)?.slots).toEqual([
+          { ...done, slotVersion: expect.any(String) },
         ]);
         yield* Ref.set(yield* ServerTime, Date.parse(firstAt) + 60_000);
         yield* complete;
-        assert.deepEqual((yield* history).find((item) => item.taskId === target.taskId)?.slots, [
-          done,
+        expect((yield* history).find((item) => item.taskId === target.taskId)?.slots).toEqual([
+          { ...done, slotVersion: expect.any(String) },
         ]);
         assert.deepEqual(yield* list, []);
 

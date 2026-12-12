@@ -413,6 +413,55 @@ for (const database of databases) {
         }),
     );
 
+    it.effect("invalidates ordinary completion retries across preparation check-off and undo", () =>
+      Effect.gen(function* () {
+        const { departurePreparation, tasks, taskRecognition } = yield* client;
+        const checklist = yield* linkedChecklist({ ...taskDetails, partsOfDay: [] });
+        const prepDone = completionRequest(checklist, "done");
+        const { taskId, memberId, memberVersion } = prepDone.payload.target;
+        const target = { taskId, memberId, occurrenceKey: "once" };
+
+        const readGuard = Effect.gen(function* () {
+          const occurrences = yield* tasks.occurrences({ query: range });
+          const occurrence = occurrences.find((row) => row.taskId === taskId);
+          const slot = occurrence?.slots.find((row) => row.memberId === memberId);
+
+          if (occurrence === undefined || slot === undefined)
+            return yield* Effect.die("Expected the linked task and slot");
+
+          return {
+            taskVersion: occurrence.taskVersion,
+            slotVersion: slot.slotVersion,
+            actorVersion: memberVersion,
+            operationId: SecureRandom.uuidV4Unsafe(),
+          };
+        });
+
+        const stale = yield* readGuard;
+
+        const staleSkip = tasks.complete({
+          query: { ...zone, guard: stale },
+          payload: { ...target, partOfDay: null, status: "skipped" },
+        });
+
+        yield* departurePreparation.setCompletion(prepDone);
+        assert.instanceOf(yield* staleSkip.pipe(Effect.flip), Conflict);
+
+        const guard = yield* readGuard;
+        const ordinaryUndo = tasks.undo({ query: { ...zone, ...target, guard } });
+        yield* ordinaryUndo;
+        yield* ordinaryUndo;
+        assert.instanceOf(
+          yield* departurePreparation.setCompletion(prepDone).pipe(Effect.flip),
+          Conflict,
+        );
+
+        yield* departurePreparation.setCompletion(completionRequest(yield* readChecklist, "done"));
+        assert.instanceOf(yield* ordinaryUndo.pipe(Effect.flip), Conflict);
+        assert.lengthOf(yield* taskRecognition.list({ query: { taskId } }), 1);
+      }),
+    );
+
     it.effect(
       "guards both directions through ordinary completion and undo at the same instant",
       () =>
