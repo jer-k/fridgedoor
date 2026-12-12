@@ -125,11 +125,15 @@ The person filter travels between Today and Calendar. Omit `member` for Everyone
 
 Open **Settings → Calendars** to create a local calendar. Give it a name and
 colour, choose a time zone or keep your device's default, and choose a household
-member or **No owner**. Use **Change owner** on a local calendar to reassign it
-or remove its owner. Imported calendars are read-only here and show their source
-and sync status.
+member or **No owner**. Use **Change owner** on a local calendar or existing ICS
+subscription to reassign it or remove its owner. Imported events are read-only.
 
-If another device changes a calendar while you're editing its owner, Settings
+An ICS subscription shows its sync status and last successful sync. Choose
+**Refresh now** to check the feed, including when automatic sync is paused. If
+the check fails, the previously synced events stay available while you retry.
+See the [ICS subscription API](docs/ics-subscriptions.md) for the HTTP contract.
+
+If a calendar changes while you're editing its owner, Settings
 shows the current owner and keeps your selection. Choose **Keep my selection on
 this version**, then **Save owner** to apply it to the version you reviewed.
 If the server is unreachable, keep Settings open and retry when it reconnects.

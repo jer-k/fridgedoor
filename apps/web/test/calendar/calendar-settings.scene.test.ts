@@ -11,6 +11,7 @@ import {
   CalendarSettingsMessage as Message,
   CalendarSettingsNoDeps,
   RefreshCalendars,
+  RefreshIcsSubscription,
   SaveCalendar,
 } from "../../src/calendar/calendar-settings.ts";
 import { CalendarReadFailed } from "../../src/queries/calendar.ts";
@@ -89,7 +90,12 @@ it.effect(
         .change(owner, { value: ada.id })
         .click(button("Save owner"))
         .expectExact(
-          SaveCalendar.make({ value: family.value, ownerId: ada.id, version: family.version }),
+          SaveCalendar.make({
+            value: family.value,
+            source: "local",
+            ownerId: ada.id,
+            version: family.version,
+          }),
         );
       scene.resolve(SaveCalendar, Message.FailedSaveCalendar({ issue: "changed" }));
 
@@ -108,11 +114,14 @@ it.effect(
         .click(button("Keep my selection on this version"))
         .resolve(HtmlCommand.Focus, { found: true });
       scene.expect(owner).toHaveValue(ada.id);
-      scene
-        .click(button("Save owner"))
-        .expectExact(
-          SaveCalendar.make({ value: remote.value, ownerId: ada.id, version: remote.version }),
-        );
+      scene.click(button("Save owner")).expectExact(
+        SaveCalendar.make({
+          value: remote.value,
+          source: "local",
+          ownerId: ada.id,
+          version: remote.version,
+        }),
+      );
       scene
         .resolve(SaveCalendar, Message.SucceededSaveCalendar())
         .waitExpired(SaveCalendar)
@@ -135,7 +144,12 @@ it.effect("keeps a removed owner selection visible and lets the user select No o
       .change(owner, { value: "" })
       .click(button("Save owner"))
       .expectExact(
-        SaveCalendar.make({ value: owned.value, ownerId: null, version: owned.version }),
+        SaveCalendar.make({
+          value: owned.value,
+          source: "local",
+          ownerId: null,
+          version: owned.version,
+        }),
       );
     scene
       .resolve(SaveCalendar, Message.SucceededSaveCalendar())
@@ -199,8 +213,12 @@ it.effect("lists imported calendars with visible source and safe sync status", (
       scene.expect(Locator.text(label)).toExist();
     }
 
-    for (const name of ["School", "Work", "Club"]) {
+    scene.expect(button("Change owner for School")).toBeDisabled(false);
+    scene.expect(button("Refresh now for School")).toBeDisabled(false);
+
+    for (const name of ["Work", "Club"]) {
       scene.expect(button(`Change owner for ${name}`)).toBeAbsent();
+      scene.expect(button(`Refresh now for ${name}`)).toBeAbsent();
     }
 
     for (const detail of [
@@ -212,6 +230,92 @@ it.effect("lists imported calendars with visible source and safe sync status", (
     ]) {
       scene.expect(Locator.text(detail)).toBeAbsent();
     }
+  }),
+);
+
+it.effect(
+  "allows a paused ICS subscription to refresh and retry without changing its settings",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+
+      const sync = {
+        enabled: false,
+        pollIntervalSeconds: 600,
+        lastSyncAt: "2026-12-10T20:00:00Z",
+        lastError: null,
+        nextAttemptAt: null,
+      };
+
+      const school = { ...family, source: "ics" as const, sync };
+      const id = school.value.id;
+      const refresh = button("Refresh now for Family");
+
+      scene.loaded("members", [ada]).loaded("calendars", [school]);
+      scene.expect(Locator.text("Sync paused")).toExist();
+      scene.expect(Locator.attr("datetime", new Date(sync.lastSyncAt).toISOString())).toExist();
+      scene.click(refresh).expectExact(RefreshIcsSubscription.make({ id }));
+      scene
+        .expect(Locator.attr("aria-disabled", "true"))
+        .toHaveAccessibleName("Refresh now for Family");
+      scene.expect(Locator.text("Refreshing subscription…")).toExist();
+      scene.resolve(
+        RefreshIcsSubscription,
+        Message.FinishedRefreshSubscription({ id, outcome: "feed" }),
+      );
+      scene.loaded("calendars", [
+        { ...school, sync: { ...sync, lastError: "Private diagnostic" } },
+      ]);
+      scene.expect(Locator.text("Saved events are still available.")).toExist();
+      scene.expect(Locator.text("Sync needs attention")).toExist();
+
+      scene.click(refresh).expectExact(RefreshIcsSubscription.make({ id }));
+      scene.resolve(
+        RefreshIcsSubscription,
+        Message.FinishedRefreshSubscription({ id, outcome: "synced" }),
+      );
+      scene.loaded("calendars", [school]);
+      scene.expect(Locator.text("Refresh complete.")).toExist();
+      scene.expect(Locator.text("Sync paused")).toExist();
+      scene.expect(Locator.text("Sync needs attention")).toBeAbsent();
+    }),
+);
+
+it.effect("reports a failed refresh through a stale read and clears it after a newer sync", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true });
+
+    const sync = {
+      enabled: true,
+      pollIntervalSeconds: 600,
+      lastSyncAt: "2026-12-10T20:00:00Z",
+      lastError: null,
+      nextAttemptAt: "2026-12-10T20:10:00Z",
+    };
+
+    const school = { ...family, source: "ics" as const, sync };
+    const warning = Locator.text("Sync needs attention");
+    const feedback = Locator.text("Saved events are still available.");
+
+    scene.loaded("members", []).loaded("calendars", [school]);
+    scene.click(button("Refresh now for Family")).expectExact(RefreshIcsSubscription);
+    scene
+      .resolve(
+        RefreshIcsSubscription,
+        Message.FinishedRefreshSubscription({ id: family.value.id, outcome: "feed" }),
+      )
+      .waitExpired(RefreshIcsSubscription);
+    scene.expect(feedback).toExist();
+    scene.expect(warning).toExist();
+    scene.expect(Locator.text("Synced")).toBeAbsent();
+
+    scene
+      .subscription("changes", Message.ReceivedHouseholdChange())
+      .resolve(RefreshCalendars, Component.noop)
+      .loaded("calendars", [{ ...school, sync: { ...sync, lastSyncAt: "2026-12-10T20:01:00Z" } }]);
+    scene.expect(feedback).toBeAbsent();
+    scene.expect(warning).toBeAbsent();
+    scene.expect(Locator.text("Synced")).toExist();
   }),
 );
 

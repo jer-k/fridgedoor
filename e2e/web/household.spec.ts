@@ -1,5 +1,8 @@
-import { Schema } from "effect";
+import { Predicate, Schema } from "effect";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
+import { ics, vevent } from "../../apps/server/test/fake-ics-feed.ts";
 import {
   DateValue,
   Occurrence,
@@ -2359,6 +2362,167 @@ test.describe("Calendar settings", () => {
     expect(await saved.json()).toMatchObject([
       { value: { name: "Holidays", timeZone: "UTC" }, source: "local", ownerId: null },
     ]);
+  });
+});
+
+test.describe("ICS calendar settings", () => {
+  test.use({ allowLocalCalendarFeed: true });
+
+  test("recovers a subscribed calendar and reviews its latest version before saving the owner", async ({
+    page,
+    context,
+    request,
+    emptyHousehold,
+  }) => {
+    const path = "/synthetic-feed-token/feed.ics";
+    let snapshot = { etag: '"first"', title: "School assembly" };
+    let failing = false;
+    let fetches = 0;
+
+    const feed = createHttpServer((incoming, response) => {
+      if (incoming.url !== path) {
+        response.writeHead(404).end();
+
+        return;
+      }
+
+      fetches++;
+
+      if (failing) {
+        response.writeHead(503).end(`Synthetic diagnostic from ${path}`);
+
+        return;
+      }
+
+      if (incoming.headers["if-none-match"] === snapshot.etag) {
+        response.writeHead(304).end();
+
+        return;
+      }
+
+      response
+        .writeHead(200, { "Content-Type": "text/calendar", Etag: snapshot.etag })
+        .end(ics(vevent("assembly", snapshot.title)));
+    }).listen(0, "127.0.0.1");
+
+    await once(feed, "listening");
+    const address = feed.address();
+
+    if (address === null || Predicate.isString(address)) throw new Error("Expected a TCP address");
+
+    const other = await context.newPage();
+
+    try {
+      const api = `${emptyHousehold}/api`;
+      const calendarUrl = `${api}/calendars/school`;
+
+      const getCalendar = async () =>
+        Schema.decodeUnknownSync(StoredCalendar)(await (await request.get(calendarUrl)).json());
+
+      const member = { id: "ada", name: "Ada", colour: "#27634c" };
+      expect((await request.post(`${api}/members`, { data: member })).status()).toBe(201);
+
+      const created = await request.post(`${api}/calendars`, {
+        data: {
+          source: "ics",
+          value: { id: "school", name: "School", timeZone: "UTC", colour: "#27634c" },
+          ownerId: null,
+          url: `http://127.0.0.1:${address.port}${path}`,
+          enabled: false,
+          pollIntervalSeconds: 600,
+        },
+      });
+
+      expect(created.status()).toBe(201);
+      expect(await created.text()).not.toContain(path);
+      const events = `${calendarUrl}/events`;
+      const original = await (await request.get(events)).json();
+
+      const viewport = page.viewportSize();
+
+      if (viewport !== null && viewport.width < 500)
+        await page.setViewportSize({ ...viewport, width: 320 });
+      const settings = `${emptyHousehold}/settings`;
+
+      const live = (view: Page) =>
+        view.waitForResponse((response) => response.url() === `${api}/changes` && response.ok());
+
+      await Promise.all([live(page), live(other), page.goto(settings), other.goto(settings)]);
+      const calendars = page.getByRole("region", { name: "Calendars" });
+      const observed = other.getByRole("region", { name: "Calendars" });
+      const refresh = calendars.getByRole("button", { name: "Refresh now for School" });
+      const edit = calendars.getByRole("button", { name: "Change owner for School" });
+      const owner = calendars.getByRole("combobox", { name: "Owner" });
+      const save = calendars.getByRole("button", { name: "Save owner" });
+      await expect(observed.getByText("Last successful sync")).toBeVisible();
+      await expect(calendars.getByText("Sync paused")).toBeVisible();
+      await expect(calendars.getByText("Read-only events")).toBeVisible();
+
+      for (const control of [refresh, edit]) {
+        expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      }
+
+      await expectNoPageOverflow(page);
+
+      failing = true;
+      await refresh.press("Enter");
+      await expect(
+        calendars.getByRole("status").filter({ hasText: "Saved events are still available" }),
+      ).toBeVisible();
+      await expect(refresh).toBeFocused();
+      await expect(observed.getByText("Sync needs attention")).toBeVisible();
+      expect(await (await request.get(events)).json()).toEqual(original);
+
+      failing = false;
+      await refresh.tap();
+      await expect(calendars.getByText("Refresh complete.")).toBeVisible();
+      await expect(observed.getByText("Sync needs attention")).toHaveCount(0);
+      expect(await (await request.get(events)).json()).toEqual(original);
+
+      await edit.tap();
+      await expect(owner).toBeFocused();
+      await owner.selectOption({ label: "Ada" });
+
+      snapshot = { etag: '"updated"', title: "Updated school assembly" };
+      await observed.getByRole("button", { name: "Refresh now for School" }).tap();
+      await expect(calendars.getByRole("alert")).toContainText("This calendar changed");
+      await expect(owner).toHaveValue("ada");
+      await expect(save).toBeDisabled();
+      await calendars
+        .getByRole("button", { name: "Keep my selection on this version" })
+        .press("Enter");
+      await expect(owner).toBeFocused();
+      const beforeOwner = fetches;
+
+      const saving = page.waitForRequest(
+        (request) => request.url() === calendarUrl && request.method() === "PUT",
+      );
+
+      await save.press("Enter");
+      expect((await saving).postDataJSON()).toEqual({
+        value: { id: "school", name: "School", timeZone: "UTC", colour: "#27634c" },
+        source: "ics",
+        ownerId: "ada",
+        version: expect.any(String),
+      });
+      await expect(observed.getByText("UTC · Ada")).toBeVisible();
+      await expect(edit).toBeFocused();
+      expect(fetches).toBe(beforeOwner);
+      expect(await getCalendar()).toMatchObject({
+        ownerId: "ada",
+        source: "ics",
+        sync: { enabled: false, pollIntervalSeconds: 600, nextAttemptAt: null, lastError: null },
+      });
+      expect(await (await request.get(events)).json()).toMatchObject([
+        { value: { event: { title: "Updated school assembly" } } },
+      ]);
+      await expect(calendars).not.toContainText("synthetic-feed-token");
+      await expect(page).toHaveURL(settings);
+      await expectNoPageOverflow(page);
+    } finally {
+      await other.close();
+      await new Promise<void>((resolve) => feed.close(() => resolve()));
+    }
   });
 });
 

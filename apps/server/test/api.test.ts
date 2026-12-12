@@ -1151,6 +1151,144 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect("recovers an ICS feed through HTTP without losing events or changing polling", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const http = yield* HttpClient.HttpClient;
+        const calendarId = SecureRandom.uuidV4Unsafe();
+        const params = { calendarId };
+        const url = "https://fixture.example.test/private-original/feed.ics";
+        const redirect = "https://fixture.example.test/private-hop/feed.ics";
+        const target = "https://fixture.example.test/private-target/feed.ics";
+        const body = ics(vevent("assembly", "School assembly"));
+        const value = calendar({ id: calendarId, name: "School" });
+        const source = "ics" as const;
+        fake.replies.set(url, { kind: "redirect", location: redirect });
+        fake.replies.set(redirect, { kind: "redirect", location: target });
+        fake.replies.set(target, { kind: "snapshot", body, etag: '"good"' });
+
+        const created = yield* client.calendars.create({
+          payload: { value, source, ownerId: null, enabled: false, pollIntervalSeconds: 600, url },
+        });
+
+        assert.isDefined(created.sync);
+        const original = yield* client.events.list({ params });
+        const refresh = HttpClientRequest.post(`/api/calendars/${calendarId}/refresh`);
+
+        const expectChange = <A, E>(write: Effect.Effect<A, E>) =>
+          Effect.gen(function* () {
+            const stream = yield* client.events.changes();
+
+            const changes = yield* stream.pipe(
+              Stream.tap((change) => (change === "ready" ? write : Effect.void)),
+              Stream.take(2),
+              Stream.runCollect,
+            );
+
+            assert.deepEqual(changes, ["ready", "changed"]);
+          });
+
+        fake.replies.set(target, {
+          kind: "snapshot",
+          body: ics(
+            vevent(
+              "unsafe",
+              `Copied source https://bookmark.example.test/?a=${encodeURIComponent(redirect)}&b=https://public.example.test/`,
+            ),
+          ),
+          etag: '"invalid"',
+        });
+
+        yield* expectChange(
+          Effect.gen(function* () {
+            const response = yield* http.execute(refresh);
+            assert.equal(response.status, 422);
+            assert.deepEqual(
+              yield* response.json,
+              Schema.encodeSync(Schema.toCodecJson(SubscriptionFeedError))(
+                new SubscriptionFeedError({
+                  message: "Feed events contain the subscription address",
+                }),
+              ),
+            );
+          }),
+        );
+
+        const failed = yield* client.calendars.get({ params });
+        assert.equal(failed.version, created.version);
+        assert.deepEqual(failed.sync, {
+          ...created.sync,
+          lastError: "Feed events contain the subscription address",
+        });
+        assert.deepEqual(yield* client.events.list({ params }), original);
+
+        const { extra: _extra, ...metadata } = created.value;
+
+        const member = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "green" },
+        });
+
+        const ownerWrite = { value: metadata, source, ownerId: member.id, version: failed.version };
+        const requestsBeforeOwner = fake.requests.length;
+
+        yield* expectChange(client.calendars.update({ params, payload: ownerWrite }));
+        assert.lengthOf(fake.requests, requestsBeforeOwner);
+        const assigned = yield* client.calendars.get({ params });
+        assert.equal(assigned.ownerId, member.id);
+        assert.deepEqual(assigned.value, failed.value);
+        assert.deepEqual(assigned.sync, failed.sync);
+        assert.instanceOf(
+          yield* client.calendars.update({ params, payload: ownerWrite }).pipe(Effect.flip),
+          Conflict,
+        );
+
+        const owned = yield* client.events.occurrences({
+          query: { ...occurrenceRange, members: [member.id] },
+        });
+
+        assert.deepEqual(
+          owned.map(({ event }) => event.title),
+          ["School assembly"],
+        );
+
+        fake.replies.set(target, { kind: "snapshot", body, etag: '"good"' });
+        yield* TestClock.adjust("1 second");
+        yield* expectChange(client.calendars.refresh({ params }));
+        const recovered = yield* client.calendars.get({ params });
+        assert.equal(fake.requests.at(-1)?.etag, '"good"');
+        assert.equal(recovered.version, assigned.version);
+        assert.equal(recovered.ownerId, member.id);
+        assert.isNull(recovered.sync?.lastError);
+        assert.notEqual(recovered.sync?.lastSyncAt, created.sync?.lastSyncAt);
+        assert.isFalse(recovered.sync?.enabled);
+        assert.isNull(recovered.sync?.nextAttemptAt);
+        assert.equal(recovered.sync?.pollIntervalSeconds, 600);
+        assert.deepEqual(yield* client.events.list({ params }), original);
+
+        for (const output of [failed, assigned, recovered, yield* client.calendars.list(), owned]) {
+          assert.notMatch(JSON.stringify(output), /private-original|private-hop|private-target/);
+        }
+
+        const unassigned = yield* client.calendars.update({
+          params,
+          payload: { ...ownerWrite, ownerId: null, version: recovered.version },
+        });
+
+        assert.isNull(unassigned.ownerId);
+        assert.deepEqual(unassigned.sync, recovered.sync);
+        assert.deepEqual(
+          yield* client.events.occurrences({ query: { ...occurrenceRange, members: [member.id] } }),
+          [],
+        );
+
+        yield* client.calendars.remove({ params, query: { version: unassigned.version } });
+        yield* client.members.remove({
+          params: { memberId: member.id },
+          query: { version: member.version },
+        });
+      }),
+    );
+
     it.effect("omits configured and redirected feed addresses from exported metadata", () =>
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);

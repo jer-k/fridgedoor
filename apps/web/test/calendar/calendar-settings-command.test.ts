@@ -3,12 +3,14 @@ import {
   Conflict,
   InvalidCalendarRequest,
   NotFound,
+  SubscriptionFeedError,
   type StoredCalendar,
 } from "@fridgedoor/domain/calendar";
 import { Effect, Layer, Schema } from "effect";
 import { HttpBody, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import {
   CalendarSettingsMessage as Message,
+  RefreshIcsSubscription,
   SaveCalendar,
 } from "../../src/calendar/calendar-settings.ts";
 import { Api } from "../../src/services/api.ts";
@@ -29,7 +31,7 @@ function writeLayer(respond: (request: HttpClientRequest.HttpClientRequest, url:
     Effect.sync(() => HttpClientResponse.fromWeb(request, respond(request, url))),
   ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-  return SaveCalendar.layer.pipe(
+  return Layer.mergeAll(SaveCalendar.layer, RefreshIcsSubscription.layer).pipe(
     Layer.provide(Api.layer),
     Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
   );
@@ -67,7 +69,7 @@ it.effect(
     });
 
     return Effect.gen(function* () {
-      const save = SaveCalendar.make({ value, ownerId: "ada", version: null });
+      const save = SaveCalendar.make({ value, source: "local", ownerId: "ada", version: null });
 
       expect(yield* save.effect).toEqual(Message.FailedSaveCalendar({ issue: "unconfirmed" }));
       expect(yield* save.effect).toEqual(Message.SucceededSaveCalendar());
@@ -107,7 +109,12 @@ it.effect(
     });
 
     return Effect.gen(function* () {
-      const save = SaveCalendar.make({ value, ownerId: "ada", version: "reviewed" });
+      const save = SaveCalendar.make({
+        value,
+        source: "local",
+        ownerId: "ada",
+        version: "reviewed",
+      });
 
       expect(yield* save.effect).toEqual(Message.FailedSaveCalendar({ issue: "changed" }));
       expect(yield* save.effect).toEqual(Message.FailedSaveCalendar({ issue: "owner" }));
@@ -123,8 +130,42 @@ it.effect(
     );
 
     return Effect.gen(function* () {
-      const save = SaveCalendar.make({ value, ownerId: "ada", version: null });
+      const save = SaveCalendar.make({ value, source: "local", ownerId: "ada", version: null });
       expect(yield* save.effect).toEqual(Message.FailedSaveCalendar({ issue: "invalid" }));
     }).pipe(Effect.provide(writeLayer(() => Response.json(rejected, { status: 400 }))));
+  },
+);
+
+it.effect(
+  "refreshes by calendar ID and returns safe outcomes for feed and transport failures",
+  () => {
+    const failure = Schema.encodeSync(Schema.toCodecJson(SubscriptionFeedError))(
+      new SubscriptionFeedError({ message: "https://calendar.example.test/private-feed.ics" }),
+    );
+
+    const responses = [
+      Response.json(failure, { status: 422 }),
+      new Response("Private transport diagnostic", { status: 503 }),
+      Response.json({ ...calendar, source: "ics" }),
+    ];
+
+    return Effect.gen(function* () {
+      const id = value.id;
+      const refresh = RefreshIcsSubscription.make({ id });
+
+      for (const outcome of ["feed", "unconfirmed", "synced"] as const) {
+        expect(yield* refresh.effect).toEqual(Message.FinishedRefreshSubscription({ id, outcome }));
+      }
+    }).pipe(
+      Effect.provide(
+        writeLayer((request, url) => {
+          expect(request.method).toBe("POST");
+          expect(url.pathname + url.search).toBe("/api/calendars/family/refresh");
+          expect(request.body).toBe(HttpBody.empty);
+
+          return responses.shift() ?? new Response(null, { status: 500 });
+        }),
+      ),
+    );
   },
 );

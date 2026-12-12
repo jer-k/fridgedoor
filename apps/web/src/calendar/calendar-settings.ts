@@ -40,8 +40,18 @@ const CalendarSaveIssue = Schema.Literals([
   "unconfirmed",
 ]);
 
+const IcsRefreshOutcome = Schema.Literals(["synced", "feed", "unavailable", "unconfirmed"]);
+
+const refreshMessages = {
+  refreshing: "Refreshing subscription…",
+  synced: "Refresh complete.",
+  feed: "Couldn’t refresh the feed. Saved events are still available. Try refreshing again.",
+  unavailable: "This subscription is no longer available.",
+  unconfirmed: "Couldn’t confirm the refresh. Try again when connected.",
+} satisfies Record<typeof IcsRefreshOutcome.Type | "refreshing", string>;
+
 const saveMessages = {
-  changed: "This calendar changed on another device. Refresh to review the latest details.",
+  changed: "This calendar changed while you were editing. Refresh to review the latest details.",
   created:
     "A calendar already exists for this draft. Check the calendar list or start another calendar with these details.",
   owner: "The selected owner is unavailable. Choose a household member or No owner.",
@@ -62,6 +72,8 @@ export const CalendarSettingsMessage = UiSchema.TaggedEnum({
   SubmittedCalendar: {},
   ClickedCancel: {},
   ClickedRefreshCalendars: {},
+  ClickedRefreshSubscription: { id: Id },
+  FinishedRefreshSubscription: { id: Id, outcome: IcsRefreshOutcome },
   ReceivedHouseholdChange: {},
   ReviewedCalendarVersion: { version: Version },
   ClickedStartAnotherCalendar: { id: Id },
@@ -83,18 +95,23 @@ export class RefreshCalendars extends Command.Service<RefreshCalendars>()(
 
 /** Saves local metadata with the reviewed version, or creates with a draft ID that survives retries. */
 export class SaveCalendar extends Command.Service<SaveCalendar>()("calendar/SaveCalendar", {
-  args: { value: Calendar, ownerId: owner, version: Schema.NullOr(Version) },
+  args: {
+    value: Calendar,
+    source: Schema.Literals(["local", "ics"]),
+    ownerId: owner,
+    version: Schema.NullOr(Version),
+  },
   success: Message,
   invalidates: calendarQueries,
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => ({ value, ownerId, version }) => {
+    Effect.map(Api, (api) => ({ value, source, ownerId, version }) => {
       const params = { calendarId: value.id };
-      const payload = { source: "local", value, ownerId } as const;
+      const payload = { source, value, ownerId };
 
       const save =
         version === null
-          ? api.calendars.create({ payload })
+          ? api.calendars.create({ payload: { ...payload, source: "local" } })
           : api.calendars.update({ params, payload: { ...payload, version } });
 
       return save.pipe(
@@ -142,6 +159,39 @@ export class SaveCalendar extends Command.Service<SaveCalendar>()("calendar/Save
   );
 }
 
+/** Refreshes the existing server-side feed and reports only a safe outcome. */
+export class RefreshIcsSubscription extends Command.Service<RefreshIcsSubscription>()(
+  "calendar/RefreshIcsSubscription",
+  {
+    args: { id: Id },
+    success: Message,
+    invalidates: () => [ListCalendars, ListEventOccurrences],
+  },
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) =>
+        ({ id }) =>
+          api.calendars.refresh({ params: { calendarId: id } }).pipe(
+            Effect.match({
+              onSuccess: () => Message.FinishedRefreshSubscription({ id, outcome: "synced" }),
+              onFailure: (error) =>
+                Message.FinishedRefreshSubscription({
+                  id,
+                  outcome: Predicate.isTagged("SubscriptionFeedError")(error)
+                    ? "feed"
+                    : Predicate.isTagged("NotFound")(error) ||
+                        Predicate.isTagged("InvalidCalendarRequest")(error)
+                      ? "unavailable"
+                      : "unconfirmed",
+                }),
+            }),
+          ),
+    ),
+  );
+}
+
 const AddCalendar = Html.ref("AddCalendar", "button");
 
 const CalendarName = Html.ref("CalendarName", "input");
@@ -156,12 +206,22 @@ const sources = {
   caldav: "CalDAV",
 };
 
-function syncStatus(sync: typeof StoredCalendar.Type.sync): StatusBadgeOptions {
+const syncDateFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+const syncWarning = { label: "Sync needs attention", tone: "warning" } as const;
+
+function syncStatus(
+  sync: typeof StoredCalendar.Type.sync,
+  refreshFailed: boolean,
+): StatusBadgeOptions {
+  if (sync?.enabled === false) return { label: "Sync paused" };
+
+  if (refreshFailed || sync?.lastError != null) return syncWarning;
+
   if (sync === undefined) return { label: "Sync status unavailable" };
-
-  if (!sync.enabled) return { label: "Sync paused" };
-
-  if (sync.lastError !== null) return { label: "Sync needs attention", tone: "warning" };
 
   if (sync.lastSyncAt === null) return { label: "Waiting for first sync" };
 
@@ -173,14 +233,26 @@ type CalendarList = AsyncResult.AsyncResult<
   CalendarReadFailed
 >;
 
-function localCalendar(calendars: CalendarList, id: string) {
+function canChangeOwner(
+  calendar: typeof StoredCalendar.Type,
+): calendar is typeof StoredCalendar.Type & { readonly source: "local" | "ics" } {
+  return calendar.source === "local" || calendar.source === "ics";
+}
+
+function findCalendar(calendars: CalendarList, id: string) {
   return AsyncResult.isSuccess(calendars)
-    ? calendars.value.find((calendar) => calendar.value.id === id && calendar.source === "local")
+    ? calendars.value.find((calendar) => calendar.value.id === id)
     : undefined;
 }
 
+function ownableCalendar(calendars: CalendarList, id: string) {
+  const current = findCalendar(calendars, id);
+
+  return current !== undefined && canChangeOwner(current) ? current : undefined;
+}
+
 function editorTrigger(draft: typeof Draft.Type | null, calendars: CalendarList) {
-  return Draft.guards.ChangeOwner(draft) && localCalendar(calendars, draft.id)
+  return Draft.guards.ChangeOwner(draft) && ownableCalendar(calendars, draft.id)
     ? changeOwnerButton(draft.id)
     : AddCalendar;
 }
@@ -202,6 +274,13 @@ export const CalendarSettingsNoDeps = Html.component({
     busy: Schema.Boolean,
     issue: Schema.NullOr(CalendarSaveIssue),
     feedback: Schema.NullOr(Schema.String),
+    refresh: Schema.NullOr(
+      Schema.Struct({
+        id: Id,
+        outcome: Schema.Union([IcsRefreshOutcome, Schema.Literal("refreshing")]),
+        previousSyncAt: Schema.NullOr(Schema.String),
+      }),
+    ),
   }),
   restore: false,
   message: Message,
@@ -220,6 +299,7 @@ export const CalendarSettingsNoDeps = Html.component({
       busy: false,
       issue: null,
       feedback: null,
+      refresh: null,
     };
   },
   subscriptions: ({ model }) => [
@@ -232,6 +312,22 @@ export const CalendarSettingsNoDeps = Html.component({
   update: {
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendars.make({})),
     ClickedRefreshCalendars: ($) => $.run(RefreshCalendars.make({})),
+    ClickedRefreshSubscription: ($, { id }) => {
+      const calendar = findCalendar($.queries.calendars, id);
+
+      if ($.model.refresh?.outcome === "refreshing" || calendar?.source !== "ics") return $.model;
+
+      return $.evolve({
+        refresh: { id, outcome: "refreshing", previousSyncAt: calendar.sync?.lastSyncAt ?? null },
+      }).run(RefreshIcsSubscription.make({ id }).pipe(Command.afterRefetch("5 seconds")));
+    },
+    FinishedRefreshSubscription: ($, { id, outcome }) => {
+      const { refresh } = $.model;
+
+      return refresh?.id === id && refresh.outcome === "refreshing"
+        ? $.evolve({ refresh: { ...refresh, outcome } })
+        : $.model;
+    },
     ClickedAddCalendar: ($, { id }) =>
       $.evolve({
         draft: Draft.Create({
@@ -245,7 +341,7 @@ export const CalendarSettingsNoDeps = Html.component({
         feedback: null,
       }).run(HtmlCommand.focus(CalendarName, () => Component.noop)),
     ClickedChangeOwner: ($, { id }) => {
-      const current = localCalendar($.queries.calendars, id);
+      const current = ownableCalendar($.queries.calendars, id);
 
       if (current === undefined) return $.model;
 
@@ -299,7 +395,7 @@ export const CalendarSettingsNoDeps = Html.component({
       )
         return $.model;
 
-      const current = localCalendar(result, draft.id);
+      const current = ownableCalendar(result, draft.id);
 
       if (current?.version !== version || draft.version === version) return $.model;
 
@@ -345,19 +441,22 @@ export const CalendarSettingsNoDeps = Html.component({
         const value = { id: draft.id, name, colour: draft.colour, timeZone: draft.timeZone };
 
         return $.evolve({ busy: true, issue: null, feedback: null }).run(
-          SaveCalendar.make({ value, ownerId: draft.ownerId, version: null }).pipe(
+          SaveCalendar.make({ value, source: "local", ownerId: draft.ownerId, version: null }).pipe(
             Command.afterRefetch("5 seconds"),
           ),
         );
       }
 
-      const current = localCalendar($.queries.calendars, draft.id);
+      const current = ownableCalendar($.queries.calendars, draft.id);
 
       if (current?.version !== draft.version || current.ownerId === draft.ownerId) return $.model;
 
+      const { extra: _extra, ...metadata } = current.value;
+
       return $.evolve({ busy: true, issue: null, feedback: null }).run(
         SaveCalendar.make({
-          value: current.value,
+          value: current.source === "ics" ? metadata : current.value,
+          source: current.source,
           ownerId: draft.ownerId,
           version: draft.version,
         }).pipe(Command.afterRefetch("5 seconds")),
@@ -376,13 +475,13 @@ export const CalendarSettingsNoDeps = Html.component({
     },
     FailedSaveCalendar: ($, { issue }) => $.evolve({ busy: false, issue, feedback: null }),
   },
-  view: (h, { draft, busy, issue, feedback, deviceTimeZone }) => {
+  view: (h, { draft, busy, issue, feedback, deviceTimeZone, refresh }) => {
     const calendars = h.queries.calendars;
     const membersResult = h.queries.members;
     const members = AsyncResult.getOrElse(membersResult, () => []);
     const editing = Draft.guards.ChangeOwner(draft);
 
-    const current = editing ? localCalendar(calendars, draft.id) : undefined;
+    const current = editing ? ownableCalendar(calendars, draft.id) : undefined;
 
     const unavailable =
       editing && AsyncResult.isSuccess(calendars) && !calendars.waiting && current === undefined;
@@ -410,11 +509,10 @@ export const CalendarSettingsNoDeps = Html.component({
       alert =
         "This calendar already has your selected owner. Close the form or choose another owner.";
     } else if (newer) {
-      alert = `This calendar changed on another device. Current owner: ${ownerName(current.ownerId, members)}. Review this version to keep your selection and save it.`;
+      alert = `This calendar changed while you were editing. Current owner: ${ownerName(current.ownerId, members)}. Review this version to keep your selection and save it.`;
     }
 
-    if (unavailable)
-      alert = "This local calendar is no longer available. Your selection is still here.";
+    if (unavailable) alert = "This calendar is no longer available. Your selection is still here.";
 
     const zones = zoneChoices.includes(deviceTimeZone)
       ? zoneChoices
@@ -437,6 +535,9 @@ export const CalendarSettingsNoDeps = Html.component({
             .children("Add calendar"),
         }),
         h.p.attr("role", "status").children(draft === null ? feedback : null),
+        refresh !== null &&
+          findCalendar(calendars, refresh.id)?.source !== "ics" &&
+          h.p.attr("role", "status").children(refreshMessages[refresh.outcome]),
         AsyncResult.match(calendars, {
           onInitial: () => h.p.attr("role", "status").children("Loading calendars…"),
           onFailure: () => h.p.attr("role", "alert").children("Couldn’t load calendars."),
@@ -444,8 +545,26 @@ export const CalendarSettingsNoDeps = Html.component({
             value.length === 0
               ? h.p("Your household has no calendars yet.")
               : h.ul.class("calendar-settings-list").children(
-                  value.map((calendar) =>
-                    h.li.key(calendar.value.id).children(
+                  value.map((calendar) => {
+                    const { id, name, timeZone } = calendar.value;
+                    const label = name || "Untitled calendar";
+                    const isIcs = calendar.source === "ics";
+                    const lastSynced = Date.parse(calendar.sync?.lastSyncAt ?? "");
+                    const attempt = refresh?.id === id ? refresh : null;
+
+                    const syncedAfterAttempt =
+                      Number.isFinite(lastSynced) &&
+                      (attempt?.previousSyncAt == null ||
+                        lastSynced > Date.parse(attempt.previousSyncAt));
+
+                    const refreshFailed = attempt?.outcome === "feed" && !syncedAfterAttempt;
+
+                    const refreshFeedback =
+                      attempt === null || (attempt.outcome === "feed" && !refreshFailed)
+                        ? null
+                        : refreshMessages[attempt.outcome];
+
+                    return h.li.key(id).children(
                       h.div.class("calendar-settings-details").children(
                         h.div.class("calendar-settings-name").children(
                           h.span
@@ -458,32 +577,59 @@ export const CalendarSettingsNoDeps = Html.component({
                                 ? calendar.value.colour
                                 : "var(--fd-orchard-accent)",
                             }),
-                          h.strong(calendar.value.name || "Untitled calendar"),
+                          h.strong(label),
                         ),
-                        h.p(`${calendar.value.timeZone} · ${ownerName(calendar.ownerId, members)}`),
+                        h.p(`${timeZone} · ${ownerName(calendar.ownerId, members)}`),
                         calendar.source === "local"
                           ? null
                           : h.div
                               .class("calendar-settings-status")
                               .children(
                                 StatusBadge(h, { label: sources[calendar.source] }),
-                                StatusBadge(h, { label: "Read only" }),
-                                StatusBadge(h, syncStatus(calendar.sync)),
+                                StatusBadge(h, { label: isIcs ? "Read-only events" : "Read only" }),
+                                StatusBadge(h, syncStatus(calendar.sync, refreshFailed)),
+                                isIcs &&
+                                  calendar.sync?.enabled === false &&
+                                  (calendar.sync.lastError !== null || refreshFailed) &&
+                                  StatusBadge(h, syncWarning),
                               ),
+                        isIcs && [
+                          Number.isFinite(lastSynced) &&
+                            h.p(
+                              "Last successful sync ",
+                              h.time
+                                .attr("datetime", new Date(lastSynced).toISOString())
+                                .children(syncDateFormat.format(lastSynced)),
+                            ),
+                          h.p
+                            .class("calendar-settings-refresh-status")
+                            .attr("role", "status")
+                            .children(refreshFeedback),
+                        ],
                       ),
-                      calendar.source === "local" &&
-                        h.button
-                          .class("editor-button")
-                          .attrs({
-                            type: "button",
-                            "aria-label": `Change owner for ${calendar.value.name || "Untitled calendar"}`,
-                          })
-                          .ref(changeOwnerButton(calendar.value.id))
-                          .disabled(draft !== null)
-                          .on("click", Message.ClickedChangeOwner({ id: calendar.value.id }))
-                          .children("Change owner"),
-                    ),
-                  ),
+                      canChangeOwner(calendar) &&
+                        h.div.class("calendar-settings-actions").children(
+                          isIcs &&
+                            h.button
+                              .class("editor-button")
+                              .attrs({
+                                type: "button",
+                                "aria-label": `Refresh now for ${label}`,
+                                "aria-disabled":
+                                  refresh?.outcome === "refreshing" ? "true" : undefined,
+                              })
+                              .on("click", Message.ClickedRefreshSubscription({ id }))
+                              .children("Refresh now"),
+                          h.button
+                            .class("editor-button")
+                            .attrs({ type: "button", "aria-label": `Change owner for ${label}` })
+                            .ref(changeOwnerButton(id))
+                            .disabled(draft !== null)
+                            .on("click", Message.ClickedChangeOwner({ id }))
+                            .children("Change owner"),
+                        ),
+                    );
+                  }),
                 ),
         }),
         (AsyncResult.isFailure(calendars) ||
@@ -616,6 +762,7 @@ export const CalendarSettings = CalendarSettingsNoDeps.pipe(
       ListCalendars.layer,
       ListMembers.layer,
       RefreshCalendars.layer,
+      RefreshIcsSubscription.layer,
       SaveCalendar.layer,
       HouseholdChanges.layer,
     ).pipe(Layer.provide(Api.layer)),

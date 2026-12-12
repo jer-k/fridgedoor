@@ -25,6 +25,8 @@ export type IcsFeedResponse =
       readonly text: string;
       readonly configuredUrl: string;
       readonly validators: IcsFeedValidators;
+      /** Intermediate feed addresses used to strip private references from downloaded data. */
+      readonly redirectUrls?: ReadonlyArray<string>;
     }
   | { readonly kind: "notModified" };
 
@@ -57,8 +59,7 @@ interface FeedUrl {
   readonly href: string;
   readonly host: string;
   readonly pathname: string;
-  readonly port: string;
-  readonly search: string;
+  readonly searchParams: Iterable<readonly [string, string]>;
   readonly protocol: string;
   readonly username: string;
   readonly password: string;
@@ -163,6 +164,7 @@ const networkError = () =>
 export const fetchIcsFeed = Effect.fn(
   function* (address: string, options: IcsFeedOptions, validators?: IcsFeedValidators) {
     const configuredUrl = (yield* parseFeedUrl(address)).href;
+    const redirectUrls: string[] = [];
     let url = configuredUrl;
 
     for (let hop = 0; ; hop++) {
@@ -174,8 +176,15 @@ export const fetchIcsFeed = Effect.fn(
         url === validators?.effectiveUrl ? validators : undefined,
       );
 
-      if (response.kind === "snapshot")
-        return { ...response, configuredUrl } satisfies IcsFeedResponse;
+      if (response.kind === "snapshot") {
+        const intermediates = redirectUrls.slice(0, -1);
+
+        return {
+          ...response,
+          configuredUrl,
+          ...(intermediates.length > 0 && { redirectUrls: intermediates }),
+        } satisfies IcsFeedResponse;
+      }
 
       if (response.kind === "notModified") return response;
 
@@ -187,6 +196,7 @@ export const fetchIcsFeed = Effect.fn(
       }
 
       url = (yield* parseUrl(response.location, url)).href;
+      redirectUrls.push(url);
     }
   },
   (effect, _address, options, _validators?: IcsFeedValidators) =>
@@ -207,37 +217,194 @@ const decodedUrl = (value: string) =>
     () => value,
   );
 
-function feedReferences(configuredUrl: string, effectiveUrl: string) {
-  const variants = new Set<string>();
+const referenceToken = /[^\s<>"`]+/gu;
 
-  for (const address of new Set([configuredUrl, effectiveUrl])) {
-    const url: FeedUrl = Result.getOrThrow(Url.fromString(address));
-    const path = url.pathname.replace(/\/+$/, "");
-    const schemes = url.protocol === "https:" ? ["https:", "webcal:", "webcals:"] : [url.protocol];
+/** A scheme separator can mix literal, percent-encoded and JSON-escaped slashes. */
+const referenceStart =
+  /(?:https?|webcals?)((?::|%(?:25)?3a)(?:(?:%(?:25)?5c)?(?:\/|%(?:25)?2f)|%(?:25)?5cu002f){2})/giu;
 
-    const hosts =
-      url.port === ""
-        ? [url.host, `${url.host}:${url.protocol === "https:" ? 443 : 80}`]
-        : [url.host];
+/** Interpret HTML and JSON separators only when checking for copied feed references. */
+const referenceDelimiters = (value: string) =>
+  value
+    .replace(/&(?:amp|#0*38|#x0*26);/giu, "&")
+    .replace(/\\u0026/giu, "&")
+    .replace(/\\(?:u002f|\/)/giu, "/");
 
-    for (const scheme of schemes) {
-      for (const host of hosts) {
-        for (const suffix of [url.pathname, path, path + "/"]) {
-          const variant = `${scheme}//${host}${suffix}${url.search}`.toLowerCase();
-          variants.add(variant);
-          variants.add(decodedUrl(variant).toLowerCase());
-        }
-      }
-    }
+const listSeparator = /(?:[,;]|%(?:09|0[ad]|20|2c|3b))$/iu;
+
+function trimUrlSuffix(value: string, suffixCharacters: string) {
+  let end = value.length;
+
+  while (end > 0 && suffixCharacters.includes(value.charAt(end - 1))) end--;
+
+  return value.slice(0, end);
+}
+
+function parseReference(candidate: string) {
+  const url: FeedUrl | undefined = Result.getOrUndefined(
+    Url.fromString(candidate.replace(/^webcals?:/i, "https:")),
+  );
+
+  return url?.username === "" && url.password === "" ? url : undefined;
+}
+
+function referencePath(url: FeedUrl) {
+  return JSON.stringify([url.host, trimUrlSuffix(url.pathname, "/").split("/").map(decodedUrl)]);
+}
+
+function countParameters(params: FeedUrl["searchParams"]) {
+  const counts = new Map<string, number>();
+
+  for (const pair of params) {
+    const key = JSON.stringify(pair);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  const addresses = Array.from(variants);
+  return counts;
+}
+
+interface FeedReference {
+  readonly parameters: ReadonlyArray<readonly [string, number]>;
+  readonly bareOrigin: boolean;
+}
+
+/** Decode only the wrapper layers signalled by the scheme, preserving escapes in the feed itself. */
+function referenceText(token: string, start: RegExpExecArray) {
+  if (start[1] === "://") return token;
+
+  const [firstField = ""] = token.split("&", 1);
+  const encoded = /%(?:25)?3f/iu.test(firstField) ? token : firstField;
+  const slash = encoded.indexOf("/", start[0].length);
+  const segment = slash < 0 ? encoded : encoded.slice(0, slash);
+  const path = segment.slice(start[0].length);
+  const escapedComponent = /%(?:25)?(?:2f|3f)/iu.test(path) && !/[?#=]/u.test(path);
+  const decoded = decodedUrl(escapedComponent ? segment : encoded);
+  const unwrapped = start[0].includes("%25") ? decodedUrl(decoded) : decoded;
+  const [candidate = ""] = referenceDelimiters(unwrapped).split(/[\s<>"`]/u, 1);
+
+  return candidate;
+}
+
+/** Check a raw parameter before the enclosing link's next field or closing parenthesis. */
+function rawParameter(token: string, start: RegExpExecArray, candidate: string) {
+  if (start[1] !== "://" || !/[=#(]/u.test(token.charAt(start.index - 1))) return undefined;
+
+  const boundary = candidate.search(/\)&|;|[?&]/u);
+
+  if (boundary < 0) return undefined;
+
+  if (candidate[boundary] !== "?") return candidate.slice(0, boundary);
+
+  const end = candidate.search(/\)&|;/u);
+
+  return end < 0 ? undefined : candidate.slice(0, end);
+}
+
+/** Scan the outer URL and disjoint inner references without cutting decoded query parameters. */
+function tokenHasReference(
+  token: string,
+  matches: (candidate: string, partialQuery?: boolean) => boolean,
+) {
+  const starts = token.matchAll(referenceStart);
+  const first = starts.next().value;
+
+  if (first === undefined) return false;
+
+  const full = referenceText(token.slice(first.index), first);
+  const path = rawParameter(token, first, full);
+
+  if (matches(full) || (path !== undefined && matches(path))) return true;
+
+  let previous = first;
+
+  for (const start of starts) {
+    const segment = token.slice(previous.index, start.index);
+    const candidate = referenceText(segment, previous);
+
+    const parameter = rawParameter(token, previous, candidate);
+
+    if (parameter !== undefined && matches(parameter)) return true;
+
+    if (previous[1] !== "://" || listSeparator.test(segment) || candidate.includes("#")) {
+      if (matches(candidate)) return true;
+    } else {
+      const query = candidate.indexOf("?");
+
+      if (
+        query !== -1 &&
+        matches(candidate.slice(0, Math.max(query, candidate.lastIndexOf("&"))), true)
+      ) {
+        return true;
+      }
+    }
+
+    previous = start;
+  }
+
+  if (previous === first) return false;
+
+  const tail = referenceText(token.slice(previous.index), previous);
+  const parameter = rawParameter(token, previous, tail);
+
+  return matches(tail) || (parameter !== undefined && matches(parameter));
+}
+
+/** Match complete feed paths with their required query parameters in any order. */
+function feedReferences(urls: ReadonlyArray<string>) {
+  const addresses = new Map<string, FeedReference[]>();
+
+  for (const address of urls) {
+    const url: FeedUrl = Result.getOrThrow(Url.fromString(address));
+    const path = referencePath(url);
+    const parameters = Array.from(countParameters(url.searchParams));
+
+    const reference = {
+      parameters,
+      bareOrigin: parameters.length === 0 && trimUrlSuffix(url.pathname, "/") === "",
+    };
+
+    const entries = addresses.get(path);
+
+    if (entries === undefined) addresses.set(path, [reference]);
+    else entries.push(reference);
+  }
+
+  const matchesAddress = (value: string, partialQuery: boolean) => {
+    const url = parseReference(value);
+    const references = url === undefined ? undefined : addresses.get(referencePath(url));
+
+    if (url === undefined || references === undefined) return false;
+
+    const parameters = countParameters(url.searchParams);
+
+    return references.some(
+      ({ bareOrigin, parameters: required }) =>
+        (!bareOrigin || (!partialQuery && parameters.size === 0 && url.hash === "")) &&
+        required.every(([pair, count]) => (parameters.get(pair) ?? 0) >= count),
+    );
+  };
+
+  const matches = (candidate: string, partialQuery = false) => {
+    const trimmed = trimUrlSuffix(candidate, ".,;!?')]}");
+
+    return (
+      matchesAddress(candidate, partialQuery) ||
+      (trimmed !== candidate && matchesAddress(trimmed, partialQuery))
+    );
+  };
 
   return (value: string) => {
-    const normalized = value.replace(/\\([,;])/g, "$1").toLowerCase();
-    const decoded = decodedUrl(normalized).toLowerCase();
+    const text = referenceDelimiters(
+      value.replace(/\\([nN,;\\/])/g, (_, escaped: string) =>
+        escaped === "n" || escaped === "N" ? "\n" : escaped,
+      ),
+    );
 
-    return addresses.some((url) => normalized.includes(url) || decoded.includes(url));
+    for (const [token] of text.matchAll(referenceToken)) {
+      if (tokenHasReference(token, matches)) return true;
+    }
+
+    return false;
   };
 }
 
@@ -271,7 +438,11 @@ export const applyIcsFeed = Effect.fn(function* (
       },
       response.kind === "snapshot" ? response.text : undefined,
       response.kind === "snapshot"
-        ? feedReferences(response.configuredUrl, response.validators.effectiveUrl)
+        ? feedReferences([
+            response.configuredUrl,
+            response.validators.effectiveUrl,
+            ...(response.redirectUrls ?? []),
+          ])
         : undefined,
     )
     .pipe(
@@ -280,10 +451,13 @@ export const applyIcsFeed = Effect.fn(function* (
           !Predicate.isTagged(error, "SqlError") &&
           !Predicate.isTagged(error, "NotFound") &&
           !Predicate.isTagged(error, "StaleWrite"),
-        () =>
+        (error) =>
           new IcsFeedError({
             kind: "parse",
-            message: "Feed does not contain a valid iCalendar snapshot",
+            message:
+              Predicate.isTagged(error, "IcsError") && error.reason === "feedReference"
+                ? "Feed events contain the subscription address"
+                : "Feed does not contain a valid iCalendar snapshot",
           }),
       ),
     );
