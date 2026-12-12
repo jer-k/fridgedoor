@@ -2555,7 +2555,7 @@ test.describe("Local event editor", () => {
     await expect(add).toBeEnabled();
     await add.press("Enter");
     const editor = page.getByRole("dialog", { name: "Add event" });
-    await editor.getByRole("button", { name: "Cancel" }).click();
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(add).toBeFocused();
 
     await add.tap();
@@ -2689,7 +2689,7 @@ test.describe("Local event editor", () => {
     await expect(editor.getByRole("button", { name: "Save event" })).toBeDisabled();
     const current = await request.get(eventUrl);
     expect(Schema.decodeUnknownSync(StoredEvent)(await current.json()).value.event).toEqual(remote);
-    await editor.getByRole("button", { name: "Cancel" }).click();
+    await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(editor).toHaveCount(0);
     await expect(page.getByText("No events scheduled.")).toBeVisible();
   });
@@ -2806,7 +2806,7 @@ test.describe("Local event editor", () => {
     const next = await openEdit(page, "Jazz concert");
     await next.getByRole("combobox", { name: "Apply changes to" }).selectOption("following");
     await expect(next.getByText(/Earlier occurrences become read-only/)).toHaveCount(0);
-    await next.getByRole("button", { name: "Cancel" }).click();
+    await next.getByRole("button", { name: "Cancel", exact: true }).click();
     await page.goto(url(emptyHousehold).replace(date, first));
     const readEarlier = page.waitForResponse(`${eventPath(emptyHousehold)}/${uid}`);
     await page.getByRole("button", { name: /Concert/ }).click();
@@ -3137,7 +3137,7 @@ test.describe("Local event editor", () => {
     await expect(editor).toBeVisible();
     await expect(title).toHaveValue("Pottery class");
 
-    await editor.getByRole("button", { name: "Cancel" }).press("Enter");
+    await editor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
     await page.clock.runFor(500);
     await expect(editor).toHaveCount(0);
     await expect(add).toBeFocused();
