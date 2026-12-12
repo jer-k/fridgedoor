@@ -32,6 +32,7 @@ const workbenchBase = [
   "@fridgedoor/components/lightbox/base.css",
   "@fridgedoor/components/dashboard-grid/base.css",
   "@fridgedoor/components/overflow-group/base.css",
+  "@fridgedoor/components/pull-to-refresh/base.css",
   "@fridgedoor/components/flip-clock/base.css",
   "@fridgedoor/components/ticker/base.css",
 ];
@@ -44,6 +45,7 @@ const workbenchDefaults = [
   "@fridgedoor/components/lightbox/default.css",
   "@fridgedoor/components/dashboard-grid/default.css",
   "@fridgedoor/components/overflow-group/default.css",
+  "@fridgedoor/components/pull-to-refresh/default.css",
   "@fridgedoor/components/flip-clock/default.css",
   "@fridgedoor/components/ticker/default.css",
 ];

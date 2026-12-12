@@ -17,7 +17,9 @@ import dashboardGridBase from "@fridgedoor/components/dashboard-grid/base.css?in
 import overflowGroupBase from "@fridgedoor/components/overflow-group/base.css?inline";
 import dashboardGridDefault from "@fridgedoor/components/dashboard-grid/default.css?inline";
 import overflowGroupDefault from "@fridgedoor/components/overflow-group/default.css?inline";
+import pullToRefreshBase from "@fridgedoor/components/pull-to-refresh/base.css?inline";
 import flipClockBase from "@fridgedoor/components/flip-clock/base.css?inline";
+import pullToRefreshDefault from "@fridgedoor/components/pull-to-refresh/default.css?inline";
 import flipClockDefault from "@fridgedoor/components/flip-clock/default.css?inline";
 import photoDemos from "../test/workbench/photo-demos.css?inline";
 import carouselCases from "../../../packages/components/test/carousel.cases.css?inline";
@@ -34,6 +36,7 @@ const componentStyles = styleLayers({
     lightbox: lightboxBase,
     "dashboard-grid": dashboardGridBase,
     "overflow-group": overflowGroupBase,
+    "pull-to-refresh": pullToRefreshBase,
     "flip-clock": flipClockBase,
   },
   themes: {
@@ -44,6 +47,7 @@ const componentStyles = styleLayers({
     lightbox: lightboxDefault,
     "dashboard-grid": dashboardGridDefault,
     "overflow-group": overflowGroupDefault,
+    "pull-to-refresh": pullToRefreshDefault,
     "flip-clock": flipClockDefault,
   },
   fixtures: [photoDemos, carouselCases],
