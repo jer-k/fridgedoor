@@ -201,6 +201,16 @@ test("protects a preparation selection through a conflict and retries an uncerta
   await region.getByRole("button", { name: "Unlink Pack swim bag · Robin" }).tap();
   await expect(region.getByText(task.title, { exact: true })).toHaveCount(0);
   await expect(travel).toHaveValue("35");
+
+  const warning =
+    "Changing or clearing travel time removes preparation links. The chores stay in Tasks.";
+
+  const travelRegion = dialog.getByRole("region", { name: "Travel time", exact: true });
+  await expect(travelRegion.getByText(warning, { exact: true })).toBeVisible();
+
+  for (const name of ["Save travel time", "Clear travel time"])
+    await expect(travelRegion.getByRole("button", { name })).toHaveAccessibleDescription(warning);
+
   const state = await request.get(prepUrl);
   await expect(state).toBeOK();
   expect(decodePreparation(await state.json())).toMatchObject({
@@ -377,4 +387,56 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   await visibility(page, "visible");
   await expect(leave).toHaveText("Leave by 6:30 PM");
   await expect(page.getByText("in 10 min", { exact: true })).toBeVisible();
+});
+
+test("hides the old checklist during a delayed refresh after a same-time rename", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await seed(request, emptyHousehold, 1);
+  const prepUrl = `${url}/preparation`;
+  await link(request, prepUrl, task.id);
+  const original = decodeEvent(await (await request.get(url)).json());
+  await page.clock.install({ time: evening.epochMilliseconds - 1000 });
+  await page.clock.pauseAt(evening.epochMilliseconds);
+  const ready = page.waitForResponse(`${emptyHousehold}/api/changes`);
+  await page.goto(`${emptyHousehold}/today`);
+  await ready;
+  const departure = page.getByRole("group", { name: "Next departure", exact: true });
+  const prep = departure.getByRole("button", { name: "Prep: 0/1 done", exact: true });
+  await expect(departure).toContainText(appointment.title);
+  await expect(prep).toBeVisible();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const catalog = `${emptyHousehold}/api/departure-preparation?*`;
+
+  await page.route(catalog, async (route) => {
+    held.resolve();
+    await release.promise;
+    await route.continue();
+  });
+
+  try {
+    await expect(
+      await request.put(url, {
+        data: {
+          version: original.version,
+          value: { ...original.value, event: { ...original.value.event, title: "Soccer" } },
+        },
+      }),
+    ).toBeOK();
+    await held.promise;
+    await expect(departure).toContainText("Soccer");
+    await expect(departure).toContainText("Leave by 6:15 PM");
+    await expect(prep).toHaveCount(0);
+    const refreshed = page.waitForResponse(catalog);
+    release.resolve();
+    expect(await (await refreshed).json()).toEqual([]);
+  } finally {
+    release.resolve();
+  }
+
+  await link(request, prepUrl, task.id);
+  await expect(prep).toBeVisible();
 });

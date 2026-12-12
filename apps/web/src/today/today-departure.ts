@@ -11,18 +11,32 @@ import { AppRoute } from "../routes.ts";
 import "./today-departure.css";
 
 export function preparationForDeparture(
-  { occurrence, departureInstant }: typeof Departure.Type,
+  {
+    occurrence,
+    departureInstant,
+    travelMinutes,
+    eventVersion,
+    travelVersion,
+  }: typeof Departure.Type,
   checklists: ReadonlyArray<typeof PreparationChecklist.Type>,
 ) {
   const key = recurrenceKey(occurrence.recurrenceId);
 
-  return checklists.find(
-    ({ departure }) =>
+  return checklists.find((checklist) => {
+    const { departure } = checklist;
+
+    return (
+      checklist.eventVersion === eventVersion &&
+      checklist.travelVersion === travelVersion &&
+      departure.title === occurrence.event.title &&
+      departure.startInstant === occurrence.startInstant &&
+      departure.travelMinutes === travelMinutes &&
       departure.calendarId === occurrence.event.calendarId &&
       departure.uid === occurrence.uid &&
       departure.recurrenceKey === key &&
-      departure.departureInstant === departureInstant,
-  );
+      departure.departureInstant === departureInstant
+    );
+  });
 }
 
 function departureTime(instant: string, locale: string, timeZone: string) {
@@ -139,6 +153,7 @@ export function TodayDeparture<M>(
   return h.div
     .key("leave-by")
     .class("today-departure")
+    .attrs({ role: "group", "aria-label": "Next departure" })
     .children(
       h.span
         .class("today-departure-time")

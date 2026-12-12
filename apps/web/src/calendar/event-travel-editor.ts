@@ -110,7 +110,10 @@ export const EventTravelEditorNoDeps = Html.component({
   }),
   message: Message,
   restore: false,
-  queries: { travel: { query: GetEventTravel, args: ({ props }) => props } },
+  queries: {
+    travel: { query: GetEventTravel, args: ({ props }) => props },
+    preparation: { query: GetDeparturePreparation, args: ({ props }) => props },
+  },
 }).make({
   init: () => ({ draft: null, submitted: null, saving: false, issue: null, saved: false }),
   update: {
@@ -219,6 +222,14 @@ export const EventTravelEditorNoDeps = Html.component({
     const input = h.id("travel-minutes");
     const hint = h.id("travel-hint");
     const disabled = busy || locked;
+    const preparation = h.queries.preparation;
+
+    const warn =
+      current?.travelMinutes != null &&
+      (!AsyncResult.isSuccess(preparation) ||
+        (Predicate.isTagged(preparation.value, "Available") && preparation.value.items.length > 0));
+
+    const warning = warn ? h.id("travel-preparation-warning") : undefined;
 
     return h.section
       .class("event-travel-editor")
@@ -251,7 +262,7 @@ export const EventTravelEditorNoDeps = Html.component({
                 .ref(MinutesInput)
                 .attrs({
                   inputmode: "numeric",
-                  "aria-describedby": hint,
+                  "aria-describedby": warning === undefined ? hint : `${hint} ${warning}`,
                   "aria-invalid": invalid ? "true" : undefined,
                   readonly: locked ? "" : undefined,
                 })
@@ -260,11 +271,18 @@ export const EventTravelEditorNoDeps = Html.component({
               h.p
                 .id(hint)
                 .children(`Enter a whole number from 1 to ${maxTravelMinutes.toLocaleString()}.`),
+              warning !== undefined &&
+                h.p
+                  .id(warning)
+                  .children(
+                    "Changing or clearing travel time removes preparation links. The chores stay in Tasks.",
+                  ),
               h.div.class("event-travel-actions").children(
                 h.button
                   .class("calendar-action")
                   .attrs({
                     type: "submit",
+                    "aria-describedby": warning,
                     "aria-disabled":
                       disabled ||
                       draft === null ||
@@ -278,6 +296,7 @@ export const EventTravelEditorNoDeps = Html.component({
                   .class("calendar-action")
                   .attrs({
                     type: "button",
+                    "aria-describedby": warning,
                     "aria-disabled":
                       disabled || current?.travelMinutes == null ? "true" : undefined,
                   })
@@ -338,7 +357,9 @@ export const EventTravelEditorNoDeps = Html.component({
 
 export const EventTravelEditor = EventTravelEditorNoDeps.pipe(
   Component.provide(
-    Layer.merge(GetEventTravel.layer, SaveEventTravel.layer).pipe(Layer.provide(Api.layer)),
+    Layer.mergeAll(GetEventTravel.layer, GetDeparturePreparation.layer, SaveEventTravel.layer).pipe(
+      Layer.provide(Api.layer),
+    ),
   ),
 );
 
