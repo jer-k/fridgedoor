@@ -27,6 +27,10 @@ export const taskViewsTable = "fridgedoor_task_views";
 
 export const demoInitializationTable = "fridgedoor_demo_initialization";
 
+export const mealsTable = "fridgedoor_meals";
+
+export const dinnersTable = "fridgedoor_dinners";
+
 const presetFilter = {
   members: null,
   includeUnassigned: true,
@@ -286,4 +290,24 @@ export const migrations = {
       ADD COLUMN cycle_finished INTEGER NOT NULL DEFAULT 0 CHECK (cycle_finished IN (0, 1))`;
   }),
   "9_lists": migrateLists,
+  "10_dinners_and_meals": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const meals = sql(mealsTable);
+
+    yield* sql`CREATE TABLE ${meals} (
+      id TEXT NOT NULL PRIMARY KEY,
+      data TEXT NOT NULL,
+      version TEXT NOT NULL,
+      previous_version TEXT
+    )`;
+
+    yield* sql`CREATE TABLE ${sql(dinnersTable)} (
+      date TEXT NOT NULL PRIMARY KEY,
+      text TEXT,
+      meal_id TEXT REFERENCES ${meals}(id),
+      version TEXT NOT NULL,
+      previous_version TEXT,
+      CHECK (text IS NULL OR meal_id IS NULL)
+    )`;
+  }),
 };
