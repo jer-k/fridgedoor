@@ -112,3 +112,37 @@ test("serves the SPA and allows task completion, undo and reordering without sig
     await request.delete(`/api/tasks/${id}`, { params: { version } });
   }
 });
+
+test("replays a shopping batch and preserves its checked item on workerd", async ({ request }) => {
+  const id = crypto.randomUUID();
+  const path = `/api/lists/${id}`;
+  const list = await request.post("/api/lists", { data: { id, name: "Groceries" } });
+  expect(list.status()).toBe(201);
+
+  const { version } = await list.json();
+  const line = { id: "rice", text: "2 cups rice" };
+  const data = { requestId: "dinner", items: [line], skipActiveDuplicates: true };
+  const add = () => request.post(`${path}/items/batch`, { data });
+  const receipt = { added: [line.id], skipped: [] };
+
+  expect(await (await add()).json()).toEqual(receipt);
+
+  const { items } = await (await request.get(path)).json();
+  const itemPath = `${path}/items/${line.id}`;
+
+  const checked = await request.put(itemPath, {
+    data: { text: line.text, checked: true, version: items[0].version },
+  });
+
+  expect(checked.ok()).toBe(true);
+
+  const saved = await checked.json();
+  expect(saved).toMatchObject({ ...line, checked: true });
+  expect(await (await add()).json()).toEqual(receipt);
+  expect(await (await request.get(path)).json()).toMatchObject({ items: [saved] });
+  expect((await request.delete(path, { params: { version } })).status()).toBe(409);
+  expect((await request.delete(itemPath, { params: { version: saved.version } })).status()).toBe(
+    204,
+  );
+  expect((await request.delete(path, { params: { version } })).status()).toBe(204);
+});
