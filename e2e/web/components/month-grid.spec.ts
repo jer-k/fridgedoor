@@ -13,6 +13,15 @@ test("fits a phone and exposes busy-day controls to touch", async ({ page }) => 
   await expect(day).toHaveCSS("min-height", "44px");
   await expect(occurrence).toHaveCSS("min-width", "44px");
   await expect(overflow).toHaveCSS("min-height", "44px");
+  await expect(overflow).toHaveText("+2 more");
+  await expect
+    .poll(() =>
+      overflow.evaluate(
+        (button) =>
+          button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight,
+      ),
+    )
+    .toBe(true);
   await expect
     .poll(() => grid.evaluate((element) => element.scrollWidth - element.clientWidth))
     .toBeLessThanOrEqual(0);

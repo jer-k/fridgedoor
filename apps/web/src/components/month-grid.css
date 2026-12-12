@@ -161,6 +161,11 @@
   box-shadow: inset 0 0 0 2px var(--fd-orchard-accent);
 }
 
+.fd-month-grid[data-calendar-root][data-view="month"]
+  [data-part="event"][data-selected]:focus-visible {
+  box-shadow: inset 0 0 0 5px var(--fd-orchard-on-accent);
+}
+
 .fd-month-grid[data-calendar-root][data-view="month"] [data-part="overflow-trigger"] {
   inline-size: 100%;
   overflow: hidden;
@@ -168,8 +173,7 @@
   color: var(--fd-orchard-accent);
   font-size: 0.875em;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .fd-month-grid[data-calendar-root][data-view="month"]
