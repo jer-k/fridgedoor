@@ -43,6 +43,7 @@ export const TimeGridProps = Schema.Struct({
   scrollToHour: Schema.optionalKey(
     Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 24 })),
   ),
+  scrollToCurrentDay: Schema.optionalKey(Schema.Boolean),
   maxAllDayLanes: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   selectedDay: Schema.optionalKey(DateString),
   selectedOccurrence: AgendaProps.fields.selectedOccurrence,
@@ -105,20 +106,58 @@ interface ScrollBox extends MeasuredBox {
   readonly clientHeight: number;
 }
 
+interface HorizontalBox {
+  getBoundingClientRect(): { readonly left: number; readonly right: number };
+}
+
+interface HorizontalFrame extends HorizontalBox {
+  scrollLeft: number;
+  readonly clientLeft: number;
+  readonly clientWidth: number;
+  readonly scrollWidth: number;
+}
+
 /** Ref for the nested scrolling element. */
 export const TimeGridScrollerRef = Renderer.ref<ScrollBox>("TimeGridScroller");
 
 /** Ref for the axis element spanning exactly 1440 wall-clock minutes. */
 export const TimeGridAxisRef = Renderer.ref<MeasuredBox>("TimeGridAxis");
 
+/** Ref for the frame when the consumer opts into horizontal scrolling. */
+export const TimeGridFrameRef = Renderer.ref<HorizontalFrame>("TimeGridFrame");
+
+/** Ref family for the columns inside the scrolling frame. */
+export const TimeGridColumnRef = Renderer.ref<HorizontalBox>("TimeGridColumn");
+
 /** Ref family for buttons participating in roving focus. */
 export const TimeGridTargetRef = Renderer.ref("TimeGridTarget");
 
-/** Scroll just the grid's own viewport to a wall-clock position after commit. */
+/** Reveal the largest visible portion of the column with the smallest horizontal move. */
+function revealColumn(frame: HorizontalFrame, column: HorizontalBox) {
+  if (
+    !("getBoundingClientRect" in frame) ||
+    !("getBoundingClientRect" in column) ||
+    frame.scrollWidth <= frame.clientWidth
+  )
+    return;
+
+  const left = frame.getBoundingClientRect().left + frame.clientLeft;
+  const bounds = column.getBoundingClientRect();
+  const leftDelta = bounds.left - left;
+  const rightDelta = bounds.right - (left + frame.clientWidth);
+
+  if (leftDelta > 0 && rightDelta > 0) {
+    frame.scrollLeft += Math.min(leftDelta, rightDelta);
+  } else if (leftDelta < 0 && rightDelta < 0) {
+    frame.scrollLeft += Math.max(leftDelta, rightDelta);
+  }
+}
+
+/** Scroll to a wall-clock position and optionally reveal a day in the grid's own frame. */
 export const ScrollTimeGrid = Command.make(
   "ScrollTimeGrid",
-  { args: { minutes: Schema.Finite } },
-  ({ minutes }) =>
+  { args: { minutes: Schema.Finite, day: Schema.optionalKey(DateString) } },
+  ({ minutes, day }) =>
     Renderer.Refs.use((refs) =>
       Effect.gen(function* () {
         const viewport = yield* refs.lookup(TimeGridScrollerRef);
@@ -137,6 +176,13 @@ export const ScrollTimeGrid = Command.make(
           scroller.getBoundingClientRect().top +
           (bounds.height * minutes) / 1440 -
           scroller.clientHeight / 4;
+
+        if (day === undefined) return;
+
+        const frame = yield* refs.lookup(TimeGridFrameRef);
+        const column = yield* refs.lookup(TimeGridColumnRef.at(day));
+
+        if (Option.isSome(frame) && Option.isSome(column)) revealColumn(frame.value, column.value);
       }),
     ),
 );
@@ -267,16 +313,14 @@ function destination(props: TimeGridProps, key: string, move: typeof NavigationK
 }
 
 function scroll(props: TimeGridProps, now: number | null) {
-  const day = now === null ? undefined : localDay(now, props.zone);
+  const today = now === null ? undefined : localDay(now, props.zone);
+  const day = today !== undefined && dates(props).includes(today) ? today : undefined;
+  const minutes = now !== null && day !== undefined ? nowPosition(now, day, props.zone) : undefined;
 
-  const minutes =
-    now !== null && day !== undefined && dates(props).includes(day)
-      ? nowPosition(now, day, props.zone)
-      : undefined;
-
-  return ScrollTimeGrid.make({ minutes: minutes ?? 60 * (props.scrollToHour ?? 7) }).pipe(
-    Command.asNoop,
-  );
+  return ScrollTimeGrid.make({
+    minutes: minutes ?? 60 * (props.scrollToHour ?? 7),
+    ...(props.scrollToCurrentDay === true && day !== undefined && { day }),
+  }).pipe(Command.asNoop);
 }
 
 const readClock = (key: string) =>

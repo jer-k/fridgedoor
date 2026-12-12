@@ -4,7 +4,9 @@ import type { LayoutItem } from "../layout.ts";
 import { dayKey, identity, occurrenceKey } from "./agenda-state.ts";
 import {
   TimeGridAxisRef,
+  TimeGridColumnRef,
   TimeGridDef,
+  TimeGridFrameRef,
   TimeGridMessage,
   TimeGridScrollerRef,
   TimeGridTargetRef,
@@ -201,7 +203,11 @@ export const TimeGridNoDeps = TimeGridDef.make({
           })
           .ref(TimeGridScrollerRef),
       ),
-      frame: p.part((b) => b.attr("data-part", "frame")),
+      frame: p.part((b) => {
+        const frame = b.attr("data-part", "frame");
+
+        return props.scrollToCurrentDay === true ? frame.ref(TimeGridFrameRef) : frame;
+      }),
       schedule: p.part((b) => b.attr("data-part", "schedule")),
       dayBand: p.part((b) => b.attr("data-part", "day-band")),
       dayHeaders: p.part((b) => b.attr("data-part", "day-headers")),
@@ -317,8 +323,8 @@ export const TimeGridNoDeps = TimeGridDef.make({
                     },
                   ),
                 },
-          column: p.part("div", (b) =>
-            b
+          column: p.part("div", (b) => {
+            const column = b
               .attrs({
                 ...dayAttrs,
                 "data-part": "day-column",
@@ -326,8 +332,12 @@ export const TimeGridNoDeps = TimeGridDef.make({
                 "aria-label": dateLabel,
                 role: "group",
               })
-              .style({ "--fd-calendar-day-column": String(index + 2) }),
-          ),
+              .style({ "--fd-calendar-day-column": String(index + 2) });
+
+            return props.scrollToCurrentDay === true
+              ? column.ref(TimeGridColumnRef.at(day))
+              : column;
+          }),
           nowLine:
             !isToday || now === undefined
               ? undefined

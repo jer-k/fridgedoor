@@ -92,8 +92,13 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts) {
  *
  * Inherits the Orchard colour scheme and density. Set `--fd-time-grid-height`
  * on a containing element to size the panel. Narrow panels scroll horizontally
- * when the date columns need more space for their controls.
+ * when the date columns need more space for their controls. The grid reveals
+ * today's column on mount and when scrolling to now by default.
  */
 export function TimeGrid<M>(h: Html.H<M>, options: TimeGridOptions<M>) {
-  return CalendarTimeGrid(h, { ...options, view: (grid) => timeGridView(h, grid) });
+  return CalendarTimeGrid(h, {
+    ...options,
+    props: { scrollToCurrentDay: true, ...options.props },
+    view: (grid) => timeGridView(h, grid),
+  });
 }

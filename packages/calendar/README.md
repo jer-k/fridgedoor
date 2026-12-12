@@ -686,8 +686,11 @@ zone change. While today is visible, a Model-gated subscription reads the
 clock on minute boundaries. It stops once today leaves the display. A
 long-lived future range can refresh through the scroll-to-now control or by
 changing its inputs. The first clock reading and explicit scroll requests
-run the ref-based scroll command. It scrolls only the timeline, using the
-current wall time when today is visible or `scrollToHour` (default 7).
+run the ref-based scroll command. The timeline scrolls vertically to the
+current wall time when today is in the range or `scrollToHour` (default 7).
+Consumers with a horizontally scrolling `frame` can set `scrollToCurrentDay`
+to also reveal today's `column` in that frame. Render both parts to enable
+the horizontal adjustment.
 
 TimeGrid uses `@fridgedoor/calendar/ui/base.css` for its schedule layout. Add
 `@fridgedoor/calendar/ui/default.css` to apply the theme tokens above.
