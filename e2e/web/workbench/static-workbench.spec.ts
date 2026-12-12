@@ -67,3 +67,30 @@ test("the built Orchard palette follows the system and explicit themes", async (
   await avatar.evaluate((element) => element.parentElement?.setAttribute("data-theme", "dark"));
   await expect(avatar).toHaveCSS("color", dark);
 });
+
+test("the built Orchard card uses the bundled display and body fonts", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/__workbench/UpNextCardExample/upcoming?bare");
+  const card = page.getByRole("article");
+  const title = card.getByRole("heading", { name: "Morning at the garden" });
+
+  await expect(title).toBeVisible();
+  await expect(title).toHaveCSS("font-family", /^"?Fraunces"?/);
+  await expect(card).toHaveCSS("font-family", /^"?Figtree"?/);
+  await expect(card).toHaveCSS("background-color", "rgb(255, 254, 250)");
+
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+
+    return [...document.fonts].flatMap((face) => (face.status === "loaded" ? [face.family] : []));
+  });
+
+  expect(loaded).toEqual(expect.arrayContaining(["Fraunces", "Figtree"]));
+
+  for (const font of ["figtree", "fraunces"]) {
+    const license = await page.request.get(`/licenses/${font}-ofl.txt`);
+
+    await expect(license).toBeOK();
+    expect(await license.text()).toContain("SIL Open Font License, Version 1.1");
+  }
+});

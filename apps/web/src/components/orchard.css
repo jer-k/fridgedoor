@@ -1,21 +1,41 @@
+@font-face {
+  font-family: Figtree;
+  src: url("../fonts/figtree-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Fraunces;
+  src: url("../fonts/fraunces-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :where(:root) {
   color-scheme: light dark;
 }
 
 :where(:root, [data-theme="light"], [data-theme="dark"]) {
-  --fd-orchard-canvas: light-dark(#f7f4e9, #181e19);
-  --fd-orchard-surface: light-dark(#fffcf3, #232d26);
-  --fd-orchard-ink: light-dark(#24362a, #f6f2e6);
-  --fd-orchard-muted: light-dark(#566357, #b7c5b8);
-  --fd-orchard-line: light-dark(#e4ddce, #415045);
-  --fd-orchard-accent: light-dark(#2d5941, #a5d7b7);
-  --fd-orchard-accent-surface: light-dark(#e7eee2, #31463a);
+  --fd-orchard-canvas: light-dark(#f6f4e9, #24221e);
+  --fd-orchard-surface: light-dark(#fffefa, #2d2a25);
+  --fd-orchard-tint: light-dark(#efecdf, #39352e);
+  --fd-orchard-ink: light-dark(#292921, #f4efe4);
+  --fd-orchard-muted: light-dark(#5d5a4b, #c3baaa);
+  --fd-orchard-line: light-dark(#e9e6d8, #474239);
+  --fd-orchard-accent: light-dark(#265640, #a7d7b8);
+  --fd-orchard-accent-surface: light-dark(#e7eee2, #304136);
   --fd-orchard-on-accent: var(--fd-orchard-canvas);
-  --fd-orchard-control-border: var(--fd-orchard-muted);
+  --fd-orchard-control-border: light-dark(#898171, #938878);
   --fd-orchard-focus: var(--fd-orchard-accent);
   --fd-orchard-warning: light-dark(#873d20, #ffbd91);
-  --fd-orchard-font: system-ui, sans-serif;
-  --fd-orchard-heading-font: Georgia, "Times New Roman", serif;
+  --fd-orchard-font: Figtree, system-ui, sans-serif;
+  --fd-orchard-heading-font: Fraunces, Georgia, "Times New Roman", serif;
+  --fd-orchard-heading-spacing: -0.035em;
+  --fd-orchard-panel-shadow:
+    0 4px 14px light-dark(#5844280e, #0004), 0 1px 1px light-dark(#534d330f, #0003);
   --fd-orchard-panel-radius: 1.25rem;
   --fd-orchard-control-radius: 0.75rem;
   --fd-orchard-touch-target: 44px;

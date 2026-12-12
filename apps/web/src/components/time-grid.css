@@ -61,7 +61,8 @@
   padding-inline: 0.25em;
   border-inline-start-color: var(--fd-orchard-line);
   font-family: var(--fd-orchard-heading-font);
-  font-weight: 700;
+  font-weight: 610;
+  letter-spacing: var(--fd-orchard-heading-spacing);
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="day-header"][data-today] {
@@ -83,7 +84,7 @@
 
 .fd-time-grid[data-calendar-root][data-view]
   :is([data-part="day-column"], [data-part="day-header"])[data-today] {
-  background-color: var(--fd-orchard-accent-surface);
+  background-color: var(--fd-orchard-tint);
 }
 
 .fd-time-grid[data-calendar-root][data-view]
@@ -169,13 +170,13 @@
 .fd-time-grid[data-calendar-root][data-view] button[data-selected] {
   border-color: var(--fd-orchard-accent);
   border-inline-start-color: var(--fd-time-grid-event-accent, var(--fd-orchard-accent));
-  background: var(--fd-orchard-accent-surface);
+  background: var(--fd-orchard-tint);
   box-shadow: inset 0 0 0 1px var(--fd-orchard-accent);
 }
 
 @media (hover: hover) {
   .fd-time-grid[data-calendar-root][data-view] button:hover {
-    background: var(--fd-orchard-accent-surface);
+    background: var(--fd-orchard-tint);
   }
 }
 
@@ -208,6 +209,13 @@
 .fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view]
   :is([data-part="day-band"], [data-part="scroller"]) {
   touch-action: pan-y pinch-zoom;
+}
+
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view]
+  :is([data-part="hour-label"], [data-part="all-day-label"], [data-part="day-header"]) {
+  padding-inline: 0.15em;
+  text-align: center;
+  white-space: normal;
 }
 
 .fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] [data-part="time-slot"]::before {

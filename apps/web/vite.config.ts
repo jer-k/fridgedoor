@@ -98,6 +98,7 @@ export default defineConfig(({ mode }) => {
   if (mode === "workbench-static") {
     return {
       root: fileURLToPath(new URL("./workbench", import.meta.url)),
+      publicDir: "../public",
       plugins: [staticWorkbench],
       build: { outDir: "../dist-workbench", emptyOutDir: true },
     };

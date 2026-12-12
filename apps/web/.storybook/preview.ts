@@ -61,11 +61,12 @@ const preview: Preview = {
   ...componentStyles,
   decorators: [
     ...componentStyles.decorators,
-    (story, { globals }) => ({
+    (story, { globals, title }) => ({
       ...story(),
       dataset: {
         theme: globals["theme"] === "system" ? undefined : globals["theme"],
         density: globals["density"],
+        orchard: /^(App|Household|Tasks)\//.test(title) ? "" : undefined,
       },
     }),
   ],

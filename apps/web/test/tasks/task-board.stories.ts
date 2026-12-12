@@ -26,7 +26,6 @@ const preset = (args: Partial<Args>): Partial<Args> => ({ board: "Chores", live:
 
 const meta: Meta<Args> = {
   title: "Tasks/Task board",
-  globals: { theme: "light" },
   component: componentStory(TaskBoardNoDeps),
   args: boardProps,
   parameters: {

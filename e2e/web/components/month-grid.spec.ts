@@ -71,7 +71,7 @@ test("uses Orchard wall sizing and preserves continuation geometry in both colou
   const startDay = grid.getByRole("button", { name: "Friday, April 3, 2026", exact: true });
 
   await expect(grid).toHaveCSS("font-size", "22px");
-  await expect(grid).toHaveCSS("background-color", "rgb(255, 252, 243)");
+  await expect(grid).toHaveCSS("background-color", "rgb(255, 254, 250)");
   await expect(grid.getByRole("rowheader")).toHaveCount(5);
   await expect(first).toHaveCSS("min-height", "56px");
   await expect(first).toHaveAttribute("data-continues-after", "");
@@ -81,6 +81,6 @@ test("uses Orchard wall sizing and preserves continuation geometry in both colou
   );
 
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(grid).toHaveCSS("background-color", "rgb(35, 45, 38)");
-  await expect(grid).toHaveCSS("color", "rgb(246, 242, 230)");
+  await expect(grid).toHaveCSS("background-color", "rgb(45, 42, 37)");
+  await expect(grid).toHaveCSS("color", "rgb(244, 239, 228)");
 });

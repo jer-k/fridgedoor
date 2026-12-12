@@ -5,6 +5,7 @@
   min-inline-size: 0;
   min-block-size: 0;
   border-radius: var(--fd-orchard-panel-radius);
+  box-shadow: var(--fd-orchard-panel-shadow);
   color-scheme: var(--fd-orchard-color-scheme, light dark);
   color: var(--fd-orchard-ink);
   font: var(--fd-orchard-text-size) / 1.4 var(--fd-orchard-font);

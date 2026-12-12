@@ -5,7 +5,6 @@ import { viewEditorLayer, viewEditorProps } from "./task-view-editor.cases.ts";
 
 const meta: Meta = {
   title: "Tasks/Task view editor",
-  globals: { theme: "light" },
   component: componentStory(TaskViewEditorNoDeps),
   parameters: {
     effect: {

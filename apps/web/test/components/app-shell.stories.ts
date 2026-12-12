@@ -20,7 +20,6 @@ type Args = {
 
 const meta: Meta<Args> = {
   title: "App/App shell",
-  globals: { theme: "light" },
   component: componentStory(fromCase(AppShellCases.board).component, { target: TaskBoardNoDeps }),
   args: { household: "Chores" },
   parameters: {

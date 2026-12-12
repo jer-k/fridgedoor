@@ -24,19 +24,22 @@
   border-radius: var(--fd-orchard-panel-radius);
   padding: calc(var(--fd-orchard-gap) * 1.5);
   background: var(--fd-orchard-surface);
+  box-shadow: var(--fd-orchard-panel-shadow);
   box-sizing: border-box;
   inline-size: min(100%, 32rem);
   max-block-size: 100%;
   overflow: auto;
   overscroll-behavior: contain;
   color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
   font-size: var(--fd-orchard-text-size);
   overflow-wrap: anywhere;
 }
 
 .calendar-details > h2 {
   margin: 0;
-  font: 500 1.5em / 1.15 var(--fd-orchard-heading-font);
+  font: 610 1.5em / 1.15 var(--fd-orchard-heading-font);
+  letter-spacing: var(--fd-orchard-heading-spacing);
 }
 
 .calendar-details > p {
@@ -48,6 +51,7 @@
   padding: 0;
   border: 0;
   background: transparent;
+  box-shadow: none;
 }
 
 @media (max-width: 36rem) {
