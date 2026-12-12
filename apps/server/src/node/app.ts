@@ -8,11 +8,14 @@ import { NodeIcsFeedAliases } from "./ics-feed-aliases.ts";
 import { IcsFeedHttpLive, IcsFeedPolicyLive } from "./ics-feed-network.ts";
 import { staticApp } from "./static-app.ts";
 import { NodeSyncScheduler } from "./sync-driver.ts";
+import { WeatherProviderNode } from "./weather-provider.ts";
 
 const platform = Layer.mergeAll(IcsFeedHttpLive, IcsFeedPolicyLive, NodeSyncScheduler);
 
 const assets = staticApp(fileURLToPath(new URL("../../../web/dist/", import.meta.url)));
 
-export const NodeApp = HttpRouter.serve(Layer.merge(apiLayer(platform), assets)).pipe(
+export const NodeApp = HttpRouter.serve(
+  Layer.merge(apiLayer(platform, WeatherProviderNode), assets),
+).pipe(
   Layer.provide([DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)), NodeIcsFeedAliases]),
 );

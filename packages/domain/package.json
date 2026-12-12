@@ -15,7 +15,8 @@
     "./health": "./src/health.ts",
     "./lists": "./src/lists.ts",
     "./task-recognition": "./src/task-recognition.ts",
-    "./tasks": "./src/tasks.ts"
+    "./tasks": "./src/tasks.ts",
+    "./weather": "./src/weather.ts"
   },
   "dependencies": {
     "@fridgedoor/calendar": "workspace:*",

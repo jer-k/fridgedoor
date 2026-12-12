@@ -61,6 +61,7 @@ import {
   TaskView,
   TaskViewDetails,
 } from "./tasks.ts";
+import { WeatherGroup } from "./weather.ts";
 
 /** System health endpoint. A failed database probe returns HTTP 503. */
 export class SystemGroup extends HttpApiGroup.make("system").add(
@@ -410,4 +411,5 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   MealsGroup,
   DisplaysGroup,
   CountdownsGroup,
+  WeatherGroup,
 ) {}

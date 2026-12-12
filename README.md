@@ -44,6 +44,9 @@ event when there’s nothing coming up. The remaining agenda includes all-day pl
 other events still in progress. Select an event to see its details. Calendar and household
 changes appear automatically as the display stays open.
 
+Private Node installs can opt in to household weather through the
+[weather API](docs/weather.md).
+
 Check a chore to mark it done and uncheck it to undo. Chores assigned to each person
 have one checkbox per assignee. Shared chores have one checkbox for the household.
 Unfinished one-off chores and current after-completion cycles carry forward when overdue.
