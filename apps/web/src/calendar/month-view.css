@@ -1,0 +1,36 @@
+.calendar-month-view {
+  min-inline-size: 0;
+}
+
+.calendar-month-view .fd-month-grid[data-view="month"][data-calendar-root] {
+  --fd-calendar-week-columns: repeat(7, minmax(0, 1fr));
+  overflow: visible;
+}
+
+.calendar-month-view
+  .fd-month-grid[data-view="month"][data-calendar-root]
+  :is([data-part="day-number"], [data-part="event"], [data-part="overflow-trigger"]) {
+  min-inline-size: 0;
+}
+
+.calendar-month-view .fd-month-grid[data-view="month"][data-calendar-root] [data-part="event"] {
+  inline-size: calc(100% * var(--fd-calendar-event-span) - 2px);
+}
+
+.calendar-month-status {
+  margin-block: 0.5rem 0;
+  color: var(--fd-orchard-muted);
+  font: var(--fd-orchard-text-size) / 1.4 var(--fd-orchard-font);
+}
+
+.calendar-month-status p {
+  margin: 0 0 0.5rem;
+}
+
+@media (width < 30rem) {
+  .calendar-month-view
+    .fd-month-grid[data-view="month"][data-calendar-root]
+    [data-part="day-number"] {
+    inline-size: 100%;
+  }
+}
