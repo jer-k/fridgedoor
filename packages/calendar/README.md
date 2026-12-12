@@ -689,8 +689,8 @@ changing its inputs. The first clock reading and explicit scroll requests
 run the ref-based scroll command. The timeline scrolls vertically to the
 current wall time when today is in the range or `scrollToHour` (default 7).
 Consumers with a horizontally scrolling `frame` can set `scrollToCurrentDay`
-to also reveal today's `column` in that frame. Render both parts to enable
-the horizontal adjustment.
+to also reveal today's `column` in that frame. Render the `frame` and
+`column` parts alongside the `scroller` and `axis` for this adjustment.
 
 TimeGrid uses `@fridgedoor/calendar/ui/base.css` for its schedule layout. Add
 `@fridgedoor/calendar/ui/default.css` to apply the theme tokens above.

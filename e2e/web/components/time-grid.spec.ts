@@ -77,7 +77,9 @@ test("overlapping cards and their slot rail stay tappable across a narrow schedu
 
   await slot.tap();
   await expect(status).toHaveText("2026-10-14T17:30:00Z");
-  await slot.press("ArrowRight");
+  await slot.focus();
+  await expect(slot).toHaveAttribute("tabindex", "0");
+  await page.keyboard.press("ArrowRight");
   const next = schedule.getByRole("button", { name: `10:30 AM, ${thursday}` });
   await expect(next).toBeFocused();
   await next.press("Space");
