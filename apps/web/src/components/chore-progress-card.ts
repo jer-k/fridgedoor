@@ -20,6 +20,8 @@ const partLabels = { morning: "Morning", afternoon: "Afternoon", evening: "Eveni
  * Renders the completion slots supplied by Today, in caller order. Shared chores
  * count once and individual assignments count separately. Skipped and missed
  * slots remain in the total. Repeated slots use their first appearance.
+ * Set `unfinishedFirst` on the wall to list pending and late slots first,
+ * keeping the caller's order within each group and completed slots available for undo.
  *
  * `onToggle` receives a completion target and the requested checked state.
  * A null member identifies a shared slot. Pass updated occurrences to reflect
@@ -29,12 +31,14 @@ export function ChoreProgressCard<M>(
   h: Html.H<M>,
   {
     occurrences,
+    unfinishedFirst = false,
     members,
     onToggle,
     isPending,
     taskBoardHref,
   }: {
     readonly occurrences: ReadonlyArray<TaskOccurrence>;
+    readonly unfinishedFirst?: boolean;
     readonly members: ReadonlyArray<Assignee>;
     readonly onToggle: (target: TaskCompletionTarget, checked: boolean) => M;
     readonly isPending?: (target: TaskCompletionTarget) => boolean;
@@ -52,7 +56,15 @@ export function ChoreProgressCard<M>(
     }
   }
 
-  const rows = Array.from(slots, ([key, { occurrence, slot }]) => {
+  const ordered = Array.from(slots);
+
+  if (unfinishedFirst) {
+    const priority = ({ status }: Slot) => (status === "pending" || status === "late" ? 0 : 1);
+
+    ordered.sort(([, a], [, b]) => priority(a.slot) - priority(b.slot));
+  }
+
+  const rows = ordered.map(([key, { occurrence, slot }]) => {
     const { taskId, occurrenceKey, partOfDay, title, assignees } = occurrence;
     const { memberId, status } = slot;
     const target = { taskId, occurrenceKey, partOfDay, memberId };
@@ -99,7 +111,7 @@ export function ChoreProgressCard<M>(
   });
 
   const total = rows.length;
-  const done = Array.from(slots.values()).filter(({ slot }) => slot.status === "done").length;
+  const done = ordered.filter(([, { slot }]) => slot.status === "done").length;
   const summary = `${done} of ${total} done`;
 
   return h.section

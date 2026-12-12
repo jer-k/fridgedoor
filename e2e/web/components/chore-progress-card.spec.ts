@@ -41,6 +41,11 @@ test("sizes wall targets and distinguishes completed, skipped and missed slots",
   const chores = page.getByRole("region", { name: "Chores" });
 
   const done = chores.getByRole("checkbox", { name: "Pack swim bag, Ada · Morning" });
+  const rows = chores.getByRole("checkbox");
+  await expect(rows.nth(0)).toHaveAccessibleName("Set the table, Ada, Max");
+  await expect(rows.nth(1)).toHaveAccessibleName("Pack swim bag, Max · Morning");
+  await expect(rows.nth(2)).toHaveAccessibleName("Take out recycling");
+  await expect(rows.nth(3)).toHaveAccessibleName("Pack swim bag, Ada · Morning");
   await expect(done).toBeChecked();
   expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(56);
 
@@ -50,6 +55,15 @@ test("sizes wall targets and distinguishes completed, skipped and missed slots",
   await expect(skipped).toHaveAccessibleDescription("Skipped");
   await expect(missed).toBeDisabled();
   await expect(missed).toHaveAccessibleDescription("Missed");
+
+  await done.focus();
+  await page.keyboard.press("Space");
+  await expect(done).not.toBeChecked();
+  await expect(done).toBeFocused();
+  await expect(rows.nth(1)).toHaveAccessibleName("Pack swim bag, Ada · Morning");
+  await page.keyboard.press("Space");
+  await expect(done).toBeChecked();
+  await expect(done).toBeFocused();
 });
 
 test("keeps a saving slot stable while another assignment changes", async ({ page }) => {

@@ -79,6 +79,7 @@ export const ChoreProgressCardExample = Html.component({
       .children(
         ChoreProgressCard(h, {
           occurrences,
+          unfinishedFirst: h.props.density === "wall",
           members: household,
           onToggle: (target, checked) =>
             ChoreProgressCardExampleMessage.ToggledChore({ target, checked }),
