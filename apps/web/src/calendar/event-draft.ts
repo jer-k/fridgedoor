@@ -36,8 +36,12 @@ export const OpenEventEditor = Schema.Struct({
 
 export type EventDraft = typeof EventDraft.Type;
 
-/** Imported ICS masters always carry a DTSTAMP, including imports made before the editor existed. */
-export function isOneOff(event: Event): boolean {
+/**
+ * The ICS parser supplies DTSTAMP even when absent from the input. The stored model
+ * cannot distinguish these imports from API clients that also supplied a stamp.
+ * Exclude both here and check the calendar source separately before every write.
+ */
+export function isEligibleForLocalEditor(event: Event): boolean {
   return (
     event.rrule === undefined &&
     event.rdates === undefined &&
@@ -50,7 +54,7 @@ export function isOneOff(event: Event): boolean {
 }
 
 export function isEditableEvent({ value: { event, overrides } }: typeof StoredEvent.Type): boolean {
-  return overrides.length === 0 && isOneOff(event);
+  return overrides.length === 0 && isEligibleForLocalEditor(event);
 }
 
 export function matchesEditableOccurrence(

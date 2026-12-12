@@ -80,9 +80,13 @@ use the display’s time zone. A timed event saved in a named zone opens in that
 If a new start or end falls in a skipped or repeated daylight-saving hour, choose a different time.
 For an all-day event, **Last day** is the final date on which it appears.
 
-Imported and repeating events are read-only. If another device changes an event while
-you edit it, the drawer keeps your draft. Copy any changes you want to keep, then
-cancel and reopen the event to see the latest revision.
+Imported and repeating events are read-only. The editor also excludes local events with
+a `DTSTAMP` field. Manual ICS imports always receive this field, and the stored data
+cannot distinguish them from events stamped by another API client.
+
+If another device changes an event while you edit it, the drawer keeps your draft.
+Copy any changes you want to keep, then cancel and reopen the event to see the latest
+revision.
 
 Share a specific day and person with a link such as
 `/calendar?date=2026-12-12&calendarView=month&member=ada`. Use `calendarView=day` or

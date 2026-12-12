@@ -85,7 +85,7 @@ it("preserves second precision, the original duration and unsupported fields on 
   expect(changed.duration).toBeUndefined();
 });
 
-it("keeps recurrence, exclusions, detached instances and imported masters read-only", () => {
+it("keeps recurring, detached, stamped and cancelled events read-only", () => {
   expect(isEditableEvent(stored(event))).toBe(true);
 
   for (const patch of [
@@ -93,6 +93,8 @@ it("keeps recurrence, exclusions, detached instances and imported masters read-o
     { rdates: [start] },
     { exdates: [start] },
     { dtstamp: "1970-01-01T00:00:00Z" },
+    { dtstamp: "2026-03-08T09:00:00Z" },
+    { status: "cancelled" },
     { provider: { source: "google" } },
     { extra: { properties: [["recurrence-id", {}, "date-time", "2026-03-08T09:30:45Z"]] } },
   ] as const) {

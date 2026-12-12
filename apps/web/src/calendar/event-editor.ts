@@ -14,7 +14,7 @@ import {
   eventEditorZone,
   existingEventDraft,
   isEditableEvent,
-  isOneOff,
+  isEligibleForLocalEditor,
   matchesEditableOccurrence,
   OpenEventEditor,
 } from "./event-draft.ts";
@@ -106,7 +106,7 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
         function* ({ event, version }: typeof SaveLocalEventArgs.Type) {
           const { calendarId, uid } = event;
 
-          if (!isOneOff(event)) return yield* Effect.fail("read-only" as const);
+          if (!isEligibleForLocalEditor(event)) return yield* Effect.fail("read-only" as const);
 
           const calendar = yield* api.calendars.get({ params: { calendarId } });
 
