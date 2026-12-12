@@ -265,7 +265,15 @@ for (const database of databases) {
                 assignees: [ada.id],
               },
             }),
-            [{ departure: details.departure, items: details.items, progress: details.progress }],
+            [
+              {
+                departure: details.departure,
+                eventVersion: details.eventVersion,
+                travelVersion: details.travelVersion,
+                items: details.items,
+                progress: details.progress,
+              },
+            ],
           );
 
           for (const query of [
@@ -663,6 +671,56 @@ for (const database of databases) {
           });
           assert.deepEqual((yield* details()).items, []);
         }),
+    );
+
+    it.effect("distinguishes delayed checklists after restoring a title or travel time", () =>
+      Effect.gen(function* () {
+        const { events, departurePreparation } = yield* client;
+        const { choices, choice, created } = yield* seed();
+        yield* departurePreparation.change({ params, payload: link(choices, choice.target) });
+        const [linked] = yield* departurePreparation.list({ query: range });
+        const [original] = yield* events.departures({ query: range });
+        assert.isDefined(linked);
+        assert.isDefined(original);
+        assert.equal(original.eventVersion, created.version);
+        assert.equal(original.travelVersion, choices.travelVersion);
+        assert.equal(linked.eventVersion, original.eventVersion);
+        assert.equal(linked.travelVersion, original.travelVersion);
+
+        const renamed = yield* events.update({
+          params,
+          payload: {
+            version: created.version,
+            value: { event: { ...appointment, title: "Soccer" }, overrides: [] },
+          },
+        });
+
+        const restored = yield* events.update({
+          params,
+          payload: { version: renamed.version, value: created.value },
+        });
+
+        const [sameTitle] = yield* events.departures({ query: range });
+        assert.deepEqual(sameTitle, { ...original, eventVersion: restored.version });
+        assert.notEqual(restored.version, linked.eventVersion);
+        assert.deepEqual(yield* departurePreparation.list({ query: range }), []);
+
+        const travel = yield* events.getTravel({ params });
+
+        const cleared = yield* events.setTravel({
+          params,
+          payload: { ...travel, travelMinutes: null },
+        });
+
+        const reset = yield* events.setTravel({
+          params,
+          payload: { ...cleared, travelMinutes: 20 },
+        });
+
+        const [sameTime] = yield* events.departures({ query: range });
+        assert.deepEqual(sameTime, { ...sameTitle, travelVersion: reset.version });
+        assert.notEqual(reset.version, linked.travelVersion);
+      }),
     );
 
     it.effect(

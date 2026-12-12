@@ -47,6 +47,7 @@ export const PreparationDeparture = Schema.Struct({
 
 /** Full checklist and compact status totals for one departure. */
 export const PreparationChecklist = Schema.Struct({
+  ...eventRevisions,
   departure: PreparationDeparture,
   items: Schema.Array(PreparationItem),
   progress: Schema.Struct({
@@ -72,7 +73,6 @@ export const PreparationUnavailable = Schema.TaggedStruct("Unavailable", {
 });
 
 const available = {
-  ...eventRevisions,
   ...planRevision,
   canLink: Schema.Boolean,
 };
@@ -89,6 +89,7 @@ export const DeparturePreparation = Schema.Union([PreparationUnavailable, Prepar
 /** The available slots and current link mutation preconditions for a supported event. */
 export const PreparationChoicesAvailable = Schema.TaggedStruct("Available", {
   ...available,
+  ...eventRevisions,
   choices: Schema.Array(PreparationChoice),
 });
 

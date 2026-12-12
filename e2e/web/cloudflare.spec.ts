@@ -282,6 +282,18 @@ test.describe("shared workerd roster", () => {
 
       expect(completed.ok()).toBe(true);
 
+      const departures = await request.get("/api/departures", {
+        params: {
+          from: "2099-03-01T08:40:00Z",
+          to: "2099-03-01T09:00:00Z",
+          timeZone,
+          calendars: calendarId,
+        },
+      });
+
+      expect(departures.ok()).toBe(true);
+      expect(await departures.json()).toMatchObject([{ eventVersion, travelVersion }]);
+
       const today = await request.get("/api/departure-preparation", {
         params: {
           from: "2099-03-01T08:40:00Z",
@@ -294,7 +306,12 @@ test.describe("shared workerd roster", () => {
       expect(today.ok()).toBe(true);
       expect(await today.json()).toMatchObject([
         {
-          departure: { calendarId, departureInstant: "2099-03-01T08:40:00Z" },
+          eventVersion,
+          travelVersion,
+          departure: {
+            calendarId,
+            departureInstant: "2099-03-01T08:40:00Z",
+          },
           items: [
             {
               linkId: (await linked.json()).linkId,

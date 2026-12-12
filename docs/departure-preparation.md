@@ -34,6 +34,13 @@ projects choices up to the departure in the board's time zone, including
 unfinished overdue chores. Shared slots, completed and skipped slots, and slots
 already linked to another active checklist are ineligible.
 
+Each checklist includes the same `eventVersion` and `travelVersion`
+as the corresponding row from `GET /api/departures`. When combining reads,
+match both revisions along with the calendar ID, UID, recurrence key and
+departure instant. Discard mismatches even when the title and time look the
+same. A rename or a travel reset can invalidate links before a delayed response
+arrives. The underlying chores stay in Tasks.
+
 ## Change a link
 
 Send `PUT /api/calendars/:calendarId/events/:uid/preparation` with the

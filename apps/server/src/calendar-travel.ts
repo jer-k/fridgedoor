@@ -137,8 +137,16 @@ const makeCalendarTravel = Effect.gen(function* () {
           orElse: () => Effect.void,
         });
 
-        const settings = yield* sql<{ calendar_id: string; uid: string; travel_minutes: number }>`
-          SELECT calendar_id, uid, travel_minutes ${active}
+        const settings = yield* sql<{
+          calendar_id: string;
+          uid: string;
+          travel_minutes: number;
+          event_version: string;
+          travel_version: string;
+        }>`
+          SELECT t.calendar_id, t.uid, t.travel_minutes, e.version AS event_version, t.version AS travel_version
+          FROM (SELECT calendar_id, uid, travel_minutes, version ${active}) t
+          JOIN ${events} e ON e.calendar_id = t.calendar_id AND e.uid = t.uid
         `;
 
         if (settings.length === 0) return { occurrences: [], settings };
@@ -160,11 +168,8 @@ const makeCalendarTravel = Effect.gen(function* () {
       }),
     );
 
-    const minutesByEvent = new Map(
-      settings.map(({ calendar_id, uid, travel_minutes }) => [
-        JSON.stringify([calendar_id, uid]),
-        travel_minutes,
-      ]),
+    const settingsByEvent = new Map(
+      settings.map((row) => [JSON.stringify([row.calendar_id, row.uid]), row]),
     );
 
     const result: Array<typeof Departure.Type> = [];
@@ -172,11 +177,17 @@ const makeCalendarTravel = Effect.gen(function* () {
     for (const occurrence of occurrences) {
       if (!("startInstant" in occurrence)) continue;
 
-      const travelMinutes = minutesByEvent.get(
+      const setting = settingsByEvent.get(
         JSON.stringify([occurrence.event.calendarId, occurrence.uid]),
       );
 
-      if (travelMinutes === undefined) continue;
+      if (setting === undefined) continue;
+
+      const {
+        travel_minutes: travelMinutes,
+        event_version: eventVersion,
+        travel_version: travelVersion,
+      } = setting;
 
       const departure = Temporal.Instant.from(occurrence.startInstant).subtract({
         minutes: travelMinutes,
@@ -186,7 +197,13 @@ const makeCalendarTravel = Effect.gen(function* () {
         Temporal.Instant.compare(departure, start) >= 0 &&
         Temporal.Instant.compare(departure, end) < 0
       ) {
-        result.push({ occurrence, travelMinutes, departureInstant: departure.toString() });
+        result.push({
+          occurrence,
+          travelMinutes,
+          eventVersion,
+          travelVersion,
+          departureInstant: departure.toString(),
+        });
       }
     }
 

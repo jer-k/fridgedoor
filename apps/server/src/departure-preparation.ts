@@ -44,6 +44,8 @@ type Checklist = typeof PreparationChecklist.Type;
 
 type Departure = typeof PreparationDeparture.Type;
 
+type DepartureDetails = Pick<Checklist, "departure" | "eventVersion" | "travelVersion">;
+
 type Item = typeof PreparationItem.Type;
 
 type Change = typeof PreparationChange.Type.change;
@@ -71,6 +73,8 @@ interface LinkRow {
 
 interface ChecklistRow extends LinkRow {
   readonly event_data: string;
+  readonly event_version: string;
+  readonly travel_version: string;
   readonly travel_minutes: number;
   readonly task_data: string;
   readonly status: Item["status"] | null;
@@ -175,12 +179,15 @@ function toItem(row: ChecklistRow): Item {
   };
 }
 
-function checklist(departure: Departure, items: ReadonlyArray<Item>): Checklist {
+function checklist(
+  { departure, eventVersion, travelVersion }: DepartureDetails,
+  items: ReadonlyArray<Item>,
+): Checklist {
   const progress = { pending: 0, done: 0, skipped: 0 };
 
   for (const item of items) progress[item.status]++;
 
-  return { departure, items, progress };
+  return { departure, eventVersion, travelVersion, items, progress };
 }
 
 const makeDeparturePreparation = Effect.gen(function* () {
@@ -221,7 +228,8 @@ const makeDeparturePreparation = Effect.gen(function* () {
 
   const readChecklist = (filter: Statement.Fragment) => sql<ChecklistRow>`
     SELECT l.id, l.task_id, l.task_version, l.member_id, l.member_version, l.part_of_day,
-      e.data AS event_data, t.travel_minutes, a.data AS task_data, c.status
+      e.data AS event_data, p.event_version, p.travel_version, t.travel_minutes,
+      a.data AS task_data, c.status
     ${liveLinks}
     LEFT JOIN ${completions} c ON c.task_id = l.task_id AND c.occurrence_key = 'once'
       AND c.part_of_day = l.part_of_day AND c.slot = l.member_id
@@ -277,7 +285,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
 
     return PreparationAvailable.make({
       ...current,
-      ...checklist(current.departure, rows.map(toItem)),
+      ...checklist(current, rows.map(toItem)),
     });
   }, readSnapshot);
 
@@ -377,7 +385,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
       ${calendarFilter} ${assigneeFilter}
     `);
 
-    const groups = new Map<string, { departure: Departure; items: Array<Item> }>();
+    const groups = new Map<string, DepartureDetails & { items: Array<Item> }>();
 
     for (const row of rows) {
       const event = readEvent(row.event_data);
@@ -387,6 +395,8 @@ const makeDeparturePreparation = Effect.gen(function* () {
       if (entry === undefined) {
         groups.set(key, {
           departure: asDeparture(event, row.travel_minutes),
+          eventVersion: row.event_version,
+          travelVersion: row.travel_version,
           items: [toItem(row)],
         });
       } else {
@@ -394,7 +404,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
       }
     }
 
-    return Array.from(groups.values(), ({ departure, items }) => checklist(departure, items));
+    return Array.from(groups.values(), (entry) => checklist(entry, entry.items));
   });
 
   /** The task lock serializes slot claims across departures and keeps eligibility stable against task edits and completion writes. */
