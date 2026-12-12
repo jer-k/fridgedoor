@@ -1,4 +1,9 @@
-import { UtcValue } from "../../packages/calendar/src/model-entry.ts";
+import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
+import {
+  OnceSchedule,
+  RepeatingSchedule,
+  type TaskOccurrence,
+} from "../../packages/domain/src/tasks.ts";
 import { expect, test } from "@playwright/test";
 
 test("serves the SPA and allows task completion, undo and reordering without signing in on workerd", async ({
@@ -9,7 +14,6 @@ test("serves the SPA and allows task completion, undo and reordering without sig
 
   expect(health.ok()).toBe(true);
   expect(await health.json()).toEqual({ status: "ok", database: dialect });
-  expect(await (await request.get("/api/members")).json()).toEqual([]);
 
   const root = await request.get("/");
   const deepLink = await request.get("/settings/calendars");
@@ -111,6 +115,113 @@ test("serves the SPA and allows task completion, undo and reordering without sig
     expect(changed).toMatchObject({ position: 4, partsOfDay: ["evening"] });
   } finally {
     await request.delete(`/api/tasks/${id}`, { params: { version } });
+  }
+});
+
+test("matches the 200th member in task occurrences and rejects a 201st filter ID", async ({
+  request,
+}) => {
+  expect(await (await request.get("/api/members")).json()).toEqual([]);
+
+  const memberId = crypto.randomUUID();
+  const taskId = crypto.randomUUID();
+  const memberPath = `/api/members/${memberId}`;
+  const taskPath = `/api/tasks/${taskId}`;
+
+  const member = await request.post("/api/members", {
+    data: { id: memberId, name: "Ada", colour: "blue" },
+  });
+
+  expect(member.status()).toBe(201);
+  const { version: memberVersion } = await member.json();
+
+  const task = await request.post("/api/tasks", {
+    data: {
+      id: taskId,
+      title: "Water plants",
+      assignees: [memberId],
+      partsOfDay: [],
+      schedule: OnceSchedule.make({}),
+      completion: "each",
+      position: 0,
+    },
+  });
+
+  expect(task.status()).toBe(201);
+  const { version } = await task.json();
+
+  try {
+    const params = new URLSearchParams({
+      from: "2026-01-01T00:00:00Z",
+      to: "2026-01-02T00:00:00Z",
+      timeZone: "UTC",
+    });
+
+    for (let i = 0; i < 199; i++) params.append("members", `member-${i}`);
+    params.append("members", memberId);
+
+    const filtered = await request.get("/api/task-occurrences", { params });
+    expect(filtered.status()).toBe(200);
+    const occurrences: ReadonlyArray<TaskOccurrence> = await filtered.json();
+    expect(occurrences.find((item) => item.taskId === taskId)?.slots).toMatchObject([{ memberId }]);
+
+    const over = new URLSearchParams([["members", "overflow"], ...params]);
+    expect((await request.get("/api/task-occurrences", { params: over })).status()).toBe(400);
+  } finally {
+    await request.delete(taskPath, { params: { version } });
+    await request.delete(memberPath, { params: { version: memberVersion } });
+  }
+});
+
+test("reads 120 days of daily task occurrences with a completion after the range on workerd", async ({
+  request,
+}) => {
+  const taskId = crypto.randomUUID();
+  const start = "1969-01-01";
+  const lastKey = "date:1969-04-30";
+  const timeZone = "UTC";
+  const to = "1969-05-01T00:00:00Z";
+
+  const task = await request.post("/api/tasks", {
+    data: {
+      id: taskId,
+      title: "Water plants",
+      assignees: [],
+      partsOfDay: [],
+      schedule: RepeatingSchedule.make({
+        start: DateValue.make({ value: start }),
+        rrule: { freq: "DAILY", count: 120 },
+      }),
+      completion: "each",
+      position: 0,
+    },
+  });
+
+  expect(task.status()).toBe(201);
+  const { version } = await task.json();
+
+  try {
+    const completion = await request.put("/api/task-completions", {
+      params: { timeZone },
+      data: { taskId, occurrenceKey: lastKey, partOfDay: null, status: "done" },
+    });
+
+    expect(completion.ok()).toBe(true);
+
+    const result = await request.get("/api/task-occurrences", {
+      params: { from: `${start}T00:00:00Z`, to, timeZone },
+    });
+
+    expect(result.status()).toBe(200);
+    const items: ReadonlyArray<TaskOccurrence> = await result.json();
+    const occurrences = items.filter((item) => item.taskId === taskId);
+    expect(occurrences).toHaveLength(120);
+    expect(occurrences[0]?.occurrenceKey).toBe(`date:${start}`);
+    const last = occurrences.at(-1);
+    expect(last).toMatchObject({ occurrenceKey: lastKey, slots: [{ status: "done" }] });
+    expect(Date.parse(last?.slots[0]?.at ?? "")).toBeGreaterThanOrEqual(Date.parse(to));
+  } finally {
+    await request.delete(`/api/tasks/${taskId}`, { params: { version } });
   }
 });
 
