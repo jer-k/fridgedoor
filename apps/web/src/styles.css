@@ -267,6 +267,21 @@ body {
   }
 }
 
+@media (max-width: 360px) and (orientation: portrait) {
+  .app[data-wall] .app-nav,
+  .app:not([data-wall]) .app-nav {
+    gap: 0;
+    padding-inline: 0.125rem;
+  }
+
+  .app[data-wall] .app-nav a,
+  .app:not([data-wall]) .app-nav a {
+    flex: 1 1 auto;
+    min-inline-size: 44px;
+    padding-inline: 1px;
+  }
+}
+
 [data-task-board] {
   /* Keep sampled edge points a full CSS pixel inside fractional hit-test bounds. */
   --task-target: 45px;

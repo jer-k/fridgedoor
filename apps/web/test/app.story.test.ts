@@ -28,6 +28,14 @@ it("parses a Today member ID and keeps only task preferences on the home route",
   );
 });
 
+it("round-trips a specific shared list with the task and wall preferences", () => {
+  const search = { list: "groceries-1", view: "by-person", density: "wall" } as const;
+  const route = AppRoute.Lists({ search });
+
+  expect(AppRoute.parse(AppRoute.print(route))).toEqual(Option.some(route));
+  expect(Option.getOrThrow(AppRoute.resolve("/lists?list=invalid%2Fid")).invalid).toEqual(["list"]);
+});
+
 it("round-trips the Calendar URL and removes invalid or repeated Calendar inputs", () => {
   const search = {
     view: "by-person",

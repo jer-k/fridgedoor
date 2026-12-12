@@ -105,6 +105,7 @@ interface MeasuredBox {
 }
 
 interface ScrollBox extends MeasuredBox {
+  matches?(selector: string): boolean;
   scrollTop: number;
   readonly clientHeight: number;
 }
@@ -114,6 +115,7 @@ interface HorizontalBox {
 }
 
 interface HorizontalFrame extends HorizontalBox {
+  matches?(selector: string): boolean;
   scrollLeft: number;
   readonly clientLeft: number;
   readonly clientWidth: number;
@@ -159,8 +161,14 @@ function revealColumn(frame: HorizontalFrame, column: HorizontalBox) {
 /** Scroll to a wall-clock position and optionally reveal a day in the grid's own frame. */
 export const ScrollTimeGrid = Command.make(
   "ScrollTimeGrid",
-  { args: { minutes: Schema.Finite, day: Schema.optionalKey(DateString) } },
-  ({ minutes, day }) =>
+  {
+    args: {
+      minutes: Schema.Finite,
+      day: Schema.optionalKey(DateString),
+      skipWhenFocused: Schema.optionalKey(Schema.Boolean),
+    },
+  },
+  ({ minutes, day, skipWhenFocused }) =>
     Renderer.Refs.use((refs) =>
       Effect.gen(function* () {
         const viewport = yield* refs.lookup(TimeGridScrollerRef);
@@ -173,19 +181,27 @@ export const ScrollTimeGrid = Command.make(
         if (!("getBoundingClientRect" in scroller) || !("getBoundingClientRect" in axis.value))
           return;
 
-        const bounds = axis.value.getBoundingClientRect();
-        scroller.scrollTop +=
-          bounds.top -
-          scroller.getBoundingClientRect().top +
-          (bounds.height * minutes) / 1440 -
-          scroller.clientHeight / 4;
+        const frame = day === undefined ? Option.none() : yield* refs.lookup(TimeGridFrameRef);
 
-        if (day === undefined) return;
+        const column =
+          day === undefined ? Option.none() : yield* refs.lookup(TimeGridColumnRef.at(day));
 
-        const frame = yield* refs.lookup(TimeGridFrameRef);
-        const column = yield* refs.lookup(TimeGridColumnRef.at(day));
+        if (!skipWhenFocused || !scroller.matches?.(":focus-within")) {
+          const bounds = axis.value.getBoundingClientRect();
+          scroller.scrollTop +=
+            bounds.top -
+            scroller.getBoundingClientRect().top +
+            (bounds.height * minutes) / 1440 -
+            scroller.clientHeight / 4;
+        }
 
-        if (Option.isSome(frame) && Option.isSome(column)) revealColumn(frame.value, column.value);
+        if (
+          Option.isSome(frame) &&
+          Option.isSome(column) &&
+          (!skipWhenFocused || !frame.value.matches?.(":focus-within"))
+        ) {
+          revealColumn(frame.value, column.value);
+        }
       }),
     ),
 );
@@ -322,7 +338,7 @@ function destination(props: TimeGridProps, key: string, move: typeof NavigationK
   }
 }
 
-function scroll(props: TimeGridProps, now: number | null) {
+function scroll(props: TimeGridProps, now: number | null, initial = false) {
   const today = now === null ? undefined : localDay(now, props.zone);
   const day = today !== undefined && dates(props).includes(today) ? today : undefined;
   const minutes = now !== null && day !== undefined ? nowPosition(now, day, props.zone) : undefined;
@@ -330,6 +346,7 @@ function scroll(props: TimeGridProps, now: number | null) {
   return ScrollTimeGrid.make({
     minutes: minutes ?? 60 * (props.scrollToHour ?? 7),
     ...(props.scrollToCurrentDay === true && day !== undefined && { day }),
+    ...(initial && { skipWhenFocused: true }),
   }).pipe(Command.asNoop);
 }
 
@@ -439,7 +456,7 @@ export const timeGridBehavior: TimeGridBehavior = {
 
       const next = $.evolve({ now, clockKey: key });
 
-      return $.model.now === null ? next.run(scroll($.props, now)) : next;
+      return $.model.now === null ? next.run(scroll($.props, now, true)) : next;
     },
     RequestedScrollToNow: ($) =>
       $.run(ReadTimeGridScrollTime.make({ clockKey: clockKey($.props) })),
