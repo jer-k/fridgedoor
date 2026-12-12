@@ -36,7 +36,7 @@
   margin-inline-start: auto;
 }
 
-:where(.section-header__action > :is(button, a[href])) {
+.section-header__action > :is(button, a[href]) {
   box-sizing: border-box;
   min-block-size: var(--fd-orchard-target-size);
   min-inline-size: var(--fd-orchard-target-size);
