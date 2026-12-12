@@ -11,6 +11,8 @@ import carouselDefault from "@fridgedoor/components/carousel/default.css?inline"
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
 import overflowGroupBase from "@fridgedoor/components/overflow-group/base.css?inline";
 import overflowGroupDefault from "@fridgedoor/components/overflow-group/default.css?inline";
+import flipClockBase from "@fridgedoor/components/flip-clock/base.css?inline";
+import flipClockDefault from "@fridgedoor/components/flip-clock/default.css?inline";
 import photoDemos from "../test/workbench/photo-demos.css?inline";
 import carouselCases from "../../../packages/components/test/carousel.cases.css?inline";
 import "../../../packages/components/test/overflow-group.cases.css";
@@ -23,12 +25,14 @@ const carouselStyles = styleLayers({
     carousel: carouselBase,
     lightbox: lightboxBase,
     "overflow-group": overflowGroupBase,
+    "flip-clock": flipClockBase,
   },
   themes: {
     pager: pagerDefault,
     carousel: carouselDefault,
     lightbox: lightboxDefault,
     "overflow-group": overflowGroupDefault,
+    "flip-clock": flipClockDefault,
   },
   fixtures: [photoDemos, carouselCases],
 });

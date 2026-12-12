@@ -868,3 +868,57 @@ part to retain calendar selection and roving focus attributes. While a
 keyboard drag is active, DragArea handles the arrow keys before the grid's
 navigation. Use the drop event's item and zone IDs to look up the expanded
 occurrence and destination in the consumer.
+
+# FlipClock
+
+`@fridgedoor/components/flip-clock` is a headless Effect UI wall clock. It reads
+the browser's wall time at second or minute boundaries. It suspends ticking in
+hidden documents, samples immediately when visible again, and skips any
+boundaries missed during a delayed wake.
+
+```ts
+import { FlipClock } from "@fridgedoor/components/flip-clock";
+import "@fridgedoor/components/flip-clock/base.css";
+import "@fridgedoor/components/flip-clock/default.css";
+
+FlipClock(h, {
+  props: { label: "Kitchen clock", timeZone: "America/Los_Angeles", showSeconds: true },
+  view: (clock) =>
+    clock
+      .root(h.div)
+      .children(
+        clock.segments.map(({ key, part, type, value }) =>
+          part(h.span.key(key)).children(
+            type === "digit" ? clock.value(h.span).children(value) : value,
+          ),
+        ),
+      ),
+});
+```
+
+| Prop          | Default            | Meaning                                                 |
+| ------------- | ------------------ | ------------------------------------------------------- |
+| `label`       | The formatted time | Optional context before the accessible time.            |
+| `locale`      | Browser locale     | A locale understood by `Intl.DateTimeFormat`.           |
+| `timeZone`    | Browser time zone  | A time zone understood by `Intl.DateTimeFormat`.        |
+| `hour12`      | Locale preference  | Set `true` for 12-hour time or `false` for 00–23 hours. |
+| `showSeconds` | `false`            | Include seconds and update at each second boundary.     |
+
+An invalid locale falls back to the browser locale without changing the
+time zone. An invalid time zone falls back to the device zone without
+changing the locale. The first reading arrives when the browser mounts
+the clock in a visible document. Use `clock.text` for a custom plain-text
+display. Place any visual copy inside an `aria-hidden` element, since the
+`root` already exposes the whole time as a timer with live announcements off.
+
+Render `segments` in order and use their keys to replace digits when they
+change. Each changed digit exposes `previous` for custom flips. Updating
+format options or resuming the clock clears any outgoing digits. Reduced
+motion disables flips. Keep `value` directly inside each digit to use the
+provided flip animation.
+
+`base.css` supplies layout and animation. `default.css` adds neutral digit
+cards and follows the system color scheme or a `data-theme` ancestor. Set the
+clock's font size on `root`. Override `--fd-flip-clock-font`,
+`--fd-flip-clock-ink`, `--fd-flip-clock-card`, and `--fd-flip-clock-radius` to
+theme the cards. `--fd-flip-clock-flip-duration` defaults to `360ms`.

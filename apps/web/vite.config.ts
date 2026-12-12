@@ -30,6 +30,7 @@ const workbenchBase = [
   "@fridgedoor/components/pager/base.css",
   "@fridgedoor/components/lightbox/base.css",
   "@fridgedoor/components/overflow-group/base.css",
+  "@fridgedoor/components/flip-clock/base.css",
 ];
 
 const workbenchDefaults = [
@@ -38,6 +39,7 @@ const workbenchDefaults = [
   "@fridgedoor/components/carousel/default.css",
   "@fridgedoor/components/lightbox/default.css",
   "@fridgedoor/components/overflow-group/default.css",
+  "@fridgedoor/components/flip-clock/default.css",
 ];
 
 const workbenchFixtures = [
