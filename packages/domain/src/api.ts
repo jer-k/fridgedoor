@@ -17,6 +17,7 @@ import {
   EditSeries,
   Id,
   IcsUploadTooLarge,
+  LocalEventRemoval,
   Member,
   MemberDetails,
   OccurrenceQuery,
@@ -178,6 +179,12 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
   HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId/events/:uid", {
     params: eventParams,
     query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: CalendarMutationErrors,
+  }),
+  HttpApiEndpoint.post("removeLocal", "/api/calendars/:calendarId/events/:uid/remove", {
+    params: eventParams,
+    payload: LocalEventRemoval,
     success: HttpApiSchema.NoContent,
     error: CalendarMutationErrors,
   }),

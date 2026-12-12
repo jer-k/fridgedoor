@@ -30,6 +30,7 @@ import {
   EditLocalEventAction,
   EventEditorEvents,
   LocalEventEditorNoDeps,
+  RemoveLocalEvent,
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../calendar/event-editor.ts";
@@ -571,6 +572,7 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
       GetStoredEvent.layer,
       SaveLocalEvent.layer,
       SaveRepeatingEvent.layer,
+      RemoveLocalEvent.layer,
       ListCalendars.layer,
       ListMembers.layer,
       ListEventOccurrences.layer,

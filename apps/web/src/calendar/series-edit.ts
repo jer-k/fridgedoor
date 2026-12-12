@@ -1,38 +1,13 @@
 import { endAt, type Event, type TimeValue } from "@fridgedoor/calendar/model";
-import type { StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
+import { isRepeatPresetRule, type StoredEvent } from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Match, Schema } from "effect";
-import {
-  draftFromEvent,
-  hasLocalEventProvenance,
-  isAppEventUid,
-  isEligibleForLocalEditor,
-  isRepeatPresetRule,
-} from "./event-draft.ts";
+import { draftFromEvent } from "./event-draft.ts";
 
 export const SeriesEditScope = Schema.Literals(["this", "following", "all"]);
 
 export type SeriesEditScope = typeof SeriesEditScope.Type;
 
 type Stored = typeof StoredEvent.Type;
-
-export function isLocalEditCalendar(calendar: typeof StoredCalendar.Type, calendarId: string) {
-  return (
-    calendar.source === "local" &&
-    calendar.value.id === calendarId &&
-    calendar.google === undefined &&
-    calendar.caldav === undefined
-  );
-}
-
-export function isEditableSeries({ value: { event, overrides } }: Stored): boolean {
-  return (
-    isAppEventUid(event.uid) &&
-    event.rrule !== undefined &&
-    isRepeatPresetRule(event.rrule) &&
-    isEligibleForLocalEditor(event) &&
-    overrides.every(({ patch }) => patch === undefined || hasLocalEventProvenance(patch))
-  );
-}
 
 export function seriesEditorZone(event: Event, calendarZone: string): string {
   return Match.valueTags(event.start, {

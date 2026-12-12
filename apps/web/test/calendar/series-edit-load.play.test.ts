@@ -12,6 +12,7 @@ import {
   EditLocalEventActionNoDeps,
   LocalEventEditorEvents,
   LocalEventEditorNoDeps,
+  RemoveLocalEvent,
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
@@ -79,9 +80,11 @@ it.effect("handles a missing recurrence chunk and keeps the one-off action and s
 
     const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
-    const writes = Layer.merge(SaveLocalEvent.layer, SaveRepeatingEvent.layerNoDeps).pipe(
-      Layer.provide(api),
-    );
+    const writes = Layer.mergeAll(
+      SaveLocalEvent.layer,
+      SaveRepeatingEvent.layerNoDeps,
+      RemoveLocalEvent.layer,
+    ).pipe(Layer.provide(api));
 
     const reads = GetStoredEvent.toLayer(({ uid }) =>
       Effect.succeed(uid === single.uid ? oneOff : series),

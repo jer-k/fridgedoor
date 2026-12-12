@@ -7,15 +7,17 @@ import {
   UtcValue,
   ZonedValue,
 } from "@fridgedoor/calendar/model";
+import { isAppEventUid } from "@fridgedoor/domain/calendar";
 import { Deferred, Effect, Layer } from "effect";
 import type { Command } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { isAppEventUid, newEventDraft } from "../../src/calendar/event-draft.ts";
+import { newEventDraft } from "../../src/calendar/event-draft.ts";
 import {
   EditLocalEventActionNoDeps,
   LocalEventEditorEvents,
   LocalEventEditorNoDeps,
+  RemoveLocalEvent,
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
@@ -37,6 +39,8 @@ const repeat = HtmlLocator.role("combobox", { name: "Repeat" });
 
 const noSeriesWrites = SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write"));
 
+const noRemovals = RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal"));
+
 const event = {
   uid: "brunch",
   calendarId: "family",
@@ -44,6 +48,70 @@ const event = {
   start: UtcValue.make({ value: "2026-12-12T09:00:00Z" }),
   end: UtcValue.make({ value: "2026-12-12T10:00:00Z" }),
 };
+
+it.effect(
+  "requires confirmation, blocks duplicate removal and keeps the draft after a conflict",
+  () =>
+    Effect.gen(function* () {
+      const pending = yield* Deferred.make<void, "conflict">();
+      const calls: Array<Command.Definition.Args<typeof RemoveLocalEvent>> = [];
+
+      const layers = Layer.mergeAll(
+        SaveLocalEvent.toLayer(() => Effect.die("Unexpected one-off write")),
+        noSeriesWrites,
+        RemoveLocalEvent.toLayer((args) => {
+          calls.push(args);
+
+          return Deferred.await(pending);
+        }),
+      );
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, {
+          initial: { ...newEventDraft("2026-12-12", "family"), title: event.title },
+          original: { value: { event, overrides: [] }, version: "observed" },
+          zone,
+          triggerId: "event-trigger",
+          calendars,
+        });
+
+        const open = HtmlLocator.role("button", { name: "Delete event" });
+        const confirmation = HtmlLocator.role("dialog", { name: "Delete this event?" });
+        const proceed = HtmlLocator.role("button", { name: "Delete this event" });
+        const back = HtmlLocator.role("button", { name: "Back to edit" });
+        const title = HtmlLocator.role("textbox", { name: "Title" });
+
+        yield* play.type(title, "Keep my draft");
+        yield* play.click(open);
+        yield* play.expect(confirmation).toExist();
+        expect(calls).toEqual([]);
+        yield* play.click(back);
+        yield* play.expect(confirmation).toBeAbsent();
+        yield* play.expect(title).toHaveValue("Keep my draft");
+        yield* play.click(open);
+        yield* play.click(proceed);
+        yield* play.expect(back).toBeDisabled();
+        yield* play.expect(HtmlLocator.role("button", { name: "Removing…" })).toBeDisabled();
+        expect(calls).toEqual([
+          {
+            calendarId: "family",
+            uid: "brunch",
+            payload: { scope: "one-off", version: "observed" },
+          },
+        ]);
+
+        yield* Deferred.fail(pending, "conflict");
+        yield* play
+          .expect(Locator.inside(confirmation, HtmlLocator.role("alert")))
+          .toHaveText(/changed on another device/);
+        yield* play.expect(proceed).toBeDisabled();
+        yield* play.click(back);
+        yield* play.expect(title).toHaveValue("Keep my draft");
+        yield* play.expect(open).toBeDisabled();
+        expect(play.root.emitted).toEqual([]);
+      }).pipe(Effect.provide(layers));
+    }).pipe(Effect.provide(TestHost.layer())),
+);
 
 it.effect(
   "keeps the versioned draft and refuses dismissal and duplicate submissions while saving",
@@ -88,7 +156,7 @@ it.effect(
         yield* play.expect(dialog).toExist();
         yield* play.click(cancel);
         expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
-      }).pipe(Effect.provide(Layer.merge(layer, noSeriesWrites)));
+      }).pipe(Effect.provide(Layer.mergeAll(layer, noSeriesWrites, noRemovals)));
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -131,7 +199,7 @@ it.effect("creates one event from a new draft and closes after the write succeed
         },
       ]);
       expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
-    }).pipe(Effect.provide(Layer.merge(save, noSeriesWrites)));
+    }).pipe(Effect.provide(Layer.mergeAll(save, noSeriesWrites, noRemovals)));
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -206,7 +274,7 @@ it.effect("updates repeat labels and retries a failed creation with the same UID
         version: null,
       });
       expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
-    }).pipe(Effect.provide(Layer.merge(layer, noSeriesWrites)));
+    }).pipe(Effect.provide(Layer.mergeAll(layer, noSeriesWrites, noRemovals)));
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -330,7 +398,7 @@ it.effect(
         yield* play.expect(scope).toBeDisabled();
         yield* play.expect(save).toBeDisabled();
         expect(play.root.emitted).toEqual([]);
-      }).pipe(Effect.provide(layer));
+      }).pipe(Effect.provide(Layer.merge(layer, noRemovals)));
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -367,8 +435,9 @@ it.effect("omits the split warning when editing this and following from the firs
       expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
     }).pipe(
       Effect.provide(
-        Layer.merge(
+        Layer.mergeAll(
           save,
+          noRemovals,
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected one-off write")),
         ),
       ),

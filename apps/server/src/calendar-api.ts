@@ -1,6 +1,7 @@
 import type { CalDavError } from "@fridgedoor/calendar/caldav";
-import type { EditError } from "@fridgedoor/calendar";
+import { cancelOccurrence, type EditError } from "@fridgedoor/calendar";
 import type { IcsError } from "@fridgedoor/calendar/ics";
+import { recurrenceKey } from "@fridgedoor/calendar/model";
 import type { NotFound as StoreNotFound, StaleWrite } from "@fridgedoor/calendar/sql";
 import type { IcsFeedError } from "@fridgedoor/calendar/sync";
 import type { GoogleCalendarError } from "@fridgedoor/calendar/google";
@@ -11,7 +12,12 @@ import {
   Conflict,
   IcsUploadTooLarge,
   InvalidCalendarRequest,
+  isEditableEvent,
+  isEditableSeries,
+  isLocalEditCalendar,
+  isRemovableSeries,
   NotFound,
+  ReadOnlyCalendar,
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
 import type { GoogleNotConfigured } from "@fridgedoor/domain/google";
@@ -279,6 +285,78 @@ export const EventsHandlers = HttpApiBuilder.group(
         household.writeEvents(
           params.calendarId,
           store.deleteEvent(params.calendarId, params.uid, query.version).pipe(mapStoreErrors),
+        ),
+      )
+      .handle("removeLocal", ({ params: { calendarId, uid }, payload }) =>
+        household.writeEvents(
+          calendarId,
+          Effect.gen(function* () {
+            const calendar = yield* household.getCalendar(calendarId).pipe(mapStoreErrors);
+
+            if (!isLocalEditCalendar(calendar, calendarId)) {
+              return yield* new ReadOnlyCalendar({ id: calendarId });
+            }
+
+            const stored = yield* store.getEvent(calendarId, uid).pipe(mapStoreErrors);
+            const { event, overrides } = stored.value;
+            const { scope, version } = payload;
+
+            if (stored.version !== version) return yield* new Conflict({ id: uid });
+
+            yield* requireSameId(event.calendarId, calendarId);
+            yield* requireSameId(event.uid, uid);
+
+            if (scope !== "occurrence") {
+              const allowed =
+                scope === "one-off" ? isEditableEvent(stored) : isRemovableSeries(stored);
+
+              if (!allowed) {
+                return yield* new InvalidCalendarRequest({
+                  message: "Event is ineligible for this removal scope",
+                });
+              }
+
+              yield* store.deleteEvent(calendarId, uid, version).pipe(mapStoreErrors);
+
+              return;
+            }
+
+            if (!isEditableSeries(stored)) {
+              return yield* new InvalidCalendarRequest({
+                message: "Series is ineligible for occurrence cancellation",
+              });
+            }
+
+            const { recurrenceId } = payload;
+            const key = recurrenceKey(recurrenceId);
+            const previous = overrides.find((entry) => recurrenceKey(entry.recurrenceId) === key);
+
+            if (previous?.cancelled || previous?.patch?.status === "cancelled") {
+              return yield* new InvalidCalendarRequest({
+                message: "Occurrence is already cancelled",
+              });
+            }
+
+            const updated = yield* Effect.fromResult(
+              cancelOccurrence(event, overrides, recurrenceId, {
+                timeZone: calendar.value.timeZone,
+              }),
+            ).pipe(mapStoreErrors);
+
+            if (
+              !updated.overrides.some(
+                (entry) => entry.cancelled && recurrenceKey(entry.recurrenceId) === key,
+              ) ||
+              updated.overrides.length !== overrides.length + (previous === undefined ? 1 : 0)
+            ) {
+              return yield* new InvalidCalendarRequest({
+                message:
+                  "Cancellation requires the original recurrence key and must preserve every other exception",
+              });
+            }
+
+            yield* store.updateEvent(updated, version).pipe(mapStoreErrors);
+          }),
         ),
       )
       .handle("edit", ({ params, payload }) => {
