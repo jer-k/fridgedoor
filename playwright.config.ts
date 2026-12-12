@@ -31,6 +31,7 @@ const appSpecs = [
   "household.spec.ts",
   "displays.spec.ts",
   "calendar-metadata.spec.ts",
+  "tonight.spec.ts",
 ];
 
 const suites = ["all", "components", "app", "cloudflare"] as const;

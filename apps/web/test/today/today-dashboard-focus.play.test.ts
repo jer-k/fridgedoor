@@ -14,7 +14,7 @@ import {
   TodayDashboardNoDeps,
   WriteTodayChore,
 } from "../../src/today/today-dashboard.ts";
-import { timed } from "./today-fixtures.ts";
+import { emptyDinner, timed } from "./today-fixtures.ts";
 
 it.effect("returns focus to the current trigger when the selected event changes position", () =>
   Effect.gen(function* () {
@@ -31,6 +31,7 @@ it.effect("returns focus to the current trigger when the selected event changes 
       Component.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyDinner,
           WriteTodayChore.toLayer(() => Effect.die("Unexpected chore write")),
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
           ListCalendars.toLayer(() =>

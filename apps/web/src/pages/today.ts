@@ -63,6 +63,7 @@ export const TodayPage = Html.component({
           locale,
           density,
           memberId: member,
+          taskViewId: view,
           taskBoardHref: AppRoute.Tasks.href({ search: { view, density } }),
         },
         onEmit: {
