@@ -111,9 +111,9 @@ imports always receive a `DTSTAMP` field, which also makes events stamped by ano
 API client read-only.
 
 Use **Delete event** for an eligible local one-off or **Cancel this occurrence**
-for one occurrence in a supported series. **Delete entire series** is available
-when the series has no individual edits or cancellations. Each action asks
-for confirmation in the editor. See [Calendar removal and direct API use](docs/calendar-removal.md).
+for one occurrence in a supported series. **Delete entire series** shows how
+many edited and cancelled occurrences will be removed. Each action asks for
+confirmation in the editor. See [Calendar removal and direct API use](docs/calendar-removal.md).
 
 If another device changes an event while you edit it, the drawer keeps your draft.
 Copy any changes you want to keep, then cancel and reopen the event to see the latest

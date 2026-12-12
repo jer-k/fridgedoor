@@ -113,7 +113,7 @@ test("cancels the selected moved occurrence with its original key", async ({
   });
   await page.goto(calendar.pageUrl);
   const editor = await openEditor(page, "Moved bike ride");
-  await expect(editor.getByRole("button", { name: "Delete entire series" })).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "Delete entire series" })).toBeEnabled();
   await editor.getByRole("button", { name: "Cancel this occurrence" }).click();
 
   const confirm = page.getByRole("dialog", { name: "Cancel this occurrence?" });
@@ -127,7 +127,7 @@ test("cancels the selected moved occurrence with its original key", async ({
   expect(current.value.overrides).toEqual([{ ...moved, cancelled: true }]);
 });
 
-test("requires a distinct whole-series confirmation and preserves a stale edit", async ({
+test("reviews and confirms whole-series removal with saved exceptions after a same-count conflict", async ({
   page,
   request,
   calendar,
@@ -135,23 +135,55 @@ test("requires a distinct whole-series confirmation and preserves a stale edit",
   const uid = allocateAppEventUid();
   const title = "Regular trail walk";
 
+  const edited = {
+    recurrenceId: date(day),
+    cancelled: false,
+    patch: { title: "Edited trail walk" },
+  };
+
+  const cancelled = {
+    recurrenceId: date("2026-12-11"),
+    cancelled: true,
+    patch: { title: "Edited before cancellation" },
+  };
+
   const stored = await seed(request, calendar.eventsUrl, {
-    event: { uid, calendarId: calendar.id, title, start: date(day), rrule: { freq: "DAILY" } },
-    overrides: [],
+    event: {
+      uid,
+      calendarId: calendar.id,
+      title,
+      start: cancelled.recurrenceId,
+      rrule: { freq: "DAILY" },
+    },
+    overrides: [edited, cancelled],
   });
 
   const storedUrl = `${calendar.eventsUrl}/${uid}`;
   await page.goto(calendar.pageUrl);
-  const editor = await openEditor(page, title);
+  const editor = await openEditor(page, edited.patch.title);
   await editor.getByRole("combobox", { name: "Apply changes to" }).selectOption("this");
   await editor.getByRole("textbox", { name: "Title" }).fill("Unsubmitted trail walk");
-  await editor.getByRole("button", { name: "Delete entire series" }).click();
+  const chooseSeries = editor.getByRole("button", { name: "Delete entire series" });
+  await chooseSeries.click();
   const confirm = page.getByRole("dialog", { name: "Delete this entire series?" });
+  const back = confirm.getByRole("button", { name: "Back to edit" });
   await expect(confirm.getByText(/Every past and future occurrence/)).toBeVisible();
+  await expect(confirm.getByText(/Regular trail walk/)).toBeVisible();
+  await expect(confirm.getByText(/1 individual edit and 1 cancellation/)).toBeVisible();
+  await back.click();
+  await expect(confirm).toHaveCount(0);
+  await expect(chooseSeries).toBeFocused();
+  await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
+    "Unsubmitted trail walk",
+  );
+  expect((await request.get(storedUrl)).status()).toBe(200);
+  await chooseSeries.click();
+
+  const newTitle = "Renamed trail occurrence";
 
   const remote = {
     ...stored,
-    value: { ...stored.value, event: { ...stored.value.event, title: "Renamed trail walk" } },
+    value: { ...stored.value, overrides: [{ ...edited, patch: { title: newTitle } }, cancelled] },
   };
 
   expect((await request.put(storedUrl, { data: remote })).status()).toBe(200);
@@ -159,16 +191,50 @@ test("requires a distinct whole-series confirmation and preserves a stale edit",
   await remove.click();
   await expect(confirm.getByRole("alert")).toContainText("changed on another device");
   await expect(remove).toBeDisabled();
-  await confirm.getByRole("button", { name: "Back to edit" }).click();
+  await back.click();
   await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
     "Unsubmitted trail walk",
   );
 
   await editor.getByRole("button", { name: "Cancel", exact: true }).click();
-  const refreshed = await openEditor(page, "Renamed trail walk");
+  const refreshed = await openEditor(page, newTitle);
   await refreshed.getByRole("button", { name: "Delete entire series" }).click();
+  await expect(confirm.getByText(/1 individual edit and 1 cancellation/)).toBeVisible();
   await remove.click();
+  await expect(confirm).toHaveCount(0);
   await expect(refreshed).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Renamed trail walk/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: new RegExp(newTitle, "u") })).toHaveCount(0);
   expect((await request.get(storedUrl)).status()).toBe(404);
+});
+
+test("keeps a local series with a stamped exception read-only", async ({
+  page,
+  request,
+  calendar,
+}) => {
+  const uid = allocateAppEventUid();
+  const title = "Family practice";
+  await seed(request, calendar.eventsUrl, {
+    event: { uid, calendarId: calendar.id, title, start: date(day), rrule: { freq: "DAILY" } },
+    overrides: [
+      {
+        recurrenceId: date("2026-12-13"),
+        cancelled: false,
+        patch: { title: "Imported practice", dtstamp: "2026-12-01T09:00:00Z" },
+      },
+    ],
+  });
+
+  await page.goto(calendar.pageUrl);
+
+  const read = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === `${calendar.eventsUrl}/${uid}` && response.ok(),
+  );
+
+  await page.getByRole("button", { name: new RegExp(title, "u") }).click();
+  await read;
+  const details = page.getByRole("dialog", { name: title, exact: true });
+  await expect(details).toBeVisible();
+  await expect(details.getByRole("button", { name: "Edit event" })).toHaveCount(0);
 });

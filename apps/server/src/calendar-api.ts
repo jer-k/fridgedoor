@@ -15,7 +15,6 @@ import {
   isEditableEvent,
   isEditableSeries,
   isLocalEditCalendar,
-  isRemovableSeries,
   NotFound,
   ReadOnlyCalendar,
   SubscriptionFeedError,
@@ -308,11 +307,17 @@ export const EventsHandlers = HttpApiBuilder.group(
 
             if (scope !== "occurrence") {
               const allowed =
-                scope === "one-off" ? isEditableEvent(stored) : isRemovableSeries(stored);
+                scope === "one-off" ? isEditableEvent(stored) : isEditableSeries(stored);
 
               if (!allowed) {
                 return yield* new InvalidCalendarRequest({
                   message: "Event is ineligible for this removal scope",
+                });
+              }
+
+              if (scope === "series" && payload.reviewedExceptionCount !== overrides.length) {
+                return yield* new InvalidCalendarRequest({
+                  message: "Reviewed exception count must match the saved series",
                 });
               }
 

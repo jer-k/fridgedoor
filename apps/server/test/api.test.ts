@@ -1765,7 +1765,13 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         }
 
         const remove = (scope: "one-off" | "series", version: string) =>
-          client.events.removeLocal({ params, payload: { scope, version } });
+          client.events.removeLocal({
+            params,
+            payload:
+              scope === "series"
+                ? { scope, version, reviewedExceptionCount: 0 }
+                : { scope, version },
+          });
 
         assert.instanceOf(yield* Effect.flip(remove("one-off", "stale")), Conflict);
         assert.instanceOf(
@@ -1792,6 +1798,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             HttpClientRequest.bodyJsonUnsafe({
               scope: "series",
               version: series.version,
+              reviewedExceptionCount: 0,
               recurrenceId: base.start,
             }),
           ),
@@ -1860,12 +1867,6 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             yield* Effect.flip(cancel(version, utc("2026-01-03T10:00:00Z"))),
             InvalidCalendarRequest,
           );
-          assert.instanceOf(
-            yield* Effect.flip(
-              client.events.removeLocal({ params, payload: { scope: "series", version } }),
-            ),
-            InvalidCalendarRequest,
-          );
           yield* cancel(version);
           const current = yield* client.events.get({ params });
           assert.notEqual(current.version, version);
@@ -1880,6 +1881,111 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             before.filter(({ event }) => event.title !== "Moved"),
           );
           assert.deepEqual(yield* client.events.get({ params }), current);
+        }),
+    );
+
+    it.effect(
+      "requires the reviewed exception count and version before deleting a local series",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const http = yield* HttpClient.HttpClient;
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const uid = allocateAppEventUid();
+          const params = { calendarId, uid };
+          const master = event({ ...params, rrule: { freq: "DAILY" } });
+
+          const edited = {
+            recurrenceId: master.start,
+            cancelled: false,
+            patch: { title: "Local edit" },
+          };
+
+          const cancelled = {
+            recurrenceId: utc("2026-01-02T09:00:00Z"),
+            cancelled: true,
+            patch: { title: "Earlier edit before cancellation" },
+          };
+
+          yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+          });
+
+          const stored = yield* client.events.create({
+            params,
+            payload: { event: master, overrides: [edited, cancelled] },
+          });
+
+          const remove = (version: string, reviewedExceptionCount: number) =>
+            client.events.removeLocal({
+              params,
+              payload: { scope: "series", version, reviewedExceptionCount },
+            });
+
+          const unreviewed = yield* http.execute(
+            HttpClientRequest.post(`/api/calendars/${calendarId}/events/${uid}/remove`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ scope: "series", version: stored.version }),
+            ),
+          );
+
+          assert.equal(unreviewed.status, 400);
+          assert.instanceOf(yield* Effect.flip(remove(stored.version, 0)), InvalidCalendarRequest);
+          assert.instanceOf(yield* Effect.flip(remove(stored.version, 3)), InvalidCalendarRequest);
+          assert.deepEqual(yield* client.events.get({ params }), stored);
+
+          const updated = yield* client.events.update({
+            params,
+            payload: {
+              version: stored.version,
+              value: {
+                event: master,
+                overrides: [{ ...edited, patch: { title: "Concurrent edit" } }, cancelled],
+              },
+            },
+          });
+
+          assert.instanceOf(yield* Effect.flip(remove(stored.version, 2)), Conflict);
+          assert.deepEqual(yield* client.events.get({ params }), updated);
+          yield* remove(updated.version, 2);
+          assert.instanceOf(yield* Effect.flip(client.events.get({ params })), NotFound);
+        }),
+    );
+
+    it.effect(
+      "rejects whole-series removal when only a detached imported exception is stamped",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const uid = allocateAppEventUid();
+          const params = { calendarId, uid };
+          yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+          });
+          yield* client.events.create({
+            params,
+            payload: { event: event({ ...params, rrule: { freq: "DAILY" } }), overrides: [] },
+          });
+
+          const snapshot = yield* client.calendars.get({ params: { calendarId } });
+          yield* client.calendars.importIcs({
+            params: { calendarId },
+            query: { version: snapshot.version },
+            payload: ics(vevent(uid, "Imported exception", "RECURRENCE-ID:20260102T090000Z")),
+          });
+          const stored = yield* client.events.get({ params });
+          assert.isUndefined(stored.value.event.dtstamp);
+          assert.isDefined(stored.value.overrides[0]?.patch?.dtstamp);
+          assert.instanceOf(
+            yield* Effect.flip(
+              client.events.removeLocal({
+                params,
+                payload: { scope: "series", version: stored.version, reviewedExceptionCount: 1 },
+              }),
+            ),
+            InvalidCalendarRequest,
+          );
+          assert.deepEqual(yield* client.events.get({ params }), stored);
         }),
     );
 
@@ -1980,6 +2086,19 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
               ),
               InvalidCalendarRequest,
             );
+
+            if (scope === "occurrence") {
+              assert.instanceOf(
+                yield* Effect.flip(
+                  client.events.removeLocal({
+                    params,
+                    payload: { scope: "series", version, reviewedExceptionCount: 0 },
+                  }),
+                ),
+                InvalidCalendarRequest,
+              );
+            }
+
             assert.deepEqual(yield* client.events.get({ params }), stored);
           }
 
@@ -2007,7 +2126,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             yield* Effect.flip(
               client.events.removeLocal({
                 params,
-                payload: { scope: "series", version },
+                payload: { scope: "series", version, reviewedExceptionCount: 0 },
               }),
             ),
             InvalidCalendarRequest,

@@ -154,7 +154,7 @@ export function isEditableEvent({ value: { event, overrides } }: typeof StoredEv
   return event.rrule === undefined && overrides.length === 0 && isEligibleForLocalEditor(event);
 }
 
-/** Only app series using a supported preset and local exceptions are eligible for local editing or cancellation. */
+/** Only app series using a supported preset and local exceptions are eligible for local editing or removal. */
 export function isEditableSeries({
   value: { event, overrides },
 }: typeof StoredEvent.Type): boolean {
@@ -167,19 +167,20 @@ export function isEditableSeries({
   );
 }
 
-/** Whole-series deletion is available only while the eligible series has no saved exceptions. */
-export function isRemovableSeries(stored: typeof StoredEvent.Type): boolean {
-  return stored.value.overrides.length === 0 && isEditableSeries(stored);
-}
-
-/** Each destructive action has an explicit scope and a required revision token. */
+/** Each action requires the event revision. Whole-series removal also requires the number of saved exceptions reviewed. */
 export const LocalEventRemoval = Schema.Union([
   Schema.Struct({
-    scope: Schema.Literals(["one-off", "series"]),
+    scope: Schema.Literal("one-off"),
     version: Version,
     recurrenceId: Schema.optionalKey(Schema.Never),
   }),
   Schema.Struct({ scope: Schema.Literal("occurrence"), version: Version, recurrenceId: TimeValue }),
+  Schema.Struct({
+    scope: Schema.Literal("series"),
+    version: Version,
+    reviewedExceptionCount: Schema.Natural,
+    recurrenceId: Schema.optionalKey(Schema.Never),
+  }),
 ]);
 
 /** Series edit request. A null patch in scope this cancels the occurrence identified by its original start. */
