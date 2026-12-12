@@ -54,3 +54,39 @@ Effect clients can use `HttpApiClient.make(FridgedoorApi)` and call
 `DisplaysGroup` are exported from `@fridgedoor/domain/displays`. A committed
 write sends the shared `changed` signal on `GET /api/changes`. Clients can
 refetch their own ID on `ready` or `changed`.
+
+## Night schedule API
+
+`GET /api/displays/:id/night-schedule` returns that display's daily dim clock
+schedule. It uses the same display ID and has its own version. An unset schedule
+returns `enabled: false`, `start: "22:00"`, `end: "07:00"`, and `version: 0`.
+
+Send the full schedule and its expected version to `PUT` on the same URL.
+
+```sh
+curl --fail-with-body "$origin/api/displays/$id/night-schedule"
+curl --fail-with-body -X PUT "$origin/api/displays/$id/night-schedule" \
+  -H 'Content-Type: application/json' \
+  -d '{"version":0,"enabled":true,"start":"22:00","end":"07:00"}'
+```
+
+The response includes `id`, `version`, `enabled`, `start`, and `end`. The two
+times must be distinct, zero-padded 24-hour `HH:mm` values. The start minute is
+included and the end minute is excluded. An end before the start crosses
+midnight. Times follow the display's current local time zone. During daylight
+saving changes, each repeated minute follows the schedule both times, and
+skipped minutes do not occur. The API stores the hours without a time zone.
+A separate client needs the display’s current zone to evaluate the schedule.
+Check whether the local minute is inside the window on each tick and on wake.
+That way a skipped start minute still activates the schedule after the jump.
+
+The first save creates version `1`. A change to an existing schedule increments
+its version. An identical write with the current or immediately preceding version
+returns the current schedule. A stale or conflicting change returns `409`
+`Conflict`. Invalid IDs and payloads return `400`. Database failures return
+`503` `DatabaseUnavailable`. Committed changes notify `GET /api/changes`.
+Retries and unchanged schedules send no notification.
+
+The generated Effect client exposes `client.displays.getNightSchedule({ params:
+{ id } })` and `client.displays.updateNightSchedule({ params: { id }, payload })`.
+The schedule schemas are exported from `@fridgedoor/domain/displays`.
