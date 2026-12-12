@@ -1902,7 +1902,9 @@ test.describe("Local event editor", () => {
 
     const editor = page.getByRole("dialog", { name: "Add event" });
     await editor.getByRole("textbox", { name: "Title" }).fill("Swimming lesson");
-    await editor.getByLabel("Repeat", { exact: true }).selectOption({ label: "Weekly on Sunday" });
+    await editor
+      .getByRole("combobox", { name: "Repeat", exact: true })
+      .selectOption({ label: "Weekly on Sunday" });
     await editor.getByRole("button", { name: "Save event" }).click();
     await expect(editor).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Swimming lesson/ })).toBeVisible();
