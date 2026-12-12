@@ -300,7 +300,7 @@ it.effect(
         const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
         const dialog = HtmlLocator.role("dialog");
         const viewEvent = HtmlLocator.role("button", { name: "View event details" });
-        const viewDay = HtmlLocator.role("button", { name: dateLabel });
+        const viewDay = HtmlLocator.role("button", { name: `${dateLabel}, Today` });
 
         yield* play.click(person("Ada"));
         yield* play.click(viewEvent);
