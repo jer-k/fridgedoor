@@ -475,37 +475,54 @@ it.effect(
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
-it.effect("starts showing the current time when a pinned future day arrives", () =>
-  Effect.gen(function* () {
-    yield* TestClock.setTime(Date.parse(from(tomorrow)) - 1_000);
-    const route = AppRoute.Calendar({ search: { ...search, calendarView: "day", date: tomorrow } });
-    const history = Router.memoryHistory(AppRoute.print(route));
+it.effect.each([
+  { calendarView: "day", pinned: tomorrow, arriving: tomorrow },
+  { calendarView: "week", pinned: "2026-12-14", arriving: "2026-12-14" },
+  { calendarView: "week", pinned: "2026-12-07", arriving: "2026-12-14" },
+] as const)(
+  "updates the $calendarView grid on $arriving while pinned to $pinned without resetting focus",
+  ({ calendarView, pinned, arriving }) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(from(arriving)) - 1_000);
+      const route = AppRoute.Calendar({ search: { ...search, calendarView, date: pinned } });
+      const history = Router.memoryHistory(AppRoute.print(route));
 
-    yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+        const locale = Intl.DateTimeFormat().resolvedOptions().locale;
 
-      const heading = button(
-        calendarDateLabel(tomorrow, Intl.DateTimeFormat().resolvedOptions().locale),
-      );
+        const heading = Locator.and(
+          Locator.attr("data-part", "day-header"),
+          Locator.attr("aria-label", calendarDateLabel(arriving, locale)),
+        );
 
-      yield* play.expect(heading).toHaveAttributes({ "aria-current": false });
-      yield* TestClock.adjust(1_000);
-      yield* play.expect(heading).toHaveAttribute("aria-current", "date");
-      expect(history.current().url).toBe(AppRoute.print(route));
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          Router.memory({ routes: AppRoute, history }),
-          RefreshCalendar.layer,
-          editorLayer,
-          Layer.succeed(HouseholdChanges, Stream.never),
-          ListCalendars.toLayer(() => Effect.succeed(calendars)),
-          ListMembers.toLayer(() => Effect.succeed(household)),
-          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+        const slot = Locator.and(
+          Locator.attr("data-calendar-day", pinned),
+          Locator.attr("data-calendar-minute", "540"),
+        );
+
+        yield* play.expect(heading).toHaveAttributes({ "aria-current": false });
+        yield* play.focus(slot);
+        yield* play.expect(slot).toHaveAttribute("tabindex", "0");
+        yield* TestClock.adjust(1_000);
+        yield* play.expect(heading).toHaveAttribute("aria-current", "date");
+        yield* play.expect(slot).toBeFocused();
+        yield* play.expect(slot).toHaveAttribute("tabindex", "0");
+        expect(history.current().url).toBe(AppRoute.print(route));
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, history }),
+            RefreshCalendar.layer,
+            editorLayer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed(calendars)),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(() => Effect.succeed([])),
+          ),
         ),
-      ),
-    );
-  }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
+      );
+    }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
 );
 
 it.effect("browses across years without navigating and opens the selected leap day", () => {

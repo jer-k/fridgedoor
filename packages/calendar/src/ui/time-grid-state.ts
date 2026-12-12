@@ -1,8 +1,8 @@
 import type { Component } from "effect/ui";
-import { Command, Renderer, Subscription, UiSchema } from "effect/ui";
+import { Command, Query, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Clock, Effect, Option, Schema, Stream } from "effect";
-import { addDays, localDay, slotInstant } from "../layout-dates.ts";
+import { Clock, Effect, Option, Queue, Schema, Stream } from "effect";
+import { addDays, dayIntervals, localDay, slotInstant } from "../layout-dates.ts";
 import { allDayLanes, dayColumns, dayOverflow, nowPosition } from "../layout.ts";
 import { clampDisplayDay } from "./month-dates.ts";
 import { DateString, UtcDateTime } from "../model-entry.ts";
@@ -14,6 +14,7 @@ const OccurrenceTarget = Schema.Struct({
   day: DateString,
   calendarId: Schema.String,
   occurrenceId: Schema.String,
+  segment: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
 });
 
 const OverflowTarget = Schema.Struct({ day: DateString, hiddenCount: Schema.Int });
@@ -76,6 +77,7 @@ export type TimeGridModel = typeof TimeGridModel.Type;
 /**
  * Native presses and controlled week navigation requests emitted by TimeGrid.
  * RequestedWeek carries the destination day and, for a focused slot, its wall-clock minutes.
+ * PressedOccurrence carries a segment index for subsequent buttons on the same day.
  */
 export const TimeGridEvents = UiSchema.TaggedEnum({
   RequestedWeek: { startDay: DateString, day: DateString, minutes: Schema.optionalKey(Schema.Int) },
@@ -206,6 +208,13 @@ export function slotKey(day: string, minutes: number) {
   return JSON.stringify([day, minutes]);
 }
 
+/** Identify the exact occurrence button, including any subsequent segment on its day. */
+export function timeGridOccurrenceKey(target: typeof OccurrenceTarget.Type) {
+  const key = occurrenceKey(target);
+
+  return target.segment === undefined ? key : JSON.stringify([key, target.segment]);
+}
+
 function overflowKey(day: string) {
   return JSON.stringify([day, "overflow"]);
 }
@@ -226,7 +235,7 @@ export function gridOf(props: TimeGridProps) {
 
     const target = occurrenceTarget(day, item.occurrence);
 
-    return { item, day, key: occurrenceKey(target), target };
+    return { item, day, key: timeGridOccurrenceKey(target), target };
   });
 
   const inStrip = new Set(lanes.items.map(({ occurrence }) => identity(occurrence)));
@@ -249,9 +258,9 @@ export function gridOf(props: TimeGridProps) {
         const id = occurrenceKey(target);
         const segment = segmentCounts.get(id) ?? 0;
         segmentCounts.set(id, segment + 1);
-        const key = JSON.stringify([id, segment]);
+        const press = segment === 0 ? target : { ...target, segment };
 
-        return { item, key, target, minutes: item.top };
+        return { item, key: timeGridOccurrenceKey(press), target: press, minutes: item.top };
       });
 
       const hiddenCount = overflow[index]?.hiddenCount ?? 0;
@@ -324,9 +333,6 @@ function scroll(props: TimeGridProps, now: number | null) {
   }).pipe(Command.asNoop);
 }
 
-const readClock = (key: string) =>
-  Effect.map(Clock.currentTimeMillis, (now) => TimeGridMessage.Ticked({ clockKey: key, now }));
-
 /** Read the current clock when the user activates the scroll control. */
 export const ReadTimeGridScrollTime = Command.make(
   "ReadTimeGridScrollTime",
@@ -335,9 +341,56 @@ export const ReadTimeGridScrollTime = Command.make(
     Effect.map(Clock.currentTimeMillis, (now) => TimeGridMessage.ReadScrollTime({ clockKey, now })),
 );
 
-const nextMinute = Effect.flatMap(Clock.currentTimeMillis, (now) =>
-  Effect.sleep(60_000 - (((now % 60_000) + 60_000) % 60_000)),
+const clockVisibility = Stream.unwrap(
+  Effect.map(Query.Visibility, (signal) =>
+    Stream.callback<boolean>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          Queue.offerUnsafe(queue, signal.get());
+
+          return signal.subscribe((visible) => Queue.offerUnsafe(queue, visible));
+        }),
+        (unsubscribe) => Effect.sync(unsubscribe),
+      ),
+    ),
+  ),
 );
+
+const minuteMs = 60_000;
+
+const maxTimerMs = 2 ** 31 - 1;
+
+/** Use actual date boundaries, including midnight gaps and dates interrupted by a fold. */
+function nextClockWake(days: ReadonlyArray<string>, zone: string, now: number) {
+  if (days.includes(localDay(now, zone))) return (Math.floor(now / minuteMs) + 1) * minuteMs;
+
+  const nextStart = days
+    .flatMap((day) => dayIntervals(day, zone))
+    .reduce((next, { from }) => (from > now ? Math.min(next, from) : next), Infinity);
+
+  return Number.isFinite(nextStart) ? Math.min(nextStart, now + maxTimerMs) : undefined;
+}
+
+function visibleClock(key: string, days: ReadonlyArray<string>, zone: string) {
+  return Stream.unfold<number | null, typeof TimeGridMessage.cases.Ticked.Type, never, never>(
+    null,
+    (previous) =>
+      Effect.gen(function* () {
+        if (previous !== null) {
+          const wake = nextClockWake(days, zone, previous);
+
+          if (wake === undefined) return;
+
+          const now = yield* Clock.currentTimeMillis;
+          yield* Effect.sleep(Math.max(0, wake - now));
+        }
+
+        const now = yield* Clock.currentTimeMillis;
+
+        return [TimeGridMessage.Ticked({ clockKey: key, now }), now];
+      }),
+  );
+}
 
 /** Shared definition for the TimeGrid parts and interaction tests. */
 export const TimeGridDef = Html.component({
@@ -367,22 +420,18 @@ type TimeGridBehavior = {
 /** TimeGrid's clock, focus, activation and scrolling behavior. */
 export const timeGridBehavior: TimeGridBehavior = {
   init: TimeGridDef.init(() => ({ now: null, clockKey: null, tabStop: null })),
-  subscriptions: TimeGridDef.subscriptions(({ model, props }) => {
+  subscriptions: TimeGridDef.subscriptions(({ props }) => {
     const key = clockKey(props);
+    const days = dates(props);
+    const { zone } = props;
 
-    if (model.clockKey !== key || model.now === null) {
-      return [
-        Subscription.make("ReadTimeGridClock", key, (key) => Stream.fromEffect(readClock(key))),
-      ];
-    }
-
-    return dates(props).includes(localDay(model.now, props.zone))
-      ? [
-          Subscription.make("TickTimeGridClock", key, (key) =>
-            Stream.fromEffectRepeat(Effect.andThen(nextMinute, readClock(key))),
-          ),
-        ]
-      : [];
+    return [
+      Subscription.make("TimeGridClock", key, (key) =>
+        clockVisibility.pipe(
+          Stream.switchMap((visible) => (visible ? visibleClock(key, days, zone) : Stream.empty)),
+        ),
+      ),
+    ];
   }),
   update: TimeGridDef.update({
     Ticked: ($, { clockKey: key, now }) => {
@@ -407,8 +456,7 @@ export const timeGridBehavior: TimeGridBehavior = {
           instant: slotInstant(day, minutes, $.props.zone).replace(".000Z", "Z"),
         }),
       ),
-    PressedOccurrence: ($, { day, calendarId, occurrenceId }) =>
-      $.emit(TimeGridEvents.PressedOccurrence({ day, calendarId, occurrenceId })),
+    PressedOccurrence: ($, event) => $.emit(TimeGridEvents.PressedOccurrence(event)),
     PressedOverflow: ($, { day, hiddenCount }) =>
       $.emit(TimeGridEvents.PressedOverflow({ day, hiddenCount })),
     FocusedTarget: ($, { key }) => $.evolve({ tabStop: key }),

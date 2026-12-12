@@ -12,6 +12,7 @@ export {
   calendarOccurrenceId,
   TimeGridEvents,
   TimeGridProps,
+  timeGridOccurrenceKey,
 } from "@fridgedoor/calendar/ui/time-grid";
 
 /** Inputs and event handlers for a controlled calendar. Give sibling grids distinct stable keys. */
@@ -32,17 +33,12 @@ type GridParts = Component.Headless.Parts<typeof CalendarTimeGrid>;
 
 function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions<M>) {
   const { pagedSchedule, focusRef, detailTriggerId } = options;
-  const openers = new Set<string>();
 
-  const opener = (key: string, target: string) => {
-    const duplicate = openers.has(target);
-    openers.add(target);
-
-    return h.button.key(key).attrs({
-      id: duplicate ? undefined : detailTriggerId?.(target),
+  const opener = (key: string, target: string) =>
+    h.button.key(key).attrs({
+      id: detailTriggerId?.(target),
       "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
     });
-  };
 
   const dateButton = (key: string, day: string, minutes?: number) => {
     const button = opener(key, JSON.stringify(minutes === undefined ? [day] : [day, minutes]));
@@ -52,7 +48,7 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
 
   const eventButton = (event: GridParts["allDayEvents"][number]) =>
     event
-      .button(opener(event.key, `event/${event.occurrenceId}`))
+      .button(opener(event.key, event.key))
       .children(
         event.titlePart(h.span).attr("dir", "auto").children(event.title),
         !event.allDay && event.timePart(h.span).children(event.time),

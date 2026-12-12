@@ -94,7 +94,8 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
   const titles = ada.getByRole("button", { name: /^(Brush teeth|Put toys away|Set the table)$/ });
   await expect(titles).toHaveText(["Brush teeth", "Put toys away", "Set the table"]);
 
-  await page.clock.install();
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1000));
   const session = await page.context().newCDPSession(page);
   let touching = false;
 
@@ -127,6 +128,7 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
 
     if (box === null) throw new Error("The target row is missing");
     await touch("touchMove", { x, y: box.y + box.height - 4 });
+    await page.clock.runFor(32);
     await expect(target).toHaveAttribute("data-task-drop", "after");
     await touch("touchEnd");
     await page.clock.runFor(1100);
@@ -148,8 +150,10 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
       x: Math.min(destination.x + destination.width / 2, bounds.x + bounds.width - 45),
       y,
     });
+    await page.clock.runFor(32);
     await expect(sam).toHaveAttribute("data-task-destination", "");
     await touch("touchEnd");
+    await page.clock.runFor(32);
     await expect(sam.getByRole("button", { name: "Brush teeth", exact: true })).toBeVisible();
     await expect(ada.getByRole("button", { name: "Brush teeth", exact: true })).toHaveCount(0);
   } finally {
