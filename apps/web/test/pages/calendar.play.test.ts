@@ -406,6 +406,7 @@ it.effect.each([
           Layer.mergeAll(
             Router.memory({ routes: AppRoute, url: AppRoute.print(route) }),
             RefreshCalendar.layer,
+            editorLayer,
             Layer.succeed(HouseholdChanges, Stream.fromQueue(signals)),
             ListCalendars.toLayer(() => Effect.sync(() => snapshot.calendars)),
             ListMembers.toLayer(() => Effect.sync(() => snapshot.members)),
@@ -461,6 +462,7 @@ it.effect(
           Layer.mergeAll(
             Router.memory({ routes: AppRoute, history }),
             RefreshCalendar.layer,
+            editorLayer,
             Layer.succeed(HouseholdChanges, Stream.never),
             ListCalendars.toLayer(() => Effect.succeed(calendars)),
             ListMembers.toLayer(() => Effect.succeed(household)),
