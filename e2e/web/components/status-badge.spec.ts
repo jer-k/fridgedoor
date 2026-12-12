@@ -39,6 +39,7 @@ test("each tone keeps readable contrast when the household overrides the system 
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
+
   for (const [preset, text] of [
     ["connected", "Calendar connected"],
     ["waiting", "Waiting to sync"],
@@ -47,6 +48,7 @@ test("each tone keeps readable contrast when the household overrides the system 
     await page.goto(`${workbenchURL}StatusBadge/${preset}?bare`);
     const badge = page.getByText(text, { exact: true }).locator("..");
     await expect(badge).toBeVisible();
+
     for (const scheme of ["dark", "light"] as const) {
       await page
         .locator("html")
