@@ -1,10 +1,20 @@
 import { expect, it } from "@effect/vitest";
 import { DateValue } from "@fridgedoor/calendar/model";
-import { Conflict, StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import {
+  Conflict,
+  isAppEventUid,
+  NotFound,
+  StoredCalendar,
+  StoredEvent,
+} from "@fridgedoor/domain/calendar";
+import { Effect, Layer, Predicate, Result, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { isAppEventUid, newEventDraft } from "../../src/calendar/event-draft.ts";
-import { SaveLocalEvent, SaveRepeatingEvent } from "../../src/calendar/event-editor.ts";
+import { newEventDraft } from "../../src/calendar/event-draft.ts";
+import {
+  RemoveLocalEvent,
+  SaveLocalEvent,
+  SaveRepeatingEvent,
+} from "../../src/calendar/event-editor.ts";
 import { Api } from "../../src/services/api.ts";
 
 const calendar = StoredCalendar.make({
@@ -49,8 +59,63 @@ function writeLayer(
 
   const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
-  return Layer.merge(SaveLocalEvent.layer, SaveRepeatingEvent.layer).pipe(Layer.provide(api));
+  return Layer.mergeAll(
+    SaveLocalEvent.layer,
+    SaveRepeatingEvent.layer,
+    RemoveLocalEvent.layer,
+  ).pipe(Layer.provide(api));
 }
+
+it.effect("reconciles an unknown one-off deletion with a read of the same UID", () => {
+  const calls: Array<string> = [];
+  const missing = Schema.encodeSync(Schema.toCodecJson(NotFound))(new NotFound({ id: "supper" }));
+
+  const layer = writeLayer((request, path) => {
+    calls.push(`${request.method} ${path}`);
+
+    return request.method === "POST"
+      ? new Response(null, { status: 502 })
+      : Response.json(missing, { status: 404 });
+  });
+
+  return Effect.gen(function* () {
+    yield* RemoveLocalEvent.make({
+      calendarId: "family",
+      uid: "supper",
+      payload: { scope: "one-off", version: saved.version },
+    }).effect;
+    expect(calls).toEqual([`POST ${eventUrl}/remove`, `GET ${eventUrl}`]);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("reconciles an unknown cancellation by the exact original key", () => {
+  const recurrenceId = DateValue.make({ value: "2026-12-19" });
+  const other = DateValue.make({ value: "2026-12-26" });
+
+  const remove = RemoveLocalEvent.make({
+    calendarId: "family",
+    uid: repeat.uid,
+    payload: { scope: "occurrence", version: saved.version, recurrenceId },
+  });
+
+  return Effect.gen(function* () {
+    for (const id of [recurrenceId, other]) {
+      const layer = writeLayer((request) =>
+        request.method === "POST"
+          ? new Response(null, { status: 502 })
+          : Response.json({
+              value: { event: repeat, overrides: [{ recurrenceId: id, cancelled: true }] },
+              version: "event-v2",
+            }),
+      );
+
+      const result = yield* Effect.result(remove.effect).pipe(Effect.provide(layer));
+      expect(result).toEqual(
+        id === recurrenceId ? Result.succeed(undefined) : Result.fail("conflict"),
+      );
+    }
+  });
+});
 
 it.effect("submits the pinned version and reports a conflict if a concurrent write wins", () => {
   const calls: Array<string> = [];

@@ -11,37 +11,11 @@ import {
   UtcValue,
   ZonedValue,
   type Occurrence,
-  type RRule,
 } from "@fridgedoor/calendar/model";
-import { Id, StoredEvent } from "@fridgedoor/domain/calendar";
+import { Id, isEditableEvent, RepeatFrequency, StoredEvent } from "@fridgedoor/domain/calendar";
 import { Predicate, Result, Schema } from "effect";
-import { SecureRandom } from "effect/crypto";
 
 const isDateValue = Predicate.isTagged("Date");
-
-const appEventUidPrefix = "fridgedoor-";
-
-const isUuidV4 = Schema.is(Schema.String.check(Schema.isUUID(4)));
-
-export function allocateAppEventUid(): string {
-  return `${appEventUidPrefix}${SecureRandom.uuidV4Unsafe()}`;
-}
-
-/** Match the editor's UID convention alongside independent source, provider and stamp checks. */
-export function isAppEventUid(uid: string): boolean {
-  return uid.startsWith(appEventUidPrefix) && isUuidV4(uid.slice(appEventUidPrefix.length));
-}
-
-export const RepeatFrequency = Schema.Literals(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
-
-const isRepeatFrequency = Schema.is(RepeatFrequency);
-
-/** Match the frequency-only rules whose weekday or date comes from the series start. */
-export function isRepeatPresetRule(
-  rule: RRule,
-): rule is { readonly freq: typeof RepeatFrequency.Type } {
-  return isRepeatFrequency(rule.freq) && Object.keys(rule).length === 1;
-}
 
 export const EventDraft = Schema.Struct({
   calendarId: Id,
@@ -65,36 +39,6 @@ export const OpenEventEditor = Schema.Struct({
 });
 
 export type EventDraft = typeof EventDraft.Type;
-
-/**
- * Check the event fields shared by local creation and editing. Callers check the
- * calendar source and allowed recurrence separately.
- *
- * The ICS parser supplies DTSTAMP even when absent from the input. The stored model
- * cannot distinguish these imports from API clients that also supplied a stamp.
- */
-export function hasLocalEventProvenance(
-  event: Pick<Event, "provider" | "dtstamp" | "extra">,
-): boolean {
-  return (
-    event.provider === undefined &&
-    event.dtstamp === undefined &&
-    !event.extra?.properties?.some(([name]) => name.toLowerCase() === "recurrence-id")
-  );
-}
-
-export function isEligibleForLocalEditor(event: Event): boolean {
-  return (
-    event.rdates === undefined &&
-    event.exdates === undefined &&
-    event.status !== "cancelled" &&
-    hasLocalEventProvenance(event)
-  );
-}
-
-export function isEditableEvent({ value: { event, overrides } }: typeof StoredEvent.Type): boolean {
-  return event.rrule === undefined && overrides.length === 0 && isEligibleForLocalEditor(event);
-}
 
 export function matchesEditableOccurrence(
   stored: typeof StoredEvent.Type,
