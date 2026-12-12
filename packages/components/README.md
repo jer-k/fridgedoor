@@ -656,6 +656,62 @@ workbench fixtures. The photos are covered by the
 - Last light by [Joshua Hibbert](https://unsplash.com/photos/Pn6iimgM-wo)
 - Mountain reflections by [Daniel Roe](https://unsplash.com/photos/lpjb_UMOyx8)
 
+# OverflowGroup
+
+`@fridgedoor/components/overflow-group` fits a leading run of items into a
+horizontal row and shows a count for the items that overflow. It measures the
+row, the items and the counter on mount and updates the fit as their sizes
+change. The consumer supplies the markup, counter wording and visual styling.
+
+```ts
+import { OverflowGroup } from "@fridgedoor/components/overflow-group";
+
+// Inside a consumer view, with labelsById populated for each item ID.
+OverflowGroup(h, {
+  props: { label: "Hike packing list", items: itemIds, gap: 8 },
+  view: (overflowGroup) =>
+    overflowGroup.root(h.div).children(
+      overflowGroup.items.map(({ id, item }) =>
+        item(h.div.key(id)).children(h.span(labelsById.get(id))),
+      ),
+      overflowGroup
+        .overflow(h.span)
+        .children(
+          overflowGroup.overflowSizer(h.span).children(`+${itemIds.length}`),
+          overflowGroup.overflowLabel(h.span).children(`+${overflowGroup.overflowCount}`),
+        ),
+      overflowGroup
+        .status(h.span)
+        .children(
+          overflowGroup.overflowCount === 0 ? "" : formatOverflow(overflowGroup.overflowCount),
+        ),
+    ),
+});
+```
+
+Give the root a constrained width, such as a block that fills its grid column.
+Render each item exactly once, in input order, as a direct child of the root.
+Use unique, stable item IDs as keys. Place the counter and status after the
+items and keep all parts mounted. Use classes or style inner elements to
+preserve the geometry on the part builders. The optional `gap` is in CSS pixels
+and defaults to zero. Put spacing between parts in `gap` so resizing and
+fitting use the same spacing.
+
+The `overflowSizer` sets the fixed width of the counter. Give it enough space
+for the widest visual label, for example with a fixed-width inner box or a
+representative count in a tabular-number font. The stable width lets the row
+settle in one measurement even when the count changes digit lengths. If the
+counter itself is wider than the root, the root clips it and the status still
+reports the full count. Localize the status text with the visible
+`overflowCount` and leave it empty when every item fits.
+
+Overflowed items remain mounted for measurement and retain their local state.
+They are hidden from assistive technology and skipped in the tab order. The
+visible items keep their natural tab order. When resizing would hide the
+focused item, focus moves to the named group so the next Tab continues from
+the start of the row. The counter is passive and the status announces changes
+politely. All required geometry is set by the parts, so no CSS import is needed.
+
 # Drag and drop
 
 Vendored from [Butch78/effect-ui-dnd at 65579446330173d2889d03e68f43cbbbd3b06d34](https://github.com/Butch78/effect-ui-dnd/tree/65579446330173d2889d03e68f43cbbbd3b06d34), dated 2026-11-26. The original copyright and MIT grant are in [LICENSE-effect-ui-dnd](LICENSE-effect-ui-dnd).
