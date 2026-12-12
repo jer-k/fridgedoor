@@ -6,6 +6,7 @@ import { CalendarPage } from "./pages/calendar.ts";
 import { DisplayClient } from "./display/display-preferences.ts";
 import { HomePage } from "./pages/home.ts";
 import { ListsPage } from "./pages/lists.ts";
+import { MealsPage } from "./pages/meals.ts";
 import { SettingsPage } from "./pages/settings.ts";
 import { TasksPage } from "./pages/tasks.ts";
 import { TodayPage } from "./pages/today.ts";
@@ -31,6 +32,7 @@ export const AppNoDeps = Html.component({
       Calendar: (route) => CalendarPage(h, { props: { route } }),
       Tasks: (route) => TasksPage(h, { props: { route } }),
       Lists: (route) => ListsPage(h, { props: { route } }),
+      Meals: (route) => MealsPage(h, { props: { route } }),
       Settings: () => SettingsPage(h, { props: {} }),
       NotFound: () =>
         h.section(

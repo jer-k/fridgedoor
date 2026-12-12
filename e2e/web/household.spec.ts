@@ -17,6 +17,7 @@ import {
   ZonedValue,
 } from "../../packages/calendar/src/model-entry.ts";
 import { Series, StoredCalendar, StoredEvent } from "../../packages/domain/src/calendar.ts";
+import { DinnerDay, Meal } from "../../packages/domain/src/dinners.ts";
 import { SharedList } from "../../packages/domain/src/lists.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { drag } from "../support/browser-interactions.ts";
@@ -169,7 +170,7 @@ test.describe("Shared lists", () => {
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const links = navigation.getByRole("link");
 
-    await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Settings"]);
+    await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]);
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
@@ -322,6 +323,300 @@ test.describe("Shared lists", () => {
     await page.getByRole("button", { name: "Save name" }).tap();
     await expect(page.getByRole("heading", { name: "Market shopping" })).toBeVisible();
     await expect(switcher.getByRole("link", { name: "Market shopping" })).toBeVisible();
+  });
+});
+
+test.describe("Meals planner", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  const date = "2026-11-01";
+  const label = "Sunday, November 1, 2026";
+  const readDay = Schema.decodeUnknownSync(DinnerDay);
+  const readMeals = Schema.decodeUnknownSync(Schema.Array(Meal));
+
+  function dinnerSlot(page: Page, name = label) {
+    return page
+      .getByRole("region", { name: "Dinner plan" })
+      .getByRole("listitem")
+      .filter({
+        has: page.getByRole("heading", { name, exact: true }),
+      });
+  }
+
+  test("keeps all six destinations readable at 320px with enlarged fallback text", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route("**/*.woff2", (route) => route.abort());
+
+    for (const density of ["", "?density=wall"]) {
+      await page.goto(`${emptyHousehold}/meals${density}`);
+      const links = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link");
+      await expect(links).toHaveCount(6);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+
+      for (const size of [16, 20, 24]) {
+        await page.evaluate((px) => {
+          document.documentElement.style.fontSize = `${px}px`;
+        }, size);
+
+        for (const link of await links.all()) {
+          await expect(link).toBeInViewport({ ratio: 1 });
+
+          const target = await link.evaluate((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const text = range.getBoundingClientRect();
+            const box = node.getBoundingClientRect();
+
+            return {
+              width: box.width,
+              height: box.height,
+              contained:
+                text.left >= box.left &&
+                text.right <= box.right &&
+                text.top >= box.top &&
+                text.bottom <= box.bottom,
+            };
+          });
+
+          expect(target.width).toBeGreaterThanOrEqual(44);
+          expect(target.height).toBeGreaterThanOrEqual(44);
+          expect(target.contained).toBe(true);
+        }
+
+        await expectNoPageOverflow(page);
+      }
+    }
+  });
+
+  test("opens a dated week at 320px and edits and clears a text dinner by keyboard", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.clock.setFixedTime(new Date("2026-11-10T07:30:00Z"));
+    await page.goto(`${emptyHousehold}/meals?view=by-person&date=${date}`);
+
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    const links = await navigation.getByRole("link").all();
+    const mealsLink = navigation.getByRole("link", { name: "Meals" });
+
+    await expect(mealsLink).toHaveAttribute("aria-current", "page");
+    const top = await mealsLink.evaluate((link) => link.getBoundingClientRect().top);
+
+    for (const link of links) {
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await expect(link).toHaveCSS("font-size", "16px");
+      const bounds = await link.boundingBox();
+
+      expect(bounds).toMatchObject({ y: top });
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const plan = page.getByRole("region", { name: "Dinner plan" });
+
+    await expect(plan.getByRole("listitem")).toHaveCount(7);
+    await expect(plan.getByRole("heading", { name: "Monday, October 26, 2026" })).toBeVisible();
+    await expectNoPageOverflow(page);
+
+    const slot = dinnerSlot(page);
+    const add = slot.getByRole("button", { name: /Add dinner/ });
+    const dialog = page.getByRole("dialog", { name: `Dinner for ${label}` });
+
+    await add.press("Enter");
+    const input = dialog.getByRole("textbox", { name: "Dinner name" });
+
+    await input.fill("Leftovers");
+    await input.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(slot.getByText("Leftovers", { exact: true })).toBeVisible();
+
+    const edit = slot.getByRole("button", { name: /Edit dinner/ });
+
+    await edit.press("Enter");
+    await expect(input).toHaveValue("Leftovers");
+    await input.fill("Soup and bread");
+    await dialog.getByRole("button", { name: "Save dinner" }).press("Enter");
+    await expect(slot.getByText("Soup and bread", { exact: true })).toBeVisible();
+    await edit.press("Enter");
+    await dialog.getByRole("button", { name: "Clear dinner" }).press("Enter");
+    await expect(slot.getByText("No dinner planned")).toBeVisible();
+    await expect(add).toBeFocused();
+
+    const cleared = readDay(
+      await (await request.get(`${emptyHousehold}/api/dinners/${date}`)).json(),
+    );
+
+    expect(cleared).toMatchObject({ date, dinner: null });
+    expect(cleared.version).toBeTruthy();
+
+    await plan.getByRole("button", { name: "Next week" }).tap();
+    await expect(plan.getByRole("heading", { name: "Monday, November 2, 2026" })).toBeVisible();
+    await plan.getByRole("button", { name: "Previous week" }).tap();
+    await expect(slot).toBeVisible();
+    await plan.getByRole("button", { name: "Today", exact: true }).tap();
+    await expect(dinnerSlot(page, "Monday, November 9, 2026")).toBeVisible();
+    const search = new URL(page.url()).searchParams;
+
+    expect(search.get("date")).toBeNull();
+    expect(search.get("view")).toBe("by-person");
+  });
+
+  test("retries a committed meal create once and reflects live plan and meal edits", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const url = `${emptyHousehold}/api/meals`;
+    const payloads: Array<string | null> = [];
+
+    await page.route(url, async (route) => {
+      if (route.request().method() !== "POST" || payloads.length > 0) {
+        if (route.request().method() === "POST") payloads.push(route.request().postData());
+        await route.continue();
+
+        return;
+      }
+
+      payloads.push(route.request().postData());
+      const response = await route.fetch();
+
+      expect(response.status()).toBe(201);
+      await route.abort();
+    });
+
+    await page.goto(`${emptyHousehold}/meals?view=by-person&density=wall&date=${date}`);
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    const library = page.getByRole("region", { name: "Saved meals" });
+    const ingredients = ["1 can black beans", "  6 tortillas", "2 limes", "2 limes"];
+    const newMeal = library.getByRole("button", { name: "New meal" });
+
+    await expect(navigation.getByRole("link", { name: "Tasks" })).toHaveAttribute(
+      "href",
+      "/tasks?view=by-person&density=wall",
+    );
+    await expect(newMeal).toHaveCSS("min-height", "56px");
+    await newMeal.tap();
+    const create = page.getByRole("dialog", { name: "New meal" });
+
+    await create.getByRole("textbox", { name: "Meal name" }).fill("Bean tacos");
+    await create
+      .getByRole("textbox", { name: "Ingredients (optional)" })
+      .fill(ingredients.join("\n"));
+    await create.getByRole("button", { name: "Save meal" }).tap();
+    await expect(create.getByRole("alert")).toContainText("didn’t confirm the save");
+    await create.getByRole("button", { name: "Retry save" }).tap();
+    await expect(create).toBeHidden();
+    await expect(library.getByRole("heading", { name: "Bean tacos" })).toBeVisible();
+    expect(payloads).toHaveLength(2);
+    expect(payloads[1]).toEqual(payloads[0]);
+
+    const meals = readMeals(await (await request.get(url)).json());
+
+    expect(meals).toHaveLength(1);
+    const meal = meals[0]!;
+
+    expect(meal.ingredients).toEqual(ingredients);
+
+    const slot = dinnerSlot(page);
+
+    await slot.getByRole("button", { name: /Add dinner/ }).tap();
+    const plan = page.getByRole("dialog", { name: `Dinner for ${label}` });
+
+    await plan.getByRole("combobox", { name: "Dinner type" }).selectOption({ label: "Bean tacos" });
+    await plan.getByRole("button", { name: "Save dinner" }).tap();
+    await expect(slot.getByText("Bean tacos")).toBeVisible();
+    const sundayUrl = `${emptyHousehold}/api/dinners/${date}`;
+    const sunday = readDay(await (await request.get(sundayUrl)).json());
+
+    const monday = await request.put(`${emptyHousehold}/api/dinners/2026-10-26`, {
+      data: { version: null, dinner: { kind: "meal", mealId: meal.id } },
+    });
+
+    await expect(monday).toBeOK();
+    const mondaySlot = dinnerSlot(page, "Monday, October 26, 2026");
+
+    await expect(mondaySlot.getByText("Bean tacos")).toBeVisible();
+
+    const updated = await request.put(`${url}/${meal.id}`, {
+      data: { version: meal.version, name: "Crispy bean tacos", ingredients },
+    });
+
+    await expect(updated).toBeOK();
+    await expect(slot.getByText("Crispy bean tacos")).toBeVisible();
+    await expect(mondaySlot.getByText("Crispy bean tacos")).toBeVisible();
+    await library.getByRole("button", { name: "Edit meal Crispy bean tacos" }).tap();
+    const edit = page.getByRole("dialog", { name: "Edit meal" });
+
+    await expect(edit.getByRole("textbox", { name: "Ingredients (optional)" })).toHaveValue(
+      ingredients.join("\n"),
+    );
+    await edit.getByRole("textbox", { name: "Meal name" }).fill("Friday tacos");
+    await edit.getByRole("button", { name: "Save meal" }).tap();
+    await expect(slot.getByText("Friday tacos")).toBeVisible();
+
+    const renamed = readDay(await (await request.get(sundayUrl)).json());
+
+    expect(renamed.version).toBe(sunday.version);
+    expect(renamed.dinner).toMatchObject({ kind: "meal", meal: { name: "Friday tacos" } });
+  });
+
+  test("refreshes on reconnect and preserves a stale dinner draft during review", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const changesUrl = `${emptyHousehold}/api/changes`;
+    const dinnerUrl = `${emptyHousehold}/api/dinners/${date}`;
+
+    await page.route(changesUrl, (route) => route.abort());
+    await page.goto(`${emptyHousehold}/meals?date=${date}`);
+    const slot = dinnerSlot(page);
+
+    await expect(slot.getByText("No dinner planned")).toBeVisible();
+
+    const stew = await request.put(dinnerUrl, {
+      data: { version: null, dinner: { kind: "text", text: "Stew" } },
+    });
+
+    await expect(stew).toBeOK();
+    await page.unroute(changesUrl);
+    await expect(slot.getByText("Stew")).toBeVisible({ timeout: 10_000 });
+    await slot.getByRole("button", { name: /Edit dinner/ }).tap();
+    const dialog = page.getByRole("dialog", { name: `Dinner for ${label}` });
+    const text = dialog.getByRole("textbox", { name: "Dinner name" });
+
+    await text.fill("My dinner draft");
+    const current = readDay(await stew.json());
+
+    const frittata = await request.put(dinnerUrl, {
+      data: { version: current.version, dinner: { kind: "text", text: "Frittata" } },
+    });
+
+    await expect(frittata).toBeOK();
+    const save = dialog.getByRole("button", { name: "Save dinner" });
+
+    await save.tap();
+    await expect(dialog.getByRole("alert")).toContainText("This changed on another device");
+    await expect(dialog.getByText("Frittata")).toBeVisible();
+    await expect(text).toHaveValue("My dinner draft");
+    await expect(save).toBeDisabled();
+    await dialog.getByRole("button", { name: "Keep editing my draft" }).tap();
+    await expect(text).toHaveValue("My dinner draft");
+    await expect(save).toBeEnabled();
+    expect(readDay(await (await request.get(dinnerUrl)).json()).dinner).toEqual({
+      kind: "text",
+      text: "Frittata",
+    });
+    await text.fill("Reviewed dinner");
+    await save.tap();
+    await expect(slot.getByText("Reviewed dinner")).toBeVisible();
   });
 });
 
@@ -933,7 +1228,7 @@ test.describe("Calendar Agenda route", () => {
     await expect(navigation).toHaveCSS("bottom", "0px");
     const calendarTop = await calendarLink.evaluate((link) => link.getBoundingClientRect().top);
 
-    for (const name of ["Today", "Calendar", "Tasks", "Lists", "Settings"]) {
+    for (const name of ["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]) {
       const link = navigation.getByRole("link", { name, exact: true });
 
       await expect(link).toBeInViewport({ ratio: 1 });
@@ -1737,6 +2032,29 @@ test.describe("Wall idle return", () => {
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
     await expect(page.getByRole("radio", { name: "Everyone" })).toBeChecked();
+  });
+
+  test("holds Meals drafts and restarts the wall idle interval after dismissal", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await enable(page, emptyHousehold);
+    const url = `${emptyHousehold}/meals${search}&date=2026-12-10`;
+    await page.goto(url);
+    const add = page.getByRole("button", { name: "Add dinner for Thursday, December 10, 2026" });
+    await add.press("Enter");
+    const draft = page.getByRole("textbox", { name: "Dinner name" });
+    await draft.fill("Leftovers");
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(url);
+    await expect(draft).toHaveValue("Leftovers");
+    await draft.press("Escape");
+    await page.clock.runFor(500);
+    await expect(add).toBeFocused();
+    await page.clock.fastForward(idleMs - 1_000);
+    await expect(page).toHaveURL(url);
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
   test("holds Lists drafts and restarts the wall idle interval after discarding an uncertain add", async ({

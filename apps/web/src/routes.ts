@@ -25,8 +25,11 @@ export const AppRoute = Route.union({
   }),
   Tasks: Route.make("/tasks", { search: tasksSearch }),
   Lists: Route.make("/lists", { search: { ...tasksSearch, list: Schema.optional(ListId) } }),
+  Meals: Route.make("/meals", { search: { ...tasksSearch, date: Schema.optional(CalendarDate) } }),
   Settings: Route.make("/settings", { search: tasksSearch }),
   NotFound: Route.make("/*"),
 });
 
 export const CalendarRoute = AppRoute.subset(["Calendar"]);
+
+export const MealsRoute = AppRoute.subset(["Meals"]);
