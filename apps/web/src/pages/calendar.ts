@@ -360,6 +360,7 @@ export const CalendarPageNoDeps = Html.component({
         roster === undefined ||
         !AsyncResult.isSuccess(calendars) ||
         now === null ||
+        today === undefined ||
         date === undefined
       ) {
         return CalendarFeedback(h, null, PageMessage.ClickedRetry());
@@ -389,7 +390,7 @@ export const CalendarPageNoDeps = Html.component({
           })
         : CalendarTimeViewsNoDeps(h, {
             key: JSON.stringify([calendarView, dayCount, member]),
-            props: { ...display, route, view: calendarView, dayCount },
+            props: { ...display, route, view: calendarView, dayCount, today },
             onEmit: { ClickedRetry: () => PageMessage.ClickedRetry() },
           });
     };

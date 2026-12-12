@@ -27,6 +27,7 @@ export const compactCalendarMedia = "(width < 720px)";
 const TimeViewProps = Schema.Struct({
   route: CalendarRoute,
   date: CalendarDate,
+  today: CalendarDate,
   view: Schema.Literals(["day", "week"]),
   dayCount: Schema.Literals([1, 3, 7]),
   timeZone: Schema.String,
@@ -285,7 +286,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
       const occurrences = active ? activeItems : itemsAt(resultAt(index));
 
       return TimeGrid(h, {
-        key: startDay,
+        key: JSON.stringify([startDay, h.props.today < startDay]),
         props: {
           view,
           startDay,

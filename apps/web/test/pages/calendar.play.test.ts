@@ -459,6 +459,37 @@ it.effect(
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
+it.effect("starts showing the current time when a pinned future day arrives", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse(from(tomorrow)) - 1_000);
+    const route = AppRoute.Calendar({ search: { ...search, calendarView: "day", date: tomorrow } });
+    const history = Router.memoryHistory(AppRoute.print(route));
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+      const heading = button(
+        calendarDateLabel(tomorrow, Intl.DateTimeFormat().resolvedOptions().locale),
+      );
+
+      yield* play.expect(heading).toHaveAttributes({ "aria-current": false });
+      yield* TestClock.adjust(1_000);
+      yield* play.expect(heading).toHaveAttribute("aria-current", "date");
+      expect(history.current().url).toBe(AppRoute.print(route));
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
+);
+
 it.effect("browses across years without navigating and opens the selected leap day", () => {
   const originalSearch = { ...search, date: "2027-12-29" };
   const originalUrl = AppRoute.Calendar.href({ search: originalSearch });
