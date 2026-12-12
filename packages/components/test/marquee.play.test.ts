@@ -131,6 +131,31 @@ it.effect("reverses at the edge and stays put after a keyboard focus enters unti
   }),
 );
 
+it.effect("preserves external scroll positions and ignores vertical wheel input", () =>
+  Effect.gen(function* () {
+    const { viewport, toggle, click } = yield* mountMarquee();
+    yield* advance(100);
+    const first = viewport.scrollLeft;
+    viewport.dispatchEvent(new Event("scroll"));
+    viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: 20 }));
+    yield* advance(100);
+    expect(viewport.scrollLeft).toBeGreaterThan(first);
+    expect(toggle.textContent).toBe("Pause scrolling");
+
+    viewport.scrollLeft = 35;
+    viewport.dispatchEvent(new Event("scroll"));
+    yield* advance(160);
+    expect(viewport.scrollLeft).toBe(35);
+    expect(toggle.textContent).toBe("Resume scrolling");
+
+    yield* click;
+    viewport.dispatchEvent(new WheelEvent("wheel", { deltaX: 20 }));
+    yield* advance(160);
+    expect(viewport.scrollLeft).toBe(35);
+    expect(toggle.textContent).toBe("Resume scrolling");
+  }),
+);
+
 it.effect("stops when fitting, offscreen, hidden or reduced and cleans up on unmount", () =>
   Effect.gen(function* () {
     const play = yield* Effect.scoped(

@@ -57,7 +57,7 @@ test("reduced motion leaves the only copy of the last notice reachable by keyboa
   await expect
     .poll(
       async () => {
-        await viewport.press("ArrowRight");
+        await viewport.press("ArrowRight", { delay: 150 });
 
         return viewport.evaluate(
           (element) => element.scrollWidth - element.clientWidth - element.scrollLeft,

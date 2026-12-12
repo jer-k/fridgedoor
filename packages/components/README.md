@@ -845,7 +845,8 @@ selection state. The disclosure is reachable even when the row only shows its co
 informational items, such as notices on a wall display. An overflowing row
 scrolls back and forth at a steady speed and reverses at each end. Render
 the items once, in reading order. Use this component for passive text or
-images and place actions outside the viewport.
+images and place actions outside the viewport. The viewport uses left-to-right
+scrolling. Set `dir` on individual items for right-to-left text.
 
 ```ts
 import { Marquee } from "@fridgedoor/components/marquee";
@@ -890,8 +891,10 @@ states. The optional `speed` is positive CSS pixels per second and defaults
 to 32. Keep the toggle visible. It retains focus and reports itself as
 unavailable while the row fits or reduced motion is enabled.
 
-Focusing the viewport or interacting with it by keyboard, pointer, or wheel
-pauses playback until the user resumes. The native viewport supports
+Focusing the viewport or interacting with it by keyboard, pointer, or
+horizontal wheel pauses playback until the user resumes. Scrolling the
+strip through browser search or assistive technology also pauses it.
+The native viewport supports
 keyboard, scrollbar and touch scrolling while stopped. Reduced motion
 keeps the native scrollbar and displays the row at rest. A hidden document
 or offscreen viewport suspends playback, and a visible viewport continues

@@ -160,7 +160,20 @@ const TrackMarquee = Mount.makeStream(
         viewport.addEventListener("focusin", pauseForInput, { signal, capture: true });
         viewport.addEventListener("keydown", pauseForInput, { signal, capture: true });
         viewport.addEventListener("pointerdown", pauseForInput, { signal, capture: true });
-        viewport.addEventListener("wheel", pauseForInput, { signal, capture: true, passive: true });
+        viewport.addEventListener(
+          "wheel",
+          ({ deltaX, deltaY, shiftKey }) => {
+            if (shiftKey || Math.abs(deltaX) > Math.abs(deltaY)) pauseForInput();
+          },
+          { signal, capture: true, passive: true },
+        );
+        viewport.addEventListener(
+          "scroll",
+          () => {
+            if (frame !== undefined && Math.abs(viewport.scrollLeft - written) > 1) pauseForInput();
+          },
+          { signal, passive: true },
+        );
         document.addEventListener("visibilitychange", syncPlayback, { signal });
         preference.addEventListener("change", changedPreference, { signal });
         sizes.observe(viewport);
