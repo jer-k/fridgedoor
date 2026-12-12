@@ -1,5 +1,6 @@
 import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import type { PreparationCompletion } from "@fridgedoor/domain/departure-preparation";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import type {
   TaskRecognition,
@@ -27,6 +28,7 @@ import {
   membersTable,
   taskAssigneesTable,
   taskCompletionsTable,
+  taskOnceSlotRevisionsTable,
   taskRecognitionTable,
   tasksTable,
   taskViewsTable,
@@ -74,6 +76,13 @@ interface RecognitionRow extends Pick<CompletionRow, "occurrence_key" | "part_of
   readonly recognition_version: string;
   readonly previous_recognition_version: string | null;
   readonly starred_at: string | null;
+}
+
+interface PreparationCompletionWrite {
+  readonly version: string;
+  readonly operationId: string;
+  readonly request: string;
+  readonly atMs: number;
 }
 
 const readRecognition = (row: RecognitionRow): TaskRecognition => ({
@@ -139,6 +148,7 @@ const makeTaskStore = Effect.gen(function* () {
   const views = sql(taskViewsTable);
   const assignees = sql(taskAssigneesTable);
   const completions = sql(taskCompletionsTable);
+  const onceSlotRevisions = sql(taskOnceSlotRevisionsTable);
   const recognition = sql(taskRecognitionTable);
   const members = sql(membersTable);
 
@@ -422,15 +432,33 @@ const makeTaskStore = Effect.gen(function* () {
       Effect.catchTag("InvalidTaskRequest", Effect.die),
     );
 
-  const writeCompletion = Effect.fn(
+  const recordOnceSlotTransition = (
+    task: Task,
+    occurrenceKey: string,
+    part: CompletionRow["part_of_day"],
+    slot: string,
+    preparation: PreparationCompletionWrite | undefined,
+  ) =>
+    occurrenceKey === "once" && slot !== "" && isPreparationTask(task)
+      ? sql`INSERT INTO ${onceSlotRevisions} (task_id, part_of_day, member_id, version, operation_id, operation_request)
+        VALUES (${task.id}, ${part}, ${slot}, ${preparation?.version ?? SecureRandom.uuidV4Unsafe()},
+          ${preparation?.operationId ?? null}, ${preparation?.request ?? null})
+        ON CONFLICT (task_id, part_of_day, member_id) DO UPDATE SET version = excluded.version,
+          operation_id = excluded.operation_id, operation_request = excluded.operation_request`.pipe(
+          Effect.asVoid,
+        )
+      : Effect.void;
+
+  const applyCompletion = Effect.fn(
     function* (
+      task: Task,
       target: TaskCompletionTarget,
       zone: string,
       status: TaskCompletion["status"] | undefined,
       expectedPersonalSlot: string | undefined,
+      preparation?: PreparationCompletionWrite,
     ) {
       const { taskId, occurrenceKey, partOfDay, memberId } = target;
-      const task = yield* getLockedTask(taskId);
       const resolvedSlot = completionSlot(task, target);
 
       if (
@@ -491,6 +519,9 @@ const makeTaskStore = Effect.gen(function* () {
         yield* sql`DELETE FROM ${completions} WHERE task_id = ${taskId}
           AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND slot = ${slot}`;
 
+        if (existing !== undefined)
+          yield* recordOnceSlotTransition(task, occurrenceKey, part, slot, preparation);
+
         return;
       }
 
@@ -511,7 +542,7 @@ const makeTaskStore = Effect.gen(function* () {
         if (member === undefined) return yield* new UnknownTaskMember({ memberId: actor });
       }
 
-      const atMs = yield* Clock.currentTimeMillis;
+      const atMs = preparation?.atMs ?? (yield* Clock.currentTimeMillis);
       const at = Temporal.Instant.fromEpochMilliseconds(atMs);
       const localDay = at.toZonedDateTimeISO(zone).toPlainDate().toString();
 
@@ -536,6 +567,21 @@ const makeTaskStore = Effect.gen(function* () {
       }
 
       yield* preserveCycleFinish(task);
+      yield* recordOnceSlotTransition(task, occurrenceKey, part, slot, preparation);
+    },
+    Effect.catchTag("SqlError", Effect.die),
+  );
+
+  const writeCompletion = Effect.fn(
+    function* (
+      target: TaskCompletionTarget,
+      zone: string,
+      status: TaskCompletion["status"] | undefined,
+      expectedPersonalSlot: string | undefined,
+    ) {
+      const task = yield* getLockedTask(target.taskId);
+
+      yield* applyCompletion(task, target, zone, status, expectedPersonalSlot);
     },
     write,
     Effect.catchTag("SqlError", Effect.die),
@@ -546,6 +592,21 @@ const makeTaskStore = Effect.gen(function* () {
 
   const undo = (target: TaskCompletionTarget, zone: string, expectedPersonalSlot?: string) =>
     writeCompletion(target, zone, undefined, expectedPersonalSlot);
+
+  /** The preparation store holds the task lock and checks the current association and slot before calling this. */
+  const applyPreparationCompletion = (
+    task: Task,
+    { target, timeZone, status }: typeof PreparationCompletion.Type,
+    preparation: PreparationCompletionWrite,
+  ) =>
+    applyCompletion(
+      task,
+      target,
+      timeZone,
+      status === "pending" ? undefined : status,
+      target.memberId,
+      preparation,
+    ).pipe(Effect.tap(() => store.notifyChange));
 
   const recognitionRows = (filter: Statement.Fragment) => sql<RecognitionRow>`
     SELECT r.task_id, r.occurrence_key, r.part_of_day, r.member_id, r.completion_version,
@@ -655,6 +716,7 @@ const makeTaskStore = Effect.gen(function* () {
     routine,
     complete,
     undo,
+    applyPreparationCompletion,
     listRecognition,
     setRecognition,
     listViews,

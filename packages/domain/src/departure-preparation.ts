@@ -28,11 +28,17 @@ export const PreparationChoice = Schema.Struct({
   title: Schema.String,
 });
 
+/** The canonical status and opaque revision of a slot. Null means no transition has been recorded since revision tracking began. */
+export const PreparationSlotState = Schema.Struct({
+  status: Schema.Literals(["pending", "done", "skipped"]),
+  slotVersion: Schema.NullOr(Version),
+});
+
 /** A linked personal slot and its current status from the task's canonical completion record. */
 export const PreparationItem = Schema.Struct({
   ...PreparationChoice.fields,
+  ...PreparationSlotState.fields,
   linkId: Id,
-  status: Schema.Literals(["pending", "done", "skipped"]),
 });
 
 /** A timed nonrecurring departure addressable from the ordinary departures API. */
@@ -127,6 +133,22 @@ export const PreparationChange = Schema.Struct({
 /** A successful change and the checklist revision it produced. */
 export const PreparationChanged = Schema.Struct({ version: Version, linkId: Id });
 
+/** Check off or undo one current link using its exact observed slot state and a caller-generated UUID for retries. */
+export const PreparationCompletion = Schema.Struct({
+  ...eventRevisions,
+  target: PreparationTarget,
+  observed: PreparationSlotState,
+  status: Schema.Literals(["done", "pending"]),
+  timeZone: TimeZone,
+  operationId: Schema.String.check(Schema.isUUID(4)),
+});
+
+/** The resulting slot state and its current link ID. */
+export const PreparationCompletionChanged = Schema.Struct({
+  ...PreparationSlotState.fields,
+  linkId: Id,
+});
+
 /** HTTP 400 when a link request points outside the supported preparation scope. */
 export class InvalidPreparationRequest extends Schema.TaggedError<
   InvalidPreparationRequest,
@@ -159,4 +181,14 @@ export class DeparturePreparationGroup extends HttpApiGroup.make("departurePrepa
     success: PreparationChanged,
     error: errors,
   }),
+  HttpApiEndpoint.put(
+    "setCompletion",
+    "/api/calendars/:calendarId/events/:uid/preparation/:linkId/completion",
+    {
+      params: { ...eventParams, linkId: Id },
+      payload: PreparationCompletion,
+      success: PreparationCompletionChanged,
+      error: CalendarErrors,
+    },
+  ),
 ) {}

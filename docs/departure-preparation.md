@@ -15,7 +15,8 @@ available from `@fridgedoor/domain/departure-preparation`.
 | `list`        | `GET /api/departure-preparation`                                 | Checklists with at least one visible item, ordered by departure instant. Use `from` (inclusive), `to` (exclusive) and `timeZone` as with the departures API. `calendars` and `members` filter event calendars and their owners. `assignees` filters checklist slots and updates the totals accordingly. Each filter accepts up to 200 IDs. |
 
 Use the list's `progress` counts and resolved departure for a compact Today
-summary, and `items` for a full list. Match an ordinary departure by calendar
+summary, and `items` for a full list. Both checklist reads include
+`eventVersion` and `travelVersion`. Match an ordinary departure by calendar
 ID, event UID and original recurrence key. Event details and choices return
 `Available` for an eligible event. Once its leave-by time passes, existing
 items remain readable and can be unlinked, and `canLink` becomes false.
@@ -78,8 +79,38 @@ reusing an event UID, task ID or member ID cannot restore a link. An
 unchanged authoritative refresh preserves the links. Event and calendar
 deletion removes their links and leaves the chores intact.
 
-A checklist is a read-only view of chore completion. Drill into the
-existing Tasks surface to act on a chore. Preparation exposes no completion
-write because the ordinary Tasks write does not accept a departure link
-and task definition as joint preconditions. `pending` means the linked
-slot is unfinished, `done` and `skipped` are the canonical slot states.
+## Check off or undo a linked slot
+
+Call `setCompletion` with
+`PUT /api/calendars/:calendarId/events/:uid/preparation/:linkId/completion`.
+Use the checklist's calendar ID, event UID, `eventVersion` and `travelVersion`.
+Copy the item's `linkId` into the path and its full `target` into the body.
+Copy the item's `status` and `slotVersion` into `observed`, including a null
+slot version. Send the board's IANA `timeZone` and a new UUIDv4 `operationId`
+for each action. In the top-level `status`, send `done` to check off a
+`pending` slot or `pending` to undo a `done` slot. Use the ordinary Tasks
+API to manage skipped slots.
+
+The server accepts fresh actions on current links strictly before the
+departure instant, using the same leave-by cutoff as `canLink`. It checks
+the event and travel versions, link identity, task and member versions,
+occurrence key, day part, assignee, and observed slot state in one
+transaction. Changes to unrelated links require no new read. A position-only
+board reorder preserves the link ID and requires the new task version.
+
+A success returns `linkId`, `status` and `slotVersion`. The Tasks API and
+recognition see the same completion, and an undo removes its recognition.
+The server publishes a `changed` event after the transaction commits.
+Actual transitions through either API advance the slot version, including
+undo back to pending. Repeating an ordinary Tasks write that leaves the slot
+unchanged retains its slot version. Null versions represent slots without a
+recorded transition since migration 21.
+
+Retry a lost response with the same route and payload, including
+`operationId`. The server returns the same result while that exact action
+is still the last slot transition and the association and revisions remain
+current. This retry can succeed after leave-by. A separate action based on
+the old observation returns 409, even when another device chose the same
+status or the slot has since returned to that status. Other stale writes
+return 409, a missing event returns 404, and an invalid payload returns 400.
+Refetch the checklist on conflict and let the person choose again.

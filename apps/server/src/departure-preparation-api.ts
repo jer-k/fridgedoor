@@ -21,6 +21,9 @@ export const DeparturePreparationHandlers = HttpApiBuilder.group(
       )
       .handle("change", ({ params, payload }) =>
         store.change(params, payload).pipe(Effect.catchTag("SqlError", Effect.die)),
+      )
+      .handle("setCompletion", ({ params, payload }) =>
+        store.setCompletion(params, payload).pipe(Effect.catchTag("SqlError", Effect.die)),
       );
   }),
 );

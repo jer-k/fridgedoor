@@ -10,6 +10,8 @@ import {
   PreparationUnlink,
   type DeparturePreparation,
   type PreparationChange,
+  type PreparationChecklist,
+  type PreparationCompletion,
   type PreparationTarget,
 } from "@fridgedoor/domain/departure-preparation";
 import { OnceSchedule, RepeatingSchedule, type TaskDetails } from "@fridgedoor/domain/tasks";
@@ -25,6 +27,7 @@ import {
   Result,
   Stream,
 } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql";
@@ -135,6 +138,42 @@ const seed = Effect.fnUntraced(function* (details: TaskDetails = taskDetails) {
 
   return { created, task, choice, choices };
 });
+
+const readChecklist = Effect.gen(function* () {
+  const { departurePreparation } = yield* client;
+
+  return available(yield* departurePreparation.get({ params }));
+});
+
+const linkedChecklist = Effect.fnUntraced(function* (details?: TaskDetails) {
+  const { departurePreparation } = yield* client;
+  const { choices, choice } = yield* seed(details);
+  yield* departurePreparation.change({ params, payload: link(choices, choice.target) });
+
+  return yield* readChecklist;
+});
+
+function completionRequest(
+  { eventVersion, travelVersion, items }: typeof PreparationChecklist.Type,
+  status: typeof PreparationCompletion.Type.status,
+) {
+  const [item] = items;
+
+  if (item === undefined) throw new Error("Expected a linked slot");
+
+  return {
+    params: { ...params, linkId: item.linkId },
+    payload: {
+      eventVersion,
+      travelVersion,
+      target: item.target,
+      observed: { status: item.status, slotVersion: item.slotVersion },
+      status,
+      ...zone,
+      operationId: SecureRandom.uuidV4Unsafe(),
+    } satisfies typeof PreparationCompletion.Type,
+  };
+}
 
 for (const database of databases) {
   const fake = makeFakeFeed();
@@ -292,6 +331,325 @@ for (const database of databases) {
         );
       }
     }
+
+    it.effect(
+      "checks off one linked slot, replays only the same operation and undoes its credit",
+      () =>
+        Effect.gen(function* () {
+          const { departurePreparation, tasks, taskRecognition } = yield* client;
+          const details = yield* linkedChecklist();
+          const first = completionRequest(details, "done");
+          const second = completionRequest(details, "done");
+          const { target, observed } = first.payload;
+          const recognition = () => taskRecognition.list({ query: { taskId: target.taskId } });
+          assert.deepEqual(observed, { status: "pending", slotVersion: null });
+
+          const [firstResult, replay, secondResult] = yield* Effect.all(
+            [
+              departurePreparation.setCompletion(first).pipe(Effect.result),
+              departurePreparation.setCompletion(first).pipe(Effect.result),
+              departurePreparation.setCompletion(second).pipe(Effect.result),
+            ],
+            { concurrency: "unbounded" },
+          );
+
+          assert.deepEqual(firstResult, replay);
+          assert.notEqual(Result.isSuccess(firstResult), Result.isSuccess(secondResult));
+
+          const [complete, success, conflict] = Result.isSuccess(firstResult)
+            ? [first, firstResult, secondResult]
+            : [second, secondResult, firstResult];
+
+          if (Result.isFailure(conflict)) assert.instanceOf(conflict.failure, Conflict);
+          const done = Result.getOrThrow(success);
+          assert.equal(done.status, "done");
+          assert.isString(done.slotVersion);
+          const [entry] = yield* recognition();
+          assert.isDefined(entry);
+          assert.equal(entry?.completedAt, "2026-01-01T07:00:00Z");
+          assert.deepInclude(entry, {
+            taskId: target.taskId,
+            partOfDay: target.partOfDay,
+            memberId: target.memberId,
+          });
+          assert.lengthOf(yield* recognition(), 1);
+
+          const starred = yield* taskRecognition.set({ payload: { ...entry!, starred: true } });
+          yield* tasks.complete({ query: zone, payload: { ...target, status: "done" } });
+          assert.deepEqual(yield* departurePreparation.setCompletion(complete), done);
+          assert.deepEqual(yield* recognition(), [starred]);
+
+          const [listed] = yield* departurePreparation.list({ query: range });
+          assert.isDefined(listed);
+          assert.deepInclude(listed?.items[0], done);
+          const undo = completionRequest(listed!, "pending");
+
+          assert.instanceOf(
+            yield* departurePreparation
+              .setCompletion({
+                ...undo,
+                payload: { ...undo.payload, operationId: complete.payload.operationId },
+              })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+
+          const pending = yield* departurePreparation.setCompletion(undo);
+          assert.equal(pending.status, "pending");
+          assert.notEqual(pending.slotVersion, done.slotVersion);
+          assert.deepEqual(yield* departurePreparation.setCompletion(undo), pending);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(complete).pipe(Effect.flip),
+            Conflict,
+          );
+          assert.deepEqual(yield* recognition(), []);
+          assert.deepInclude((yield* readChecklist).items[0], pending);
+          assert.equal(
+            (yield* tasks.occurrences({ query: range })).find(
+              ({ taskId }) => taskId === target.taskId,
+            )?.slots[0]?.status,
+            "pending",
+          );
+        }),
+    );
+
+    it.effect(
+      "guards both directions through ordinary completion and undo at the same instant",
+      () =>
+        Effect.gen(function* () {
+          const { departurePreparation, tasks, taskRecognition } = yield* client;
+          const details = yield* linkedChecklist({ ...taskDetails, partsOfDay: [] });
+          const initial = completionRequest(details, "done");
+          const { target } = initial.payload;
+          const { partOfDay, ...ordinaryTarget } = target;
+          const ordinaryUndo = () => tasks.undo({ query: { ...zone, ...ordinaryTarget } });
+
+          const ordinaryDone = () =>
+            tasks.complete({ query: zone, payload: { ...target, status: "done" } });
+
+          const recognition = () => taskRecognition.list({ query: { taskId: target.taskId } });
+
+          assert.isNull(partOfDay);
+          yield* ordinaryDone();
+          const firstDone = yield* readChecklist;
+          const firstUndo = completionRequest(firstDone, "pending");
+          const [firstCredit] = yield* recognition();
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(initial).pipe(Effect.flip),
+            Conflict,
+          );
+          yield* ordinaryUndo();
+
+          const pending = yield* readChecklist;
+          assert.equal(pending.items[0]?.status, "pending");
+          assert.isString(pending.items[0]?.slotVersion);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(initial).pipe(Effect.flip),
+            Conflict,
+          );
+          yield* ordinaryUndo();
+          assert.deepEqual((yield* readChecklist).items, pending.items);
+
+          yield* ordinaryDone();
+          const secondDone = yield* readChecklist;
+          const [secondCredit] = yield* recognition();
+          assert.isDefined(secondCredit);
+          assert.equal(secondCredit?.completedAt, firstCredit?.completedAt);
+          assert.notEqual(secondCredit?.completionVersion, firstCredit?.completionVersion);
+          assert.notEqual(secondDone.items[0]?.slotVersion, firstDone.items[0]?.slotVersion);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(firstUndo).pipe(Effect.flip),
+            Conflict,
+          );
+          assert.deepEqual(yield* recognition(), [secondCredit]);
+
+          yield* tasks.complete({ query: zone, payload: { ...target, status: "skipped" } });
+          const skipped = yield* readChecklist;
+          assert.equal(skipped.items[0]?.status, "skipped");
+
+          for (const status of ["done", "pending"] as const) {
+            const request = completionRequest(skipped, status);
+            assert.instanceOf(
+              yield* departurePreparation.setCompletion(request).pipe(Effect.flip),
+              Conflict,
+            );
+          }
+
+          assert.deepEqual(yield* recognition(), []);
+          assert.deepEqual((yield* readChecklist).items, skipped.items);
+        }),
+    );
+
+    it.effect("serializes a linked check-off with an ordinary skip", () =>
+      Effect.gen(function* () {
+        const { departurePreparation, tasks, taskRecognition } = yield* client;
+        const request = completionRequest(yield* linkedChecklist(), "done");
+
+        const [check] = yield* Effect.all(
+          [
+            departurePreparation.setCompletion(request).pipe(Effect.result),
+            tasks.complete({
+              query: zone,
+              payload: { ...request.payload.target, status: "skipped" },
+            }),
+          ],
+          { concurrency: "unbounded" },
+        );
+
+        if (Result.isFailure(check)) assert.instanceOf(check.failure, Conflict);
+
+        assert.equal((yield* readChecklist).items[0]?.status, "skipped");
+        assert.deepEqual(yield* taskRecognition.list({ query: {} }), []);
+        assert.instanceOf(
+          yield* departurePreparation.setCompletion(request).pipe(Effect.flip),
+          Conflict,
+        );
+      }),
+    );
+
+    it.effect(
+      "fences old task versions and removed link IDs even when the same slot is linked again",
+      () =>
+        Effect.gen(function* () {
+          const { departurePreparation, tasks, members, taskRecognition } = yield* client;
+          const http = yield* HttpClient.HttpClient;
+
+          const details = yield* linkedChecklist({
+            ...taskDetails,
+            assignees: [ada.id, sam.id],
+            partsOfDay: ["morning", "afternoon"],
+          });
+
+          const original = completionRequest(details, "done");
+          const { target } = original.payload;
+
+          const path = HttpClientRequest.put(
+            `/api/calendars/${params.calendarId}/events/${params.uid}/preparation/${original.params.linkId}/completion`,
+          );
+
+          for (const invalid of [
+            { ...original.payload, operationId: "invalid" },
+            { ...original.payload, observed: { status: "pending" } },
+            {
+              ...original.payload,
+              target: { ...target, occurrenceKey: "instant:2026-01-01T07:00:00Z" },
+            },
+          ]) {
+            const response = yield* http.execute(
+              path.pipe(HttpClientRequest.bodyJsonUnsafe(invalid)),
+            );
+
+            assert.equal(response.status, 400);
+          }
+
+          const otherMember = yield* members.get({ params: { memberId: sam.id } });
+
+          const shared = yield* tasks.create({
+            payload: { id: "shared", ...taskDetails, completion: "any" },
+          });
+
+          const recurring = yield* tasks.create({
+            payload: {
+              id: "repeating",
+              ...taskDetails,
+              schedule: RepeatingSchedule.make({
+                start: utc("2026-01-01T07:00:00Z"),
+                rrule: { freq: "DAILY" },
+              }),
+            },
+          });
+
+          for (const differentTarget of [
+            { ...target, partOfDay: "afternoon" },
+            { ...target, memberId: sam.id, memberVersion: otherMember.version },
+            { ...target, taskId: shared.id, taskVersion: shared.version },
+            { ...target, taskId: recurring.id, taskVersion: recurring.version },
+          ] as const) {
+            assert.instanceOf(
+              yield* departurePreparation
+                .setCompletion({
+                  ...original,
+                  payload: { ...original.payload, target: differentTarget },
+                })
+                .pipe(Effect.flip),
+              Conflict,
+            );
+          }
+
+          assert.deepEqual((yield* readChecklist).items, details.items);
+
+          yield* tasks.reorder({
+            payload: [{ id: target.taskId, version: target.taskVersion, position: 2 }],
+          });
+          const reordered = yield* readChecklist;
+          const current = completionRequest(reordered, "done");
+          assert.equal(current.params.linkId, original.params.linkId);
+          assert.notEqual(current.payload.target.taskVersion, target.taskVersion);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(original).pipe(Effect.flip),
+            Conflict,
+          );
+
+          const { linkId } = current.params;
+
+          const removed = yield* departurePreparation.change({
+            params,
+            payload: { ...reordered, change: PreparationUnlink.make({ linkId }) },
+          });
+
+          const replacement = yield* departurePreparation.change({
+            params,
+            payload: link({ ...reordered, version: removed.version }, current.payload.target),
+          });
+
+          assert.notEqual(replacement.linkId, linkId);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(current).pipe(Effect.flip),
+            Conflict,
+          );
+          assert.deepEqual(yield* taskRecognition.list({ query: {} }), []);
+
+          const complete = completionRequest(yield* readChecklist, "done");
+          yield* departurePreparation.setCompletion(complete);
+          yield* tasks.reorder({
+            payload: [
+              { id: target.taskId, version: complete.payload.target.taskVersion, position: 3 },
+            ],
+          });
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(complete).pipe(Effect.flip),
+            Conflict,
+          );
+          const undo = completionRequest(yield* readChecklist, "pending");
+          assert.equal(undo.params.linkId, replacement.linkId);
+          assert.equal((yield* departurePreparation.setCompletion(undo)).status, "pending");
+        }),
+    );
+
+    it.effect(
+      "closes fresh writes at leave-by while allowing the same committed operation to be retried",
+      () =>
+        Effect.gen(function* () {
+          const { departurePreparation } = yield* client;
+          const time = yield* ServerTime;
+          const details = yield* linkedChecklist();
+          const complete = completionRequest(details, "done");
+          const cutoff = Date.parse(details.departure.departureInstant);
+          yield* Ref.set(time, cutoff - 1);
+          const done = yield* departurePreparation.setCompletion(complete);
+
+          yield* Ref.set(time, cutoff);
+          const closed = yield* readChecklist;
+          assert.isFalse(closed.canLink);
+          assert.deepEqual(yield* departurePreparation.setCompletion(complete), done);
+          assert.instanceOf(
+            yield* departurePreparation
+              .setCompletion(completionRequest(closed, "pending"))
+              .pipe(Effect.flip),
+            Conflict,
+          );
+        }),
+    );
 
     it.effect(
       "links exactly one slot, exposes range filters, and follows canonical completion and undo",
@@ -775,10 +1133,15 @@ for (const database of databases) {
 
           for (const move of [{ assignees: [sam.id] }, { partsOfDay: ["evening"] as const }]) {
             const active = yield* read();
+            const previousCompletion = completionRequest(yield* details(), "done");
             yield* tasks.reorder({
               payload: [{ id: task.id, version: active.version, position: 1, ...move }],
             });
             assert.deepEqual((yield* details()).items, []);
+            assert.instanceOf(
+              yield* departurePreparation.setCompletion(previousCompletion).pipe(Effect.flip),
+              Conflict,
+            );
             const away = yield* read();
             yield* tasks.reorder({
               payload: [
@@ -875,6 +1238,7 @@ for (const database of databases) {
           const { task, created, choices, choice } = yield* seed();
           const pending = link(choices, choice.target);
           yield* departurePreparation.change({ params, payload: pending });
+          const beforeTravel = completionRequest(yield* readChecklist, "done");
 
           const travel = yield* events.getTravel({ params });
 
@@ -891,6 +1255,10 @@ for (const database of databases) {
             params,
             payload: { ...cleared, travelMinutes: travel.travelMinutes },
           });
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(beforeTravel).pipe(Effect.flip),
+            Conflict,
+          );
 
           const fresh = available(yield* departurePreparation.get({ params }));
           assert.deepEqual(fresh.items, []);
@@ -920,6 +1288,7 @@ for (const database of databases) {
           const afterMove = available(yield* departurePreparation.get({ params }));
           assert.equal(afterMove.departure.departureInstant, "2026-01-01T09:40:00Z");
           yield* departurePreparation.change({ params, payload: link(afterMove, choice.target) });
+          const beforeTaskEdit = completionRequest(yield* readChecklist, "done");
 
           const changed = yield* tasks.update({
             params: { taskId: task.id },
@@ -927,6 +1296,10 @@ for (const database of databases) {
           });
 
           assert.deepEqual(yield* departurePreparation.list({ query: range }), []);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(beforeTaskEdit).pipe(Effect.flip),
+            Conflict,
+          );
           yield* tasks.remove({ params: { taskId: task.id }, query: { version: changed.version } });
 
           const afterTaskRemoval = available(yield* departurePreparation.get({ params }));
@@ -938,6 +1311,10 @@ for (const database of databases) {
             Conflict,
           );
           yield* tasks.create({ payload: { ...taskDetails, id: task.id } });
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(beforeTaskEdit).pipe(Effect.flip),
+            Conflict,
+          );
 
           const afterTaskReuse = available(
             yield* departurePreparation.choices({ params, query: zone }),
@@ -955,12 +1332,17 @@ for (const database of databases) {
             params,
             payload: link(afterTaskReuse, replacement!.target),
           });
+          const beforeMemberRemoval = completionRequest(yield* readChecklist, "done");
 
           yield* members.remove({
             params: { memberId: ada.id },
             query: { version: choice.target.memberVersion },
           });
           yield* members.create({ payload: ada });
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(beforeMemberRemoval).pipe(Effect.flip),
+            Conflict,
+          );
           const currentTask = yield* tasks.get({ params: { taskId: task.id } });
           assert.deepEqual(currentTask.assignees, []);
           assert.deepEqual(available(yield* departurePreparation.get({ params })).items, []);
@@ -991,6 +1373,7 @@ for (const database of databases) {
             params,
             payload: link(afterReuse, newChoice!.target),
           });
+          const beforeCancellation = completionRequest(yield* readChecklist, "done");
 
           const cancelled = yield* events.update({
             params,
@@ -1004,9 +1387,17 @@ for (const database of databases) {
             yield* departurePreparation.get({ params }),
             PreparationUnavailable.make({ reason: "cancelled" }),
           );
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(beforeCancellation).pipe(Effect.flip),
+            Conflict,
+          );
           yield* events.remove({ params, query: { version: cancelled.version } });
           assert.instanceOf(
             yield* departurePreparation.get({ params }).pipe(Effect.flip),
+            NotFound,
+          );
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(beforeCancellation).pipe(Effect.flip),
             NotFound,
           );
 
@@ -1019,6 +1410,10 @@ for (const database of databases) {
             params,
             payload: { eventVersion: reused.version, version: null, travelMinutes: 20 },
           });
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(beforeCancellation).pipe(Effect.flip),
+            Conflict,
+          );
           assert.deepEqual(available(yield* departurePreparation.get({ params })).items, []);
           assert.instanceOf(
             yield* departurePreparation.change({ params, payload: pending }).pipe(Effect.flip),
