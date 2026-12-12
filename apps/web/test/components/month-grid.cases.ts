@@ -81,7 +81,7 @@ export const MonthGridCases = Case.make(MonthGrid, {
   busy: { props: busy },
   empty: { props: empty },
   wall: { props: { ...family, density: "wall", showWeekNumbers: true } },
-});
+} as const);
 
 const MonthGridExample = Html.component({
   name: "MonthGridExample",
@@ -109,4 +109,4 @@ const MonthGridExample = Html.component({
 /** A parent that accepts the grid's requests and exposes its overflow callback. */
 export const MonthGridExampleCases = Case.make(MonthGridExample, {
   controlled: { props: busy },
-});
+} as const);
