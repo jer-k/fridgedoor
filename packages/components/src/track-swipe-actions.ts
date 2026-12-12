@@ -128,6 +128,7 @@ export const TrackSwipeActions = Mount.makeStream(
                 if (!args.open || !(target instanceof Element)) return;
 
                 syncOverflow();
+
                 if (actions.hasAttribute("data-overflowing")) revealFocusedAction(actions, target);
               },
               { signal: listening.signal },
