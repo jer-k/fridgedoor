@@ -1,5 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
+import { DateValue } from "@fridgedoor/calendar/model";
+import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { OnceSchedule } from "@fridgedoor/domain/tasks";
 import { ConfigProvider, Effect, Layer } from "effect";
@@ -36,8 +38,8 @@ const isolatedDatabase = (pg: string | undefined) =>
     return yield* isolatedPostgresUrl(pg);
   });
 
-const server = (url: string, demo?: "true" | "false") => {
-  const initialization = demo === undefined ? Layer.empty : DemoInitialization;
+const server = (url: string, demo?: "true" | "false" | "skip", timeZone?: string) => {
+  const initialization = demo === "skip" ? Layer.empty : DemoInitialization;
 
   return HttpRouter.serve(apiLayer(NodeSyncScheduler), {
     disableListenLog: true,
@@ -48,8 +50,8 @@ const server = (url: string, demo?: "true" | "false") => {
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
-          FRIDGEDOOR_DEMO_DATA: demo,
-          FRIDGEDOOR_DEMO_TIME_ZONE: "America/Los_Angeles",
+          FRIDGEDOOR_DEMO_DATA: demo === "skip" ? undefined : demo,
+          FRIDGEDOOR_DEMO_TIME_ZONE: timeZone,
         }),
       ),
     ),
@@ -70,6 +72,8 @@ const readHousehold = Effect.gen(function* () {
 
   return {
     members: yield* client.members.list(),
+    calendars: yield* client.calendars.list(),
+    calendarOccurrences: yield* client.events.occurrences({ query: today }),
     tasks: yield* client.tasks.list(),
     views: yield* client.taskViews.list(),
     occurrences: yield* client.tasks.occurrences({ query: today }),
@@ -108,10 +112,70 @@ describe.each(
         seeded.occurrences.flatMap(({ slots }) => slots.filter(({ status }) => status === "done")),
         2,
       );
-      assert.deepEqual(yield* readHousehold.pipe(Effect.provide(server(url, "true"))), seeded);
+      assert.deepEqual(
+        seeded.calendars.map(({ value, ownerId, source }) => ({
+          id: value.id,
+          timeZone: value.timeZone,
+          ownerId,
+          source,
+        })),
+        [
+          { id: "demo-family-calendar", timeZone: today.timeZone, ownerId: null, source: "local" },
+          {
+            id: "demo-jules-calendar",
+            timeZone: today.timeZone,
+            ownerId: "demo-jules",
+            source: "local",
+          },
+          {
+            id: "demo-kit-calendar",
+            timeZone: today.timeZone,
+            ownerId: "demo-kit",
+            source: "local",
+          },
+          {
+            id: "demo-robin-calendar",
+            timeZone: today.timeZone,
+            ownerId: "demo-robin",
+            source: "local",
+          },
+        ],
+      );
+      assert.sameMembers(
+        seeded.calendarOccurrences.map(({ event }) => event.title),
+        [
+          "Library book swap",
+          "Family dinner",
+          "Morning walk",
+          "Community garden",
+          "Reading challenge",
+          "Piano practice",
+        ],
+      );
+      assert.include(
+        seeded.calendarOccurrences.find(({ uid }) => uid === "demo-library-swap")?.event,
+        {
+          location: "Neighborhood library",
+          description: "Bring a book to trade from the basket by the door.",
+        },
+      );
+
+      yield* TestClock.setTime(Date.parse("2026-12-05T03:00:00Z"));
+
+      const restarted = yield* Effect.gen(function* () {
+        yield* TestClock.setTime(now);
+
+        return yield* readHousehold;
+      }).pipe(Effect.provide(server(url, "true")));
+
+      assert.deepEqual(restarted, seeded);
 
       yield* Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        for (const { value, version } of seeded.calendars) {
+          yield* client.calendars.remove({ params: { calendarId: value.id }, query: { version } });
+        }
 
         for (const { id, version } of seeded.members) {
           yield* client.members.remove({ params: { memberId: id }, query: { version } });
@@ -125,6 +189,59 @@ describe.each(
       const cleared = yield* readHousehold.pipe(Effect.provide(server(url, "true")));
       assert.deepEqual(cleared.members, []);
       assert.deepEqual(cleared.tasks, []);
+      assert.deepEqual(cleared.calendars, []);
+      assert.deepEqual(cleared.calendarOccurrences, []);
+    }),
+  );
+
+  it.effect("expands all-day and timed series in the configured zone across a DST change", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      const timeZone = "Europe/Berlin";
+      yield* TestClock.setTime(Date.parse("2026-03-27T23:30:00Z"));
+
+      yield* Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const weekend = yield* client.events.occurrences({
+          query: {
+            timeZone,
+            from: "2026-03-26T23:00:00Z",
+            to: "2026-03-29T22:00:00Z",
+            members: ["demo-kit"],
+          },
+        });
+
+        assert.deepEqual(
+          weekend.map((occurrence) =>
+            "startInstant" in occurrence
+              ? [occurrence.uid, occurrence.startInstant, occurrence.endInstant]
+              : [occurrence.uid, occurrence.start.value, occurrence.end.value],
+          ),
+          [
+            ["demo-reading-challenge", "2026-03-28", "2026-03-29"],
+            ["demo-piano-practice", "2026-03-28T15:00:00Z", "2026-03-28T15:30:00Z"],
+            ["demo-reading-challenge", "2026-03-29", "2026-03-30"],
+            ["demo-piano-practice", "2026-03-29T14:00:00Z", "2026-03-29T14:30:00Z"],
+          ],
+        );
+
+        const nextWeek = yield* client.events.occurrences({
+          query: {
+            timeZone,
+            from: "2026-04-03T22:00:00Z",
+            to: "2026-04-04T22:00:00Z",
+            calendars: ["demo-family-calendar"],
+          },
+        });
+
+        assert.deepEqual(
+          nextWeek
+            .filter(({ uid }) => uid === "demo-library-swap")
+            .map(({ start, end }) => [start, end]),
+          [[DateValue.make({ value: "2026-04-04" }), DateValue.make({ value: "2026-04-05" })]],
+        );
+      }).pipe(Effect.provide(server(url, "true", timeZone)));
     }),
   );
 
@@ -175,7 +292,61 @@ describe.each(
     }),
   );
 
-  it.effect.each(["members", "tasks"] as const)(
+  it.effect("rolls back calendar and household writes and the marker before retrying", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* TestClock.setTime(now);
+      const failure = new Error("Interrupted demo write");
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const household = yield* Household;
+        const store = yield* CalendarStore;
+        const tasks = yield* TaskStore;
+        const markers = sql`SELECT id FROM ${sql(demoInitializationTable)}`;
+
+        const result = yield* initializeDemoData.pipe(
+          Effect.provideService(CalendarStore, {
+            ...store,
+            createEvent: (series) =>
+              series.event.uid !== "demo-piano-practice"
+                ? store.createEvent(series)
+                : Effect.gen(function* () {
+                    const events = yield* store.listEvents(series.event.calendarId);
+                    assert.deepEqual(
+                      events.map(({ value }) => value.event.uid),
+                      ["demo-reading-challenge"],
+                    );
+                    assert.deepEqual(yield* markers, [{ id: 1 }]);
+
+                    return yield* Effect.die(failure);
+                  }),
+          }),
+          Effect.catchDefect((defect) => Effect.succeed(defect)),
+        );
+
+        assert.strictEqual(result, failure);
+        assert.deepEqual(yield* household.listMembers(), []);
+        assert.deepEqual(yield* tasks.listTasks(), []);
+        assert.deepEqual(yield* household.listCalendars(), []);
+        assert.deepEqual(yield* store.occurrences(today), []);
+        assert.deepEqual(yield* markers, []);
+        yield* initializeDemoData;
+        assert.lengthOf(yield* household.listMembers(), 3);
+        assert.lengthOf(yield* store.occurrences(today), 6);
+        assert.deepEqual(yield* markers, [{ id: 1 }]);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            Layer.merge(Household.layer, TaskStore.layer).pipe(Layer.provideMerge(layerUrl(url))),
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ FRIDGEDOOR_DEMO_DATA: "true" })),
+          ),
+        ),
+      );
+    }),
+  );
+
+  it.effect.each(["members", "calendars", "tasks"] as const)(
     "preserves existing %s and records the decision",
     (kind) =>
       Effect.gen(function* () {
@@ -188,6 +359,19 @@ describe.each(
           if (kind === "members") {
             yield* client.members.create({
               payload: { id: "existing", name: "Leslie", colour: "navy" },
+            });
+          } else if (kind === "calendars") {
+            yield* client.calendars.create({
+              payload: {
+                value: {
+                  id: "existing",
+                  name: "Personal",
+                  colour: "navy",
+                  timeZone: today.timeZone,
+                },
+                source: "local",
+                ownerId: null,
+              },
             });
           } else {
             yield* client.tasks.create({
@@ -202,19 +386,23 @@ describe.each(
               },
             });
           }
-        }).pipe(Effect.provide(server(url)));
+        }).pipe(Effect.provide(server(url, "skip")));
 
-        const original = yield* readHousehold.pipe(Effect.provide(server(url)));
+        const original = yield* readHousehold.pipe(Effect.provide(server(url, "skip")));
         assert.deepEqual(yield* readHousehold.pipe(Effect.provide(server(url, "true"))), original);
       }),
   );
 
-  it.effect("keeps a database initialized with seeding disabled empty on a later startup", () =>
-    Effect.gen(function* () {
-      const url = yield* isolatedDatabase(pg);
-      const empty = yield* readHousehold.pipe(Effect.provide(server(url, "false")));
-      assert.deepEqual(empty.members, []);
-      assert.deepEqual(yield* readHousehold.pipe(Effect.provide(server(url, "true"))), empty);
-    }),
+  it.effect.each([undefined, "false"] as const)(
+    "keeps the database empty on later opt-in when demo configuration was %s",
+    (demo) =>
+      Effect.gen(function* () {
+        const url = yield* isolatedDatabase(pg);
+        const empty = yield* readHousehold.pipe(Effect.provide(server(url, demo)));
+        assert.deepEqual(empty.members, []);
+        assert.deepEqual(empty.calendars, []);
+        assert.deepEqual(empty.calendarOccurrences, []);
+        assert.deepEqual(yield* readHousehold.pipe(Effect.provide(server(url, "true"))), empty);
+      }),
   );
 });
