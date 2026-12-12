@@ -1,0 +1,46 @@
+body:has(.wall-night-clock) {
+  overflow: hidden;
+}
+
+.wall-night-clock {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  color-scheme: dark;
+  background: #141311;
+  color: #a39c8e;
+  font-family: var(--fd-orchard-font);
+  text-align: center;
+}
+
+.wall-night-time {
+  font-family: var(--fd-orchard-heading-font);
+  font-size: clamp(3rem, min(16vw, 35dvh), 17rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.wall-night-wake {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: end;
+  justify-items: center;
+  padding: clamp(1.5rem, 7dvh, 5rem);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wall-night-wake:focus-visible > span {
+  outline: 2px solid currentColor;
+  outline-offset: 0.4rem;
+  border-radius: 0.25rem;
+}

@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { assert, expect, it } from "@effect/vitest";
-import { Effect, Scheduler, Schema } from "effect";
+import { Effect, Scheduler, Schema, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { Router, UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { setImmediate } from "node:timers/promises";
 import { vi } from "vitest";
 import { AppShell } from "../../src/components/app-shell.ts";
+import { DisplayClient, displayIdStorageKey } from "../../src/display/display-preferences.ts";
 import { wallIdleStorageKey } from "../../src/display/wall-idle-preference.ts";
 import { AppRoute } from "../../src/routes.ts";
 
@@ -65,6 +66,7 @@ const mountShell = Effect.fnUntraced(function* () {
   expect(root.querySelector("nav"), root.innerHTML).not.toBeNull();
 
   return {
+    root,
     navigate: (route: typeof AppRoute.Type) => router.push(route).pipe(Effect.andThen(settle)),
     url: () => router.location().url,
     activity: () => {
@@ -74,6 +76,85 @@ const mountShell = Effect.fnUntraced(function* () {
     },
   };
 });
+
+it.effect(
+  "waits for protected activity, dims again after waking, and restores idle return at dawn",
+  () =>
+    Effect.gen(function* () {
+      const id = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
+      localStorage.setItem(displayIdStorageKey, id);
+      localStorage.setItem(wallIdleStorageKey, "true");
+
+      const blocker = document.createElement("div");
+      blocker.setAttribute("data-prevent-idle", "");
+      document.body.append(blocker);
+
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          localStorage.removeItem(displayIdStorageKey);
+          blocker.remove();
+        }),
+      );
+      yield* TestClock.setTime(new Date(2026, 11, 12, 22).getTime());
+
+      const client = DisplayClient.of({
+        get: Effect.succeed({
+          id,
+          version: 1,
+          launch: "calendar",
+          density: "wall",
+          wallIdleReturn: true,
+        }),
+        getNightSchedule: Effect.succeed({
+          id,
+          version: 1,
+          enabled: true,
+          start: "22:00",
+          end: "22:09",
+        }),
+        save: () => Effect.never,
+        saveNightSchedule: () => Effect.never,
+        changes: Stream.empty,
+      });
+
+      const shell = yield* mountShell().pipe(Effect.provideService(DisplayClient, client));
+      const wakeButton = () => shell.root.querySelector<HTMLButtonElement>(".wall-night-wake");
+
+      yield* advance(idleMs * 2);
+      expect(wakeButton()).toBeNull();
+      expect(shell.url()).toBe(AppRoute.print(calendar));
+      blocker.removeAttribute("data-prevent-idle");
+      yield* settle;
+
+      yield* advance(idleMs - 1);
+      expect(wakeButton()).toBeNull();
+      yield* advance(1);
+
+      const button = wakeButton();
+      assert.isNotNull(button);
+      expect(shell.root.querySelector(".app")?.hasAttribute("inert")).toBe(true);
+      expect(shell.url()).toBe(AppRoute.print(calendar));
+
+      button.click();
+      yield* settle;
+      expect(wakeButton()).toBeNull();
+      expect(shell.root.querySelector(".app")?.hasAttribute("inert")).toBe(false);
+
+      yield* advance(idleMs - 1);
+      expect(wakeButton()).toBeNull();
+      yield* advance(1);
+      expect(wakeButton()).not.toBeNull();
+
+      yield* advance(60_000);
+      expect(wakeButton()).toBeNull();
+      expect(shell.url()).toBe(AppRoute.print(calendar));
+
+      yield* advance(idleMs);
+      expect(shell.url()).toBe(AppRoute.print(today));
+      yield* shell.navigate(settings);
+      expect(yield* timerCount).toBe(0);
+    }).pipe(Effect.provide(Router.memory({ routes: AppRoute, url: AppRoute.print(calendar) }))),
+);
 
 it.effect("keeps all timers off by default and only arms on opted-in wall pages", () =>
   Effect.gen(function* () {

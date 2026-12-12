@@ -1,4 +1,9 @@
-import { DisplayId, DisplayPreferences, type DisplayWrite } from "@fridgedoor/domain/displays";
+import {
+  DisplayId,
+  DisplayPreferences,
+  type DisplayWrite,
+  type NightScheduleWrite,
+} from "@fridgedoor/domain/displays";
 import { Context, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Api } from "../services/api.ts";
@@ -13,7 +18,7 @@ const isDisplayId = Schema.is(DisplayId);
 
 const decodeCached = Schema.decodeUnknownOption(Schema.fromJsonString(DisplayPreferences));
 
-function readDisplayId(): string | null {
+export function readDisplayId(): string | null {
   try {
     const id = window.localStorage.getItem(displayIdStorageKey);
 
@@ -136,6 +141,26 @@ const make = Effect.gen(function* () {
         : Effect.fail(new DisplayReadFailed({ reason: "storage" }));
     });
 
+  const getNightSchedule = ensureDisplayId.pipe(
+    Effect.flatMap((id) =>
+      api.displays
+        .getNightSchedule({ params: { id } })
+        .pipe(Effect.timeout("5 seconds"), Effect.mapError(serverUnavailable)),
+    ),
+  );
+
+  const saveNightSchedule = (id: string, payload: typeof NightScheduleWrite.Type) =>
+    Effect.suspend(() =>
+      readDisplayId() === id
+        ? api.displays.updateNightSchedule({ params: { id }, payload }).pipe(
+            Effect.timeout("5 seconds"),
+            Effect.mapError((error) =>
+              Predicate.isTagged("Conflict")(error) ? error : serverUnavailable(),
+            ),
+          )
+        : Effect.fail(new DisplayReadFailed({ reason: "storage" })),
+    );
+
   const changes = Stream.suspend(() =>
     typeof window === "undefined"
       ? household
@@ -155,7 +180,7 @@ const make = Effect.gen(function* () {
         ),
   );
 
-  return { get, save, changes };
+  return { get, save, getNightSchedule, saveNightSchedule, changes };
 });
 
 export class DisplayClient extends Context.Service<DisplayClient, Effect.Success<typeof make>>()(

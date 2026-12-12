@@ -1,5 +1,5 @@
 import { Clock, Effect, Schema, Stream } from "effect";
-import { Subscription, UiSchema } from "effect/ui";
+import { type Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 
 /** Display options for a wall clock. Omit locale and time zone to use the browser defaults. */
@@ -69,22 +69,46 @@ export const FlipClockDef = Html.component({
   restore: false,
 });
 
+type ClockUpdate = Component.Update<
+  typeof Model.Type,
+  typeof FlipClockMessage.Type,
+  never,
+  FlipClockProps
+>;
+
+const updateClock: ($: ClockUpdate, message: typeof FlipClockMessage.Type) => typeof Model.Type =
+  FlipClockDef.update({
+    ChangedVisibility: ({ model }, { visible }) => ({ ...model, visible, previous: null }),
+    ChangedMotionPreference: ({ model }, { reducedMotion }) => ({
+      ...model,
+      reducedMotion,
+      previous: null,
+    }),
+    SampledTime: ({ model, props }, { now, previous }) => ({
+      ...model,
+      now,
+      previous,
+      format: formatKey(props),
+    }),
+  });
+
 /** Samples the clock while visible, tracks motion preference, and retains adjacent readings. */
-export const flipClockBehavior: Pick<
-  Parameters<typeof FlipClockDef.make>[0],
-  "init" | "update" | "subscriptions"
-> = {
-  init: () => ({ visible: false, reducedMotion: false, now: null, previous: null, format: "" }),
-  update: {
-    ChangedVisibility: ($, { visible }) => $.evolve({ visible, previous: null }),
-    ChangedMotionPreference: ($, { reducedMotion }) => $.evolve({ reducedMotion, previous: null }),
-    SampledTime: ($, { now, previous }) => $.evolve({ now, previous, format: formatKey($.props) }),
-  },
-  subscriptions: ({ model, props }) => [
+export const flipClockBehavior = {
+  init: FlipClockDef.init(() => ({
+    visible: false,
+    reducedMotion: false,
+    now: null,
+    previous: null,
+    format: "",
+  })),
+  update: updateClock,
+  subscriptions: FlipClockDef.subscriptions<
+    Subscription.Subscription<typeof FlipClockMessage.Type>
+  >(({ model, props }) => [
     HtmlSubscription.onVisibility((visible) => FlipClockMessage.ChangedVisibility({ visible })),
     HtmlSubscription.onMediaQuery("(prefers-reduced-motion: reduce)", (reducedMotion) =>
       FlipClockMessage.ChangedMotionPreference({ reducedMotion }),
     ),
     model.visible && Subscription.make("clock", props.showSeconds ? 1_000 : 60_000, clockTicks),
-  ],
+  ]),
 };
