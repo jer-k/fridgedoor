@@ -130,11 +130,8 @@
   font-size: clamp(1.625rem, 1.25rem + 3.5cqi, 3.5rem);
 }
 
-.today-hero-action {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
+.today-hero-copy > .today-action {
+  justify-self: start;
 }
 
 .today-agenda,
@@ -171,7 +168,6 @@
     font-size: var(--fd-orchard-touch-text);
   }
 
-  .today-hero-action .fd-member-avatar,
   .today-agenda-member .fd-member-avatar {
     display: none;
   }

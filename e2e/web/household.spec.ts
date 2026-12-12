@@ -208,7 +208,12 @@ test.describe("Today dashboard", () => {
     const heroHeading = page.getByRole("heading", { name: "Library pickup" });
     await expect(heroHeading).toBeVisible();
     await expect(page.getByText("In 15 min", { exact: true })).toBeVisible();
-    await expect(page.getByText("Owned by Ada", { exact: true })).toBeVisible();
+    const owner = page.getByRole("article").getByText("Ada", { exact: true });
+    await expect(owner).toBeVisible();
+    await expect(owner.locator("..").getByText("A", { exact: true })).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     await expect(remaining.getByRole("button", { name: /Library pickup/ })).toHaveCount(0);
     await expect(remaining.getByRole("button", { name: /Teacher training day/ })).toBeVisible();
     await expect(remaining.getByRole("heading", { name: "Remaining today" })).toBeInViewport();

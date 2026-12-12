@@ -264,21 +264,18 @@ export const TodayDashboardNoDeps = Html.component({
           h.div.class("today-hero").children(
             h.div.class("today-hero-copy").children(
               UpNextCard(h, { occurrence: hero, now: Date.parse(now), timeZone, locale, owner }),
-              h.div.class("today-hero-action").children(
-                owner && MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
-                h.button
-                  .class("today-action")
-                  .attr("aria-haspopup", "dialog")
-                  .on(
-                    "click",
-                    Message.PressedEvent({
-                      day,
-                      calendarId: hero.event.calendarId,
-                      occurrenceId: hero.id,
-                    }),
-                  )
-                  .children("View event details"),
-              ),
+              h.button
+                .class("today-action")
+                .attr("aria-haspopup", "dialog")
+                .on(
+                  "click",
+                  Message.PressedEvent({
+                    day,
+                    calendarId: hero.event.calendarId,
+                    occurrenceId: hero.id,
+                  }),
+                )
+                .children("View event details"),
             ),
             OrchardIllustration(h),
           ),
