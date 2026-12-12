@@ -69,7 +69,7 @@ const IdleDetectorExample = Html.component({
             h.p(`Idle events: ${model.idleEvents}`),
             h.p(`Wake events: ${model.wakeEvents}`),
             idleDetector
-              .zone(h.section.attr("aria-label", "Schedule notes"))
+              .zone(h.fieldset.attr("aria-label", "Schedule notes"))
               .children(
                 h.label.children(
                   "Schedule note ",

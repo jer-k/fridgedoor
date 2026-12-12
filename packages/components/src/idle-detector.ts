@@ -1,5 +1,5 @@
-import { Clock, Effect, Queue, Schema, Stream } from "effect";
-import { Mount, Subscription, UiSchema } from "effect/ui";
+import { Clock, Effect, Latch, Queue, Schema, Stream } from "effect";
+import { Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 const ResetKey = Schema.Union([Schema.String, Schema.Int]);
@@ -24,9 +24,8 @@ const TrackingKey = Schema.NullOr(ResetKey);
 
 const IdleModel = UiSchema.TaggedEnum({
   Disabled: {},
-  /** Keep one deadline armed during bursts of activity and check the latest activity when it fires. */
-  Active: { resetKey: TrackingKey, lastActivity: Schema.Int, checkingFrom: Schema.Int },
-  Idle: { resetKey: TrackingKey },
+  Active: { resetKey: TrackingKey, session: Schema.Natural, startedAt: Schema.Finite },
+  Idle: { resetKey: TrackingKey, session: Schema.Natural, activityRevision: Schema.Natural },
 });
 
 const isDisabled = IdleModel.is("Disabled");
@@ -36,15 +35,65 @@ const isActive = IdleModel.is("Active");
 const isIdle = IdleModel.is("Idle");
 
 const IdleMessage = UiSchema.TaggedEnum({
-  StartedTracking: { resetKey: TrackingKey, now: Schema.Int },
+  StartedTracking: { resetKey: TrackingKey, session: Schema.Natural, now: Schema.Finite },
   StoppedTracking: {},
-  ObservedActivity: { now: Schema.Int },
-  CheckedDeadline: { now: Schema.Int },
+  ObservedActivity: { session: Schema.Natural, now: Schema.Finite },
+  CheckedDeadline: {
+    session: Schema.Natural,
+    lastActivityAt: Schema.Finite,
+    activityRevision: Schema.Natural,
+  },
 });
 
-const millis = (nanos: bigint) => Number(nanos / 1_000_000n);
+const millis = (nanos: bigint) => Number(nanos) / 1_000_000;
 
 const readTime = Clock.clockWith((clock) => Effect.map(clock.monotonicTimeNanos, millis));
+
+/** All zones record their latest activity here without dispatching to the UI. */
+const makeActivity = Effect.gen(function* () {
+  const clock = yield* Clock.Clock;
+  const changed = yield* Latch.make();
+  let at = -Infinity;
+  let revision = 0;
+
+  return {
+    record: () => {
+      at = millis(clock.monotonicTimeNanosUnsafe());
+      revision++;
+      changed.openUnsafe();
+    },
+    sample: () => ({ at, revision }),
+    waitAfter: (previous: number) =>
+      Effect.suspend(function wait(): Effect.Effect<number> {
+        if (revision !== previous) return Effect.succeed(at);
+
+        changed.closeUnsafe();
+
+        return Effect.andThen(changed.await, Effect.suspend(wait));
+      }),
+  };
+});
+
+/** A tracking subscription owns each record so its zones and deadline can share it. */
+const sessions = new Map<number, Effect.Success<typeof makeActivity>>();
+
+let nextSession = 0;
+
+const startTracking = (resetKey: typeof TrackingKey.Type) =>
+  Stream.callback<typeof IdleMessage.Type>(
+    Effect.fnUntraced(function* (queue) {
+      const activity = yield* makeActivity;
+      const session = nextSession++;
+
+      yield* Effect.acquireRelease(
+        Effect.sync(() => sessions.set(session, activity)),
+        () => Effect.sync(() => sessions.delete(session)),
+      );
+
+      const now = yield* readTime;
+      yield* Queue.offer(queue, IdleMessage.StartedTracking({ resetKey, session, now }));
+    }),
+  );
 
 const activityEvents = [
   "keydown",
@@ -55,50 +104,77 @@ const activityEvents = [
   "wheel",
   "click",
   "input",
+  "focusin",
+  "scroll",
 ];
 
 const activityOptions = { capture: true, passive: true };
 
-const ObserveIdleActivity = Mount.makeStream("ObserveIdleActivity", {}, (zone: HTMLElement) =>
-  Stream.callback<typeof IdleMessage.cases.ObservedActivity.Type>(
-    Effect.fnUntraced(function* (queue) {
-      const clock = yield* Clock.Clock;
+const zoneTags = [...Html.containerTags, ...Html.voidTags] as const;
 
-      const report = () => {
-        Queue.offerUnsafe(
-          queue,
-          IdleMessage.ObservedActivity({ now: millis(clock.monotonicTimeNanosUnsafe()) }),
-        );
-      };
+const ObserveIdleActivity = Mount.make(
+  "ObserveIdleActivity",
+  { args: { session: Schema.Natural } },
+  (zone: HTMLElement, { session }, changes) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        let record = sessions.get(session)?.record;
+        const report = () => record?.();
 
-      yield* Effect.acquireRelease(
-        Effect.sync(() => {
-          for (const event of activityEvents) zone.addEventListener(event, report, activityOptions);
-        }),
-        () =>
+        yield* Effect.acquireRelease(
           Effect.sync(() => {
             for (const event of activityEvents)
-              zone.removeEventListener(event, report, activityOptions);
+              zone.addEventListener(event, report, activityOptions);
           }),
-      );
-    }),
-    { bufferSize: 1, strategy: "sliding" },
-  ),
+          () =>
+            Effect.sync(() => {
+              for (const event of activityEvents)
+                zone.removeEventListener(event, report, activityOptions);
+            }),
+        );
+
+        return yield* Stream.runForEach(changes, ({ session }) =>
+          Effect.sync(() => {
+            record = sessions.get(session)?.record;
+          }),
+        ).pipe(Effect.as(Component.noop));
+      }),
+    ),
 );
 
-const active = (resetKey: typeof TrackingKey.Type, now: number) =>
-  IdleModel.Active({ resetKey, lastActivity: now, checkingFrom: now });
+const waitForDeadline = Effect.fnUntraced(function* (
+  session: number,
+  startedAt: number,
+  idleAfterMs: number,
+) {
+  const activity = sessions.get(session);
 
-const waitUntil = Effect.fnUntraced(function* (deadline: number) {
-  let now = yield* readTime;
+  if (activity === undefined) return yield* Effect.never;
 
-  while (now < deadline) {
-    yield* Effect.sleep(deadline - now);
-    now = yield* readTime;
+  while (true) {
+    const now = yield* readTime;
+    const { at, revision } = activity.sample();
+    const lastActivityAt = Math.max(startedAt, at);
+    const remaining = lastActivityAt + idleAfterMs - now;
+
+    if (remaining <= 0) {
+      return IdleMessage.CheckedDeadline({ session, lastActivityAt, activityRevision: revision });
+    }
+
+    yield* Effect.sleep(remaining);
   }
-
-  return IdleMessage.CheckedDeadline({ now });
 });
+
+const waitForActivity = (session: number, revision: number) =>
+  Effect.suspend(() => {
+    const activity = sessions.get(session);
+
+    return activity === undefined
+      ? Effect.never
+      : Effect.map(activity.waitAfter(revision), (now) =>
+          IdleMessage.ObservedActivity({ session, now }),
+        );
+  });
 
 const IdleDetectorDef = Html.component({
   name: "IdleDetector",
@@ -121,70 +197,68 @@ export const IdleDetectorNoDeps = IdleDetectorDef.make({
       }
 
       const resetKey = props.resetKey ?? null;
+      const tracking = Subscription.make("TrackIdleActivity", resetKey, startTracking);
 
       if (isDisabled(model) || model.resetKey !== resetKey) {
-        return [
-          Subscription.make("StartIdleTracking", resetKey, (resetKey) =>
-            Stream.fromEffect(
-              Effect.map(readTime, (now) => IdleMessage.StartedTracking({ resetKey, now })),
-            ),
-          ),
-        ];
+        return [tracking];
       }
 
       return isIdle(model)
-        ? []
+        ? [
+            tracking,
+            Subscription.make(
+              "WaitForIdleActivity",
+              [model.session, model.activityRevision],
+              ([session, revision]) => Stream.fromEffect(waitForActivity(session, revision)),
+            ),
+          ]
         : [
+            tracking,
             Subscription.make(
               "WaitForIdleDeadline",
-              model.checkingFrom + props.idleAfterMs,
-              (deadline) => Stream.fromEffect(waitUntil(deadline)),
+              [model.session, model.startedAt, props.idleAfterMs],
+              ([session, startedAt, idleAfterMs]) =>
+                Stream.fromEffect(waitForDeadline(session, startedAt, idleAfterMs)),
             ),
           ];
     },
   ),
   update: IdleDetectorDef.update({
-    StartedTracking: ($, { resetKey, now }) => {
+    StartedTracking: ($, { resetKey, session, now }) => {
       if ($.props.enabled === false || resetKey !== ($.props.resetKey ?? null)) return $.model;
 
-      const next = $.set(active(resetKey, now));
+      const next = $.set(IdleModel.Active({ resetKey, session, startedAt: now }));
 
       return isIdle($.model) ? next.emit(IdleDetectorEvents.Woke({ reason: "reset" })) : next;
     },
     StoppedTracking: ($) => ($.props.enabled === false ? IdleModel.Disabled() : $.model),
-    ObservedActivity: ($, { now }) => {
+    ObservedActivity: ($, { session, now }) => {
       const { model, props } = $;
 
       if (
         props.enabled === false ||
-        isDisabled(model) ||
+        !isIdle(model) ||
+        model.session !== session ||
         model.resetKey !== (props.resetKey ?? null)
       )
         return model;
 
-      if (isIdle(model)) {
-        return $.set(active(model.resetKey, now)).emit(
-          IdleDetectorEvents.Woke({ reason: "activity" }),
-        );
-      }
-
-      return now > model.lastActivity ? $.set({ ...model, lastActivity: now }) : model;
+      return $.set(IdleModel.Active({ resetKey: model.resetKey, session, startedAt: now })).emit(
+        IdleDetectorEvents.Woke({ reason: "activity" }),
+      );
     },
-    CheckedDeadline: ($, { now }) => {
+    CheckedDeadline: ($, { session, activityRevision }) => {
       const { model, props } = $;
 
       if (
         props.enabled === false ||
         !isActive(model) ||
+        model.session !== session ||
         model.resetKey !== (props.resetKey ?? null)
       )
         return model;
 
-      if (now - model.lastActivity < props.idleAfterMs) {
-        return $.set({ ...model, checkingFrom: model.lastActivity });
-      }
-
-      return $.set(IdleModel.Idle({ resetKey: model.resetKey })).emit(
+      return $.set(IdleModel.Idle({ resetKey: model.resetKey, session, activityRevision })).emit(
         IdleDetectorEvents.BecameIdle(),
       );
     },
@@ -196,10 +270,12 @@ export const IdleDetectorNoDeps = IdleDetectorDef.make({
     return {
       idle,
       enabled,
-      zone: p.part(["div", "section", "article", "main", "aside", "nav", "form"], (b) => {
+      zone: p.part(zoneTags, (b) => {
         const zone = b.attr("data-idle-zone", "").attr("data-idle", idle ? "" : undefined);
 
-        return enabled ? zone.onMount(ObserveIdleActivity({})) : zone;
+        return enabled && !isDisabled(model)
+          ? zone.onMount(ObserveIdleActivity({ session: model.session }))
+          : zone;
       }),
     };
   },

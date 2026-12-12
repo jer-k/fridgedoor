@@ -159,20 +159,26 @@ IdleDetector(h, {
   threshold change is measured from the last activity. An idle detector
   stays idle until activity or a reset.
 - `enabled` defaults to `true`. Disabling detection cancels the timer and
-  detaches listeners. Enabling it again starts a fresh active period.
+  detaches listeners. It also clears the idle state silently, so clear any
+  consumer state derived from `BecameIdle` when disabling detection.
+  Enabling it again starts a fresh active period.
 - Change `resetKey` to restart the full interval while enabled. Resetting
   an idle detector emits `Woke` with reason `"reset"`. Activity emits
   `Woke` with reason `"activity"` and restarts detection. Both events fire
   once per transition. Startup and disabling are silent.
-- `zone` decorates a consumer-owned container with `data-idle-zone` and
+- `zone` decorates a consumer-owned HTML element with `data-idle-zone` and
   adds `data-idle` while idle. The part observes key presses, pointer
-  presses and movement, touch, wheel, click and input events through passive
-  listeners. Native focus, typing and gestures retain their behavior. The part
-  uses the element's Effect UI mount, so use a wrapper to observe a subtree
-  whose container already has a mount.
+  presses and movement, touch, wheel, click, input, focus entering the zone
+  or a descendant, and captured descendant scrolling. Its passive listeners
+  preserve native focus, typing and gestures, and coexist with the
+  consumer's own Effect UI mount.
 
 The timer follows the component's lifetime. Each zone removes its listeners
 when removed, and the timer stops when the detector is idle or unmounted.
+The first activity wakes an idle detector. During active bursts the
+detector records the latest event time locally and uses it to check the
+deadline, so pointer movement and scrolling do not dispatch per-event
+updates.
 Render the state and accessible feedback in the consumer's view using
 `idle` and `enabled`. The detector requires no styles.
 

@@ -30,7 +30,8 @@ test("wakes only from activity in a zone and preserves typing and tapping", asyn
   await page.clock.runFor(1500);
   await expect(status).toHaveText("Idle");
 
-  await page.getByRole("button", { name: "Open chore note" }).tap({ force: true });
+  await page.clock.resume();
+  await page.getByRole("button", { name: "Open chore note" }).tap();
   await expect(page.getByText("Chore notes opened: 1", { exact: true })).toBeVisible();
   await expect(status).toHaveText("Active");
   await expect(page.getByText("Wake events: 2", { exact: true })).toBeVisible();
