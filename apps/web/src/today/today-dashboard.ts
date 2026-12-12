@@ -738,6 +738,7 @@ export const TodayDashboardNoDeps = Html.component({
     return h.section
       .class("today-dashboard")
       .attr("data-density", density ?? "standard")
+      .attr("data-prevent-idle", pendingChores.length > 0 ? "" : undefined)
       .children(
         h.header.class("today-overview").children(
           h.div

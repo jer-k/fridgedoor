@@ -140,3 +140,81 @@ test("disables idle return on an open wall page after a direct API write", async
   await page.clock.fastForward(121_000);
   await expect(page).toHaveURL(/\/tasks\?density=wall$/u);
 });
+
+test.describe("scheduled dim clock", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  test("saves local hours, dims Today, wakes in place, and follows live saves", async ({
+    page,
+    request,
+  }) => {
+    const now = Date.parse("2026-12-12T06:10:00Z");
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 1_000);
+    await page.goto("/settings");
+
+    const panel = page.getByRole("region", { name: "Dim clock" });
+    const toggle = panel.getByRole("switch", { name: "Enable dim clock" });
+    const start = panel.getByLabel("Start time");
+    const end = panel.getByLabel("End time");
+    const save = panel.getByRole("button", { name: "Save schedule" });
+    await expect(toggle).toBeEnabled();
+    await expect(toggle).not.toBeChecked();
+    await expect(start).toHaveValue("22:00");
+    await expect(end).toHaveValue("07:00");
+
+    await toggle.click();
+    await start.fill("21:45");
+    await end.fill("21:45");
+    await expect(save).toBeDisabled();
+    await end.fill("06:30");
+    await save.click();
+    await expect(save).toBeDisabled();
+
+    const id = await displaySettings(page).id.innerText();
+    const endpoint = `/api/displays/${id}/night-schedule`;
+    await expect
+      .poll(async () => (await request.get(endpoint)).json())
+      .toMatchObject({
+        version: 1,
+        enabled: true,
+        start: "21:45",
+        end: "06:30",
+      });
+
+    const read = page.waitForResponse((response) => new URL(response.url()).pathname === endpoint);
+    const today = "/today?view=by-person&density=wall";
+    await page.goto(today);
+    await read;
+
+    const heading = page.getByRole("heading", { name: "Today", level: 1 });
+    const wake = page.getByRole("button", { name: "Wake display" });
+    await expect(heading).toBeVisible();
+    await page.clock.runFor(121_000);
+    await expect(wake).toBeVisible();
+    await expect(page.getByRole("timer", { name: /Local time, 10:12/u })).toBeVisible();
+    await expect(page).toHaveURL(today);
+
+    await page.keyboard.press("Tab");
+    await expect(wake).toBeHidden();
+    await expect(heading).toBeVisible();
+    await page.clock.runFor(151_000);
+    await expect(wake).toBeVisible();
+    await wake.tap();
+    await expect(heading).toBeVisible();
+    await expect(page).toHaveURL(today);
+
+    await page.clock.runFor(151_000);
+    await expect(wake).toBeVisible();
+
+    const disabled = await request.put(endpoint, {
+      data: { version: 1, enabled: false, start: "21:45", end: "06:30" },
+    });
+
+    await expect(disabled).toBeOK();
+    await expect(wake).toBeHidden();
+    await expect(heading).toBeVisible();
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(toggle).not.toBeChecked();
+  });
+});

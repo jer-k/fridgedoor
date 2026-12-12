@@ -19,19 +19,20 @@
   overflow-wrap: anywhere;
 }
 
-.display-settings :is(select, button):focus-visible {
+.display-settings :is(select, button, input):focus-visible {
   outline: 3px solid var(--fd-orchard-accent);
   outline-offset: -3px;
 }
 
 .display-settings-switch,
-.display-settings-field select {
+.display-settings-field :is(select, input) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   min-block-size: var(--fd-orchard-touch-target);
   inline-size: 100%;
+  box-sizing: border-box;
   padding-inline: 0.75rem;
   border: 1px solid var(--fd-orchard-control-border);
   border-radius: var(--fd-orchard-control-radius);
@@ -42,9 +43,24 @@
   cursor: pointer;
 }
 
-.display-settings :is(select, button):disabled {
+.display-settings :is(select, button, input):disabled {
   color: var(--fd-orchard-muted);
   cursor: default;
+}
+
+.night-schedule-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.night-schedule-hours {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+}
+
+.night-schedule-hours .display-settings-field {
+  margin: 0;
 }
 
 .display-settings-switch > span {

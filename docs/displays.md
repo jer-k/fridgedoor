@@ -13,6 +13,13 @@ installation has no settings on the server. When the server is unavailable,
 the browser can still open home using its last confirmed preferences or the
 defaults. A fresh browser defaults to Tasks, Standard and idle return off.
 
+In **Settings → Dim clock**, enable the schedule, choose its start and end, and
+save it for this display. Eligible wall pages show a dim clock after two minutes
+without interaction during the schedule. Tap the clock or press a key to resume
+the same page. The dim clock takes priority over idle return during its schedule.
+Settings stays available after waking, and the clock waits for dialogs, edits,
+drags and pending writes to finish.
+
 ## Direct API access
 
 Copy the **Display ID** shown in Settings to manage that browser from a

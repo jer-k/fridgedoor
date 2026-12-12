@@ -2,7 +2,12 @@ import { Predicate, Schema } from "effect";
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AppRoute } from "../routes.ts";
-import { wallIdleReturnLayer, WallIdleReturnNoDeps } from "./wall-idle-return.ts";
+import {
+  isWallIdleView,
+  wallIdleReturnLayer,
+  WallIdleReturnNoDeps,
+  WallNightClock,
+} from "./wall-idle-return.ts";
 
 export const AppShellNoDeps = Html.component({
   name: "AppShell",
@@ -28,7 +33,7 @@ export const AppShellNoDeps = Html.component({
     const lists = Predicate.isTagged("Lists")(route);
     const meals = Predicate.isTagged("Meals")(route);
     const settings = Predicate.isTagged("Settings")(route);
-    const wall = (today || calendar || tasks || lists || meals) && density === "wall";
+    const wall = isWallIdleView(route);
 
     const calendarSearch = {
       view,
@@ -89,9 +94,23 @@ export const AppShellNoDeps = Html.component({
     return WallIdleReturnNoDeps(h, {
       props: { route },
       view: (idle) => {
-        const app = h.div.class("app").attr("data-wall", wall ? "" : undefined);
+        const app = h.div.class("app").attrs({
+          "data-wall": wall ? "" : undefined,
+          inert: idle.dimmed ? "" : undefined,
+        });
 
-        return (idle.enabled ? idle.zone(app) : app).children(content);
+        return h.div.children(
+          (idle.enabled ? idle.zone(app) : app).children(content),
+          idle.dimmed &&
+            h.div
+              .class("wall-night-clock")
+              .children(
+                WallNightClock(h),
+                idle
+                  .wakeButton(h.button.class("wall-night-wake").attr("type", "button"))
+                  .children(h.span("Wake display")),
+              ),
+        );
       },
     });
   },

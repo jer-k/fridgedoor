@@ -5,6 +5,7 @@ import { Component, Head } from "effect/ui";
 import { Html } from "effect/ui/html";
 import webPackage from "../../package.json" with { type: "json" };
 import { DisplaySettings } from "../display/display-settings.ts";
+import { NightScheduleSettings } from "../display/night-schedule-settings.ts";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { Api } from "../services/api.ts";
@@ -25,6 +26,7 @@ export const SettingsPageNoDeps = Html.component({
       HouseholdSettings(h, { props: { live: false } }),
       CalendarSettings(h, { props: { live: true } }),
       DisplaySettings(h, {}),
+      NightScheduleSettings(h, {}),
       h.section.class("settings-panel").children(
         h.h2("About"),
         h.p.attr("role", "status").children(

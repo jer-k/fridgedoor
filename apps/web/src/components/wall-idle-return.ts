@@ -1,39 +1,62 @@
+import { FlipClock } from "@fridgedoor/components/flip-clock";
 import { IdleDetector } from "@fridgedoor/components/idle-detector";
-import { Effect, Option, Queue, Schema, Stream } from "effect";
-import { Command, Router, Subscription, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { NightSchedule } from "@fridgedoor/domain/displays";
+import { Clock, Effect, Option, Queue, Schema, Stream } from "effect";
+import { Command, Component, Mount, Router, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
 import {
   DisplayClient,
   displayCacheStorageKey,
   displayIdStorageKey,
   readCachedDisplay,
+  readDisplayId,
 } from "../display/display-preferences.ts";
+import { isNightScheduled } from "../display/night-schedule.ts";
 import {
   readLegacyWallIdleReturn,
   wallIdleMinutes,
   wallIdleStorageKey,
 } from "../display/wall-idle-preference.ts";
 import { AppRoute } from "../routes.ts";
+import "./wall-night-clock.css";
 
-const IdleAvailability = Schema.Struct({
+const Availability = Schema.Struct({
   href: Schema.String,
   sequence: Schema.Natural,
-  enabled: Schema.Boolean,
+  visible: Schema.Boolean,
+  unblocked: Schema.Boolean,
+  returnToToday: Schema.Boolean,
+  schedule: Schema.NullOr(NightSchedule),
+});
+
+const WindowSample = Schema.Struct({ key: Schema.String, active: Schema.Boolean });
+
+const Model = Schema.Struct({
+  availability: Schema.NullOr(Availability),
+  window: Schema.NullOr(WindowSample),
+  generation: Schema.Natural,
+  dimmed: Schema.Boolean,
 });
 
 const Message = UiSchema.TaggedEnum({
-  ObservedAvailability: IdleAvailability.fields,
-  BecameIdle: { sequence: Schema.Natural },
+  ObservedAvailability: Availability.fields,
+  SampledNightWindow: WindowSample.fields,
+  BecameIdle: { key: Schema.String },
+  FinishedIdleCheck: { key: Schema.String, dim: Schema.Boolean },
+  WokeDisplay: {},
 });
 
-const idleOrigin = (route: typeof AppRoute.Type) =>
-  (AppRoute.guards.Calendar(route) ||
-    AppRoute.guards.Tasks(route) ||
-    AppRoute.guards.Lists(route) ||
-    AppRoute.guards.Meals(route)) &&
-  route.search.density === "wall"
-    ? AppRoute.print(route)
-    : null;
+export function isWallIdleView(route: typeof AppRoute.Type) {
+  return (
+    !AppRoute.guards.NotFound(route) &&
+    !AppRoute.guards.Home(route) &&
+    !AppRoute.guards.Settings(route) &&
+    route.search.density === "wall"
+  );
+}
+
+const wallOrigin = (route: typeof AppRoute.Type) =>
+  isWallIdleView(route) ? AppRoute.print(route) : null;
 
 /** Kit overlays expose data-open even when their popups are in the top layer. */
 const blockers = [
@@ -46,37 +69,33 @@ const blockers = [
   "[data-prevent-idle]",
 ].join(", ");
 
-const idleAllowed = () =>
-  typeof window !== "undefined" &&
-  document.visibilityState === "visible" &&
-  (readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) === true;
-
-const hasBlocker = () => document.querySelector(blockers) !== null;
+function hasBlocker() {
+  return (
+    document.querySelector(blockers) !== null ||
+    document.activeElement?.matches(
+      'input:not([type="button"], [type="checkbox"], [type="radio"], [type="submit"]), select, textarea, [contenteditable]:not([contenteditable="false"])',
+    ) === true
+  );
+}
 
 /** The shell also renders in standalone workbench cases. */
 const optionalRouter = Effect.map(Effect.serviceOption(Router.Router), Option.getOrUndefined);
 
-const observePage = (href: string, sequence: number) =>
+const sameAvailability = Schema.toEquivalence(Availability);
+
+const observePage = (href: string, sequence: number, canReturn: boolean) =>
   Stream.callback<typeof Message.Type>(
     Effect.fnUntraced(function* (queue) {
       if (typeof window === "undefined") return;
 
       let observing = false;
-      let lastEnabled: boolean | undefined;
+      let schedule: typeof NightSchedule.Type | null = null;
+      let last: typeof Availability.Type | undefined;
+      let returnToToday = false;
 
       const report = () => {
-        const enabled = observing && !hasBlocker();
-
-        if (enabled === lastEnabled) return;
-
-        lastEnabled = enabled;
-        Queue.offerUnsafe(queue, Message.ObservedAvailability({ href, sequence, enabled }));
-      };
-
-      const observer = new MutationObserver(report);
-
-      const update = () => {
-        const allowed = idleAllowed();
+        const visible = document.visibilityState === "visible";
+        const allowed = visible && (returnToToday || schedule?.enabled === true);
 
         if (allowed && !observing) {
           observer.observe(document.body, {
@@ -96,6 +115,29 @@ const observePage = (href: string, sequence: number) =>
         }
 
         observing = allowed;
+
+        const next = {
+          href,
+          sequence,
+          visible,
+          unblocked: allowed && !hasBlocker(),
+          returnToToday,
+          schedule,
+        };
+
+        if (last !== undefined && sameAvailability(last, next)) return;
+
+        last = next;
+        Queue.offerUnsafe(queue, Message.ObservedAvailability(next));
+      };
+
+      const observer = new MutationObserver(report);
+
+      const readPreferences = () => {
+        if (schedule !== null && readDisplayId() !== schedule.id) schedule = null;
+
+        returnToToday =
+          canReturn && (readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) === true;
         report();
       };
 
@@ -106,19 +148,23 @@ const observePage = (href: string, sequence: number) =>
           key === displayCacheStorageKey ||
           key === displayIdStorageKey
         )
-          update();
+          readPreferences();
       };
 
       yield* Effect.acquireRelease(
         Effect.sync(() => {
-          document.addEventListener("visibilitychange", update);
+          document.addEventListener("visibilitychange", report);
+          document.addEventListener("focusin", report);
+          document.addEventListener("focusout", report);
           window.addEventListener("storage", storageChanged);
-          update();
+          readPreferences();
         }),
         () =>
           Effect.sync(() => {
             observer.disconnect();
-            document.removeEventListener("visibilitychange", update);
+            document.removeEventListener("visibilitychange", report);
+            document.removeEventListener("focusin", report);
+            document.removeEventListener("focusout", report);
             window.removeEventListener("storage", storageChanged);
           }),
       );
@@ -126,16 +172,39 @@ const observePage = (href: string, sequence: number) =>
       const client = yield* Effect.serviceOption(DisplayClient);
 
       if (Option.isSome(client)) {
-        const { get, changes } = client.value;
+        const { get, getNightSchedule, changes } = client.value;
+
+        const refreshSchedule = getNightSchedule.pipe(
+          Effect.tap((next) =>
+            Effect.sync(() => {
+              schedule = readDisplayId() === next.id ? next : null;
+              report();
+            }),
+          ),
+          Effect.ignore,
+        );
+
+        const refresh = canReturn
+          ? Effect.all(
+              [
+                refreshSchedule,
+                get.pipe(Effect.ignore, Effect.andThen(Effect.sync(readPreferences))),
+              ],
+              {
+                concurrency: 2,
+                discard: true,
+              },
+            )
+          : refreshSchedule;
+
         yield* Stream.merge(Stream.succeed("ready"), changes).pipe(
-          Stream.runForEach(() => get.pipe(Effect.ignore, Effect.andThen(Effect.sync(update)))),
+          Stream.runForEach(() => refresh),
           Effect.forkScoped,
         );
       }
     }),
   );
 
-/** A new router sequence starts a fresh tracking session, even at the same URL. */
 const observeAvailability = (href: string) =>
   Stream.unwrap(
     Effect.map(optionalRouter, (router) =>
@@ -144,88 +213,227 @@ const observeAvailability = (href: string) =>
         : Stream.switchMap(router.changes, ({ url, seq }) => {
             const route = Option.getOrUndefined(AppRoute.parse(url));
 
-            return route !== undefined && idleOrigin(route) === href
-              ? observePage(href, seq)
+            return route !== undefined && wallOrigin(route) === href
+              ? observePage(href, seq, !AppRoute.guards.Today(route))
               : Stream.empty;
           }),
     ),
   );
 
-class ReturnToToday extends Command.Service<ReturnToToday>()("display/ReturnToToday", {
-  args: { sequence: Schema.Natural, view: Schema.optional(Schema.String) },
-  success: Schema.Void,
+function scheduledWindow(availability: typeof Availability.Type | null) {
+  if (availability?.visible !== true || availability.schedule?.enabled !== true) return null;
+
+  const { id, version, start, end } = availability.schedule;
+  const key = JSON.stringify([availability.sequence, id, version, start, end]);
+
+  return { key, schedule: availability.schedule };
+}
+
+const minute = 60_000;
+
+function observeNightWindow(key: string, schedule: typeof NightSchedule.Type) {
+  return Stream.unfold<number | null, boolean, never, never>(null, (previous) =>
+    Effect.gen(function* () {
+      let now = yield* Clock.currentTimeMillis;
+      const bucket = Math.floor(now / minute);
+
+      if (previous === bucket) {
+        yield* Effect.sleep((bucket + 1) * minute - now);
+        now = yield* Clock.currentTimeMillis;
+      }
+
+      return [isNightScheduled(schedule, now), Math.floor(now / minute)] as const;
+    }),
+  ).pipe(
+    Stream.changes,
+    Stream.map((active) => Message.SampledNightWindow({ key, active })),
+  );
+}
+
+function idleMode(model: typeof Model.Type) {
+  const { availability, window } = model;
+
+  if (availability?.unblocked !== true) return null;
+
+  const scheduled = scheduledWindow(availability);
+
+  if (scheduled !== null) {
+    if (scheduled.key !== window?.key) return null;
+
+    if (window.active) return "night";
+  }
+
+  return availability.returnToToday ? "today" : null;
+}
+
+function idleSession(model: typeof Model.Type, route: typeof AppRoute.Type) {
+  const mode = idleMode(model);
+  const availability = model.availability;
+
+  if (mode === null || availability === null || availability.href !== wallOrigin(route))
+    return null;
+
+  const key = JSON.stringify([availability.sequence, mode, model.generation]);
+
+  return { mode, key, availability };
+}
+
+class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallIdle", {
+  args: {
+    key: Schema.String,
+    sequence: Schema.Natural,
+    dim: Schema.Boolean,
+    schedule: Schema.NullOr(NightSchedule),
+    view: Schema.optional(Schema.String),
+  },
+  success: Message,
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(
-      optionalRouter,
-      (router) =>
-        ({ sequence, view }) =>
-          Effect.suspend(() =>
-            router !== undefined &&
-            router.location().seq === sequence &&
-            !router.blocked() &&
-            idleAllowed() &&
-            !hasBlocker()
-              ? router
-                  .replace(AppRoute.Today({ search: { view, density: "wall" } }))
-                  .pipe(Effect.asVoid)
-              : Effect.void,
-          ),
+    Effect.map(optionalRouter, (router) =>
+      Effect.fnUntraced(function* ({ key, sequence, dim, schedule, view }) {
+        const done = (dim: boolean) => Message.FinishedIdleCheck({ key, dim });
+
+        if (
+          router === undefined ||
+          router.location().seq !== sequence ||
+          router.blocked() ||
+          document.visibilityState !== "visible" ||
+          document.querySelector(".app :active") !== null ||
+          hasBlocker()
+        )
+          return done(false);
+
+        const now = yield* Clock.currentTimeMillis;
+
+        const night =
+          schedule !== null && schedule.id === readDisplayId() && isNightScheduled(schedule, now);
+
+        if (dim) return done(night);
+
+        if (night || (readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) !== true)
+          return done(false);
+
+        yield* router.replace(AppRoute.Today({ search: { view, density: "wall" } }));
+
+        return done(false);
+      }),
     ),
   );
 }
 
+const FocusWakeButton = Mount.make("FocusWakeButton", {}, (button: HTMLButtonElement) =>
+  Effect.sync(() => {
+    button.focus({ preventScroll: true });
+
+    return Component.noop;
+  }),
+);
+
 export const WallIdleReturnNoDeps = Html.component({
   name: "WallIdleReturn",
   props: Schema.Struct({ route: AppRoute }),
-  model: Schema.NullOr(IdleAvailability),
+  model: Model,
   message: Message,
   restore: false,
 }).make({
-  init: () => null,
-  subscriptions: ({ props }) => {
-    const href = idleOrigin(props.route);
+  init: () => ({ availability: null, window: null, generation: 0, dimmed: false }),
+  subscriptions: ({ props, model }) => {
+    const href = wallOrigin(props.route);
 
-    return href === null
-      ? []
-      : [Subscription.make("ObserveWallIdleAvailability", href, observeAvailability)];
+    if (href === null) return [];
+
+    const scheduled = scheduledWindow(model.availability);
+    const session = idleSession(model, props.route);
+
+    return [
+      Subscription.make("ObserveWallIdleAvailability", href, observeAvailability),
+      scheduled !== null &&
+        model.availability?.href === href &&
+        Subscription.make("ObserveNightWindow", scheduled.key, (key) =>
+          observeNightWindow(key, scheduled.schedule),
+        ),
+      model.dimmed &&
+        session?.mode === "night" &&
+        HtmlSubscription.onDocument("keydown", Message.WokeDisplay(), {
+          capture: true,
+          preventDefault: true,
+        }),
+    ];
   },
   update: {
-    ObservedAvailability: ({ props, model }, { href, sequence, enabled }) =>
-      idleOrigin(props.route) === href ? { href, sequence, enabled } : model,
-    BecameIdle: ($, { sequence }) => {
-      const { model, props } = $;
-      const { route } = props;
+    ObservedAvailability: ($, { href, sequence, visible, unblocked, returnToToday, schedule }) => {
+      if (wallOrigin($.props.route) !== href) return $.model;
 
-      if (
-        model?.enabled !== true ||
-        model.sequence !== sequence ||
-        model.href !== idleOrigin(route) ||
-        AppRoute.guards.NotFound(route)
-      )
-        return model;
+      const availability = { href, sequence, visible, unblocked, returnToToday, schedule };
+      const previous = $.model.availability;
 
-      return $.run(ReturnToToday.make({ sequence, view: route.search.view }).pipe(Command.asNoop));
+      const window =
+        scheduledWindow(availability)?.key === $.model.window?.key ? $.model.window : null;
+
+      const dimmed =
+        $.model.dimmed && previous?.sequence === sequence && unblocked && window?.active === true;
+
+      return $.evolve({ availability, window, dimmed });
     },
+    SampledNightWindow: ($, { key, active }) => {
+      if (scheduledWindow($.model.availability)?.key !== key) return $.model;
+
+      return $.evolve({ window: { key, active }, dimmed: $.model.dimmed && active });
+    },
+    BecameIdle: ($, { key }) => {
+      const session = idleSession($.model, $.props.route);
+      const { route } = $.props;
+
+      if (session?.key !== key || AppRoute.guards.NotFound(route)) return $.model;
+
+      return $.run(
+        CheckWallIdle.make({
+          key,
+          sequence: session.availability.sequence,
+          dim: session.mode === "night",
+          schedule: session.availability.schedule,
+          view: route.search.view,
+        }),
+      );
+    },
+    FinishedIdleCheck: ($, { key, dim }) => {
+      if (idleSession($.model, $.props.route)?.key !== key) return $.model;
+
+      return $.evolve({ dimmed: dim, generation: $.model.generation + 1 });
+    },
+    WokeDisplay: ($) => $.evolve({ dimmed: false, generation: $.model.generation + 1 }),
   },
   parts: (p, model) => {
-    const { route } = p.props;
-    const active = model?.enabled === true && model.href === idleOrigin(route) ? model : null;
+    const session = idleSession(model, p.props.route);
+    const dimmed = model.dimmed && session?.mode === "night";
+    const active = dimmed ? null : session;
 
     return p.child(IdleDetector, {
       props: {
         enabled: active !== null,
         idleAfterMs: wallIdleMinutes * 60_000,
-        resetKey: model?.sequence,
+        resetKey: active?.key,
       },
       onEmit: {
-        BecameIdle: () =>
-          active === null ? undefined : Message.BecameIdle({ sequence: active.sequence }),
-        Woke: () => undefined,
+        BecameIdle: () => (active === null ? undefined : Message.BecameIdle({ key: active.key })),
+        Woke: ({ reason }) => (reason === "activity" ? Message.WokeDisplay() : undefined),
       },
-      parts: (idle) => idle,
+      parts: (idle) => ({
+        ...idle,
+        dimmed,
+        wakeButton: p.part("button", (b) =>
+          b.on("click", Message.WokeDisplay()).onMount(FocusWakeButton({})),
+        ),
+      }),
     });
   },
 });
 
-export const wallIdleReturnLayer = ReturnToToday.layer;
+export const wallIdleReturnLayer = CheckWallIdle.layer;
+
+export function WallNightClock<M>(h: Html.H<M>) {
+  return FlipClock(h, {
+    props: { label: "Local time" },
+    view: (clock) => clock.root(h.span.class("wall-night-time")).children(clock.text),
+  });
+}
