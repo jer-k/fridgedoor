@@ -1,0 +1,133 @@
+import type { Member } from "@fridgedoor/domain/calendar";
+import type { TaskCompletionTarget, TaskOccurrence } from "@fridgedoor/domain/tasks";
+import type { Html } from "effect/ui/html";
+import { Checkbox, Progress } from "effect/ui/kit";
+import "./chore-progress-card.css";
+
+type Slot = TaskOccurrence["slots"][number];
+
+type Assignee = Pick<typeof Member.Type, "id" | "name">;
+
+const slotLabels: Partial<Record<Slot["status"], string>> = {
+  skipped: "Skipped",
+  missed: "Missed",
+  late: "Late",
+};
+
+const partLabels = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" } as const;
+
+/**
+ * Renders the completion slots supplied by Today, in caller order. Shared chores
+ * count once and individual assignments count separately. Skipped and missed
+ * slots remain in the total. Repeated slots use their first appearance.
+ *
+ * `onToggle` receives a completion target and the requested checked state.
+ * A null member identifies a shared slot. Pass updated occurrences to reflect
+ * the result and use `isPending` to block another toggle while a write is active.
+ */
+export function ChoreProgressCard<M>(
+  h: Html.H<M>,
+  {
+    occurrences,
+    members,
+    onToggle,
+    isPending,
+    taskBoardHref,
+  }: {
+    readonly occurrences: ReadonlyArray<TaskOccurrence>;
+    readonly members: ReadonlyArray<Assignee>;
+    readonly onToggle: (target: TaskCompletionTarget, checked: boolean) => M;
+    readonly isPending?: (target: TaskCompletionTarget) => boolean;
+    readonly taskBoardHref?: string;
+  },
+) {
+  const names = new Map(members.map(({ id, name }) => [id, name]));
+  const slots = new Map<string, { occurrence: TaskOccurrence; slot: Slot }>();
+
+  for (const occurrence of occurrences) {
+    for (const slot of occurrence.slots) {
+      const key = JSON.stringify([occurrence.id, slot.memberId]);
+
+      if (!slots.has(key)) slots.set(key, { occurrence, slot });
+    }
+  }
+
+  const rows = Array.from(slots, ([key, { occurrence, slot }]) => {
+    const { taskId, occurrenceKey, partOfDay, title, assignees } = occurrence;
+    const { memberId, status } = slot;
+    const target = { taskId, occurrenceKey, partOfDay, memberId };
+
+    const assigned = (memberId === null ? assignees : [memberId])
+      .map((id) => names.get(id))
+      .filter((name) => name !== undefined)
+      .join(", ");
+
+    const part = partOfDay === null ? undefined : partLabels[partOfDay];
+    const metadata = [assigned, part].filter(Boolean).join(" · ");
+    const pending = isPending?.(target) ?? false;
+    const disabled = status === "skipped" || status === "missed";
+    const description = pending ? "Saving…" : slotLabels[status];
+
+    return h.li.key(key).children(
+      Checkbox(h, {
+        key: `chore-${key}`,
+        props: { checked: status === "done", disabled, readOnly: pending },
+        onEmit: { Toggled: ({ checked }) => onToggle(target, checked) },
+        view: (checkbox) =>
+          checkbox
+            .root(h.button.class("chore-progress-toggle"))
+            .attrs({
+              "aria-label": metadata === "" ? title : `${title}, ${metadata}`,
+              "aria-description": description,
+              "aria-disabled": pending ? "true" : undefined,
+              "data-state": status,
+            })
+            .children(
+              checkbox.indicator(h.span.class("chore-progress-check")),
+              h.span
+                .class("chore-progress-chore")
+                .children(
+                  h.span.class("chore-progress-title").children(title),
+                  metadata === "" ? null : h.span.class("chore-progress-detail").children(metadata),
+                ),
+              description === undefined
+                ? null
+                : h.span.class("chore-progress-detail chore-progress-state").children(description),
+            ),
+      }),
+    );
+  });
+
+  const total = rows.length;
+  const done = Array.from(slots.values()).filter(({ slot }) => slot.status === "done").length;
+  const summary = `${done} of ${total} done`;
+
+  return h.section
+    .class("chore-progress-card")
+    .attr("aria-label", "Chores")
+    .children(
+      h.header
+        .class("chore-progress-header")
+        .children(
+          h.h2.children("Chores"),
+          h.span.class("chore-progress-count").attr("role", "status").children(summary),
+        ),
+      total === 0
+        ? h.p.class("chore-progress-empty").children("No chores to show.")
+        : [
+            Progress(h, {
+              key: "chore-progress",
+              props: { value: done, max: total, valueText: summary },
+              view: (progress) =>
+                progress
+                  .root(h.div.class("chore-progress-track"))
+                  .attr("aria-label", "Chore progress")
+                  .children(progress.indicator(h.div.class("chore-progress-fill"))),
+            }),
+            h.ul.class("chore-progress-list").attr("role", "list").children(rows),
+          ],
+      taskBoardHref === undefined
+        ? null
+        : h.a.class("chore-progress-link").attr("href", taskBoardHref).children("Open task board"),
+    );
+}
