@@ -25,6 +25,7 @@ test("animates a controlled number and retargets without changing the accessible
 
   await page.clock.runFor(240);
   const intermediate = await display.innerText();
+  expect(intermediate).toMatch(/^1,\d{3}$/);
   const number = Number(intermediate.replaceAll(",", ""));
   expect(number).toBeGreaterThan(1000);
   expect(number).toBeLessThan(1250);

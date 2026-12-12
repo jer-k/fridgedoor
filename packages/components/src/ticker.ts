@@ -30,8 +30,21 @@ const TickerMotion = Schema.Struct({ ...motionFields, targetText: Schema.String 
 
 type TickerMotion = typeof TickerMotion.Type;
 
-const formatterFor = ({ locale, format }: Pick<TickerProps, "locale" | "format">) =>
-  new Intl.NumberFormat(locale, format);
+function formatterFor({ locale, format }: Pick<TickerProps, "locale" | "format">) {
+  let locales: string[] | undefined;
+
+  try {
+    locales = Intl.getCanonicalLocales(locale);
+  } catch {
+    locales = undefined;
+  }
+
+  try {
+    return new Intl.NumberFormat(locales, format);
+  } catch {
+    return new Intl.NumberFormat(locales);
+  }
+}
 
 /** Updates the existing text node in place so the renderer can still patch it on a prop change. */
 function trackValue(node: HTMLElement, initial: TickerMotion) {
@@ -107,7 +120,11 @@ function trackValue(node: HTMLElement, initial: TickerMotion) {
         const fraction = Math.max(0, (time - started) / duration);
         const progress = next.easing === "linear" ? fraction : 1 - (1 - fraction) ** 3;
         const value = from * (1 - progress) + to * progress;
-        shown = Math.min(Math.max(from, to), Math.max(Math.min(from, to), value));
+        const bounded = Math.min(Math.max(from, to), Math.max(Math.min(from, to), value));
+        shown =
+          current.format === undefined && Number.isInteger(from) && Number.isInteger(to)
+            ? Math.round(bounded) + 0
+            : bounded;
         write(formatter.format(shown));
         frame = view.requestAnimationFrame(step);
       };

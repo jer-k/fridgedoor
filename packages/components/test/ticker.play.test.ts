@@ -136,7 +136,9 @@ it.effect("animates from the last paint and keeps intermediate text silent", () 
     expect(ticker.display.textContent).toBe("100");
     expect(ticker.display.getAttribute("data-direction")).toBe("up");
 
-    ticker.advance(100);
+    ticker.advance(33);
+    expect(ticker.display.textContent).toBe("108");
+    ticker.advance(67);
     expect(ticker.display.textContent).toBe("125");
     expect(ticker.target.textContent).toBe("200");
 
@@ -187,5 +189,22 @@ it.effect("honors direction, reduced motion and zero duration, and cleans up on 
     yield* ticker.set({ hidden: true });
     expect(ticker.pendingFrames()).toBe(0);
     expect(ticker.removeListener).toHaveBeenCalledWith("change", expect.any(Function));
+  }),
+);
+
+it.effect("falls back independently for malformed locales and invalid number options", () =>
+  Effect.gen(function* () {
+    const ticker = yield* mountTicker({
+      value: 12.5,
+      locale: "en_US",
+      format: { style: "currency", currency: "EUR" },
+    });
+
+    expect(ticker.display.textContent).toBe(
+      new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR" }).format(12.5),
+    );
+    yield* ticker.set({ locale: "de-DE", format: { style: "currency" } });
+    expect(ticker.display.textContent).toBe("12,5");
+    expect(ticker.target.textContent).toBe("12,5");
   }),
 );
