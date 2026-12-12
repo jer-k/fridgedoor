@@ -1,0 +1,196 @@
+import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calendar/model";
+import { Clock, Effect, Layer, Schema } from "effect";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
+import { TimeGrid, TimeGridEvents, TimeGridProps } from "../../src/components/time-grid.ts";
+
+function timed(id: string, title: string, startInstant: string, endInstant: string): Occurrence {
+  const start = UtcValue.make({ value: startInstant });
+  const end = UtcValue.make({ value: endInstant });
+
+  return {
+    id,
+    uid: id,
+    recurrenceId: start,
+    start,
+    end,
+    startInstant,
+    endInstant,
+    overridden: false,
+    event: Event.make({ uid: id, calendarId: "household", title, start, end }),
+  };
+}
+
+function allDay(id: string, title: string, from: string, to: string): Occurrence {
+  const start = DateValue.make({ value: from });
+  const end = DateValue.make({ value: to });
+
+  return {
+    id,
+    uid: id,
+    recurrenceId: start,
+    start,
+    end,
+    overridden: false,
+    event: Event.make({ uid: id, calendarId: "school", title, start, end }),
+  };
+}
+
+const appointments = [
+  {
+    occurrence: timed("repair", "Bike tune-up", "2026-10-14T16:00:00Z", "2026-10-14T18:00:00Z"),
+    colour: "#387268",
+  },
+  {
+    occurrence: timed("dentist", "Dentist", "2026-10-14T16:15:00Z", "2026-10-14T17:15:00Z"),
+    colour: "#a35d38",
+  },
+  {
+    occurrence: timed("aikido", "Aikido", "2026-10-14T16:30:00Z", "2026-10-14T17:15:00Z"),
+    colour: "#82577e",
+  },
+  {
+    occurrence: timed("garden", "Garden club", "2026-10-14T16:45:00Z", "2026-10-14T17:30:00Z"),
+  },
+];
+
+const householdWeek: TimeGridProps = {
+  view: "week",
+  startDay: "2026-10-12",
+  zone: "America/Los_Angeles",
+  locale: "en-US",
+  pageNavigation: true,
+  occurrences: [
+    { occurrence: allDay("break", "School break", "2026-10-12", "2026-10-16"), colour: "#587334" },
+    { occurrence: allDay("fair", "Book fair", "2026-10-14", "2026-10-15"), colour: "#a35d38" },
+    { occurrence: allDay("inset", "Teacher workday", "2026-10-14", "2026-10-15") },
+    { occurrence: timed("walk", "Creek walk", "2026-10-13T16:00:00Z", "2026-10-13T17:30:00Z") },
+    ...appointments,
+    {
+      occurrence: timed(
+        "library",
+        "Library pickup",
+        "2026-10-15T16:30:00Z",
+        "2026-10-15T17:15:00Z",
+      ),
+    },
+  ],
+};
+
+const now = Date.parse("2026-10-14T16:15:00Z");
+
+const nanos = BigInt(now) * 1_000_000n;
+
+const live = Clock.Clock.defaultValue();
+
+const clock = Layer.succeed(Clock.Clock, {
+  currentTimeMillis: Effect.succeed(now),
+  currentTimeMillisUnsafe: () => now,
+  currentTimeNanos: Effect.succeed(nanos),
+  currentTimeNanosUnsafe: () => nanos,
+  monotonicTimeNanos: live.monotonicTimeNanos,
+  monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
+  sleep: () => Effect.never,
+});
+
+const CaseProps = Schema.Struct({
+  ...TimeGridProps.fields,
+  density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
+});
+
+function status(
+  press: typeof TimeGridEvents.Type | null,
+  occurrences: TimeGridProps["occurrences"],
+) {
+  switch (press?._tag) {
+    case "PressedOccurrence":
+      return occurrences.find(
+        ({ occurrence }) =>
+          occurrence.id === press.occurrenceId && occurrence.event.calendarId === press.calendarId,
+      )?.occurrence.event.title;
+    case "PressedSlot":
+      return press.instant;
+    case "PressedOverflow":
+      return `${press.day} · ${press.hiddenCount} more`;
+    case "PressedDay":
+      return press.day;
+    case "RequestedWeek":
+      return `Week of ${press.startDay}`;
+    default:
+      return "";
+  }
+}
+
+const TimeGridExample = Html.component({
+  name: "OrchardTimeGrid",
+  props: CaseProps,
+  model: Schema.Struct({ press: Schema.NullOr(TimeGridEvents) }),
+  message: TimeGridEvents,
+  events: TimeGridEvents,
+}).make({
+  init: () => ({ press: null }),
+  update: ($, press) => $.evolve({ press }).emit(press),
+  view: (h, { press }) => {
+    const { density, ...props } = h.props;
+
+    return h.main
+      .attr("data-density", density)
+      .style({
+        boxSizing: "border-box",
+        maxInlineSize: "105rem",
+        marginInline: "auto",
+        padding: "var(--fd-orchard-gap)",
+      })
+      .children(
+        TimeGrid(h, {
+          props: {
+            ...props,
+            ...(press?._tag === "PressedDay" && { selectedDay: press.day }),
+            ...(press?._tag === "PressedSlot" && {
+              selectedSlot: { day: press.day, minutes: press.minutes },
+            }),
+            ...(press?._tag === "PressedOccurrence" && {
+              selectedOccurrence: {
+                day: press.day,
+                calendarId: press.calendarId,
+                occurrenceId: press.occurrenceId,
+              },
+            }),
+          },
+          onEmit: (event) => event,
+        }),
+        h.output.attr("role", "status").children(status(press, props.occurrences)),
+      );
+  },
+});
+
+/** Synthetic schedules for testing the app's styled calendar and controlled selection. */
+export const OrchardTimeGridCases = Case.make(TimeGridExample, {
+  week: { props: householdWeek, layer: clock },
+  narrow: {
+    props: { ...householdWeek, startDay: "2026-10-13", dayCount: 3 },
+    layer: clock,
+  },
+  wall: {
+    props: { ...householdWeek, density: "wall" },
+    layer: clock,
+  },
+  day: {
+    props: { ...householdWeek, view: "day", startDay: "2026-10-14", occurrences: appointments },
+    layer: clock,
+  },
+  "spring-forward": {
+    props: {
+      ...householdWeek,
+      view: "day",
+      startDay: "2026-03-08",
+      scrollToHour: 2,
+      occurrences: [
+        {
+          occurrence: timed("walk", "Sunrise walk", "2026-03-08T10:00:00Z", "2026-03-08T11:00:00Z"),
+        },
+      ],
+    },
+    layer: clock,
+  },
+});
