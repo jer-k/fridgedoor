@@ -410,8 +410,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
   /** The task lock serializes slot claims across departures and keeps eligibility stable against task edits and completion writes. */
   const validateSlot = Effect.fn(function* (
     target: Target,
-    now: Temporal.Instant,
-    to: Temporal.Instant,
+    departure: Departure,
     timeZone: string,
   ) {
     const { taskId, taskVersion, memberId, memberVersion, partOfDay } = target;
@@ -429,6 +428,11 @@ const makeDeparturePreparation = Effect.gen(function* () {
       WHERE id = ${memberId} AND version = ${memberVersion} ${lock}`;
 
     if (member === undefined) return yield* stale;
+
+    const now = yield* instantNow;
+    const to = Temporal.Instant.from(departure.departureInstant);
+
+    if (Temporal.Instant.compare(now, to) >= 0) return yield* new Conflict({ id: departure.uid });
 
     if (
       !Predicate.isTagged(task.schedule, "Once") ||
@@ -513,7 +517,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
     if (isLink(operation)) {
       if (!current.canLink) return yield* stale;
 
-      yield* validateSlot(operation.target, now, departureAt, operation.timeZone);
+      yield* validateSlot(operation.target, current.departure, operation.timeZone);
 
       yield* sql`DELETE FROM ${plans} WHERE namespace = ${namespace} AND calendar_id = ${calendarId}
         AND uid = ${uid} AND (event_version <> ${request.eventVersion} OR travel_version <> ${request.travelVersion})`;

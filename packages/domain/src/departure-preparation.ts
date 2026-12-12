@@ -108,13 +108,13 @@ export const PreparationListQuery = Schema.Struct({
   assignees: memberFilter,
 });
 
-/** Add an eligible personal slot using the same board zone that produced the choice. */
+/** Add a personal slot using the board zone that produced the choice. A new link returns 409 if the time sampled after locking the task and member is at or after leave-by. */
 export const PreparationLink = Schema.TaggedStruct("Link", {
   target: PreparationTarget,
   timeZone: TimeZone,
 });
 
-/** Remove a link from the departure checklist. */
+/** Remove a link from the departure checklist, including after leave-by. */
 export const PreparationUnlink = Schema.TaggedStruct("Unlink", { linkId: Id });
 
 /** Mutation of one link with the exact event, travel and checklist revisions observed by the client. */

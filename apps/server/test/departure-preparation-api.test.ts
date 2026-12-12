@@ -13,10 +13,23 @@ import {
   type PreparationTarget,
 } from "@fridgedoor/domain/departure-preparation";
 import { OnceSchedule, RepeatingSchedule, type TaskDetails } from "@fridgedoor/domain/tasks";
-import { Clock, Effect, Layer, Predicate, Result, Stream } from "effect";
-import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
+import {
+  Clock,
+  Context,
+  Deferred,
+  Effect,
+  Fiber,
+  Layer,
+  Predicate,
+  Ref,
+  Result,
+  Stream,
+} from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { SqlClient } from "effect/sql";
 import { apiLayer } from "../src/api.ts";
+import { membersTable, tasksTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
@@ -48,6 +61,10 @@ const zone = { timeZone: "UTC" };
 const range = { ...zone, from: "2026-01-01T00:00:00Z", to: "2026-01-02T00:00:00Z" };
 
 const now = Date.parse("2026-01-01T07:00:00Z");
+
+class ServerTime extends Context.Service<ServerTime, Ref.Ref<number>>()(
+  "PreparationTest/ServerTime",
+) {}
 
 const ada = { id: "ada", name: "Ada", colour: "blue" };
 
@@ -124,13 +141,15 @@ for (const database of databases) {
 
   const server = Layer.unwrap(
     Effect.gen(function* () {
+      const time = yield* Ref.make(now);
       const live = yield* Clock.Clock;
+      const currentTimeNanosUnsafe = () => BigInt(Ref.getUnsafe(time)) * 1_000_000n;
 
       const clock: Clock.Clock = {
-        currentTimeMillis: Effect.succeed(now),
-        currentTimeMillisUnsafe: () => now,
-        currentTimeNanos: Effect.succeed(BigInt(now) * 1_000_000n),
-        currentTimeNanosUnsafe: () => BigInt(now) * 1_000_000n,
+        currentTimeMillis: Ref.get(time),
+        currentTimeMillisUnsafe: () => Ref.getUnsafe(time),
+        currentTimeNanos: Effect.sync(currentTimeNanosUnsafe),
+        currentTimeNanosUnsafe,
         monotonicTimeNanos: live.monotonicTimeNanos,
         monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
         sleep: (duration) => live.sleep(duration),
@@ -144,11 +163,136 @@ for (const database of databases) {
         Layer.provide([IcsFeedPolicyLive, fake.layer]),
         Layer.provideMerge(database.layer),
         Layer.provideMerge(NodeHttpServer.layerTest),
+        Layer.provideMerge(Layer.succeed(ServerTime, time)),
       );
     }),
   );
 
   layer(server, { buildPerTest: true, excludeTestServices: true })(database.name, (it) => {
+    it.effect("accepts links just before leave-by and allows replay and unlink after it", () =>
+      Effect.gen(function* () {
+        const { departurePreparation } = yield* client;
+        const time = yield* ServerTime;
+        const { choice, choices } = yield* seed({ ...taskDetails, assignees: [ada.id, sam.id] });
+
+        const other = choices.choices.find(
+          ({ target }) => target.memberId !== choice.target.memberId,
+        );
+
+        if (other === undefined) return yield* Effect.die("Expected a second preparation choice");
+
+        const initial = available(yield* departurePreparation.get({ params }));
+        const cutoff = Date.parse(initial.departure.departureInstant);
+        const payload = link(choices, choice.target);
+        yield* Ref.set(time, cutoff - 1);
+        const linked = yield* departurePreparation.change({ params, payload });
+        const before = available(yield* departurePreparation.get({ params }));
+
+        yield* Ref.set(time, cutoff);
+        assert.deepEqual(yield* departurePreparation.change({ params, payload }), linked);
+        assert.deepEqual(
+          yield* departurePreparation
+            .change({ params, payload: link(before, other.target) })
+            .pipe(Effect.flip),
+          new Conflict({ id: params.uid }),
+        );
+        assert.deepEqual(yield* departurePreparation.get({ params }), {
+          ...before,
+          canLink: false,
+        });
+
+        yield* Ref.set(time, cutoff + 1);
+        assert.deepEqual(yield* departurePreparation.change({ params, payload }), linked);
+        const unlink = { ...before, change: PreparationUnlink.make({ linkId: linked.linkId }) };
+        const removed = yield* departurePreparation.change({ params, payload: unlink });
+        assert.deepEqual(yield* departurePreparation.change({ params, payload: unlink }), removed);
+        assert.instanceOf(
+          yield* departurePreparation.change({ params, payload }).pipe(Effect.flip),
+          Conflict,
+        );
+        assert.deepEqual(available(yield* departurePreparation.get({ params })).items, []);
+      }),
+    );
+
+    if (database.name === "Postgres") {
+      for (const { name, table, targetKey, offset } of [
+        {
+          name: "crosses leave-by waiting for the task lock",
+          table: tasksTable,
+          targetKey: "taskId",
+          offset: 1,
+        },
+        {
+          name: "reaches leave-by waiting for the member lock",
+          table: membersTable,
+          targetKey: "memberId",
+          offset: 0,
+        },
+      ] as const) {
+        it.effect(`rejects a new link when it ${name}`, () =>
+          Effect.gen(function* () {
+            const { departurePreparation } = yield* client;
+            const time = yield* ServerTime;
+            const sql = yield* SqlClient.SqlClient;
+            const { choice, choices } = yield* seed();
+            const before = available(yield* departurePreparation.get({ params }));
+            const cutoff = Date.parse(before.departure.departureInstant);
+            const locked = yield* Deferred.make<number>();
+            const release = yield* Deferred.make<void>();
+
+            const holder = yield* sql
+              .withTransaction(
+                Effect.gen(function* () {
+                  const [row] = yield* sql<{ pid: number }>`
+                    SELECT pg_backend_pid() AS pid FROM ${sql(table)}
+                    WHERE id = ${choice.target[targetKey]} FOR UPDATE
+                  `;
+
+                  if (row === undefined)
+                    return yield* Effect.die(`Expected to lock the selected ${targetKey}`);
+
+                  yield* Deferred.succeed(locked, row.pid);
+                  yield* Deferred.await(release);
+                }),
+              )
+              .pipe(Effect.forkChild);
+
+            const pid = yield* Deferred.await(locked).pipe(Effect.timeout("3 seconds"));
+            yield* Ref.set(time, cutoff - 1);
+
+            const request = yield* departurePreparation
+              .change({
+                params,
+                payload: link(choices, choice.target),
+                responseMode: "response-only",
+              })
+              .pipe(Effect.forkChild);
+
+            yield* sql<{ blocked: boolean }>`SELECT EXISTS (
+              SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+                AND ${pid} = ANY(pg_blocking_pids(pg_stat_activity.pid))
+            ) AS blocked`.pipe(
+              Effect.repeat({ until: ([row]) => row?.blocked === true }),
+              Effect.timeout("3 seconds"),
+            );
+
+            yield* Ref.set(time, cutoff + offset);
+            yield* Deferred.succeed(release, undefined);
+            yield* Fiber.join(holder);
+
+            const response = yield* Fiber.join(request);
+            assert.equal(response.status, 409);
+            const conflict = yield* HttpClientResponse.schemaBodyJson(Conflict)(response);
+            assert.equal(conflict.id, params.uid);
+            assert.deepEqual(yield* departurePreparation.get({ params }), {
+              ...before,
+              canLink: false,
+            });
+          }),
+        );
+      }
+    }
+
     it.effect(
       "links exactly one slot, exposes range filters, and follows canonical completion and undo",
       () =>

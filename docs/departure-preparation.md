@@ -49,13 +49,18 @@ read. The first checklist version is null.
 
 - To add a slot, set `change` to `{ "_tag": "Link", "target": …, "timeZone": … }`.
   Copy the exact `target` and reuse the board time zone from the choices
-  request. The server checks that the chosen slot is still eligible.
+  request. After locking the chore and member, the server reads the current
+  time and uses it to check slot eligibility. If that time is at or past
+  leave-by, a new link returns 409 and leaves the checklist intact.
 - To remove a slot, set `change` to `{ "_tag": "Unlink", "linkId": … }` using the
-  current checklist. The mutation leaves the chore and its completion intact.
+  current checklist. Unlinking remains available after leave-by and leaves the
+  chore and its completion intact.
 
 A change returns the new checklist `version` and the affected `linkId`.
-An exact retry of the most recent change can return the same result. A
-stale revision, a slot that became ineligible, or a slot that was linked
+An exact retry of the most recent change can return the same result after
+leave-by while its revisions are still valid.
+
+A stale revision, a slot that became ineligible, or a slot that was linked
 elsewhere returns 409. Invalid payloads and unsupported targets return 400.
 Refetch on a conflict. Clients can also refetch on `changed` events from
 `GET /api/changes`, including after a canonical task completion or undo.
