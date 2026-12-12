@@ -16,7 +16,10 @@ const text = Schema.String.check(
 
 const name = text.check(Schema.isMaxLength(200));
 
-const ingredient = text.check(Schema.isMaxLength(500), Schema.isPattern(/^[^\r\n\u0085\u2028\u2029]+$/));
+const ingredient = text.check(
+  Schema.isMaxLength(500),
+  Schema.isPattern(/^[^\r\n\u0085\u2028\u2029]+$/),
+);
 
 const ingredients = Schema.Array(ingredient).check(Schema.isMaxLength(100));
 
