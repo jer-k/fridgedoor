@@ -10,6 +10,7 @@
     "./caldav": "./src/caldav.ts",
     "./google": "./src/google.ts",
     "./health": "./src/health.ts",
+    "./lists": "./src/lists.ts",
     "./tasks": "./src/tasks.ts"
   },
   "dependencies": {

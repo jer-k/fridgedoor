@@ -103,6 +103,12 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 
 ## Conventions
 
+- **API first**: define new household operations as typed Effect `HttpApi`
+  endpoints in `packages/domain` before building their UI. Put validation,
+  persistence and retry or conflict handling on the server so other clients,
+  including a future MCP server, can use the same operations. Document each
+  contract and exercise it directly over HTTP without a browser.
+
 - **Calendar library**: keep `packages/calendar` independent of fridgedoor and
   free of Node APIs. The root and ICS exports are pure and use a plain JSON
   model. The model, layout and UI entry points are browser-safe and use
