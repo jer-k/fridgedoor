@@ -7,11 +7,11 @@ import {
   instant,
   LocalDateTime,
   recurrenceKey,
+  TimeValue,
   UtcValue,
   ZonedValue,
   type Occurrence,
   type RRule,
-  type TimeValue,
 } from "@fridgedoor/calendar/model";
 import { Id, StoredEvent } from "@fridgedoor/domain/calendar";
 import { Predicate, Result, Schema } from "effect";
@@ -37,7 +37,9 @@ export const RepeatFrequency = Schema.Literals(["DAILY", "WEEKLY", "MONTHLY", "Y
 const isRepeatFrequency = Schema.is(RepeatFrequency);
 
 /** Match the frequency-only rules whose weekday or date comes from the series start. */
-export function isRepeatPresetRule(rule: RRule): boolean {
+export function isRepeatPresetRule(
+  rule: RRule,
+): rule is { readonly freq: typeof RepeatFrequency.Type } {
   return isRepeatFrequency(rule.freq) && Object.keys(rule).length === 1;
 }
 
@@ -55,6 +57,7 @@ export const EventDraft = Schema.Struct({
 export const OpenEventEditor = Schema.Struct({
   initial: EventDraft,
   original: Schema.NullOr(StoredEvent),
+  recurrenceId: Schema.optionalKey(TimeValue),
   zone: Schema.String,
   triggerId: Schema.String,
 });
@@ -68,14 +71,22 @@ export type EventDraft = typeof EventDraft.Type;
  * The ICS parser supplies DTSTAMP even when absent from the input. The stored model
  * cannot distinguish these imports from API clients that also supplied a stamp.
  */
+export function hasLocalEventProvenance(
+  event: Pick<Event, "provider" | "dtstamp" | "extra">,
+): boolean {
+  return (
+    event.provider === undefined &&
+    event.dtstamp === undefined &&
+    !event.extra?.properties?.some(([name]) => name.toLowerCase() === "recurrence-id")
+  );
+}
+
 export function isEligibleForLocalEditor(event: Event): boolean {
   return (
     event.rdates === undefined &&
     event.exdates === undefined &&
-    event.provider === undefined &&
-    event.dtstamp === undefined &&
     event.status !== "cancelled" &&
-    !event.extra?.properties?.some(([name]) => name.toLowerCase() === "recurrence-id")
+    hasLocalEventProvenance(event)
   );
 }
 
@@ -132,6 +143,10 @@ export function existingEventDraft(
   { value: { event } }: typeof StoredEvent.Type,
   zone: string,
 ): EventDraft {
+  return draftFromEvent(event, zone);
+}
+
+export function draftFromEvent(event: Event, zone: string): EventDraft {
   const end = endAt(event, event.start, zone);
   const base = newEventDraft(event.start.value.slice(0, 10), event.calendarId);
 
@@ -158,7 +173,7 @@ const isLocalTime = Schema.is(LocalDateTime);
 
 const isEvent = Schema.is(Event);
 
-function sameTiming(draft: EventDraft, initial: EventDraft) {
+export function sameTiming(draft: EventDraft, initial: EventDraft) {
   return (
     draft.allDay === initial.allDay &&
     draft.startDate === initial.startDate &&

@@ -332,7 +332,7 @@ export const MonthViewNoDeps = Html.component({
         undefined,
         h.props.editable && occurrence && calendar?.source === "local" && triggerId !== undefined
           ? EditLocalEventAction(h, {
-              props: { occurrence, timeZone, triggerId },
+              props: { occurrence, calendar, timeZone, triggerId },
               onEmit: { ClickedEditEvent: MonthViewMessage.ClickedEditEvent },
             })
           : undefined,

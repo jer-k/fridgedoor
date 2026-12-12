@@ -1,14 +1,23 @@
+import { GetStoredEvent } from "#queries/calendar";
 import { expect, it } from "@effect/vitest";
-import { UtcValue, ZonedValue } from "@fridgedoor/calendar/model";
-import { Deferred, Effect } from "effect";
+import {
+  DateValue,
+  Occurrence,
+  recurrenceKey,
+  UtcValue,
+  ZonedValue,
+} from "@fridgedoor/calendar/model";
+import { Deferred, Effect, Layer } from "effect";
 import type { Command } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { isAppEventUid, newEventDraft } from "../../src/calendar/event-draft.ts";
 import {
+  EditLocalEventAction,
   LocalEventEditorEvents,
   LocalEventEditorNoDeps,
   SaveLocalEvent,
+  SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
 
 const zone = "UTC";
@@ -23,6 +32,8 @@ const calendars = [
 ] as const;
 
 const repeat = HtmlLocator.role("combobox", { name: "Repeat" });
+
+const noSeriesWrites = SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write"));
 
 const event = {
   uid: "brunch",
@@ -75,7 +86,7 @@ it.effect(
         yield* play.expect(dialog).toExist();
         yield* play.click(cancel);
         expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
-      }).pipe(Effect.provide(layer));
+      }).pipe(Effect.provide(Layer.merge(layer, noSeriesWrites)));
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -118,7 +129,7 @@ it.effect("creates one event from a new draft and closes after the write succeed
         },
       ]);
       expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
-    }).pipe(Effect.provide(save));
+    }).pipe(Effect.provide(Layer.merge(save, noSeriesWrites)));
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -180,6 +191,205 @@ it.effect("updates repeat labels and retries a failed creation with the same UID
         version: null,
       });
       expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(Layer.merge(layer, noSeriesWrites)));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect(
+  "requires a scope and retains each draft and the pinned selection through a conflict",
+  () =>
+    Effect.gen(function* () {
+      const master = {
+        ...event,
+        uid: "fridgedoor-11112222-1234-4abc-9abc-123456789abc",
+        start: DateValue.make({ value: "2026-12-05" }),
+        end: DateValue.make({ value: "2026-12-06" }),
+        rrule: { freq: "WEEKLY" },
+      } as const;
+
+      const recurrenceId = DateValue.make({ value: "2026-12-12" });
+
+      const original = {
+        value: {
+          event: master,
+          overrides: [
+            {
+              recurrenceId,
+              cancelled: false,
+              patch: { title: "Special brunch", start: DateValue.make({ value: "2026-12-13" }) },
+            },
+          ],
+        },
+        version: "series-observed",
+      };
+
+      const initial = {
+        ...newEventDraft("2026-12-13", "family"),
+        title: "Special brunch",
+        allDay: true,
+      };
+
+      const pending = yield* Deferred.make<void, "conflict">();
+      const calls: Array<Command.Definition.Args<typeof SaveRepeatingEvent>> = [];
+
+      const layer = Layer.merge(
+        SaveLocalEvent.toLayer(() => Effect.die("Unexpected one-off write")),
+        SaveRepeatingEvent.toLayer((args) => {
+          calls.push(args);
+
+          return Deferred.await(pending);
+        }),
+      );
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, {
+          initial,
+          original,
+          recurrenceId,
+          zone,
+          triggerId: "event-trigger",
+          calendars,
+        });
+
+        const scope = HtmlLocator.role("combobox", { name: "Apply changes to" });
+        const title = HtmlLocator.role("textbox", { name: "Title" });
+        const save = HtmlLocator.role("button", { name: "Save event" });
+        const start = HtmlLocator.label("Start date");
+
+        yield* play.expect(scope).toHaveValue("");
+        yield* play.expect(save).toBeDisabled();
+        yield* play.submit(save);
+        expect(calls).toEqual([]);
+
+        yield* play.change(scope, "this");
+        yield* play.expect(title).toHaveValue("Special brunch");
+        yield* play.expect(start).toHaveValue("2026-12-13");
+        yield* play.expect(repeat).toHaveCount(0);
+        yield* play.type(title, "My makeup plan");
+        yield* play.change(scope, "following");
+        yield* play.expect(title).toHaveValue(master.title);
+        yield* play.expect(start).toHaveValue("2026-12-12");
+        yield* play.expect(repeat).toHaveValue("WEEKLY");
+        yield* play.expect(Locator.text("Earlier occurrences become read-only")).toExist();
+        yield* play.change(scope, "all");
+        yield* play.expect(start).toHaveValue("2026-12-05");
+        yield* play.change(scope, "this");
+        yield* play.expect(title).toHaveValue("My makeup plan");
+        yield* play.submit(save);
+        yield* play.submit(HtmlLocator.role("button", { name: "Saving…" }));
+        expect(calls).toEqual([
+          {
+            uid: master.uid,
+            version: "series-observed",
+            scope: "this",
+            recurrenceId,
+            timeZone: zone,
+            draft: { ...initial, title: "My makeup plan" },
+          },
+        ]);
+
+        yield* Deferred.fail(pending, "conflict");
+        yield* play.expect(HtmlLocator.role("alert")).toHaveText(/changed on another device/);
+        yield* play.expect(title).toHaveValue("My makeup plan");
+        yield* play.expect(scope).toHaveValue("this");
+        yield* play.expect(scope).toBeDisabled();
+        yield* play.expect(save).toBeDisabled();
+        expect(play.root.emitted).toEqual([]);
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("omits the split warning when editing this and following from the first occurrence", () =>
+  Effect.gen(function* () {
+    const master = { ...event, rrule: { freq: "WEEKLY" } } as const;
+    const calls: Array<Command.Definition.Args<typeof SaveRepeatingEvent>> = [];
+
+    const save = SaveRepeatingEvent.toLayer((args) =>
+      Effect.sync(() => {
+        calls.push(args);
+      }),
+    );
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, {
+        initial: { ...newEventDraft("2026-12-12", "family"), title: event.title },
+        original: { value: { event: master, overrides: [] }, version: "observed" },
+        recurrenceId: master.start,
+        zone,
+        triggerId: "event-trigger",
+        calendars,
+      });
+
+      yield* play.change(HtmlLocator.role("combobox", { name: "Apply changes to" }), "following");
+      yield* play.expect(Locator.text("From the originally scheduled occurrence")).toExist();
+      yield* play.expect(Locator.text("Earlier occurrences become read-only")).toBeAbsent();
+      yield* play.type(HtmlLocator.role("textbox", { name: "Title" }), "Family brunch");
+      yield* play.submit(HtmlLocator.role("button", { name: "Save event" }));
+
+      expect(calls).toMatchObject([
+        { scope: "following", uid: event.uid, recurrenceId: master.start, version: "observed" },
+      ]);
+      expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          save,
+          SaveLocalEvent.toLayer(() => Effect.die("Unexpected one-off write")),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("offers editing only when the listed instance matches the stored moved occurrence", () =>
+  Effect.gen(function* () {
+    const uid = "fridgedoor-11112222-1234-4abc-9abc-123456789abc";
+    const first = DateValue.make({ value: "2026-12-05" });
+    const recurrenceId = DateValue.make({ value: "2026-12-12" });
+    const start = DateValue.make({ value: "2026-12-13" });
+    const end = DateValue.make({ value: "2026-12-14" });
+    const title = "Moved brunch";
+    const event = { uid, calendarId: "family", start: first, title: "Brunch" };
+
+    const original = {
+      value: {
+        event: { ...event, rrule: { freq: "WEEKLY" } as const },
+        overrides: [{ recurrenceId, cancelled: false, patch: { title, start } }],
+      },
+      version: "current-revision",
+    };
+
+    const listed = Occurrence.make({
+      event: { ...event, title, start, end },
+      uid,
+      id: JSON.stringify([uid, recurrenceKey(recurrenceId)]),
+      recurrenceId,
+      overridden: true,
+      start,
+      end,
+    });
+
+    const props = { calendar: calendars[0], timeZone: zone, triggerId: "event-trigger" };
+    const edit = HtmlLocator.role("button", { name: "Edit event" });
+
+    yield* Effect.gen(function* () {
+      const stale = yield* HtmlPlay.make(EditLocalEventAction, {
+        ...props,
+        occurrence: { ...listed, event: { ...listed.event, title: "Stale title" } },
+      });
+
+      yield* stale.expect(edit).toBeAbsent();
+
+      const current = yield* HtmlPlay.make(EditLocalEventAction, { ...props, occurrence: listed });
+
+      yield* current.click(edit);
+      expect(current.root.emitted).toMatchObject([
+        {
+          original,
+          recurrenceId,
+          initial: { title, startDate: start.value },
+        },
+      ]);
+    }).pipe(Effect.provide(GetStoredEvent.toLayer(() => Effect.succeed(original))));
   }).pipe(Effect.provide(TestHost.layer())),
 );

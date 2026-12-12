@@ -1779,6 +1779,46 @@ test.describe("Local event editor", () => {
     });
   });
 
+  async function refreshWhileEditing(
+    page: Page,
+    request: APIRequestContext,
+    emptyHousehold: string,
+    uid: string,
+    title: string,
+  ) {
+    const edit = page.getByRole("button", { name: "Edit event" });
+    await expect(edit).toBeEnabled();
+    await edit.focus();
+    const held = Promise.withResolvers<void>();
+    await page.route(`${eventPath(emptyHousehold)}/${uid}`, async (route) => {
+      await held.promise;
+      await route.continue();
+    });
+
+    try {
+      await seedEvent(request, emptyHousehold, {
+        event: {
+          uid: "outing",
+          calendarId: "family",
+          title: "Outing",
+          start: DateValue.make({ value: date }),
+        },
+        overrides: [],
+      });
+      await expect(edit).toBeDisabled();
+      await expect(edit).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+    } finally {
+      held.resolve();
+    }
+
+    await expect(edit).toBeEnabled();
+    await expect(edit).toBeFocused();
+
+    return edit;
+  }
+
   test("keeps Edit focused while refreshing the stored event", async ({
     page,
     request,
@@ -1792,30 +1832,7 @@ test.describe("Local event editor", () => {
     });
     await page.goto(url(emptyHousehold));
     await page.getByRole("button", { name: /Market/ }).click();
-    const edit = page.getByRole("button", { name: "Edit event" });
-    await expect(edit).toBeEnabled();
-    await edit.focus();
-    const held = Promise.withResolvers<void>();
-    await page.route(`${eventPath(emptyHousehold)}/market`, async (route) => {
-      await held.promise;
-      await route.continue();
-    });
-
-    try {
-      await seedEvent(request, emptyHousehold, {
-        event: { uid: "outing", calendarId: "family", title: "Outing", start },
-        overrides: [],
-      });
-      await expect(edit).toBeDisabled();
-      await expect(edit).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("dialog", { name: "Market" })).toBeVisible();
-    } finally {
-      held.resolve();
-    }
-
-    await expect(edit).toBeEnabled();
-    await expect(edit).toBeFocused();
+    await refreshWhileEditing(page, request, emptyHousehold, "market", "Market");
   });
 
   test("returns focus to Add event when a saved edit moves out of Week", async ({
@@ -1995,7 +2012,290 @@ test.describe("Local event editor", () => {
     await expect(page.getByText("No events scheduled.")).toBeVisible();
   });
 
-  test("keeps imported and recurring events read-only in Calendar and leaves Today read-only", async ({
+  test("edits a previously moved occurrence in place by its original recurrence ID", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    const uid = "fridgedoor-11112222-1234-4abc-9abc-123456789abc";
+    const at = (value: string) => ZonedValue.make({ value, timeZone });
+
+    const original = await seedEvent(request, emptyHousehold, {
+      event: {
+        uid,
+        calendarId: "family",
+        title: "Weekly lesson",
+        start: at("2026-12-04T09:00:00"),
+        end: at("2026-12-04T10:00:00"),
+        rrule: { freq: "WEEKLY" },
+      },
+      overrides: [],
+    });
+
+    const recurrenceId = at("2026-12-11T09:00:00");
+    const editUrl = `${eventPath(emptyHousehold)}/${uid}/edit`;
+    const movedStart = at("2026-12-12T11:00:00");
+
+    const moved = await request.post(editUrl, {
+      data: {
+        version: original.version,
+        timeZone,
+        edit: { scope: "this", recurrenceId, patch: { title: "Makeup lesson", start: movedStart } },
+      },
+    });
+
+    expect(moved.ok()).toBe(true);
+    const [versioned] = Schema.decodeUnknownSync(Schema.Array(StoredEvent))(await moved.json());
+    expect(versioned).toBeDefined();
+
+    await page.goto(url(emptyHousehold));
+    const editor = await openEdit(page, "Makeup lesson");
+    const scope = editor.getByRole("combobox", { name: "Apply changes to", exact: true });
+    const save = editor.getByRole("button", { name: "Save event" });
+    await expect(scope).toHaveValue("");
+    await expect(save).toBeDisabled();
+    await scope.selectOption({ label: "This event" });
+    await expect(editor.getByLabel("Start date")).toHaveValue(date);
+    await expect(editor.getByLabel("Start time")).toHaveValue("11:00");
+    await expect(editor.getByRole("combobox", { name: "Repeat", exact: true })).toHaveCount(0);
+    await editor.getByRole("textbox", { name: "Title" }).fill("Rescheduled lesson");
+
+    const saved = page.waitForResponse(
+      (response) => response.url() === editUrl && response.request().method() === "POST",
+    );
+
+    await save.click();
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON()).toEqual({
+      version: versioned?.version,
+      timeZone,
+      edit: { scope: "this", recurrenceId, patch: { title: "Rescheduled lesson" } },
+    });
+    expect(await response.json()).toMatchObject([
+      {
+        value: {
+          event: original.value.event,
+          overrides: [
+            {
+              recurrenceId,
+              cancelled: false,
+              patch: { title: "Rescheduled lesson", start: movedStart },
+            },
+          ],
+        },
+      },
+    ]);
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Rescheduled lesson/ })).toBeVisible();
+  });
+
+  test("keeps series edits guarded during refresh and restores focus after a title-only split", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    const uid = "fridgedoor-77774444-1234-4abc-9abc-123456789abc";
+    const first = "2026-12-05";
+    await seedEvent(request, emptyHousehold, {
+      event: {
+        uid,
+        calendarId: "family",
+        title: "Concert",
+        start: DateValue.make({ value: first }),
+        rrule: { freq: "WEEKLY" },
+      },
+      overrides: [],
+    });
+    await page.goto(url(emptyHousehold));
+    await page.getByRole("button", { name: /Concert/ }).click();
+    const edit = await refreshWhileEditing(page, request, emptyHousehold, uid, "Concert");
+    await edit.press("Enter");
+    const editor = page.getByRole("dialog", { name: "Edit event" });
+    await editor.getByRole("combobox", { name: "Apply changes to" }).selectOption("following");
+    await expect(editor.getByText(/Earlier occurrences become read-only/)).toBeVisible();
+    await editor.getByRole("textbox", { name: "Title" }).fill("Jazz concert");
+    await editor.getByRole("button", { name: "Save event" }).press("Enter");
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Jazz concert/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add event" })).toBeFocused();
+    const next = await openEdit(page, "Jazz concert");
+    await next.getByRole("combobox", { name: "Apply changes to" }).selectOption("following");
+    await expect(next.getByText(/Earlier occurrences become read-only/)).toHaveCount(0);
+    await next.getByRole("button", { name: "Cancel" }).click();
+    await page.goto(url(emptyHousehold).replace(date, first));
+    const readEarlier = page.waitForResponse(`${eventPath(emptyHousehold)}/${uid}`);
+    await page.getByRole("button", { name: /Concert/ }).click();
+    expect((await readEarlier).ok()).toBe(true);
+    const earlier = page.getByRole("dialog", { name: "Concert" });
+    await expect(earlier).toBeVisible();
+    await expect(earlier.getByRole("button", { name: "Edit event" })).toHaveCount(0);
+  });
+
+  test("splits at the original slot and keeps earlier, moved and cancelled exceptions", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    const uid = "fridgedoor-33334444-1234-4abc-9abc-123456789abc";
+    const day = (value: string) => DateValue.make({ value });
+    const first = day("2026-12-05");
+    const split = day(date);
+    const prior = { recurrenceId: first, cancelled: false, patch: { start: day("2026-12-15") } };
+
+    const moved = {
+      recurrenceId: split,
+      cancelled: false,
+      patch: { title: "Moved gathering", start: day("2026-12-13") },
+    };
+
+    const cancelled = { recurrenceId: day("2026-12-19"), cancelled: true };
+
+    const original = await seedEvent(request, emptyHousehold, {
+      event: {
+        uid,
+        calendarId: "family",
+        title: "Neighborhood gathering",
+        start: first,
+        rrule: { freq: "WEEKLY" },
+      },
+      overrides: [prior, moved, cancelled],
+    });
+
+    const editUrl = `${eventPath(emptyHousehold)}/${uid}/edit`;
+
+    await page.goto(url(emptyHousehold).replace(date, "2026-12-13"));
+    const editor = await openEdit(page, "Moved gathering");
+    const scope = editor.getByRole("combobox", { name: "Apply changes to", exact: true });
+    await scope.selectOption({ label: "This and following" });
+    await expect(editor.getByLabel("Start date")).toHaveValue(date);
+    await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
+      "Neighborhood gathering",
+    );
+    await editor.getByRole("textbox", { name: "Title" }).fill("Winter gathering");
+
+    const saved = page.waitForResponse(
+      (response) => response.url() === editUrl && response.request().method() === "POST",
+    );
+
+    await editor.getByRole("button", { name: "Save event" }).click();
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+    const splitPayload = response.request().postDataJSON();
+
+    const {
+      edit: { newUid },
+    } = Schema.decodeUnknownSync(Schema.Struct({ edit: Schema.Struct({ newUid: Schema.String }) }))(
+      splitPayload,
+    );
+
+    expect(splitPayload).toEqual({
+      version: original.version,
+      timeZone,
+      edit: {
+        scope: "following",
+        recurrenceId: split,
+        patch: { title: "Winter gathering" },
+        newUid: expect.stringMatching(/^fridgedoor-/u),
+      },
+    });
+    expect(newUid).not.toBe(uid);
+    expect(await response.json()).toMatchObject([
+      {
+        value: {
+          event: { uid, start: first, rrule: { freq: "WEEKLY", until: day("2026-12-11") } },
+          overrides: [prior],
+        },
+      },
+      {
+        value: {
+          event: {
+            uid: newUid,
+            start: split,
+            title: "Winter gathering",
+            rrule: { freq: "WEEKLY" },
+          },
+          overrides: [moved, cancelled],
+        },
+      },
+    ]);
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Moved gathering/ })).toBeVisible();
+    await page.goto(url(emptyHousehold).replace(date, "2026-12-19"));
+    await expect(page.getByText("No events scheduled.")).toBeVisible();
+    await page.goto(url(emptyHousehold).replace(date, "2026-12-26"));
+    await expect(page.getByRole("button", { name: /Winter gathering/ })).toBeVisible();
+  });
+
+  test("edits all occurrences from the master and refetches when a preset changes", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    const uid = "fridgedoor-55556666-1234-4abc-9abc-123456789abc";
+    const start = DateValue.make({ value: "2026-12-05" });
+
+    const original = await seedEvent(request, emptyHousehold, {
+      event: {
+        uid,
+        calendarId: "family",
+        title: "Market weekend",
+        start,
+        end: DateValue.make({ value: "2026-12-07" }),
+        rrule: { freq: "WEEKLY" },
+      },
+      overrides: [],
+    });
+
+    await page.goto(url(emptyHousehold));
+    const editor = await openEdit(page, "Market weekend");
+    await editor
+      .getByRole("combobox", { name: "Apply changes to", exact: true })
+      .selectOption({ label: "All events" });
+    await expect(editor.getByLabel("Start date")).toHaveValue("2026-12-05");
+    await expect(editor.getByLabel("Last day")).toHaveValue("2026-12-06");
+    await editor.getByLabel("Last day").fill("2026-12-07");
+    await editor
+      .getByRole("combobox", { name: "Repeat", exact: true })
+      .selectOption({ label: "Monthly on day 5" });
+    await editor.getByRole("textbox", { name: "Title" }).fill("Monthly market");
+    const editUrl = `${eventPath(emptyHousehold)}/${uid}/edit`;
+
+    const saved = page.waitForResponse(
+      (response) => response.url() === editUrl && response.request().method() === "POST",
+    );
+
+    await editor.getByRole("button", { name: "Save event" }).click();
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+
+    const change = {
+      title: "Monthly market",
+      end: DateValue.make({ value: "2026-12-08" }),
+      rrule: { freq: "MONTHLY" },
+    };
+
+    expect(response.request().postDataJSON()).toEqual({
+      version: original.version,
+      timeZone,
+      edit: { scope: "all", patch: change },
+    });
+    expect(await response.json()).toMatchObject([
+      {
+        value: { event: { ...original.value.event, ...change }, overrides: [] },
+      },
+    ]);
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByText("No events scheduled.")).toBeVisible();
+    await page.goto(url(emptyHousehold).replace(date, "2026-12-05"));
+    await expect(page.getByRole("button", { name: /Monthly market/ })).toBeVisible();
+  });
+
+  test("keeps imported and unsupported series read-only in Calendar and leaves Today read-only", async ({
     page,
     request,
     emptyHousehold,
@@ -2003,11 +2303,33 @@ test.describe("Local event editor", () => {
     await localCalendar(request, emptyHousehold);
     const start = DateValue.make({ value: date });
     const importedSeriesUid = "fridgedoor-abcd1234-1234-4abc-9abc-123456789abc";
+    const detachedSeriesUid = "fridgedoor-abcd5678-1234-4abc-9abc-123456789abc";
+    const advancedUid = "fridgedoor-abcd0000-1234-4abc-9abc-123456789abc";
     await seedEvent(request, emptyHousehold, {
       event: {
         uid: "repeats",
         calendarId: "family",
         title: "Repeating swim",
+        start,
+        rrule: { freq: "WEEKLY" },
+      },
+      overrides: [],
+    });
+    await seedEvent(request, emptyHousehold, {
+      event: {
+        uid: advancedUid,
+        calendarId: "family",
+        title: "Counted series",
+        start,
+        rrule: { freq: "DAILY", count: 3 },
+      },
+      overrides: [],
+    });
+    await seedEvent(request, emptyHousehold, {
+      event: {
+        uid: detachedSeriesUid,
+        calendarId: "family",
+        title: "Local series with an imported exception",
         start,
         rrule: { freq: "WEEKLY" },
       },
@@ -2052,6 +2374,12 @@ test.describe("Local event editor", () => {
         "SUMMARY:Imported repeating market",
         "END:VEVENT",
         "BEGIN:VEVENT",
+        `UID:${detachedSeriesUid}`,
+        "RECURRENCE-ID;VALUE=DATE:20261219",
+        "DTSTART;VALUE=DATE:20261220",
+        "SUMMARY:Imported exception",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
         "UID:detached",
         "RECURRENCE-ID;VALUE=DATE:20261212",
         "DTSTART;VALUE=DATE:20261212",
@@ -2069,6 +2397,8 @@ test.describe("Local event editor", () => {
 
     for (const [title, uid] of [
       ["Repeating swim", "repeats"],
+      ["Counted series", advancedUid],
+      ["Local series with an imported exception", detachedSeriesUid],
       ["Event with exclusions", "exclusions"],
       ["Imported fair", "imported"],
       ["Imported repeating market", importedSeriesUid],

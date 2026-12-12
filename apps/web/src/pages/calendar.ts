@@ -31,6 +31,7 @@ import {
   EventEditorEvents,
   LocalEventEditorNoDeps,
   SaveLocalEvent,
+  SaveRepeatingEvent,
 } from "../calendar/event-editor.ts";
 import { JumpToDate } from "../calendar/jump-to-date.ts";
 import {
@@ -285,7 +286,7 @@ const DayAgenda = Html.component({
         undefined,
         occurrence && calendar?.source === "local" && triggerId !== undefined
           ? EditLocalEventAction(h, {
-              props: { occurrence, timeZone, triggerId },
+              props: { occurrence, calendar, timeZone, triggerId },
               onEmit: { ClickedEditEvent: AgendaMessage.ClickedEditEvent },
             })
           : undefined,
@@ -335,10 +336,8 @@ export const CalendarPageNoDeps = Html.component({
             },
           })
         : $.model,
-    ClickedEditEvent: ($, { initial, original, zone, triggerId }) =>
-      $.model.editor === null
-        ? $.evolve({ editor: { initial, original, zone, triggerId } })
-        : $.model,
+    ClickedEditEvent: ($, { _tag, ...editor }) =>
+      $.model.editor === null ? $.evolve({ editor }) : $.model,
     ClosedEventEditor: ($) => $.evolve({ editor: null }),
     PickedDate: ($, { date }) =>
       date === $.props.route.search.date
@@ -571,6 +570,7 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
     Layer.mergeAll(
       GetStoredEvent.layer,
       SaveLocalEvent.layer,
+      SaveRepeatingEvent.layer,
       ListCalendars.layer,
       ListMembers.layer,
       ListEventOccurrences.layer,

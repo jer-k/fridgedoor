@@ -365,7 +365,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
         DetailClose,
         event && calendar?.source === "local" && openerId !== undefined
           ? EditLocalEventAction(h, {
-              props: { occurrence: event, timeZone, triggerId: openerId },
+              props: { occurrence: event, calendar, timeZone, triggerId: openerId },
               onEmit: { ClickedEditEvent: Message.ClickedEditEvent },
             })
           : undefined,

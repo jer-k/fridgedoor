@@ -1,18 +1,32 @@
-import { GetStoredEvent, ListCalendars, ListEventOccurrences } from "#queries/calendar";
-import { DateString, Event, Occurrence } from "@fridgedoor/calendar/model";
-import { Id, StoredCalendar, Version } from "@fridgedoor/domain/calendar";
-import { Effect, Predicate, Result, Schema } from "effect";
+import {
+  CheckSeriesOccurrence,
+  GetStoredEvent,
+  ListCalendars,
+  ListEventOccurrences,
+  type CalendarReadFailed,
+  type CheckedSeriesOccurrence,
+} from "#queries/calendar";
+import {
+  DateString,
+  Event,
+  Occurrence,
+  recurrenceKey,
+  TimeValue,
+  TimeZone,
+} from "@fridgedoor/calendar/model";
+import { Id, StoredCalendar, StoredEvent, Version } from "@fridgedoor/domain/calendar";
+import { Effect, Layer, Predicate, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, UiSchema, View } from "effect/ui";
+import { Command, Component, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Button, Drawer } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import {
   allocateAppEventUid,
   buildEvent,
+  draftFromEvent,
   EventDraft,
   eventEditorZone,
-  existingEventDraft,
   isAppEventUid,
   isEditableEvent,
   isEligibleForLocalEditor,
@@ -20,21 +34,99 @@ import {
   matchesEditableOccurrence,
   OpenEventEditor,
   RepeatFrequency,
+  sameTiming,
 } from "./event-draft.ts";
+import {
+  isEditableSeries,
+  isLocalEditCalendar,
+  LoadSeriesValidator,
+  SeriesEditScope,
+  seriesEditorZone,
+  seriesScheduleAnchor,
+  type SeriesValidationUnavailable,
+} from "./series-edit.ts";
 import "./event-editor.css";
 
 export const EventEditorEvents = UiSchema.TaggedEnum({ ClickedEditEvent: OpenEventEditor.fields });
 
+const sameEvent = Schema.toEquivalence(Event);
+
+const EditActionProps = Schema.Struct({
+  occurrence: Occurrence,
+  calendar: StoredCalendar,
+  timeZone: Schema.String,
+  triggerId: Schema.String,
+});
+
+export const EditActionMessage = UiSchema.TaggedEnum({ PressedEdit: {} });
+
+type StoredRead = AsyncResult.AsyncResult<typeof StoredEvent.Type, CalendarReadFailed>;
+
+type SeriesCheck = AsyncResult.AsyncResult<
+  typeof CheckedSeriesOccurrence.Type | null,
+  SeriesValidationUnavailable
+>;
+
+function selectedOriginal(
+  { occurrence, calendar }: typeof EditActionProps.Type,
+  stored: StoredRead,
+) {
+  if (!AsyncResult.isSuccess(stored)) return undefined;
+
+  const { event } = stored.value.value;
+
+  return isLocalEditCalendar(calendar, occurrence.event.calendarId) &&
+    event.calendarId === occurrence.event.calendarId &&
+    event.uid === occurrence.uid
+    ? stored.value
+    : undefined;
+}
+
+function editTarget(props: typeof EditActionProps.Type, stored: StoredRead, checked: SeriesCheck) {
+  const original = selectedOriginal(props, stored);
+
+  if (original === undefined) return undefined;
+
+  const { occurrence, calendar, timeZone, triggerId } = props;
+  const { event } = original.value;
+
+  if (event.rrule === undefined) {
+    if (!matchesEditableOccurrence(original, occurrence)) return undefined;
+
+    const zone = eventEditorZone(event, timeZone);
+
+    return { event, original, zone, triggerId };
+  }
+
+  if (!AsyncResult.isSuccess(checked) || checked.value === null) return undefined;
+
+  const zone = seriesEditorZone(event, calendar.value.timeZone);
+  const effective = checked.value.occurrence;
+
+  if (
+    checked.value.version !== original.version ||
+    checked.value.timeZone !== zone ||
+    effective.id !== occurrence.id ||
+    !sameEvent(effective.event, occurrence.event)
+  ) {
+    return undefined;
+  }
+
+  return {
+    event: effective.event,
+    original,
+    recurrenceId: effective.recurrenceId,
+    zone,
+    triggerId,
+  };
+}
+
 /** Use the authoritative master and exceptions to decide whether this occurrence can be edited. */
-export const EditLocalEventAction = Html.component({
+export const EditLocalEventActionNoDeps = Html.component({
   name: "EditLocalEventAction",
-  props: Schema.Struct({
-    occurrence: Occurrence,
-    timeZone: Schema.String,
-    triggerId: Schema.String,
-  }),
+  props: EditActionProps,
   model: Schema.Null,
-  message: EventEditorEvents,
+  message: EditActionMessage,
   events: EventEditorEvents,
   restore: false,
   queries: {
@@ -47,31 +139,69 @@ export const EditLocalEventAction = Html.component({
       restore: false,
       dropPrevious: true,
     },
+    checked: {
+      query: CheckSeriesOccurrence,
+      args: ({ props, queries }) => {
+        const stored = selectedOriginal(props, queries.stored);
+
+        if (stored === undefined || !isEditableSeries(stored)) return undefined;
+
+        return {
+          stored,
+          recurrenceId: props.occurrence.recurrenceId,
+          timeZone: seriesEditorZone(stored.value.event, props.calendar.value.timeZone),
+        };
+      },
+      restore: false,
+      dropPrevious: true,
+    },
   },
 }).make({
   init: () => null,
-  update: { ClickedEditEvent: ($, event) => $.emit(event) },
-  view: (h) => {
-    const { occurrence, timeZone, triggerId } = h.props;
-    const { stored } = h.queries;
+  update: {
+    PressedEdit: ($) => {
+      const { stored, checked } = $.queries;
 
-    if (!AsyncResult.isSuccess(stored) || !matchesEditableOccurrence(stored.value, occurrence)) {
-      return h.span();
+      if (stored.waiting || checked.waiting) return $.model;
+
+      const target = editTarget($.props, stored, checked);
+
+      if (target === undefined) return $.model;
+
+      const { event, ...editor } = target;
+
+      return $.emit(
+        EventEditorEvents.ClickedEditEvent({
+          ...editor,
+          initial: draftFromEvent(event, editor.zone),
+        }),
+      );
+    },
+  },
+  view: (h) => {
+    const { stored, checked } = h.queries;
+
+    if (AsyncResult.isFailure(checked) && !checked.waiting) {
+      return h.span
+        .attr("role", "status")
+        .children("Couldn’t load repeat editing. Reload Calendar to try again.");
     }
 
-    const original = stored.value;
-    const zone = eventEditorZone(original.value.event, timeZone);
-    const initial = existingEventDraft(original, zone);
+    if (editTarget(h.props, stored, checked) === undefined) return h.span();
 
     return Button(h, {
-      props: { disabled: stored.waiting, focusableWhenDisabled: true },
-      onPress: EventEditorEvents.ClickedEditEvent({ initial, original, zone, triggerId }),
+      props: { disabled: stored.waiting || checked.waiting, focusableWhenDisabled: true },
+      onPress: EditActionMessage.PressedEdit(),
     })
       .class("calendar-action")
       .attr("aria-haspopup", "dialog")
       .children("Edit event");
   },
 });
+
+export const EditLocalEventAction = EditLocalEventActionNoDeps.pipe(
+  Component.provide(CheckSeriesOccurrence.layer),
+);
 
 const WriteError = Schema.Literals(["conflict", "missing", "read-only", "invalid", "unavailable"]);
 
@@ -118,7 +248,7 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
 
           const calendar = yield* api.calendars.get({ params: { calendarId } });
 
-          if (calendar.source !== "local" || calendar.value.id !== calendarId) {
+          if (!isLocalEditCalendar(calendar, calendarId)) {
             return yield* Effect.fail("read-only" as const);
           }
 
@@ -152,6 +282,87 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
   );
 }
 
+const SaveSeriesArgs = Schema.Struct({
+  uid: Id,
+  version: Version,
+  timeZone: TimeZone,
+  recurrenceId: TimeValue,
+  scope: SeriesEditScope,
+  draft: EventDraft,
+});
+
+const SeriesWriteError = Schema.Union([WriteError, Schema.Struct({ message: Schema.String })]);
+
+export class SaveRepeatingEvent extends Command.Service<SaveRepeatingEvent>()(
+  "calendar/SaveRepeatingEvent",
+  {
+    args: SaveSeriesArgs.fields,
+    success: Schema.Void,
+    error: SeriesWriteError,
+    invalidates: () => [ListCalendars, ListEventOccurrences, GetStoredEvent],
+  },
+) {
+  static readonly layerNoDeps = this.toLayer(
+    Effect.map(Effect.all([Api, LoadSeriesValidator]), ([api, load]) =>
+      Effect.fnUntraced(function* ({
+        draft,
+        uid,
+        version,
+        timeZone,
+        recurrenceId,
+        scope,
+      }: typeof SaveSeriesArgs.Type) {
+        const { calendarId } = draft;
+        const params = { calendarId, uid };
+
+        const calendar = yield* api.calendars
+          .get({ params: { calendarId } })
+          .pipe(Effect.mapError(writeError));
+
+        if (!isLocalEditCalendar(calendar, calendarId))
+          return yield* Effect.fail("read-only" as const);
+
+        const current = yield* api.events.get({ params }).pipe(Effect.mapError(writeError));
+        const { event } = current.value;
+
+        if (current.version !== version) return yield* Effect.fail("conflict" as const);
+
+        if (event.calendarId !== calendarId || event.uid !== uid || !isEditableSeries(current)) {
+          return yield* Effect.fail("read-only" as const);
+        }
+
+        if (timeZone !== seriesEditorZone(event, calendar.value.timeZone)) {
+          return yield* Effect.fail("conflict" as const);
+        }
+
+        const validator = yield* load.pipe(
+          Effect.mapError(() => ({
+            message: "Couldn’t load repeat editing. Your draft is still here.",
+          })),
+        );
+
+        const selected = validator.seriesOccurrence(current, recurrenceId, timeZone);
+
+        if (selected === undefined) {
+          return yield* Effect.fail("read-only" as const);
+        }
+
+        const newUid = scope === "following" ? allocateAppEventUid() : uid;
+
+        const edit = validator.prepareSeriesEdit(current, selected, scope, draft, timeZone, newUid);
+
+        if (Result.isFailure(edit)) return yield* Effect.fail({ message: edit.failure });
+
+        yield* api.events
+          .edit({ params, payload: { version, timeZone, edit: edit.success } })
+          .pipe(Effect.mapError(writeError));
+      }),
+    ),
+  );
+
+  static readonly layer = this.layerNoDeps.pipe(Layer.provide(LoadSeriesValidator.layer));
+}
+
 const TextField = Schema.Literals(["title", "startDate", "startTime", "endDate", "endTime"]);
 
 const Message = UiSchema.TaggedEnum({
@@ -159,11 +370,13 @@ const Message = UiSchema.TaggedEnum({
   ChangedField: { field: TextField, value: Schema.String },
   ChangedCalendar: { calendarId: Id },
   ChangedRepeat: { repeat: EventDraft.fields.repeat },
+  ChoseScope: { scope: SeriesEditScope },
   ToggledAllDay: { allDay: Schema.Boolean },
   RequestedClose: {},
   SubmittedEvent: {},
   SucceededSave: {},
   FailedSave: { error: WriteError },
+  RejectedSeriesEdit: { message: Schema.String },
 });
 
 const AllocateEventId = Command.make("calendar/AllocateEventId", {}, () =>
@@ -181,6 +394,12 @@ const EditorProps = Schema.Struct({
 const EditorModel = Schema.Struct({
   uid: Schema.NullOr(Id),
   draft: EventDraft,
+  scope: Schema.NullOr(SeriesEditScope),
+  seriesDrafts: Schema.Struct({
+    this: Schema.optionalKey(EventDraft),
+    following: Schema.optionalKey(EventDraft),
+    all: Schema.optionalKey(EventDraft),
+  }),
   saving: Schema.Boolean,
   validation: Schema.NullOr(Schema.String),
   failure: Schema.NullOr(WriteError),
@@ -233,7 +452,7 @@ const isDate = Schema.is(DateString);
 
 const isRepeatFrequency = Schema.is(RepeatFrequency);
 
-function eventRepeatField(h: Html.H<typeof Message.Type>, draft: EventDraft) {
+function eventRepeatField(h: Html.H<typeof Message.Type>, draft: EventDraft, creating: boolean) {
   const date = isDate(draft.startDate) ? Temporal.PlainDate.from(draft.startDate) : undefined;
   const weekday = date?.toLocaleString("en-US", { weekday: "long" });
   const anniversary = date?.toLocaleString("en-US", { month: "long", day: "numeric" });
@@ -248,7 +467,7 @@ function eventRepeatField(h: Html.H<typeof Message.Type>, draft: EventDraft) {
         if (isRepeatFrequency(value)) return Message.ChangedRepeat({ repeat: value });
       })
       .children(
-        h.option.attr("value", "").children("Does not repeat"),
+        creating && h.option.attr("value", "").children("Does not repeat"),
         h.option.attr("value", "DAILY").children("Daily"),
         h.option.attr("value", "WEEKLY").children(weekday ? `Weekly on ${weekday}` : "Weekly"),
         h.option.attr("value", "MONTHLY").children(date ? `Monthly on day ${date.day}` : "Monthly"),
@@ -257,6 +476,53 @@ function eventRepeatField(h: Html.H<typeof Message.Type>, draft: EventDraft) {
           .children(anniversary ? `Yearly on ${anniversary}` : "Yearly"),
       ),
   );
+}
+
+const isSeriesScope = Schema.is(SeriesEditScope);
+
+function eventScopeField(
+  h: Html.H<typeof Message.Type>,
+  scope: SeriesEditScope | null,
+  frozen: boolean,
+) {
+  return h.label.class("event-editor-field").children(
+    "Apply changes to",
+    h.select
+      .value(scope ?? "")
+      .disabled(frozen)
+      .on("change", ({ value }) =>
+        isSeriesScope(value) ? Message.ChoseScope({ scope: value }) : undefined,
+      )
+      .children(
+        h.option.attr("value", "").disabled(true).children("Choose which events to edit"),
+        h.option.attr("value", "this").children("This event"),
+        h.option.attr("value", "following").children("This and following"),
+        h.option.attr("value", "all").children("All events"),
+      ),
+  );
+}
+
+function splitsSeries(first: TimeValue, selected: TimeValue) {
+  return recurrenceKey(first) !== recurrenceKey(selected);
+}
+
+function scopeDescription(scope: SeriesEditScope, first: TimeValue, selected: TimeValue) {
+  if (scope === "this") return "Only the selected occurrence will change.";
+
+  const anchor = scope === "all" ? first : selected;
+
+  const start = Temporal.PlainDate.from(anchor.value.slice(0, 10)).toLocaleString(undefined, {
+    dateStyle: "long",
+  });
+
+  if (scope === "all")
+    return `From the first occurrence on ${start}. Individual edits stay in place.`;
+
+  const following = `From the originally scheduled occurrence on ${start} onward. Individual edits stay in place.`;
+
+  return splitsSeries(first, selected)
+    ? `${following} Earlier occurrences become read-only.`
+    : following;
 }
 
 /** Keep an independent draft open while calendar views and details refetch. */
@@ -274,6 +540,8 @@ export const LocalEventEditorNoDeps = Html.component({
     const model = {
       uid: original?.value.event.uid ?? null,
       draft: initial,
+      scope: null,
+      seriesDrafts: {},
       saving: false,
       validation: null,
       failure: null,
@@ -284,28 +552,85 @@ export const LocalEventEditorNoDeps = Html.component({
   update: {
     AllocatedEventId: ($, { uid }) => $.evolve({ uid }),
     ChangedField: ($, { field, value }) =>
-      $.evolve({ draft: { ...$.model.draft, [field]: value }, validation: null }),
+      $.model.saving
+        ? $.model
+        : $.evolve({ draft: { ...$.model.draft, [field]: value }, validation: null }),
     ChangedCalendar: ($, { calendarId }) =>
       $.props.original !== null || $.model.failure === "conflict"
         ? $.model
         : $.evolve({ draft: { ...$.model.draft, calendarId }, validation: null, failure: null }),
     ChangedRepeat: ($, { repeat }) =>
-      $.props.original !== null || $.model.saving
+      ($.props.original !== null && $.model.scope !== "all" && $.model.scope !== "following") ||
+      $.model.saving
         ? $.model
         : $.evolve({ draft: { ...$.model.draft, repeat }, validation: null }),
+    ChoseScope: ($, { scope }) => {
+      const { original, recurrenceId, initial, zone } = $.props;
+      const { scope: previous, draft, seriesDrafts, saving, failure } = $.model;
+
+      if (
+        original === null ||
+        recurrenceId === undefined ||
+        scope === previous ||
+        saving ||
+        freezesSave(failure)
+      ) {
+        return $.model;
+      }
+
+      const next =
+        seriesDrafts[scope] ??
+        (scope === "this"
+          ? initial
+          : seriesScheduleAnchor(original, recurrenceId, scope, zone)?.draft);
+
+      if (next === undefined)
+        return $.evolve({ validation: "This occurrence is no longer available for editing." });
+
+      return $.evolve({
+        scope,
+        draft: next,
+        seriesDrafts: previous === null ? seriesDrafts : { ...seriesDrafts, [previous]: draft },
+        validation: null,
+        failure: null,
+      });
+    },
     ToggledAllDay: ($, { allDay }) =>
-      $.evolve({ draft: { ...$.model.draft, allDay }, validation: null }),
+      $.model.saving
+        ? $.model
+        : $.evolve({ draft: { ...$.model.draft, allDay }, validation: null }),
     RequestedClose: ($) => ($.model.saving ? $.model : $.emit(LocalEventEditorEvents.Closed())),
     SubmittedEvent: ($) => {
-      const { draft, saving, uid, failure } = $.model;
-      const { calendars, original, initial, zone } = $.props;
+      const { draft, scope, saving, uid, failure } = $.model;
+      const { calendars, original, recurrenceId, initial, zone } = $.props;
 
       if (saving || uid === null || freezesSave(failure)) return $.model;
 
-      if (
-        !calendars.some(({ value, source }) => source === "local" && value.id === draft.calendarId)
-      ) {
+      if (!calendars.some((calendar) => isLocalEditCalendar(calendar, draft.calendarId))) {
         return $.evolve({ validation: unavailable });
+      }
+
+      if (original !== null && recurrenceId !== undefined) {
+        if (scope === null) return $.evolve({ validation: "Choose which events to edit." });
+
+        return $.evolve({ saving: true, validation: null, failure: null }).run(
+          SaveRepeatingEvent.make({
+            uid,
+            version: original.version,
+            recurrenceId,
+            scope,
+            draft,
+            timeZone: zone,
+          }).pipe(
+            Command.match({
+              onSuccess: () => Message.SucceededSave(),
+              onFailure: (error) =>
+                Predicate.isString(error)
+                  ? Message.FailedSave({ error })
+                  : Message.RejectedSeriesEdit(error),
+            }),
+          ),
+        );
       }
 
       const event = buildEvent(draft, uid, original?.value.event, initial, zone);
@@ -323,20 +648,27 @@ export const LocalEventEditorNoDeps = Html.component({
     },
     SucceededSave: ($) => $.emit(LocalEventEditorEvents.Closed()),
     FailedSave: ($, { error }) => $.evolve({ saving: false, failure: error }),
+    RejectedSeriesEdit: ($, { message }) => $.evolve({ saving: false, validation: message }),
   },
-  view: (h, { draft, uid, saving, validation, failure }) => {
-    const { calendars, original, triggerId, zone, initial, addTriggerId } = h.props;
+  view: (h, { draft, scope, uid, saving, validation, failure }) => {
+    const { calendars, original, recurrenceId, triggerId, zone, initial, addTriggerId } = h.props;
 
-    const timingChanged =
-      draft.allDay !== initial.allDay ||
-      draft.startDate !== initial.startDate ||
-      draft.endDate !== initial.endDate ||
-      draft.startTime !== initial.startTime ||
-      draft.endTime !== initial.endTime;
+    const replacesTrigger =
+      (scope === "following" &&
+        original !== null &&
+        recurrenceId !== undefined &&
+        splitsSeries(original.value.event.start, recurrenceId)) ||
+      draft.repeat !== initial.repeat ||
+      !sameTiming(draft, initial);
 
     const editing = original !== null;
-    const localCalendars = calendars.filter(({ source }) => source === "local");
+
+    const localCalendars = calendars.filter((calendar) =>
+      isLocalEditCalendar(calendar, calendar.value.id),
+    );
+
     const calendar = localCalendars.find(({ value }) => value.id === draft.calendarId);
+    const choosingScope = recurrenceId !== undefined && scope === null;
 
     const notice =
       validation ??
@@ -349,7 +681,7 @@ export const LocalEventEditorNoDeps = Html.component({
     return Drawer(h, {
       props: {
         open: true,
-        triggerId: saving && timingChanged ? (addTriggerId ?? triggerId) : triggerId,
+        triggerId: saving && replacesTrigger ? (addTriggerId ?? triggerId) : triggerId,
         virtualKeyboard: true,
         disablePointerDismissal: true,
       },
@@ -398,33 +730,46 @@ export const LocalEventEditorNoDeps = Html.component({
                                 ),
                               ),
                           ),
-                      eventField(h, draft, "title", "Title", "text"),
-                      h.label.class("event-editor-checkbox").children(
-                        h.input
-                          .attr("type", "checkbox")
-                          .checked(draft.allDay)
-                          .on("change", ({ checked }) =>
-                            Message.ToggledAllDay({ allDay: checked }),
+                      recurrenceId !== undefined && eventScopeField(h, scope, freezesSave(failure)),
+                      original !== null &&
+                        recurrenceId !== undefined &&
+                        scope !== null &&
+                        h.p
+                          .class("event-editor-context")
+                          .children(
+                            scopeDescription(scope, original.value.event.start, recurrenceId),
                           ),
-                        "All day",
-                      ),
-                      !draft.allDay &&
-                        h.p.class("event-editor-context").children(`Time zone: ${zone}`),
-                      h.div
-                        .class("event-editor-dates")
-                        .children(
-                          eventField(h, draft, "startDate", "Start date", "date"),
-                          !draft.allDay && eventField(h, draft, "startTime", "Start time", "time"),
-                          eventField(
-                            h,
-                            draft,
-                            "endDate",
-                            draft.allDay ? "Last day" : "End date",
-                            "date",
-                          ),
-                          !draft.allDay && eventField(h, draft, "endTime", "End time", "time"),
+                      !choosingScope && [
+                        eventField(h, draft, "title", "Title", "text"),
+                        h.label.class("event-editor-checkbox").children(
+                          h.input
+                            .attr("type", "checkbox")
+                            .checked(draft.allDay)
+                            .on("change", ({ checked }) =>
+                              Message.ToggledAllDay({ allDay: checked }),
+                            ),
+                          "All day",
                         ),
-                      !editing && eventRepeatField(h, draft),
+                        !draft.allDay &&
+                          h.p.class("event-editor-context").children(`Time zone: ${zone}`),
+                        h.div
+                          .class("event-editor-dates")
+                          .children(
+                            eventField(h, draft, "startDate", "Start date", "date"),
+                            !draft.allDay &&
+                              eventField(h, draft, "startTime", "Start time", "time"),
+                            eventField(
+                              h,
+                              draft,
+                              "endDate",
+                              draft.allDay ? "Last day" : "End date",
+                              "date",
+                            ),
+                            !draft.allDay && eventField(h, draft, "endTime", "End time", "time"),
+                          ),
+                        (!editing || scope === "following" || scope === "all") &&
+                          eventRepeatField(h, draft, !editing),
+                      ],
                     ),
                     notice !== null &&
                       h.p.class("event-editor-error").attr("role", "alert").children(notice),
@@ -437,7 +782,11 @@ export const LocalEventEditorNoDeps = Html.component({
                         .class("calendar-action event-editor-save")
                         .attr("type", "submit")
                         .disabled(
-                          saving || uid === null || calendar === undefined || freezesSave(failure),
+                          saving ||
+                            choosingScope ||
+                            uid === null ||
+                            calendar === undefined ||
+                            freezesSave(failure),
                         )
                         .children(saving ? "Saving…" : "Save event"),
                     ),
