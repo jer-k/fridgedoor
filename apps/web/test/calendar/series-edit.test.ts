@@ -205,6 +205,42 @@ it("preserves prior moved exceptions, the split exception and future cancellatio
   );
 });
 
+it.each(["this", "following", "all"] as const)(
+  "applies only changed metadata in the %s scope while retaining the original schedule",
+  (scope) => {
+    const event = { ...master, location: "Main pool", description: "Bring a towel" };
+    const exception = { ...moved, patch: { ...moved.patch, location: "Teaching pool" } };
+    const series = { ...stored, value: { event, overrides: [exception, cancelled] } };
+    const draft = initial(scope, series);
+
+    expect(draft.location).toBe(scope === "this" ? "Teaching pool" : "Main pool");
+    expect(draft.description).toBe(event.description);
+    expect(prepareAt(series, split, scope, draft, zone, followingUid)).toEqual(
+      Result.fail("Change an event detail before saving."),
+    );
+    expect(prepareAt(series, split, scope, { ...draft, location: "" }, zone, followingUid)).toEqual(
+      Result.succeed({
+        scope,
+        patch: { location: "" },
+        ...(scope !== "all" && { recurrenceId: split }),
+        ...(scope === "following" && { newUid: followingUid }),
+      }),
+    );
+    expect(
+      Result.getOrThrow(
+        prepareAt(
+          series,
+          split,
+          scope,
+          { ...draft, description: "Masks\n\nBring a towel" },
+          zone,
+          followingUid,
+        ),
+      ).patch,
+    ).toEqual({ description: "Masks\n\nBring a towel" });
+  },
+);
+
 it("blocks broader edits that would silently discard an orphaned exception", () => {
   const orphan = { recurrenceId: timed("2026-03-10T09:00:00"), cancelled: true };
   const series = { ...stored, value: { event: master, overrides: [orphan] } };

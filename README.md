@@ -96,6 +96,10 @@ the scope before editing.
 - **All events** starts with the first occurrence and applies the changes across
   the series.
 
+**Location** and **Notes** are optional on create and edit. Notes support multiple
+lines of plain text. Clear either field in the scope you want to change. To edit
+these fields from a script, see the [Calendar API examples](docs/calendar-api.md).
+
 Broader edits preserve individual changes and cancellations. If a schedule change
 would move or remove an exception, the drawer asks you to keep the schedule or
 edit a single occurrence. Imported events, series with imported exceptions, and

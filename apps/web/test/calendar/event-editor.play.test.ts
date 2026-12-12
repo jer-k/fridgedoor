@@ -158,6 +158,8 @@ it.effect("updates repeat labels and retries a failed creation with the same UID
       const option = (name: string) => HtmlLocator.role("option", { name });
       const start = HtmlLocator.label("Start date");
       const save = HtmlLocator.role("button", { name: "Save event" });
+      const location = HtmlLocator.role("textbox", { name: "Location" });
+      const notes = HtmlLocator.role("textbox", { name: "Notes" });
 
       yield* play.expect(option("Weekly on Saturday")).toExist();
       yield* play.type(start, "");
@@ -170,6 +172,8 @@ it.effect("updates repeat labels and retries a failed creation with the same UID
       yield* play.change(repeat, "");
       yield* play.expect(repeat).toHaveValue("");
       yield* play.change(repeat, "WEEKLY");
+      yield* play.type(location, "Community room");
+      yield* play.type(notes, "Bring bowls\n\nLabel allergens");
       yield* play.submit(save);
 
       yield* play.expect(repeat).toBeDisabled();
@@ -182,12 +186,21 @@ it.effect("updates repeat labels and retries a failed creation with the same UID
         .toHaveText("Couldn’t confirm the save. Try again.");
       yield* play.expect(repeat).toHaveValue("WEEKLY");
       yield* play.expect(start).toHaveValue("2026-12-11");
+      yield* play.expect(location).toHaveValue("Community room");
+      yield* play.expect(notes).toHaveValue("Bring bowls\n\nLabel allergens");
       yield* play.change(repeat, "MONTHLY");
       yield* play.submit(save);
 
       expect(calls).toHaveLength(2);
       const [first, retry] = calls;
-      expect(first).toMatchObject({ event: { rrule: { freq: "WEEKLY" } }, version: null });
+      expect(first).toMatchObject({
+        event: {
+          rrule: { freq: "WEEKLY" },
+          location: "Community room",
+          description: "Bring bowls\n\nLabel allergens",
+        },
+        version: null,
+      });
       expect(retry).toEqual({
         event: { ...first?.event, rrule: { freq: "MONTHLY" } },
         version: null,
@@ -204,6 +217,8 @@ it.effect(
       const master = {
         ...event,
         uid: "fridgedoor-11112222-1234-4abc-9abc-123456789abc",
+        location: "Kitchen",
+        description: "Bring coffee\nSet the table",
         start: DateValue.make({ value: "2026-12-05" }),
         end: DateValue.make({ value: "2026-12-06" }),
         rrule: { freq: "WEEKLY" },
@@ -228,6 +243,8 @@ it.effect(
       const initial = {
         ...newEventDraft("2026-12-13", "family"),
         title: "Special brunch",
+        location: "Patio",
+        description: master.description,
         allDay: true,
       };
 
@@ -255,6 +272,8 @@ it.effect(
 
         const scope = HtmlLocator.role("combobox", { name: "Apply changes to" });
         const title = HtmlLocator.role("textbox", { name: "Title" });
+        const location = HtmlLocator.role("textbox", { name: "Location" });
+        const notes = HtmlLocator.role("textbox", { name: "Notes" });
         const save = HtmlLocator.role("button", { name: "Save event" });
         const start = HtmlLocator.label("Start date");
 
@@ -267,16 +286,25 @@ it.effect(
         yield* play.expect(title).toHaveValue("Special brunch");
         yield* play.expect(start).toHaveValue("2026-12-13");
         yield* play.expect(repeat).toHaveCount(0);
+        yield* play.expect(location).toHaveValue("Patio");
         yield* play.type(title, "My makeup plan");
+        yield* play.type(notes, "Bring coffee\n\nBring chairs");
         yield* play.change(scope, "following");
         yield* play.expect(title).toHaveValue(master.title);
         yield* play.expect(start).toHaveValue("2026-12-12");
         yield* play.expect(repeat).toHaveValue("WEEKLY");
+        yield* play.expect(location).toHaveValue("Kitchen");
+        yield* play.expect(notes).toHaveValue(master.description);
+        yield* play.type(location, "Garden");
         yield* play.expect(Locator.text("Earlier occurrences become read-only")).toExist();
         yield* play.change(scope, "all");
         yield* play.expect(start).toHaveValue("2026-12-05");
+        yield* play.expect(location).toHaveValue("Kitchen");
+        yield* play.change(scope, "following");
+        yield* play.expect(location).toHaveValue("Garden");
         yield* play.change(scope, "this");
         yield* play.expect(title).toHaveValue("My makeup plan");
+        yield* play.expect(notes).toHaveValue("Bring coffee\n\nBring chairs");
         yield* play.submit(save);
         yield* play.submit(HtmlLocator.role("button", { name: "Saving…" }));
         expect(calls).toEqual([
@@ -286,13 +314,18 @@ it.effect(
             scope: "this",
             recurrenceId,
             timeZone: zone,
-            draft: { ...initial, title: "My makeup plan" },
+            draft: {
+              ...initial,
+              title: "My makeup plan",
+              description: "Bring coffee\n\nBring chairs",
+            },
           },
         ]);
 
         yield* Deferred.fail(pending, "conflict");
         yield* play.expect(HtmlLocator.role("alert")).toHaveText(/changed on another device/);
         yield* play.expect(title).toHaveValue("My makeup plan");
+        yield* play.expect(notes).toHaveValue("Bring coffee\n\nBring chairs");
         yield* play.expect(scope).toHaveValue("this");
         yield* play.expect(scope).toBeDisabled();
         yield* play.expect(save).toBeDisabled();
