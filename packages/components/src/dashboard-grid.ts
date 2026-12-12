@@ -38,9 +38,18 @@ export const DashboardGridEvents = UiSchema.TaggedEnum({
 /** A decoded DashboardGrid event. */
 export type DashboardGridEvents = typeof DashboardGridEvents.Type;
 
+const ResizeControl = Schema.Struct({ id: Schema.String, step: Schema.Literals([-1, 1]) });
+
 const DashboardGridMessage = UiSchema.TaggedEnum({
   MeasuredInlineSize: { width: Schema.Finite },
-  ClickedResize: { id: Schema.String, step: Schema.Literals([-1, 1]) },
+  ClickedResize: ResizeControl.fields,
+  FocusedResize: ResizeControl.fields,
+  BlurredResize: ResizeControl.fields,
+});
+
+const DashboardGridModel = Schema.Struct({
+  width: Schema.Finite,
+  focusedControl: Schema.NullOr(ResizeControl),
 });
 
 const ObserveDashboardWidth = Mount.makeStream("ObserveDashboardWidth", {}, (node: HTMLElement) =>
@@ -97,20 +106,28 @@ const withGeometry = (style: string | undefined, geometry: string) =>
 export const DashboardGridNoDeps = Html.component({
   name: "DashboardGrid",
   props: DashboardGridProps,
-  model: Schema.Finite,
+  model: DashboardGridModel,
   message: DashboardGridMessage,
   events: DashboardGridEvents,
   restore: false,
 }).make({
-  init: () => 0,
+  init: () => ({ width: 0, focusedControl: null }),
   update: {
-    MeasuredInlineSize: (_, { width }) => width,
+    MeasuredInlineSize: ($, { width }) => $.evolve({ width }),
+    FocusedResize: ($, { id, step }) => $.evolve({ focusedControl: { id, step } }),
+    BlurredResize: ($, { id, step }) => {
+      const focused = $.model.focusedControl;
+
+      return focused?.id === id && focused.step === step
+        ? $.evolve({ focusedControl: null })
+        : $.model;
+    },
     ClickedResize: ($, { id, step }) => {
       const widget = $.props.widgets.find((widget) => widget.id === id);
 
       if (widget === undefined) return $.model;
 
-      const { span, min, max } = spanAt(widget, columnsAt($.model, $.props));
+      const { span, min, max } = spanAt(widget, columnsAt($.model.width, $.props));
       const next = span + step;
 
       return next < min || next > max
@@ -118,7 +135,7 @@ export const DashboardGridNoDeps = Html.component({
         : $.emit(DashboardGridEvents.RequestedSpan({ id, span: next }));
     },
   },
-  parts: (p, width) => {
+  parts: (p, { width, focusedControl }) => {
     const columns = columnsAt(width, p.props);
     const gap = gapOf(p.props);
 
@@ -156,7 +173,9 @@ export const DashboardGridNoDeps = Html.component({
                 "aria-describedby": statusId,
                 "aria-disabled": disabled ? "true" : undefined,
               })
-              .on("click", DashboardGridMessage.ClickedResize({ id, step })),
+              .on("click", DashboardGridMessage.ClickedResize({ id, step }))
+              .on("focus", DashboardGridMessage.FocusedResize({ id, step }))
+              .on("blur", DashboardGridMessage.BlurredResize({ id, step })),
           );
 
         return {
@@ -175,7 +194,12 @@ export const DashboardGridNoDeps = Html.component({
           narrower: control("narrower", -1, span === min),
           wider: control("wider", 1, span === max),
           spanStatus: p.part(["div", "p", "span"], (b) =>
-            b.attrs({ id: statusId, role: "status", "aria-atomic": "true" }),
+            b.attrs({
+              id: statusId,
+              role: "status",
+              "aria-atomic": "true",
+              "aria-live": focusedControl?.id === id ? "polite" : "off",
+            }),
           ),
         };
       }),

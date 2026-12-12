@@ -107,10 +107,14 @@ DashboardGrid(h, {
   the next span, one column from the displayed span. The display and
   status update when the consumer sets the new prop. At a bound, the button
   remains focusable with `aria-disabled` and emits nothing. Render
-  `spanStatus` next to the controls to describe the current span and
-  announce changes. Omit all three parts in a dashboard with no resize controls.
+  `spanStatus` next to the controls to describe the current span. A widget's
+  status announces changes politely while one of its resize buttons has
+  focus. Other statuses stay silent during mount and reflow. Omit all three
+  parts in a dashboard with no resize controls.
 - For reordering, the workbench fixture composes `DragArea` around the grid
   and applies its item and zone parts to the same keyed widget elements.
+  It uses horizontal drop placement with multiple columns and vertical
+  drop placement with one column.
   Its separate drag handle leaves the resize buttons and other widget
   controls available. On a drop, the fixture uses `reorder` and passes the
   changed widget order back to the grid.

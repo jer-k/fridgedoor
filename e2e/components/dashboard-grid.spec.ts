@@ -11,6 +11,7 @@ test("fits a changing container and lays out widgets in reading order", async ({
   const activity = grid.getByRole("article", { name: "Activity" });
 
   await expect(grid).toHaveAttribute("data-columns", "4");
+  await expect(overview).toHaveAttribute("data-dnd-axis", "horizontal");
   await expect(cards.getByRole("heading")).toHaveText(["Overview", "Notes", "Activity", "Links"]);
 
   const positions = await cards.evaluateAll((elements) =>
@@ -29,6 +30,7 @@ test("fits a changing container and lays out widgets in reading order", async ({
 
   await page.setViewportSize({ width: 320, height: 850 });
   await expect(grid).toHaveAttribute("data-columns", "1");
+  await expect(overview).toHaveAttribute("data-dnd-axis", "vertical");
   await expect(activity).toHaveAttribute("data-span", "1");
   await expect(overview.getByRole("button", { name: "Widen Overview" })).toBeDisabled();
 
@@ -76,4 +78,31 @@ test("resizes with touch and keyboard and reorders with a DragArea handle", asyn
   await expect(notes).toHaveValue("Sketch a new idea");
   await expect(move).toBeFocused();
   await expect(overview.getByRole("status")).toHaveText("1 column");
+});
+
+test("drops a widget after the right half of a neighbor in the same row", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 850 });
+  await page.goto(`${workbenchURL}DashboardGridExample/responsive?bare`);
+
+  const grid = page.getByRole("region", { name: "Workspace dashboard" });
+  const overview = grid.getByRole("article", { name: "Overview" });
+  const notes = grid.getByRole("article", { name: "Notes" });
+
+  await expect(grid).toHaveAttribute("data-columns", "4");
+  await expect(grid.getByRole("heading")).toHaveText(["Overview", "Notes", "Activity", "Links"]);
+
+  const source = await overview.getByRole("button", { name: "Move Overview" }).boundingBox();
+  const target = await notes.boundingBox();
+
+  if (source === null || target === null) throw new Error("Both drag widgets must be visible");
+
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width * 0.75, target.y + target.height * 0.25, {
+    steps: 8,
+  });
+  await expect(notes).toHaveAttribute("data-placement", "after");
+  await page.mouse.up();
+
+  await expect(grid.getByRole("heading")).toHaveText(["Notes", "Overview", "Activity", "Links"]);
 });

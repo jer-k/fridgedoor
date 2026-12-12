@@ -206,3 +206,51 @@ it.effect("requests one step from the displayed span and waits for the controlle
     expect(a.dataset["span"]).toBe("2");
   }),
 );
+
+it.effect("keeps only the focused resize control's widget status live", () =>
+  Effect.gen(function* () {
+    const grid = yield* mountGrid();
+
+    const statuses = props.widgets.map(({ id }) =>
+      grid.find(`[aria-label="${id}"] [role="status"]`),
+    );
+
+    const live = () => statuses.map((status) => status.getAttribute("aria-live"));
+    const widenA = grid.find<HTMLButtonElement>('[aria-label="Widen A"]');
+    const narrowA = grid.find<HTMLButtonElement>('[aria-label="Narrow A"]');
+    const narrowB = grid.find<HTMLButtonElement>('[aria-label="Narrow B"]');
+
+    expect(live()).toEqual(["off", "off", "off"]);
+    yield* grid.measure(900);
+    expect(live()).toEqual(["off", "off", "off"]);
+
+    widenA.focus();
+    yield* settle;
+    expect(live()).toEqual(["polite", "off", "off"]);
+    yield* grid.setProps({
+      ...props,
+      widgets: props.widgets.map((widget) => (widget.id === "A" ? { ...widget, span: 3 } : widget)),
+    });
+    expect(statuses.map((status) => status.textContent)).toEqual(["3", "4", "2"]);
+    expect(live()).toEqual(["polite", "off", "off"]);
+
+    narrowA.focus();
+    yield* settle;
+    widenA.dispatchEvent(new FocusEvent("blur"));
+    yield* settle;
+    expect(live()).toEqual(["polite", "off", "off"]);
+
+    narrowB.focus();
+    yield* settle;
+    expect(live()).toEqual(["off", "polite", "off"]);
+    yield* grid.measure(80);
+    expect(statuses.map((status) => status.textContent)).toEqual(["1", "1", "1"]);
+    expect(live()).toEqual(["off", "polite", "off"]);
+
+    narrowB.blur();
+    yield* settle;
+    expect(live()).toEqual(["off", "off", "off"]);
+    yield* grid.measure(900);
+    expect(live()).toEqual(["off", "off", "off"]);
+  }),
+);

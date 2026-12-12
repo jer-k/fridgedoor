@@ -86,7 +86,11 @@ const DashboardGridExample = Html.component({
                       });
 
                     return dragArea
-                      .zone(dragArea.item(item(card), id, { handle: true }), id, "vertical")
+                      .zone(
+                        dragArea.item(item(card), id, { handle: true }),
+                        id,
+                        dashboardGrid.columns === 1 ? "vertical" : "horizontal",
+                      )
                       .children(
                         h.h2(label),
                         id === "notes"
