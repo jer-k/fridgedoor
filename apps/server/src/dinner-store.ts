@@ -8,7 +8,7 @@ import {
   type DinnerWrite,
   type MealDetails,
 } from "@fridgedoor/domain/dinners";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Order, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, type Statement } from "effect/sql";
 import { Temporal } from "temporal-polyfill";
@@ -90,10 +90,12 @@ const makeDinnerStore = Effect.gen(function* () {
 
   const listMeals = Effect.fn(function* () {
     const rows = yield* sql<MealRow>`
-      SELECT id, data, version, previous_version FROM ${meals} ORDER BY id
+      SELECT id, data, version, previous_version FROM ${meals}
     `;
 
-    return yield* Effect.forEach(rows, (row) => readMeal(row.id, row.data, row.version));
+    const ordered = Arr.sortWith(rows, (row) => row.id, Order.String);
+
+    return yield* Effect.forEach(ordered, (row) => readMeal(row.id, row.data, row.version));
   }, Effect.orDie);
 
   const getMeal = Effect.fn(

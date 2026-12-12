@@ -2,6 +2,7 @@ import { DateString } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { Conflict, NotFound } from "./calendar.ts";
+import { ListItemText } from "./lists.ts";
 
 const version = Schema.String.check(Schema.isUUID());
 
@@ -16,12 +17,7 @@ const text = Schema.String.check(
 
 const name = text.check(Schema.isMaxLength(200));
 
-const ingredient = text.check(
-  Schema.isMaxLength(500),
-  Schema.isPattern(/^[^\r\n\u0085\u2028\u2029]+$/),
-);
-
-const ingredients = Schema.Array(ingredient).check(Schema.isMaxLength(100));
+const ingredients = Schema.Array(ListItemText).check(Schema.isMaxLength(100));
 
 /** Client-assigned meal identifier, stable across retries and safe to use in a URL path. */
 export const MealId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/));

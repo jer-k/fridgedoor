@@ -208,7 +208,7 @@ describe.each([
             Conflict,
           );
 
-          const other = yield* api.meals.create({ payload: { id: "soup", name: "Soup" } });
+          const other = yield* api.meals.create({ payload: { id: "Soup", name: "Soup" } });
 
           assert.deepEqual(other.ingredients, []);
 
@@ -247,7 +247,7 @@ describe.each([
           assert.instanceOf(results.find(Result.isFailure)?.failure, Conflict);
           assert.notEqual(winner.success.version, meal.version);
           assert.deepEqual(yield* api.meals.update({ params, payload: replay }), winner.success);
-          assert.deepEqual(yield* api.meals.list(), [winner.success, other]);
+          assert.deepEqual(yield* api.meals.list(), [other, winner.success]);
           assert.deepEqual(
             yield* api.dinners.list({ query: { from: "2026-12-10", to: "2026-12-12" } }),
             slots.map((slot) => ({

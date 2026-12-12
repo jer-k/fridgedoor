@@ -4,7 +4,7 @@ Clients can plan dinner and maintain the meal library over HTTP. Use `Content-Ty
 
 ## Dinner plan
 
-Choose the date in the household’s calendar and send it as `YYYY-MM-DD`. The API uses the date exactly as supplied. Clients on different devices should send the same date for the same slot, regardless of their device time zones.
+Choose the date in the household’s calendar and send it as `YYYY-MM-DD`. The API uses the date exactly as supplied. For a relative date such as tonight, the caller chooses the display time zone and resolves the date before sending it. Clients on different devices should send the same date for the same slot, regardless of their device time zones.
 
 | HTTP request                                     | Typed client method                          | Result                                                                                                                               |
 | ------------------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -33,6 +33,8 @@ To clear a date, send `dinner: null` with the date’s `version`. The response s
 | `POST /api/meals`           | `meals.create({ payload })`                     | `201`. The meal with its revision.         |
 | `PUT /api/meals/bean-tacos` | `meals.update({ params: { mealId }, payload })` | `200`. The updated meal with its revision. |
 
+The library sorts by ID in ASCII order on every database. You can edit a meal or clear its dinner slots. The API does not delete meals. Treat each revision as an opaque UUID.
+
 Generate an ID once per meal and keep it for retries. Use 1–128 characters, starting with an ASCII letter or digit. The remaining characters can also include `_` and `-`. This example body creates a reusable meal.
 
 ```json
@@ -43,7 +45,7 @@ Generate an ID once per meal and keep it for retries. Use 1–128 characters, st
 }
 ```
 
-Meal responses contain `id`, `name`, `ingredients` and `version`. For an update, send the full `name` and `ingredients` with the meal’s last-read `version`. Omit `ingredients` or send `[]` to save a meal without ingredient lines. Names and text dinners accept up to 200 characters. Ingredients accept up to 100 lines of 500 characters each. Every name, dinner text and ingredient line must contain non-whitespace text. Ingredient lines are stored in order with their spacing and quantities intact, including duplicates.
+Meal responses contain `id`, `name`, `ingredients` and `version`. For an update, send the full `name` and `ingredients` with the meal’s last-read `version`. Omit `ingredients` or send `[]` to save a meal without ingredient lines. Names and text dinners accept up to 200 UTF-16 code units. Ingredients accept up to 100 lines of 500 UTF-16 code units each. Every name, dinner text and ingredient line must contain non-whitespace text. Ingredient lines are stored in order with their spacing and quantities intact, including duplicates.
 
 ## Conflicts and retries
 
