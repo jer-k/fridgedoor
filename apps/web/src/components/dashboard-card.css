@@ -1,0 +1,66 @@
+.fd-dashboard-card {
+  display: grid;
+  align-content: start;
+  gap: var(--fd-orchard-gap);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: calc(var(--fd-orchard-gap) * 1.5);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-orchard-text-size);
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+
+.fd-dashboard-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fd-orchard-gap);
+  min-inline-size: 0;
+}
+
+.fd-dashboard-card-title {
+  overflow-wrap: anywhere;
+  flex: 1 1 10ch;
+  min-inline-size: 0;
+  margin: 0;
+  font-family: var(--fd-orchard-heading-font);
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.fd-dashboard-card-action {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+:where(.fd-dashboard-card-action > :is(button, a[href])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: var(--fd-orchard-target-size);
+  min-block-size: var(--fd-orchard-target-size);
+  max-inline-size: 100%;
+  padding: 0.25em 0.75em;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
+  font: inherit;
+}
+
+:where(.fd-dashboard-card-action > :is(button, a[href])):focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.fd-dashboard-card-content {
+  min-inline-size: 0;
+}
