@@ -1,0 +1,60 @@
+.editor-viewport.ingredient-review-viewport {
+  box-sizing: border-box;
+  padding: 0.75rem;
+}
+
+.editor-panel.ingredient-review {
+  box-sizing: border-box;
+  inline-size: min(100%, 36rem);
+  min-inline-size: 0;
+  max-block-size: min(100%, calc(100dvh - 1.5rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  font-size: var(--fd-orchard-text-size);
+}
+
+.ingredient-review :is(.editor-button, .editor-checkbox, select) {
+  min-block-size: var(--fd-orchard-target-size);
+}
+
+.ingredient-review .editor-button[href] {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+}
+
+.ingredient-review .editor-button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.ingredient-review .ingredient-review-meal {
+  margin-block-end: var(--fd-orchard-gap);
+  color: var(--fd-orchard-muted);
+}
+
+.ingredient-review fieldset {
+  margin-block-start: var(--fd-orchard-gap);
+}
+
+.ingredient-review-lines {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ingredient-review-lines li {
+  border-block-end: 1px solid var(--fd-orchard-line);
+}
+
+.ingredient-review-line {
+  white-space: pre-wrap;
+}
+
+.ingredient-review-lines small {
+  display: block;
+  color: var(--fd-orchard-muted);
+}
