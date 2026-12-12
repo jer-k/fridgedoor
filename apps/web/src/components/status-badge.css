@@ -1,0 +1,43 @@
+.fd-status-badge {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.45em;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: 0.2em;
+  padding-inline: 0.65em;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: calc(0.5lh + 0.2em + 1px);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-muted);
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-orchard-text-size);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.fd-status-badge[data-tone="positive"] {
+  background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
+}
+
+.fd-status-badge[data-tone="warning"] {
+  background: color-mix(in srgb, currentColor 8%, var(--fd-orchard-surface));
+  color: var(--fd-orchard-warning);
+}
+
+.fd-status-badge > bdi {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.fd-status-badge-marker {
+  flex: none;
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  margin-block-start: calc((1lh - 0.45em) / 2);
+  border-radius: 50%;
+  background: currentColor;
+}
