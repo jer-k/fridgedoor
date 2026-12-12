@@ -28,6 +28,7 @@ const staticWorkbenchSpec = "static-workbench.spec.ts";
 const appSpecs = [
   "smoke.spec.ts",
   "tasks.spec.ts",
+  "tasks-onboarding.spec.ts",
   "household.spec.ts",
   "list-templates.spec.ts",
   "displays.spec.ts",

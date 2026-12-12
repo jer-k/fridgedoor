@@ -1208,6 +1208,7 @@ export const TaskBoardNoDeps = Board.make({
         : null;
 
     if (
+      editor === null &&
       h.props.settingsHref !== undefined &&
       memberList.length === 0 &&
       getValue(tasks)?.length === 0 &&
