@@ -36,6 +36,7 @@ const TimeViewProps = Schema.Struct({
 });
 
 type TimeViewProps = typeof TimeViewProps.Type;
+
 type OccurrenceQuery = typeof QuerySchema.Type;
 
 function periodQuery(props: TimeViewProps, startDay: string, count: number): OccurrenceQuery {
