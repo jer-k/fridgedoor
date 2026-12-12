@@ -1,4 +1,8 @@
 :where(:root) {
+  color-scheme: light dark;
+}
+
+:where(:root, [data-theme="light"], [data-theme="dark"]) {
   --fd-orchard-canvas: light-dark(#f7f4e9, #181e19);
   --fd-orchard-surface: light-dark(#fffcf3, #232d26);
   --fd-orchard-ink: light-dark(#24362a, #f6f2e6);
