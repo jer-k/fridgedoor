@@ -219,7 +219,9 @@ const decodedUrl = (value: string) =>
 
 const referenceToken = /[^\s<>"`]+/gu;
 
-const referenceStart = /(?:https?|webcals?)(:\/\/|%3a%2f%2f)/giu;
+/** A scheme separator can mix literal, percent-encoded and JSON-escaped slashes. */
+const referenceStart =
+  /(?:https?|webcals?)((?::|%(?:25)?3a)(?:(?:%(?:25)?5c)?(?:\/|%(?:25)?2f)){2})/giu;
 
 const listSeparator = /(?:[,;]|%(?:09|0[ad]|20|2c|3b))$/iu;
 
@@ -259,29 +261,36 @@ interface FeedReference {
   readonly bareOrigin: boolean;
 }
 
-/** Decode an escaped URL component. A raw slash after it can belong to the enclosing path. */
+/** Decode only the wrapper layers signalled by the scheme, preserving escapes in the feed itself. */
 function referenceText(token: string, start: RegExpExecArray) {
   if (start[1] === "://") return token;
 
-  const [encoded = ""] = token.split("&", 1);
-  const [segment = ""] = encoded.split("/", 1);
+  const [firstField = ""] = token.split("&", 1);
+  const encoded = /%(?:25)?3f/iu.test(firstField) ? token : firstField;
+  const slash = encoded.indexOf("/", start[0].length);
+  const segment = slash < 0 ? encoded : encoded.slice(0, slash);
   const path = segment.slice(start[0].length);
-  const escapedComponent = /%(?:2f|3f)/iu.test(path) && !/[?#=]/u.test(path);
-  const [candidate = ""] = decodedUrl(escapedComponent ? segment : encoded).split(/[\s<>"`]/u, 1);
+  const escapedComponent = /%(?:25)?(?:2f|3f)/iu.test(path) && !/[?#=]/u.test(path);
+  const decoded = decodedUrl(escapedComponent ? segment : encoded);
+  const unwrapped = start[0].includes("%25") ? decodedUrl(decoded) : decoded;
+  const [candidate = ""] = unwrapped.replaceAll("\\/", "/").split(/[\s<>"`]/u, 1);
 
   return candidate;
 }
 
-/** A raw link in a query or fragment can end at the outer parameter separator. */
-function rawParameterPath(token: string, start: RegExpExecArray, candidate: string) {
-  if (start[1] !== "://" || token[start.index - 1] !== "=") return undefined;
+/** Check a raw parameter before the enclosing link's next field or closing parenthesis. */
+function rawParameter(token: string, start: RegExpExecArray, candidate: string) {
+  if (start[1] !== "://" || !/[=#(]/u.test(token.charAt(start.index - 1))) return undefined;
 
-  const separator = candidate.indexOf("&");
-  const query = candidate.indexOf("?");
+  const boundary = candidate.search(/\)&|;|[?&]/u);
 
-  return separator !== -1 && (query === -1 || separator < query)
-    ? candidate.slice(0, separator)
-    : undefined;
+  if (boundary < 0) return undefined;
+
+  if (candidate[boundary] !== "?") return candidate.slice(0, boundary);
+
+  const end = candidate.search(/\)&|;/u);
+
+  return end < 0 ? undefined : candidate.slice(0, end);
 }
 
 /** Scan the outer URL and disjoint inner references without cutting decoded query parameters. */
@@ -295,7 +304,7 @@ function tokenHasReference(
   if (first === undefined) return false;
 
   const full = referenceText(token.slice(first.index), first);
-  const path = rawParameterPath(token, first, full);
+  const path = rawParameter(token, first, full);
 
   if (matches(full) || (path !== undefined && matches(path))) return true;
 
@@ -305,7 +314,7 @@ function tokenHasReference(
     const segment = token.slice(previous.index, start.index);
     const candidate = referenceText(segment, previous);
 
-    const parameter = rawParameterPath(token, previous, candidate);
+    const parameter = rawParameter(token, previous, candidate);
 
     if (parameter !== undefined && matches(parameter)) return true;
 
@@ -328,7 +337,7 @@ function tokenHasReference(
   if (previous === first) return false;
 
   const tail = referenceText(token.slice(previous.index), previous);
-  const parameter = rawParameterPath(token, previous, tail);
+  const parameter = rawParameter(token, previous, tail);
 
   return matches(tail) || (parameter !== undefined && matches(parameter));
 }
@@ -378,7 +387,7 @@ function feedReferences(urls: ReadonlyArray<string>) {
   };
 
   return (value: string) => {
-    const text = value.replace(/\\([nN,;\\])/g, (_, escaped: string) =>
+    const text = value.replace(/\\([nN,;\\/])/g, (_, escaped: string) =>
       escaped === "n" || escaped === "N" ? "\n" : escaped,
     );
 

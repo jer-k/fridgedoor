@@ -17,6 +17,26 @@ const target = "https://cdn.example.test/export?key=music%2Cclub%3Bparents%26sta
 
 const access = "https://school.example.test/schedule?token=synthetic-test";
 
+function wrappedLinks(address: string) {
+  const encoded = encodeURIComponent(address);
+  const json = JSON.stringify({ url: address }).replaceAll("/", "\\/");
+
+  const variants = [
+    encoded.replaceAll("%2F", "/"),
+    encoded.replaceAll("%3A", ":").replaceAll("%3D", "=").replaceAll("%26", "&"),
+    encoded.replace("%2F", "/"),
+    encoded.replace("%2F%2F", "%2F/"),
+    encodeURIComponent(encoded),
+    json,
+    encodeURIComponent(json),
+    encodeURIComponent(encodeURIComponent(json)),
+  ];
+
+  return variants.map(
+    (variant) => `https://portal.example.test/?a=${variant}&b=https://public.example.test/`,
+  );
+}
+
 const eventLines = (uid: string, ...properties: string[]) =>
   ["BEGIN:VEVENT", `UID:${uid}`, "DTSTART:20260102T093000Z", ...properties, "END:VEVENT"].join(
     "\r\n",
@@ -65,6 +85,8 @@ layer(storeLayer)((it) => {
         handoff.replace("scope=school", "scope=club"),
         `${source}%2Fevent/5`,
         encodeURIComponent(`${source}/clubs`),
+        ...wrappedLinks(`${source}endar/event/5`).filter((value) => !value.includes('"')),
+        ...wrappedLinks(`${source}%20trip`).filter((value) => !value.includes('"')),
         `label%20${encodeURIComponent(`${source}%20trip`)}%20details`,
         `https://portal.example.test/archive/${source}endar/event/5`,
         `https://portal.example.test/archive/${encodeURIComponent(`${source}endar`)}/details`,
@@ -102,6 +124,10 @@ layer(storeLayer)((it) => {
             const next = "https://public.example.test/";
 
             return [
+              ...wrappedLinks(address),
+              `https://portal.example.test/#${address}&b=1`,
+              `https://portal.example.test/?a=(${address})&b=1`,
+              `https://portal.example.test/?a=${address};b=1`,
               `https://portal.example.test/?a=${encoded}&b=${next}`,
               `https://portal.example.test/?a=${encoded}&b=${encodeURIComponent(next)}`,
               `https://portal.example.test/#a=${encoded}&b=${next}`,

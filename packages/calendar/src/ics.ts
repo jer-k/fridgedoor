@@ -21,7 +21,10 @@ import {
 import type { Extra, RDate, RRule, TimeValue } from "./model.ts";
 import { formatRRule, parseRRule } from "./rrule.ts";
 
-/** An invalid ICS document or model value that cannot be represented as ICS, with a diagnostic message. */
+/**
+ * An invalid ICS document or unrepresentable model value. The optional
+ * `feedReference` reason identifies event data that contains a subscription address.
+ */
 export class IcsError extends Schema.TaggedError<IcsError, { readonly brand: unique symbol }>()(
   "IcsError",
   { message: Schema.String, reason: Schema.optionalKey(Schema.Literal("feedReference")) },
