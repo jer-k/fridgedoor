@@ -19,8 +19,8 @@
     "./ui/time-grid": "./src/ui/time-grid.ts",
     "./ui/month": "./src/ui/month.ts",
     "./ui/mini-month": "./src/ui/mini-month.ts",
-    "./ui/styles.css": "./src/ui/styles.css",
-    "./ui/looks.css": "./src/ui/looks.css",
+    "./ui/base.css": "./src/ui/base.css",
+    "./ui/default.css": "./src/ui/default.css",
     "./sync": "./src/sync.ts",
     "./google": "./src/google.ts",
     "./caldav": "./src/caldav.ts"

@@ -7,11 +7,11 @@ const meta: Meta = {
   component: componentStory(CarouselDemo, { target: Carousel }),
   args: { layout: "slideshow" },
   parameters: {
-    effect: { globalArgs: { look: "look" }, key: ({ layout }) => layout },
+    effect: { key: ({ layout }) => layout },
   },
 };
 
 export default meta;
 
-/** Family photos as a wall slideshow, cards or a synced strip, in the toolbar's look. */
+/** Family photos as a wall slideshow, cards or a synced strip. */
 export const PhotoWall: StoryObj = {};

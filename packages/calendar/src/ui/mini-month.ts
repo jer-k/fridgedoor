@@ -57,7 +57,7 @@ export const MiniMonthNoDeps = MiniMonthDef.make({
           title: month.title,
           root: named(calendar.root, {
             "data-part": "root",
-            "data-fridgedoor-calendar": "",
+            "data-calendar-root": "",
             "data-view": "mini-month",
           }),
           heading: named(month.heading, { "data-part": "heading" }),

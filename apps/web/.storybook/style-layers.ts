@@ -1,34 +1,34 @@
 import type { Decorator, Preview } from "@fridgedoor/storybook-effect-ui";
 
-const defaultMode = "Layout + looks";
+const defaultMode = "Base + default";
 
-const modes = ["Headless", "Layout", defaultMode];
+const modes = ["Headless", "Base", defaultMode];
 
 /** Registers optional styles for stories with a matching `parameters.styleLayers` entry. */
 export function styleLayers({
-  layouts,
-  looks,
+  bases,
+  themes,
   fixtures,
 }: {
-  readonly layouts: Readonly<Record<string, string>>;
-  readonly looks: ReadonlyArray<string>;
+  readonly bases: Readonly<Record<string, string>>;
+  readonly themes: Readonly<Record<string, string>>;
   readonly fixtures: ReadonlyArray<string>;
 }): Required<Pick<Preview, "argsEnhancers" | "argTypesEnhancers">> & {
   decorators: Array<Decorator>;
 } {
-  const layoutByName = new Map(Object.entries(layouts));
+  const baseByName = new Map(Object.entries(bases));
 
-  const defaults = [...Object.values(layouts), ...looks, ...fixtures].join("\n");
+  const defaults = [...Object.values(bases), ...Object.values(themes), ...fixtures].join("\n");
   const sheets = new WeakMap<Document, HTMLStyleElement>();
 
   return {
     argsEnhancers: [
       ({ parameters }) =>
-        layoutByName.get(parameters["styleLayers"]) === undefined ? {} : { styles: defaultMode },
+        baseByName.get(parameters["styleLayers"]) === undefined ? {} : { styles: defaultMode },
     ],
     argTypesEnhancers: [
       ({ parameters, argTypes }) =>
-        layoutByName.get(parameters["styleLayers"]) === undefined
+        baseByName.get(parameters["styleLayers"]) === undefined
           ? argTypes
           : {
               ...argTypes,
@@ -37,16 +37,17 @@ export function styleLayers({
     ],
     decorators: [
       (story, { args, parameters, canvasElement }) => {
-        const layout = layoutByName.get(parameters["styleLayers"]);
+        const name = parameters["styleLayers"];
+        const base = baseByName.get(name);
 
         const css =
-          layout === undefined
+          base === undefined
             ? defaults
             : args["styles"] === "Headless"
               ? ""
-              : args["styles"] === "Layout"
-                ? layout
-                : [layout, ...looks, ...fixtures].join("\n");
+              : args["styles"] === "Base"
+                ? base
+                : [base, themes[name], ...fixtures].join("\n");
 
         const document = canvasElement.ownerDocument;
 

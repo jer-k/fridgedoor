@@ -69,3 +69,26 @@
     transition-duration: 0ms;
   }
 }
+
+[data-carousel-root] [data-part="announcer"] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:where([data-carousel-root])
+  :where(
+    button:is(
+      [data-part="previous"],
+      [data-part="next"],
+      [data-part="rotation"],
+      [data-part="indicator"]
+    )
+  ) {
+  min-inline-size: max(44px, var(--fd-carousel-target, 44px));
+  min-block-size: max(44px, var(--fd-carousel-target, 44px));
+}

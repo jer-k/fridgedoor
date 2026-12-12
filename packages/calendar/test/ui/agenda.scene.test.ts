@@ -29,7 +29,7 @@ describe("Agenda parts", () => {
         options,
       );
 
-      s.expect(Locator.attr("data-fridgedoor-calendar")).toHaveAttributes({
+      s.expect(Locator.attr("data-calendar-root")).toHaveAttributes({
         "data-part": "root",
         "data-view": "agenda",
       });
@@ -48,7 +48,7 @@ describe("Agenda parts", () => {
           "data-selected": "",
           "data-focused": "",
           "data-continues-after": false,
-          style: /--fd-calendar-event-accent:.*--fd-calendar-event-bg:.*--fd-calendar-event-text:/,
+          style: /^--fd-calendar-event-color:#[\da-f]+;?$/iu,
         });
     }),
   );

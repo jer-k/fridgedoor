@@ -25,17 +25,17 @@ app.
   `effect`, it is one package with subpath exports, so a
   server never loads UI code:
 
-  | Export                         | Contents                                          |
-  | ------------------------------ | ------------------------------------------------- |
-  | `@fridgedoor/calendar`         | Event model, recurrence, time zones, series edits |
-  | `@fridgedoor/calendar/model`   | Browser-safe Schemas, types and tagged errors     |
-  | `@fridgedoor/calendar/ics`     | ICS parse and serialize                           |
-  | `@fridgedoor/calendar/sql`     | Portable migrations, versioned store, changes     |
-  | `@fridgedoor/calendar/sync`    | Conditional, bounded ICS feed synchronization     |
-  | `@fridgedoor/calendar/google`  | Pluggable Google auth, OAuth helpers, read sync   |
-  | `@fridgedoor/calendar/layout`  | Month weeks, overlap columns, agenda grouping     |
-  | `@fridgedoor/calendar/ui`      | Headless Effect UI views, plus `ui/styles.css`    |
-  | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests           |
+  | Export                         | Contents                                                          |
+  | ------------------------------ | ----------------------------------------------------------------- |
+  | `@fridgedoor/calendar`         | Event model, recurrence, time zones, series edits                 |
+  | `@fridgedoor/calendar/model`   | Browser-safe Schemas, types and tagged errors                     |
+  | `@fridgedoor/calendar/ics`     | ICS parse and serialize                                           |
+  | `@fridgedoor/calendar/sql`     | Portable migrations, versioned store, changes                     |
+  | `@fridgedoor/calendar/sync`    | Conditional, bounded ICS feed synchronization                     |
+  | `@fridgedoor/calendar/google`  | Pluggable Google auth, OAuth helpers, read sync                   |
+  | `@fridgedoor/calendar/layout`  | Month weeks, overlap columns, agenda grouping                     |
+  | `@fridgedoor/calendar/ui`      | Headless Effect UI views, plus `ui/base.css` and `ui/default.css` |
+  | `@fridgedoor/calendar/testing` | Fixtures and fakes for consumers' tests                           |
 
   Only the calendar's UI modules load the `effect/ui` subpaths. An oxlint
   `no-restricted-imports` override enforces this boundary. `packages/domain` holds
@@ -281,7 +281,7 @@ coverage for those views.
 - **Styling contract.** The views stay headless, and the styling hooks are
   public API from the start, so a theme can change without breaking
   consumers:
-  - A root `data-fridgedoor-calendar` attribute with `data-view`, and a stable
+  - A root `data-calendar-root` attribute with `data-view`, and a stable
     `data-part` on every part (`day-cell`, `time-slot`, `event`,
     `overflow-trigger`, `now-line`, …).
   - Independent state flags, because states overlap: `data-today`,
@@ -298,7 +298,8 @@ coverage for those views.
   slideshows. Use fade mode for the wall-display photo frame and the
   headless Lightbox in `@fridgedoor/components/lightbox` for opening and
   zooming photos in a modal.
-- **Default theme:** `@fridgedoor/calendar/ui/styles.css`, opt-in.
+- **Calendar styles:** `@fridgedoor/calendar/ui/base.css` for mechanics and
+  `@fridgedoor/calendar/ui/default.css` for the opt-in default theme.
   - Plain CSS scoped to the calendar root, keyed on the data attributes and
     variables above. No Tailwind, so npm consumers need no build setup.
   - Light and dark, plus a `wall` density with larger type.

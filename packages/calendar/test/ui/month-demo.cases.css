@@ -1,6 +1,6 @@
 .month-demo {
-  background: var(--fd-calendar-look-card);
-  color: var(--fd-calendar-look-text);
+  background: var(--fd-calendar-card);
+  color: var(--fd-calendar-text);
   color-scheme: var(--fd-calendar-scheme, var(--fd-calendar-system-scheme, light));
   font-family: var(--fd-calendar-font);
   margin-inline: auto;
@@ -10,13 +10,13 @@
 }
 
 .month-demo-header {
-  border-block-end: 1px var(--fd-calendar-day-border) var(--fd-calendar-look-line);
+  border-block-end: 1px solid var(--fd-calendar-grid-line);
   margin-block-end: 1.5rem;
   padding-block-end: 1.15rem;
 }
 
 .month-demo h1 {
-  font-family: var(--fd-calendar-heading-font);
+  font-family: var(--fd-calendar-font);
   font-size: clamp(2rem, 4vw, 3.5rem);
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -36,15 +36,15 @@
 }
 
 .month-demo-main > h2 {
-  font-family: var(--fd-calendar-heading-font);
+  font-family: var(--fd-calendar-font);
   font-size: 1.65rem;
   margin: 0 0 0.6rem 0.25rem;
 }
 
 .month-demo-plans {
-  background: var(--fd-calendar-look-surface);
-  border: 1px var(--fd-calendar-day-border) var(--fd-calendar-look-line);
-  border-radius: var(--fd-calendar-look-radius);
+  background: var(--fd-calendar-surface);
+  border: 1px solid var(--fd-calendar-grid-line);
+  border-radius: var(--fd-calendar-radius);
   padding: 1.15rem;
 }
 
@@ -60,12 +60,12 @@
 }
 
 .month-demo-plans li {
-  border-inline-start: 3px solid var(--fd-calendar-look-focus);
+  border-inline-start: 3px solid var(--fd-calendar-focus-ring);
   padding: 0.45em 0.6em;
 }
 
 .month-demo-plans li[data-selected] {
-  background: var(--fd-calendar-look-selected);
+  background: var(--fd-calendar-selected);
 }
 
 @media (min-width: 1000px) {

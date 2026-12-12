@@ -1,0 +1,284 @@
+[data-calendar-root] :is([data-part="day-list"], [data-part="event-list"]) {
+  display: grid;
+}
+
+[data-calendar-root] :is([data-part="day-button"], [data-part="event"]) {
+  box-sizing: border-box;
+  min-block-size: max(44px, var(--fd-calendar-min-target-size, 44px));
+  min-inline-size: max(44px, var(--fd-calendar-min-target-size, 44px));
+  overflow-wrap: anywhere;
+}
+
+[data-calendar-root] [data-part="day-button"] {
+  max-inline-size: 100%;
+}
+
+[data-calendar-root] [data-part="event"] {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: 100%;
+}
+
+[data-calendar-root] [data-part="event-time"] {
+  min-inline-size: min(12em, 100%);
+}
+
+[data-calendar-root]:is([data-view="month"], [data-view="mini-month"]) {
+  --fd-calendar-target: max(44px, var(--fd-calendar-min-target-size, 44px));
+  box-sizing: border-box;
+}
+
+[data-view="month"][data-calendar-root] {
+  --fd-calendar-week-columns: repeat(7, minmax(var(--fd-calendar-target), 1fr));
+}
+
+[data-view="month"][data-calendar-root][data-week-numbers] {
+  --fd-calendar-week-columns: minmax(2.5em, auto) repeat(7, minmax(var(--fd-calendar-target), 1fr));
+}
+
+[data-view="month"][data-calendar-root] :is([data-part="header-row"], [data-part="week-row"]) {
+  display: grid;
+  grid-template-columns: var(--fd-calendar-week-columns);
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  min-inline-size: min-content;
+}
+
+[data-view="month"][data-calendar-root] {
+  display: grid;
+  grid-template-columns: var(--fd-calendar-week-columns);
+}
+
+[data-view="month"][data-calendar-root] [data-part="week-row"] {
+  grid-template-rows: repeat(var(--fd-calendar-row-count), minmax(var(--fd-calendar-target), auto));
+}
+
+[data-view="month"][data-calendar-root] [data-part="day-cell"] {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 1 / -1;
+  min-inline-size: 0;
+}
+
+[data-view="month"][data-calendar-root] [data-part="week-number"] {
+  grid-row: 1 / -1;
+}
+
+[data-calendar-root]:is([data-view="month"], [data-view="mini-month"])
+  :is(
+    [data-part="day-number"],
+    [data-part="overflow-trigger"],
+    [data-part="previous"],
+    [data-part="next"]
+  ) {
+  box-sizing: border-box;
+  min-block-size: var(--fd-calendar-target);
+  min-inline-size: var(--fd-calendar-target);
+}
+
+[data-calendar-root]:is([data-view="month"], [data-view="mini-month"])
+  :is(
+    [data-part="day-number"],
+    [data-part="overflow-trigger"],
+    [data-part="previous"],
+    [data-part="next"],
+    [data-part="event"]
+  ):focus-visible {
+  z-index: 2;
+}
+
+[data-view="month"][data-calendar-root] [data-part="day-number"] {
+  grid-row: 1;
+  justify-self: start;
+}
+
+[data-view="month"][data-calendar-root] [data-part="event"] {
+  display: block;
+  grid-row: var(--fd-calendar-event-row);
+  inline-size: max(var(--fd-calendar-target), calc(100% * var(--fd-calendar-event-span) - 2px));
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+[data-view="month"][data-calendar-root] [data-part="overflow-trigger"] {
+  justify-self: start;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+[data-view="mini-month"][data-calendar-root] [data-part="grid"] {
+  border-collapse: collapse;
+  inline-size: 100%;
+  table-layout: fixed;
+  min-inline-size: calc(7 * var(--fd-calendar-target));
+}
+
+[data-view="mini-month"][data-calendar-root] [data-part="day-number"] {
+  inline-size: 100%;
+  position: relative;
+}
+
+@media (max-width: 460px) {
+  [data-calendar-root]:is([data-view="month"], [data-view="mini-month"]) {
+    overflow-x: auto;
+  }
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) {
+  --fd-calendar-target: max(44px, var(--fd-calendar-min-target-size, 44px));
+  --fd-calendar-hour-gutter: 4.75em;
+  --fd-calendar-column-unit: calc(var(--fd-calendar-target) + 2px);
+  --fd-calendar-effective-slot-height: max(
+    var(--fd-calendar-target),
+    var(--fd-calendar-slot-height, 3rem)
+  );
+  --fd-calendar-minute-height: calc(
+    var(--fd-calendar-effective-slot-height) / var(--fd-calendar-slot-minutes)
+  );
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  max-block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="scroller"] {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-gutter: stable;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"])
+  :is([data-part="day-headers"], [data-part="all-day-strip"], [data-part="timeline"]) {
+  display: grid;
+  grid-template-columns: var(--fd-calendar-hour-gutter) var(--fd-calendar-columns);
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"])
+  :is(
+    [data-part="day-header"],
+    [data-part="time-slot"],
+    [data-part="overflow-trigger"],
+    [data-part="scroll-to-now"]
+  ) {
+  min-block-size: var(--fd-calendar-target);
+  min-inline-size: var(--fd-calendar-target);
+  box-sizing: border-box;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="scroll-to-now"] {
+  align-self: flex-end;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="day-header"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="timeline"] {
+  padding-block-end: var(--fd-calendar-effective-slot-height);
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"])
+  :is([data-part="day-column"], [data-part="time-axis"]) {
+  position: relative;
+  block-size: calc(1440 * var(--fd-calendar-minute-height));
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="day-column"] {
+  grid-column: var(--fd-calendar-day-column);
+  inline-size: 100%;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"])
+  :is(
+    [data-part="time-slot"],
+    [data-part="hour-label"],
+    [data-part="now-line"],
+    [data-part="day-column"] [data-part="event"]
+  ) {
+  position: absolute;
+  inset-block-start: calc(var(--fd-calendar-minute) * var(--fd-calendar-minute-height));
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="hour-label"] {
+  inset-inline: 0.375em;
+  white-space: nowrap;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="time-slot"] {
+  inset-inline-start: 0;
+  inline-size: calc(var(--fd-calendar-target) + 1px);
+  block-size: var(--fd-calendar-effective-slot-height);
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="event"] {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"])
+  [data-part="day-column"]
+  [data-part="event"] {
+  --fd-calendar-event-area: (100% - var(--fd-calendar-column-unit));
+  inset-inline-start: calc(
+    var(--fd-calendar-column-unit) + var(--fd-calendar-event-area) * var(--fd-calendar-event-left)
+  );
+  inline-size: calc(var(--fd-calendar-event-area) * var(--fd-calendar-event-width));
+  block-size: max(
+    var(--fd-calendar-effective-slot-height),
+    calc(var(--fd-calendar-duration) * var(--fd-calendar-minute-height))
+  );
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"])
+  :is([data-part="event-time"], [data-part="event-title"]) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="now-line"] {
+  inset-inline: 0;
+  block-size: 2px;
+  pointer-events: none;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="all-day-label"] {
+  grid-area: 1 / 1;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="day-band"] {
+  flex: 0 0 auto;
+  max-block-size: 60%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-gutter: stable;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="frame"] {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="schedule"] {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-inline-size: 0;
+}

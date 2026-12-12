@@ -9,11 +9,10 @@ import { MonthDemoCases } from "./month-demo.cases.ts";
 
 const meta: Meta = {
   title: "Calendar/Month",
-  component: componentStory(fromCase(MonthDemoCases.gallery).component, { target: MonthGrid }),
-  parameters: { effect: { globalArgs: { look: "look" } } },
+  component: componentStory(fromCase(MonthDemoCases.household).component, { target: MonthGrid }),
 };
 
 export default meta;
 
-/** A household calendar page in the toolbar's look: the month, a mini month and the day's plans. */
+/** A household calendar page: the month, a mini month and the day's plans. */
 export const HouseholdCalendar: StoryObj = {};

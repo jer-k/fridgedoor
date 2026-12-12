@@ -23,6 +23,22 @@ async function openGallery(page: Page, variant?: string) {
   return result;
 }
 
+test("base styles give viewer controls 44px touch targets", async ({ page }) => {
+  const { dialog } = await openGallery(page);
+
+  for (const name of ["Close viewer", "Previous photo", "Next photo", "Zoom in", "Zoom out"]) {
+    const control = dialog.getByRole("button", { name, exact: true });
+
+    await control.evaluate((button) => {
+      button.style.removeProperty("min-inline-size");
+      button.style.removeProperty("min-block-size");
+    });
+
+    await expect(control).toHaveCSS("min-width", "44px");
+    await expect(control).toHaveCSS("min-height", "44px");
+  }
+});
+
 const viewportOf = (dialog: Locator) => dialog.locator("[data-lightbox-viewport]");
 
 const photoOf = (dialog: Locator) => dialog.locator("[data-selected] [data-lightbox-photo]");

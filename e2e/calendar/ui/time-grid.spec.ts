@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { loadWorkbenchTheme } from "../../support/workbench-theme.ts";
 import { drag } from "../../support/browser-interactions.ts";
 
 const monday = "Monday, November 2, 2026";
@@ -88,7 +89,7 @@ for (const scenario of [
     test("fit and scroll back to now without moving the page", async ({ page }) => {
       await page.goto(`${workbenchURL}TimeGridExample/${scenario.caseId}?bare`);
       await page.addStyleTag({
-        content: "[data-fridgedoor-calendar] { inline-size: calc(100% - 0.75px); }",
+        content: "[data-calendar-root] { inline-size: calc(100% - 0.75px); }",
       });
       const grid = page.getByRole("region", { name: "Week calendar", exact: true });
       const schedule = grid.getByRole("region", { name: "Calendar schedule" });
@@ -190,8 +191,21 @@ test("a skipped wall-clock slot emits the first instant after the gap", async ({
   await expect(page.getByRole("status")).toHaveText("2026-03-08T10:00:00Z");
 });
 
+test("an uncoloured timed event has an opaque surface background", async ({ page }) => {
+  await page.goto(`${workbenchURL}TimeGridExample/wall-density?bare`);
+  await loadWorkbenchTheme(page, "calendar");
+
+  const grid = page.getByRole("region", { name: "Week calendar", exact: true });
+  const event = grid.getByRole("button", { name: /Library volunteer shift/ });
+  const surface = await grid.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  expect(surface).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(event).toHaveCSS("background-color", surface);
+});
+
 test("wall slots have at least a 56px touchscreen target", async ({ page }) => {
   await page.goto(`${workbenchURL}TimeGridExample/wall-density?bare`);
+  await loadWorkbenchTheme(page, "calendar");
   const slot = page.getByRole("button", { name: `10:30 AM, ${monday}` });
 
   await expect(slot).toHaveCSS("min-height", "56px");

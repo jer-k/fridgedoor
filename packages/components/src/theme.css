@@ -1,0 +1,66 @@
+:where(:root) {
+  --fd-carousel-surface: light-dark(#f5f5f7, #1c1c1e);
+  --fd-carousel-card: light-dark(#fff, #2c2c30);
+  --fd-carousel-ink: light-dark(#1d1d1f, #f5f5f7);
+  --fd-carousel-muted: light-dark(#54545a, #c5c5cb);
+  --fd-carousel-accent: light-dark(#075abb, #a5cbff);
+  --fd-carousel-tonal: light-dark(#e4efff, #2b425f);
+  --fd-carousel-focus: light-dark(#075abb, #a5cbff);
+  --fd-carousel-font: system-ui, sans-serif;
+  --fd-carousel-display-font: var(--fd-carousel-font);
+  --fd-carousel-caption-font: var(--fd-carousel-font);
+  --fd-carousel-radius: 24px;
+  --fd-carousel-button-radius: 100vw;
+  --fd-carousel-button-border: 1px solid transparent;
+  --fd-carousel-button-shadow: none;
+  --fd-carousel-frame-padding: 0px;
+  --fd-carousel-frame-space: 0px;
+  --fd-carousel-frame-radius: var(--fd-carousel-radius);
+  --fd-carousel-frame-shadow: none;
+  --fd-carousel-frame-color: var(--fd-carousel-card);
+  --fd-carousel-frame-ink: var(--fd-carousel-ink);
+  --fd-carousel-dot-inline-size: 8px;
+  --fd-carousel-dot-block-size: 8px;
+  --fd-carousel-dot-selected-inline-size: 24px;
+  --fd-carousel-dot-color: var(--fd-carousel-muted);
+  --fd-carousel-dot-selected-color: var(--fd-carousel-accent);
+  --fd-carousel-dot-shadow: none;
+  --fd-carousel-countdown-fill: "";
+  --fd-carousel-countdown-completed: var(--fd-carousel-dot-selected-color);
+  --fd-carousel-countdown-outline: initial;
+  --fd-carousel-viewer: #000;
+  --fd-carousel-viewer-panel: #1c1c1e;
+  --fd-carousel-viewer-text: #fff;
+  --fd-carousel-viewer-muted: #cdcdcf;
+  --fd-carousel-viewer-selected: #fff;
+  --fd-carousel-viewer-frame: 0px;
+  --fd-carousel-viewer-frame-color: transparent;
+  --fd-carousel-viewer-thumb-padding: 0px;
+  --fd-carousel-viewer-thumb-bottom: 0px;
+  --fd-carousel-viewer-thumb-radius: 10px;
+  --fd-carousel-viewer-button: #252528;
+}
+
+:where([data-theme="light"]) {
+  --fd-carousel-scheme: light;
+}
+
+:where([data-theme="dark"]) {
+  --fd-carousel-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root) {
+    --fd-carousel-system-scheme: dark;
+  }
+}
+
+:where([data-density="standard"]) {
+  --fd-carousel-target: 44px;
+  --fd-carousel-font-size: 1rem;
+}
+
+:where([data-density="wall"]) {
+  --fd-carousel-target: 56px;
+  --fd-carousel-font-size: 1.25rem;
+}

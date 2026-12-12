@@ -1,4 +1,4 @@
-[data-draggable-week-recipe] [data-fridgedoor-calendar] {
+[data-draggable-week-recipe] [data-calendar-root] {
   --fd-calendar-column-unit: 0px;
 }
 

@@ -422,6 +422,7 @@ function readCalendar(
   const colour =
     propertyValue(reader.one("x-apple-calendar-color")) ??
     propertyValue(reader.one("color")) ??
+    // oxlint-disable-next-line fridgedoor/no-package-color-literals -- Stored fallback for ICS calendars without a colour.
     "#808080";
 
   const timeZone = ianaZone(propertyValue(reader.one("x-wr-timezone")) ?? "UTC") ?? "UTC";

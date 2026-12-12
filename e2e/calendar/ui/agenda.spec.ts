@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+import { loadWorkbenchTheme } from "../../support/workbench-theme.ts";
 
 test("registers all Agenda cases and renders the wall theme without overflow", async ({ page }) => {
   await page.goto(`${workbenchURL}?bare`);
@@ -18,6 +19,7 @@ test("registers all Agenda cases and renders the wall theme without overflow", a
   }
 
   await page.getByRole("link", { name: "AgendaExample/wall-density" }).click();
+  await loadWorkbenchTheme(page, "calendar");
 
   const agenda = page.getByRole("region", { name: "Agenda" });
   const event = agenda.getByRole("button", { name: /Library volunteer shift/ });

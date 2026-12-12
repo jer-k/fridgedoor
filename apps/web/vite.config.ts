@@ -24,25 +24,22 @@ const workbenchCases = [
   "../../packages/components/test/**/*.cases.ts",
 ];
 
-const workbenchSetup = [
+const workbenchBase = [
   "/src/styles.css",
-  "@fontsource/inter/latin-400.css",
-  "@fontsource/inter/latin-600.css",
-  "@fontsource/inter/latin-700.css",
-  "@fontsource/figtree/latin-400.css",
-  "@fontsource/figtree/latin-600.css",
-  "@fontsource/figtree/latin-700.css",
-  "@fontsource/fraunces/latin-700.css",
-  "@fontsource/nunito/latin-400.css",
-  "@fontsource/nunito/latin-700.css",
-  "@fontsource/caveat/latin-700.css",
-  "@fridgedoor/calendar/ui/styles.css",
-  "@fridgedoor/calendar/ui/looks.css",
+  "@fridgedoor/calendar/ui/base.css",
+  "@fridgedoor/components/pager/base.css",
+  "@fridgedoor/components/lightbox/base.css",
+];
+
+const workbenchDefaults = [
+  "@fridgedoor/calendar/ui/default.css",
+  "@fridgedoor/components/pager/default.css",
+  "@fridgedoor/components/carousel/default.css",
+  "@fridgedoor/components/lightbox/default.css",
+];
+
+const workbenchFixtures = [
   "../../packages/calendar/test/ui/month-demo.cases.css",
-  "@fridgedoor/components/pager/styles.css",
-  "@fridgedoor/components/carousel/styles.css",
-  "@fridgedoor/components/lightbox/styles.css",
-  "@fridgedoor/components/looks.css",
   "/test/workbench/photo-demos.css",
   "../../packages/components/test/carousel.cases.css",
 ];
@@ -62,7 +59,10 @@ const staticWorkbench: Plugin = {
     if (id !== workbenchClientId) return;
 
     const cases = workbenchCases.map((glob) => (glob.startsWith("test/") ? `./${glob}` : glob));
-    const setup = workbenchSetup.map((path) => (path.startsWith("/") ? `.${path}` : path));
+
+    const setup = [...workbenchBase, ...workbenchDefaults, ...workbenchFixtures].map((path) =>
+      path.startsWith("/") ? `.${path}` : path,
+    );
 
     return [
       ...setup.map((path) => `import ${JSON.stringify(path)};`),
@@ -97,7 +97,11 @@ export default defineConfig(({ mode }) => {
         fields,
         workbench: {
           cases: workbenchCases.map((glob) => (glob.startsWith("test/") ? `/${glob}` : glob)),
-          setup: workbenchSetup,
+          setup: [
+            ...workbenchBase,
+            ...(mode === "workbench-test" ? [] : workbenchDefaults),
+            ...workbenchFixtures,
+          ],
         },
       }),
     ],
