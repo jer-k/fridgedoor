@@ -2,7 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict } from "@fridgedoor/domain/calendar";
-import { defaultDisplayDetails } from "@fridgedoor/domain/displays";
+import { defaultDisplayDetails, defaultNightSchedule } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Result, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
@@ -40,6 +40,8 @@ const databases = [
 ];
 
 const launchToday = { launch: "today", density: "wall", wallIdleReturn: true, version: 0 } as const;
+
+const overnight = { version: 0, enabled: true, start: "21:30", end: "06:45" };
 
 for (const { dialect, database } of databases) {
   layer(serve.pipe(Layer.provide(database), Layer.provideMerge(NodeHttpServer.layerTest)))(
@@ -154,6 +156,120 @@ for (const { dialect, database } of databases) {
 
           assert.deepEqual(received, ["ready", "changed"]);
           assert.equal((yield* client.displays.get({ params })).version, 1);
+        }),
+      );
+
+      it.effect("versions a night schedule independently of preferences and other displays", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const other = { id: SecureRandom.uuidV4Unsafe() };
+          const preferences = yield* displays.update({ params, payload: launchToday });
+
+          assert.deepEqual(yield* displays.getNightSchedule({ params }), {
+            id: params.id,
+            version: 0,
+            ...defaultNightSchedule,
+          });
+
+          const create = { params, payload: overnight };
+          const first = yield* displays.updateNightSchedule(create);
+          assert.deepEqual(first, { id: params.id, ...overnight, version: 1 });
+          assert.deepEqual(yield* displays.updateNightSchedule(create), first);
+
+          const disable = { params, payload: { ...overnight, version: 1, enabled: false } };
+          const second = yield* displays.updateNightSchedule(disable);
+          assert.deepEqual(second, { ...first, version: 2, enabled: false });
+          assert.deepEqual(yield* displays.updateNightSchedule(disable), second);
+          assert.deepEqual(
+            yield* displays.updateNightSchedule({ params, payload: second }),
+            second,
+          );
+          assert.instanceOf(
+            yield* displays.updateNightSchedule(create).pipe(Effect.flip),
+            Conflict,
+          );
+
+          assert.deepEqual(yield* displays.getNightSchedule({ params }), second);
+          assert.deepEqual(yield* displays.get({ params }), preferences);
+          assert.deepEqual(yield* displays.getNightSchedule({ params: other }), {
+            id: other.id,
+            version: 0,
+            ...defaultNightSchedule,
+          });
+        }),
+      );
+
+      it.effect("only one concurrent edit can change a schedule from the same revision", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const first = yield* displays.updateNightSchedule({ params, payload: overnight });
+
+          const write = (start: string) =>
+            displays
+              .updateNightSchedule({ params, payload: { ...first, start } })
+              .pipe(Effect.result);
+
+          const results = yield* Effect.all([write("08:00"), write("22:00")], { concurrency: 2 });
+          const [updated] = results.filter(Result.isSuccess);
+          const [rejected] = results.filter(Result.isFailure);
+
+          assert.isDefined(updated);
+          assert.instanceOf(rejected?.failure, Conflict);
+          assert.equal(updated.success.version, 2);
+          assert.deepEqual(yield* displays.getNightSchedule({ params }), updated.success);
+        }),
+      );
+
+      it.effect("rejects invalid IDs, times and revisions over HTTP", () =>
+        Effect.gen(function* () {
+          const http = yield* HttpClient.HttpClient;
+          const path = `/api/displays/${SecureRandom.uuidV4Unsafe()}/night-schedule`;
+          const request = HttpClientRequest.put(path);
+
+          assert.equal((yield* http.get("/api/displays/browser/night-schedule")).status, 400);
+
+          for (const payload of [
+            { ...overnight, start: "9:30" },
+            { ...overnight, start: "21:30\n" },
+            { ...overnight, end: "24:00" },
+            { ...overnight, end: "07:60" },
+            { ...overnight, end: overnight.start },
+            { ...overnight, enabled: "true" },
+            { ...overnight, version: -1 },
+            { ...overnight, version: 0.5 },
+            { ...overnight, version: 2_147_483_648 },
+            defaultNightSchedule,
+          ]) {
+            const response = yield* http.execute(
+              request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)),
+            );
+
+            assert.equal(response.status, 400);
+          }
+        }),
+      );
+
+      it.effect("signals a committed night schedule write on the household change stream", () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const stream = yield* client.events.changes();
+
+          const received = yield* stream.pipe(
+            Stream.tap((signal) =>
+              signal === "ready"
+                ? client.displays.updateNightSchedule({ params, payload: overnight })
+                : Effect.void,
+            ),
+            Stream.take(2),
+            Stream.runCollect,
+          );
+
+          assert.deepEqual(received, ["ready", "changed"]);
+          assert.equal((yield* client.displays.getNightSchedule({ params })).version, 1);
+          assert.equal((yield* client.displays.get({ params })).version, 0);
         }),
       );
     },

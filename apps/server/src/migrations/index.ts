@@ -35,6 +35,8 @@ export const displaysTable = "fridgedoor_displays";
 
 export const countdownsTable = "fridgedoor_countdowns";
 
+export const nightSchedulesTable = "fridgedoor_display_night_schedules";
+
 const presetFilter = {
   members: null,
   includeUnassigned: true,
@@ -340,6 +342,18 @@ export const migrations = {
         (name IS NOT NULL AND date IS NOT NULL AND original_name IS NOT NULL AND original_date IS NOT NULL)
         OR (name IS NULL AND date IS NULL AND original_name IS NULL AND original_date IS NULL AND previous_version IS NULL)
       )
+    )`;
+  }),
+  "13_display_night_schedules": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`CREATE TABLE ${sql(nightSchedulesTable)} (
+      id TEXT NOT NULL PRIMARY KEY,
+      version INTEGER NOT NULL CHECK (version BETWEEN 1 AND 2147483647),
+      enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+      start_time TEXT NOT NULL,
+      end_time TEXT NOT NULL,
+      CHECK (start_time <> end_time)
     )`;
   }),
 };
