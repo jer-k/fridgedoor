@@ -1,8 +1,10 @@
-import { Router, UiSchema } from "effect/ui";
+import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { AppShell } from "#components/app-shell";
 import { CalendarPage } from "./pages/calendar.ts";
+import { DisplayClient } from "./display/display-preferences.ts";
+import { HomePage } from "./pages/home.ts";
 import { SettingsPage } from "./pages/settings.ts";
 import { TasksPage } from "./pages/tasks.ts";
 import { TodayPage } from "./pages/today.ts";
@@ -23,6 +25,7 @@ export const AppNoDeps = Html.component({
   ],
   view: (h, { route }) => {
     const content = AppRoute.match(route, {
+      Home: (route) => HomePage(h, { key: AppRoute.print(route), props: { route } }),
       Today: (route) => TodayPage(h, { props: { route } }),
       Calendar: (route) => CalendarPage(h, { props: { route } }),
       Tasks: (route) => TasksPage(h, { props: { route } }),
@@ -41,4 +44,4 @@ export const AppNoDeps = Html.component({
   },
 });
 
-export const App = AppNoDeps;
+export const App = AppNoDeps.pipe(Component.provide(DisplayClient.layer));

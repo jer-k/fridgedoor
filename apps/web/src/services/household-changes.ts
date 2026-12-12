@@ -13,7 +13,7 @@ export class HouseholdChanges extends Context.Service<
 >()("services/HouseholdChanges") {
   static readonly layer = Layer.effect(
     this,
-    Effect.map(Api, (api) =>
+    Effect.flatMap(Api, (api) =>
       Stream.suspend(() => {
         let delay = initialDelay;
 
@@ -47,7 +47,7 @@ export class HouseholdChanges extends Context.Service<
         );
 
         return connect.pipe(Stream.concat(backoff), Stream.forever);
-      }),
+      }).pipe(Stream.share({ capacity: 1, strategy: "sliding", replay: 1 })),
     ),
   );
 }
