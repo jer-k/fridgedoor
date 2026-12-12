@@ -43,7 +43,7 @@ function durationLabel(elapsed: number, locale: string | undefined) {
   ]);
 }
 
-/** Render the selected timed event in the Today view. */
+/** Render today's selected timed event as a standalone panel under the page heading. */
 export function UpNextCard<M>(
   h: Html.H<M>,
   { occurrence, now, timeZone, locale, owner }: UpNextCardOptions,
@@ -122,7 +122,7 @@ export function UpNextCard<M>(
             " ",
             duration > 0 &&
               h.span.children(
-                h.span.class("fd-up-next-card-duration-label").children("Duration "),
+                h.span.class("fd-up-next-card-label").children("Duration "),
                 durationLabel(duration, locale),
               ),
             " ",
@@ -134,6 +134,7 @@ export function UpNextCard<M>(
             .class("fd-up-next-card-owner")
             .children(
               MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+              h.span.class("fd-up-next-card-label").children("Calendar owner: "),
               h.bdi.children(ownerName),
             ),
       ),
