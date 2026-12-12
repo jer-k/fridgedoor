@@ -12,7 +12,6 @@
   border-radius: 50%;
   vertical-align: middle;
   color: var(--fd-orchard-ink);
-  background: var(--fd-orchard-accent-surface);
   background: color-mix(
     in srgb,
     var(--fd-member-avatar-colour, var(--fd-orchard-accent)) 22%,
@@ -23,8 +22,8 @@
 }
 
 .fd-member-avatar[data-size="compact"] {
-  --fd-member-avatar-size: 1.75rem;
-  --fd-member-avatar-text-size: 0.8125rem;
+  --fd-member-avatar-size: calc(1.75 * var(--fd-orchard-text-size));
+  --fd-member-avatar-text-size: calc(0.8125 * var(--fd-orchard-text-size));
 }
 
 .fd-member-avatar[data-size="touch"] {

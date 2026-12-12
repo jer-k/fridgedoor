@@ -6,6 +6,10 @@
   --fd-orchard-line: light-dark(#e4ddce, #415045);
   --fd-orchard-accent: light-dark(#2d5941, #a5d7b7);
   --fd-orchard-accent-surface: light-dark(#e7eee2, #31463a);
+  --fd-orchard-on-accent: var(--fd-orchard-canvas);
+  --fd-orchard-control-border: var(--fd-orchard-muted);
+  --fd-orchard-focus: var(--fd-orchard-accent);
+  --fd-orchard-warning: light-dark(#873d20, #ffbd91);
   --fd-orchard-font: system-ui, sans-serif;
   --fd-orchard-heading-font: Georgia, "Times New Roman", serif;
   --fd-orchard-panel-radius: 1.25rem;

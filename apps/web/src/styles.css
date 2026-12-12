@@ -2,7 +2,7 @@
 @import "./components/member-avatar.css";
 
 :root {
-  color-scheme: light dark;
+  color-scheme: var(--fd-orchard-color-scheme, light dark);
   font-family: system-ui, sans-serif;
   --canvas: light-dark(#f4f2eb, #181c19);
   --surface: light-dark(#fffdf7, #232923);

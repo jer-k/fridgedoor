@@ -20,7 +20,7 @@ const meta: Meta<Args> = {
       presets: {
         Standalone: standalone.args,
         "Beside a name": fromCase(MemberAvatarCases["with-name"]).args,
-        "Single-word name": { ...fromCase(MemberAvatarCases.wall).args, density: undefined },
+        "Unspaced name": { ...fromCase(MemberAvatarCases.wall).args, density: undefined },
         Fallback: fromCase(MemberAvatarCases.fallback).args,
       },
     },
