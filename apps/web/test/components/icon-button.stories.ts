@@ -15,6 +15,7 @@ const meta: Meta = {
   argTypes: {
     action: { control: "radio", options: ["add", "pin"] },
     disabled: { control: "boolean" },
+    pressed: { table: { disable: true } },
   },
 };
 

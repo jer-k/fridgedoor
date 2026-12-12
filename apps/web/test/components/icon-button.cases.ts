@@ -1,21 +1,34 @@
 import { Schema } from "effect";
+import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { IconButton } from "../../src/components/icon-button.ts";
+
+const IconButtonExampleMessage = UiSchema.TaggedEnum({
+  PressedAddEvent: {},
+  ToggledEventPin: { pressed: Schema.Boolean },
+});
 
 export const IconButtonExample = Html.component({
   name: "IconButtonExample",
   props: Schema.Struct({
     action: Schema.Literals(["add", "pin"]),
     disabled: Schema.Boolean,
+    pressed: Schema.optional(Schema.Boolean),
   }),
-  model: Schema.Struct({ activations: Schema.Int }),
-  message: Schema.Literal("PressedIconButton"),
+  model: Schema.Struct({ activations: Schema.Int, requestedPin: Schema.NullOr(Schema.Boolean) }),
+  message: IconButtonExampleMessage,
 }).make({
-  init: () => ({ activations: 0 }),
-  update: ($) => $.evolve({ activations: $.model.activations + 1 }),
+  init: () => ({ activations: 0, requestedPin: null }),
+  update: {
+    PressedAddEvent: ($) => $.evolve({ activations: $.model.activations + 1 }),
+    ToggledEventPin: ($, { pressed }) => $.evolve({ requestedPin: pressed }),
+  },
   view: (h, model) => {
     const pin = h.props.action === "pin";
+
+    const pinRequest =
+      model.requestedPin === null ? "" : model.requestedPin ? "Pin requested" : "Unpin requested";
 
     return h.div
       .style({ display: "flex", alignItems: "center", gap: "0.75rem", padding: "1rem" })
@@ -35,10 +48,14 @@ export const IconButtonExample = Html.component({
             })
             .children(h.path.attr("d", pin ? "M9 4h6v7l3 4H6l3-4V4m3 11v5" : "M12 5v14M5 12h14")),
           disabled: h.props.disabled,
-          pressed: pin ? model.activations % 2 === 1 : undefined,
-          onPress: "PressedIconButton",
+          ...(pin
+            ? {
+                pressed: h.props.pressed ?? model.requestedPin ?? false,
+                onToggle: (pressed) => IconButtonExampleMessage.ToggledEventPin({ pressed }),
+              }
+            : { onPress: IconButtonExampleMessage.PressedAddEvent() }),
         }),
-        h.output(`Activations: ${model.activations}`),
+        h.output(pin ? pinRequest : `Activations: ${model.activations}`),
       );
   },
 });
@@ -46,7 +63,8 @@ export const IconButtonExample = Html.component({
 export const iconButtonExamples = {
   action: { props: { action: "add", disabled: false } },
   toggle: { props: { action: "pin", disabled: false } },
-  disabled: { props: { action: "pin", disabled: true } },
+  controlled: { props: { action: "pin", disabled: false, pressed: true } },
+  disabled: { props: { action: "pin", disabled: true, pressed: true } },
 } as const;
 
 export const IconButtonCases = Case.make(IconButtonExample, iconButtonExamples);

@@ -16,7 +16,7 @@ it.effect("names a plain button and sends the consumer's press message", () =>
 
     scene
       .expect(add)
-      .toHaveAttributes({ type: "button", "aria-pressed": false })
+      .toHaveAttributes({ type: "button", "aria-pressed": false, "data-pressed": false })
       .expect(Locator.tag("span"))
       .toHaveAttributes({ "aria-hidden": "true" })
       .expect(Locator.tag("svg"))
@@ -27,26 +27,47 @@ it.effect("names a plain button and sends the consumer's press message", () =>
   }),
 );
 
-it.effect("reflects the parent's pressed state while keeping the same name", () =>
+it.effect("renders and reports the next toggle state with a stable name", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(IconButtonExample, iconButtonExamples.toggle.props);
 
     scene
       .expect(pin)
-      .toHaveAttributes({ "aria-pressed": "false" })
+      .toHaveAttributes({ type: "button", "aria-pressed": "false", "data-pressed": false })
       .click(pin)
       .expect(pin)
-      .toHaveAttributes({ "aria-pressed": "true" })
+      .toHaveAttributes({ "aria-pressed": "true", "data-pressed": "" })
+      .expect(status)
+      .toHaveText("Pin requested")
       .click(pin)
       .expect(pin)
-      .toHaveAttributes({ "aria-pressed": "false" });
+      .toHaveAttributes({ "aria-pressed": "false", "data-pressed": false })
+      .expect(status)
+      .toHaveText("Unpin requested");
   }),
 );
 
-it.effect("puts an unavailable button in the native disabled state", () =>
+it.effect("keeps the supplied value when the parent has yet to accept a toggle request", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(IconButtonExample, iconButtonExamples.controlled.props);
+
+    scene
+      .click(pin)
+      .expect(status)
+      .toHaveText("Unpin requested")
+      .expect(pin)
+      .toHaveAttributes({ "aria-pressed": "true", "data-pressed": "" });
+  }),
+);
+
+it.effect("keeps the pressed state when a toggle is natively disabled", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(IconButtonExample, iconButtonExamples.disabled.props);
 
-    scene.expect(pin).toBeDisabled().expect(pin).toHaveAttributes({ "aria-pressed": "false" });
+    scene
+      .expect(pin)
+      .toBeDisabled()
+      .expect(pin)
+      .toHaveAttributes({ "aria-pressed": "true", "data-pressed": "" });
   }),
 );
