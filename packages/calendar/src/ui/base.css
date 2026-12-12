@@ -196,6 +196,7 @@
 
 [data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="day-column"] {
   grid-column: var(--fd-calendar-day-column);
+  inline-size: 100%;
 }
 
 [data-calendar-root]:is([data-view="week"], [data-view="day"])
