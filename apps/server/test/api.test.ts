@@ -2,7 +2,7 @@ import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { parse } from "@fridgedoor/calendar/ics";
-import { DateValue, UtcValue } from "@fridgedoor/calendar/model";
+import { DateValue } from "@fridgedoor/calendar/model";
 import { calendarTables } from "@fridgedoor/calendar/sql";
 import { calendar, event, utc } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
@@ -766,13 +766,13 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         const first = yield* create("Get dressed", {
           position: 10,
           partsOfDay: ["morning"],
-          schedule: OnceSchedule.make({ due: UtcValue.make({ value: "1969-12-31T19:00:00Z" }) }),
+          schedule: OnceSchedule.make({ due: utc("1969-12-31T19:00:00Z") }),
         });
 
         const second = yield* create("Brush teeth", {
           position: 20,
           partsOfDay: ["morning"],
-          schedule: OnceSchedule.make({ due: UtcValue.make({ value: "1969-12-31T18:00:00Z" }) }),
+          schedule: OnceSchedule.make({ due: utc("1969-12-31T18:00:00Z") }),
         });
 
         const evening = yield* create("Pack school bag", { position: 0, partsOfDay: ["evening"] });
@@ -857,7 +857,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
                 id: SecureRandom.uuidV4Unsafe(),
                 ...taskDetails({
                   assignees: [member.id],
-                  schedule: OnceSchedule.make({ due: UtcValue.make({ value: due }) }),
+                  schedule: OnceSchedule.make({ due: utc(due) }),
                 }),
               },
             });
@@ -877,9 +877,9 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           );
           assert.isTrue(local.steps.every(({ occurrence }) => occurrence.day === query.day));
 
-          const utc = yield* client.tasks.routine({ query: { ...query, timeZone: "UTC" } });
+          const utcRoutine = yield* client.tasks.routine({ query: { ...query, timeZone: "UTC" } });
 
-          assert.isFalse(utc.steps.some(({ occurrence }) => occurrence.taskId === last.id));
+          assert.isFalse(utcRoutine.steps.some(({ occurrence }) => occurrence.taskId === last.id));
           const http = yield* HttpClient.HttpClient;
 
           const badDate = HttpClientRequest.get("/api/task-routine").pipe(
