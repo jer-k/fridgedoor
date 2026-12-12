@@ -185,12 +185,38 @@ test.describe("scheduled dim clock", () => {
       });
 
     const today = "/today?view=by-person&density=wall";
+    await page.addInitScript(() => {
+      document.addEventListener(
+        "readystatechange",
+        () => {
+          const browser: Window = window;
+          const schedule = browser.setTimeout.bind(browser);
+          let idleDeadlines = 0;
+
+          browser.setTimeout = (callback, delay, ...args) => {
+            const timer = schedule(callback, delay, ...args);
+
+            if (delay === 120_000)
+              document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
+
+            return timer;
+          };
+        },
+        { once: true },
+      );
+    });
     await page.goto(today);
     await expect(page.locator("[data-idle-zone]")).toBeVisible();
 
     const heading = page.getByRole("heading", { name: "Today", level: 1 });
     const wake = page.getByRole("button", { name: "Wake display" });
+
+    /** The idle zone can render before Effect registers the deadline with the paused clock. */
+    const waitForIdleDeadline = (count: number) =>
+      expect(page.locator("html")).toHaveAttribute("data-e2e-idle-deadlines", String(count));
+
     await expect(heading).toBeVisible();
+    await waitForIdleDeadline(1);
     await page.clock.runFor(119_000);
     await expect(wake).toBeHidden();
     await page.clock.runFor(2_000);
@@ -208,12 +234,14 @@ test.describe("scheduled dim clock", () => {
     await page.keyboard.press("Tab");
     await expect(wake).toBeHidden();
     await expect(heading).toBeVisible();
+    await waitForIdleDeadline(2);
     await page.clock.runFor(151_000);
     await expect(wake).toBeVisible();
     await wake.tap();
     await expect(heading).toBeVisible();
     await expect(page).toHaveURL(today);
 
+    await waitForIdleDeadline(3);
     await page.clock.runFor(151_000);
     await expect(wake).toBeVisible();
 
