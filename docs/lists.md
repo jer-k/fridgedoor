@@ -8,7 +8,7 @@ The `lists` group in `FridgedoorApi` exposes named household lists with free-tex
 | `create`      | `POST /api/lists`                         | `id`, `name`                                          | `201` with a list summary                  |
 | `get`         | `GET /api/lists/:listId`                  |                                                       | `200` with a list summary and `items`      |
 | `update`      | `PUT /api/lists/:listId`                  | `name`, `version`                                     | `200` with the current summary             |
-| `remove`      | `DELETE /api/lists/:listId`               | `?version=…`                                          | `204`                                      |
+| `remove`      | `DELETE /api/lists/:listId`               | `?version=…` and optional `aislesVersion`             | `204`                                      |
 | `addItem`     | `POST /api/lists/:listId/items`           | `id`, `text`                                          | `201` with the current item                |
 | `addItems`    | `POST /api/lists/:listId/items/batch`     | `requestId`, `items`, optional `skipActiveDuplicates` | `200` with `added` and `skipped` ID arrays |
 | `updateItem`  | `PUT /api/lists/:listId/items/:itemId`    | `text`, `checked`, `version`                          | `200` with the current item                |
@@ -21,6 +21,8 @@ Generate an opaque ID on the client and keep it across retries. IDs and version 
 Each item has an independent version. Renaming a list changes its summary version. Adds, checks, edits and item deletes leave that version available for a later rename or list delete. Sending an unchanged value with its current version succeeds with the same version. After a conditional write times out, read the list to recover the current state and version.
 
 The server replays a list creation or single-item add with the same ID and original name or text by returning the current record. This preserves any later rename, edit or check. Reusing the ID with different original content, or after deleting its record, returns a conflict. Only empty lists can be deleted. A list containing any item, including a checked item, returns `409 Conflict` even if the list version matches. Remove each item using its current version first. Deleting an empty list removes its batch receipts and aisles and reserves the list ID.
+
+Empty aisles are saved even after the last item is removed. If the list has any active aisles, deletion requires the current `aislesVersion` from `getGrouped` alongside the list `version`. Show the household which aisles will be deleted before sending that revision. An omitted required revision or any stale supplied revision returns `409 Conflict`. Reload the catalog for review before asking again. Clients that send only the list version can still delete an empty list with no active aisles.
 
 ## Atomic batch add
 

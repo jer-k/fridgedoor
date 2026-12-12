@@ -205,16 +205,23 @@ const makeListStore = Effect.gen(function* () {
     return { id, name, version };
   }, write);
 
-  const remove = Effect.fn(function* (id: string, expected: string) {
+  const remove = Effect.fn(function* (id: string, expected: string, aislesVersion?: string) {
     const current = yield* lockList(id);
 
     if (current.version !== expected) return yield* new Conflict({ id });
 
-    const [item] = yield* sql`
-      SELECT 1 FROM ${items} WHERE list_id = ${id} AND deleted = 0 LIMIT 1
+    const catalogConflict =
+      aislesVersion === undefined
+        ? sql`SELECT 1 FROM ${aisles} WHERE list_id = ${id} AND name IS NOT NULL`
+        : sql`SELECT 1 FROM ${lists} WHERE id = ${id} AND aisles_version <> ${aislesVersion}`;
+
+    const [blocked] = yield* sql`
+      SELECT 1 FROM ${items} WHERE list_id = ${id} AND deleted = 0
+      UNION ALL ${catalogConflict}
+      LIMIT 1
     `;
 
-    if (item !== undefined) return yield* new Conflict({ id });
+    if (blocked !== undefined) return yield* new Conflict({ id });
 
     yield* sql`
       UPDATE ${lists} SET deleted = 1, name = '', original_name = '', template_fingerprint = NULL

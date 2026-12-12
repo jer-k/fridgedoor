@@ -68,7 +68,7 @@ const pantry = { id: "pantry", name: "Pantry" };
 const migrateBeforeAisles = Migrator.make({})({
   loader: Migrator.fromRecord(
     Object.fromEntries(
-      Object.entries(migrations).filter(([key]) => Number(key.split("_")[0]) <= 16),
+      Object.entries(migrations).filter(([key]) => Number(key.split("_")[0]) < 19),
     ),
   ),
   table: "fridgedoor_migrations",
@@ -216,6 +216,89 @@ describe.each(databases)("%s shopping by aisle HTTP API", (_, pg) => {
       }),
   );
 
+  it.effect("protects an empty list when another device changes its aisle catalog", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* Effect.gen(function* () {
+        const { lists } = yield* api;
+        const { version } = yield* lists.create({ payload: groceries });
+        const legacyDelete = lists.remove({ params, query: { version } });
+
+        const remove = (aislesVersion: string) =>
+          lists.remove({ params, query: { version, aislesVersion } });
+
+        const conflict = new Conflict({ id: groceries.id });
+        const empty = yield* lists.getGrouped({ params });
+        const aisle = yield* lists.createAisle({ params, payload: produce });
+        assert.deepEqual(yield* Effect.flip(legacyDelete), conflict);
+        assert.deepEqual(yield* Effect.flip(remove(empty.aislesVersion)), conflict);
+
+        const beforeRename = yield* lists.getGrouped({ params });
+        yield* lists.updateAisle({
+          params: { ...params, aisleId: aisle.id },
+          payload: { name: "Fresh fruit", version: aisle.version },
+        });
+        assert.deepEqual(yield* Effect.flip(remove(beforeRename.aislesVersion)), conflict);
+
+        yield* lists.createAisle({ params, payload: pantry });
+        const beforeReorder = yield* lists.getGrouped({ params });
+        yield* lists.reorderAisles({
+          params,
+          payload: { aisleIds: [pantry.id, produce.id], version: beforeReorder.aislesVersion },
+        });
+        assert.deepEqual(yield* Effect.flip(remove(beforeReorder.aislesVersion)), conflict);
+        const current = yield* lists.getGrouped({ params });
+        assert.deepEqual(
+          current.aisles.map(({ name }) => name),
+          [pantry.name, "Fresh fruit"],
+        );
+        assert.equal(current.version, version);
+        const item = yield* lists.addItem({ params, payload: limes });
+        assert.deepEqual(yield* Effect.flip(remove(current.aislesVersion)), conflict);
+        yield* lists.removeItem({
+          params: { ...params, itemId: item.id },
+          query: { version: item.version },
+        });
+        yield* remove(current.aislesVersion);
+        assert.deepEqual(
+          yield* Effect.flip(lists.getGrouped({ params })),
+          new NotFound({ id: groceries.id }),
+        );
+      }).pipe(Effect.provide(server(url)));
+    }),
+  );
+
+  it.effect("serializes empty-list deletion against concurrent aisle creation", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* Effect.gen(function* () {
+        const { lists } = yield* api;
+        const { version } = yield* lists.create({ payload: groceries });
+
+        const [creation, deletion] = yield* Effect.all(
+          [
+            Effect.result(lists.createAisle({ params, payload: produce })),
+            Effect.result(lists.remove({ params, query: { version } })),
+          ],
+          { concurrency: "unbounded" },
+        );
+
+        if (Result.isSuccess(creation)) {
+          assert.deepEqual(deletion, Result.fail(new Conflict({ id: groceries.id })));
+          const current = yield* lists.getGrouped({ params });
+          assert.deepEqual(current.aisles, [{ ...creation.success, items: [] }]);
+        } else {
+          assert.deepEqual(creation.failure, new NotFound({ id: groceries.id }));
+          assert.isTrue(Result.isSuccess(deletion));
+          assert.deepEqual(
+            yield* Effect.flip(lists.getGrouped({ params })),
+            new NotFound({ id: groceries.id }),
+          );
+        }
+      }).pipe(Effect.provide(server(url)));
+    }),
+  );
+
   it.effect("rejects stale and cross-list writes and cleans up without reusing IDs", () =>
     Effect.gen(function* () {
       const url = yield* isolatedDatabase(pg);
@@ -226,7 +309,8 @@ describe.each(databases)("%s shopping by aisle HTTP API", (_, pg) => {
         const { lists } = yield* api;
         const list = yield* lists.create({ payload: groceries });
         const other = yield* lists.create({ payload: { id: "other-store", name: "Other store" } });
-        yield* lists.createAisle({ params: { listId: other.id }, payload: produce });
+        const otherParams = { listId: other.id };
+        const otherAisle = yield* lists.createAisle({ params: otherParams, payload: produce });
         const item = yield* lists.addItem({ params, payload: limes });
         const initial = yield* lists.getGrouped({ params });
         const [unassigned] = initial.unassigned;
@@ -324,6 +408,22 @@ describe.each(databases)("%s shopping by aisle HTTP API", (_, pg) => {
           [produce.name],
         );
 
+        const otherCatalog = yield* lists.getGrouped({ params: otherParams });
+        yield* lists.removeAisle({
+          params: { ...otherParams, aisleId: otherAisle.id },
+          query: { version: otherAisle.version },
+        });
+        assert.deepEqual(
+          yield* Effect.flip(
+            lists.remove({
+              params: otherParams,
+              query: { version: other.version, aislesVersion: otherCatalog.aislesVersion },
+            }),
+          ),
+          new Conflict({ id: other.id }),
+        );
+        yield* lists.remove({ params: otherParams, query: { version: other.version } });
+
         yield* assign(pantry.id, afterRemoval.assignmentVersion);
         yield* lists.removeItem({ params: itemParams, query: { version: item.version } });
         assert.deepEqual(yield* Effect.flip(assign(pantry.id)), new NotFound({ id: item.id }));
@@ -336,7 +436,8 @@ describe.each(databases)("%s shopping by aisle HTTP API", (_, pg) => {
           yield* sql`SELECT item_id FROM ${sql(listItemAssignmentsTable)} WHERE list_id = ${list.id}`,
           [],
         );
-        yield* lists.remove({ params, query: { version: list.version } });
+        const { aislesVersion } = yield* lists.getGrouped({ params });
+        yield* lists.remove({ params, query: { version: list.version, aislesVersion } });
         assert.deepEqual(
           yield* Effect.flip(lists.getGrouped({ params })),
           new NotFound({ id: list.id }),

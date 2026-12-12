@@ -172,7 +172,7 @@ export class ListsGroup extends HttpApiGroup.make("lists").add(
   }),
   HttpApiEndpoint.delete("remove", "/api/lists/:listId", {
     params: listParams,
-    query: precondition,
+    query: { ...precondition, aislesVersion: Schema.optionalKey(version) },
     success: HttpApiSchema.NoContent,
     error: writeErrors,
   }),

@@ -16,7 +16,9 @@ export const ListsHandlers = HttpApiBuilder.group(
       .handle("update", ({ params, payload: { name, version } }) =>
         store.update(params.listId, name, version),
       )
-      .handle("remove", ({ params, query }) => store.remove(params.listId, query.version))
+      .handle("remove", ({ params, query }) =>
+        store.remove(params.listId, query.version, query.aislesVersion),
+      )
       .handle("addItem", ({ params, payload }) => store.addItem(params.listId, payload))
       .handle("addItems", ({ params, payload }) => store.addItems(params.listId, payload))
       .handle("updateItem", ({ params, payload: { text, checked, version } }) =>
