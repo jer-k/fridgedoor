@@ -1,3 +1,4 @@
+import type { Component } from "effect/ui";
 import { Command, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Clock, Effect, Option, Schema, Stream } from "effect";
@@ -348,11 +349,23 @@ export const TimeGridDef = Html.component({
   restore: false,
 });
 
+type TimeGridMessage = typeof TimeGridMessage.Type;
+
+type TimeGridEvents = typeof TimeGridEvents.Type;
+
+type TimeGridBehavior = {
+  readonly init: ReturnType<typeof TimeGridDef.init<TimeGridModel>>;
+  readonly subscriptions: ReturnType<
+    typeof TimeGridDef.subscriptions<Subscription.Subscription<TimeGridMessage>>
+  >;
+  readonly update: (
+    context: Component.Update<TimeGridModel, TimeGridMessage, TimeGridEvents, TimeGridProps>,
+    message: TimeGridMessage,
+  ) => TimeGridModel | Component.Step<TimeGridModel, TimeGridMessage, TimeGridEvents>;
+};
+
 /** TimeGrid's clock, focus, activation and scrolling behavior. */
-export const timeGridBehavior: Pick<
-  Parameters<typeof TimeGridDef.make>[0],
-  "init" | "subscriptions" | "update"
-> = {
+export const timeGridBehavior: TimeGridBehavior = {
   init: TimeGridDef.init(() => ({ now: null, clockKey: null, tabStop: null })),
   subscriptions: TimeGridDef.subscriptions(({ model, props }) => {
     const key = clockKey(props);
