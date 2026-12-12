@@ -615,7 +615,7 @@ it.effect("restores the view and date across week paging, resizing, and member c
       const thursday = header("2026-12-31");
 
       yield* play.expect(person("Agenda")).toHaveAttribute("aria-checked", "true");
-      yield* play.expect(person("Month")).toBeAbsent();
+      yield* play.expect(person("Month")).toHaveAttribute("aria-checked", "false");
       yield* play.click(week);
       yield* play.expect(columns).toHaveCount(7);
       yield* play.focus(monday);
@@ -782,5 +782,194 @@ it.effect("shows overlapping events and read-only details and refreshes the acti
     );
 
     expect(subscribed).toBe(false);
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect(
+  "switches to Month, clamps paging, and keeps Today, Jump and history on the same route",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2027-03-15T12:00:00Z"));
+      const start = { ...search, date: "2027-01-31" };
+      const url = AppRoute.Calendar.href({ search: start });
+      const history = Router.memoryHistory(url);
+      const locale = Intl.DateTimeFormat().resolvedOptions().locale;
+
+      const monthUrl = (date?: string) =>
+        AppRoute.Calendar.href({ search: { ...start, date, calendarView: "month" } });
+
+      const day = (date: string) => button(calendarDateLabel(date, locale));
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, {
+          route: AppRoute.Calendar({ search: start }),
+        });
+
+        const next = button("Next month");
+
+        yield* play.click(person("Month"));
+        yield* play.expect(person("Month")).toHaveAttribute("aria-checked", "true");
+        expect(history.current().url).toBe(monthUrl(start.date));
+
+        yield* play.focus(next);
+        yield* play.click(next);
+        yield* play.expect(next).toBeFocused();
+        yield* play.expect(day("2027-02-28")).toHaveAttribute("data-selected", "");
+        expect(history.current().url).toBe(monthUrl("2027-02-28"));
+
+        history.go(-1);
+        yield* play.focus(day(start.date));
+        yield* play.press("PageDown");
+        yield* play.expect(day("2027-02-28")).toBeFocused();
+        expect(history.current().url).toBe(monthUrl("2027-02-28"));
+
+        yield* play.click(jump);
+        yield* play.click(dayButton("2027-02-19", locale));
+        yield* play.expect(picker).toBeAbsent();
+        expect(history.current().url).toBe(monthUrl("2027-02-19"));
+
+        yield* play.click(button("Today"));
+        yield* play.expect(button("Today")).toHaveAttribute("aria-disabled", "true");
+        yield* play.expect(day("2027-03-15")).toHaveAttribute("aria-current", "date");
+        expect(history.current().url).toBe(monthUrl());
+
+        history.go(-1);
+        yield* play.expect(day("2027-02-19")).toHaveAttribute("data-selected", "");
+        history.go(1);
+        yield* play.expect(day("2027-03-15")).toHaveAttribute("data-selected", "");
+        yield* play.expect(person("Ada")).toHaveAttribute("aria-checked", "true");
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, history }),
+            RefreshCalendar.layer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed(calendars)),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(() => Effect.succeed([])),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("opens Month dates and overflow in Agenda and discards delayed member results", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const start = { ...search, date: "2026-12-31", calendarView: "month" } as const;
+    const url = AppRoute.Calendar.href({ search: start });
+    const history = Router.memoryHistory(url);
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
+    const busyDate = "2026-12-15";
+    const paddingDate = "2027-01-01";
+
+    const events = [
+      eventOn("New Year brunch", paddingDate, "family"),
+      eventOn("Breakfast", busyDate, "family"),
+      eventOn("Dog walk", busyDate, "family"),
+      eventOn("Shop for groceries", busyDate, "family"),
+    ];
+
+    const delayed = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const stale = eventOn("Stale swim lesson", busyDate, "pool");
+
+    const agendaUrl = (date: string) =>
+      AppRoute.Calendar.href({ search: { ...start, date, calendarView: "agenda" } });
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, {
+        route: AppRoute.Calendar({ search: start }),
+      });
+
+      const brunch = button(/New Year brunch/);
+      const overflow = button(`1 more event, ${calendarDateLabel(busyDate, locale)}`);
+      const details = HtmlLocator.role("dialog", { name: "New Year brunch" });
+
+      yield* play.click(brunch);
+      yield* play.expect(Locator.inside(details, Locator.text("Calendar: Family"))).toExist();
+      yield* play.click(button("Close"));
+      yield* play.click(overflow);
+      yield* play.expect(person("Agenda")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(button(/Shop for groceries/)).toExist();
+      expect(history.current().url).toBe(agendaUrl(busyDate));
+
+      history.go(-1);
+      yield* play.click(button(calendarDateLabel(paddingDate, locale)));
+      yield* play.expect(brunch).toExist();
+      expect(history.current().url).toBe(agendaUrl(paddingDate));
+
+      history.go(-1);
+      yield* play.expect(person("Month")).toHaveAttribute("aria-checked", "true");
+      yield* play.click(person("Max"));
+      yield* play.expect(Locator.text("Loading events…")).toExist();
+      yield* play.expect(brunch).toBeAbsent();
+      yield* play.click(person("Everyone"));
+      yield* play.expect(brunch).toExist();
+      yield* Deferred.succeed(delayed, [stale]);
+      yield* TestHost.settle;
+      yield* play.expect(button(/Stale swim lesson/)).toBeAbsent();
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...start, member: undefined } }),
+      );
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(({ from, to, members }) =>
+            members?.[0] === "max"
+              ? Deferred.await(delayed)
+              : Effect.succeed(
+                  events.filter(({ startInstant }) => from <= startInstant && startInstant < to),
+                ),
+          ),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("disables month arrows at the first and last supported months", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const start = { ...search, date: "9998-11-30", calendarView: "month" } as const;
+    const history = Router.memoryHistory(AppRoute.Calendar.href({ search: start }));
+
+    yield* Effect.gen(function* () {
+      const router = yield* Router.Router;
+
+      const play = yield* HtmlPlay.make(RoutedCalendar, {
+        route: AppRoute.Calendar({ search: start }),
+      });
+
+      yield* play.click(button("Next month"));
+      yield* play.expect(button("Next month")).toHaveAttribute("aria-disabled", "true");
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...start, date: "9998-12-30" } }),
+      );
+      yield* play.click(button("Previous month"));
+      expect(history.current().url).toBe(AppRoute.Calendar.href({ search: start }));
+
+      yield* router.push(AppRoute.Calendar({ search: { ...start, date: "0001-01-31" } }));
+      yield* play.expect(button("Previous month")).toHaveAttribute("aria-disabled", "true");
+      yield* play.click(button("Next month"));
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...start, date: "0001-02-28" } }),
+      );
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed([])),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+        ),
+      ),
+    );
   }).pipe(Effect.provide(TestHost.layer())),
 );

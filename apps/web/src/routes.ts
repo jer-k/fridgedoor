@@ -8,7 +8,7 @@ const tasksSearch = {
   density: Schema.optional(Schema.Literal("wall")),
 };
 
-export const HouseholdCalendarView = Schema.Literals(["agenda", "day", "week"]);
+export const HouseholdCalendarView = Schema.Literals(["agenda", "day", "week", "month"]);
 
 const readViewId = Schema.decodeUnknownOption(Schema.String);
 

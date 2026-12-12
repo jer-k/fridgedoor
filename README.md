@@ -58,11 +58,16 @@ shows three consecutive dates at a time on phones. Swipe the schedule sideways o
 the date controls to move between periods. Select a date heading to list its events,
 including overlapping appointments.
 
+**Month** shows complete weeks, including dates from adjacent months. Swipe or use the
+month arrows to browse. With a date focused, press Page Up or Page Down to move to the
+corresponding date in the previous or next month. Select a date or its overflow count to open
+that date in **Agenda**. **Jump to date** opens the chosen date in the current view.
+
 Select a person to see their calendars, or choose **Everyone** for the household schedule.
 Select an event to read its details. Open pages refresh when the household calendar changes.
 
 Share a specific day and person with a link such as
-`/calendar?date=2026-12-12&calendarView=agenda&member=ada`. Use `calendarView=day` or
+`/calendar?date=2026-12-12&calendarView=month&member=ada`. Use `calendarView=day` or
 `calendarView=week` for a time grid. With no date, Calendar follows the display’s local day.
 **Today** clears the date and resumes following the display at midnight.
 The person filter travels between Today and Calendar. Omit `member` for Everyone or add

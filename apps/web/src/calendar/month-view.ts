@@ -11,20 +11,37 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Api } from "../services/api.ts";
-import { CalendarDate, firstCalendarDate } from "./day-range.ts";
+import { CalendarDate, firstCalendarDate, lastCalendarDate } from "./day-range.ts";
 import "./month-view.css";
 
-const lastMonthDate = "9998-12-31";
+const lastPage = pageOfMonth(firstCalendarDate, lastCalendarDate);
 
-const lastPage = pageOfMonth(firstCalendarDate, lastMonthDate);
+const isCalendarDate = Schema.is(CalendarDate);
 
-const MonthDate = CalendarDate.check(Schema.makeFilter((date) => date <= lastMonthDate));
+/** Use the same month index and end-of-month clamping in the navigator and pager. */
+export function calendarMonthPeriod(date: string) {
+  const index = pageOfMonth(firstCalendarDate, date);
 
-const isMonthDate = Schema.is(MonthDate);
+  return {
+    index,
+    max: lastPage,
+    dateIn: (page: number) => shiftMonth(date, page - index),
+  };
+}
+
+/** Name the given date's Gregorian month in the display locale. */
+export function calendarMonthLabel(date: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    calendar: "gregory",
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  }).format(Date.parse(date));
+}
 
 /** Calendar page inputs, with the parent supplying the current clock and roster. */
 export const MonthViewProps = Schema.Struct({
-  date: MonthDate,
+  date: CalendarDate,
   now: UtcDateTime,
   timeZone: TimeZone,
   locale: Schema.String,
@@ -35,8 +52,8 @@ export const MonthViewProps = Schema.Struct({
 
 /** A controlled month change, or a request to show a date in Agenda. */
 export const MonthViewEvents = UiSchema.TaggedEnum({
-  RequestedMonthDate: { date: MonthDate },
-  RequestedDateAgenda: { date: MonthDate },
+  RequestedMonthDate: { date: CalendarDate },
+  RequestedDateAgenda: { date: CalendarDate },
 });
 
 const { day, calendarId, occurrenceId } = MonthGridEvents.cases.PressedOccurrence.fields;
@@ -85,7 +102,10 @@ function occurrenceQuery({ date, timeZone, locale, member }: Props) {
   const first = weeks[0]?.[0] ?? date;
   const last = weeks.at(-1)?.at(-1) ?? date;
   const start = Temporal.PlainDate.from(first < firstCalendarDate ? firstCalendarDate : first);
-  const end = Temporal.PlainDate.from(last > lastMonthDate ? lastMonthDate : last).add({ days: 1 });
+
+  const end = Temporal.PlainDate.from(last > lastCalendarDate ? lastCalendarDate : last).add({
+    days: 1,
+  });
 
   return {
     from: start.toZonedDateTime(timeZone).toInstant().toString(),
@@ -136,7 +156,7 @@ export const MonthViewNoDeps = Html.component({
   props: MonthViewProps,
   model: Schema.Struct({
     selected: Schema.NullOr(Selection),
-    focus: Schema.NullOr(Schema.Struct({ from: MonthDate, to: MonthDate })),
+    focus: Schema.NullOr(Schema.Struct({ from: CalendarDate, to: CalendarDate })),
   }),
   message: MonthViewMessage,
   events: MonthViewEvents,
@@ -153,14 +173,16 @@ export const MonthViewNoDeps = Html.component({
   init: () => ({ selected: null, focus: null }),
   update: {
     Paged: ($, { index }) => {
-      if (index < 0 || index > lastPage) return $.model;
+      const period = calendarMonthPeriod($.props.date);
 
-      const date = shiftMonth($.props.date, index - pageOfMonth(firstCalendarDate, $.props.date));
+      if (index < 0 || index > period.max || index === period.index) return $.model;
 
-      return $.evolve({ focus: null }).emit(MonthViewEvents.RequestedMonthDate({ date }));
+      return $.evolve({ focus: null }).emit(
+        MonthViewEvents.RequestedMonthDate({ date: period.dateIn(index) }),
+      );
     },
     RequestedMonth: ($, { day }) =>
-      isMonthDate(day)
+      isCalendarDate(day)
         ? $.evolve({ focus: { from: $.props.date, to: day } }).emit(
             MonthViewEvents.RequestedMonthDate({ date: day }),
           )
@@ -173,9 +195,9 @@ export const MonthViewNoDeps = Html.component({
         : $.evolve({ focus: null }),
     LeftMonthView: ($) => $.evolve({ focus: null }),
     PressedDay: ($, { day }) =>
-      isMonthDate(day) ? $.emit(MonthViewEvents.RequestedDateAgenda({ date: day })) : $.model,
+      isCalendarDate(day) ? $.emit(MonthViewEvents.RequestedDateAgenda({ date: day })) : $.model,
     PressedOverflow: ($, { day }) =>
-      isMonthDate(day) ? $.emit(MonthViewEvents.RequestedDateAgenda({ date: day })) : $.model,
+      isCalendarDate(day) ? $.emit(MonthViewEvents.RequestedDateAgenda({ date: day })) : $.model,
     PressedOccurrence: ($, { day, calendarId, occurrenceId }) =>
       $.evolve({
         selected: { day, calendarId, occurrenceId, scope: selectionScope($.props) },
@@ -208,16 +230,7 @@ export const MonthViewNoDeps = Html.component({
   },
   view: (h, { selected, focus }) => {
     const { date, now, timeZone, locale, members } = h.props;
-    const month = date.slice(0, 7);
-    const index = pageOfMonth(firstCalendarDate, month);
-
-    const periodLabel = new Intl.DateTimeFormat(locale, {
-      calendar: "gregory",
-      timeZone: "UTC",
-      month: "long",
-      year: "numeric",
-    }).format(Date.parse(`${month}-01`));
-
+    const { index, max } = calendarMonthPeriod(date);
     const result = h.queries.occurrences;
     const calendars = visibleCalendars(h.props);
 
@@ -246,9 +259,9 @@ export const MonthViewNoDeps = Html.component({
         key: "months",
         index,
         min: 0,
-        max: lastPage,
+        max,
         label: "Month calendar",
-        periodLabel,
+        periodLabel: calendarMonthLabel(date, locale),
         onRequestPeriod: (index) => MonthViewMessage.Paged({ index }),
         renderPeriod: (page) => {
           const active = page === index;
