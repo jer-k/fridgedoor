@@ -1,0 +1,115 @@
+.settings-panel.calendar-settings {
+  padding-block: var(--fd-orchard-gap);
+  border-color: var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-orchard-text-size);
+  overflow-wrap: anywhere;
+}
+
+.settings-panel.calendar-settings h2 {
+  margin: 0;
+}
+
+.settings-panel.calendar-settings > p {
+  color: var(--fd-orchard-muted);
+}
+
+.settings-panel.calendar-settings > p:empty {
+  margin: 0;
+}
+
+.calendar-settings-list {
+  margin-block: var(--fd-orchard-gap);
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-settings-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fd-orchard-gap);
+  padding-block: var(--fd-orchard-gap);
+  border-block-end: 1px solid var(--fd-orchard-line);
+}
+
+.calendar-settings-details {
+  flex: 1 1 14em;
+  min-inline-size: 0;
+}
+
+.calendar-settings-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+
+.calendar-settings-name .member-colour {
+  flex: none;
+  inline-size: 0.8em;
+  block-size: 0.8em;
+}
+
+.calendar-settings-details p {
+  margin: 0.3em 0 0;
+  color: var(--fd-orchard-muted);
+}
+
+.calendar-settings-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  margin-block-start: 0.5em;
+}
+
+.calendar-settings-form h3 {
+  margin-block: 1em 0.5em;
+}
+
+.calendar-settings :is(.editor-button, input, select) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: var(--fd-orchard-target-size);
+  border-color: var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  color: var(--fd-orchard-ink);
+}
+
+.calendar-settings :is(input, select) {
+  background: var(--fd-orchard-canvas);
+}
+
+.calendar-settings input[type="color"] {
+  inline-size: max(5em, var(--fd-orchard-target-size));
+  cursor: pointer;
+}
+
+.calendar-settings .editor-button {
+  background: var(--fd-orchard-surface);
+}
+
+.calendar-settings .editor-primary {
+  border-color: var(--fd-orchard-accent);
+  background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
+}
+
+.calendar-settings :is(button, input, select):focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.calendar-settings .editor-error {
+  color: var(--fd-orchard-warning);
+}
+
+@media (min-width: 80rem) {
+  .calendar-settings {
+    --fd-orchard-target-size: var(--fd-orchard-wall-target);
+    --fd-orchard-text-size: var(--fd-orchard-wall-text);
+    --fd-orchard-gap: 1rem;
+  }
+}

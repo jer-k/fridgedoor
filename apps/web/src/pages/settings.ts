@@ -4,6 +4,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, Head } from "effect/ui";
 import { Html } from "effect/ui/html";
 import webPackage from "../../package.json" with { type: "json" };
+import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { Api } from "../services/api.ts";
 
@@ -21,6 +22,7 @@ export const SettingsPageNoDeps = Html.component({
     h.div.class("settings-page").children(
       h.h1("Settings"),
       HouseholdSettings(h, { props: { live: true } }),
+      CalendarSettings(h, { props: { live: true } }),
       h.section.class("settings-panel").children(
         h.h2("About"),
         h.p.attr("role", "status").children(
