@@ -145,7 +145,7 @@ function ConflictReview(
       .class("editor-error")
       .attr("role", "alert")
       .children(
-        "This countdown ID is already in use. Close this form and check the list before adding it again.",
+        "This countdown may already have been saved. Close this form and check the list before adding it again.",
       );
 
   const current = settledRow(result, draft.original.id);
@@ -215,7 +215,7 @@ function CountdownEditor(
     props: {
       id: countdownEditorId(h),
       open: draft !== null,
-      triggerId: draft?.triggerId,
+      triggerId: removing && busy ? h.id("add-countdown") : draft?.triggerId,
       disablePointerDismissal: true,
     },
     onEmit: {

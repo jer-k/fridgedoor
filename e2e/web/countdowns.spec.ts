@@ -148,6 +148,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   await confirmation.getByRole("button", { name: "Delete countdown", exact: true }).tap();
   await confirmation.getByRole("button", { name: "Retry delete" }).tap();
   await expect(confirmation).toBeHidden();
+  await expect(settings.getByRole("button", { name: "Add countdown" })).toBeFocused();
   expect(deleteUrls).toHaveLength(3);
   expect(deleteUrls[2]).toBe(deleteUrls[1]);
   expect(deleteUrls[1]).not.toBe(deleteUrls[0]);
