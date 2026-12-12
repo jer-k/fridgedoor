@@ -91,6 +91,7 @@ layer(storeLayer)((it) => {
         const description = [
           otherLink,
           incomplete,
+          incomplete.replaceAll("&", "&amp;"),
           otherSchemeLess,
           custom.replace("+", "%20"),
         ].join(" ");
@@ -141,6 +142,10 @@ layer(storeLayer)((it) => {
           redirect,
           relative,
           encodeURIComponent(relative),
+          relative.replaceAll("&", "&amp;"),
+          schemeLess.replaceAll("&", "&amp;"),
+          encodeURIComponent(relative.replaceAll("&", "&amp;")),
+          encodeURIComponent(relative.replaceAll("&", "\\u0026")),
           relative.slice(1),
           encodeURIComponent(relative.slice(1)),
           extraQuery,

@@ -523,7 +523,8 @@ function feedReferences(
 
     if (paths !== undefined) {
       for (const [candidate] of text.matchAll(encodedRelativeReference)) {
-        if (relativeMatch(candidate, decodedUrl)) return true;
+        if (relativeMatch(candidate, (reference) => referenceDelimiters(decodedUrl(reference))))
+          return true;
       }
 
       for (const [candidate] of text.matchAll(relativeReference)) {
