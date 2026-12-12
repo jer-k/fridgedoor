@@ -1,0 +1,14 @@
+.member-avatar-example {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fd-orchard-gap);
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  padding: var(--fd-orchard-gap);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font: 600 var(--fd-orchard-text-size) / 1.4 var(--fd-orchard-font);
+  overflow-wrap: anywhere;
+}

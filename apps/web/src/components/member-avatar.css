@@ -1,0 +1,38 @@
+.fd-member-avatar {
+  --fd-member-avatar-size: var(--fd-orchard-target-size);
+  --fd-member-avatar-text-size: var(--fd-orchard-text-size);
+
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: none;
+  inline-size: var(--fd-member-avatar-size);
+  block-size: var(--fd-member-avatar-size);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: 50%;
+  vertical-align: middle;
+  color: var(--fd-orchard-ink);
+  background: var(--fd-orchard-accent-surface);
+  background: color-mix(
+    in srgb,
+    var(--fd-member-avatar-colour, var(--fd-orchard-accent)) 22%,
+    var(--fd-orchard-surface)
+  );
+  font: 700 var(--fd-member-avatar-text-size) / 1 var(--fd-orchard-font);
+  white-space: nowrap;
+}
+
+.fd-member-avatar[data-size="compact"] {
+  --fd-member-avatar-size: 1.75rem;
+  --fd-member-avatar-text-size: 0.8125rem;
+}
+
+.fd-member-avatar[data-size="touch"] {
+  --fd-member-avatar-size: var(--fd-orchard-touch-target);
+  --fd-member-avatar-text-size: var(--fd-orchard-touch-text);
+}
+
+.fd-member-avatar[data-size="wall"] {
+  --fd-member-avatar-size: var(--fd-orchard-wall-target);
+  --fd-member-avatar-text-size: var(--fd-orchard-wall-text);
+}
