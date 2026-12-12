@@ -38,6 +38,7 @@ import {
   sectionMove,
 } from "./board-order.ts";
 import { groupBoard, type BoardRow, type Section, type Slot } from "./group-board.ts";
+import { CompletionWriteError, writeTaskCompletion } from "./task-completion.ts";
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
 import { DeleteView, SaveView, TaskViewEditorNoDeps } from "./task-view-editor.ts";
 
@@ -52,8 +53,6 @@ const nextPosition = (items: ReadonlyArray<{ readonly position: number }>) =>
   items.reduce((next, { position }) => Math.max(next, position + 1), 0);
 
 const WriteStatus = Schema.Literals(["done", "skipped", "undo"]);
-
-const WriteError = Schema.Literals(["conflict", "unavailable"]);
 
 const SlotAction = Schema.Struct({
   slotId: Schema.String,
@@ -99,7 +98,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   PickedTaskMenuAction: { slot: SlotAction, status: WriteStatus },
   ClickedDoneToggle: { slot: SlotAction, pressed: Schema.Boolean },
   SucceededWriteCompletion: { slotId: Schema.String },
-  FailedWriteCompletion: { slotId: Schema.String, reason: WriteError },
+  FailedWriteCompletion: { slotId: Schema.String, reason: CompletionWriteError },
   DismissedError: {},
   ClickedRetry: {},
   ReceivedChange: {},
@@ -146,34 +145,13 @@ export class WriteCompletion extends Command.Service<WriteCompletion>()("tasks/W
     timeZone: TaskOccurrenceQuery.fields.timeZone,
   },
   success: Schema.Void,
-  error: WriteError,
+  error: CompletionWriteError,
   mode: "queue",
   group: ["slotId"],
   invalidates: () => [ListTaskOccurrences],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => ({ target, status, timeZone }) => {
-      const { partOfDay, memberId, taskId, occurrenceKey } = target;
-      const query = { timeZone, taskId, occurrenceKey };
-
-      const undoQuery = Object.assign(
-        query,
-        partOfDay === null ? undefined : { partOfDay },
-        memberId == null ? undefined : { memberId },
-      );
-
-      const write =
-        status === "undo"
-          ? api.tasks.undo({ query: undoQuery })
-          : api.tasks.complete({ query: { timeZone }, payload: { ...target, status } });
-
-      return write.pipe(
-        Effect.asVoid,
-        Effect.mapError((error) =>
-          Predicate.isTagged("Conflict")(error) ? ("conflict" as const) : ("unavailable" as const),
-        ),
-      );
-    }),
+    Effect.map(Api, (api) => (args) => writeTaskCompletion(api, args)),
   );
 }
 
@@ -244,13 +222,13 @@ const Board = Html.component({
     live: Schema.Boolean,
     settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
-    initialError: Schema.optional(WriteError),
+    initialError: Schema.optional(CompletionWriteError),
   }),
   model: Schema.Struct({
     live: Schema.Boolean,
     now: Schema.NullOr(Schema.Finite),
     openMenu: Schema.NullOr(Schema.String),
-    error: Schema.NullOr(WriteError),
+    error: Schema.NullOr(CompletionWriteError),
     pendingWrites: Schema.Array(CompletionPatch),
     heldStatuses: Schema.Array(CompletionPatch),
     settleRevision: Schema.Int,

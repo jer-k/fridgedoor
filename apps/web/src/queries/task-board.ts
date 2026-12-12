@@ -3,7 +3,7 @@ import { Task, TaskOccurrence, TaskOccurrenceQuery, TaskView } from "@fridgedoor
 import { Effect, Schema } from "effect";
 import { Api } from "../services/api.ts";
 
-class BoardReadFailed extends Schema.TaggedError<
+export class BoardReadFailed extends Schema.TaggedError<
   BoardReadFailed,
   { readonly brand: unique symbol }
 >()("BoardReadFailed", {}) {}
