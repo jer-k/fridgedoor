@@ -19,6 +19,11 @@ export const TodayPage = Html.component({
   head: () => [Head.title("Today · fridgedoor")],
   view: (h, { timeZone, locale }) =>
     TodayDashboard(h, {
-      props: { timeZone, locale, density: h.props.route.search.density },
+      props: {
+        timeZone,
+        locale,
+        density: h.props.route.search.density,
+        taskBoardHref: AppRoute.Tasks.href({ search: h.props.route.search }),
+      },
     }),
 });

@@ -1,14 +1,21 @@
 import { ListCalendars, ListEventOccurrences, CalendarReadFailed } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
+import { BoardReadFailed, ListTaskOccurrences } from "#queries/task-board";
 import { expect, it } from "@effect/vitest";
 import { type Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
+import type { TaskOccurrence } from "@fridgedoor/domain/tasks";
 import { Deferred, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
-import { RefreshToday, TodayDashboardNoDeps } from "../../src/today/today-dashboard.ts";
+import {
+  RefreshToday,
+  TodayDashboardNoDeps,
+  WriteTodayChore,
+} from "../../src/today/today-dashboard.ts";
+import { exampleOccurrence, household } from "../tasks/board-fixtures.ts";
 import { allDay, timed } from "./today-fixtures.ts";
 
 const props = { timeZone: "America/Los_Angeles", locale: "en-US", density: "wall" } as const;
@@ -24,12 +31,17 @@ const baseCalendar: typeof StoredCalendar.Type = {
 
 const eventButton = (name: RegExp) => HtmlLocator.role("button", { name });
 
+const checkbox = (name: string) => HtmlLocator.role("checkbox", { name });
+
+const noChoreWrites = WriteTodayChore.toLayer(() => Effect.die("Unexpected chore write"));
+
 it.effect("refreshes occurrences, calendar ownership and members on ready and changed", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
     const changes = yield* Queue.unbounded<"ready" | "changed">();
     const names = ["Ada", "Lee", "June"];
     const titles = ["Pickup", "Library pickup", "Station pickup"];
+    const chores = ["Bring in the mail", "Water the plants", "Feed the dog"];
     let revision = 0;
     let opened = 0;
     let closed = 0;
@@ -52,6 +64,7 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
       yield* play.expect(HtmlLocator.role("heading", { name: /^Pickup$/ })).toExist();
       yield* play.expect(Locator.text("Ada")).toExist();
+      yield* play.expect(checkbox("Bring in the mail")).toExist();
 
       for (const [index, signal] of (["ready", "changed"] as const).entries()) {
         revision = index + 1;
@@ -59,6 +72,7 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
         yield* TestHost.settle;
         yield* play.expect(HtmlLocator.role("heading", { name: titles[revision] })).toExist();
         yield* play.expect(Locator.text(names[revision] ?? "")).toExist();
+        yield* play.expect(checkbox(chores[revision] ?? "")).toExist();
       }
 
       expect(opened).toBe(1);
@@ -67,6 +81,10 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          noChoreWrites,
+          ListTaskOccurrences.toLayer(() =>
+            Effect.sync(() => [exampleOccurrence(chores[revision] ?? "")]),
+          ),
           Layer.succeed(HouseholdChanges, changeStream),
           ListCalendars.toLayer(() =>
             Effect.sync(() => [{ ...baseCalendar, ownerId: `owner-${revision}` }]),
@@ -101,15 +119,19 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
     const changes = yield* Queue.unbounded<"changed">();
     const older = yield* Deferred.make<ReadonlyArray<Occurrence>>();
     const newer = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const oldChoresRefresh = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+    const newChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
     const continued = allDay("Old calendar entry", "2026-12-01", "2026-12-03");
     const stale = allDay("Stale refresh", "2026-12-01", "2026-12-03");
     const fresh = allDay("New calendar entry", "2026-12-02", "2026-12-03");
     let oldReads = 0;
+    let oldChoreReads = 0;
     let oldFinished = false;
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
       yield* play.expect(eventButton(/Old calendar entry/)).toExist();
+      yield* play.expect(checkbox("Pack lunch")).toExist();
       yield* play.click(eventButton(/Old calendar entry/));
       yield* play.expect(HtmlLocator.role("dialog", { name: "Old calendar entry" })).toExist();
       yield* play.click(HtmlLocator.role("button", { name: "Close" }));
@@ -119,22 +141,52 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
       yield* Queue.offer(changes, "changed");
       yield* TestHost.settle;
       expect(oldReads).toBe(2);
+      expect(oldChoreReads).toBe(2);
 
       yield* TestClock.adjust(1000);
       yield* play.expect(Locator.text("Loading today’s calendar…")).toExist();
       yield* play.expect(eventButton(/Old calendar entry/)).toBeAbsent();
+      yield* play.expect(Locator.text("Loading today’s chores…")).toExist();
+      yield* play.expect(checkbox("Pack lunch")).toBeAbsent();
 
       yield* Deferred.succeed(newer, [fresh]);
+      yield* Deferred.succeed(newChores, [
+        exampleOccurrence("Set the table", { day: "2026-12-02" }),
+      ]);
       yield* play.expect(eventButton(/New calendar entry/)).toExist();
       yield* Deferred.succeed(older, [stale]);
+      yield* Deferred.succeed(oldChoresRefresh, [exampleOccurrence("Stale chore refresh")]);
       yield* TestHost.settle;
       expect(oldFinished).toBe(true);
       yield* play.expect(eventButton(/New calendar entry/)).toExist();
       yield* play.expect(eventButton(/Stale refresh/)).toBeAbsent();
+      yield* play.expect(checkbox("Set the table")).toExist();
+      yield* play.expect(checkbox("Stale chore refresh")).toBeAbsent();
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          noChoreWrites,
+          ListTaskOccurrences.toLayer(({ from, to, timeZone }) => {
+            expect(timeZone).toBe(props.timeZone);
+
+            if (from === "2026-12-02T08:00:00Z") {
+              expect(to).toBe("2026-12-03T08:00:00Z");
+
+              return Deferred.await(newChores);
+            }
+
+            expect(from).toBe("2026-12-01T08:00:00Z");
+            expect(to).toBe("2026-12-02T08:00:00Z");
+
+            return Effect.suspend(() => {
+              oldChoreReads++;
+
+              return oldChoreReads === 1
+                ? Effect.succeed([exampleOccurrence("Pack lunch")])
+                : Deferred.await(oldChoresRefresh);
+            });
+          }),
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
           ListCalendars.toLayer(() => Effect.succeed([baseCalendar])),
           ListMembers.toLayer(() => Effect.succeed([])),
@@ -169,13 +221,17 @@ it.effect("shows the load failure and retries to an empty day", () =>
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
       yield* play.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t load today’s calendar.");
+      yield* play.expect(checkbox("Wash towels")).toExist();
       unavailable = false;
       yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
       yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
+      yield* play.expect(checkbox("Wash towels")).toExist();
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          noChoreWrites,
+          ListTaskOccurrences.toLayer(() => Effect.succeed([exampleOccurrence("Wash towels")])),
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed([])),
           ListMembers.toLayer(() => Effect.succeed([])),
@@ -183,6 +239,191 @@ it.effect("shows the load failure and retries to an empty day", () =>
             Effect.suspend(() =>
               unavailable ? Effect.fail(new CalendarReadFailed()) : Effect.succeed([]),
             ),
+          ),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
+);
+
+it.effect(
+  "keeps the focused slot pending until the write refetches and lets a failed toggle retry",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(midnight);
+      const failedWrite = yield* Deferred.make<void, "unavailable">();
+      const savedRead = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+
+      const initial = exampleOccurrence("Pack lunches", {
+        day: "2026-12-02",
+        partOfDay: "morning",
+        completion: "each",
+        assignees: ["ada", "max"],
+        slots: [
+          { memberId: "ada", status: "pending", at: null, completedBy: null },
+          { memberId: "max", status: "skipped", at: null, completedBy: null },
+        ],
+      });
+
+      const saved = {
+        ...initial,
+        slots: initial.slots.map((slot) =>
+          slot.memberId === "ada" ? { ...slot, status: "done" as const } : slot,
+        ),
+      };
+
+      const other = exampleOccurrence("Make the bed", {
+        slots: [{ memberId: null, status: "missed", at: null, completedBy: null }],
+      });
+
+      let writes = 0;
+      let refetch = false;
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+        const ada = checkbox("Pack lunches, Ada · Morning");
+
+        const checked = (value: boolean) =>
+          Locator.and(ada, Locator.attr("aria-checked", String(value)));
+
+        const saving = Locator.and(ada, Locator.attr("aria-description", "Saving…"));
+
+        yield* play.expect(checked(false)).toExist();
+        yield* play.expect(checkbox("Pack lunches, Max · Morning")).toBeDisabled();
+        yield* play.expect(checkbox("Make the bed")).toBeDisabled();
+        yield* play.click(ada);
+        yield* play.expect(saving).toExist();
+        yield* play.click(ada);
+        expect(writes).toBe(1);
+        yield* play.expect(ada).toBeFocused();
+
+        yield* Deferred.fail(failedWrite, "unavailable");
+        yield* play
+          .expect(HtmlLocator.role("alert"))
+          .toHaveText("Couldn’t save the chore change. Try its checkbox again.");
+        yield* play.expect(checked(false)).toExist();
+        yield* play.expect(ada).toBeFocused();
+
+        yield* play.click(ada);
+        yield* play.expect(saving).toExist();
+        yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
+        yield* Deferred.succeed(savedRead, [saved, other]);
+        yield* play.expect(checked(true)).toExist();
+        yield* play.expect(saving).toBeAbsent();
+        yield* play.expect(ada).toBeFocused();
+        yield* play.expect(Locator.text("1 of 3 done")).toExist();
+
+        yield* play.click(ada);
+        yield* play.expect(checked(false)).toExist();
+        yield* play.expect(ada).toBeFocused();
+        yield* play.expect(Locator.text("0 of 3 done")).toExist();
+        expect(writes).toBe(3);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            RefreshToday.layer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed([])),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(() => Effect.succeed([])),
+            ListTaskOccurrences.toLayer(() =>
+              Effect.suspend(() =>
+                refetch ? Deferred.await(savedRead) : Effect.succeed([initial, other]),
+              ),
+            ),
+            WriteTodayChore.toLayer(({ target, status, timeZone }) =>
+              Effect.suspend(() => {
+                expect(target).toEqual({
+                  taskId: initial.taskId,
+                  occurrenceKey: "once",
+                  partOfDay: "morning",
+                  memberId: "ada",
+                });
+                expect(timeZone).toBe(props.timeZone);
+                writes++;
+                expect(status).toBe(writes === 3 ? "undo" : "done");
+                refetch = writes === 2;
+
+                return writes === 1 ? Deferred.await(failedWrite) : Effect.void;
+              }),
+            ),
+            TestHost.layer(),
+          ),
+        ),
+      );
+    }),
+);
+
+it.effect("refreshes a deadline with the Today clock and keeps rows on a failed refresh", () =>
+  Effect.gen(function* () {
+    const due = midnight + 60_000;
+    yield* TestClock.setTime(due - 1000);
+
+    const chores = [
+      exampleOccurrence("Put out the bins", {
+        day: "2026-12-02",
+        dueInstant: new Date(due).toISOString(),
+      }),
+      exampleOccurrence("Take out the recycling", {
+        day: "2026-12-02",
+        dueInstant: new Date(due + 60_000).toISOString(),
+      }),
+    ];
+
+    let reads = 0;
+    let unavailable = false;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+      const row = checkbox("Put out the bins");
+      const late = Locator.and(row, Locator.attr("data-state", "late"));
+      yield* play.expect(Locator.and(row, Locator.attr("data-state", "pending"))).toExist();
+      yield* play.focus(row);
+
+      yield* TestClock.adjust(1000);
+      yield* play.expect(late).toExist();
+      yield* play.expect(row).toBeFocused();
+      expect(reads).toBe(2);
+
+      unavailable = true;
+      yield* TestClock.adjust(60_000);
+      expect(reads).toBe(3);
+      yield* play.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t load today’s chores.");
+      yield* play.expect(Locator.and(late, Locator.attr("aria-readonly", "true"))).toExist();
+      yield* play.expect(row).toBeFocused();
+      yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
+      yield* play.click(row);
+
+      unavailable = false;
+      yield* play.click(HtmlLocator.role("button", { name: "Retry chores" }));
+      yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
+      yield* play.expect(late).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          RefreshToday.layer,
+          noChoreWrites,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed([])),
+          ListMembers.toLayer(() => Effect.succeed([])),
+          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+          ListTaskOccurrences.toLayer(() =>
+            Effect.suspend(() => {
+              reads++;
+
+              return unavailable
+                ? Effect.fail(new BoardReadFailed())
+                : Effect.succeed(
+                    chores.map((chore, index) => ({
+                      ...chore,
+                      slots: chore.slots.map((slot) => ({
+                        ...slot,
+                        status: reads > index + 1 ? "late" : "pending",
+                      })),
+                    })),
+                  );
+            }),
           ),
           TestHost.layer(),
         ),

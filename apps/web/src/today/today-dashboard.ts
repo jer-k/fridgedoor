@@ -1,16 +1,21 @@
 import { Agenda, AgendaEvents } from "#components/agenda";
+import { ChoreProgressCard } from "#components/chore-progress-card";
 import { MemberAvatar } from "#components/member-avatar";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
+import { ListTaskOccurrences } from "#queries/task-board";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
-import { Effect, Layer, Schema, Stream } from "effect";
+import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { nextBoardRefresh } from "../tasks/board-time.ts";
+import { CompletionWriteError, writeTaskCompletion } from "../tasks/task-completion.ts";
 import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts";
 import orchardLandscape from "./orchard-landscape.svg?url";
 import { todayClockMessageFields, todayClockSubscriptions } from "./today-clock.ts";
@@ -38,10 +43,20 @@ const Selection = UiSchema.TaggedEnum({
   },
 });
 
+const ChoreWriteFailure = Schema.Struct({
+  slotId: Schema.String,
+  reason: CompletionWriteError,
+});
+
 const Message = UiSchema.TaggedEnum({
   ...todayClockMessageFields,
   ReceivedHouseholdChange: {},
   ClickedRetry: {},
+  ClickedChoresRetry: {},
+  ToggledChore: { target: TaskCompletionTarget, checked: Schema.Boolean },
+  SavedChore: { slotId: Schema.String },
+  FailedChoreWrite: ChoreWriteFailure.fields,
+  DismissedChoreError: {},
   ReceivedOccurrences: {},
   PressedAgendaDay: { day: DayFields.day },
   PressedEvent: {
@@ -53,11 +68,35 @@ const Message = UiSchema.TaggedEnum({
 });
 
 export class RefreshToday extends Command.Service<RefreshToday>()("today/RefreshToday", {
-  args: {},
-  invalidates: () => [ListEventOccurrences, ListCalendars, ListMembers],
+  args: { area: Schema.Literals(["all", "calendar", "chores"]) },
+  invalidates: ({ area }) => [
+    ...(area === "chores" ? [] : [ListEventOccurrences, ListCalendars, ListMembers]),
+    ...(area === "calendar" ? [] : [ListTaskOccurrences]),
+  ],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
+
+export class WriteTodayChore extends Command.Service<WriteTodayChore>()("today/WriteTodayChore", {
+  args: {
+    slotId: Schema.String,
+    target: TaskCompletionTarget,
+    status: Schema.Literals(["done", "undo"]),
+    timeZone: TaskOccurrenceQuery.fields.timeZone,
+  },
+  success: Schema.Void,
+  error: CompletionWriteError,
+  mode: "queue",
+  group: ["slotId"],
+  invalidates: () => [ListTaskOccurrences],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(Api, (api) => (args) => writeTaskCompletion(api, args)),
+  );
+}
+
+const choreSlotId = ({ taskId, occurrenceKey, partOfDay, memberId }: TaskCompletionTarget) =>
+  JSON.stringify([taskId, occurrenceKey, partOfDay, memberId ?? null]);
 
 const sameOccurrence = (event: Occurrence, selection: typeof Selection.cases.Occurrence.Type) =>
   event.event.calendarId === selection.calendarId && event.id === selection.occurrenceId;
@@ -127,17 +166,26 @@ export const TodayDashboardNoDeps = Html.component({
     timeZone: Schema.String,
     locale: Schema.String,
     density: Schema.optional(Schema.Literal("wall")),
+    taskBoardHref: Schema.optional(Schema.String),
   }),
   model: Schema.Struct({
     visible: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
     selection: Schema.NullOr(Selection),
+    pendingChores: Schema.Array(Schema.String),
+    choreError: Schema.NullOr(ChoreWriteFailure),
   }),
   message: Message,
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
     members: { query: ListMembers, args: () => ({}) },
+    chores: {
+      query: ListTaskOccurrences,
+      args: ({ model, props }) =>
+        model.now === null ? undefined : todayRange(model.now, props.timeZone).query,
+      dropPrevious: true,
+    },
     occurrences: {
       query: ListEventOccurrences,
       args: ({ model, props }) =>
@@ -150,17 +198,72 @@ export const TodayDashboardNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ visible: false, now: null, selection: null }),
+  init: () => ({ visible: false, now: null, selection: null, pendingChores: [], choreError: null }),
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible, now: visible ? $.model.now : null }),
     SampledTodayClock: ($, { now }) => {
       const { selection } = $.model;
-      const day = todayRange(now, $.props.timeZone).dates.from;
+      const { timeZone } = $.props;
+      const day = todayRange(now, timeZone).dates.from;
+      const next = $.evolve({ now, selection: selection?.day === day ? selection : null });
+      const previous = $.model.now;
+      const chores = AsyncResult.getOrElse($.queries.chores, () => []);
 
-      return $.evolve({ now, selection: selection?.day === day ? selection : null });
+      return previous !== null &&
+        todayRange(previous, timeZone).dates.from === day &&
+        Date.parse(now) >= nextBoardRefresh(Date.parse(previous), timeZone, chores)
+        ? next.run(RefreshToday.make({ area: "chores" }))
+        : next;
     },
-    ReceivedHouseholdChange: ($) => $.run(RefreshToday.make({})),
-    ClickedRetry: ($) => $.run(RefreshToday.make({})),
+    ReceivedHouseholdChange: ($) => $.run(RefreshToday.make({ area: "all" })),
+    ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
+    ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
+    ToggledChore: ($, { target, checked }) => {
+      const result = $.queries.chores;
+      const { pendingChores, choreError } = $.model;
+      const slotId = choreSlotId(target);
+
+      if (!AsyncResult.isSuccess(result) || result.waiting || pendingChores.includes(slotId))
+        return $.model;
+
+      const occurrence = result.value.find(
+        (item) =>
+          item.taskId === target.taskId &&
+          item.occurrenceKey === target.occurrenceKey &&
+          item.partOfDay === target.partOfDay,
+      );
+
+      const slot = occurrence?.slots.find(({ memberId }) => memberId === (target.memberId ?? null));
+
+      if (checked ? slot?.status !== "pending" && slot?.status !== "late" : slot?.status !== "done")
+        return $.model;
+
+      return $.evolve({
+        pendingChores: [...pendingChores, slotId],
+        choreError: choreError?.slotId === slotId ? null : choreError,
+      }).run(
+        WriteTodayChore.make({
+          slotId,
+          target,
+          status: checked ? "done" : "undo",
+          timeZone: $.props.timeZone,
+        }).pipe(
+          Command.match({
+            onSuccess: () => Message.SavedChore({ slotId }),
+            onFailure: (reason) => Message.FailedChoreWrite({ slotId, reason }),
+          }),
+          Command.afterRefetch("5 seconds"),
+        ),
+      );
+    },
+    SavedChore: ($, { slotId }) =>
+      $.evolve({ pendingChores: $.model.pendingChores.filter((id) => id !== slotId) }),
+    FailedChoreWrite: ($, { slotId, reason }) =>
+      $.evolve({
+        pendingChores: $.model.pendingChores.filter((id) => id !== slotId),
+        choreError: { slotId, reason },
+      }),
+    DismissedChoreError: ($) => $.evolve({ choreError: null }),
     ReceivedOccurrences: ($) => {
       const { selection } = $.model;
       const result = $.queries.occurrences;
@@ -185,9 +288,10 @@ export const TodayDashboardNoDeps = Html.component({
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedHouseholdChange())),
       ),
   ],
-  view: (h, { now, selection }) => {
-    const { timeZone, locale, density } = h.props;
+  view: (h, { now, selection, pendingChores, choreError }) => {
+    const { timeZone, locale, density, taskBoardHref } = h.props;
     const { calendars, members, occurrences } = h.queries;
+    const chores = h.queries.chores;
     const range = now === null ? null : todayRange(now, timeZone);
     const wall = density === "wall";
     const date = now === null ? null : new Date(now);
@@ -202,6 +306,66 @@ export const TodayDashboardNoDeps = Html.component({
         ? null
         : new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(date);
 
+    const choreRows = Option.getOrUndefined(AsyncResult.value(chores));
+
+    const choreLoadError = AsyncResult.isFailure(chores)
+      ? h.div
+          .class("today-chore-message")
+          .children(
+            h.p.attr("role", "alert").children("Couldn’t load today’s chores."),
+            h.button
+              .class("today-action")
+              .disabled(chores.waiting)
+              .on("click", Message.ClickedChoresRetry())
+              .children("Retry chores"),
+          )
+      : null;
+
+    const choreWriteError =
+      choreError === null
+        ? null
+        : h.div
+            .class("today-chore-message")
+            .children(
+              h.p
+                .attr("role", "alert")
+                .children(
+                  choreError.reason === "conflict"
+                    ? "This chore changed on another device. Check its current status before trying again."
+                    : "Couldn’t save the chore change. Try its checkbox again.",
+                ),
+              h.button
+                .class("today-action")
+                .on("click", Message.DismissedChoreError())
+                .children("Dismiss"),
+            );
+
+    const choresCard =
+      choreRows === undefined
+        ? h.section
+            .class("today-feedback")
+            .attr("aria-label", "Chores")
+            .children(
+              h.h2.children("Chores"),
+              choreLoadError ?? h.p.attr("role", "status").children("Loading today’s chores…"),
+              choreWriteError,
+            )
+        : ChoreProgressCard(h, {
+            occurrences: choreRows,
+            members: AsyncResult.getOrElse(members, () => []),
+            onToggle: (target, checked) => Message.ToggledChore({ target, checked }),
+            isPending: (target) => pendingChores.includes(choreSlotId(target)),
+            readOnly: !AsyncResult.isSuccess(chores) || chores.waiting,
+            feedback: [choreLoadError, choreWriteError],
+            taskBoardHref,
+          });
+
+    const supportingCards = (agenda: View.Content<typeof Message.Type>) =>
+      h.div
+        .key("today-supporting")
+        .class("today-supporting")
+        .children(agenda, h.div.key("today-chores").class("today-chores").children(choresCard));
+
     const calendar = () => {
       if (
         AsyncResult.isFailure(occurrences) ||
@@ -209,13 +373,19 @@ export const TodayDashboardNoDeps = Html.component({
         AsyncResult.isFailure(members)
       ) {
         return h.div
-          .class("today-feedback")
+          .class("today-calendar")
           .children(
-            h.p.attr("role", "alert").children("Couldn’t load today’s calendar."),
-            h.button
-              .class("today-action")
-              .on("click", Message.ClickedRetry())
-              .children("Try again"),
+            supportingCards(
+              h.div
+                .class("today-feedback")
+                .children(
+                  h.p.attr("role", "alert").children("Couldn’t load today’s calendar."),
+                  h.button
+                    .class("today-action")
+                    .on("click", Message.ClickedRetry())
+                    .children("Try again"),
+                ),
+            ),
           );
       }
 
@@ -226,10 +396,16 @@ export const TodayDashboardNoDeps = Html.component({
         !AsyncResult.isSuccess(calendars) ||
         !AsyncResult.isSuccess(members)
       ) {
-        return h.p
-          .class("today-feedback")
-          .attr("role", "status")
-          .children("Loading today’s calendar…");
+        return h.div
+          .class("today-calendar")
+          .children(
+            supportingCards(
+              h.p
+                .class("today-feedback")
+                .attr("role", "status")
+                .children("Loading today’s calendar…"),
+            ),
+          );
       }
 
       const day = range.dates.from;
@@ -279,39 +455,41 @@ export const TodayDashboardNoDeps = Html.component({
             ),
             OrchardIllustration(h),
           ),
-        h.section
-          .class("today-agenda")
-          .attr("aria-labelledby", "today-agenda-heading")
-          .children(
-            h.h2
-              .attr("id", "today-agenda-heading")
-              .children(wall ? "Remaining today" : "On the calendar"),
-            Agenda(h, {
-              headingLevel: 3,
-              props: {
-                occurrences: agendaOccurrences,
-                calendars: calendars.value,
-                members: members.value,
-                range: range.dates,
-                now,
-                zone: timeZone,
-                locale,
-                labels: { empty },
-                ...(selected && { selectedOccurrence: selected }),
-              },
-              onEmit: {
-                PressedDay: Message.PressedAgendaDay,
-                PressedOccurrence: Message.PressedEvent,
-              },
-              renderOwner: (member) =>
-                h.span
-                  .class("today-agenda-member")
-                  .children(
-                    MemberAvatar(h, { member, size: "compact", decorative: true }),
-                    h.bdi.children(member.name.trim()),
-                  ),
-            }),
-          ),
+        supportingCards(
+          h.section
+            .class("today-agenda")
+            .attr("aria-labelledby", "today-agenda-heading")
+            .children(
+              h.h2
+                .attr("id", "today-agenda-heading")
+                .children(wall ? "Remaining today" : "On the calendar"),
+              Agenda(h, {
+                headingLevel: 3,
+                props: {
+                  occurrences: agendaOccurrences,
+                  calendars: calendars.value,
+                  members: members.value,
+                  range: range.dates,
+                  now,
+                  zone: timeZone,
+                  locale,
+                  labels: { empty },
+                  ...(selected && { selectedOccurrence: selected }),
+                },
+                onEmit: {
+                  PressedDay: Message.PressedAgendaDay,
+                  PressedOccurrence: Message.PressedEvent,
+                },
+                renderOwner: (member) =>
+                  h.span
+                    .class("today-agenda-member")
+                    .children(
+                      MemberAvatar(h, { member, size: "compact", decorative: true }),
+                      h.bdi.children(member.name.trim()),
+                    ),
+              }),
+            ),
+        ),
         Details(
           h,
           occurrence === undefined
@@ -374,8 +552,10 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
       ListCalendars.layer,
       ListEventOccurrences.layer,
       ListMembers.layer,
+      ListTaskOccurrences.layer,
       HouseholdChanges.layer,
       RefreshToday.layer,
+      WriteTodayChore.layer,
     ).pipe(Layer.provide(Api.layer)),
   ),
 );

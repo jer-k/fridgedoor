@@ -1,5 +1,6 @@
 import type { Member } from "@fridgedoor/domain/calendar";
 import type { TaskCompletionTarget, TaskOccurrence } from "@fridgedoor/domain/tasks";
+import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Checkbox, Progress } from "effect/ui/kit";
 import "./chore-progress-card.css";
@@ -35,6 +36,8 @@ export function ChoreProgressCard<M>(
     members,
     onToggle,
     isPending,
+    readOnly,
+    feedback,
     taskBoardHref,
   }: {
     readonly occurrences: ReadonlyArray<TaskOccurrence>;
@@ -42,7 +45,9 @@ export function ChoreProgressCard<M>(
     readonly members: ReadonlyArray<Assignee>;
     readonly onToggle: (target: TaskCompletionTarget, checked: boolean) => M;
     readonly isPending?: (target: TaskCompletionTarget) => boolean;
-    readonly taskBoardHref?: string;
+    readonly readOnly?: boolean;
+    readonly feedback?: View.Children<M, never>;
+    readonly taskBoardHref?: string | undefined;
   },
 ) {
   const names = new Map(members.map(({ id, name }) => [id, name]));
@@ -78,13 +83,14 @@ export function ChoreProgressCard<M>(
     const shared = memberId === null && assignees.length === 1 ? "Shared" : undefined;
     const metadata = [assigned, shared, part].filter(Boolean).join(" · ");
     const pending = isPending?.(target) ?? false;
+    const locked = pending || readOnly === true;
     const disabled = status === "skipped" || status === "missed";
     const description = pending ? "Saving…" : slotLabels[status];
 
     return h.li.key(key).children(
       Checkbox(h, {
         key: `chore-${key}`,
-        props: { checked: status === "done", disabled, readOnly: pending },
+        props: { checked: status === "done", disabled, readOnly: locked },
         onEmit: { Toggled: ({ checked }) => onToggle(target, checked) },
         view: (checkbox) =>
           checkbox
@@ -92,7 +98,7 @@ export function ChoreProgressCard<M>(
             .attrs({
               "aria-label": metadata === "" ? title : `${title}, ${metadata}`,
               "aria-description": description,
-              "aria-disabled": pending ? "true" : undefined,
+              "aria-disabled": locked ? "true" : undefined,
               "data-state": status,
             })
             .children(
@@ -139,6 +145,7 @@ export function ChoreProgressCard<M>(
             }),
             h.ul.class("chore-progress-list").attr("role", "list").children(rows),
           ],
+      feedback,
       taskBoardHref === undefined
         ? null
         : h.a.class("chore-progress-link").attr("href", taskBoardHref).children("Open task board"),

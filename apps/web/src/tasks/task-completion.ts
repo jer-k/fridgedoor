@@ -1,0 +1,38 @@
+import type { TaskCompletion, TaskCompletionTarget } from "@fridgedoor/domain/tasks";
+import { Effect, Predicate, Schema } from "effect";
+import type { Api } from "../services/api.ts";
+
+export const CompletionWriteError = Schema.Literals(["conflict", "unavailable"]);
+
+export function writeTaskCompletion(
+  api: Api["Service"],
+  {
+    target,
+    status,
+    timeZone,
+  }: {
+    readonly target: TaskCompletionTarget;
+    readonly status: TaskCompletion["status"] | "undo";
+    readonly timeZone: string;
+  },
+) {
+  const { partOfDay, memberId, taskId, occurrenceKey } = target;
+
+  const undoQuery = Object.assign(
+    { timeZone, taskId, occurrenceKey },
+    partOfDay === null ? undefined : { partOfDay },
+    memberId == null ? undefined : { memberId },
+  );
+
+  const write =
+    status === "undo"
+      ? api.tasks.undo({ query: undoQuery })
+      : api.tasks.complete({ query: { timeZone }, payload: { ...target, status } });
+
+  return write.pipe(
+    Effect.asVoid,
+    Effect.mapError((error) =>
+      Predicate.isTagged("Conflict")(error) ? ("conflict" as const) : ("unavailable" as const),
+    ),
+  );
+}

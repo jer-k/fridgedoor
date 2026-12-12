@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
 import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
+import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 
 async function withHouseholdServer(
   page: Page,
@@ -250,6 +251,107 @@ test.describe("Today dashboard", () => {
       "/tasks?view=by-person&density=wall",
     );
     await expectNoPageOverflow(page);
+  });
+
+  test("checks and undoes chores on Today and follows shared household updates", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const api = `${emptyHousehold}/api`;
+    const timeZone = "America/Los_Angeles";
+    const overdue = "2020-01-01";
+
+    for (const [id, name] of [
+      ["ada", "Ada"],
+      ["max", "Max"],
+    ]) {
+      const member = await request.post(`${api}/members`, {
+        data: { id, name, colour: "#27634c" },
+      });
+
+      expect(member.status()).toBe(201);
+    }
+
+    const personal = await request.post(`${api}/tasks`, {
+      data: {
+        id: "lunches",
+        title: "Pack lunches",
+        assignees: ["ada", "max"],
+        completion: "each",
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: overdue }) }),
+        partsOfDay: ["morning"],
+        position: 0,
+      },
+    });
+
+    expect(personal.status()).toBe(201);
+
+    const shared = await request.post(`${api}/tasks`, {
+      data: {
+        id: "plants",
+        title: "Water the plants",
+        assignees: ["ada", "max"],
+        completion: "any",
+        schedule: AfterCompletionSchedule.make({ start: overdue, everyDays: 3 }),
+        partsOfDay: [],
+        position: 1,
+      },
+    });
+
+    expect(shared.status()).toBe(201);
+
+    await page.goto(`${emptyHousehold}/today?view=by-person&density=wall`);
+    const chores = page.getByRole("region", { name: "Chores", exact: true });
+    const remaining = page.getByRole("region", { name: "Remaining today" });
+    const ada = chores.getByRole("checkbox", { name: "Pack lunches, Ada · Morning" });
+    const max = chores.getByRole("checkbox", { name: "Pack lunches, Max · Morning" });
+    const plants = chores.getByRole("checkbox", { name: "Water the plants, Ada, Max" });
+
+    await expect(remaining.getByText("Nothing is scheduled today.")).toBeVisible();
+    await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
+    await expect(chores.getByRole("checkbox")).toHaveCount(3);
+    await expect(ada).toHaveAttribute("data-state", "late");
+    await expect(chores.getByRole("link", { name: "Open task board" })).toHaveAttribute(
+      "href",
+      "/tasks?view=by-person&density=wall",
+    );
+    await expectNoPageOverflow(page);
+
+    await ada.tap();
+    await expect(ada).toBeChecked();
+    await expect(ada).toBeEnabled();
+    await page.reload();
+    await expect(ada).toBeChecked();
+    await expect(max).not.toBeChecked();
+    await ada.tap();
+    await expect(ada).not.toBeChecked();
+    await expect(ada).toBeEnabled();
+
+    await plants.tap();
+    await expect(plants).toBeChecked();
+    await expect(plants).toBeEnabled();
+    await plants.tap();
+    await expect(plants).not.toBeChecked();
+    await expect(plants).toBeEnabled();
+    await plants.focus();
+
+    const skip = await request.put(`${api}/task-completions`, {
+      params: { timeZone },
+      data: {
+        taskId: "lunches",
+        occurrenceKey: "once",
+        partOfDay: "morning",
+        memberId: "max",
+        status: "skipped",
+      },
+    });
+
+    expect(skip.ok()).toBe(true);
+    await expect(max).toBeDisabled();
+    await expect(max).toHaveAttribute("aria-description", "Skipped");
+    await expect(plants).toBeFocused();
+    await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
   });
 });
 

@@ -46,6 +46,7 @@
 
 .today-overview h1,
 .today-agenda > h2,
+.today-chores .today-feedback > h2,
 .today-details h2 {
   margin: 0;
   font-family: var(--fd-orchard-heading-font);
@@ -101,6 +102,38 @@
   display: grid;
   gap: clamp(0.75rem, 1.5vw, 1.25rem);
   min-inline-size: 0;
+}
+
+.today-supporting {
+  display: grid;
+  gap: clamp(1rem, 2vw, 2rem);
+}
+
+@media (min-width: 48rem) {
+  .today-supporting {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.today-supporting > * {
+  min-inline-size: 0;
+}
+
+.today-chores > section {
+  block-size: 100%;
+  box-sizing: border-box;
+}
+
+.today-chore-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-block: 0.75rem;
+}
+
+.today-chore-message p {
+  margin: 0;
 }
 
 .today-hero {
@@ -179,6 +212,7 @@
 }
 
 .today-agenda > h2,
+.today-chores .today-feedback > h2,
 .today-details h2 {
   margin-block-end: 0.75rem;
   font-size: clamp(1.4rem, 2.75vw, 2.5rem);
