@@ -271,6 +271,10 @@ export const TimeGridNoDeps = TimeGridDef.make({
           day,
           label: shortDate.format(date),
           dateLabel,
+          eventColumnCount: events.reduce(
+            (count, { item }) => Math.max(count, item.columnCount),
+            0,
+          ),
           allDayCell: p.part("div", (b) =>
             b
               .attrs({

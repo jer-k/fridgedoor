@@ -19,17 +19,6 @@ export type TimeGridOptions<M> = View.Child.Options<TimeGridProps, typeof TimeGr
 
 type GridParts = Component.Headless.Parts<typeof CalendarTimeGrid>;
 
-const eventWidth = /(?:^|;)--fd-calendar-event-width:([^;]+)/u;
-
-/** Use the package's packed event fractions to reserve a touch target for every lane. */
-function eventLanes(buttons: ReadonlyArray<Pick<View.ElementBuilder<never>, "elementAttrs">>) {
-  return buttons.reduce((lanes, { elementAttrs }) => {
-    const width = Number(eventWidth.exec(elementAttrs["style"] ?? "")?.[1]);
-
-    return width > 0 ? Math.max(lanes, 1 / width) : lanes;
-  }, 1);
-}
-
 function timeGridView<M>(h: Html.H<M>, grid: GridParts) {
   const eventButton = (event: GridParts["allDayEvents"][number]) =>
     event
@@ -39,13 +28,12 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts) {
         !event.allDay && event.timePart(h.span).children(event.time),
       );
 
-  const days = grid.days.map((day) => ({ ...day, eventButtons: day.events.map(eventButton) }));
+  const { days } = grid;
 
-  const tracks = days.map(({ eventButtons }) => {
-    const lanes = eventLanes(eventButtons);
-
-    return `minmax(calc(var(--fd-calendar-column-unit) + ${lanes} * var(--fd-time-grid-event-lane)), 1fr)`;
-  });
+  const tracks = days.map(
+    ({ eventColumnCount }) =>
+      `minmax(calc(var(--fd-calendar-column-unit) + ${Math.max(1, eventColumnCount)} * var(--fd-time-grid-event-lane)), 1fr)`,
+  );
 
   const showAllDay =
     grid.allDayEvents.length > 0 || days.some(({ overflow }) => overflow !== undefined);
@@ -81,10 +69,10 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts) {
                     labelPart(h.span.key(String(hour))).children(label),
                   ),
                 ),
-              days.map(({ day, column, slots, eventButtons, nowLine }) =>
+              days.map(({ day, column, slots, events, nowLine }) =>
                 column(h.div.key(day)).children(
                   slots.map(({ key, button }) => button(h.button.key(key))),
-                  eventButtons,
+                  events.map(eventButton),
                   nowLine?.(h.div),
                 ),
               ),

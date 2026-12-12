@@ -701,7 +701,11 @@ the rest of the column, so a slot stays tappable beside them. Event cards use
 `--fd-calendar-event-text`. Give the root a definite block size, including
 when composing it inside a horizontal Pager.
 
-The grid never scrolls horizontally. Day columns share the available width
+Each day exposes `eventColumnCount`, the largest number of simultaneous timed
+event columns on that day, or zero on a day with no timed events. A consumer
+can use this count to reserve space for touch targets in a custom layout.
+
+By default the grid never scrolls horizontally. Day columns share the available width
 equally, so horizontal gestures stay free for a Pager. A comfortable width
 is roughly `dayCount × 90px` plus the hour gutter, which is about 76px at
 the default font size. That leaves room for the slot rail and an event card
