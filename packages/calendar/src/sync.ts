@@ -236,10 +236,10 @@ const referenceDelimiters = (value: string) =>
 const listSeparator = /(?:[,;]|%(?:09|0[ad]|20|2c|3b))$/iu;
 
 const relativeReference =
-  /(?<=^|[\s<("'`[{])(?:(?:[\p{L}\p{N}._~%-]+|\[[\da-f:.]+\])(?::\d{1,5})?)?\/[^\s<>"`]+/giu;
+  /(?:(?<=:)(?!\/\/)|(?<=^|[\s<>=,;("'`[{]))(?:(?:[\p{L}\p{N}._~%-]+|\[[\da-f:.]+\])(?::\d{1,5})?)?\/[^\s<>"`]+/giu;
 
 const encodedRelativeReference =
-  /(?<=^|[\s<("'`[{])(?:[\p{L}\p{N}._~%-]+(?::\d{1,5})?)?%2f[^\s<>"`&]+/giu;
+  /(?<=^|[\s<>=,;:("'`[{])(?:[\p{L}\p{N}._~%-]+(?::\d{1,5})?)?%2f[^\s<>"`&]+/giu;
 
 const credentialParameter =
   /^(?:access[_-]?token|auth[_-]?token|token|api[_-]?key|key|secret|sig|signature|x-amz-signature|x-goog-signature)$/iu;
@@ -296,6 +296,7 @@ function countParameters(url: FeedUrl, literalPlus: boolean) {
 
 interface FeedReference {
   readonly parameters: ReadonlyArray<readonly [string, number]>;
+  readonly literalParameters: ReadonlyArray<readonly [string, number]> | undefined;
   readonly bareOrigin: boolean;
 }
 
@@ -314,13 +315,22 @@ function matchesQuery(
 ) {
   if (references === undefined) return false;
 
-  const parameters = countParameters(url, compareLiteralPlus);
+  const parameters = countParameters(url, false);
 
-  return references.some(
-    ({ bareOrigin, parameters: required }) =>
-      (!bareOrigin || (!partialQuery && parameters.size === 0 && url.hash === "")) &&
-      required.every(([pair, count]) => (parameters.get(pair) ?? 0) >= count),
-  );
+  const literal =
+    compareLiteralPlus && url.search.includes("+") ? countParameters(url, true) : undefined;
+
+  return references.some(({ bareOrigin, parameters: required, literalParameters }) => {
+    if (bareOrigin) return !partialQuery && parameters.size === 0 && url.hash === "";
+
+    if (required.every(([pair, count]) => (parameters.get(pair) ?? 0) >= count)) return true;
+
+    if (literal === undefined && literalParameters === undefined) return false;
+
+    return (literalParameters ?? required).every(
+      ([pair, count]) => ((literal ?? parameters).get(pair) ?? 0) >= count,
+    );
+  });
 }
 
 /** Decode only the wrapper layers signalled by the scheme, preserving escapes in the feed itself. */
@@ -450,10 +460,14 @@ function feedReferences(
   const compareLiteralPlus = privateAddress !== undefined;
 
   for (const url of parsed) {
-    const parameters = Array.from(countParameters(url, compareLiteralPlus));
+    const parameters = Array.from(countParameters(url, false));
 
     const reference = {
       parameters,
+      literalParameters:
+        compareLiteralPlus && url.search.includes("+")
+          ? Array.from(countParameters(url, true))
+          : undefined,
       bareOrigin: parameters.length === 0 && trimUrlSuffix(url.pathname, "/") === "",
     };
 

@@ -177,7 +177,7 @@ validators. The server filters feed address references from preserved ICS
 metadata, including whole relative paths, host and path references without
 a scheme, and redirects. The server recognizes the required query parameters
 even if they are reordered or accompanied by extra parameters. For private
-feeds, a query value with a raw plus sign also matches its percent-encoded
-form. A snapshot is rejected if a protected reference or credential token is
-found in event data.
+feeds, the server checks both interpretations of a raw plus sign in the query,
+as a space (`%20`) and as a literal plus (`%2B`). A snapshot is rejected if a
+protected reference or credential token is found in event data.
 Keep the secret environment and any previous configuration backups private.

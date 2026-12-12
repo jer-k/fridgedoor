@@ -93,7 +93,7 @@ layer(storeLayer)((it) => {
           incomplete,
           incomplete.replaceAll("&", "&amp;"),
           otherSchemeLess,
-          custom.replace("+", "%20"),
+          custom.replace("+", "%2D"),
         ].join(" ");
 
         const options = { privateAddress: { tokens: [Redacted.make(declaredToken)] } };
@@ -159,6 +159,14 @@ layer(storeLayer)((it) => {
           `custom.example.test:8443${customPath}`,
           custom.replace("https:", "http:"),
           customPath.replace("+", "%2B"),
+          custom.replace("+", "%20"),
+          customPath.replace("+", "%20"),
+          `<br>${relative}`,
+          `Link:${relative}`,
+          `Item,${relative}`,
+          `https://portal.example.test/?next=${encodeURIComponent(relative)}&page=2`,
+          `?next=${relative}`,
+          `https://portal.example.test/?next=${relative}`,
           encodeURIComponent(schemeLess),
           effectiveUrl,
           googleToken,
@@ -189,6 +197,8 @@ layer(storeLayer)((it) => {
       const { version } = yield* store.createCalendar(calendar({ id }));
 
       const description = [
+        "/private/feed?scope=school&channel=events&channel=events",
+        "synthetic-test",
         `${source}endar/event/5`,
         `${source}/event/5`,
         `${source}%20trip`,
