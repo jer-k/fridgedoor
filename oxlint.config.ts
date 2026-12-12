@@ -70,6 +70,7 @@ export default defineConfig({
     },
     {
       files: [
+        "apps/web/src/calendar/series-edit-validator.ts",
         "apps/web/test/calendar/event-draft.test.ts",
         "apps/web/test/recipes/draggable-week.cases.ts",
       ],

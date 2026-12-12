@@ -3,7 +3,8 @@ import { DateValue } from "@fridgedoor/calendar/model";
 import { Conflict, StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { SaveLocalEvent } from "../../src/calendar/event-editor.ts";
+import { isAppEventUid, newEventDraft } from "../../src/calendar/event-draft.ts";
+import { SaveLocalEvent, SaveRepeatingEvent } from "../../src/calendar/event-editor.ts";
 import { Api } from "../../src/services/api.ts";
 
 const calendar = StoredCalendar.make({
@@ -48,7 +49,7 @@ function writeLayer(
 
   const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
-  return SaveLocalEvent.layer.pipe(Layer.provide(api));
+  return Layer.merge(SaveLocalEvent.layer, SaveRepeatingEvent.layer).pipe(Layer.provide(api));
 }
 
 it.effect("submits the pinned version and reports a conflict if a concurrent write wins", () => {
@@ -167,4 +168,169 @@ it.effect("makes no update for a newer master or a stored series with overrides"
       `GET ${eventUrl}`,
     ]);
   }).pipe(Effect.provide(layer));
+});
+
+const splitAt = DateValue.make({ value: "2026-12-19" });
+
+const movedTo = DateValue.make({ value: "2026-12-21" });
+
+const recurring = StoredEvent.make({
+  version: "series-v1",
+  value: {
+    event: repeat,
+    overrides: [
+      { recurrenceId: splitAt, cancelled: false, patch: { start: movedTo, title: "Moved supper" } },
+    ],
+  },
+});
+
+const seriesUrl = `${calendarUrl}/events/${repeat.uid}`;
+
+const timeZone = "UTC";
+
+const scopes = ["this", "following", "all"] as const;
+
+function seriesArgs(scope: (typeof scopes)[number]) {
+  const startDates = { this: movedTo.value, following: splitAt.value, all: repeat.start.value };
+
+  return {
+    uid: repeat.uid,
+    version: recurring.version,
+    recurrenceId: splitAt,
+    scope,
+    timeZone,
+    draft: {
+      ...newEventDraft(startDates[scope], repeat.calendarId),
+      title: "New supper",
+      allDay: true,
+      repeat: scope === "this" ? null : repeat.rrule.freq,
+    },
+  };
+}
+
+for (const scope of scopes) {
+  it.effect(`posts a typed ${scope} edit with the pinned version`, () => {
+    const calls: Array<string> = [];
+
+    const layer = writeLayer((request, path) => {
+      calls.push(`${request.method} ${path}`);
+
+      if (request.method === "GET")
+        return Response.json(path === calendarUrl ? calendar : recurring);
+
+      const body: unknown = Predicate.isTagged("Uint8Array")(request.body)
+        ? JSON.parse(new TextDecoder().decode(request.body.body))
+        : null;
+
+      const patch = { title: "New supper" };
+      const occurrenceEdit = { scope, recurrenceId: splitAt, patch };
+
+      const expected = {
+        all: { scope, patch },
+        following: { ...occurrenceEdit, newUid: expect.any(String) },
+        this: occurrenceEdit,
+      }[scope];
+
+      expect(body).toEqual({
+        version: recurring.version,
+        timeZone,
+        edit: expected,
+      });
+
+      if (scope === "following") {
+        const payload = Schema.decodeUnknownSync(
+          Schema.Struct({
+            edit: Schema.Struct({ newUid: Schema.String }),
+          }),
+        )(body);
+
+        expect(isAppEventUid(payload.edit.newUid)).toBe(true);
+        expect(payload.edit.newUid).not.toBe(repeat.uid);
+      }
+
+      return Response.json([recurring]);
+    });
+
+    return Effect.gen(function* () {
+      yield* SaveRepeatingEvent.make(seriesArgs(scope)).effect;
+      expect(calls).toEqual([`GET ${calendarUrl}`, `GET ${seriesUrl}`, `POST ${seriesUrl}/edit`]);
+    }).pipe(Effect.provide(layer));
+  });
+}
+
+it.effect("refuses fresh revisions, changed zones, and events with unsafe provenance", () => {
+  const stamp = "2026-12-12T09:00:00Z";
+
+  const blocked = [
+    { event: { ...repeat, dtstamp: stamp }, overrides: [] },
+    { event: { ...repeat, provider: { source: "google" } }, overrides: [] },
+    { event: { ...repeat, status: "cancelled" }, overrides: [] },
+    { event: { ...repeat, rrule: { freq: "WEEKLY", count: 3 } }, overrides: [] },
+    { event: { ...repeat, uid: "someone-else" }, overrides: [] },
+    { event: { ...repeat, calendarId: "another-calendar" }, overrides: [] },
+    { event: repeat, overrides: [{ recurrenceId: splitAt, cancelled: true }] },
+    {
+      event: repeat,
+      overrides: [{ recurrenceId: splitAt, cancelled: true, patch: { dtstamp: stamp } }],
+    },
+    {
+      event: repeat,
+      overrides: [
+        { recurrenceId: splitAt, cancelled: false, patch: { start: movedTo, dtstamp: stamp } },
+      ],
+    },
+    {
+      event: repeat,
+      overrides: [
+        { recurrenceId: splitAt, cancelled: false, patch: { provider: { source: "caldav" } } },
+      ],
+    },
+  ] as const satisfies ReadonlyArray<typeof recurring.value>;
+
+  const args = seriesArgs("this");
+
+  return Effect.gen(function* () {
+    for (const current of blocked) {
+      const layer = writeLayer((request, path) => {
+        expect(request.method).toBe("GET");
+
+        return Response.json(path === calendarUrl ? calendar : { ...recurring, value: current });
+      });
+
+      expect(
+        yield* Effect.flip(SaveRepeatingEvent.make(args).effect).pipe(Effect.provide(layer)),
+      ).toBe("read-only");
+    }
+
+    const layer = writeLayer((request, path) => {
+      expect(request.method).toBe("GET");
+
+      return Response.json(path === calendarUrl ? calendar : recurring);
+    });
+
+    for (const edit of [
+      { ...args, version: "stale" },
+      { ...args, timeZone: "America/Los_Angeles" },
+    ]) {
+      expect(
+        yield* Effect.flip(SaveRepeatingEvent.make(edit).effect).pipe(Effect.provide(layer)),
+      ).toBe("conflict");
+    }
+
+    for (const changed of [
+      { ...calendar, source: "ics" },
+      { ...calendar, google: { accountId: "linked", calendarId: "upstream" } },
+      { ...calendar, value: { ...calendar.value, id: "different-calendar" } },
+    ] as const) {
+      const layer = writeLayer((request, path) => {
+        expect(`${request.method} ${path}`).toBe(`GET ${calendarUrl}`);
+
+        return Response.json(changed);
+      });
+
+      expect(
+        yield* Effect.flip(SaveRepeatingEvent.make(args).effect).pipe(Effect.provide(layer)),
+      ).toBe("read-only");
+    }
+  });
 });

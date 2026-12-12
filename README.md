@@ -86,12 +86,23 @@ start in a repeated hour uses the earlier instant. If the first start or end fal
 in a skipped or repeated hour, choose a different time. For an all-day event,
 **Last day** is the final date on which it appears.
 
-For an existing local one-off, open its details and choose **Edit event**. A timed
-event saved in a named zone opens in that zone.
+Open a local event’s details and choose **Edit event**. A timed event saved in a
+named zone opens in that zone. For a series created with a repeat preset, choose
+the scope before editing.
 
-Imported and repeating events are read-only. The editor also excludes local events with
-a `DTSTAMP` field. Manual ICS imports always receive this field, and the stored data
-cannot distinguish them from events stamped by another API client.
+- **This event** starts with the selected occurrence, including any individual edit.
+- **This and following** starts at the originally scheduled slot and applies the
+  new schedule from there. Earlier occurrences keep their schedule.
+- **All events** starts with the first occurrence and applies the changes across
+  the series.
+
+Broader edits preserve individual changes and cancellations. If a schedule change
+would move or remove an exception, the drawer asks you to keep the schedule or
+edit a single occurrence. Imported events, series with imported exceptions, and
+rules with custom limits or other advanced settings are read-only. This includes
+the earlier segment of a series after a split, which has an end date. Manual ICS
+imports always receive a `DTSTAMP` field, which also makes events stamped by another
+API client read-only.
 
 If another device changes an event while you edit it, the drawer keeps your draft.
 Copy any changes you want to keep, then cancel and reopen the event to see the latest

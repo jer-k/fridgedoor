@@ -1,7 +1,14 @@
-import { Occurrence } from "@fridgedoor/calendar/model";
-import { Id, OccurrenceQuery, StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
-import { Effect, Schema } from "effect";
+import { Occurrence, TimeValue, TimeZone } from "@fridgedoor/calendar/model";
+import {
+  Id,
+  OccurrenceQuery,
+  StoredCalendar,
+  StoredEvent,
+  Version,
+} from "@fridgedoor/domain/calendar";
+import { Effect, Layer, Schema } from "effect";
 import { Query } from "effect/ui";
+import { LoadSeriesValidator, SeriesValidationUnavailable } from "../calendar/series-edit.ts";
 import { Api } from "../services/api.ts";
 
 export class CalendarReadFailed extends Schema.TaggedError<
@@ -57,4 +64,38 @@ export class GetStoredEvent extends Query.Service<GetStoredEvent>()("calendar/Ge
         api.events.get({ params }).pipe(Effect.mapError(() => new CalendarReadFailed())),
     ),
   );
+}
+
+export const CheckedSeriesOccurrence = Schema.Struct({
+  version: Version,
+  timeZone: TimeZone,
+  occurrence: Occurrence,
+});
+
+/** Validate the selected slot against one pinned stored series snapshot. */
+export class CheckSeriesOccurrence extends Query.Service<CheckSeriesOccurrence>()(
+  "calendar/CheckSeriesOccurrence",
+  {
+    args: { stored: StoredEvent, recurrenceId: TimeValue, timeZone: TimeZone },
+    success: Schema.NullOr(CheckedSeriesOccurrence),
+    error: SeriesValidationUnavailable,
+    staleTime: "Infinity",
+  },
+) {
+  static readonly layerNoDeps = this.toLayer(
+    Effect.map(
+      LoadSeriesValidator,
+      (load) =>
+        ({ stored, recurrenceId, timeZone }) =>
+          Effect.map(load, ({ seriesOccurrence }) => {
+            const occurrence = seriesOccurrence(stored, recurrenceId, timeZone);
+
+            return occurrence === undefined
+              ? null
+              : { version: stored.version, timeZone, occurrence };
+          }),
+    ),
+  );
+
+  static readonly layer = this.layerNoDeps.pipe(Layer.provide(LoadSeriesValidator.layer));
 }
