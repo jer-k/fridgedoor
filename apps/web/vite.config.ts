@@ -28,20 +28,20 @@ const workbenchBase = [
   "/src/styles.css",
   "@fridgedoor/calendar/ui/base.css",
   "@fridgedoor/components/pager/base.css",
-  "@fridgedoor/components/ticker/base.css",
   "@fridgedoor/components/lightbox/base.css",
   "@fridgedoor/components/overflow-group/base.css",
   "@fridgedoor/components/flip-clock/base.css",
+  "@fridgedoor/components/ticker/base.css",
 ];
 
 const workbenchDefaults = [
   "@fridgedoor/calendar/ui/default.css",
   "@fridgedoor/components/pager/default.css",
   "@fridgedoor/components/carousel/default.css",
-  "@fridgedoor/components/ticker/default.css",
   "@fridgedoor/components/lightbox/default.css",
   "@fridgedoor/components/overflow-group/default.css",
   "@fridgedoor/components/flip-clock/default.css",
+  "@fridgedoor/components/ticker/default.css",
 ];
 
 const workbenchFixtures = [
