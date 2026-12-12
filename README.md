@@ -50,6 +50,14 @@ Unfinished one-off chores and current after-completion cycles carry forward when
 Skipped or missed slots appear with their status. Open the task board for scheduling,
 assignment changes, or skip and undo-skip actions.
 
+### Wall display
+
+In **Settings → Display**, turn on **Return to Today when idle** for this browser.
+It starts off. With wall density, Calendar and Tasks return to the household’s
+Today screen after two minutes of inactivity, keeping the wall layout and selected
+task view. Open menus, dialogs, and ongoing edits pause the timer. Closing them
+starts a fresh two-minute period.
+
 ## Calendar
 
 Open **Calendar** to browse the household schedule. **Agenda** lists one day’s events.

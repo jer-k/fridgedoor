@@ -1155,6 +1155,243 @@ test.describe("Calendar month view", () => {
   });
 });
 
+test.describe("Wall idle return", () => {
+  const timezoneId = "America/Los_Angeles";
+
+  test.use({ timezoneId });
+
+  const idleMs = 120_000;
+  const search = "?view=by-person&density=wall";
+
+  const preference = (page: Page) =>
+    page.getByRole("switch", { name: "Return to Today when idle" });
+
+  const openPage = (page: Page, name: "Tasks" | "Settings") =>
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name })
+      .press("Enter");
+
+  async function enable(page: Page, origin: string) {
+    await page.goto(`${origin}/settings${search}`);
+    await expect(preference(page)).toBeEnabled();
+    await preference(page).press("Space");
+    await expect(preference(page)).toHaveAttribute("aria-checked", "true");
+  }
+
+  test.beforeEach(async ({ page, request, emptyHousehold }) => {
+    const day = Temporal.Now.plainDateISO(timezoneId);
+
+    const time = day.toZonedDateTime({
+      timeZone: timezoneId,
+      plainTime: "10:00",
+    }).epochMilliseconds;
+
+    await page.clock.install({ time });
+    await page.clock.pauseAt(time + 1_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+
+    const member = await request.post(`${emptyHousehold}/api/members`, {
+      data: { id: "ada", name: "Ada", colour: "#27634c" },
+    });
+
+    expect(member.status()).toBe(201);
+
+    const task = await request.post(`${emptyHousehold}/api/tasks`, {
+      data: {
+        id: "plants",
+        title: "Water the plants",
+        completion: "each",
+        assignees: ["ada"],
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: day.toString() }) }),
+        partsOfDay: [],
+        position: 0,
+      },
+    });
+
+    expect(task.status()).toBe(201);
+  });
+
+  test("defaults to off, persists per browser and only returns from wall pages", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    const tasks = `${emptyHousehold}/tasks${search}`;
+    const settings = `${emptyHousehold}/settings${search}`;
+    const normal = `${emptyHousehold}/tasks?view=by-person`;
+    await page.goto(`${emptyHousehold}/${search}`);
+    await expect(page).toHaveURL(tasks);
+    await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(tasks);
+
+    await openPage(page, "Settings");
+    await expect(preference(page)).toBeEnabled();
+    await expect(preference(page)).toHaveAttribute("aria-checked", "false");
+    await preference(page).press("Enter");
+    await expect(preference(page)).toHaveAttribute("aria-checked", "true");
+    await page.reload();
+    await expect(preference(page)).toHaveAttribute("aria-checked", "true");
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(settings);
+
+    await page.goto(normal);
+    await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(normal);
+
+    await page.goto(tasks);
+    await expect(page.getByRole("button", { name: "Water the plants", exact: true })).toBeVisible();
+    await page.clock.runFor(500);
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
+    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+
+    await openPage(page, "Settings");
+    await expect(preference(page)).toHaveAttribute("aria-checked", "true");
+    await preference(page).press("Enter");
+    await expect(preference(page)).toHaveAttribute("aria-checked", "false");
+    await openPage(page, "Tasks");
+    await expect(page).toHaveURL(tasks);
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(tasks);
+  });
+
+  test("waits for the Calendar date picker and gives subsequent activity a full interval", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await enable(page, emptyHousehold);
+    const calendar = `${emptyHousehold}/calendar${search}&date=2026-12-04&calendarView=week&member=ada`;
+    await page.goto(calendar);
+    const jump = page.getByRole("button", { name: "Jump to date" });
+    await expect(jump).toBeVisible();
+    await jump.press("Enter");
+
+    const picker = page.getByRole("dialog", { name: "Jump to date" });
+    await expect(picker).toBeVisible();
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(calendar);
+    await expect(picker).toBeVisible();
+
+    await picker.getByRole("button", { name: "Cancel" }).press("Enter");
+    await page.clock.runFor(500);
+    await expect(picker).toHaveCount(0);
+    await page.clock.fastForward(idleMs - 1_000);
+    await expect(page).toHaveURL(calendar);
+
+    await expect(jump).toBeFocused();
+    await page.keyboard.press("Shift");
+    await page.clock.runFor(500);
+    await page.clock.fastForward(idleMs - 1_500);
+    await expect(page).toHaveURL(calendar);
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
+    await expect(page.getByRole("radio", { name: "Everyone" })).toBeChecked();
+  });
+
+  test("waits while a Tasks menu, draft, confirmation or save is open", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await enable(page, emptyHousehold);
+    const tasks = `${emptyHousehold}/tasks${search}`;
+    await openPage(page, "Tasks");
+    await expect(page).toHaveURL(tasks);
+
+    const views = page.getByRole("button", { name: "Views" });
+    await expect(views).toBeEnabled();
+    await views.press("Enter");
+    const menu = page.getByRole("menu", { name: "Views" });
+    await expect(menu).toBeVisible();
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(tasks);
+    await expect(menu).toBeVisible();
+    await menu.press("Escape");
+    await page.clock.runFor(500);
+    await expect(menu).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Water the plants", exact: true }).press("Enter");
+    const drawer = page.getByRole("dialog", { name: "Edit task" });
+    const title = drawer.getByRole("textbox", { name: "Title" });
+    await title.fill("Water the basil");
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(tasks);
+    await expect(title).toHaveValue("Water the basil");
+
+    await drawer.getByRole("button", { name: "Delete task" }).press("Enter");
+    const confirmation = page.getByRole("alertdialog", { name: "Delete task?" });
+    await expect(confirmation).toBeVisible();
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(tasks);
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("button", { name: "Cancel" }).press("Enter");
+    await page.clock.runFor(500);
+
+    const heldSave = Promise.withResolvers<void>();
+    await page.route("**/api/tasks/plants", async (route) => {
+      if (route.request().method() === "PUT") await heldSave.promise;
+      await route.continue();
+    });
+
+    try {
+      await drawer.getByRole("button", { name: "Save task" }).press("Enter");
+      await expect(drawer.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      await page.clock.fastForward(idleMs + 1_000);
+      await expect(page).toHaveURL(tasks);
+      await expect(title).toHaveValue("Water the basil");
+    } finally {
+      heldSave.resolve();
+    }
+
+    await expect(page.getByRole("button", { name: "Water the basil", exact: true })).toBeVisible();
+    await page.clock.runFor(500);
+    await expect(drawer).toHaveCount(0);
+    await page.clock.fastForward(idleMs - 1_000);
+    await expect(page).toHaveURL(tasks);
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
+  });
+
+  test("waits for a completion write after the task menu closes", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await enable(page, emptyHousehold);
+    const tasks = `${emptyHousehold}/tasks${search}`;
+    await openPage(page, "Tasks");
+    await expect(page).toHaveURL(tasks);
+
+    const heldCompletion = Promise.withResolvers<void>();
+    await page.route(/\/api\/task-completions(?:\?|$)/u, async (route) => {
+      await heldCompletion.promise;
+      await route.continue();
+    });
+
+    const actions = page.getByRole("button", { name: "Actions for Water the plants for Ada" });
+
+    try {
+      await actions.press("Enter");
+      await page.getByRole("menuitem", { name: "Skip" }).press("Enter");
+      const toggle = page.getByRole("button", { name: "Mark Water the plants done for Ada" });
+      await expect(toggle).toBeDisabled();
+      await page.clock.runFor(500);
+      await expect(page.getByRole("menuitem", { name: "Skip" })).toHaveCount(0);
+      await page.clock.fastForward(idleMs + 1_000);
+      await expect(page).toHaveURL(tasks);
+    } finally {
+      heldCompletion.resolve();
+    }
+
+    await expect(actions).toBeEnabled();
+    await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
+    await page.clock.fastForward(idleMs - 1_000);
+    await expect(page).toHaveURL(tasks);
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
+  });
+});
+
 test.describe("Calendar settings", () => {
   test("creates a calendar and changes or removes its owner", async ({
     page,

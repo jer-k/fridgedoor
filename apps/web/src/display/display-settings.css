@@ -1,0 +1,68 @@
+.settings-panel.display-settings {
+  border-color: var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+}
+
+.display-settings h2 {
+  font-family: var(--fd-orchard-heading-font);
+}
+
+.display-settings-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-block-size: var(--fd-orchard-touch-target);
+  inline-size: 100%;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.display-settings-switch:disabled {
+  color: var(--fd-orchard-muted);
+  cursor: default;
+}
+
+.display-settings-switch > span {
+  display: flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 2.75rem;
+  block-size: 1.5rem;
+  padding-inline: 0.2rem;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: 1rem;
+  color: var(--fd-orchard-muted);
+}
+
+.display-settings-switch > span::before {
+  content: "";
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.display-settings-switch[data-checked] > span {
+  justify-content: end;
+  border-color: var(--fd-orchard-accent);
+  background: var(--fd-orchard-accent);
+  color: var(--fd-orchard-on-accent);
+}
+
+.settings-panel.display-settings > p {
+  color: var(--fd-orchard-muted);
+}
+
+.settings-panel.display-settings > [role="alert"] {
+  color: var(--fd-orchard-warning);
+}
