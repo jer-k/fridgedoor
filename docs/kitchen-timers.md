@@ -22,6 +22,8 @@ nonblank, single-line name of at most 120 UTF-16 code units. The API
 preserves spaces, punctuation and case. Send an integer duration from
 1 to 86,400,000 milliseconds (24 hours).
 
+The list returns visible timers in ascending ASCII order by ID, independent of database locale.
+
 Each timer has `id`, `name`, `durationMs`, `version`, `state`,
 `deadlineMs` and `remainingMs`. Send the most recent `{ version }` in the
 body of each action. Each committed action changes the timer's version.

@@ -2,7 +2,7 @@ import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import type { KitchenTimer, StartKitchenTimer } from "@fridgedoor/domain/kitchen-timers";
-import { Clock, Context, Effect, Layer } from "effect";
+import { Array, Clock, Context, Effect, Layer, Order } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { kitchenTimersTable } from "./migrations/kitchen-timers.ts";
@@ -80,12 +80,17 @@ const makeKitchenTimerStore = Effect.gen(function* () {
   const list = Effect.fnUntraced(
     function* () {
       const rows = yield* sql<VisibleRow>`
-        SELECT * FROM ${table} WHERE state IN ('running', 'paused') ORDER BY id
+        SELECT * FROM ${table} WHERE state IN ('running', 'paused')
       `;
 
       const serverNowMs = yield* currentTimeMillis;
 
-      return { serverNowMs, timers: rows.map((row) => readTimer(row, serverNowMs)) };
+      return {
+        serverNowMs,
+        timers: Array.sortWith(rows, (row) => row.id, Order.String).map((row) =>
+          readTimer(row, serverNowMs),
+        ),
+      };
     },
     Effect.catchTag("SqlError", unavailable),
   );

@@ -326,6 +326,22 @@ describe.each([
       );
     }
 
+    it.effect("lists mixed-case timer IDs in the same order across database collations", () =>
+      Effect.gen(function* () {
+        const { kitchenTimers } = yield* HttpApiClient.make(FridgedoorApi);
+
+        for (const id of ["tea", "Tea", "Z", "a", "Tea_2", "Tea-1", "2"]) {
+          yield* kitchenTimers.start({ payload: { ...pasta, id } });
+        }
+
+        const { timers } = yield* kitchenTimers.list();
+        assert.deepEqual(
+          timers.map(({ id }) => id),
+          ["2", "Tea", "Tea-1", "Tea_2", "Z", "a", "tea"],
+        );
+      }),
+    );
+
     it.effect("validates wire payloads and serves uncached clock samples even with no timers", () =>
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient;
