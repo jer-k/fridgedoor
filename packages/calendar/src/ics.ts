@@ -24,7 +24,7 @@ import { formatRRule, parseRRule } from "./rrule.ts";
 /** An invalid ICS document or model value that cannot be represented as ICS, with a diagnostic message. */
 export class IcsError extends Schema.TaggedError<IcsError, { readonly brand: unique symbol }>()(
   "IcsError",
-  { message: Schema.String },
+  { message: Schema.String, reason: Schema.optionalKey(Schema.Literal("feedReference")) },
 ) {}
 
 /** Detached VEVENT associated with its calendar and master UID. */
@@ -511,7 +511,9 @@ export function parseForImport(text: string, omitExtraValue?: OmitExtraValue) {
           containsOmittedValue([standalone, entry], omitExtraValue),
         ))
     ) {
-      return Result.fail(new IcsError({ message: "Feed address found in event data" }));
+      return Result.fail(
+        new IcsError({ reason: "feedReference", message: "Feed address found in event data" }),
+      );
     }
 
     return Result.succeed({ ...document, detached });

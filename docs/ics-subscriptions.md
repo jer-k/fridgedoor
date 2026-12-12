@@ -41,12 +41,15 @@ unchanged checks leave calendar and event revisions intact.
 
 The server removes copied feed and redirect addresses from preserved ICS
 metadata. A reference can appear inside another link or in escaped text. It
-matches the same scheme, host and complete path and includes every parameter
-from the original feed address. Parameter order and extra parameters are
-allowed. A bare origin with an empty query matches only that root address
-with an empty query, so links to other pages on a redirect host remain
-available. A snapshot that copies a matching address into event data is
-rejected and previously synced events remain available.
+matches the same host and complete path across HTTP, HTTPS and webcal links
+and includes every parameter from the original feed address. Parameter order
+and extra parameters are allowed. A bare redirect origin matches only its root
+without a query or fragment, so links to other pages on that host remain
+available. When event data contains a matching address, refresh returns
+`422` with the message “Feed events contain the subscription address” and
+keeps the previously synced events. This can include a link to the same
+calendar path with added display options. Use a separate public event link
+in the source calendar.
 
 Clients can listen to `GET /api/changes` and refetch after `changed`. Content
 updates, owner writes, manual checks and changes in sync health can all affect

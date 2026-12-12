@@ -1190,7 +1190,12 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         fake.replies.set(target, {
           kind: "snapshot",
-          body: ics(vevent("unsafe", `Copied source ${redirect}`)),
+          body: ics(
+            vevent(
+              "unsafe",
+              `Copied source https://bookmark.example.test/?a=${encodeURIComponent(redirect)}&b=https://public.example.test/`,
+            ),
+          ),
           etag: '"invalid"',
         });
 
@@ -1202,7 +1207,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
               yield* response.json,
               Schema.encodeSync(Schema.toCodecJson(SubscriptionFeedError))(
                 new SubscriptionFeedError({
-                  message: "Feed does not contain a valid iCalendar snapshot",
+                  message: "Feed events contain the subscription address",
                 }),
               ),
             );
@@ -1213,7 +1218,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.equal(failed.version, created.version);
         assert.deepEqual(failed.sync, {
           ...created.sync,
-          lastError: "Feed does not contain a valid iCalendar snapshot",
+          lastError: "Feed events contain the subscription address",
         });
         assert.deepEqual(yield* client.events.list({ params }), original);
 

@@ -219,8 +219,7 @@ const decodedUrl = (value: string) =>
 
 const referenceToken = /[^\s<>"`]+/gu;
 
-const referenceStart =
-  /(?:(?<![\p{L}\p{N}_.+-])|(?<=%(?:09|0[ad]|20|22|23|27|28|2c|2f|3b|3c|3d|3e)))(?:https?|webcals?)(:\/\/|%3a%2f%2f)/giu;
+const referenceStart = /(?:https?|webcals?)(:\/\/|%3a%2f%2f)/giu;
 
 const listSeparator = /(?:[,;]|%(?:09|0[ad]|20|2c|3b))$/iu;
 
@@ -241,11 +240,7 @@ function parseReference(candidate: string) {
 }
 
 function referencePath(url: FeedUrl) {
-  return JSON.stringify([
-    url.protocol,
-    url.host,
-    trimUrlSuffix(url.pathname, "/").split("/").map(decodedUrl),
-  ]);
+  return JSON.stringify([url.host, trimUrlSuffix(url.pathname, "/").split("/").map(decodedUrl)]);
 }
 
 function countParameters(params: FeedUrl["searchParams"]) {
@@ -272,12 +267,24 @@ function referenceText(token: string, start: RegExpExecArray) {
   const [segment = ""] = encoded.split("/", 1);
   const path = segment.slice(start[0].length);
   const escapedComponent = /%(?:2f|3f)/iu.test(path) && !/[?#=]/u.test(path);
-  const [candidate = ""] = decodedUrl(escapedComponent ? segment : encoded).split(/\s/u, 1);
+  const [candidate = ""] = decodedUrl(escapedComponent ? segment : encoded).split(/[\s<>"`]/u, 1);
 
   return candidate;
 }
 
-/** Scan the outer URL and disjoint inner references. Drop an unfinished query item before the next reference. */
+/** A raw link in a query or fragment can end at the outer parameter separator. */
+function rawParameterPath(token: string, start: RegExpExecArray, candidate: string) {
+  if (start[1] !== "://" || token[start.index - 1] !== "=") return undefined;
+
+  const separator = candidate.indexOf("&");
+  const query = candidate.indexOf("?");
+
+  return separator !== -1 && (query === -1 || separator < query)
+    ? candidate.slice(0, separator)
+    : undefined;
+}
+
+/** Scan the outer URL and disjoint inner references without cutting decoded query parameters. */
 function tokenHasReference(
   token: string,
   matches: (candidate: string, partialQuery?: boolean) => boolean,
@@ -287,7 +294,10 @@ function tokenHasReference(
 
   if (first === undefined) return false;
 
-  if (matches(referenceText(token.slice(first.index), first))) return true;
+  const full = referenceText(token.slice(first.index), first);
+  const path = rawParameterPath(token, first, full);
+
+  if (matches(full) || (path !== undefined && matches(path))) return true;
 
   let previous = first;
 
@@ -295,7 +305,11 @@ function tokenHasReference(
     const segment = token.slice(previous.index, start.index);
     const candidate = referenceText(segment, previous);
 
-    if (listSeparator.test(segment) || candidate.includes("#")) {
+    const parameter = rawParameterPath(token, previous, candidate);
+
+    if (parameter !== undefined && matches(parameter)) return true;
+
+    if (previous[1] !== "://" || listSeparator.test(segment) || candidate.includes("#")) {
       if (matches(candidate)) return true;
     } else {
       const query = candidate.indexOf("?");
@@ -311,7 +325,12 @@ function tokenHasReference(
     previous = start;
   }
 
-  return previous !== first && matches(referenceText(token.slice(previous.index), previous));
+  if (previous === first) return false;
+
+  const tail = referenceText(token.slice(previous.index), previous);
+  const parameter = rawParameterPath(token, previous, tail);
+
+  return matches(tail) || (parameter !== undefined && matches(parameter));
 }
 
 /** Match complete feed paths with their required query parameters in any order. */
@@ -344,7 +363,7 @@ function feedReferences(urls: ReadonlyArray<string>) {
 
     return references.some(
       ({ bareOrigin, parameters: required }) =>
-        (!bareOrigin || (!partialQuery && parameters.size === 0)) &&
+        (!bareOrigin || (!partialQuery && parameters.size === 0 && url.hash === "")) &&
         required.every(([pair, count]) => (parameters.get(pair) ?? 0) >= count),
     );
   };
@@ -414,10 +433,13 @@ export const applyIcsFeed = Effect.fn(function* (
           !Predicate.isTagged(error, "SqlError") &&
           !Predicate.isTagged(error, "NotFound") &&
           !Predicate.isTagged(error, "StaleWrite"),
-        () =>
+        (error) =>
           new IcsFeedError({
             kind: "parse",
-            message: "Feed does not contain a valid iCalendar snapshot",
+            message:
+              Predicate.isTagged(error, "IcsError") && error.reason === "feedReference"
+                ? "Feed events contain the subscription address"
+                : "Feed does not contain a valid iCalendar snapshot",
           }),
       ),
     );

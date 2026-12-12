@@ -15,6 +15,8 @@ const handoff =
 
 const target = "https://cdn.example.test/export?key=music%2Cclub%3Bparents%26staff";
 
+const access = "https://school.example.test/schedule?token=synthetic-test";
+
 const eventLines = (uid: string, ...properties: string[]) =>
   ["BEGIN:VEVENT", `UID:${uid}`, "DTSTART:20260102T093000Z", ...properties, "END:VEVENT"].join(
     "\r\n",
@@ -31,7 +33,7 @@ const snapshot = (...entries: string[]) => ({
     "",
   ].join("\r\n"),
   configuredUrl: source,
-  redirectUrls: [intermediate, handoff],
+  redirectUrls: [intermediate, handoff, access],
   validators: { effectiveUrl: target, etag: null, lastModified: null },
 });
 
@@ -52,7 +54,7 @@ layer(storeLayer)((it) => {
         `${source}%20trip`,
         "https://school.example.test/Cal",
         "https://school.example.test:444/cal",
-        "http://school.example.test/cal?view=school",
+        `${intermediate}#/event/5`,
         `${intermediate}meetings`,
         `${intermediate}?view=school`,
         `${intermediate}?next=https://public.example.test/event/5`,
@@ -95,6 +97,24 @@ layer(storeLayer)((it) => {
         const state = yield* store.getSyncState(id);
 
         for (const description of [
+          ...[source, access, handoff, target].flatMap((address) => {
+            const encoded = encodeURIComponent(address);
+            const next = "https://public.example.test/";
+
+            return [
+              `https://portal.example.test/?a=${encoded}&b=${next}`,
+              `https://portal.example.test/?a=${encoded}&b=${encodeURIComponent(next)}`,
+              `https://portal.example.test/#a=${encoded}&b=${next}`,
+              `https://portal.example.test/?a=${address}&b=1`,
+              `https://portal.example.test/#a=${address}&b=1`,
+              `https://portal.example.test/?a=${address}&b=${next}`,
+              `https://portal.example.test/?a=${address}&extra=1&b=${next}`,
+              `x%7C${encoded}`,
+              `x%3A${encoded}`,
+              `https://portal.example.test/?state=${encodeURIComponent(JSON.stringify({ u: address }))}`,
+              address.replace("https:", "http:"),
+            ];
+          }),
           `Open (${source}).`,
           `Open ${source}?view=school`,
           "Open 'WEBCALS://SCHOOL.EXAMPLE.TEST:443/cal/#details'",
@@ -122,7 +142,7 @@ layer(storeLayer)((it) => {
           ).pipe(Effect.flip);
 
           assert.instanceOf(rejected, IcsFeedError);
-          assert.equal(rejected.message, "Feed does not contain a valid iCalendar snapshot");
+          assert.equal(rejected.message, "Feed events contain the subscription address");
           assert.deepEqual(yield* store.getEvent(id, uid), original);
           assert.deepEqual(yield* store.getSyncState(id), state);
         }
