@@ -67,8 +67,14 @@
   display: none;
 }
 
+.today-overview > .fd-member-picker {
+  grid-column: 1 / -1;
+}
+
 .today-dashboard[data-density="wall"] > .today-overview {
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   padding: 0.25rem 0.2rem;
   background: transparent;
   font-size: var(--fd-orchard-wall-text);

@@ -1,11 +1,13 @@
 import { Agenda, AgendaEvents } from "#components/agenda";
 import { ChoreProgressCard } from "#components/chore-progress-card";
 import { MemberAvatar } from "#components/member-avatar";
+import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
+import type { Member } from "@fridgedoor/domain/calendar";
 import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -48,9 +50,13 @@ const ChoreWriteFailure = Schema.Struct({
   reason: CompletionWriteError,
 });
 
+const MemberFilter = MemberPickerEvents.cases.PickedMember.fields.memberId;
+
 const Message = UiSchema.TaggedEnum({
   ...todayClockMessageFields,
   ReceivedHouseholdChange: {},
+  PickedMember: { memberId: MemberFilter },
+  ReceivedMembers: {},
   ClickedRetry: {},
   ClickedChoresRetry: {},
   ToggledChore: { day: DayFields.day, target: TaskCompletionTarget, checked: Schema.Boolean },
@@ -97,6 +103,38 @@ export class WriteTodayChore extends Command.Service<WriteTodayChore>()("today/W
 
 const choreSlotId = ({ taskId, occurrenceKey, partOfDay, memberId }: TaskCompletionTarget) =>
   JSON.stringify([taskId, occurrenceKey, partOfDay, memberId ?? null]);
+
+type Roster = ReadonlyArray<typeof Member.Type>;
+
+const hasMember = (members: Roster, memberId: string) => members.some(({ id }) => id === memberId);
+
+function todayQuery({
+  model: { now, memberId },
+  props: { timeZone },
+  queries: { members },
+}: {
+  readonly model: { readonly now: string | null; readonly memberId: string | null };
+  readonly props: { readonly timeZone: string };
+  readonly queries: { readonly members: AsyncResult.AsyncResult<Roster, unknown> };
+}): typeof TaskOccurrenceQuery.Type | undefined {
+  if (now === null) return undefined;
+
+  const { query } = todayRange(now, timeZone);
+
+  if (memberId === null) return query;
+
+  return Option.exists(AsyncResult.value(members), (roster) => hasMember(roster, memberId))
+    ? { ...query, members: [memberId] }
+    : undefined;
+}
+
+function showsChoreSlot(slotMemberId: string | null, memberId: string | null, roster?: Roster) {
+  if (slotMemberId === null) return true;
+
+  return memberId === null
+    ? roster === undefined || hasMember(roster, slotMemberId)
+    : slotMemberId === memberId;
+}
 
 const sameOccurrence = (event: Occurrence, selection: typeof Selection.cases.Occurrence.Type) =>
   event.event.calendarId === selection.calendarId && event.id === selection.occurrenceId;
@@ -172,6 +210,7 @@ export const TodayDashboardNoDeps = Html.component({
     visible: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
     day: Schema.NullOr(DayFields.day),
+    memberId: MemberFilter,
     selection: Schema.NullOr(Selection),
     pendingChores: Schema.Array(Schema.String),
     choreError: Schema.NullOr(ChoreWriteFailure),
@@ -180,17 +219,20 @@ export const TodayDashboardNoDeps = Html.component({
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
-    members: { query: ListMembers, args: () => ({}) },
+    members: {
+      query: ListMembers,
+      args: () => ({}),
+      onChange: (result) =>
+        AsyncResult.isSuccess(result) && !result.waiting ? Message.ReceivedMembers() : undefined,
+    },
     chores: {
       query: ListTaskOccurrences,
-      args: ({ model, props }) =>
-        model.now === null ? undefined : todayRange(model.now, props.timeZone).query,
+      args: todayQuery,
       dropPrevious: true,
     },
     occurrences: {
       query: ListEventOccurrences,
-      args: ({ model, props }) =>
-        model.now === null ? undefined : todayRange(model.now, props.timeZone).query,
+      args: todayQuery,
       dropPrevious: true,
       onChange: (result) =>
         AsyncResult.isSuccess(result) && !result.waiting
@@ -203,6 +245,7 @@ export const TodayDashboardNoDeps = Html.component({
     visible: false,
     now: null,
     day: null,
+    memberId: null,
     selection: null,
     pendingChores: [],
     choreError: null,
@@ -230,14 +273,40 @@ export const TodayDashboardNoDeps = Html.component({
         : next;
     },
     ReceivedHouseholdChange: ($) => $.run(RefreshToday.make({ area: "all" })),
+    PickedMember: ($, { memberId }) => {
+      const roster = AsyncResult.value($.queries.members);
+
+      if (memberId !== null && !Option.exists(roster, (members) => hasMember(members, memberId)))
+        return $.model;
+
+      return memberId === $.model.memberId ? $.model : $.evolve({ memberId, selection: null });
+    },
+    ReceivedMembers: ($) => {
+      const { memberId } = $.model;
+      const result = $.queries.members;
+
+      return memberId !== null &&
+        AsyncResult.isSuccess(result) &&
+        !result.waiting &&
+        !hasMember(result.value, memberId)
+        ? $.evolve({ memberId: null, selection: null })
+        : $.model;
+    },
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
     ToggledChore: ($, { day, target, checked }) => {
       const result = $.queries.chores;
       const { pendingChores, choreError } = $.model;
       const slotId = choreSlotId(target);
+      const memberId = target.memberId ?? null;
+      const roster = Option.getOrUndefined(AsyncResult.value($.queries.members));
 
-      if ($.model.day !== day || !AsyncResult.isSuccess(result) || pendingChores.includes(slotId))
+      if (
+        !AsyncResult.isSuccess(result) ||
+        $.model.day !== day ||
+        pendingChores.includes(slotId) ||
+        !showsChoreSlot(memberId, $.model.memberId, roster)
+      )
         return $.model;
 
       const occurrence = result.value.find(
@@ -247,7 +316,7 @@ export const TodayDashboardNoDeps = Html.component({
           item.partOfDay === target.partOfDay,
       );
 
-      const slot = occurrence?.slots.find(({ memberId }) => memberId === (target.memberId ?? null));
+      const slot = occurrence?.slots.find((slot) => slot.memberId === memberId);
 
       if (checked ? slot?.status !== "pending" && slot?.status !== "late" : slot?.status !== "done")
         return $.model;
@@ -302,7 +371,7 @@ export const TodayDashboardNoDeps = Html.component({
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedHouseholdChange())),
       ),
   ],
-  view: (h, { now, selection, pendingChores, choreError }) => {
+  view: (h, { now, memberId, selection, pendingChores, choreError }) => {
     const { timeZone, locale, density, taskBoardHref } = h.props;
     const { calendars, members, occurrences } = h.queries;
     const chores = h.queries.chores;
@@ -320,7 +389,12 @@ export const TodayDashboardNoDeps = Html.component({
         ? null
         : new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(date);
 
-    const choreRows = Option.getOrUndefined(AsyncResult.value(chores));
+    const roster = Option.getOrUndefined(AsyncResult.value(members));
+
+    const choreRows = Option.getOrUndefined(AsyncResult.value(chores))?.map((occurrence) => ({
+      ...occurrence,
+      slots: occurrence.slots.filter((slot) => showsChoreSlot(slot.memberId, memberId, roster)),
+    }));
 
     const choreLoadError = AsyncResult.isFailure(chores)
       ? h.div
@@ -369,7 +443,7 @@ export const TodayDashboardNoDeps = Html.component({
         : ChoreProgressCard(h, {
             occurrences: choreRows,
             unfinishedFirst: wall,
-            members: AsyncResult.getOrElse(members, () => []),
+            members: roster ?? [],
             onToggle: (target, checked) =>
               Message.ToggledChore({ day: range.dates.from, target, checked }),
             isPending: (target) => pendingChores.includes(choreSlotId(target)),
@@ -427,14 +501,28 @@ export const TodayDashboardNoDeps = Html.component({
       }
 
       const day = range.dates.from;
-      const all = occurrencesOnDay(occurrences.value, range);
+      const rosterById = new Map(members.value.map((member) => [member.id, member]));
+
+      const calendarOwners = new Map(
+        calendars.value.map(({ value, ownerId }) => [value.id, ownerId]),
+      );
+
+      const visibleOccurrences = occurrences.value.filter(({ event }) => {
+        const ownerId = calendarOwners.get(event.calendarId);
+
+        return memberId === null
+          ? ownerId !== undefined && (ownerId === null || rosterById.has(ownerId))
+          : ownerId === memberId;
+      });
+
+      const all = occurrencesOnDay(visibleOccurrences, range);
       const schedule = wall ? projectToday(all, now, range) : null;
       const hero = schedule?.hero ?? null;
 
       const ownerOf = (calendarId: string) => {
-        const calendar = calendars.value.find(({ value }) => value.id === calendarId);
+        const ownerId = calendarOwners.get(calendarId);
 
-        return members.value.find(({ id }) => id === calendar?.ownerId);
+        return ownerId == null ? undefined : rosterById.get(ownerId);
       };
 
       const selected =
@@ -539,26 +627,29 @@ export const TodayDashboardNoDeps = Html.component({
       .class("today-dashboard")
       .attr("data-density", density ?? "standard")
       .children(
-        h.header
-          .class("today-overview")
-          .children(
-            h.div
-              .class("today-overview-copy")
-              .children(
-                h.h1("Today"),
-                range &&
-                  h.time
-                    .class("today-overview-date")
-                    .attr("datetime", range.dates.from)
-                    .children(dateLabel),
-                now &&
-                  h.time
-                    .class("today-clock")
-                    .attrs({ datetime: now, "aria-live": "off" })
-                    .children(clockLabel),
-              ),
-            !wall && OrchardIllustration(h),
-          ),
+        h.header.class("today-overview").children(
+          h.div
+            .class("today-overview-copy")
+            .children(
+              h.h1("Today"),
+              range &&
+                h.time
+                  .class("today-overview-date")
+                  .attr("datetime", range.dates.from)
+                  .children(dateLabel),
+              now &&
+                h.time
+                  .class("today-clock")
+                  .attrs({ datetime: now, "aria-live": "off" })
+                  .children(clockLabel),
+            ),
+          !wall && OrchardIllustration(h),
+          roster &&
+            MemberPicker(h, {
+              props: { members: roster, value: memberId },
+              onEmit: { PickedMember: Message.PickedMember },
+            }),
+        ),
         calendar(),
       );
   },
