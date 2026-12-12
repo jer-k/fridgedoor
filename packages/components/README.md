@@ -171,7 +171,9 @@ IdleDetector(h, {
   presses and movement, touch, wheel, click, input, focus entering the zone
   or a descendant, and captured descendant scrolling. Its passive listeners
   preserve native focus, typing and gestures, and coexist with the
-  consumer's own Effect UI mount.
+  consumer's own Effect UI mount. Programmatic focus and scrolling also
+  count as activity. Keep auto-scrolling content outside the zones if it
+  should leave the detector idle.
 
 The timer follows the component's lifetime. Each zone removes its listeners
 when removed, and the timer stops when the detector is idle or unmounted.
