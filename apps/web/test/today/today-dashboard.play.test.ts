@@ -5,14 +5,16 @@ import { expect, it } from "@effect/vitest";
 import { type Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { TaskOccurrence } from "@fridgedoor/domain/tasks";
-import { Deferred, Effect, Layer, Queue, Stream } from "effect";
+import { Deferred, Effect, Layer, Queue, Schema, Stream } from "effect";
 import { TestClock } from "effect/testing";
+import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import {
   RefreshToday,
   TodayDashboardNoDeps,
+  TodayFilterEvents,
   WriteTodayChore,
 } from "../../src/today/today-dashboard.ts";
 import { exampleOccurrence, household } from "../tasks/board-fixtures.ts";
@@ -33,7 +35,29 @@ const eventButton = (name: RegExp) => HtmlLocator.role("button", { name });
 
 const checkbox = (name: string) => HtmlLocator.role("checkbox", { name });
 
+const person = (name: string) => HtmlLocator.role("radio", { name });
+
 const noChoreWrites = WriteTodayChore.toLayer(() => Effect.die("Unexpected chore write"));
+
+const ControlledToday = Html.component({
+  name: "ControlledToday",
+  model: Schema.NullOr(Schema.String),
+  message: TodayFilterEvents,
+}).make({
+  init: () => null,
+  update: {
+    PickedMember: (_, { memberId }) => memberId,
+    UnavailableMember: () => null,
+  },
+  view: (h, memberId) =>
+    TodayDashboardNoDeps(h, {
+      props: { ...props, memberId: memberId ?? undefined },
+      onEmit: {
+        PickedMember: TodayFilterEvents.PickedMember,
+        UnavailableMember: TodayFilterEvents.UnavailableMember,
+      },
+    }),
+});
 
 it.effect("refreshes occurrences, calendar ownership and members on ready and changed", () =>
   Effect.gen(function* () {
@@ -63,7 +87,11 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
       yield* play.expect(HtmlLocator.role("heading", { name: /^Pickup$/ })).toExist();
-      yield* play.expect(Locator.text("Ada")).toExist();
+
+      const heroOwner = (name: string) =>
+        Locator.inside(Locator.tag("article"), Locator.text(name, { exact: true }));
+
+      yield* play.expect(heroOwner("Ada")).toExist();
       yield* play.expect(checkbox("Bring in the mail")).toExist();
 
       for (const [index, signal] of (["ready", "changed"] as const).entries()) {
@@ -71,7 +99,7 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
         yield* Queue.offer(changes, signal);
         yield* TestHost.settle;
         yield* play.expect(HtmlLocator.role("heading", { name: titles[revision] })).toExist();
-        yield* play.expect(Locator.text(names[revision] ?? "")).toExist();
+        yield* play.expect(heroOwner(names[revision] ?? "")).toExist();
         yield* play.expect(checkbox(chores[revision] ?? "")).toExist();
       }
 
@@ -111,6 +139,194 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
 
     expect(closed).toBe(1);
   }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("keeps the latest person's plans and slots when earlier filter reads arrive last", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(midnight);
+    const adaPlans = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const maxPlans = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const adaChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+    const maxChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+    const adaPlan = timed("Library visit", "2026-12-02T18:10:00Z", "2026-12-02T18:30:00Z");
+    const maxPlan = timed("Swim lesson", "2026-12-02T18:30:00Z", "2026-12-02T19:00:00Z", "pool");
+
+    const packing = exampleOccurrence("Pack bags", {
+      completion: "each",
+      assignees: ["ada", "max"],
+      slots: [
+        { memberId: "ada", status: "pending", at: null, completedBy: null },
+        { memberId: "max", status: "done", at: null, completedBy: null },
+      ],
+    });
+
+    const shared = exampleOccurrence("Set the table", { assignees: ["ada", "max"] });
+    const reads: Array<string> = [];
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ControlledToday, {});
+      const adaHero = HtmlLocator.role("heading", { name: "Library visit" });
+      const maxHero = HtmlLocator.role("heading", { name: "Swim lesson" });
+      const adaSlot = checkbox("Pack bags, Ada");
+      const maxSlot = checkbox("Pack bags, Max");
+
+      yield* play.expect(person("Everyone")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(adaHero).toExist();
+      yield* play.expect(eventButton(/Swim lesson/)).toExist();
+      yield* play.expect(Locator.text("1 of 3 done")).toExist();
+
+      yield* play.click(person("Ada"));
+      yield* play.expect(Locator.text("Loading today’s calendar…")).toExist();
+      yield* play.expect(adaHero).toBeAbsent();
+      yield* play.expect(eventButton(/Swim lesson/)).toBeAbsent();
+      yield* play.expect(Locator.text("Loading today’s chores…")).toExist();
+      yield* play.expect(adaSlot).toBeAbsent();
+      yield* play.expect(maxSlot).toBeAbsent();
+      yield* play.expect(Locator.text("1 of 3 done")).toBeAbsent();
+
+      yield* play.click(person("Max"));
+      yield* play.expect(person("Max")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(maxHero).toBeAbsent();
+      yield* Deferred.succeed(maxPlans, [maxPlan]);
+      yield* Deferred.succeed(maxChores, [packing, shared]);
+      yield* play.expect(maxHero).toExist();
+      yield* play.expect(maxSlot).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(checkbox("Set the table, Ada, Max")).toExist();
+      yield* play.expect(Locator.text("1 of 2 done")).toExist();
+
+      yield* Deferred.succeed(adaPlans, [adaPlan]);
+      yield* Deferred.succeed(adaChores, [packing]);
+      yield* TestHost.settle;
+      expect(reads).toEqual(
+        expect.arrayContaining(["Ada plans completed", "Ada chores completed"]),
+      );
+      yield* play.expect(adaHero).toBeAbsent();
+      yield* play.expect(adaSlot).toBeAbsent();
+      yield* play.expect(maxHero).toExist();
+      yield* play.expect(maxSlot).toExist();
+      yield* play.expect(Locator.text("1 of 2 done")).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          RefreshToday.layer,
+          noChoreWrites,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListCalendars.toLayer(() =>
+            Effect.succeed([
+              baseCalendar,
+              { ...baseCalendar, value: { ...baseCalendar.value, id: "pool" }, ownerId: "max" },
+            ]),
+          ),
+          ListEventOccurrences.toLayer(({ members }) => {
+            if (members === undefined) return Effect.succeed([adaPlan, maxPlan]);
+
+            if (members[0] === "max") {
+              expect(members).toEqual(["max"]);
+
+              return Deferred.await(maxPlans);
+            }
+
+            expect(members).toEqual(["ada"]);
+
+            return Deferred.await(adaPlans).pipe(
+              Effect.tap(() => Effect.sync(() => reads.push("Ada plans completed"))),
+              Effect.uninterruptible,
+            );
+          }),
+          ListTaskOccurrences.toLayer(({ members }) => {
+            if (members === undefined) return Effect.succeed([packing, shared]);
+
+            if (members[0] === "max") {
+              expect(members).toEqual(["max"]);
+
+              return Deferred.await(maxChores);
+            }
+
+            expect(members).toEqual(["ada"]);
+
+            return Deferred.await(adaChores).pipe(
+              Effect.tap(() => Effect.sync(() => reads.push("Ada chores completed"))),
+              Effect.uninterruptible,
+            );
+          }),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
+);
+
+it.effect("falls back to Everyone when the selected member disappears on refresh", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(midnight);
+    const changes = yield* Queue.unbounded<"changed">();
+    const everyonePlans = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const everyoneChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+    const adaPlan = timed("Library visit", "2026-12-02T18:10:00Z", "2026-12-02T18:30:00Z");
+
+    const adaChore = exampleOccurrence("Pack lunch", {
+      completion: "each",
+      assignees: ["ada"],
+      slots: [{ memberId: "ada", status: "done", at: null, completedBy: null }],
+    });
+
+    let roster = household;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(ControlledToday, {});
+      const hero = HtmlLocator.role("heading", { name: "Library visit" });
+      const packed = checkbox("Pack lunch, Ada");
+
+      yield* play.expect(hero).toExist();
+      yield* play.expect(packed).toExist();
+      yield* play.click(person("Ada"));
+      yield* play.expect(hero).toExist();
+      yield* play.expect(packed).toExist();
+
+      roster = household.filter(({ id }) => id !== "ada");
+      yield* Queue.offer(changes, "changed");
+      yield* Effect.yieldNow;
+      yield* TestHost.settle;
+      yield* play.expect(person("Everyone")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(person("Ada")).toBeAbsent();
+      yield* play.expect(hero).toBeAbsent();
+      yield* play.expect(packed).toBeAbsent();
+      yield* play.expect(Locator.text("1 of 1 done")).toBeAbsent();
+
+      yield* Deferred.succeed(everyonePlans, []);
+      yield* Deferred.succeed(everyoneChores, [exampleOccurrence("Pack lunch")]);
+      yield* play.expect(hero).toBeAbsent();
+      yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
+      yield* play.expect(checkbox("Pack lunch")).toExist();
+      yield* play.expect(Locator.text("0 of 1 done")).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          RefreshToday.layer,
+          noChoreWrites,
+          Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
+          ListMembers.toLayer(() => Effect.sync(() => roster)),
+          ListCalendars.toLayer(() => Effect.succeed([baseCalendar])),
+          ListEventOccurrences.toLayer(({ members }) =>
+            Effect.suspend(() =>
+              roster === household || members !== undefined
+                ? Effect.succeed([adaPlan])
+                : Deferred.await(everyonePlans),
+            ),
+          ),
+          ListTaskOccurrences.toLayer(({ members }) =>
+            Effect.suspend(() =>
+              roster === household || members !== undefined
+                ? Effect.succeed([adaChore])
+                : Deferred.await(everyoneChores),
+            ),
+          ),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
 );
 
 it.effect("drops the old day at midnight and ignores its late in-flight refresh", () =>
@@ -188,7 +404,7 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
             });
           }),
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
-          ListCalendars.toLayer(() => Effect.succeed([baseCalendar])),
+          ListCalendars.toLayer(() => Effect.succeed([{ ...baseCalendar, ownerId: null }])),
           ListMembers.toLayer(() => Effect.succeed([])),
           ListEventOccurrences.toLayer(({ from }) => {
             if (from === "2026-12-02T08:00:00Z") return Deferred.await(newer);
@@ -225,6 +441,7 @@ it.effect("shows the load failure and retries to an empty day", () =>
       unavailable = false;
       yield* play.click(HtmlLocator.role("button", { name: "Try again" }));
       yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
+      yield* play.expect(HtmlLocator.role("radiogroup", { name: "Filter by person" })).toBeAbsent();
       yield* play.expect(checkbox("Wash towels")).toExist();
     }).pipe(
       Effect.provide(
@@ -281,7 +498,7 @@ it.effect(
       let refetch = false;
 
       yield* Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+        const play = yield* HtmlPlay.make(ControlledToday, {});
         const ada = checkbox("Pack lunches, Ada · Morning");
 
         const checked = (value: boolean) =>
@@ -297,6 +514,14 @@ it.effect(
         yield* play.click(ada);
         expect(writes).toBe(1);
         yield* play.expect(ada).toBeFocused();
+
+        yield* play.click(person("Max"));
+        yield* play.expect(ada).toBeAbsent();
+        yield* play.expect(checkbox("Pack lunches, Max · Morning")).toBeDisabled();
+        yield* play.click(person("Everyone"));
+        yield* play.expect(saving).toExist();
+        yield* play.click(ada);
+        expect(writes).toBe(1);
 
         yield* Deferred.fail(failedWrite, "unavailable");
         yield* play

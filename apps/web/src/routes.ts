@@ -1,3 +1,4 @@
+import { Id } from "@fridgedoor/domain/calendar";
 import { Route } from "effect/ui";
 import { Option, Schema } from "effect";
 
@@ -18,7 +19,7 @@ const redirectToTasks: Route.Redirect["to"] = (_, search) =>
 
 export const AppRoute = Route.union(
   {
-    Today: Route.make("/today", { search: tasksSearch }),
+    Today: Route.make("/today", { search: { ...tasksSearch, member: Schema.optional(Id) } }),
     Tasks: Route.make("/tasks", { search: tasksSearch }),
     Settings: Route.make("/settings", { search: tasksSearch }),
     NotFound: Route.make("/*"),

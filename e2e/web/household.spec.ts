@@ -358,6 +358,140 @@ test.describe("Today dashboard", () => {
     await expect(plants).toBeFocused();
     await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
   });
+
+  test("filters the wall dashboard by person and returns to Everyone after removal", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const api = `${emptyHousehold}/api`;
+    const timeZone = "America/Los_Angeles";
+    const search = "?view=by-person&density=wall";
+    await page.clock.setFixedTime(new Date("2026-12-02T18:00:00Z"));
+
+    for (const [id, name, title, startsAt] of [
+      ["ada", "Ada", "Library visit", "2026-12-02T18:15:00Z"],
+      ["max", "Max", "Swim lesson", "2026-12-02T19:30:00Z"],
+    ] as const) {
+      const colour = "#27634c";
+      const member = await request.post(`${api}/members`, { data: { id, name, colour } });
+      expect(member.status()).toBe(201);
+
+      const calendar = await request.post(`${api}/calendars`, {
+        data: { value: { id, name, colour, timeZone }, ownerId: id, source: "local" },
+      });
+
+      expect(calendar.status()).toBe(201);
+
+      const event = await request.post(`${api}/calendars/${id}/events`, {
+        data: {
+          event: { uid: id, calendarId: id, title, start: UtcValue.make({ value: startsAt }) },
+          overrides: [],
+        },
+      });
+
+      expect(event.status()).toBe(201);
+    }
+
+    for (const [id, title, completion] of [
+      ["bags", "Pack bags", "each"],
+      ["plants", "Water plants", "any"],
+    ] as const) {
+      const task = await request.post(`${api}/tasks`, {
+        data: {
+          id,
+          title,
+          completion,
+          assignees: ["ada", "max"],
+          schedule: OnceSchedule.make({ due: DateValue.make({ value: "2020-01-01" }) }),
+          partsOfDay: [],
+          position: 0,
+        },
+      });
+
+      expect(task.status()).toBe(201);
+    }
+
+    await page.goto(`${emptyHousehold}/today${search}`);
+    const picker = page.getByRole("radiogroup", { name: "Filter by person" });
+    const everyone = picker.getByRole("radio", { name: "Everyone" });
+    const ada = picker.getByRole("radio", { name: "Ada" });
+    const max = picker.getByRole("radio", { name: "Max" });
+    const chores = page.getByRole("region", { name: "Chores", exact: true });
+    const adaSlot = chores.getByRole("checkbox", { name: "Pack bags, Ada" });
+    const maxSlot = chores.getByRole("checkbox", { name: "Pack bags, Max" });
+    const adaHero = page.getByRole("heading", { name: "Library visit" });
+    const maxHero = page.getByRole("heading", { name: "Swim lesson" });
+
+    await expect(everyone).toBeChecked();
+    await expect(adaHero).toBeVisible();
+    await expect(page.getByRole("button", { name: /Swim lesson/ })).toBeVisible();
+    await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
+
+    await ada.tap();
+    await expect(ada).toBeChecked();
+    await expect(page.getByRole("button", { name: /Swim lesson/ })).toHaveCount(0);
+    await expect(maxSlot).toHaveCount(0);
+    await expect(chores.getByRole("checkbox", { name: "Water plants, Ada, Max" })).toBeVisible();
+    await expect(chores.getByRole("status")).toHaveText("0 of 2 done");
+    await expectNoPageOverflow(page);
+
+    await max.tap();
+    await expect(max).toBeChecked();
+    await expect(maxHero).toBeVisible();
+    await expect(adaHero).toHaveCount(0);
+    await expect(adaSlot).toHaveCount(0);
+    await expect(maxSlot).toBeVisible();
+    await expect(chores.getByRole("status")).toHaveText("0 of 2 done");
+
+    const todayURL = `${emptyHousehold}/today${search}`;
+    await expect(page).toHaveURL(`${todayURL}&member=max`);
+    await page.reload();
+    await expect(max).toBeChecked();
+    await expect(maxHero).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(`${todayURL}&member=ada`);
+    await expect(ada).toBeChecked();
+    await expect(adaHero).toBeVisible();
+    await expect(maxSlot).toHaveCount(0);
+    await page.goForward();
+    await expect(max).toBeChecked();
+    await expect(maxHero).toBeVisible();
+    await everyone.tap();
+    await expect(page).toHaveURL(todayURL);
+    await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
+    await page.goto(`${todayURL}&member=unknown`);
+    await expect(everyone).toBeChecked();
+    await expect(page).toHaveURL(todayURL);
+    await max.tap();
+    await expect(max).toBeChecked();
+
+    for (const path of ["calendars/max", "members/max"]) {
+      const resource = await request.get(`${api}/${path}`);
+      expect(resource.ok()).toBe(true);
+      const { version } = await resource.json();
+      const removed = await request.delete(`${api}/${path}`, { params: { version } });
+      expect(removed.status()).toBe(204);
+    }
+
+    await expect(everyone).toBeChecked();
+    await expect(max).toHaveCount(0);
+    await expect(maxHero).toHaveCount(0);
+    await expect(adaHero).toBeVisible();
+    await expect(adaSlot).toBeVisible();
+    await expect(maxSlot).toHaveCount(0);
+    await expect(chores.getByRole("status")).toHaveText("0 of 2 done");
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(nav.getByRole("link", { name: "Tasks" })).toHaveAttribute(
+      "href",
+      `/tasks${search}`,
+    );
+    await expect(nav.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      `/settings${search}`,
+    );
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
+  });
 });
 
 test("sets up a household, assigns the first task, completes it and undoes it", async ({

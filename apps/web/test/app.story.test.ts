@@ -17,13 +17,13 @@ it.effect("uses the changed route for shell navigation without losing the task v
   }),
 );
 
-it("parses wall Today links and keeps task preferences in the home redirect", () => {
+it("parses a Today member ID and keeps only task preferences in the home redirect", () => {
   const search = { view: "by-person", density: "wall" } as const;
 
-  expect(AppRoute.parse("/today?view=by-person&density=wall")).toEqual(
-    Option.some(AppRoute.Today({ search })),
+  expect(AppRoute.parse("/today?view=by-person&density=wall&member=alex%20%26%20sam")).toEqual(
+    Option.some(AppRoute.Today({ search: { ...search, member: "alex & sam" } })),
   );
-  expect(AppRoute.parse("/?view=by-person&density=wall")).toEqual(
+  expect(AppRoute.parse("/?view=by-person&density=wall&member=ada")).toEqual(
     Option.some(AppRoute.Tasks({ search })),
   );
 });
