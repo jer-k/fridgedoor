@@ -183,6 +183,7 @@ test.describe("Today dashboard", () => {
 
     await expectOrchardBeside(overview, today);
     await expect(overview.getByText(date, { exact: true })).toBeHidden();
+    await expect(calendarPanel.getByRole("heading", { level: 3, name: date })).toBeVisible();
     await expect(calendarPanel.getByRole("button", { name: date })).toBeVisible();
     await expect(calendarPanel).toHaveCSS("border-top-width", "1px");
     await expect(calendarPanel.getByRole("region", { name: "Agenda" })).toHaveCSS(

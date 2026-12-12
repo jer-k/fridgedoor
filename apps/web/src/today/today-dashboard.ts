@@ -287,6 +287,7 @@ export const TodayDashboardNoDeps = Html.component({
               .attr("id", "today-agenda-heading")
               .children(wall ? "Remaining today" : "On the calendar"),
             Agenda(h, {
+              headingLevel: 3,
               props: {
                 occurrences: agendaOccurrences,
                 calendars: calendars.value,
