@@ -65,7 +65,11 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
       yield* play.expect(HtmlLocator.role("heading", { name: /^Pickup$/ })).toExist();
-      yield* play.expect(Locator.text("Owned by Ada")).toExist();
+
+      const heroOwner = (name: string) =>
+        Locator.inside(Locator.tag("article"), Locator.text(name, { exact: true }));
+
+      yield* play.expect(heroOwner("Ada")).toExist();
       yield* play.expect(checkbox("Bring in the mail")).toExist();
 
       for (const [index, signal] of (["ready", "changed"] as const).entries()) {
@@ -73,7 +77,7 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
         yield* Queue.offer(changes, signal);
         yield* TestHost.settle;
         yield* play.expect(HtmlLocator.role("heading", { name: titles[revision] })).toExist();
-        yield* play.expect(Locator.text(`Owned by ${names[revision] ?? ""}`)).toExist();
+        yield* play.expect(heroOwner(names[revision] ?? "")).toExist();
         yield* play.expect(checkbox(chores[revision] ?? "")).toExist();
       }
 
