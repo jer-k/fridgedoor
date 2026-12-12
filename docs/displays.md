@@ -75,13 +75,17 @@ times must be distinct, zero-padded 24-hour `HH:mm` values. The start minute is
 included and the end minute is excluded. An end before the start crosses
 midnight. Times follow the display's current local time zone. During daylight
 saving changes, each repeated minute follows the schedule both times, and
-skipped minutes do not occur.
+skipped minutes do not occur. The API stores the hours without a time zone.
+A separate client needs the display’s current zone to evaluate the schedule.
+Check whether the local minute is inside the window on each tick and on wake.
+That way a skipped start minute still activates the schedule after the jump.
 
 The first save creates version `1`. A change to an existing schedule increments
 its version. An identical write with the current or immediately preceding version
 returns the current schedule. A stale or conflicting change returns `409`
 `Conflict`. Invalid IDs and payloads return `400`. Database failures return
 `503` `DatabaseUnavailable`. Committed changes notify `GET /api/changes`.
+Retries and unchanged schedules send no notification.
 
 The generated Effect client exposes `client.displays.getNightSchedule({ params:
 { id } })` and `client.displays.updateNightSchedule({ params: { id }, payload })`.
