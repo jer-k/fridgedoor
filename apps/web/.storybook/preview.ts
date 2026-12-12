@@ -4,9 +4,11 @@ import "@fridgedoor/calendar/ui/base.css";
 import "@fridgedoor/calendar/ui/default.css";
 import "../../../packages/calendar/test/ui/month-demo.cases.css";
 import pagerBase from "@fridgedoor/components/pager/base.css?inline";
+import swipeActionsBase from "@fridgedoor/components/swipe-actions/base.css?inline";
 import carouselBase from "@fridgedoor/components/carousel/base.css?inline";
 import lightboxBase from "@fridgedoor/components/lightbox/base.css?inline";
 import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
+import swipeActionsDefault from "@fridgedoor/components/swipe-actions/default.css?inline";
 import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
 import overflowGroupBase from "@fridgedoor/components/overflow-group/base.css?inline";
@@ -22,6 +24,7 @@ import { styleLayers } from "./style-layers.ts";
 const carouselStyles = styleLayers({
   bases: {
     pager: pagerBase,
+    "swipe-actions": swipeActionsBase,
     carousel: carouselBase,
     lightbox: lightboxBase,
     "overflow-group": overflowGroupBase,
@@ -29,6 +32,7 @@ const carouselStyles = styleLayers({
   },
   themes: {
     pager: pagerDefault,
+    "swipe-actions": swipeActionsDefault,
     carousel: carouselDefault,
     lightbox: lightboxDefault,
     "overflow-group": overflowGroupDefault,

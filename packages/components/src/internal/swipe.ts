@@ -32,12 +32,16 @@ const touchOnly = "button, a, label";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
+const swipeViewports =
+  "[data-pager-viewport], [data-carousel-viewport], [data-swipe-actions-viewport]";
+
 interface SwipeOptions {
   readonly horizontal: () => boolean;
   readonly size: () => number;
   readonly mouse: () => boolean;
   readonly wheel: () => boolean;
   readonly blocked: () => boolean;
+  readonly cancelOnBlur?: boolean;
   readonly candidate?: () => void;
   readonly abandoned?: () => void;
   readonly start: () => void;
@@ -116,8 +120,7 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
   };
 
   const ownTarget = (event: Event) =>
-    event.target instanceof Element &&
-    event.target.closest("[data-pager-viewport], [data-carousel-viewport]") === node
+    event.target instanceof Element && event.target.closest(swipeViewports) === node
       ? event.target
       : null;
 
@@ -265,7 +268,7 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
   };
 
   node.addEventListener("pointerdown", pointerDown, { signal });
-  view.addEventListener("blur", clearPendingPointer, { signal });
+  view.addEventListener("blur", options.cancelOnBlur ? cancel : clearPendingPointer, { signal });
   document.addEventListener("pointerdown", competingTouch, { signal, capture: true });
   document.addEventListener("pointermove", pointerMove, {
     signal,

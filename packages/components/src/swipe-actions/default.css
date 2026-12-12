@@ -1,0 +1,40 @@
+:where([data-swipe-actions-root]) {
+  color-scheme: var(--fd-swipe-actions-scheme, light dark);
+  background: var(--fd-swipe-actions-surface, light-dark(#fff, #242426));
+  color: var(--fd-swipe-actions-ink, light-dark(#202024, #f7f7fa));
+  font: var(--fd-swipe-actions-font, 1rem system-ui, sans-serif);
+}
+
+:where([data-theme="light"]) {
+  --fd-swipe-actions-scheme: light;
+}
+
+:where([data-theme="dark"]) {
+  --fd-swipe-actions-scheme: dark;
+}
+
+:where([data-swipe-actions-viewport] > [data-part="actions"]) {
+  background: var(--fd-swipe-actions-tray, light-dark(#e7eef8, #303f53));
+}
+
+:where(
+  [data-swipe-actions-root] > [data-part="toggle"],
+  [data-swipe-actions-viewport] > [data-part="actions"] button
+) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 0;
+  background: var(--fd-swipe-actions-button, transparent);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(
+  [data-swipe-actions-root] > [data-part="toggle"],
+  [data-swipe-actions-viewport] > [data-part="actions"] button
+):focus-visible {
+  outline: 2px solid var(--fd-swipe-actions-focus, light-dark(#075abb, #a5cbff));
+  outline-offset: -3px;
+}
