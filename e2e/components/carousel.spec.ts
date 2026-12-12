@@ -18,6 +18,47 @@ async function openCarousel(page: Page, variant: string) {
   return { root, viewport };
 }
 
+/** Fix the spacing of real pointer events so driver latency cannot turn a flick into a drag. */
+async function flickCarousel(page: Page, viewport: Locator) {
+  const samples = await viewport.evaluateHandle((element) => {
+    const rewritten: string[] = [];
+
+    element.addEventListener(
+      "pointerdown",
+      (down) => {
+        if (!(down instanceof PointerEvent) || down.pointerType !== "mouse") return;
+        const startTime = down.timeStamp;
+
+        for (const [type, elapsed] of [
+          ["pointermove", 16],
+          ["pointerup", 32],
+        ] as const) {
+          window.addEventListener(
+            type,
+            (event) => {
+              if (event.pointerId !== down.pointerId || event.clientX >= down.clientX) return;
+              Object.defineProperty(event, "timeStamp", { value: startTime + elapsed });
+
+              if (event.timeStamp === startTime + elapsed) rewritten.push(type);
+            },
+            { capture: true, once: true },
+          );
+        }
+      },
+      { capture: true, once: true },
+    );
+
+    return rewritten;
+  });
+
+  try {
+    await drag(page, viewport, "mouse", -0.45);
+    expect(await samples.jsonValue()).toEqual(["pointermove", "pointerup"]);
+  } finally {
+    await samples.dispose();
+  }
+}
+
 test("a touch swipe changes the selected photo", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Touch drag uses the Chromium DevTools Protocol");
   const { root, viewport } = await openCarousel(page, "photo");
@@ -63,12 +104,12 @@ test("catching a long settle before the first snap releases from the visible sli
 for (const variant of ["mouse", "skip-snaps"]) {
   test(`a flick respects skipSnaps in the ${variant} case`, async ({ page }) => {
     const { root, viewport } = await openCarousel(page, variant);
-    await drag(page, viewport, "mouse", -0.45);
+    await flickCarousel(page, viewport);
 
     if (variant === "skip-snaps") {
       await expect(root.getByRole("status")).toHaveText("Glacier");
     } else {
-      await expect(root.getByRole("status")).not.toHaveText(/^(Dunes|Glacier)$/);
+      await expect(root.getByRole("status")).toHaveText("Canyon");
     }
   });
 }
