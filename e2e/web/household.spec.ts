@@ -977,7 +977,13 @@ test.describe("Calendar time views", () => {
               labels[index + 1]?.getBoundingClientRect().top ??
               label.parentElement!.getBoundingClientRect().bottom;
 
-            return label.scrollWidth > label.clientWidth ||
+            const time = document.createRange();
+            time.setStart(label.firstChild!, 0);
+            time.setEnd(label.firstChild!, label.textContent.split(/\s/)[0]!.length);
+
+            return time.getClientRects().length !== 1 ||
+              label.scrollWidth > label.clientWidth ||
+              label.scrollHeight > label.clientHeight ||
               label.getBoundingClientRect().bottom > bottom
               ? [label.textContent]
               : [];
@@ -993,7 +999,12 @@ test.describe("Calendar time views", () => {
 
           expect(bounds?.width).toBeGreaterThanOrEqual(target);
           expect(bounds?.height).toBeGreaterThanOrEqual(target);
-          expect(await header.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+          expect(
+            await header.evaluate(
+              (node) =>
+                node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight,
+            ),
+          ).toBe(true);
         }
 
         await expectNoPageOverflow(page);

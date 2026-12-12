@@ -82,8 +82,9 @@
   box-shadow: none;
 }
 
-.fd-time-grid[data-calendar-root][data-view] [data-part="day-column"][data-today] {
-  background-color: var(--fd-orchard-canvas);
+.fd-time-grid[data-calendar-root][data-view]
+  :is([data-part="day-column"], [data-part="day-header"])[data-today] {
+  background-color: var(--fd-orchard-tint);
 }
 
 .fd-time-grid[data-calendar-root][data-view]
@@ -211,7 +212,7 @@
 }
 
 .fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view]
-  :is([data-part="hour-label"], [data-part="day-header"]) {
+  :is([data-part="hour-label"], [data-part="all-day-label"], [data-part="day-header"]) {
   padding-inline: 0.15em;
   text-align: center;
   white-space: normal;

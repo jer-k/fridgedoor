@@ -86,4 +86,11 @@ test("the built Orchard card uses the bundled display and body fonts", async ({ 
   });
 
   expect(loaded).toEqual(expect.arrayContaining(["Fraunces", "Figtree"]));
+
+  for (const font of ["figtree", "fraunces"]) {
+    const license = await page.request.get(`/licenses/${font}-ofl.txt`);
+
+    await expect(license).toBeOK();
+    expect(await license.text()).toContain("SIL Open Font License, Version 1.1");
+  }
 });
