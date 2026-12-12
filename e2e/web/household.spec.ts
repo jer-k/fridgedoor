@@ -1702,13 +1702,27 @@ test.describe("Wall idle return", () => {
     }
 
     await enable(page, emptyHousehold);
+    const reads = new Set<import("@playwright/test").Request>();
+    const readPaths = /\/api\/(?:lists|displays)(?:[/?]|$)/u;
+
+    page.on("request", (read) => {
+      if (read.method() === "GET" && readPaths.test(read.url())) reads.add(read);
+    });
+    page.on("requestfinished", (read) => reads.delete(read));
+    page.on("requestfailed", (read) => reads.delete(read));
+
+    const advanceIdle = async (ms: number) => {
+      await expect.poll(() => reads.size).toBe(0);
+      await page.clock.fastForward(ms);
+    };
+
     await page.goto(`${emptyHousehold}/lists${search}&list=groceries`);
     await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
     await page.getByRole("button", { name: "New list" }).press("Enter");
     const name = page.getByRole("textbox", { name: "List name" });
 
     await name.fill("Camping");
-    await page.clock.fastForward(idleMs + 1_000);
+    await advanceIdle(idleMs + 1_000);
     await expect(name).toHaveValue("Camping");
     await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
 
@@ -1719,7 +1733,7 @@ test.describe("Wall idle return", () => {
     await items.fill(pasted);
     await switcher.getByRole("link", { name: "Errands" }).press("Enter");
     await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
-    await page.clock.fastForward(idleMs + 1_000);
+    await advanceIdle(idleMs + 1_000);
     await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
     await switcher.getByRole("link", { name: "Groceries" }).press("Enter");
     await expect(items).toHaveValue(pasted);
@@ -1734,12 +1748,33 @@ test.describe("Wall idle return", () => {
       await route.abort("connectionreset");
     });
 
-    await page.getByRole("button", { name: "Add items" }).press("Enter");
+    const refresh = Promise.withResolvers<void>();
     const discard = page.getByRole("button", { name: "Discard draft" });
 
-    await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
-    await page.clock.fastForward(idleMs + 1_000);
+    await page.route(readPaths, async (route) => {
+      if (requests > 0 && route.request().method() === "GET") await refresh.promise;
+      await route.fallback();
+    });
+
+    try {
+      await page.getByRole("button", { name: "Add items" }).press("Enter");
+      await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
+      await expect(items).toHaveValue(pasted);
+      await expect
+        .poll(() => [...reads].some((read) => read.url() === listsUrl + "/groceries"))
+        .toBe(true);
+    } finally {
+      refresh.resolve();
+    }
+
+    await expect(page.getByRole("checkbox", { name: "Pears" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Oats" })).toBeVisible();
     await expect(items).toHaveValue(pasted);
+    await expect(discard).toBeVisible();
+    await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
+    await advanceIdle(idleMs + 1_000);
+    await expect(items).toHaveValue(pasted);
+    await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
     await discard.press("Enter");
     await expect(items).toHaveValue("");
     await expect(items).toBeFocused();
@@ -1747,8 +1782,9 @@ test.describe("Wall idle return", () => {
     await expect(page.getByRole("checkbox", { name: "Oats" })).toBeVisible();
     expect(requests).toBe(1);
 
+    await expect(page.locator("[data-idle-zone]")).toBeVisible();
     await page.clock.runFor(500);
-    await page.clock.fastForward(idleMs - 1_000);
+    await advanceIdle(idleMs - 1_000);
     await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
