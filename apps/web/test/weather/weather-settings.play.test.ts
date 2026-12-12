@@ -96,7 +96,7 @@ it.effect("saves only tenths, retries an ambiguous write unchanged, and clears t
       expect(api.writes).toEqual([]);
 
       api.loseResponse();
-      yield* play.type(longitude, "-140.1");
+      yield* play.type(longitude, "−140,1");
       yield* play.submit(save);
       yield* play.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t confirm the save.");
       yield* play.click(HtmlLocator.role("button", { name: "Retry save" }));

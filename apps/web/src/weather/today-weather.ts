@@ -125,7 +125,11 @@ export const TodayWeather = Html.component({
         ? reading.daily
         : null;
 
-    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+    const number = new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 0,
+      signDisplay: "negative",
+    });
+
     const unit = reading.unit === "celsius" ? "°C" : "°F";
     const { attribution } = reading;
 
@@ -146,9 +150,13 @@ export const TodayWeather = Html.component({
         h.p
           .class("today-weather-credit")
           .children(
-            h.a.attr("href", attribution.url).children(`Weather data by ${attribution.name}`),
+            h.a
+              .attrs({ href: attribution.url, target: "_blank", rel: "noopener noreferrer" })
+              .children(`Weather data by ${attribution.name}`),
             " · ",
-            h.a.attr("href", attribution.licenseUrl).children("CC BY 4.0"),
+            h.a
+              .attrs({ href: attribution.licenseUrl, target: "_blank", rel: "noopener noreferrer" })
+              .children("CC BY 4.0"),
             attribution.convertedToFahrenheit ? " · Rounded and converted to °F" : " · Rounded",
           ),
       );

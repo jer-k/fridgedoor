@@ -432,6 +432,13 @@ it.effect("refreshes visible weather by revision and pauses forecast polling unt
       yield* play
         .expect(HtmlLocator.role("link", { name: "CC BY 4.0" }))
         .toHaveAttribute("href", weatherAttribution.licenseUrl);
+
+      for (const name of ["Weather data by Open-Meteo", "CC BY 4.0"]) {
+        const credit = HtmlLocator.role("link", { name });
+        yield* play.expect(credit).toHaveAttribute("target", "_blank");
+        yield* play.expect(credit).toHaveAttribute("rel", "noopener noreferrer");
+      }
+
       expect(reads).toBe(2);
       expect(opened).toBe(1);
 
@@ -442,12 +449,12 @@ it.effect("refreshes visible weather by revision and pauses forecast polling unt
       yield* play.expect(weather).toBeAbsent();
       expect(reads).toBe(3);
 
-      forecast = { ...reading, version: 2 };
+      forecast = { ...reading, version: 2, temperature: -0.4 };
       yield* TestHost.setVisible(false);
       yield* TestClock.adjust("15 minutes");
       expect(reads).toBe(3);
       yield* TestHost.setVisible(true);
-      yield* play.expect(weather).toHaveText(/Stale reading/u);
+      yield* play.expect(weather).toHaveText(/^0°F.*Stale reading/u);
       expect(reads).toBe(4);
 
       yield* TestClock.adjust("43 minutes");

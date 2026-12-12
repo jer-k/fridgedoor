@@ -50,7 +50,11 @@ curl --fail-with-body -X PUT "$origin/api/weather/settings" \
 Send `location: null` with the current version and desired unit to clear the
 stored coordinates and invalidate the cache. This is a full replacement even
 when the provider is off. Saving a unit with a null location in that state
-also clears any hidden coordinates. Leave the settings unchanged to keep them. A committed settings change
+also clears any hidden coordinates. To keep them while the provider is off,
+avoid sending a PUT. To remove them in the app, clear the location before
+turning off the provider. Once disabled, use the API to clear the location.
+
+A committed settings change
 advances the version and sends `changed` on `GET /api/changes`. An identical
 write with the current or immediately preceding version is safe to retry and
 returns the current settings without emitting another change.

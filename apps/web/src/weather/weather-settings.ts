@@ -79,8 +79,11 @@ const isWeatherLocation = Schema.is(WeatherLocation);
 
 const isUnit = Schema.is(WeatherUnit);
 
-const tenths = (input: string) =>
-  /^[+-]?(?:\d{1,3}(?:\.\d)?|\.\d)$/.test(input.trim()) ? Math.round(Number(input) * 10) : NaN;
+const tenths = (input: string) => {
+  const value = input.trim().replace("−", "-").replace(",", ".");
+
+  return /^[+-]?(?:\d{1,3}(?:\.\d)?|\.\d)$/.test(value) ? Math.round(Number(value) * 10) : NaN;
+};
 
 const makeDraft = ({ version, unit, location }: typeof Settings.Type): typeof Draft.Type => ({
   version,
@@ -251,7 +254,7 @@ export const WeatherSettingsNoDeps = Html.component({
         h.h2.attr("id", heading).children("Weather"),
         h.p(saved.location === null ? "Weather is off." : "Weather is on for all displays."),
         h.p(
-          "An adult can save an approximate location to turn on weather for all displays. Anyone who can reach this household’s unauthenticated API can see and change the saved coordinates. The server sends them to Open-Meteo for forecasts.",
+          "Ask an adult to choose an approximate location for all displays. Anyone who can reach this household’s unauthenticated API can see and change the saved coordinates. The server sends them to Open-Meteo for forecasts. Open-Meteo may keep them in logs for up to 90 days. Older household backups can retain them after you clear the location.",
         ),
         h.form
           .on("submit", Message.SubmittedWeather({ clearLocation: false }), {
