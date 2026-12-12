@@ -559,7 +559,7 @@ export const CalendarPageNoDeps = Html.component({
         calendar(),
         editor !== null &&
           LocalEventEditorNoDeps(h, {
-            props: { ...editor, calendars: availableCalendars },
+            props: { ...editor, calendars: availableCalendars, addTriggerId: addTrigger },
             onEmit: { Closed: () => PageMessage.ClosedEventEditor() },
           }),
       );

@@ -6,7 +6,7 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Drawer } from "effect/ui/kit";
+import { Button, Drawer } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import {
   buildEvent,
@@ -52,11 +52,7 @@ export const EditLocalEventAction = Html.component({
     const { occurrence, timeZone, triggerId } = h.props;
     const { stored } = h.queries;
 
-    if (
-      !AsyncResult.isSuccess(stored) ||
-      stored.waiting ||
-      !matchesEditableOccurrence(stored.value, occurrence)
-    ) {
+    if (!AsyncResult.isSuccess(stored) || !matchesEditableOccurrence(stored.value, occurrence)) {
       return h.span();
     }
 
@@ -64,10 +60,12 @@ export const EditLocalEventAction = Html.component({
     const zone = eventEditorZone(original.value.event, timeZone);
     const initial = existingEventDraft(original, zone);
 
-    return h.button
+    return Button(h, {
+      props: { disabled: stored.waiting, focusableWhenDisabled: true },
+      onPress: EventEditorEvents.ClickedEditEvent({ initial, original, zone, triggerId }),
+    })
       .class("calendar-action")
-      .attrs({ type: "button", "aria-haspopup": "dialog" })
-      .on("click", EventEditorEvents.ClickedEditEvent({ initial, original, zone, triggerId }))
+      .attr("aria-haspopup", "dialog")
       .children("Edit event");
   },
 });
@@ -165,6 +163,7 @@ export const LocalEventEditorEvents = UiSchema.TaggedEnum({ Closed: {} });
 
 const EditorProps = Schema.Struct({
   ...OpenEventEditor.fields,
+  addTriggerId: Schema.optionalKey(Schema.String),
   calendars: Schema.Array(StoredCalendar),
 });
 
@@ -281,7 +280,15 @@ export const LocalEventEditorNoDeps = Html.component({
     FailedSave: ($, { error }) => $.evolve({ saving: false, failure: error }),
   },
   view: (h, { draft, uid, saving, validation, failure }) => {
-    const { calendars, original, triggerId, zone } = h.props;
+    const { calendars, original, triggerId, zone, initial, addTriggerId } = h.props;
+
+    const timingChanged =
+      draft.allDay !== initial.allDay ||
+      draft.startDate !== initial.startDate ||
+      draft.endDate !== initial.endDate ||
+      draft.startTime !== initial.startTime ||
+      draft.endTime !== initial.endTime;
+
     const editing = original !== null;
     const localCalendars = calendars.filter(({ source }) => source === "local");
     const calendar = localCalendars.find(({ value }) => value.id === draft.calendarId);
@@ -295,7 +302,12 @@ export const LocalEventEditorNoDeps = Html.component({
         : saveError(failure, editing));
 
     return Drawer(h, {
-      props: { open: true, triggerId, virtualKeyboard: true, disablePointerDismissal: true },
+      props: {
+        open: true,
+        triggerId: saving && timingChanged ? (addTriggerId ?? triggerId) : triggerId,
+        virtualKeyboard: true,
+        disablePointerDismissal: true,
+      },
       onEmit: {
         RequestedOpen: () => undefined,
         RequestedClose: ({ reason }) =>

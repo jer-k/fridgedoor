@@ -1674,6 +1674,71 @@ test.describe("Local event editor", () => {
     });
   });
 
+  test("keeps Edit focused while refreshing the stored event", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    const start = DateValue.make({ value: date });
+    await seedEvent(request, emptyHousehold, {
+      event: { uid: "market", calendarId: "family", title: "Market", start },
+      overrides: [],
+    });
+    await page.goto(url(emptyHousehold));
+    await page.getByRole("button", { name: /Market/ }).click();
+    const edit = page.getByRole("button", { name: "Edit event" });
+    await expect(edit).toBeEnabled();
+    await edit.focus();
+    const held = Promise.withResolvers<void>();
+    await page.route(`${eventPath(emptyHousehold)}/market`, async (route) => {
+      await held.promise;
+      await route.continue();
+    });
+
+    try {
+      await seedEvent(request, emptyHousehold, {
+        event: { uid: "outing", calendarId: "family", title: "Outing", start },
+        overrides: [],
+      });
+      await expect(edit).toBeDisabled();
+      await expect(edit).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("dialog", { name: "Market" })).toBeVisible();
+    } finally {
+      held.resolve();
+    }
+
+    await expect(edit).toBeEnabled();
+    await expect(edit).toBeFocused();
+  });
+
+  test("returns focus to Add event when a saved edit moves out of Week", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    await seedEvent(request, emptyHousehold, {
+      event: {
+        uid: "lunch",
+        calendarId: "family",
+        title: "Lunch",
+        start: ZonedValue.make({ value: `${date}T12:00:00`, timeZone }),
+        end: ZonedValue.make({ value: `${date}T13:00:00`, timeZone }),
+      },
+      overrides: [],
+    });
+    await page.goto(url(emptyHousehold, "week"));
+    const editor = await openEdit(page, "Lunch");
+    await editor.getByLabel("End date").fill("2026-12-19");
+    await editor.getByLabel("Start date").fill("2026-12-19");
+    await editor.getByRole("button", { name: "Save event" }).press("Enter");
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Lunch/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add event" })).toBeFocused();
+  });
+
   test("creates and updates all-day events using inclusive dates in the drawer", async ({
     page,
     request,
