@@ -13,12 +13,13 @@ import "../lists/lists.css";
 
 const Message = UiSchema.TaggedEnum({
   ChangedConnectivity: { online: Schema.Boolean },
+  LoadedFirstList: { listId: ListId },
   ReceivedChange: {},
   LostConnection: {},
   ClickedRefresh: {},
   ClickedNewList: {},
   UpdatedName: { name: Schema.String },
-  ClickedCancel: {},
+  ClickedDiscardDraft: {},
   SubmittedList: {},
   CreatedList: { listId: ListId },
   FailedCreateList: { retryId: Schema.NullOr(ListId), reason: Schema.String },
@@ -69,7 +70,7 @@ class CreateList extends Command.Service<CreateList>()("lists/CreateList", {
                     : Message.FailedCreateList({
                         retryId: id,
                         reason:
-                          "Couldn’t confirm the new list. Retry to check whether it was saved.",
+                          "The list may already exist. You can retry safely or discard this draft.",
                       }),
               }),
             );
@@ -84,13 +85,24 @@ export const ListsPageNoDeps = Html.component({
   model: Schema.Struct({
     online: Schema.Boolean,
     disconnected: Schema.Boolean,
+    initialListId: Schema.NullOr(ListId),
     draft: Schema.NullOr(NewListDraft),
   }),
   restore: false,
   message: Message,
-  queries: { lists: { query: ListSharedLists, args: () => ({}) } },
+  queries: {
+    lists: {
+      query: ListSharedLists,
+      args: () => ({}),
+      onChange: (result) => {
+        const first = AsyncResult.isSuccess(result) ? result.value[0] : undefined;
+
+        return first && Message.LoadedFirstList({ listId: first.id });
+      },
+    },
+  },
 }).make({
-  init: () => ({ online: true, disconnected: false, draft: null }),
+  init: () => ({ online: true, disconnected: false, initialListId: null, draft: null }),
   subscriptions: ({ model }) => [
     HtmlSubscription.onConnectivity((online) => Message.ChangedConnectivity({ online })),
     model.online &&
@@ -106,6 +118,8 @@ export const ListsPageNoDeps = Html.component({
   update: {
     ChangedConnectivity: ($, { online }) =>
       online === $.model.online ? $.model : $.evolve({ online, disconnected: true }),
+    LoadedFirstList: ($, { listId }) =>
+      $.model.initialListId === null ? $.evolve({ initialListId: listId }) : $.model,
     ReceivedChange: ($) =>
       $.model.online ? $.evolve({ disconnected: false }).run(RefreshLists.make({})) : $.model,
     LostConnection: ($) => $.evolve({ disconnected: true }),
@@ -121,8 +135,8 @@ export const ListsPageNoDeps = Html.component({
 
       return $.evolve({ draft: { ...draft, name, error: null } });
     },
-    ClickedCancel: ($) =>
-      $.model.draft?.busy || $.model.draft?.retryId
+    ClickedDiscardDraft: ($) =>
+      $.model.draft?.busy
         ? $.model
         : $.evolve({ draft: null }).run(HtmlCommand.focus(NewListButton, () => Component.noop)),
     SubmittedList: ($) => {
@@ -153,13 +167,17 @@ export const ListsPageNoDeps = Html.component({
         : $.evolve({ draft: { ...$.model.draft, retryId, busy: false, error: reason } }),
   },
   head: () => [Head.title("Lists · fridgedoor")],
-  view: (h, { online, disconnected, draft }) => {
+  view: (h, { online, disconnected, initialListId, draft }) => {
     const { search } = h.props.route;
     const lists = AsyncResult.getOrElse(h.queries.lists, () => []);
-    const selected = search.list ?? lists[0]?.id;
+    const selected = search.list ?? initialListId;
     const locked = draft !== null && (draft.busy || draft.retryId !== null);
 
-    return h.section.class("lists-page").children(
+    const page = h.section
+      .class("lists-page")
+      .attr("data-prevent-idle", draft === null ? undefined : "");
+
+    return page.children(
       h.header
         .class("lists-page-header")
         .children(
@@ -194,6 +212,11 @@ export const ListsPageNoDeps = Html.component({
                   .value(draft.name)
                   .on("input", ({ value }) => Message.UpdatedName({ name: value })),
               ),
+              draft.error &&
+                h.p
+                  .class("lists-error")
+                  .attrs({ role: "alert", id: "lists-create-error" })
+                  .children(draft.error),
               h.div.class("lists-actions").children(
                 h.button
                   .class("lists-button lists-primary")
@@ -201,14 +224,16 @@ export const ListsPageNoDeps = Html.component({
                   .children(
                     draft.busy ? "Creating…" : draft.retryId ? "Retry creation" : "Create list",
                   ),
-                !locked &&
+                !draft.busy &&
                   h.button
                     .class("lists-button")
-                    .attr("type", "button")
-                    .on("click", Message.ClickedCancel())
-                    .children("Cancel"),
+                    .attrs({
+                      type: "button",
+                      "aria-describedby": draft.retryId === null ? undefined : "lists-create-error",
+                    })
+                    .on("click", Message.ClickedDiscardDraft())
+                    .children(draft.retryId === null ? "Cancel" : "Discard draft"),
               ),
-              draft.error && h.p.class("lists-error").attr("role", "alert").children(draft.error),
             )
         : null,
       AsyncResult.isInitial(h.queries.lists)
@@ -243,7 +268,7 @@ export const ListsPageNoDeps = Html.component({
               ),
             )
         : null,
-      selected !== undefined
+      selected !== null
         ? SharedListPanel(h, { props: { listId: selected } })
         : Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
           ? h.div

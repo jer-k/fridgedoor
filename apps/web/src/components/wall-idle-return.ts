@@ -27,7 +27,9 @@ const Message = UiSchema.TaggedEnum({
 });
 
 const idleOrigin = (route: typeof AppRoute.Type) =>
-  (AppRoute.guards.Calendar(route) || AppRoute.guards.Tasks(route)) &&
+  (AppRoute.guards.Calendar(route) ||
+    AppRoute.guards.Tasks(route) ||
+    AppRoute.guards.Lists(route)) &&
   route.search.density === "wall"
     ? AppRoute.print(route)
     : null;
@@ -40,6 +42,7 @@ const blockers = [
   "dialog[open]",
   '[data-task-board][aria-busy="true"]',
   "[data-task-dnd][data-dragging]",
+  "[data-prevent-idle]",
 ].join(", ");
 
 const idleAllowed = () =>
@@ -79,7 +82,13 @@ const observePage = (href: string, sequence: number) =>
             subtree: true,
             childList: true,
             attributes: true,
-            attributeFilter: ["data-open", "open", "aria-busy", "data-dragging"],
+            attributeFilter: [
+              "data-open",
+              "open",
+              "aria-busy",
+              "data-dragging",
+              "data-prevent-idle",
+            ],
           });
         } else if (!allowed && observing) {
           observer.disconnect();

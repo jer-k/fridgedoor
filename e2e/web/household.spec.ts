@@ -107,6 +107,38 @@ async function expectNoPageOverflow(page: Page) {
 }
 
 test.describe("Shared lists", () => {
+  test("holds the initial list and its draft when an earlier list arrives", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const listsUrl = `${emptyHousehold}/api/lists`;
+
+    const groceries = await request.post(listsUrl, {
+      data: { id: "z-groceries", name: "Groceries" },
+    });
+
+    expect(groceries.status()).toBe(201);
+    await page.goto(`${emptyHousehold}/lists`);
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    const draft = page.getByRole("textbox", { name: "Add items" });
+
+    await draft.fill("Pears");
+    const errands = await request.post(listsUrl, { data: { id: "a-errands", name: "Errands" } });
+
+    expect(errands.status()).toBe(201);
+    const switcher = page.getByRole("navigation", { name: "Household lists" });
+
+    await expect(switcher.getByRole("link")).toHaveText(["Errands", "Groceries"]);
+    await expect(switcher.getByRole("link", { name: "Groceries" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    await expect(draft).toHaveValue("Pears");
+    await expect(draft).toBeFocused();
+  });
+
   test("adds a batch once and checks and undoes items across a phone and a wall display", async ({
     page,
     browser,
@@ -1631,6 +1663,75 @@ test.describe("Wall idle return", () => {
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
     await expect(page.getByRole("radio", { name: "Everyone" })).toBeChecked();
+  });
+
+  test("holds Lists drafts and restarts the wall idle interval after discarding an uncertain add", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const listsUrl = `${emptyHousehold}/api/lists`;
+
+    for (const [id, name] of [
+      ["groceries", "Groceries"],
+      ["errands", "Errands"],
+    ]) {
+      const created = await request.post(listsUrl, { data: { id, name } });
+
+      expect(created.status()).toBe(201);
+    }
+
+    await enable(page, emptyHousehold);
+    await page.goto(`${emptyHousehold}/lists${search}&list=groceries`);
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    await page.getByRole("button", { name: "New list" }).press("Enter");
+    const name = page.getByRole("textbox", { name: "List name" });
+
+    await name.fill("Camping");
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(name).toHaveValue("Camping");
+    await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+
+    const items = page.getByRole("textbox", { name: "Add items" });
+    const switcher = page.getByRole("navigation", { name: "Household lists" });
+    const pasted = "Pears\nOats";
+
+    await items.fill(pasted);
+    await switcher.getByRole("link", { name: "Errands" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
+    await switcher.getByRole("link", { name: "Groceries" }).press("Enter");
+    await expect(items).toHaveValue(pasted);
+
+    let requests = 0;
+
+    await page.route("**/api/lists/groceries/items/batch", async (route) => {
+      requests += 1;
+      const response = await route.fetch();
+
+      expect(response.ok()).toBe(true);
+      await route.abort("connectionreset");
+    });
+
+    await page.getByRole("button", { name: "Add items" }).press("Enter");
+    const discard = page.getByRole("button", { name: "Discard draft" });
+
+    await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(items).toHaveValue(pasted);
+    await discard.press("Enter");
+    await expect(items).toHaveValue("");
+    await expect(items).toBeFocused();
+    await expect(page.getByRole("checkbox", { name: "Pears" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Oats" })).toBeVisible();
+    expect(requests).toBe(1);
+
+    await page.clock.runFor(500);
+    await page.clock.fastForward(idleMs - 1_000);
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
   test("waits while a Tasks menu, draft, confirmation or save is open", async ({

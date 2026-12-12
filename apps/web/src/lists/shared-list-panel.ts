@@ -25,6 +25,7 @@ const Message = UiSchema.TaggedEnum({
   RenamedList: { listId: ListId },
   FailedRename: { listId: ListId, conflict: Schema.Boolean, reason: Schema.String },
   UpdatedItems: { text: Schema.String },
+  ClickedDiscardItems: {},
   SubmittedItems: {},
   AddedItems: { listId: ListId },
   FailedAdd: { listId: ListId, retry: Schema.NullOr(AddListItems), reason: Schema.String },
@@ -43,6 +44,8 @@ const ItemsInput = Html.ref("ItemsInput", "textarea");
 const RenameInput = Html.ref("RenameInput", "input");
 
 const RenameButton = Html.ref("RenameButton", "button");
+
+const RetryListButton = Html.ref("RetryListButton", "button");
 
 const RenameDraft = Schema.Struct({
   version: Schema.NullOr(ListId),
@@ -86,9 +89,11 @@ function withDraft(
   const draft = { ...draftFor(drafts, listId), ...patch };
   const others = drafts.filter((entry) => entry.listId !== listId);
 
-  return draft.rename || draft.text || draft.addError || draft.itemError
-    ? [...others, draft]
-    : others;
+  return hasDraft(draft) || draft.addError || draft.itemError ? [...others, draft] : others;
+}
+
+function hasDraft({ rename, text, adding, retry }: typeof ListDraft.Type) {
+  return rename !== null || text !== "" || adding || retry !== null;
 }
 
 function sameSlot(slot: typeof ItemSlot.Type, listId: string, itemId: string) {
@@ -126,7 +131,7 @@ class RenameList extends Command.Service<RenameList>()("lists/RenameList", {
                   ? renamedElsewhere
                   : Predicate.isTagged("NotFound")(error)
                     ? "This list is no longer available."
-                    : "Couldn’t confirm the new name. Try again.";
+                    : "The new name may already have been saved. Check the current name before trying again.";
 
                 return Message.FailedRename({ listId, conflict, reason });
               },
@@ -179,7 +184,7 @@ class AddItems extends Command.Service<AddItems>()("lists/AddItems", {
                     listId,
                     retry: payload,
                     reason:
-                      "Couldn’t confirm the add. Retry to check whether these items were saved.",
+                      "These items may already be on the list. You can retry safely or discard this draft.",
                   });
                 },
               }),
@@ -339,6 +344,25 @@ export const SharedListPanelNoDeps = Html.component({
         ? $.model
         : $.evolve({ drafts: withDraft(drafts, listId, { text, addError: null }) });
     },
+    ClickedDiscardItems: ($) => {
+      const { listId } = $.props;
+      const { drafts } = $.model;
+      const { list } = $.queries;
+
+      if (draftFor(drafts, listId).adding) return $.model;
+
+      const canShowInput =
+        Option.isSome(AsyncResult.value(list)) &&
+        !Option.exists(AsyncResult.error(list), (error) => error.missing);
+
+      return $.evolve({
+        drafts: withDraft(drafts, listId, { text: "", retry: null, addError: null }),
+      }).run(
+        canShowInput
+          ? HtmlCommand.focus(ItemsInput, () => Component.noop)
+          : HtmlCommand.focus(RetryListButton, () => Component.noop),
+      );
+    },
     SubmittedItems: ($) => {
       const { listId } = $.props;
       const { drafts } = $.model;
@@ -420,7 +444,10 @@ export const SharedListPanelNoDeps = Html.component({
 
     return h.section
       .class("lists-panel lists-detail")
-      .attr("aria-label", "Selected list")
+      .attrs({
+        "aria-label": "Selected list",
+        "data-prevent-idle": pending.length > 0 || drafts.some(hasDraft) ? "" : undefined,
+      })
       .children(
         AsyncResult.isInitial(result) ? h.p.attr("role", "status").children("Loading list…") : null,
         AsyncResult.isFailure(result)
@@ -433,6 +460,7 @@ export const SharedListPanelNoDeps = Html.component({
                     missing ? "This list is no longer available." : "Couldn’t refresh this list.",
                   ),
                 h.button
+                  .ref(RetryListButton)
                   .class("lists-button")
                   .attr("type", "button")
                   .on("click", Message.ClickedRefresh())
@@ -500,11 +528,27 @@ export const SharedListPanelNoDeps = Html.component({
                   .value(text)
                   .on("input", ({ value }) => Message.UpdatedItems({ text: value })),
               ),
-              h.button
-                .class("lists-button lists-primary")
-                .attrs({ type: "submit", "aria-disabled": disableAdd ? "true" : undefined })
-                .children(adding ? "Adding…" : retry ? "Retry add" : "Add items"),
-              addError && h.p.class("lists-error").attr("role", "alert").children(addError),
+              addError &&
+                h.p
+                  .class("lists-error")
+                  .attrs({ role: "alert", id: "lists-add-error" })
+                  .children(addError),
+              h.div.class("lists-actions").children(
+                h.button
+                  .class("lists-button lists-primary")
+                  .attrs({ type: "submit", "aria-disabled": disableAdd ? "true" : undefined })
+                  .children(adding ? "Adding…" : retry ? "Retry add" : "Add items"),
+                !adding &&
+                  text !== "" &&
+                  h.button
+                    .class("lists-button")
+                    .attrs({
+                      type: "button",
+                      "aria-describedby": retry === null ? undefined : "lists-add-error",
+                    })
+                    .on("click", Message.ClickedDiscardItems())
+                    .children(retry === null ? "Clear draft" : "Discard draft"),
+              ),
             ),
         itemError && h.p.class("lists-error").attr("role", "alert").children(itemError),
         list &&
