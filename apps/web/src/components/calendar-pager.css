@@ -1,0 +1,23 @@
+.fd-calendar-pager {
+  display: grid;
+  position: relative;
+  grid-template-rows: minmax(0, 1fr);
+  min-inline-size: 0;
+  min-block-size: 0;
+  border-radius: var(--fd-orchard-panel-radius);
+  color-scheme: var(--fd-orchard-color-scheme, light dark);
+  color: var(--fd-orchard-ink);
+  font: var(--fd-orchard-text-size) / 1.4 var(--fd-orchard-font);
+}
+
+.fd-calendar-pager:focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.fd-calendar-pager__viewport {
+  min-inline-size: 0;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: inherit;
+  background: var(--fd-orchard-surface);
+}
