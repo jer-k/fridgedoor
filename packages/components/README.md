@@ -1,3 +1,60 @@
+# Countdown
+
+`@fridgedoor/components/countdown` is a browser-only, headless Effect UI
+component. The consumer supplies a deadline and renders the time remaining.
+
+## Usage
+
+```ts
+import { Countdown } from "@fridgedoor/components/countdown";
+
+// In the consumer's view, with the deadline already recorded in its Model.
+Countdown(h, {
+  props: {
+    deadlineMs: model.deadlineMs,
+    durationMs: 60_000,
+    label: "Kitchen timer",
+    completionText: "Kitchen timer finished.",
+  },
+  view: (countdown) =>
+    h.div.children(
+      countdown
+        .timer(h.p)
+        .children(
+          countdown.remainingSeconds === null ? "—" : `${countdown.remainingSeconds} s remaining`,
+        ),
+      countdown.progress?.(h.progress),
+      countdown.announcer(h.p),
+    ),
+});
+```
+
+- `deadlineMs` is an absolute Unix timestamp in integer milliseconds. Pass
+  `null` for an idle timer. An active timer samples Effect's clock immediately,
+  at each remaining-second boundary, and at expiry. A delayed wake samples
+  the actual time and catches up in one update. Browsers can throttle timers
+  in background tabs, so the completion event may arrive after the deadline.
+- `remainingMs` is the exact time remaining at the last sample, clamped to
+  zero. `remainingSeconds` rounds up so the display reaches zero at expiry.
+  Both are `null` while idle or waiting for the first sample of a deadline.
+- `durationMs` is an optional positive integer. With a sample and duration,
+  `elapsedFraction` runs from zero to one and `progress` decorates a native
+  `<progress>` element. Before the duration's implied start, progress stays
+  at zero. Without a sample or duration, the fraction is `null` and the
+  `progress` part is absent.
+- `completed` becomes true and `onEmit.Completed` receives `{ deadlineMs }`
+  the first time the mounted timer observes that it has reached or passed its
+  deadline, including a deadline already in the past. The clock subscription
+  stops after completion. A new deadline starts a new run. Use a new component
+  `key` to replay the same deadline as a new run.
+- `timer` adds a named `role="timer"` with live updates off. Mount the
+  `announcer` part with no children so its polite status can report the
+  optional `completionText` when the timer finishes. Keep the status mounted
+  while the timer is running.
+
+The component ships no CSS. Consumers style the text and native progress
+element through the `data-part` attributes or their own classes.
+
 # Pager
 
 `@fridgedoor/components/pager` is a browser-only, headless Effect UI component
@@ -129,6 +186,60 @@ clipping style.
 - An accepted request announces the new page. Supply the accepted index in
   the same render as the request, as in the example. Later programmatic
   changes are silent. Reduced motion skips the settle transition.
+
+# IdleDetector
+
+`@fridgedoor/components/idle-detector` exports `IdleDetector`,
+`IdleDetectorNoDeps`, `IdleDetectorProps` and `IdleDetectorEvents`. It tracks
+inactivity across any number of zones in one instance. Each instance has
+its own timer and last activity.
+
+```ts
+import { IdleDetector } from "@fridgedoor/components/idle-detector";
+
+IdleDetector(h, {
+  props: { idleAfterMs: 60_000, enabled: true, resetKey: model.resetRevision },
+  onEmit: {
+    BecameIdle: () => BoardMessage.EnteredIdle(),
+    Woke: ({ reason }) => BoardMessage.Woke({ reason }),
+  },
+  view: (idleDetector) =>
+    h.div.children(
+      idleDetector.zone(h.main).children(board),
+      idleDetector.zone(h.aside).children(toolbar),
+      h.p.attr("role", "status").children(idleDetector.idle ? "Idle" : "Active"),
+    ),
+});
+```
+
+- `idleAfterMs` is a positive integer in milliseconds. While active, a
+  threshold change is measured from the last activity. An idle detector
+  stays idle until activity or a reset.
+- `enabled` defaults to `true`. Disabling detection cancels the timer and
+  detaches listeners. It also clears the idle state silently, so clear any
+  consumer state derived from `BecameIdle` when disabling detection.
+  Enabling it again starts a fresh active period.
+- Change `resetKey` to restart the full interval while enabled. Resetting
+  an idle detector emits `Woke` with reason `"reset"`. Activity emits
+  `Woke` with reason `"activity"` and restarts detection. Both events fire
+  once per transition. Startup and disabling are silent.
+- `zone` decorates a consumer-owned HTML element with `data-idle-zone` and
+  adds `data-idle` while idle. The part observes key presses, pointer
+  presses and movement, touch, wheel, click, input, focus entering the zone
+  or a descendant, and captured descendant scrolling. Its passive listeners
+  preserve native focus, typing and gestures, and coexist with the
+  consumer's own Effect UI mount. Programmatic focus and scrolling also
+  count as activity. Keep auto-scrolling content outside the zones if it
+  should leave the detector idle.
+
+The timer follows the component's lifetime. Each zone removes its listeners
+when removed, and the timer stops when the detector is idle or unmounted.
+The first activity wakes an idle detector. During active bursts the
+detector records the latest event time locally and uses it to check the
+deadline, so pointer movement and scrolling do not dispatch per-event
+updates.
+Render the state and accessible feedback in the consumer's view using
+`idle` and `enabled`. The detector requires no styles.
 
 # Carousel
 
@@ -655,6 +766,78 @@ workbench fixtures. The photos are covered by the
 - Biscuit by [Yamon Figurs](https://unsplash.com/photos/2zlxFmByClI)
 - Last light by [Joshua Hibbert](https://unsplash.com/photos/Pn6iimgM-wo)
 - Mountain reflections by [Daniel Roe](https://unsplash.com/photos/lpjb_UMOyx8)
+
+# OverflowGroup
+
+`@fridgedoor/components/overflow-group` fits a leading run of items into a
+horizontal row and shows a count for the items that overflow. It measures the
+row, the items and the counter on mount and updates the fit as their sizes
+change. The consumer supplies the markup, counter wording and visual styling.
+
+```ts
+import { OverflowGroup } from "@fridgedoor/components/overflow-group";
+import "@fridgedoor/components/overflow-group/base.css";
+import "@fridgedoor/components/overflow-group/default.css";
+
+// Inside a consumer view, with labelsById populated for each item ID.
+OverflowGroup(h, {
+  props: { label: "Hike packing list", items: itemIds, gap: 8 },
+  view: (overflowGroup) =>
+    overflowGroup.root(h.div.class("packing-list-row")).children(
+      overflowGroup.items.map(({ id, item }) =>
+        item(h.div.key(id)).children(h.span(labelsById.get(id))),
+      ),
+      overflowGroup
+        .overflow(h.span)
+        .children(
+          overflowGroup.overflowSizer(h.span).children(`+${itemIds.length}`),
+          overflowGroup.overflowLabel(h.span).children(`+${overflowGroup.overflowCount}`),
+        ),
+      overflowGroup
+        .status(h.span)
+        .children(
+          overflowGroup.overflowCount === 0 ? "" : formatOverflow(overflowGroup.overflowCount),
+        ),
+    ),
+});
+```
+
+The optional `base.css` lays out the row and clips content that exceeds it.
+Import `default.css` as well for a centered, neutral counter badge. If you
+supply your own row layout, clip overflow, use a horizontal non-wrapping
+row with non-shrinking items (`flex: none`), and set the column gap from
+`--overflow-group-gap`.
+
+Give the root a constrained width, such as a block that fills its grid column.
+Add padding on the row itself, such as `.packing-list-row { padding: 4px; }`,
+or use an inset focus outline. The padding reserves room for focus outlines
+inside the clipping boundary. Keep it large enough for your outline and offset.
+Render each item exactly once, in input order, as a direct child of the root.
+Use unique, stable item IDs as keys. Place the counter and status after the
+items and keep all parts mounted. Use classes or style inner elements to
+preserve the geometry on the part builders. The optional `gap` is in CSS pixels
+and defaults to zero. Put spacing between parts in `gap` so resizing and
+fitting use the same spacing.
+
+The `overflowSizer` sets the fixed width of the counter. Give it enough space
+for the widest visual label, for example with a fixed-width inner box or a
+representative count in a tabular-number font. The stable width lets the row
+settle in one measurement even when the count changes digit lengths. If the
+counter itself is wider than the root, the root clips it and the status still
+reports the full count. Localize the status text with the visible
+`overflowCount` and leave it empty when every item fits.
+
+Overflowed items remain mounted for measurement and retain their local state.
+They are hidden from assistive technology and skipped in the tab order. The
+visible items keep their natural tab order. When a new fit would hide the
+focused item, focus moves to the named group so the next Tab continues from
+the start of the row. The status and its initial count are added together
+after the first fit. Later changes update the polite live region.
+
+The counter is passive. If items perform actions or offer choices, provide
+another way to reach every item outside the clipped row. The packing-list
+example gives its row and an **All packing items** disclosure the same
+selection state. The disclosure is reachable even when the row only shows its count.
 
 # Drag and drop
 

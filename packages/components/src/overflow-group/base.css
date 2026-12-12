@@ -1,0 +1,14 @@
+[data-overflow-group] {
+  display: flex;
+  column-gap: var(--overflow-group-gap, 0px);
+  min-inline-size: 0;
+  overflow: clip;
+}
+
+[data-overflow-group] > :is([data-part="item"], [data-part="overflow"]) {
+  flex: none;
+}
+
+[data-overflow-group] > [data-part="overflow"] {
+  white-space: nowrap;
+}
