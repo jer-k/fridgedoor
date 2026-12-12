@@ -34,3 +34,20 @@
     inline-size: 100%;
   }
 }
+
+@media (width <= 360px) {
+  .calendar-month-view .fd-calendar-pager {
+    margin-inline: -0.75rem;
+  }
+
+  .calendar-month-view .fd-month-grid[data-view="month"][data-calendar-root] [data-part="event"] {
+    inline-size: calc(100% * var(--fd-calendar-event-span));
+  }
+
+  .calendar-month-view
+    .fd-month-grid[data-view="month"][data-calendar-root]
+    [data-part="day-number"] {
+    padding-inline: 0;
+    justify-items: center;
+  }
+}

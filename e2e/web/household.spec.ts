@@ -1072,6 +1072,22 @@ test.describe("Calendar month view", () => {
     const monthRadio = page.getByRole("radio", { name: "Month", exact: true });
 
     await expect(monthRadio).toBeChecked();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(brunch).toBeVisible();
+    await expectNoPageOverflow(page);
+
+    for (const name of [
+      "Thursday, December 31, 2026",
+      /^New Year brunch,/,
+      "1 more event, Thursday, December 17, 2026",
+    ]) {
+      const box = await december.getByRole("button", { name, exact: true }).boundingBox();
+
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await page.setViewportSize({ width: 1000, height: 900 });
     await expect(december.getByRole("button", { name: /^November market,/ })).toBeVisible();
     await expect(brunch).toBeVisible();
 
