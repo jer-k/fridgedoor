@@ -1157,6 +1157,16 @@ test.describe("Calendar time views", () => {
       const line = schedule.locator('[data-part="now-line"]');
 
       await expect(header).not.toHaveAttribute("aria-current", "date");
+      await expect
+        .poll(() =>
+          schedule.getByText("7:00 AM", { exact: true }).evaluate((hour) => {
+            const scroller = hour.closest('[data-part="scroller"]')!;
+            const offset = hour.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
+            return Math.abs(offset - scroller.clientHeight / 4);
+          }),
+        )
+        .toBeLessThanOrEqual(1);
       await slot.focus();
       await expect(slot).toHaveAttribute("tabindex", "0");
       const scroll = await schedule.evaluate((element) => element.scrollTop);
