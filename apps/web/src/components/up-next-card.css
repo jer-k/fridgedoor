@@ -1,0 +1,79 @@
+.fd-up-next-card {
+  --fd-up-next-card-gap: var(--fd-orchard-gap);
+
+  container-type: inline-size;
+  display: grid;
+  gap: var(--fd-up-next-card-gap);
+  min-inline-size: 0;
+  box-sizing: border-box;
+  padding: calc(2 * var(--fd-up-next-card-gap));
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-orchard-text-size);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.fd-up-next-card-status,
+.fd-up-next-card-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25em 0.85em;
+  margin: 0;
+}
+
+.fd-up-next-card-status {
+  color: var(--fd-orchard-accent);
+}
+
+.fd-up-next-card-status strong {
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.fd-up-next-card-title {
+  max-inline-size: 26ch;
+  margin: 0.15em 0 0;
+  font-family: var(--fd-orchard-heading-font);
+  font-size: clamp(1.75em, 1.2em + 5cqi, 3.25em);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.fd-up-next-card-start {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.fd-up-next-card-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.fd-up-next-card-meta,
+.fd-up-next-card-owner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35em 1em;
+}
+
+.fd-up-next-card-owner {
+  min-inline-size: 0;
+  column-gap: 0.4em;
+  margin: 0;
+  color: var(--fd-orchard-muted);
+  font-size: 0.9em;
+}
