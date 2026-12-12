@@ -20,7 +20,7 @@ test("the static workbench lists cases and opens a case by its URL", async ({ pa
   await expect(
     page.getByRole("link", { name: "LightboxExample/gallery", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "AgendaExample/all-day-only" }).click();
+  await page.getByRole("link", { name: "AgendaExample/all-day-only", exact: true }).click();
 
   await expect(page).toHaveURL(/\/__workbench\/AgendaExample\/all-day-only$/);
   await expect(page.locator("[data-workbench-ready]")).toBeVisible();

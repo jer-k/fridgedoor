@@ -13,12 +13,14 @@ test("registers all Agenda cases and renders the wall theme without overflow", a
     "all-day-only",
     "wall-density",
   ]) {
-    await expect(page.getByRole("link", { name: `AgendaExample/${name}` })).toBeVisible({
+    await expect(
+      page.getByRole("link", { name: `AgendaExample/${name}`, exact: true }),
+    ).toBeVisible({
       timeout: 20_000,
     });
   }
 
-  await page.getByRole("link", { name: "AgendaExample/wall-density" }).click();
+  await page.getByRole("link", { name: "AgendaExample/wall-density", exact: true }).click();
   await loadWorkbenchTheme(page, "calendar");
 
   const agenda = page.getByRole("region", { name: "Agenda" });
