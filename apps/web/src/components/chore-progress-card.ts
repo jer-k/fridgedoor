@@ -75,7 +75,8 @@ export function ChoreProgressCard<M>(
       .join(", ");
 
     const part = partOfDay === null ? undefined : partLabels[partOfDay];
-    const metadata = [assigned, part].filter(Boolean).join(" · ");
+    const shared = memberId === null && assignees.length === 1 ? "Shared" : undefined;
+    const metadata = [assigned, shared, part].filter(Boolean).join(" · ");
     const pending = isPending?.(target) ?? false;
     const disabled = status === "skipped" || status === "missed";
     const description = pending ? "Saving…" : slotLabels[status];

@@ -21,8 +21,13 @@ const meta: Meta<Args> = {
   args: mixed.args,
   parameters: {
     effect: {
-      key: ({ sample }) => sample,
-      presets: { "Mixed chores": mixed.args, "Saving a chore": saving.args, Empty: empty.args },
+      key: ({ sample, density }) => JSON.stringify([sample, density]),
+      presets: {
+        "Mixed chores": mixed.args,
+        "Wall · unfinished first": fromCase(ChoreProgressCardCases.wall).args,
+        "Saving a chore": saving.args,
+        Empty: empty.args,
+      },
     },
   },
   argTypes: {

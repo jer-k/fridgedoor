@@ -39,6 +39,8 @@ it.effect("counts shared and individual slots once across repeated occurrences",
       .expect(checkbox("Hang up the towels"))
       .toBeDisabled()
       .expect(checkbox("Take out recycling"))
+      .toHaveAttributes({ "aria-description": "Late" })
+      .expect(checkbox("Take out recycling"))
       .toBeDisabled(false);
   }),
 );
