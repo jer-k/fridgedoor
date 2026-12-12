@@ -39,3 +39,36 @@
 .calendar-feedback button {
   margin-block-start: var(--fd-orchard-gap);
 }
+
+.calendar-jump-viewport {
+  padding-inline: 0.25rem;
+}
+
+.calendar-jump-dialog {
+  inline-size: min(100%, 23em);
+  padding: 0;
+}
+
+.calendar-jump-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem var(--fd-orchard-gap);
+  border-block-end: 1px solid var(--fd-orchard-line);
+}
+
+.calendar-jump-header h2 {
+  margin: 0;
+  font-size: 1.25em;
+}
+
+.calendar-jump-dialog .fd-mini-month[data-calendar-root][data-view="mini-month"] {
+  inline-size: 100%;
+  border: 0;
+
+  @media (width < 26rem) {
+    --fd-mini-month-target: var(--fd-orchard-touch-target);
+  }
+}

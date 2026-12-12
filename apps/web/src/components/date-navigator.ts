@@ -1,3 +1,4 @@
+import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button } from "effect/ui/kit";
 import { IconButton } from "./icon-button.ts";
@@ -19,6 +20,8 @@ export interface DateNavigatorOptions<M> {
   readonly onPrevious: M;
   readonly onNext: M;
   readonly onToday: M;
+  /** An additional action alongside the day controls. */
+  readonly action?: View.Content<M>;
 }
 
 /** Keep the same button when a press reaches a range boundary. */
@@ -72,6 +75,7 @@ export function DateNavigator<M>(h: Html.H<M>, options: DateNavigatorOptions<M>)
       })
         .class("fd-date-navigator-today")
         .children(options.todayLabel ?? "Today"),
+      options.action,
     ),
   );
 }

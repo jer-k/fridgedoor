@@ -13,6 +13,7 @@ export { MiniMonthEvents, MiniMonthProps } from "@fridgedoor/calendar/ui/mini-mo
  * Draws an Orchard month navigator with an event indicator on each date in `busyDays`.
  * The parent owns the displayed month and selected day. Apply event payloads to
  * those props and keep the child key stable so keyboard focus survives paging.
+ * Use `autoFocusSelectedDay` when opening the navigator in a dialog.
  *
  * @example
  * MiniMonth(h, {
@@ -26,11 +27,13 @@ export { MiniMonthEvents, MiniMonthProps } from "@fridgedoor/calendar/ui/mini-mo
 export const MiniMonth = <M>(
   h: Html.H<M>,
   {
+    autoFocusSelectedDay,
     headingLevel = 2,
     ...options
   }: View.Child.Options<MiniMonthProps, MiniMonthEvents, NoInfer<M>> & {
     /** Nest the month title under the surrounding page or dialog heading. */
     readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
+    readonly autoFocusSelectedDay?: boolean;
   },
 ) =>
   CalendarMiniMonth(h, {
@@ -53,8 +56,15 @@ export const MiniMonth = <M>(
 
       const weeks = miniMonth.weeks.map(({ key, weekRow, days }) =>
         weekRow(h.tr.key(key)).children(
-          days.map(({ dayCell, dayNumber, label }) =>
-            dayCell(h.td).children(dayNumber(h.button).children(label)),
+          days.map(({ day, dayCell, dayNumber, label }) =>
+            dayCell(h.td).children(
+              dayNumber(h.button)
+                .attr(
+                  "autofocus",
+                  autoFocusSelectedDay && day === options.props.selectedDay ? "" : undefined,
+                )
+                .children(label),
+            ),
           ),
         ),
       );

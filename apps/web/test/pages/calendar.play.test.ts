@@ -9,7 +9,8 @@ import { Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { calendarDayRange } from "../../src/calendar/day-range.ts";
+import { calendarDayRange, lastCalendarDate } from "../../src/calendar/day-range.ts";
+import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
@@ -75,6 +76,22 @@ const initialUrl = AppRoute.Calendar.href({ search });
 const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
 
 const person = (name: string) => HtmlLocator.role("radio", { name });
+
+const jump = button("Jump to date");
+
+const picker = HtmlLocator.role("dialog", { name: "Jump to date" });
+
+const dayButton = (date: string, locale?: string) =>
+  Locator.inside(
+    picker,
+    button(
+      Intl.DateTimeFormat(locale, {
+        calendar: "gregory",
+        timeZone: "UTC",
+        dateStyle: "full",
+      }).format(Date.parse(date)),
+    ),
+  );
 
 it.effect("navigates by date and person with history, stable focus, and scoped event results", () =>
   Effect.gen(function* () {
@@ -427,4 +444,99 @@ it.effect(
         ),
       );
     }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("browses across years without navigating and opens the selected leap day", () => {
+  const originalSearch = { ...search, date: "2027-12-29" };
+  const originalUrl = AppRoute.Calendar.href({ search: originalSearch });
+  const history = Router.memoryHistory(originalUrl);
+  const leapDay = "2028-02-29";
+  const event = eventOn("Leap day party", leapDay, "family");
+
+  return Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2027-12-01T18:00:00Z"));
+
+    const play = yield* HtmlPlay.make(RoutedCalendar, {
+      route: AppRoute.Calendar({ search: originalSearch }),
+    });
+
+    const originalDay = dayButton(originalSearch.date);
+    const januaryDay = dayButton("2028-01-29");
+    const februaryDay = dayButton(leapDay);
+    const leapDayEvent = button(/Leap day party/);
+
+    yield* play.focus(jump);
+    yield* play.click(jump);
+    yield* play.expect(picker).toExist();
+    yield* play.expect(originalDay).toHaveAttribute("autofocus", "");
+    yield* play.focus(originalDay);
+    yield* play.press("PageDown");
+    yield* play.expect(januaryDay).toBeFocused();
+    expect(history.entries()).toEqual([originalUrl]);
+
+    yield* play.click(button("Cancel"));
+    yield* play.expect(picker).toBeAbsent();
+    yield* play.expect(jump).toHaveAttribute("aria-expanded", "false");
+    expect(history.entries()).toEqual([originalUrl]);
+
+    yield* play.click(jump);
+    yield* play.expect(originalDay).toHaveAttribute("autofocus", "");
+    yield* play.focus(originalDay);
+    yield* play.press("PageDown");
+    yield* play.press("PageDown");
+    yield* play.expect(februaryDay).toBeFocused();
+    expect(history.entries()).toEqual([originalUrl]);
+    yield* play.click(februaryDay);
+
+    yield* play.expect(picker).toBeAbsent();
+    yield* play.expect(jump).toHaveAttribute("aria-expanded", "false");
+    yield* play.expect(person("Ada")).toHaveAttribute("aria-checked", "true");
+    yield* play.expect(leapDayEvent).toExist();
+    expect(history.entries()).toEqual([
+      originalUrl,
+      AppRoute.Calendar.href({ search: { ...originalSearch, date: leapDay } }),
+    ]);
+
+    yield* play.click(jump);
+    yield* play.expect(februaryDay).toHaveAttribute("autofocus", "");
+    yield* play.expect(februaryDay).toHaveAttribute("data-selected", "");
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        TestHost.layer(),
+        Router.memory({ routes: AppRoute, history }),
+        RefreshCalendar.layer,
+        Layer.succeed(HouseholdChanges, Stream.never),
+        ListCalendars.toLayer(() => Effect.succeed(calendars)),
+        ListMembers.toLayer(() => Effect.succeed(household)),
+        ListEventOccurrences.toLayer((args) =>
+          Effect.succeed(args.from === from(leapDay) ? [event] : []),
+        ),
+      ),
+    ),
+  );
+});
+
+it.effect("can open at the last Calendar date and disables dates beyond it", () =>
+  Effect.gen(function* () {
+    const locale = "en-US";
+
+    const play = yield* HtmlPlay.make(JumpToDate, {
+      date: lastCalendarDate,
+      now: "2026-12-01T18:00:00Z",
+      timeZone: "UTC",
+      locale,
+    });
+
+    const lastDay = dayButton(lastCalendarDate, locale);
+
+    yield* play.click(jump);
+    yield* play.expect(HtmlLocator.role("grid", { name: "December 9998" })).toExist();
+    yield* play.expect(button("Next month")).toBeDisabled();
+    yield* play.expect(dayButton("9999-01-01", locale)).toBeDisabled();
+    yield* play.expect(lastDay).toHaveAttribute("autofocus", "");
+    yield* play.focus(lastDay);
+    yield* play.press("ArrowRight");
+    yield* play.expect(lastDay).toBeFocused();
+  }).pipe(Effect.provide(TestHost.layer())),
 );

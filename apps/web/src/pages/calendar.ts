@@ -23,6 +23,7 @@ import {
   lastCalendarDate,
   occurrencesOnDay,
 } from "../calendar/day-range.ts";
+import { JumpToDate } from "../calendar/jump-to-date.ts";
 import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -282,7 +283,7 @@ export const CalendarPageNoDeps = Html.component({
         Router.patchSearch(
           AppRoute,
           $.props.route,
-          { date, calendarView: "agenda" },
+          { date, calendarView: $.props.route.search.calendarView ?? "agenda" },
           {
             history: "push",
           },
@@ -357,6 +358,7 @@ export const CalendarPageNoDeps = Html.component({
         h.h1("Calendar"),
         date !== undefined &&
           today !== undefined &&
+          now !== null &&
           DateNavigator(h, {
             label: dateLabel(date, locale),
             previousLabel: "Previous day",
@@ -377,6 +379,10 @@ export const CalendarPageNoDeps = Html.component({
                   : Temporal.PlainDate.from(date).add({ days: 1 }).toString(),
             }),
             onToday: PageMessage.PickedDate({}),
+            action: JumpToDate(h, {
+              props: { date, now, timeZone, locale },
+              onEmit: { PickedDate: PageMessage.PickedDate },
+            }),
           }),
         roster !== undefined &&
           MemberPicker(h, {
