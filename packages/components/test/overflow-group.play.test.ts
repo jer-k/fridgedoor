@@ -115,8 +115,10 @@ it.effect("remeasures the row and children and releases its observers and queued
         expect(document.activeElement).toBe(group);
         expect(trailMapItem?.hasAttribute("inert")).toBe(true);
 
+        measure();
         widths.set("Trail map", 70);
-        resized();
+        trailMap.style.inlineSize = "70px";
+        yield* Effect.promise(() => expect.poll(() => frames.size).toBe(1));
         measure();
         yield* Effect.promise(() => expect.poll(() => status?.textContent).toBe("2 more items"));
         expect(group?.querySelectorAll("button")[1]).toBe(trailMap);

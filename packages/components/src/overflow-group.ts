@@ -132,12 +132,30 @@ const MeasureOverflow = Mount.makeStream(
           schedule();
         };
 
-        const children = new view.MutationObserver(watchChildren);
+        /** WebKit can skip resize notifications for content under visibility: hidden. */
+        const changedHiddenContent = ({ target }: MutationRecord) => {
+          const element = target instanceof view.Element ? target : target.parentElement;
+
+          return element?.closest('[data-overflowed], [data-part="overflow-sizer"]');
+        };
+
+        const children = new view.MutationObserver((records) => {
+          if (records.some((record) => record.target === node && record.type === "childList")) {
+            watchChildren();
+          } else if (records.some(changedHiddenContent)) {
+            schedule();
+          }
+        });
 
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             sizes.observe(node);
-            children.observe(node, { childList: true });
+            children.observe(node, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              characterData: true,
+            });
             watchChildren();
           }),
           () =>
