@@ -593,50 +593,81 @@ test("hides the old checklist during a delayed refresh after a same-time rename"
   await expect(prep).toBeVisible();
 });
 
-test("a stalled task refresh does not hide a lost preparation reply", async ({
-  page,
-  request,
-  emptyHousehold,
-}) => {
-  const url = await seed(request, emptyHousehold, 1);
-  await link(request, `${url}/preparation`, task.id);
-  await page.clock.install({ time: evening.epochMilliseconds - 1000 });
-  await page.clock.pauseAt(evening.epochMilliseconds);
-  const ready = page.waitForResponse(`${emptyHousehold}/api/changes`);
-  await page.goto(`${emptyHousehold}/today`);
-  await ready;
-  await page.getByRole("button", { name: "Prep: 0/1 done" }).tap();
-  await page.clock.runFor(34);
-  const dialog = page.getByRole("dialog", { name: "Departure preparation" });
-  const complete = dialog.getByRole("button", { name: "Check off Pack swim bag · Robin" });
-  await expect(complete).toBeEnabled();
-  const held = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  let writes = 0;
+for (const result of ["lost", "confirmed"] as const) {
+  test(`a stalled task refresh does not hide a ${result} preparation reply`, async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const url = await seed(request, emptyHousehold, 1);
+    await link(request, `${url}/preparation`, task.id);
+    await page.clock.install({ time: evening.epochMilliseconds - 1000 });
+    await page.clock.pauseAt(evening.epochMilliseconds);
+    const ready = page.waitForResponse(`${emptyHousehold}/api/changes`);
+    await page.goto(`${emptyHousehold}/today`);
+    await ready;
+    await page.getByRole("button", { name: "Prep: 0/1 done" }).tap();
+    await page.clock.runFor(34);
+    const dialog = page.getByRole("dialog", { name: "Departure preparation" });
+    const complete = dialog.getByRole("button", { name: "Check off Pack swim bag · Robin" });
+    await expect(complete).toBeEnabled();
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let writes = 0;
 
-  await page.route(`${url}/preparation/*/completion`, async (route) => {
-    writes++;
-    await route.abort();
-  });
+    const completion = `${url}/preparation/*/completion`;
 
-  await page.route(`${emptyHousehold}/api/task-occurrences?*`, async (route) => {
-    if (writes > 0) {
-      held.resolve();
-      await release.promise;
+    await page.route(completion, async (route) => {
+      writes++;
+
+      if (result === "confirmed") await route.continue();
+      else await route.abort();
+    });
+
+    await page.route(`${emptyHousehold}/api/task-occurrences?*`, async (route) => {
+      if (writes > 0) {
+        held.resolve();
+        await release.promise;
+      }
+
+      await route.continue();
+    });
+
+    try {
+      const reply = result === "confirmed" ? page.waitForResponse(completion) : undefined;
+      const undo = dialog.getByRole("button", { name: "Undo Pack swim bag · Robin" });
+      const saving = dialog.getByText("Saving chore status…", { exact: true });
+
+      await complete.tap();
+      await held.promise;
+      await expect(saving).toBeVisible();
+
+      if (reply) {
+        const response = await reply;
+        expect(response.request().method()).toBe("PUT");
+        expect(response.status()).toBe(200);
+        expect(await response.json()).toMatchObject({ status: "done" });
+        await expect(undo).toBeDisabled();
+      } else {
+        await expect(complete).toBeDisabled();
+      }
+
+      await page.clock.runFor(7_000);
+      await expect(saving).toHaveCount(0);
+
+      if (result === "confirmed") {
+        await expect(dialog.getByRole("alert")).toHaveCount(0);
+        await expect(dialog.getByRole("listitem")).toContainText("Robin · Done");
+        await expect(undo).toBeEnabled();
+        await expect(complete).toHaveCount(0);
+      } else {
+        await expect(dialog.getByRole("alert")).toContainText("couldn’t be confirmed");
+        await expect(dialog.getByRole("button", { name: "Retry completion change" })).toBeEnabled();
+      }
+
+      expect(writes).toBe(1);
+    } finally {
+      release.resolve();
     }
-
-    await route.continue();
   });
-
-  try {
-    await complete.tap();
-    await held.promise;
-    await expect(complete).toBeDisabled();
-    await page.clock.runFor(8_000);
-    await expect(dialog.getByRole("alert")).toContainText("couldn’t be confirmed");
-    await expect(dialog.getByRole("button", { name: "Retry completion change" })).toBeEnabled();
-    expect(writes).toBe(1);
-  } finally {
-    release.resolve();
-  }
-});
+}
