@@ -1864,4 +1864,43 @@ test.describe("Local event editor", () => {
     await expect(details).toBeVisible();
     await expect(details.getByRole("button", { name: "Edit event" })).toHaveCount(0);
   });
+
+  test("protects a wall draft and restarts the idle interval after dismissal", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const time = Date.parse("2026-12-12T18:00:00Z");
+    await page.clock.install({ time });
+    await page.clock.pauseAt(time + 1_000);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await localCalendar(request, emptyHousehold);
+    await page.goto(`${emptyHousehold}/settings?density=wall`);
+    const preference = page.getByRole("switch", { name: "Return to Today when idle" });
+    await expect(preference).toBeEnabled();
+    await preference.press("Space");
+    await expect(preference).toHaveAttribute("aria-checked", "true");
+
+    const calendar = `${url(emptyHousehold)}&density=wall`;
+    await page.goto(calendar);
+    const add = page.getByRole("button", { name: "Add event" });
+    await expect(add).toBeEnabled();
+    await add.press("Enter");
+    const editor = page.getByRole("dialog", { name: "Add event" });
+    const title = editor.getByRole("textbox", { name: "Title" });
+    await title.fill("Pottery class");
+    await page.clock.fastForward(121_000);
+    await expect(page).toHaveURL(calendar);
+    await expect(editor).toBeVisible();
+    await expect(title).toHaveValue("Pottery class");
+
+    await editor.getByRole("button", { name: "Cancel" }).press("Enter");
+    await page.clock.runFor(500);
+    await expect(editor).toHaveCount(0);
+    await expect(add).toBeFocused();
+    await page.clock.fastForward(119_000);
+    await expect(page).toHaveURL(calendar);
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today?density=wall`);
+  });
 });
