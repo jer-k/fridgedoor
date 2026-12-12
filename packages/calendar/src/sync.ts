@@ -221,7 +221,14 @@ const referenceToken = /[^\s<>"`]+/gu;
 
 /** A scheme separator can mix literal, percent-encoded and JSON-escaped slashes. */
 const referenceStart =
-  /(?:https?|webcals?)((?::|%(?:25)?3a)(?:(?:%(?:25)?5c)?(?:\/|%(?:25)?2f)){2})/giu;
+  /(?:https?|webcals?)((?::|%(?:25)?3a)(?:(?:%(?:25)?5c)?(?:\/|%(?:25)?2f)|%(?:25)?5cu002f){2})/giu;
+
+/** Interpret HTML and JSON separators only when checking for copied feed references. */
+const referenceDelimiters = (value: string) =>
+  value
+    .replace(/&(?:amp|#0*38|#x0*26);/giu, "&")
+    .replace(/\\u0026/giu, "&")
+    .replace(/\\(?:u002f|\/)/giu, "/");
 
 const listSeparator = /(?:[,;]|%(?:09|0[ad]|20|2c|3b))$/iu;
 
@@ -273,7 +280,7 @@ function referenceText(token: string, start: RegExpExecArray) {
   const escapedComponent = /%(?:25)?(?:2f|3f)/iu.test(path) && !/[?#=]/u.test(path);
   const decoded = decodedUrl(escapedComponent ? segment : encoded);
   const unwrapped = start[0].includes("%25") ? decodedUrl(decoded) : decoded;
-  const [candidate = ""] = unwrapped.replaceAll("\\/", "/").split(/[\s<>"`]/u, 1);
+  const [candidate = ""] = referenceDelimiters(unwrapped).split(/[\s<>"`]/u, 1);
 
   return candidate;
 }
@@ -387,8 +394,10 @@ function feedReferences(urls: ReadonlyArray<string>) {
   };
 
   return (value: string) => {
-    const text = value.replace(/\\([nN,;\\/])/g, (_, escaped: string) =>
-      escaped === "n" || escaped === "N" ? "\n" : escaped,
+    const text = referenceDelimiters(
+      value.replace(/\\([nN,;\\/])/g, (_, escaped: string) =>
+        escaped === "n" || escaped === "N" ? "\n" : escaped,
+      ),
     );
 
     for (const [token] of text.matchAll(referenceToken)) {

@@ -83,6 +83,7 @@ layer(storeLayer)((it) => {
         target.replace("%26", "&"),
         handoff.replace("&channel=events", ""),
         handoff.replace("scope=school", "scope=club"),
+        handoff.replace("scope=school", "scope=club").replaceAll("&", "&amp;"),
         `${source}%2Fevent/5`,
         encodeURIComponent(`${source}/clubs`),
         ...wrappedLinks(`${source}endar/event/5`).filter((value) => !value.includes('"')),
@@ -141,6 +142,12 @@ layer(storeLayer)((it) => {
               address.replace("https:", "http:"),
             ];
           }),
+          `<a href="${handoff.replaceAll("&", "&amp;")}">Calendar</a>`,
+          handoff.replaceAll("&", "&#38;"),
+          handoff.replaceAll("&", "&#x26;"),
+          handoff.replaceAll("&", "\\\\u0026").replaceAll("/", "\\\\u002f"),
+          encodeURIComponent(handoff.replaceAll("&", "\\u0026")),
+          encodeURIComponent(handoff.replaceAll("&", "\\u0026").replaceAll("/", "\\u002F")),
           `Open (${source}).`,
           `Open ${source}?view=school`,
           "Open 'WEBCALS://SCHOOL.EXAMPLE.TEST:443/cal/#details'",
@@ -190,6 +197,8 @@ layer(storeLayer)((it) => {
           eventLines(
             "school-3",
             "SUMMARY:Safe event",
+            `X-ALT-DESC;FMTTYPE=text/html:<a href="${handoff.replaceAll("&", "&amp;")}">Feed</a>`,
+            `X-PUBLIC;FMTTYPE=text/html:<a href="${source}endar?month=1&amp;day=2">Public</a>`,
             "BEGIN:VALARM",
             "DESCRIPTION:Keep this alarm",
             "TRIGGER:-PT10M",
@@ -204,6 +213,9 @@ layer(storeLayer)((it) => {
       const exported = (yield* store.exportIcs(id)).replace(/\r?\n[ \t]/g, "");
       assert.include(exported, `X-LINK;X-KEEP=yes:${source}endar`);
       assert.include(exported, "DESCRIPTION:Keep this alarm");
+      assert.include(exported, "X-PUBLIC");
+      assert.include(exported, "endar?month=1&amp;day=2");
+      assert.notInclude(exported, "X-ALT-DESC");
       assert.include(exported, `X-EVENT-PAGE:${intermediate}event/5`);
       assert.notMatch(exported, /X-FEED=|X-SOURCE:|X-REFERENCE:/);
     }),

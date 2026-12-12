@@ -40,8 +40,9 @@ last successful timestamp, events and revision remain available. Healthy
 unchanged checks leave calendar and event revisions intact.
 
 The server removes copied feed and redirect addresses from preserved ICS
-metadata. The filter checks links inside other links, JSON-escaped slashes
-and mixed literal and percent-encoded separators through two encoding layers.
+metadata. The filter recognizes links inside other links, HTML ampersand
+entities, JSON escapes for slashes and ampersands, and mixed literal and
+percent-encoded separators through two encoding layers.
 It matches the same host and complete path across HTTP, HTTPS and webcal links
 and includes every parameter from the original feed address. Parameter order
 and extra parameters are allowed. A bare redirect origin matches only its root
