@@ -467,6 +467,7 @@ it.effect("starts showing the current time when a pinned future day arrives", ()
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+
       const heading = button(
         calendarDateLabel(tomorrow, Intl.DateTimeFormat().resolvedOptions().locale),
       );
