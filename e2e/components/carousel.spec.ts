@@ -20,10 +20,13 @@ async function openCarousel(page: Page, variant: string) {
 
 /** Fix the spacing of real pointer events so driver latency cannot turn a flick into a drag. */
 async function flickCarousel(page: Page, viewport: Locator) {
-  await viewport.evaluate((element) => {
+  const samples = await viewport.evaluateHandle((element) => {
+    const rewritten: string[] = [];
+
     element.addEventListener(
       "pointerdown",
       (down) => {
+        if (!(down instanceof PointerEvent) || down.pointerType !== "mouse") return;
         const startTime = down.timeStamp;
 
         for (const [type, elapsed] of [
@@ -32,16 +35,28 @@ async function flickCarousel(page: Page, viewport: Locator) {
         ] as const) {
           window.addEventListener(
             type,
-            (event) => Object.defineProperty(event, "timeStamp", { value: startTime + elapsed }),
+            (event) => {
+              if (event.pointerId !== down.pointerId || event.clientX >= down.clientX) return;
+              Object.defineProperty(event, "timeStamp", { value: startTime + elapsed });
+
+              if (event.timeStamp === startTime + elapsed) rewritten.push(type);
+            },
             { capture: true, once: true },
           );
         }
       },
       { capture: true, once: true },
     );
+
+    return rewritten;
   });
 
-  await drag(page, viewport, "mouse", -0.45);
+  try {
+    await drag(page, viewport, "mouse", -0.45);
+    expect(await samples.jsonValue()).toEqual(["pointermove", "pointerup"]);
+  } finally {
+    await samples.dispose();
+  }
 }
 
 test("a touch swipe changes the selected photo", async ({ page, browserName }) => {
@@ -94,7 +109,7 @@ for (const variant of ["mouse", "skip-snaps"]) {
     if (variant === "skip-snaps") {
       await expect(root.getByRole("status")).toHaveText("Glacier");
     } else {
-      await expect(root.getByRole("status")).not.toHaveText(/^(Dunes|Glacier)$/);
+      await expect(root.getByRole("status")).toHaveText("Canyon");
     }
   });
 }
