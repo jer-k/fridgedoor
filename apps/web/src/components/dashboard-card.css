@@ -1,0 +1,83 @@
+:where([data-density="wall"], .app[data-wall]) {
+  --fd-dashboard-card-fallback-text: 1.375rem;
+  --fd-dashboard-card-fallback-target: 56px;
+  --fd-dashboard-card-fallback-gap: 1rem;
+}
+
+:where([data-density="standard"]) {
+  --fd-dashboard-card-fallback-text: 1rem;
+  --fd-dashboard-card-fallback-target: 44px;
+  --fd-dashboard-card-fallback-gap: 0.75rem;
+}
+
+.fd-dashboard-card {
+  --fd-dashboard-card-gap: var(--fd-orchard-gap, var(--fd-dashboard-card-fallback-gap, 0.75rem));
+  --fd-dashboard-card-target: var(
+    --fd-orchard-target-size,
+    var(--fd-dashboard-card-fallback-target, 44px)
+  );
+
+  display: grid;
+  align-content: start;
+  gap: var(--fd-dashboard-card-gap);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: calc(var(--fd-dashboard-card-gap) * 1.5);
+  border: 1px solid var(--fd-orchard-line, var(--line));
+  border-radius: var(--fd-orchard-panel-radius, 1.25rem);
+  background: var(--fd-orchard-surface, var(--surface));
+  color: var(--fd-orchard-ink, var(--ink));
+  font-family: var(--fd-orchard-font, system-ui, sans-serif);
+  font-size: var(--fd-orchard-text-size, var(--fd-dashboard-card-fallback-text, 1rem));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.fd-dashboard-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fd-dashboard-card-gap);
+  min-inline-size: 0;
+}
+
+.fd-dashboard-card-title {
+  flex: 1 1 10ch;
+  min-inline-size: 0;
+  margin: 0;
+  font-family: var(--fd-orchard-heading-font, Georgia, "Times New Roman", serif);
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.fd-dashboard-card-action {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+:where(.fd-dashboard-card-action > :is(button, a[href])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: var(--fd-dashboard-card-target);
+  min-block-size: var(--fd-dashboard-card-target);
+  max-inline-size: 100%;
+  padding: 0.25em 0.75em;
+  border: 1px solid var(--fd-orchard-line, var(--line));
+  border-radius: var(--fd-orchard-control-radius, 0.75rem);
+  background: var(--fd-orchard-accent-surface, var(--accent-bg));
+  color: var(--fd-orchard-accent, var(--accent));
+  font: inherit;
+}
+
+:where(.fd-dashboard-card-action > :is(button, a[href])):focus-visible {
+  outline: 2px solid var(--fd-orchard-accent, var(--accent));
+  outline-offset: 2px;
+}
+
+.fd-dashboard-card-content {
+  min-inline-size: 0;
+}
