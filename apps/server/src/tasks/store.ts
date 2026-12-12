@@ -1,4 +1,4 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
+import { CalendarStore, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import type {
@@ -277,7 +277,8 @@ const makeTaskStore = Effect.gen(function* () {
       : sql`
         WHERE NOT EXISTS (SELECT 1 FROM ${assignees} a WHERE a.task_id = t.id)
            OR EXISTS (
-             SELECT 1 FROM ${assignees} a WHERE a.task_id = t.id AND ${sql.in("member_id", memberIds)}
+             SELECT 1 FROM ${assignees} a WHERE a.task_id = t.id
+               AND a.member_id IN (${selectIds(sql, memberIds)})
            )
       `;
 
@@ -345,7 +346,7 @@ const makeTaskStore = Effect.gen(function* () {
 
           const rows = yield* keys === undefined
             ? rangedCycleRows(task.id, range.from, range.to)
-            : completionRows(task.id, sql.in("occurrence_key", keys));
+            : completionRows(task.id, sql`occurrence_key IN (${selectIds(sql, keys)})`);
 
           return project(rows).map((occurrence) => ({ occurrence, position: task.position }));
         }),

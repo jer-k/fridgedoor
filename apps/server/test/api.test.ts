@@ -36,6 +36,7 @@ import { apiLayer } from "../src/api.ts";
 import { ownersTable, subscriptionsTable, taskCompletionsTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
+import { TaskStore } from "../src/tasks/store.ts";
 import { googleUrl, ics, icloudUrl, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
 const tablePrefix = "api_test_calendar_";
@@ -891,25 +892,106 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         }),
     );
 
-    it.effect("validates task occurrence bounds and the 200-member limit", () =>
+    it.effect("validates task occurrence bounds and matches the 200th member", () =>
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient;
         const client = yield* HttpApiClient.make(FridgedoorApi);
-        const request = HttpClientRequest.get("/api/task-occurrences");
-        const members = Array.from({ length: 201 }, (_, index) => `member-${index}`);
-        const over = HttpClientRequest.setUrlParams(request, { ...occurrenceRange, members });
 
-        const atLimit = HttpClientRequest.setUrlParams(request, {
-          ...occurrenceRange,
-          members: members.slice(0, 200),
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "blue" },
+        });
+
+        const bea = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Bea", colour: "green" },
+        });
+
+        const create = (details: Partial<TaskDetails>) =>
+          client.tasks.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), ...taskDetails(details) },
+          });
+
+        const personal = yield* create({ assignees: [bea.id, ada.id] });
+        const shared = yield* create({ assignees: [bea.id, ada.id], completion: "any" });
+        const unassigned = yield* create({});
+        const onlyBea = yield* create({ assignees: [bea.id] });
+
+        const members = [...Array.from({ length: 199 }, (_, index) => `member-${index}`), ada.id];
+
+        const filtered = yield* client.tasks.occurrences({
+          query: { ...occurrenceRange, members },
+        });
+
+        assert.deepEqual(
+          filtered
+            .find(({ taskId }) => taskId === personal.id)
+            ?.slots.map(({ memberId }) => memberId),
+          [ada.id],
+        );
+        assert.isNull(filtered.find(({ taskId }) => taskId === shared.id)?.slots[0]?.memberId);
+        assert.isNull(filtered.find(({ taskId }) => taskId === unassigned.id)?.slots[0]?.memberId);
+        assert.isFalse(filtered.some(({ taskId }) => taskId === onlyBea.id));
+
+        const all = yield* client.tasks.occurrences({ query: occurrenceRange });
+        assert.deepEqual(
+          all.find(({ taskId }) => taskId === personal.id)?.slots.map(({ memberId }) => memberId),
+          [bea.id, ada.id],
+        );
+        assert.isTrue(all.some(({ taskId }) => taskId === onlyBea.id));
+
+        const empty = yield* TaskStore.use((store) =>
+          store.occurrences({ ...occurrenceRange, members: [] }),
+        ).pipe(Effect.provide(TaskStore.layer));
+
+        assert.isTrue(empty.some(({ taskId }) => taskId === unassigned.id));
+        const assigned = [personal.id, shared.id, onlyBea.id];
+        assert.isFalse(empty.some(({ taskId }) => assigned.includes(taskId)));
+
+        const over = HttpClientRequest.get("/api/task-occurrences", {
+          urlParams: { ...occurrenceRange, members: ["overflow", ...members] },
         });
 
         assert.equal((yield* http.execute(over)).status, 400);
-        assert.equal((yield* http.execute(atLimit)).status, 200);
 
         const reversed = { ...occurrenceRange, from: occurrenceRange.to, to: occurrenceRange.from };
         const badRange = yield* Effect.flip(client.tasks.occurrences({ query: reversed }));
         assert.instanceOf(badRange, InvalidTaskRequest);
+      }),
+    );
+
+    it.effect("reads 120 days of daily task occurrences with a completion after the range", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const start = "1969-01-01";
+        const lastKey = "date:1969-04-30";
+        const query = { from: `${start}T00:00:00Z`, to: "1969-05-01T00:00:00Z", ...utcZone };
+
+        const { id } = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({
+              schedule: RepeatingSchedule.make({
+                start: DateValue.make({ value: start }),
+                rrule: { freq: "DAILY", count: 120 },
+              }),
+            }),
+          },
+        });
+
+        yield* client.tasks.complete({
+          query: utcZone,
+          payload: { taskId: id, occurrenceKey: lastKey, partOfDay: null, status: "done" },
+        });
+
+        const occurrences = (yield* client.tasks.occurrences({ query })).filter(
+          ({ taskId }) => taskId === id,
+        );
+
+        assert.lengthOf(occurrences, 120);
+        assert.equal(occurrences[0]?.occurrenceKey, `date:${start}`);
+        const last = occurrences.at(-1);
+        assert.equal(last?.occurrenceKey, lastKey);
+        assert.equal(last?.slots[0]?.status, "done");
+        assert.isAtLeast(Date.parse(last?.slots[0]?.at ?? ""), Date.parse(query.to));
       }),
     );
 
