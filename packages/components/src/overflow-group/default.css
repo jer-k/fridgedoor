@@ -1,0 +1,13 @@
+:where([data-overflow-group]) {
+  align-items: center;
+}
+
+:where([data-overflow-group] > [data-part="overflow"]) {
+  padding-block: 0.25rem;
+  border-radius: 999px;
+  background: var(--fd-overflow-group-count-background, color-mix(in srgb, CanvasText 12%, Canvas));
+  color: var(--fd-overflow-group-count-color, CanvasText);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}

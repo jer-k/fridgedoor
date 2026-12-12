@@ -9,14 +9,27 @@ import lightboxBase from "@fridgedoor/components/lightbox/base.css?inline";
 import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
 import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
+import overflowGroupBase from "@fridgedoor/components/overflow-group/base.css?inline";
+import overflowGroupDefault from "@fridgedoor/components/overflow-group/default.css?inline";
 import photoDemos from "../test/workbench/photo-demos.css?inline";
 import carouselCases from "../../../packages/components/test/carousel.cases.css?inline";
+import "../../../packages/components/test/overflow-group.cases.css";
 import "./preview.css";
 import { styleLayers } from "./style-layers.ts";
 
 const carouselStyles = styleLayers({
-  bases: { pager: pagerBase, carousel: carouselBase, lightbox: lightboxBase },
-  themes: { pager: pagerDefault, carousel: carouselDefault, lightbox: lightboxDefault },
+  bases: {
+    pager: pagerBase,
+    carousel: carouselBase,
+    lightbox: lightboxBase,
+    "overflow-group": overflowGroupBase,
+  },
+  themes: {
+    pager: pagerDefault,
+    carousel: carouselDefault,
+    lightbox: lightboxDefault,
+    "overflow-group": overflowGroupDefault,
+  },
   fixtures: [photoDemos, carouselCases],
 });
 
