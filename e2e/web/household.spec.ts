@@ -343,6 +343,56 @@ test.describe("Meals planner", () => {
       });
   }
 
+  test("keeps all six destinations readable at 320px with enlarged fallback text", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.route("**/*.woff2", (route) => route.abort());
+
+    for (const density of ["", "?density=wall"]) {
+      await page.goto(`${emptyHousehold}/meals${density}`);
+      const links = page.getByRole("navigation", { name: "Main navigation" }).getByRole("link");
+      await expect(links).toHaveCount(6);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+
+      for (const size of [16, 20, 24]) {
+        await page.evaluate((px) => {
+          document.documentElement.style.fontSize = `${px}px`;
+        }, size);
+
+        for (const link of await links.all()) {
+          await expect(link).toBeInViewport({ ratio: 1 });
+
+          const target = await link.evaluate((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const text = range.getBoundingClientRect();
+            const box = node.getBoundingClientRect();
+
+            return {
+              width: box.width,
+              height: box.height,
+              contained:
+                text.left >= box.left &&
+                text.right <= box.right &&
+                text.top >= box.top &&
+                text.bottom <= box.bottom,
+            };
+          });
+
+          expect(target.width).toBeGreaterThanOrEqual(44);
+          expect(target.height).toBeGreaterThanOrEqual(44);
+          expect(target.contained).toBe(true);
+        }
+
+        await expectNoPageOverflow(page);
+      }
+    }
+  });
+
   test("opens a dated week at 320px and edits and clears a text dinner by keyboard", async ({
     page,
     request,

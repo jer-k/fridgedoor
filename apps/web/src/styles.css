@@ -213,13 +213,15 @@ body {
 @media (max-width: 600px) and (orientation: portrait) {
   .app:not([data-wall]) {
     display: block;
-    padding-block-end: calc(4.25rem + env(safe-area-inset-bottom));
+    --app-nav-space: max(4.25rem, 46px + 1rem);
+    padding-block-end: calc(var(--app-nav-space) + env(safe-area-inset-bottom));
   }
 
   .app:not([data-wall]) .app-nav {
     position: fixed;
     inset: auto 0 0;
     flex-direction: row;
+    flex-wrap: wrap;
     gap: 0;
     min-block-size: 0;
     padding: 0.5rem 0.125rem calc(0.5rem + env(safe-area-inset-bottom));
@@ -240,7 +242,6 @@ body {
 
 @media (max-width: 600px) {
   .app[data-wall] .app-nav {
-    flex-wrap: nowrap;
     gap: 0;
     padding-inline: 0.125rem;
   }
@@ -270,6 +271,12 @@ body {
 
   .editor-panel :is(button, legend) {
     overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 25rem) and (orientation: portrait) {
+  .app:not([data-wall]) {
+    --app-nav-space: max(6rem, 91px + 1rem);
   }
 }
 
@@ -652,7 +659,7 @@ body {
 
 @media (max-width: 600px) and (orientation: portrait) {
   .app:not([data-wall]) [data-part="task-toast"] {
-    inset-block-end: calc(4.75rem + env(safe-area-inset-bottom));
+    inset-block-end: calc(var(--app-nav-space) + 0.5rem + env(safe-area-inset-bottom));
   }
 }
 
