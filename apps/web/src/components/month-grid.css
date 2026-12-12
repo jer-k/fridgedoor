@@ -39,7 +39,7 @@
 }
 
 .fd-month-grid[data-calendar-root][data-view="month"] [data-part="weekday-header"] {
-  background: var(--fd-orchard-accent-surface);
+  background: var(--fd-orchard-canvas);
 }
 
 .fd-month-grid[data-calendar-root][data-view="month"] [data-part="week-number"] {
@@ -60,7 +60,7 @@
 }
 
 .fd-month-grid[data-calendar-root][data-view="month"] [data-part="day-cell"][data-selected] {
-  background: var(--fd-orchard-accent-surface);
+  background: var(--fd-orchard-tint);
 }
 
 .fd-month-grid[data-calendar-root][data-view="month"]

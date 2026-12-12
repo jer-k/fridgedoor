@@ -1,17 +1,17 @@
 # Orchard components
 
-The app, workbench and Storybook load Orchard through `apps/web/src/styles.css`.
-Use the `--fd-orchard-*` tokens in app wrappers. Existing navigation and
-task screens retain their original palette. Reserve `line` for dividers
+The app, workbench and Storybook load the `--fd-orchard-*` tokens through
+`apps/web/src/styles.css`. Use `canvas` for the cream page, `surface` for
+cards and `tint` for warm interaction states. Reserve `line` for dividers
 and use `control-border` for edges that identify interactive controls.
 
 | Tokens                                            | Use                                                              |
 | ------------------------------------------------- | ---------------------------------------------------------------- |
-| `canvas`, `surface`, `line`                       | Page and panel backgrounds and borders                           |
+| `canvas`, `surface`, `tint`, `line`               | Page, card and highlighted backgrounds and dividers              |
 | `ink`, `muted`, `accent`, `accent-surface`        | Text, secondary text and evergreen accents                       |
 | `on-accent`, `control-border`, `focus`, `warning` | Text on accent fills, control edges, focus outlines and warnings |
-| `font`, `heading-font`                            | System sans-serif for body copy and a system serif for headings  |
-| `panel-radius`, `control-radius`                  | Rounded panels and controls                                      |
+| `font`, `heading-font`, `heading-spacing`         | Figtree body copy and Fraunces headings                          |
+| `panel-radius`, `control-radius`, `panel-shadow`  | Rounded panels and controls with soft shadows on cards           |
 | `target-size`, `text-size`, `gap`                 | Inherited dimensions for standard and wall density               |
 
 Colours follow the system preference. Set `data-theme="light"` or
@@ -19,6 +19,15 @@ Colours follow the system preference. Set `data-theme="light"` or
 `data-density="wall"` to increase spacing, type and control sizes. A nested
 `data-density="standard"` restores standard density. The app sets wall
 density on its wall layout and Storybook exposes both settings in the toolbar.
+The Orchard canvas applies to Storybook's App, Household and Tasks groups.
+
+The normal Latin variable WOFF2 files come from `@fontsource-variable/figtree`
+and `@fontsource-variable/fraunces` version 5.3.1. Vite bundles them from
+`apps/web/src/fonts/`. Names and content beyond the bundled characters use
+the browser's fallback fonts. Both families use the SIL Open Font License
+1.1. The app, static workbench and Storybook distribute the license texts.
+[Figtree license](../../public/licenses/figtree-ofl.txt) ·
+[Fraunces license](../../public/licenses/fraunces-ofl.txt)
 
 ## MemberAvatar
 

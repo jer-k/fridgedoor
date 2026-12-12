@@ -10,6 +10,7 @@
   border: 1px solid var(--fd-orchard-line);
   border-radius: var(--fd-orchard-panel-radius);
   background: var(--fd-orchard-surface);
+  box-shadow: var(--fd-orchard-panel-shadow);
   color: var(--fd-orchard-ink);
   font-family: var(--fd-orchard-font);
   font-size: var(--fd-orchard-text-size);
@@ -42,8 +43,8 @@
   margin: 0.15em 0 0;
   font-family: var(--fd-orchard-heading-font);
   font-size: clamp(1.75em, 1.2em + 5cqi, 3.25em);
-  font-weight: 500;
-  letter-spacing: -0.025em;
+  font-weight: 560;
+  letter-spacing: -0.045em;
   line-height: 1.06;
   text-wrap: balance;
 }

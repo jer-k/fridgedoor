@@ -3,3 +3,9 @@
   min-block-size: 100vh;
   padding: clamp(12px, 2vw, 32px);
 }
+
+.effect-story[data-orchard] {
+  background: var(--fd-orchard-canvas);
+  color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
+}

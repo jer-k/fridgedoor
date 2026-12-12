@@ -61,7 +61,8 @@
   padding-inline: 0.25em;
   border-inline-start-color: var(--fd-orchard-line);
   font-family: var(--fd-orchard-heading-font);
-  font-weight: 700;
+  font-weight: 610;
+  letter-spacing: var(--fd-orchard-heading-spacing);
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="day-header"][data-today] {
@@ -81,9 +82,8 @@
   box-shadow: none;
 }
 
-.fd-time-grid[data-calendar-root][data-view]
-  :is([data-part="day-column"], [data-part="day-header"])[data-today] {
-  background-color: var(--fd-orchard-accent-surface);
+.fd-time-grid[data-calendar-root][data-view] [data-part="day-column"][data-today] {
+  background-color: var(--fd-orchard-canvas);
 }
 
 .fd-time-grid[data-calendar-root][data-view]
@@ -169,13 +169,13 @@
 .fd-time-grid[data-calendar-root][data-view] button[data-selected] {
   border-color: var(--fd-orchard-accent);
   border-inline-start-color: var(--fd-time-grid-event-accent, var(--fd-orchard-accent));
-  background: var(--fd-orchard-accent-surface);
+  background: var(--fd-orchard-tint);
   box-shadow: inset 0 0 0 1px var(--fd-orchard-accent);
 }
 
 @media (hover: hover) {
   .fd-time-grid[data-calendar-root][data-view] button:hover {
-    background: var(--fd-orchard-accent-surface);
+    background: var(--fd-orchard-tint);
   }
 }
 
