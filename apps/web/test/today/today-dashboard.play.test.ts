@@ -1,5 +1,5 @@
 import { ListCalendars, ListEventOccurrences, CalendarReadFailed } from "#queries/calendar";
-import { ListMembers } from "#queries/list-members";
+import { ListMembers, MembersReadFailed } from "#queries/list-members";
 import { BoardReadFailed, ListTaskOccurrences } from "#queries/task-board";
 import { expect, it } from "@effect/vitest";
 import { type Occurrence } from "@fridgedoor/calendar/model";
@@ -430,4 +430,149 @@ it.effect("refreshes a deadline with the Today clock and keeps rows on a failed 
       ),
     );
   }),
+);
+
+it.effect("accepts a second slot while the first write's refresh is still pending", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(midnight);
+    const refetched = yield* Deferred.make<void>();
+
+    const chore = exampleOccurrence("Pack lunches", {
+      partOfDay: "morning",
+      completion: "each",
+      assignees: ["ada", "max"],
+      slots: [
+        { memberId: "ada", status: "pending", at: null, completedBy: null },
+        { memberId: "max", status: "pending", at: null, completedBy: null },
+      ],
+    });
+
+    const other = exampleOccurrence("Water the plants");
+    const writes: Array<string | null | undefined> = [];
+    let reads = 0;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+      const first = checkbox("Pack lunches, Assignee 1 · Morning");
+      const second = checkbox("Pack lunches, Assignee 2 · Morning");
+      const saving = Locator.attr("aria-description", "Saving…");
+
+      yield* play.click(first);
+      expect(reads).toBe(2);
+      expect(writes).toEqual(["ada"]);
+      yield* play.expect(first).toHaveAttributes({
+        "aria-description": "Saving…",
+        "aria-disabled": "true",
+        "aria-readonly": "true",
+      });
+      yield* play.expect(first).toBeFocused();
+      yield* TestClock.adjust("6 seconds");
+      yield* play.expect(Locator.and(first, saving)).toExist();
+      yield* play.click(first);
+      expect(writes).toEqual(["ada"]);
+
+      yield* play.expect(second).toBeDisabled(false);
+      yield* play.click(second);
+      expect(writes).toEqual(["ada", "max"]);
+      yield* play.expect(Locator.and(first, saving)).toExist();
+      yield* play.expect(Locator.and(second, saving)).toExist();
+      yield* play.expect(second).toBeFocused();
+
+      yield* Deferred.succeed(refetched, undefined);
+      yield* play.expect(first).toBeChecked();
+      yield* play.expect(second).toBeChecked();
+      yield* play.expect(saving).toBeAbsent();
+      yield* play.expect(second).toBeFocused();
+      yield* play.expect(Locator.text("2 of 3 done")).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          RefreshToday.layer,
+          WriteTodayChore.toLayer(({ target }) =>
+            Effect.sync(() => {
+              writes.push(target.memberId);
+            }),
+          ),
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed([])),
+          ListMembers.toLayer(() => Effect.fail(new MembersReadFailed())),
+          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+          ListTaskOccurrences.toLayer(() =>
+            Effect.suspend(() => {
+              reads++;
+
+              return reads === 1
+                ? Effect.succeed([chore, other])
+                : Deferred.await(refetched).pipe(
+                    Effect.map(() => [
+                      {
+                        ...chore,
+                        slots: chore.slots.map((slot) => ({
+                          ...slot,
+                          status: writes.includes(slot.memberId) ? ("done" as const) : slot.status,
+                        })),
+                      },
+                      other,
+                    ]),
+                  );
+            }),
+          ),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
+);
+
+it.effect(
+  "clears yesterday’s write feedback and ignores a write failure arriving after midnight",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(midnight - 1000);
+      const lastNight = yield* Deferred.make<void, "conflict">();
+      const carry = exampleOccurrence("Water the plants");
+      const old = exampleOccurrence("Pack lunches");
+      const error = HtmlLocator.role("alert");
+      const carryToggle = checkbox("Water the plants");
+      const saving = Locator.and(carryToggle, Locator.attr("aria-description", "Saving…"));
+      const failure = "Couldn’t save the chore change. Try its checkbox again.";
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+        yield* play.click(checkbox("Pack lunches"));
+        yield* play.expect(error).toHaveText(failure);
+        yield* play.click(carryToggle);
+        yield* play.expect(saving).toExist();
+
+        yield* TestClock.adjust(1000);
+        yield* play.expect(checkbox("Pack lunches")).toBeAbsent();
+        yield* play.expect(error).toBeAbsent();
+        yield* play.expect(saving).toExist();
+        yield* play.focus(carryToggle);
+
+        yield* Deferred.fail(lastNight, "conflict");
+        yield* play.expect(saving).toBeAbsent();
+        yield* play.expect(error).toBeAbsent();
+        yield* play.expect(carryToggle).toBeFocused();
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            RefreshToday.layer,
+            WriteTodayChore.toLayer(({ target }) =>
+              target.taskId === carry.taskId
+                ? Deferred.await(lastNight)
+                : Effect.fail("unavailable" as const),
+            ),
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed([])),
+            ListMembers.toLayer(() => Effect.succeed([])),
+            ListEventOccurrences.toLayer(() => Effect.succeed([])),
+            ListTaskOccurrences.toLayer(({ from }) =>
+              Effect.succeed(from === "2026-12-02T08:00:00Z" ? [carry] : [old, carry]),
+            ),
+            TestHost.layer(),
+          ),
+        ),
+      );
+    }),
 );

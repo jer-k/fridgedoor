@@ -74,10 +74,13 @@ export function ChoreProgressCard<M>(
     const { memberId, status } = slot;
     const target = { taskId, occurrenceKey, partOfDay, memberId };
 
-    const assigned = (memberId === null ? assignees : [memberId])
-      .map((id) => names.get(id))
-      .filter((name) => name !== undefined)
-      .join(", ");
+    const assigned =
+      memberId === null
+        ? assignees
+            .map((id) => names.get(id))
+            .filter((name) => name !== undefined)
+            .join(", ")
+        : (names.get(memberId) ?? `Assignee ${occurrence.slots.indexOf(slot) + 1}`);
 
     const part = partOfDay === null ? undefined : partLabels[partOfDay];
     const shared = memberId === null && assignees.length === 1 ? "Shared" : undefined;
@@ -131,6 +134,7 @@ export function ChoreProgressCard<M>(
           h.h2.children("Chores"),
           h.span.class("chore-progress-count").attr("role", "status").children(summary),
         ),
+      feedback,
       total === 0
         ? h.p.class("chore-progress-empty").children("No chores to show.")
         : [
@@ -143,9 +147,8 @@ export function ChoreProgressCard<M>(
                   .attr("aria-label", "Chore progress")
                   .children(progress.indicator(h.div.class("chore-progress-fill"))),
             }),
-            h.ul.class("chore-progress-list").attr("role", "list").children(rows),
+            h.ul.key("chore-rows").class("chore-progress-list").attr("role", "list").children(rows),
           ],
-      feedback,
       taskBoardHref === undefined
         ? null
         : h.a.class("chore-progress-link").attr("href", taskBoardHref).children("Open task board"),

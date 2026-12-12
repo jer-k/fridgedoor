@@ -53,9 +53,9 @@ const Message = UiSchema.TaggedEnum({
   ReceivedHouseholdChange: {},
   ClickedRetry: {},
   ClickedChoresRetry: {},
-  ToggledChore: { target: TaskCompletionTarget, checked: Schema.Boolean },
+  ToggledChore: { day: DayFields.day, target: TaskCompletionTarget, checked: Schema.Boolean },
   SavedChore: { slotId: Schema.String },
-  FailedChoreWrite: ChoreWriteFailure.fields,
+  FailedChoreWrite: { day: DayFields.day, ...ChoreWriteFailure.fields },
   DismissedChoreError: {},
   ReceivedOccurrences: {},
   PressedAgendaDay: { day: DayFields.day },
@@ -171,6 +171,7 @@ export const TodayDashboardNoDeps = Html.component({
   model: Schema.Struct({
     visible: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
+    day: Schema.NullOr(DayFields.day),
     selection: Schema.NullOr(Selection),
     pendingChores: Schema.Array(Schema.String),
     choreError: Schema.NullOr(ChoreWriteFailure),
@@ -198,19 +199,32 @@ export const TodayDashboardNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ visible: false, now: null, selection: null, pendingChores: [], choreError: null }),
+  init: () => ({
+    visible: false,
+    now: null,
+    day: null,
+    selection: null,
+    pendingChores: [],
+    choreError: null,
+  }),
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible, now: visible ? $.model.now : null }),
     SampledTodayClock: ($, { now }) => {
-      const { selection } = $.model;
+      const { selection, day: previousDay, now: previous, choreError } = $.model;
       const { timeZone } = $.props;
       const day = todayRange(now, timeZone).dates.from;
-      const next = $.evolve({ now, selection: selection?.day === day ? selection : null });
-      const previous = $.model.now;
+
+      const next = $.evolve({
+        now,
+        day,
+        selection: selection?.day === day ? selection : null,
+        choreError: previousDay === day ? choreError : null,
+      });
+
       const chores = AsyncResult.getOrElse($.queries.chores, () => []);
 
       return previous !== null &&
-        todayRange(previous, timeZone).dates.from === day &&
+        previousDay === day &&
         Date.parse(now) >= nextBoardRefresh(Date.parse(previous), timeZone, chores)
         ? next.run(RefreshToday.make({ area: "chores" }))
         : next;
@@ -218,12 +232,12 @@ export const TodayDashboardNoDeps = Html.component({
     ReceivedHouseholdChange: ($) => $.run(RefreshToday.make({ area: "all" })),
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
-    ToggledChore: ($, { target, checked }) => {
+    ToggledChore: ($, { day, target, checked }) => {
       const result = $.queries.chores;
       const { pendingChores, choreError } = $.model;
       const slotId = choreSlotId(target);
 
-      if (!AsyncResult.isSuccess(result) || result.waiting || pendingChores.includes(slotId))
+      if ($.model.day !== day || !AsyncResult.isSuccess(result) || pendingChores.includes(slotId))
         return $.model;
 
       const occurrence = result.value.find(
@@ -250,18 +264,18 @@ export const TodayDashboardNoDeps = Html.component({
         }).pipe(
           Command.match({
             onSuccess: () => Message.SavedChore({ slotId }),
-            onFailure: (reason) => Message.FailedChoreWrite({ slotId, reason }),
+            onFailure: (reason) => Message.FailedChoreWrite({ day, slotId, reason }),
           }),
-          Command.afterRefetch("5 seconds"),
+          Command.afterRefetch("Infinity"),
         ),
       );
     },
     SavedChore: ($, { slotId }) =>
       $.evolve({ pendingChores: $.model.pendingChores.filter((id) => id !== slotId) }),
-    FailedChoreWrite: ($, { slotId, reason }) =>
+    FailedChoreWrite: ($, { day, slotId, reason }) =>
       $.evolve({
         pendingChores: $.model.pendingChores.filter((id) => id !== slotId),
-        choreError: { slotId, reason },
+        choreError: $.model.day === day ? { slotId, reason } : $.model.choreError,
       }),
     DismissedChoreError: ($) => $.evolve({ choreError: null }),
     ReceivedOccurrences: ($) => {
@@ -310,6 +324,7 @@ export const TodayDashboardNoDeps = Html.component({
 
     const choreLoadError = AsyncResult.isFailure(chores)
       ? h.div
+          .key("chore-load-error")
           .class("today-chore-message")
           .children(
             h.p.attr("role", "alert").children("Couldn’t load today’s chores."),
@@ -322,9 +337,10 @@ export const TodayDashboardNoDeps = Html.component({
       : null;
 
     const choreWriteError =
-      choreError === null
+      choreError === null || range === null
         ? null
         : h.div
+            .key("chore-write-error")
             .class("today-chore-message")
             .children(
               h.p
@@ -341,7 +357,7 @@ export const TodayDashboardNoDeps = Html.component({
             );
 
     const choresCard =
-      choreRows === undefined
+      choreRows === undefined || range === null
         ? h.section
             .class("today-feedback")
             .attr("aria-label", "Chores")
@@ -354,9 +370,10 @@ export const TodayDashboardNoDeps = Html.component({
             occurrences: choreRows,
             unfinishedFirst: wall,
             members: AsyncResult.getOrElse(members, () => []),
-            onToggle: (target, checked) => Message.ToggledChore({ target, checked }),
+            onToggle: (target, checked) =>
+              Message.ToggledChore({ day: range.dates.from, target, checked }),
             isPending: (target) => pendingChores.includes(choreSlotId(target)),
-            readOnly: !AsyncResult.isSuccess(chores) || chores.waiting,
+            readOnly: !AsyncResult.isSuccess(chores),
             feedback: [choreLoadError, choreWriteError],
             taskBoardHref,
           });
