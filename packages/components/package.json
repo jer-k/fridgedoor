@@ -6,6 +6,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./countdown": "./src/countdown.ts",
     "./pager": "./src/pager.ts",
     "./pager/base.css": "./src/pager/base.css",
     "./pager/default.css": "./src/pager/default.css",

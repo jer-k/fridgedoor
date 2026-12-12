@@ -1,3 +1,60 @@
+# Countdown
+
+`@fridgedoor/components/countdown` is a browser-only, headless Effect UI
+component. The consumer supplies a deadline and renders the time remaining.
+
+## Usage
+
+```ts
+import { Countdown } from "@fridgedoor/components/countdown";
+
+// In the consumer's view, with the deadline already recorded in its Model.
+Countdown(h, {
+  props: {
+    deadlineMs: model.deadlineMs,
+    durationMs: 60_000,
+    label: "Kitchen timer",
+    completionText: "Kitchen timer finished.",
+  },
+  view: (countdown) =>
+    h.div.children(
+      countdown
+        .timer(h.p)
+        .children(
+          countdown.remainingSeconds === null ? "—" : `${countdown.remainingSeconds} s remaining`,
+        ),
+      countdown.progress?.(h.progress),
+      countdown.announcer(h.p),
+    ),
+});
+```
+
+- `deadlineMs` is an absolute Unix timestamp in integer milliseconds. Pass
+  `null` for an idle timer. An active timer samples Effect's clock immediately,
+  at each remaining-second boundary, and at expiry. A delayed wake samples
+  the actual time and catches up in one update. Browsers can throttle timers
+  in background tabs, so the completion event may arrive after the deadline.
+- `remainingMs` is the exact time remaining at the last sample, clamped to
+  zero. `remainingSeconds` rounds up so the display reaches zero at expiry.
+  Both are `null` while idle or waiting for the first sample of a deadline.
+- `durationMs` is an optional positive integer. With a sample and duration,
+  `elapsedFraction` runs from zero to one and `progress` decorates a native
+  `<progress>` element. Before the duration's implied start, progress stays
+  at zero. Without a sample or duration, the fraction is `null` and the
+  `progress` part is absent.
+- `completed` becomes true and `onEmit.Completed` receives `{ deadlineMs }`
+  the first time the mounted timer observes that it has reached or passed its
+  deadline, including a deadline already in the past. The clock subscription
+  stops after completion. A new deadline starts a new run. Use a new component
+  `key` to replay the same deadline as a new run.
+- `timer` adds a named `role="timer"` with live updates off. Mount the
+  `announcer` part with no children so its polite status can report the
+  optional `completionText` when the timer finishes. Keep the status mounted
+  while the timer is running.
+
+The component ships no CSS. Consumers style the text and native progress
+element through the `data-part` attributes or their own classes.
+
 # Pager
 
 `@fridgedoor/components/pager` is a browser-only, headless Effect UI component
