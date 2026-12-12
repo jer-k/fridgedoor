@@ -2,7 +2,11 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import "./dashboard-card.css";
 
-/** Wrap dashboard content in a section named by its visible heading. */
+/**
+ * Wrap dashboard content in a section named by a distinct visible heading.
+ * A direct button or link in the action slot inherits the card's target size.
+ * Wrapped actions supply their own sizing and focus styles.
+ */
 export function DashboardCard<
   M,
   Content extends View.Input<M, unknown>,
