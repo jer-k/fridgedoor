@@ -1,5 +1,10 @@
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
-import { CalendarDetails, dayDetails, eventDetails } from "#components/calendar-details";
+import {
+  CalendarDetails,
+  calendarDetailsId,
+  dayDetails,
+  eventDetails,
+} from "#components/calendar-details";
 import { DateNavigator } from "#components/date-navigator";
 import { MemberPicker } from "#components/member-picker";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
@@ -201,7 +206,8 @@ const DayAgenda = Html.component({
     const selected = selection?._tag === "Event" ? selection : undefined;
 
     const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
-    const owner = calendar?.ownerId == null ? undefined : membersById.get(calendar.ownerId);
+    const ownerId = calendar?.ownerId;
+    const owner = ownerId == null ? ownerId : membersById.get(ownerId);
 
     const details = occurrence
       ? eventDetails(h, occurrence, locale, timeZone, { calendarName: calendar?.value.name, owner })
@@ -237,6 +243,7 @@ const DayAgenda = Html.component({
           PressedOccurrence: AgendaMessage.PressedOccurrence,
         },
         detailTriggerId,
+        detailsPopup: { id: calendarDetailsId(h), triggerId },
       }),
       CalendarDetails(h, details, AgendaMessage.ClosedDetails(), triggerId),
     );
