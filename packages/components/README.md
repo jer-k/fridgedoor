@@ -55,6 +55,90 @@ Countdown(h, {
 The component ships no CSS. Consumers style the text and native progress
 element through the `data-part` attributes or their own classes.
 
+# Pull to refresh
+
+`@fridgedoor/components/pull-to-refresh` exports the browser-only,
+headless `PullToRefresh` (`PullToRefreshNoDeps` is the same component),
+`PullToRefreshProps` and `PullToRefreshEvents`. A downward touch pull from
+the top of a scroll region and a native button request the same refresh.
+
+```ts
+import { PullToRefresh } from "@fridgedoor/components/pull-to-refresh";
+import "@fridgedoor/components/pull-to-refresh/base.css";
+import "@fridgedoor/components/pull-to-refresh/default.css"; // Optional theme
+
+// In the view of the component that owns the refresh and presents its result.
+PullToRefresh(h, {
+  props: { label: "Pantry inventory", refreshing: model.refreshing },
+  onEmit: { RequestedRefresh: () => Message.RequestedRefresh() },
+  view: (pullToRefresh) =>
+    pullToRefresh.root(h.section).children(
+      pullToRefresh.refresh(h.button).children("Refresh pantry"),
+      pullToRefresh
+        .viewport(h.div)
+        .style({ blockSize: "20rem" })
+        .children(
+          pullToRefresh
+            .indicator(h.div)
+            .children(pullToRefresh.refreshing ? "Refreshing…" : "Pull to refresh"),
+          pantryItems,
+        ),
+      pullToRefresh.announcer(h.p).children(model.status),
+    ),
+});
+```
+
+- In `RequestedRefresh`, set `refreshing` to `true` in the same update
+  that starts your refresh. Set it back to `false` when the operation
+  settles. Leave it `false` to decline a request. The event's `reason` is
+  `"pull"` or `"button"`. An optional `disabled` prop defaults to `false`.
+  Both inputs ignore requests while `refreshing` or `disabled` is true.
+- Keep the `viewport` mounted and give it a constrained block size so it
+  can scroll independently of the page. Its required `label` names the
+  focusable region, and `aria-busy` follows `refreshing`. Keep the named
+  `refresh` button outside the scroll region and available to keyboard and
+  touch users. Space and Enter activate it, and it retains focus while busy.
+- Put the optional, decorative `indicator` directly inside the viewport.
+  Keep `announcer` mounted outside the busy viewport and render localized
+  progress and result text there. The indicator is hidden from assistive
+  technology and the announcer is a polite status region.
+- `threshold` is the positive vertical finger travel in CSS pixels and
+  defaults to `96`. A pull activates after 8 pixels of directional slop.
+  The indicator follows a damped offset that reaches
+  half that distance at the threshold. The viewport gets `data-pulling`
+  during a valid pull, `data-armed` at or above the threshold and
+  `data-refreshing` while the parent is busy. The live offset is available
+  as `--pull-to-refresh-offset` on the viewport. It updates directly in
+  the DOM, and releasing below the threshold clears the gesture.
+
+### Scrolling and mobile browsers
+
+A pull begins with one finger at the top of the region. The first decisive
+movement must be downward and more vertical than horizontal. Ordinary
+scrolling, wheel input, mouse input, controls, editable fields, text
+selections and nested scroll regions keep their own behavior. Add
+`data-pull-to-refresh-ignore` to a nested widget that owns its touch input.
+Touch cancellation, a second finger, leaving the top, losing window focus,
+hiding the page and unmounting all clear a pull. The component leaves
+browser zoom enabled and stops canceling touch movement when a second
+finger arrives. A browser can still choose to reserve the gesture or keep
+its previously chosen gesture for that touch sequence.
+
+The base stylesheet sets `overscroll-behavior-y: none` on the viewport to
+prevent vertical scroll chaining and compete less with native refresh and
+bounce. This applies at both scroll boundaries. Page-level gestures on the
+document, browser chrome and system-level gestures are outside this
+component's scope. Mobile browsers and embedded webviews can start native
+scrolling before delivering a cancelable move, or handle zoom and overscroll
+themselves. Keep the refresh button available on every device, including
+in headless mode. For custom CSS, preserve native pan and pinch behavior,
+give the viewport its own scrolling layout and honor reduced motion.
+The base stylesheet uses a stationary indicator and no settling transition
+under reduced motion. The optional default theme supports `data-theme`
+and `data-density` and accepts `--fd-pull-to-refresh-*` color overrides.
+See the [Touch Events specification](https://www.w3.org/community/reports/touchevents/CG-FINAL-touch-events-20240704/)
+and [MDN's overscroll behavior reference](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overscroll-behavior).
+
 # Pager
 
 `@fridgedoor/components/pager` is a browser-only, headless Effect UI component

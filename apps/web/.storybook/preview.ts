@@ -9,7 +9,9 @@ import lightboxBase from "@fridgedoor/components/lightbox/base.css?inline";
 import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
 import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
+import pullToRefreshBase from "@fridgedoor/components/pull-to-refresh/base.css?inline";
 import overflowGroupBase from "@fridgedoor/components/overflow-group/base.css?inline";
+import pullToRefreshDefault from "@fridgedoor/components/pull-to-refresh/default.css?inline";
 import overflowGroupDefault from "@fridgedoor/components/overflow-group/default.css?inline";
 import flipClockBase from "@fridgedoor/components/flip-clock/base.css?inline";
 import flipClockDefault from "@fridgedoor/components/flip-clock/default.css?inline";
@@ -24,6 +26,7 @@ const carouselStyles = styleLayers({
     pager: pagerBase,
     carousel: carouselBase,
     lightbox: lightboxBase,
+    "pull-to-refresh": pullToRefreshBase,
     "overflow-group": overflowGroupBase,
     "flip-clock": flipClockBase,
   },
@@ -31,6 +34,7 @@ const carouselStyles = styleLayers({
     pager: pagerDefault,
     carousel: carouselDefault,
     lightbox: lightboxDefault,
+    "pull-to-refresh": pullToRefreshDefault,
     "overflow-group": overflowGroupDefault,
     "flip-clock": flipClockDefault,
   },

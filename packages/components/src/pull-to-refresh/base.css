@@ -1,0 +1,47 @@
+[data-pull-to-refresh-viewport] {
+  position: relative;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior-y: none;
+}
+
+[data-pull-to-refresh-viewport] > [data-part="indicator"] {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline: 0;
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 var(--pull-to-refresh-offset, 0px);
+  transition:
+    translate 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+[data-pull-to-refresh-viewport]:is([data-pulling], [data-refreshing]) > [data-part="indicator"] {
+  opacity: 1;
+}
+
+[data-pull-to-refresh-viewport][data-pulling] > [data-part="indicator"] {
+  transition: none;
+}
+
+[data-pull-to-refresh-viewport][data-refreshing] > [data-part="indicator"] {
+  translate: 0 var(--pull-to-refresh-hold, 48px);
+}
+
+[data-pull-to-refresh] > button[data-part="refresh"] {
+  min-inline-size: max(44px, var(--fd-pull-to-refresh-target, 44px));
+  min-block-size: max(44px, var(--fd-pull-to-refresh-target, 44px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pull-to-refresh-viewport] > [data-part="indicator"],
+  [data-pull-to-refresh-viewport][data-refreshing] > [data-part="indicator"] {
+    translate: 0 var(--pull-to-refresh-hold, 48px);
+    transition: none;
+  }
+}

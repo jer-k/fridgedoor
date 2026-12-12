@@ -7,6 +7,9 @@
   "type": "module",
   "exports": {
     "./countdown": "./src/countdown.ts",
+    "./pull-to-refresh": "./src/pull-to-refresh.ts",
+    "./pull-to-refresh/base.css": "./src/pull-to-refresh/base.css",
+    "./pull-to-refresh/default.css": "./src/pull-to-refresh/default.css",
     "./pager": "./src/pager.ts",
     "./pager/base.css": "./src/pager/base.css",
     "./pager/default.css": "./src/pager/default.css",
