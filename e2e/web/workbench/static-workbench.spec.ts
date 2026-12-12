@@ -50,3 +50,20 @@ test("a static demo deep link bundles the photos and default theme", async ({ pa
   await expect(dialog).toHaveCSS("font-family", "system-ui, sans-serif");
   expect(errors).toEqual([]);
 });
+
+test("the built Orchard palette follows the system and explicit themes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/__workbench/MemberAvatarExample/standalone?bare");
+  const avatar = page.getByRole("img", { name: "Celia Vale" });
+  await expect(avatar).toBeVisible();
+  const light = await avatar.evaluate((element) => getComputedStyle(element).color);
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(avatar).not.toHaveCSS("color", light);
+  const dark = await avatar.evaluate((element) => getComputedStyle(element).color);
+
+  await page.locator("html").evaluate((root) => root.setAttribute("data-theme", "light"));
+  await expect(avatar).toHaveCSS("color", light);
+  await avatar.evaluate((element) => element.parentElement?.setAttribute("data-theme", "dark"));
+  await expect(avatar).toHaveCSS("color", dark);
+});

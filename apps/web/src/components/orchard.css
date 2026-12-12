@@ -1,0 +1,47 @@
+:where(:root) {
+  color-scheme: light dark;
+}
+
+:where(:root, [data-theme="light"], [data-theme="dark"]) {
+  --fd-orchard-canvas: light-dark(#f7f4e9, #181e19);
+  --fd-orchard-surface: light-dark(#fffcf3, #232d26);
+  --fd-orchard-ink: light-dark(#24362a, #f6f2e6);
+  --fd-orchard-muted: light-dark(#566357, #b7c5b8);
+  --fd-orchard-line: light-dark(#e4ddce, #415045);
+  --fd-orchard-accent: light-dark(#2d5941, #a5d7b7);
+  --fd-orchard-accent-surface: light-dark(#e7eee2, #31463a);
+  --fd-orchard-on-accent: var(--fd-orchard-canvas);
+  --fd-orchard-control-border: var(--fd-orchard-muted);
+  --fd-orchard-focus: var(--fd-orchard-accent);
+  --fd-orchard-warning: light-dark(#873d20, #ffbd91);
+  --fd-orchard-font: system-ui, sans-serif;
+  --fd-orchard-heading-font: Georgia, "Times New Roman", serif;
+  --fd-orchard-panel-radius: 1.25rem;
+  --fd-orchard-control-radius: 0.75rem;
+  --fd-orchard-touch-target: 44px;
+  --fd-orchard-wall-target: 56px;
+  --fd-orchard-touch-text: 1rem;
+  --fd-orchard-wall-text: 1.375rem;
+}
+
+:where([data-theme="light"]) {
+  --fd-orchard-color-scheme: light;
+  color-scheme: light;
+}
+
+:where([data-theme="dark"]) {
+  --fd-orchard-color-scheme: dark;
+  color-scheme: dark;
+}
+
+:where(:root, [data-density="standard"]) {
+  --fd-orchard-target-size: var(--fd-orchard-touch-target);
+  --fd-orchard-text-size: var(--fd-orchard-touch-text);
+  --fd-orchard-gap: 0.75rem;
+}
+
+:where([data-density="wall"], .app[data-wall]) {
+  --fd-orchard-target-size: var(--fd-orchard-wall-target);
+  --fd-orchard-text-size: var(--fd-orchard-wall-text);
+  --fd-orchard-gap: 1rem;
+}
