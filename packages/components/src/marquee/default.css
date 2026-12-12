@@ -1,0 +1,35 @@
+@import "../theme.css";
+
+:where([data-marquee-root]) {
+  color-scheme: var(--fd-carousel-scheme, var(--fd-carousel-system-scheme, light));
+  color: var(--fd-carousel-ink);
+  font: var(--fd-carousel-font-size, 1rem) / 1.4 var(--fd-carousel-font);
+}
+
+:where([data-marquee-viewport]) {
+  background: var(--fd-carousel-surface);
+  border-radius: var(--fd-carousel-radius);
+}
+
+:where([data-marquee-root]) > :where(button[data-part="toggle"]) {
+  padding: 0.35em 0.65em;
+  background: var(--fd-carousel-card);
+  color: inherit;
+  border: var(--fd-carousel-button-border);
+  border-radius: var(--fd-carousel-button-radius);
+  box-shadow: var(--fd-carousel-button-shadow);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+:where([data-marquee-root]) > :where(button[data-part="toggle"][aria-disabled="true"]) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:where([data-marquee-viewport]):focus-visible,
+:where([data-marquee-root]) > :where(button[data-part="toggle"]):focus-visible {
+  outline: 3px solid var(--fd-carousel-focus);
+  outline-offset: 2px;
+}
