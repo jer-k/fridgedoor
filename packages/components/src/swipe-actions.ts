@@ -2,7 +2,11 @@ import { Schema } from "effect";
 import { Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DirectionProvider } from "effect/ui/kit";
-import { SwipeActionsProps, TrackSwipeActions } from "./track-swipe-actions.ts";
+import {
+  SwipeActionsProps,
+  TrackSwipeActions,
+  swipeActionsContentReserve,
+} from "./track-swipe-actions.ts";
 
 export { SwipeActionsProps } from "./track-swipe-actions.ts";
 
@@ -88,7 +92,10 @@ export const SwipeActionsNoDeps = Html.component({
       viewport: p.part(["div", "section"], (b) =>
         b
           .attrs({ "data-part": "viewport", "data-swipe-actions-viewport": "" })
-          .style({ "--swipe-actions-rest": open ? `${revealWidth}px` : "0px" })
+          .style({
+            "--swipe-actions-content-reserve": `${swipeActionsContentReserve}px`,
+            "--swipe-actions-rest": open ? `${revealWidth}px` : "0px",
+          })
           .onMount(
             TrackSwipeActions({ open, revealWidth, direction, mouse }).pipe(
               Mount.map((open) => SwipeActionsMessage.ReleasedSwipe({ open })),
@@ -101,7 +108,6 @@ export const SwipeActionsNoDeps = Html.component({
           .attrs({
             id: actionsId,
             "data-part": "actions",
-            "data-swipe-ignore": "",
             inert: open ? undefined : "",
           })
           .style({ display: open ? undefined : "var(--swipe-actions-closed-display, none)" }),

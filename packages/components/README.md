@@ -559,16 +559,23 @@ SwipeActions(h, {
 
 Keep `toggle` and `viewport` directly inside `root`, and keep `content` and
 `actions` directly inside `viewport` in that order. Size `revealWidth` in pixels
-to fit the action controls, including their padding. The viewport caps the tray
-width. The base stylesheet makes space for the tray as it opens and keeps the
-toggle available throughout. The optional default stylesheet uses the
+to fit the action controls, including their padding. The base stylesheet wraps
+the toggle above the row when less than `--swipe-actions-row-size` (default
+`16rem`) fits beside it. The tray reserves up to 120px for the row content and
+scrolls when open if the controls overflow. The optional default stylesheet uses the
 `--fd-swipe-actions-*` custom properties for its colours and typography.
 
 A horizontal touch or pen drag past half the tray width requests the other snap.
 Set `mouse: true` to enable mouse dragging. Use `direction` to override the
 `DirectionProvider` or the surrounding CSS direction. A row lets vertical touch
-gestures scroll the page. A cancelled gesture returns to the current snap.
-Use `data-swipe-ignore` on any foreground control that needs its own gestures.
+gestures scroll the page or can page an enclosing vertical Pager or Carousel.
+With nested horizontal viewports the innermost viewport owns horizontal swipes
+that start inside it. A cancelled gesture returns to the current snap.
+
+A touch drag can close an open tray from one of its buttons when the actions
+fit. Taps still activate the buttons. When the tray overflows, drags starting
+there scroll the controls. Swipe from the row content or use the toggle to
+close it. Use `data-swipe-ignore` on a control that handles its own gestures.
 
 The toggle is a native button with `aria-controls` and `aria-expanded`. Closed
 actions are inert. Escape requests closure from the row, and an accepted close

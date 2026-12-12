@@ -1,5 +1,6 @@
 [data-swipe-actions-root] {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
 }
 
@@ -11,7 +12,7 @@
 
 [data-swipe-actions-viewport] {
   display: flex;
-  flex: 1;
+  flex: 1 1 var(--swipe-actions-row-size, 16rem);
   min-inline-size: 0;
   touch-action: pan-y pinch-zoom;
 }
@@ -19,16 +20,25 @@
 [data-swipe-actions-viewport] > [data-part="content"] {
   flex: 1;
   min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 [data-swipe-actions-viewport] > [data-part="actions"] {
   --swipe-actions-closed-display: flex;
   display: flex;
-  flex: none;
-  justify-content: flex-end;
-  inline-size: min(100%, var(--swipe-actions-reveal, var(--swipe-actions-rest, 0px)));
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  justify-content: safe flex-end;
+  inline-size: min(
+    max(50%, 100% - var(--swipe-actions-content-reserve)),
+    var(--swipe-actions-reveal, var(--swipe-actions-rest, 0px))
+  );
   overflow: clip;
   transition: inline-size var(--swipe-actions-duration, 180ms) ease-out;
+}
+
+[data-swipe-actions-viewport] > [data-part="actions"]:not([inert]) {
+  overflow: auto;
 }
 
 [data-swipe-actions-viewport] > [data-part="actions"] > * {

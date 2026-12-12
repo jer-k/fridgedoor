@@ -24,6 +24,7 @@ const meta: Meta = {
   argTypes: {
     revealWidth: { control: { type: "number", min: 140, max: 220, step: 4 } },
     direction: { options: ["ltr", "rtl"], control: { type: "radio" } },
+    ignorePinSwipe: { table: { disable: true } },
     scrollable: { table: { disable: true } },
   },
 };

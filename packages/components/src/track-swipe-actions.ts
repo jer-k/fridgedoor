@@ -19,6 +19,9 @@ export const SwipeActionsProps = Schema.Struct({
 /** Props for one controlled swipe-to-reveal row. */
 export type SwipeActionsProps = typeof SwipeActionsProps.Type;
 
+/** Space kept for the foreground when the viewport can fit it beside the tray. */
+export const swipeActionsContentReserve = 120;
+
 const revealProperty = "--swipe-actions-reveal";
 
 /** Tracks viewport dragging and restores the toggle focus when the action tray closes. */
@@ -39,7 +42,14 @@ export const TrackSwipeActions = Mount.makeStream(
         let blurredOnClose = false;
         const listening = new AbortController();
 
-        const width = () => Math.min(args.revealWidth, node.clientWidth);
+        const width = () => {
+          const available = node.clientWidth;
+
+          return Math.min(
+            args.revealWidth,
+            Math.max(available / 2, available - swipeActionsContentReserve),
+          );
+        };
 
         const reset = () => {
           node.removeAttribute("data-swiping");
@@ -69,6 +79,9 @@ export const TrackSwipeActions = Mount.makeStream(
               mouse: () => args.mouse === true,
               wheel: () => false,
               blocked: () => width() === 0,
+              ignoresTarget: (target) =>
+                actions.contains(target) &&
+                (!args.open || actions.scrollWidth > actions.clientWidth),
               cancelOnBlur: true,
               candidate: () => {
                 sign = axisSign(

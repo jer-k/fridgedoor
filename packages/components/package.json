@@ -2,7 +2,7 @@
   "name": "@fridgedoor/components",
   "version": "0.0.0",
   "private": true,
-  "description": "Headless Pager, Carousel, SwipeActions, Lightbox and drag and drop for Effect UI",
+  "description": "Reusable headless components for Effect UI",
   "license": "MIT",
   "type": "module",
   "exports": {

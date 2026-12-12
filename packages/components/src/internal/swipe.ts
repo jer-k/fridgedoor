@@ -32,8 +32,9 @@ const touchOnly = "button, a, label";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
-const swipeViewports =
-  "[data-pager-viewport], [data-carousel-viewport], [data-swipe-actions-viewport]";
+const pagingViewports = "[data-pager-viewport], [data-carousel-viewport]";
+
+const horizontalViewports = `${pagingViewports}, [data-swipe-actions-viewport]`;
 
 interface SwipeOptions {
   readonly horizontal: () => boolean;
@@ -41,6 +42,7 @@ interface SwipeOptions {
   readonly mouse: () => boolean;
   readonly wheel: () => boolean;
   readonly blocked: () => boolean;
+  readonly ignoresTarget?: (target: Element) => boolean;
   readonly cancelOnBlur?: boolean;
   readonly candidate?: () => void;
   readonly abandoned?: () => void;
@@ -120,7 +122,8 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
   };
 
   const ownTarget = (event: Event) =>
-    event.target instanceof Element && event.target.closest(swipeViewports) === node
+    event.target instanceof Element &&
+    event.target.closest(options.horizontal() ? horizontalViewports : pagingViewports) === node
       ? event.target
       : null;
 
@@ -151,6 +154,7 @@ export function trackSwipe(node: HTMLElement, view: Window, options: SwipeOption
       event.defaultPrevented ||
       (mouse && !options.mouse()) ||
       target.closest(ignoresSwipe) !== null ||
+      options.ignoresTarget?.(target) === true ||
       (event.pointerType !== "touch" && target.closest(touchOnly) !== null) ||
       selected()
     )
