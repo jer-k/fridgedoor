@@ -16,7 +16,10 @@ const meta: Meta<Args> = {
   args: fixture.args,
   globals: { theme: "light", density: "wall" },
   argTypes: {
-    event: { control: "select", options: ["appointment", "long-title", "overnight", "instant"] },
+    event: {
+      control: "select",
+      options: ["appointment", "long-title", "overnight", "fall-back", "instant"],
+    },
     minutesFromStart: {
       description: "The parent clock in minutes before or after the event begins.",
       control: { type: "range", min: -120, max: 120, step: 0.5 },

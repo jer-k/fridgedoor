@@ -11,6 +11,7 @@ export interface UpNextCardOptions {
   readonly occurrence: UpNextOccurrence;
   /** Current instant in epoch milliseconds. */
   readonly now: number;
+  /** Display time zone, already validated as an IANA zone by the caller. */
   readonly timeZone: string;
   /** Locale used to format times and durations. Defaults to the runtime locale. */
   readonly locale?: string | undefined;
@@ -79,9 +80,11 @@ export function UpNextCard<M>(
   let timing;
 
   if (upcoming) {
+    const roundedWait = Math.ceil(untilStart / minute) * minute;
+
     status = "Up next";
     timing = h.span.children(
-      untilStart < minute ? "In under a minute" : `In ${durationLabel(untilStart, locale)}`,
+      untilStart < minute ? "In under a minute" : `In ${durationLabel(roundedWait, locale)}`,
     );
   } else if (ongoing) {
     status = "Happening now";
@@ -112,7 +115,11 @@ export function UpNextCard<M>(
           .attr("datetime", startInstant)
           .children(clockLabel(start)),
         " ",
-        duration > 0 && h.span.children(durationLabel(duration, locale)),
+        duration > 0 &&
+          h.span.children(
+            h.span.class("fd-up-next-card-duration-label").children("Duration "),
+            durationLabel(duration, locale),
+          ),
         " ",
         location && h.bdi.children(location),
       ),

@@ -48,6 +48,11 @@ const events = {
     "2026-10-19T06:45:00Z",
     "2026-10-19T08:15:00Z",
   ),
+  "fall-back": timedOccurrence(
+    { uid: "observatory-visit", title: "Late night at the observatory" },
+    "2026-11-01T08:50:00Z",
+    "2026-11-01T09:10:00Z",
+  ),
   instant: timedOccurrence(
     { uid: "registration-opens", title: "Garden registration opens" },
     morning,
@@ -56,7 +61,7 @@ const events = {
 };
 
 const UpNextExampleProps = Schema.Struct({
-  event: Schema.Literals(["appointment", "long-title", "overnight", "instant"]),
+  event: Schema.Literals(["appointment", "long-title", "overnight", "fall-back", "instant"]),
   minutesFromStart: Schema.Finite,
   showOwner: Schema.Boolean,
   locale: Schema.String,

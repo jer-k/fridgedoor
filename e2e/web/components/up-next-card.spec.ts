@@ -1,5 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
+
+const fontSize = (locator: Locator) =>
+  locator.evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
+
+async function expectNoOverflow(card: Locator) {
+  expect(
+    await card.evaluate((element) => ({
+      cardFits: element.scrollWidth <= element.clientWidth,
+      pageFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    })),
+  ).toEqual({ cardFits: true, pageFits: true });
+}
 
 test("shows the selected appointment before and after it starts", async ({ page }) => {
   const card = page.getByRole("article");
@@ -24,30 +36,45 @@ test("fits a long title on the narrow phone and scales it up on the wall", async
   await page.goto(`${workbenchURL}UpNextCardExample/long-title?bare`);
 
   const card = page.getByRole("article");
+  const bodyTime = card.getByText(/^9:30\s+AM$/u);
 
   const title = card.getByRole("heading", {
     name: "NeighborhoodSeedLibraryWorkshopAndAutumnPlantExchange Planning Session",
   });
 
+  const html = page.locator("html");
+
+  await html.evaluate((element) => {
+    element.dataset.density = "standard";
+  });
   await expect(title).toBeInViewport();
+  await expectNoOverflow(card);
 
-  const phoneFontSize = await title.evaluate((element) =>
-    parseFloat(getComputedStyle(element).fontSize),
-  );
-
-  expect(
-    await card.evaluate((element) => ({
-      cardFits: element.scrollWidth <= element.clientWidth,
-      pageFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    })),
-  ).toEqual({ cardFits: true, pageFits: true });
+  const phoneTitleSize = await fontSize(title);
 
   await page.setViewportSize({ width: 1920, height: 1080 });
+
+  const standardTitleSize = await fontSize(title);
+  const standardBodySize = await fontSize(bodyTime);
+
+  await html.evaluate((element) => {
+    element.dataset.density = "wall";
+  });
   await expect(title).toBeInViewport();
 
-  const wallFontSize = await title.evaluate((element) =>
-    parseFloat(getComputedStyle(element).fontSize),
-  );
+  const wallTitleSize = await fontSize(title);
+  const wallBodySize = await fontSize(bodyTime);
 
-  expect(wallFontSize).toBeGreaterThan(phoneFontSize);
+  expect(wallTitleSize).toBeGreaterThan(phoneTitleSize);
+  expect(wallTitleSize).toBeGreaterThan(standardTitleSize);
+  expect(wallBodySize).toBeGreaterThan(standardBodySize);
+
+  await card.evaluate((element) => {
+    element.parentElement?.style.setProperty("max-inline-size", "20rem");
+  });
+  await expect(title).toBeInViewport();
+  await expectNoOverflow(card);
+
+  expect(await fontSize(title)).toBeLessThan(wallTitleSize);
+  expect(await fontSize(bodyTime)).toBe(wallBodySize);
 });
