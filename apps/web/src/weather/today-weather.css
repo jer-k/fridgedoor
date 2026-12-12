@@ -53,3 +53,13 @@
     grid-column: 1 / -1;
   }
 }
+
+@container today (min-width: 66rem) {
+  .today-dashboard[data-density="wall"] .today-overview-copy:has(.today-weather) {
+    flex: 1 1 32rem;
+  }
+
+  .today-dashboard[data-density="wall"] .today-weather {
+    flex: 1 1 15rem;
+  }
+}
