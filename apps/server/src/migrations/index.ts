@@ -43,6 +43,10 @@ export const weatherSettingsTable = "fridgedoor_weather_settings";
 
 export const eventTravelTable = "fridgedoor_event_travel";
 
+export const departurePreparationTable = "fridgedoor_departure_preparation";
+
+export const departurePreparationLinksTable = "fridgedoor_departure_preparation_links";
+
 const presetFilter = {
   members: null,
   includeUnassigned: true,
@@ -417,5 +421,50 @@ export const migrations = {
       previous_version TEXT,
       PRIMARY KEY (namespace, calendar_id, uid)
     )`;
+  }),
+  "18_departure_preparation": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const plans = sql(departurePreparationTable);
+    const links = sql(departurePreparationLinksTable);
+
+    yield* sql`CREATE TABLE ${plans} (
+      namespace TEXT NOT NULL,
+      calendar_id TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      event_version TEXT NOT NULL,
+      travel_version TEXT NOT NULL,
+      departure_ms BIGINT NOT NULL,
+      version TEXT NOT NULL,
+      previous_version TEXT,
+      last_change TEXT NOT NULL,
+      last_link_id TEXT NOT NULL,
+      PRIMARY KEY (namespace, calendar_id, uid),
+      FOREIGN KEY (namespace, calendar_id, uid)
+        REFERENCES ${sql(eventTravelTable)}(namespace, calendar_id, uid) ON DELETE CASCADE
+    )`;
+
+    yield* sql`CREATE INDEX ${sql("fridgedoor_departure_preparation_range_idx")}
+      ON ${plans}(namespace, departure_ms)`;
+
+    yield* sql`CREATE TABLE ${links} (
+      id TEXT NOT NULL PRIMARY KEY,
+      namespace TEXT NOT NULL,
+      calendar_id TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      task_id TEXT NOT NULL REFERENCES ${sql(tasksTable)}(id) ON DELETE CASCADE,
+      task_version TEXT NOT NULL,
+      part_of_day TEXT NOT NULL CHECK (part_of_day IN ('', 'morning', 'afternoon', 'evening')),
+      member_id TEXT NOT NULL REFERENCES ${sql(membersTable)}(id) ON DELETE CASCADE,
+      member_version TEXT NOT NULL,
+      FOREIGN KEY (namespace, calendar_id, uid)
+        REFERENCES ${plans}(namespace, calendar_id, uid) ON DELETE CASCADE
+    )`;
+
+    yield* sql`CREATE INDEX ${sql("fridgedoor_departure_preparation_links_event_idx")}
+      ON ${links}(namespace, calendar_id, uid)`;
+    yield* sql`CREATE INDEX ${sql("fridgedoor_departure_preparation_links_task_idx")}
+      ON ${links}(task_id)`;
+    yield* sql`CREATE INDEX ${sql("fridgedoor_departure_preparation_links_member_idx")}
+      ON ${links}(member_id)`;
   }),
 };

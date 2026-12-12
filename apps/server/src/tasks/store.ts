@@ -325,11 +325,15 @@ const makeTaskStore = Effect.gen(function* () {
       range: OccurrenceRange,
       memberIds: ReadonlyArray<string> | undefined,
       acceptsTask?: (task: Task) => boolean,
+      taskId?: string,
     ) {
       if (range.from.equals(range.to)) return [];
 
       const now = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis);
-      const rows = yield* taskRows(occurrenceTaskFilter(memberIds));
+
+      const rows = yield* taskRows(
+        taskId === undefined ? occurrenceTaskFilter(memberIds) : sql`WHERE t.id = ${taskId}`,
+      );
 
       const occurrences = yield* Effect.forEach(
         groupTasks(rows),
@@ -348,7 +352,11 @@ const makeTaskStore = Effect.gen(function* () {
             ? rangedCycleRows(task.id, range.from, range.to)
             : completionRows(task.id, sql`occurrence_key IN (${selectIds(sql, keys)})`);
 
-          return project(rows).map((occurrence) => ({ occurrence, position: task.position }));
+          return project(rows).map((occurrence) => ({
+            occurrence,
+            position: task.position,
+            taskVersion: task.version,
+          }));
         }),
       );
 
@@ -383,6 +391,17 @@ const makeTaskStore = Effect.gen(function* () {
 
     return projectRoutine(query, entries);
   }, readOccurrenceSnapshot);
+
+  const preparationOccurrences = (range: OccurrenceRange, taskId?: string) =>
+    readPositionedOccurrences(
+      range,
+      undefined,
+      (task) =>
+        Predicate.isTagged(task.schedule, "Once") &&
+        task.completion === "each" &&
+        task.assignees.length > 0,
+      taskId,
+    ).pipe(Effect.catchTag("InvalidTaskRequest", Effect.die));
 
   const writeCompletion = Effect.fn(
     function* (
@@ -612,6 +631,8 @@ const makeTaskStore = Effect.gen(function* () {
     reorder,
     removeTask,
     occurrences,
+    preparationOccurrences,
+    getLockedTask,
     routine,
     complete,
     undo,

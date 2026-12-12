@@ -20,6 +20,8 @@ import { CalDavCalendars } from "./caldav-calendars.ts";
 import { CalendarTravel } from "./calendar-travel.ts";
 import { CountdownsHandlers } from "./countdown-api.ts";
 import { CountdownStore } from "./countdown-store.ts";
+import { DeparturePreparationHandlers } from "./departure-preparation-api.ts";
+import { DeparturePreparationStore } from "./departure-preparation.ts";
 import { DinnersHandlers, MealsHandlers } from "./dinner-api.ts";
 import { DinnerStore } from "./dinner-store.ts";
 import { DisplaysHandlers } from "./display-api.ts";
@@ -65,6 +67,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     CalendarsHandlers,
     IcsFeedAliasesHandlers,
     EventsHandlers,
+    DeparturePreparationHandlers,
     MembersHandlers,
     GoogleHandlers,
     CalDavHandlers,
@@ -81,6 +84,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     HttpServer.layerServices,
   ]),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
+  Layer.provide(DeparturePreparationStore.layer),
   Layer.provide(Household.layer),
   Layer.provide(CalendarTravel.layer),
   Layer.provide(TaskStore.layer),
