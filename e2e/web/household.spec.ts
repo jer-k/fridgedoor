@@ -1349,6 +1349,7 @@ test.describe("Wall idle return", () => {
     await expect(preference(page)).toBeEnabled();
     await preference(page).press("Space");
     await expect(preference(page)).toHaveAttribute("aria-checked", "true");
+    await expect(preference(page)).toBeEnabled();
   }
 
   test.beforeEach(async ({ page, request, emptyHousehold }) => {
@@ -1402,6 +1403,7 @@ test.describe("Wall idle return", () => {
     await expect(preference(page)).toHaveAttribute("aria-checked", "false");
     await preference(page).press("Enter");
     await expect(preference(page)).toHaveAttribute("aria-checked", "true");
+    await expect(preference(page)).toBeEnabled();
     await page.reload();
     await expect(preference(page)).toHaveAttribute("aria-checked", "true");
     await page.clock.fastForward(idleMs + 1_000);
@@ -1423,6 +1425,7 @@ test.describe("Wall idle return", () => {
     await expect(preference(page)).toHaveAttribute("aria-checked", "true");
     await preference(page).press("Enter");
     await expect(preference(page)).toHaveAttribute("aria-checked", "false");
+    await expect(preference(page)).toBeEnabled();
     await openPage(page, "Tasks");
     await expect(page).toHaveURL(tasks);
     await page.clock.fastForward(idleMs + 1_000);
@@ -2500,6 +2503,7 @@ test.describe("Local event editor", () => {
     await expect(preference).toBeEnabled();
     await preference.press("Space");
     await expect(preference).toHaveAttribute("aria-checked", "true");
+    await expect(preference).toBeEnabled();
 
     const calendar = `${url(emptyHousehold)}&density=wall`;
     await page.goto(calendar);

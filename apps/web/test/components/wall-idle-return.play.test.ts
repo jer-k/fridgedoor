@@ -7,7 +7,7 @@ import { BrowserHost, Html } from "effect/ui/html";
 import { setImmediate } from "node:timers/promises";
 import { vi } from "vitest";
 import { AppShell } from "../../src/components/app-shell.ts";
-import { saveWallIdleReturn, wallIdleStorageKey } from "../../src/display/wall-idle-preference.ts";
+import { wallIdleStorageKey } from "../../src/display/wall-idle-preference.ts";
 import { AppRoute } from "../../src/routes.ts";
 
 const Message = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
@@ -84,7 +84,7 @@ it.effect("keeps all timers off by default and only arms on opted-in wall pages"
     yield* advance(idleMs * 2);
     expect(shell.url()).toBe(AppRoute.print(tasks));
 
-    expect(saveWallIdleReturn(true)).toBe(true);
+    localStorage.setItem(wallIdleStorageKey, "true");
     yield* shell.navigate(settings);
     expect(yield* timerCount).toBe(0);
     yield* advance(idleMs);
@@ -106,7 +106,7 @@ it.effect("keeps all timers off by default and only arms on opted-in wall pages"
 
 it.effect("uses a fresh deadline after activity and navigation", () =>
   Effect.gen(function* () {
-    expect(saveWallIdleReturn(true)).toBe(true);
+    localStorage.setItem(wallIdleStorageKey, "true");
     const shell = yield* mountShell();
 
     yield* advance(idleMs - 1);
@@ -125,7 +125,7 @@ it.effect("uses a fresh deadline after activity and navigation", () =>
 
 it.effect("waits for all portalled interaction to finish before starting a fresh interval", () =>
   Effect.gen(function* () {
-    expect(saveWallIdleReturn(true)).toBe(true);
+    localStorage.setItem(wallIdleStorageKey, "true");
     const shell = yield* mountShell();
     yield* advance(idleMs - 1);
 
@@ -163,7 +163,7 @@ it.effect("waits for all portalled interaction to finish before starting a fresh
 
 it.effect("suspends tracking while hidden and observes preference changes from this browser", () =>
   Effect.gen(function* () {
-    expect(saveWallIdleReturn(true)).toBe(true);
+    localStorage.setItem(wallIdleStorageKey, "true");
     const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     yield* Effect.addFinalizer(() => Effect.sync(() => visibility.mockRestore()));
     const shell = yield* mountShell();
@@ -183,7 +183,7 @@ it.effect("suspends tracking while hidden and observes preference changes from t
     yield* advance(idleMs - 1);
     expect(shell.url()).toBe(AppRoute.print(calendar));
 
-    expect(saveWallIdleReturn(false)).toBe(true);
+    localStorage.setItem(wallIdleStorageKey, "false");
     window.dispatchEvent(new StorageEvent("storage", { key: wallIdleStorageKey }));
     yield* settle;
     expect(yield* timerCount).toBe(0);
@@ -194,7 +194,7 @@ it.effect("suspends tracking while hidden and observes preference changes from t
 
 it.effect("renders a standalone wall shell without starting a timer", () =>
   Effect.gen(function* () {
-    expect(saveWallIdleReturn(true)).toBe(true);
+    localStorage.setItem(wallIdleStorageKey, "true");
     const root = document.createElement("div");
     document.body.append(root);
     yield* Effect.addFinalizer(() =>

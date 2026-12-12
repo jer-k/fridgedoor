@@ -15,7 +15,12 @@ export const AppShellNoDeps = Html.component({
   update: {},
   view: (h) => {
     const { route } = h.props;
-    const { view, density } = Predicate.isTagged("NotFound")(route) ? {} : route.search;
+
+    const { view, density: routeDensity } = Predicate.isTagged("NotFound")(route)
+      ? {}
+      : route.search;
+
+    const density = routeDensity === "wall" ? routeDensity : undefined;
     const taskSearch = { view, density };
     const today = Predicate.isTagged("Today")(route);
     const calendar = Predicate.isTagged("Calendar")(route);

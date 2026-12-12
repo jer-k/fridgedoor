@@ -52,8 +52,10 @@ assignment changes, or skip and undo-skip actions.
 
 ### Wall display
 
-In **Settings → Display**, turn on **Return to Today when idle** for this browser.
-It starts off. With wall density, Calendar and Tasks return to the household’s
+In **Settings → Display**, choose which page and layout open from home on this
+browser. See [Display preferences](docs/displays.md) for the direct API.
+
+**Return to Today when idle** is independent of the launch page and starts off. With wall density, Calendar and Tasks return to the household’s
 Today screen after two minutes of inactivity, keeping the wall layout and selected
 task view. Open menus, dialogs, and ongoing edits pause the timer. Closing them
 starts a fresh two-minute period.

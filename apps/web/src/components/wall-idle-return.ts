@@ -3,7 +3,13 @@ import { Effect, Option, Queue, Schema, Stream } from "effect";
 import { Command, Router, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import {
-  readWallIdleReturn,
+  DisplayClient,
+  displayCacheStorageKey,
+  displayIdStorageKey,
+  readCachedDisplay,
+} from "../display/display-preferences.ts";
+import {
+  readLegacyWallIdleReturn,
   wallIdleMinutes,
   wallIdleStorageKey,
 } from "../display/wall-idle-preference.ts";
@@ -39,7 +45,7 @@ const blockers = [
 const idleAllowed = () =>
   typeof window !== "undefined" &&
   document.visibilityState === "visible" &&
-  readWallIdleReturn() === true;
+  (readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) === true;
 
 const hasBlocker = () => document.querySelector(blockers) !== null;
 
@@ -84,7 +90,13 @@ const observePage = (href: string, sequence: number) =>
       };
 
       const storageChanged = ({ key }: StorageEvent) => {
-        if (key === null || key === wallIdleStorageKey) update();
+        if (
+          key === null ||
+          key === wallIdleStorageKey ||
+          key === displayCacheStorageKey ||
+          key === displayIdStorageKey
+        )
+          update();
       };
 
       yield* Effect.acquireRelease(
@@ -100,6 +112,16 @@ const observePage = (href: string, sequence: number) =>
             window.removeEventListener("storage", storageChanged);
           }),
       );
+
+      const client = yield* Effect.serviceOption(DisplayClient);
+
+      if (Option.isSome(client)) {
+        const { get, changes } = client.value;
+        yield* Stream.merge(Stream.succeed("ready"), changes).pipe(
+          Stream.runForEach(() => get.pipe(Effect.ignore, Effect.andThen(Effect.sync(update)))),
+          Effect.forkScoped,
+        );
+      }
     }),
   );
 
