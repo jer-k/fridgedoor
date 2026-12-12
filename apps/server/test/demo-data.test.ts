@@ -245,6 +245,53 @@ describe.each(
     }),
   );
 
+  it.effect("rolls back the first member and the initialization marker before retrying", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      yield* TestClock.setTime(now);
+      const failure = new Error("Interrupted demo write");
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const household = yield* Household;
+        const markers = sql`SELECT id FROM ${sql(demoInitializationTable)}`;
+
+        const result = yield* initializeDemoData.pipe(
+          Effect.provideService(Household, {
+            ...household,
+            createMember: (id, details) =>
+              id === "demo-robin"
+                ? household.createMember(id, details)
+                : Effect.gen(function* () {
+                    assert.deepEqual(
+                      (yield* household.listMembers()).map(({ id }) => id),
+                      ["demo-robin"],
+                    );
+                    assert.deepEqual(yield* markers, [{ id: 1 }]);
+
+                    return yield* Effect.die(failure);
+                  }),
+          }),
+          Effect.catchDefect((defect) => Effect.succeed(defect)),
+        );
+
+        assert.strictEqual(result, failure);
+        assert.deepEqual(yield* household.listMembers(), []);
+        assert.deepEqual(yield* markers, []);
+        yield* initializeDemoData;
+        assert.lengthOf(yield* household.listMembers(), 3);
+        assert.deepEqual(yield* markers, [{ id: 1 }]);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            Layer.merge(Household.layer, TaskStore.layer).pipe(Layer.provideMerge(layerUrl(url))),
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ FRIDGEDOOR_DEMO_DATA: "true" })),
+          ),
+        ),
+      );
+    }),
+  );
+
   it.effect("rolls back calendar and household writes and the marker before retrying", () =>
     Effect.gen(function* () {
       const url = yield* isolatedDatabase(pg);
