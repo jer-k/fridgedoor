@@ -950,6 +950,50 @@ test.describe("Calendar time views", () => {
       await expect(schedule).toHaveJSProperty("scrollTop", scroll);
       await expect(page).toHaveURL(url);
     });
+
+    test(`keeps keyboard focus in view when the ${view} clock starts`, async ({
+      page,
+      emptyHousehold,
+    }) => {
+      await page.setViewportSize({ width: 1000, height: 900 });
+      await page.clock.setFixedTime(new Date("2026-12-28T15:00:00Z"));
+      await page.addInitScript(() => {
+        const observer = new MutationObserver(() => {
+          const slot = document.querySelector<HTMLButtonElement>(
+            '[data-part="time-slot"][aria-label="3:00 PM, Monday, December 28, 2026"]',
+          );
+
+          if (!slot || slot.closest("[inert], [aria-hidden=true]")) return;
+
+          observer.disconnect();
+          slot.scrollIntoView({ block: "center", inline: "nearest" });
+          slot.focus();
+        });
+
+        observer.observe(document, { childList: true, subtree: true });
+      });
+      await page.goto(
+        `${emptyHousehold}/calendar?date=2026-12-28&calendarView=${view.toLowerCase()}`,
+      );
+
+      const grid = page.getByRole("region", { name: `${view} calendar` });
+      const schedule = grid.getByRole("region", { name: "Calendar schedule" });
+      const line = schedule.locator('[data-part="now-line"]');
+      const slot = schedule.getByRole("button", { name: "3:00 PM, Monday, December 28, 2026" });
+      const next = schedule.getByRole("button", { name: "3:30 PM, Monday, December 28, 2026" });
+
+      await expect(line).toHaveCSS("--fd-calendar-minute", "420");
+      await expect(slot).toBeFocused();
+      await expect(slot).toHaveAttribute("tabindex", "0");
+      await expect(slot).toBeInViewport({ ratio: 1 });
+
+      await page.keyboard.press("ArrowDown");
+      await expect(next).toBeFocused();
+      await expect(next).toBeInViewport({ ratio: 1 });
+
+      await grid.getByRole("button", { name: "Scroll to now" }).press("Enter");
+      await expect(line).toBeInViewport();
+    });
   }
 
   test("keeps all 24 hours and weekday headings readable on a narrow calendar", async ({

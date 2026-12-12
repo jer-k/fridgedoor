@@ -1,14 +1,18 @@
+import { Renderer } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { emptyGrid, foldGrid, gapGrid } from "./time-grid.cases.ts";
 import {
   ReadTimeGridScrollTime,
   ScrollTimeGrid,
+  TimeGridAxisRef,
   TimeGridDef,
   TimeGridEvents,
   TimeGridMessage,
+  TimeGridRootRef,
+  TimeGridScrollerRef,
   TimeGridTargetRef,
   slotKey,
   timeGridBehavior,
@@ -66,7 +70,9 @@ describe("TimeGrid update", () => {
         const clockKey = JSON.stringify([foldGrid.zone, foldGrid.startDay, 1]);
 
         s.send(TimeGridMessage.Ticked({ clockKey, now: Date.parse("2026-11-12T18:00:00Z") }))
-          .check(({ pending }) => expect(pending[0]?.command.args).toEqual({ minutes: 390 }))
+          .check(({ pending }) =>
+            expect(pending[0]?.command.args).toEqual({ minutes: 390, skipWhenFocused: true }),
+          )
           .resolve(ScrollTimeGrid, undefined)
           .send(TimeGridMessage.RequestedScrollToNow())
           .resolve(
@@ -90,7 +96,11 @@ describe("TimeGrid update", () => {
 
       s.send(TimeGridMessage.Ticked({ clockKey, now: Date.parse("2026-11-02T18:15:00Z") }))
         .check(({ pending }) =>
-          expect(pending[0]?.command.args).toEqual({ minutes: 615, day: "2026-11-02" }),
+          expect(pending[0]?.command.args).toEqual({
+            minutes: 615,
+            day: "2026-11-02",
+            skipWhenFocused: true,
+          }),
         )
         .resolve(ScrollTimeGrid, undefined)
         .send(TimeGridMessage.Ticked({ clockKey, now: tomorrow }))
@@ -114,3 +124,40 @@ describe("TimeGrid update", () => {
     }),
   );
 });
+
+it.effect("checks focus again when a queued initial scroll runs", () =>
+  Effect.gen(function* () {
+    const scroller = {
+      scrollTop: 900,
+      clientHeight: 400,
+      getBoundingClientRect: () => ({ top: 0, height: 400 }),
+    };
+
+    const axis = { getBoundingClientRect: () => ({ top: -scroller.scrollTop, height: 1440 }) };
+    let focused = false;
+    const root = { matches: (selector: string) => selector === ":focus-within" && focused };
+
+    const elements = new Map<string, unknown>([
+      [TimeGridRootRef.key, root],
+      [TimeGridScrollerRef.key, scroller],
+      [TimeGridAxisRef.key, axis],
+    ]);
+
+    const refs: Renderer.Refs = {
+      lookup: <Node>(ref: Renderer.Ref<Node>) =>
+        // SAFETY: Each test element implements the ref type for its key.
+        Effect.succeed(Option.fromUndefinedOr(elements.get(ref.key) as Node | undefined)),
+    };
+
+    const initial = ScrollTimeGrid.make({ minutes: 420, skipWhenFocused: true });
+
+    focused = true;
+    yield* initial.effect.pipe(Effect.provideService(Renderer.Refs, refs));
+    expect(scroller.scrollTop).toBe(900);
+
+    yield* ScrollTimeGrid.make({ minutes: 420 }).effect.pipe(
+      Effect.provideService(Renderer.Refs, refs),
+    );
+    expect(scroller.scrollTop).toBe(320);
+  }),
+);

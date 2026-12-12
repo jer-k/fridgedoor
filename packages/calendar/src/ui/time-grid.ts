@@ -8,6 +8,7 @@ import {
   TimeGridDef,
   TimeGridFrameRef,
   TimeGridMessage,
+  TimeGridRootRef,
   TimeGridScrollerRef,
   TimeGridTargetRef,
   gridOf,
@@ -193,7 +194,8 @@ export const TimeGridNoDeps = TimeGridDef.make({
           .style({
             "--fd-calendar-columns": columns,
             "--fd-calendar-slot-minutes": String(step),
-          }),
+          })
+          .ref(TimeGridRootRef),
       ),
       scroller: p.part("div", (b) =>
         b
