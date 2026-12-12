@@ -31,6 +31,7 @@ const appSpecs = [
   "household.spec.ts",
   "displays.spec.ts",
   "calendar-metadata.spec.ts",
+  "countdowns.spec.ts",
   "tonight.spec.ts",
 ];
 

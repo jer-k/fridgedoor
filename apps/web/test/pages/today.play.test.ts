@@ -58,6 +58,8 @@ function todayHttp(
             onFailure: () => respond(new Response(null, { status: 503 })),
             onSuccess: (members) => respond(Response.json(members)),
           });
+        case "/api/countdowns":
+          return respond(Response.json([]));
         case "/api/calendars":
           return respond(Response.json(schedule === undefined ? [] : [schedule.calendar]));
         case "/api/occurrences": {

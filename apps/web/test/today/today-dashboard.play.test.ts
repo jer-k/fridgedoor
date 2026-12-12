@@ -20,7 +20,7 @@ import {
   WriteTodayChore,
 } from "../../src/today/today-dashboard.ts";
 import { exampleOccurrence, household } from "../tasks/board-fixtures.ts";
-import { allDay, emptyDinner, timed } from "./today-fixtures.ts";
+import { allDay, emptyCountdowns, emptyDinner, timed } from "./today-fixtures.ts";
 
 const props = { timeZone: "America/Los_Angeles", locale: "en-US", density: "wall" } as const;
 
@@ -129,6 +129,7 @@ it.effect("refreshes Today on ready and changed household signals", () =>
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           GetDinnerDay.toLayer(({ date }) =>
             Effect.sync(() => ({
               date,
@@ -225,6 +226,7 @@ it.effect("distinguishes live owner metadata and drops details when a calendar d
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           emptyDinner,
           noChoreWrites,
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
@@ -306,6 +308,7 @@ it.effect("keeps the latest person's plans and slots when earlier filter reads a
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           emptyDinner,
           noChoreWrites,
           Layer.succeed(HouseholdChanges, Stream.never),
@@ -407,6 +410,7 @@ it.effect("falls back to Everyone when the selected member disappears on refresh
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           emptyDinner,
           noChoreWrites,
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
@@ -533,6 +537,7 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           GetDinnerDay.toLayer(({ date }) => {
             if (date === "2026-12-02") return Deferred.await(newDinner);
 
@@ -631,6 +636,7 @@ it.effect(
         Effect.provide(
           Layer.mergeAll(
             RefreshToday.layer,
+            emptyCountdowns,
             noChoreWrites,
             GetDinnerDay.toLayer(({ date }) =>
               Effect.suspend(() => {
@@ -674,6 +680,7 @@ it.effect("shows the load failure and retries to an empty day", () =>
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           emptyDinner,
           noChoreWrites,
           ListTaskOccurrences.toLayer(() => Effect.succeed([exampleOccurrence("Wash towels")])),
@@ -776,6 +783,7 @@ it.effect(
         Effect.provide(
           Layer.mergeAll(
             RefreshToday.layer,
+            emptyCountdowns,
             emptyDinner,
             Layer.succeed(HouseholdChanges, Stream.never),
             ListCalendars.toLayer(() => Effect.succeed([])),
@@ -857,6 +865,7 @@ it.effect("refreshes a deadline with the Today clock and keeps rows on a failed 
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           emptyDinner,
           noChoreWrites,
           Layer.succeed(HouseholdChanges, Stream.never),
@@ -943,6 +952,7 @@ it.effect("accepts a second slot while the first write's refresh is still pendin
       Effect.provide(
         Layer.mergeAll(
           RefreshToday.layer,
+          emptyCountdowns,
           emptyDinner,
           WriteTodayChore.toLayer(({ target }) =>
             Effect.sync(() => {
@@ -1014,6 +1024,7 @@ it.effect(
         Effect.provide(
           Layer.mergeAll(
             RefreshToday.layer,
+            emptyCountdowns,
             emptyDinner,
             WriteTodayChore.toLayer(({ target }) =>
               target.taskId === carry.taskId
