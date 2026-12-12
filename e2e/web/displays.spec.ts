@@ -105,3 +105,38 @@ test("reflects direct saves in tabs of the same installation and launches from t
     await other.close();
   }
 });
+
+test("disables idle return on an open wall page after a direct API write", async ({
+  page,
+  request,
+}) => {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
+  await page.goto("/settings");
+  const display = displaySettings(page);
+  const endpoint = `/api/displays/${await display.id.innerText()}`;
+  const details = { launch: "calendar", density: "wall" };
+
+  const enabled = await request.put(endpoint, {
+    data: { ...details, version: 0, wallIdleReturn: true },
+  });
+
+  await expect(enabled).toBeOK();
+  await expect(display.idle).toBeChecked();
+
+  await page.goto("/tasks?density=wall");
+  await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
+  await page.clock.fastForward(60_000);
+
+  const disabled = await request.put(endpoint, {
+    data: { ...details, version: 1, wallIdleReturn: false },
+  });
+
+  await expect(disabled).toBeOK();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("fridgedoor.display-preferences")))
+    .toContain('"wallIdleReturn":false');
+  await page.clock.fastForward(121_000);
+  await expect(page).toHaveURL(/\/tasks\?density=wall$/u);
+});

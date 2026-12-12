@@ -68,6 +68,16 @@ const setInstallation = Effect.gen(function* () {
   );
 });
 
+it.effect("opens Tasks on a fresh display with only the explicit view and density", () =>
+  Effect.gen(function* () {
+    yield* setInstallation;
+    const response = Effect.sync(() => Response.json({ id, version: 0, ...defaultDisplayDetails }));
+    const { router } = yield* host("/?view=by-person&density=wall&member=ada", response);
+
+    expect(router.location().url).toBe("/tasks?view=by-person&density=wall");
+  }),
+);
+
 it.effect("opens the saved home page and keeps the explicit task view and layout", () =>
   Effect.gen(function* () {
     yield* setInstallation;

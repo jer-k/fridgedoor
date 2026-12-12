@@ -108,6 +108,16 @@ it.effect(
           });
           expect(toggle.getAttribute("aria-checked")).toBe("true");
 
+          server.connect(false);
+          window.dispatchEvent(new Event("online"));
+          yield* settle;
+          expect(toggle.disabled).toBe(true);
+          expect(toggle.getAttribute("aria-checked")).toBe("true");
+
+          server.connect(true);
+          window.dispatchEvent(new Event("online"));
+          yield* settle;
+          expect(toggle.disabled).toBe(false);
           toggle.click();
           yield* settle;
           expect(toggle.getAttribute("aria-checked")).toBe("false");

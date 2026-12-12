@@ -114,9 +114,9 @@ export const DisplaySettingsNoDeps = Html.component({
     const heading = h.id("heading");
     const description = h.id("idle");
     const result = h.queries.display;
-    const display = AsyncResult.isSuccess(result) ? result.value : null;
-    const { launch, density } = pending ?? display ?? defaultDisplayDetails;
-    const disabled = display === null || pending !== null;
+    const display = AsyncResult.getOrElse(result, () => null);
+    const { launch, density, wallIdleReturn } = pending ?? display ?? defaultDisplayDetails;
+    const disabled = !AsyncResult.isSuccess(result) || pending !== null;
 
     return h.section
       .class("settings-panel display-settings")
@@ -151,7 +151,7 @@ export const DisplaySettingsNoDeps = Html.component({
             ),
         ),
         Switch(h, {
-          props: { checked: display?.wallIdleReturn === true, disabled },
+          props: { checked: wallIdleReturn, disabled },
           onToggle: ({ checked }) => Message.ChangedPreference({ wallIdleReturn: checked }),
           view: (parts) =>
             parts

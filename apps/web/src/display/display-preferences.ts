@@ -34,6 +34,7 @@ export function readCachedDisplay() {
   }
 }
 
+/** A cache write is optional once the server has confirmed the preferences. */
 function rememberDisplay(
   display: typeof DisplayPreferences.Type,
   previousVersion: number | undefined,
@@ -59,7 +60,7 @@ function rememberDisplay(
       window.localStorage.removeItem(displayCacheStorageKey);
     }
   } catch {
-    // SAFETY: A cache write is optional. The server already confirmed the preferences.
+    return display;
   }
 
   return display;
