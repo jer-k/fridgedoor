@@ -4,7 +4,9 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
+import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
 import { EmptyLists, SharedListPanel } from "../lists/shared-list-panel.ts";
+import { ListTemplates } from "../queries/list-templates.ts";
 import { GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
@@ -22,6 +24,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedDiscardDraft: {},
   SubmittedList: {},
   CreatedList: { listId: ListId },
+  CreatedListFromTemplate: { listId: ListId },
   FailedCreateList: { retryId: Schema.NullOr(ListId), reason: Schema.String },
 });
 
@@ -39,7 +42,7 @@ const NewListDraft = Schema.Struct({
 const isListName = Schema.is(ListName);
 
 class RefreshLists extends Command.Service<RefreshLists>()("lists/RefreshLists", {
-  invalidates: () => [ListSharedLists, GetSharedList],
+  invalidates: () => [ListSharedLists, GetSharedList, ListTemplates],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
@@ -162,6 +165,12 @@ export const ListsPageNoDeps = Html.component({
         ),
         HtmlCommand.focus(NewListButton, () => Component.noop),
       ),
+    CreatedListFromTemplate: ($, { listId }) =>
+      $.run(
+        Router.patchSearch(AppRoute, $.props.route, { list: listId }, { history: "push" }).pipe(
+          Command.asNoop,
+        ),
+      ),
     FailedCreateList: ($, { retryId, reason }) =>
       $.model.draft === null
         ? $.model
@@ -179,10 +188,9 @@ export const ListsPageNoDeps = Html.component({
       .attr("data-prevent-idle", draft === null ? undefined : "");
 
     return page.children(
-      h.header
-        .class("lists-page-header")
-        .children(
-          h.h1("Lists"),
+      h.header.class("lists-page-header").children(
+        h.h1("Lists"),
+        h.div.class("lists-actions").children(
           draft === null
             ? h.button
                 .ref(NewListButton)
@@ -191,7 +199,12 @@ export const ListsPageNoDeps = Html.component({
                 .on("click", Message.ClickedNewList())
                 .children("New list")
             : null,
+          ListTemplatesDialog(h, {
+            props: { source: lists.find(({ id }) => id === selected) ?? null },
+            onEmit: { CreatedList: Message.CreatedListFromTemplate },
+          }),
         ),
+      ),
       disconnected || !online
         ? h.p
             .attr("role", "status")

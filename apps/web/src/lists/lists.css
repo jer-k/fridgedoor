@@ -101,7 +101,7 @@
   font-weight: 650;
 }
 
-.lists-form :is(input, textarea) {
+.lists-form :is(input, textarea, select) {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
@@ -210,4 +210,32 @@
 
 .lists-error {
   color: var(--fd-orchard-warning);
+}
+
+.lists-template-viewport {
+  padding: 0.75rem;
+}
+
+.lists-template-dialog {
+  min-inline-size: 0;
+  max-block-size: min(100%, calc(100dvh - 1.5rem));
+  overflow-wrap: anywhere;
+  font-size: var(--fd-orchard-text-size);
+}
+
+.lists-template-content {
+  display: grid;
+  gap: var(--fd-orchard-gap);
+}
+
+.lists-template-delete {
+  border-color: var(--fd-orchard-warning);
+  color: var(--fd-orchard-warning);
+}
+
+.lists-template-preview {
+  max-block-size: 8rem;
+  margin-block: 0.25rem;
+  padding-inline-start: 1.5rem;
+  overflow: auto;
 }
