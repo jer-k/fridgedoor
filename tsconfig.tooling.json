@@ -14,6 +14,15 @@
   "references": [{ "path": "apps/server" }, { "path": "apps/web" }],
   "compilerOptions": {
     "types": ["node"],
+    "lib": [
+      "ES2024",
+      "ESNext.Temporal",
+      "DOM",
+      "DOM.Iterable",
+      "DOM.AsyncIterable",
+      "WebWorker.ImportScripts",
+      "ScriptHost"
+    ],
     "rewriteRelativeImportExtensions": false,
     "allowImportingTsExtensions": true,
     "outDir": "build/tsc-tooling"
