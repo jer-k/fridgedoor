@@ -1,11 +1,15 @@
 import { expect, it } from "@effect/vitest";
+import { expandDates } from "@fridgedoor/calendar";
 import { DateValue, UtcValue, ZonedValue, type Event } from "@fridgedoor/calendar/model";
 import type { StoredEvent } from "@fridgedoor/domain/calendar";
 import { Result } from "effect";
 import {
+  allocateAppEventUid,
   buildEvent,
   existingEventDraft,
+  isAppEventUid,
   isEditableEvent,
+  isEligibleForLocalEditor,
   newEventDraft,
 } from "../../src/calendar/event-draft.ts";
 
@@ -30,8 +34,13 @@ const stored = (event: Event): typeof StoredEvent.Type => ({
   version: "first",
 });
 
-it("rejects skipped and repeated wall times and resolves valid times across a DST change", () => {
-  const initial = { ...newEventDraft("2026-03-08", "family"), title: "Breakfast" };
+it("rejects skipped and repeated wall times when creating a repeat", () => {
+  const initial = {
+    ...newEventDraft("2026-03-08", "family"),
+    title: "Breakfast",
+    repeat: "DAILY",
+  } as const;
+
   expect(buildEvent({ ...initial, startTime: "02:30" }, "plan", undefined, initial, zone)).toEqual(
     Result.fail("The start time does not exist in America/Los_Angeles. Choose another time."),
   );
@@ -41,11 +50,91 @@ it("rejects skipped and repeated wall times and resolves valid times across a DS
     Result.fail("The start time occurs twice in America/Los_Angeles. Choose another time."),
   );
 
+  expect(
+    buildEvent(
+      { ...initial, startTime: "01:30", endTime: "02:30" },
+      "plan",
+      undefined,
+      initial,
+      zone,
+    ),
+  ).toEqual(
+    Result.fail("The end time does not exist in America/Los_Angeles. Choose another time."),
+  );
+
   const valid = { ...initial, startTime: "01:30", endTime: "03:30" };
   expect(Result.getOrThrow(buildEvent(valid, "plan", undefined, initial, zone))).toMatchObject({
     start: ZonedValue.make({ value: "2026-03-08T01:30:00", timeZone: zone }),
     end: ZonedValue.make({ value: "2026-03-08T03:30:00", timeZone: zone }),
   });
+});
+
+it.each([
+  ["2026-03-01", "2026-03-09", "2026-03-08", "2026-03-01T17:00:00Z", "2026-03-08T16:00:00Z"],
+  ["2026-10-25", "2026-11-02", "2026-11-01", "2026-10-25T16:00:00Z", "2026-11-01T17:00:00Z"],
+] as const)(
+  "retains the Sunday wall time for weekly repeats starting on %s",
+  (day, to, nextDay, firstInstant, nextInstant) => {
+    const draft = {
+      ...newEventDraft(day, "family"),
+      title: "Breakfast",
+      repeat: "WEEKLY",
+    } as const;
+
+    const event = Result.getOrThrow(buildEvent(draft, "plan", undefined, draft, zone));
+
+    const occurrences = Result.getOrThrow(
+      expandDates(event, [], { from: day, to, timeZone: "UTC" }),
+    );
+
+    expect(event.rrule).toEqual({ freq: "WEEKLY" });
+    expect(occurrences.map(({ start }) => start)).toEqual(
+      [day, nextDay].map((date) => ZonedValue.make({ value: `${date}T09:00:00`, timeZone: zone })),
+    );
+    expect(occurrences).toMatchObject([
+      { startInstant: firstInstant },
+      { startInstant: nextInstant },
+    ]);
+    expect(occurrences.map(({ end }) => end.value)).toEqual([
+      `${day}T10:00:00`,
+      `${nextDay}T10:00:00`,
+    ]);
+  },
+);
+
+it.each([
+  ["DAILY", "2026-04-02", "2026-04-04", ["2026-04-02", "2026-04-03"]],
+  ["YEARLY", "2024-02-29", "2028-03-01", ["2024-02-29", "2028-02-29"]],
+] as const)("expands the %s preset from the start date", (repeat, from, to, expected) => {
+  const draft = { ...newEventDraft(from, "family"), title: "Sale", allDay: true, repeat };
+  const event = Result.getOrThrow(buildEvent(draft, "sale", undefined, draft, zone));
+  const occurrences = Result.getOrThrow(expandDates(event, [], { from, to, timeZone: zone }));
+
+  expect(event.rrule).toEqual({ freq: repeat });
+  expect(occurrences.map(({ start }) => start.value)).toEqual(expected);
+});
+
+it("skips months without the start date and retains the all-day duration", () => {
+  const draft = {
+    ...newEventDraft("2026-01-31", "family"),
+    title: "Sale",
+    allDay: true,
+    endDate: "2026-02-01",
+    repeat: "MONTHLY",
+  } as const;
+
+  const event = Result.getOrThrow(buildEvent(draft, "sale", undefined, draft, zone));
+
+  const occurrences = Result.getOrThrow(
+    expandDates(event, [], { from: "2026-01-31", to: "2026-05-01", timeZone: zone }),
+  );
+
+  expect(event.rrule).toEqual({ freq: "MONTHLY" });
+  expect(event.end).toEqual(DateValue.make({ value: "2026-02-02" }));
+  expect(occurrences.map(({ start, end }) => [start.value, end.value])).toEqual([
+    ["2026-01-31", "2026-02-02"],
+    ["2026-03-31", "2026-04-02"],
+  ]);
 });
 
 it("uses an inclusive last day in the draft and an exclusive end date on the wire", () => {
@@ -54,6 +143,7 @@ it("uses an inclusive last day in the draft and an exclusive end date on the wir
 
   expect(allDay.start).toEqual(DateValue.make({ value: "2026-03-08" }));
   expect(allDay.end).toEqual(DateValue.make({ value: "2026-03-09" }));
+  expect(allDay.rrule).toBeUndefined();
   expect(existingEventDraft(stored(allDay), zone)).toEqual(initial);
   expect(
     buildEvent({ ...initial, endDate: "2026-03-07" }, "sale", undefined, initial, zone),
@@ -83,6 +173,28 @@ it("preserves second precision, the original duration and unsupported fields on 
     end: UtcValue.make({ value: "2026-03-08T12:00:00Z" }),
   });
   expect(changed.duration).toBeUndefined();
+});
+
+it("recognizes only UIDs in the app's UUID v4 namespace", () => {
+  const uuid = "abcd1234-1234-4abc-9abc-123456789abc";
+  expect(isAppEventUid(allocateAppEventUid())).toBe(true);
+  expect(isAppEventUid(`fridgedoor-${uuid}`)).toBe(true);
+  expect(isAppEventUid(uuid)).toBe(false);
+  expect(isAppEventUid(`other-${uuid}`)).toBe(false);
+  expect(isAppEventUid("fridgedoor-abcd1234-1234-5abc-9abc-123456789abc")).toBe(false);
+  expect(isAppEventUid("fridgedoor-abcd1234-1234-4abc-7abc-123456789abc")).toBe(false);
+  expect(isAppEventUid(`fridgedoor-${uuid}-extra`)).toBe(false);
+});
+
+it("excludes a stamped series even when its UID and rule match the editor's convention", () => {
+  const series = {
+    ...event,
+    uid: "fridgedoor-abcd1234-1234-4abc-9abc-123456789abc",
+    rrule: { freq: "WEEKLY" },
+  } as const;
+
+  expect(isEligibleForLocalEditor(series)).toBe(true);
+  expect(isEligibleForLocalEditor({ ...series, dtstamp: "2026-03-08T09:00:00Z" })).toBe(false);
 });
 
 it("keeps recurring, detached, stamped and cancelled events read-only", () => {

@@ -1,22 +1,25 @@
 import { GetStoredEvent, ListCalendars, ListEventOccurrences } from "#queries/calendar";
-import { Event, Occurrence } from "@fridgedoor/calendar/model";
+import { DateString, Event, Occurrence } from "@fridgedoor/calendar/model";
 import { Id, StoredCalendar, Version } from "@fridgedoor/domain/calendar";
 import { Effect, Predicate, Result, Schema } from "effect";
-import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Button, Drawer } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import {
+  allocateAppEventUid,
   buildEvent,
   EventDraft,
   eventEditorZone,
   existingEventDraft,
+  isAppEventUid,
   isEditableEvent,
   isEligibleForLocalEditor,
+  isRepeatPresetRule,
   matchesEditableOccurrence,
   OpenEventEditor,
+  RepeatFrequency,
 } from "./event-draft.ts";
 import "./event-editor.css";
 
@@ -106,6 +109,13 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
 
           if (!isEligibleForLocalEditor(event)) return yield* Effect.fail("read-only" as const);
 
+          if (
+            event.rrule !== undefined &&
+            (version !== null || !isAppEventUid(uid) || !isRepeatPresetRule(event.rrule))
+          ) {
+            return yield* Effect.fail("read-only" as const);
+          }
+
           const calendar = yield* api.calendars.get({ params: { calendarId } });
 
           if (calendar.source !== "local" || calendar.value.id !== calendarId) {
@@ -148,6 +158,7 @@ const Message = UiSchema.TaggedEnum({
   AllocatedEventId: { uid: Id },
   ChangedField: { field: TextField, value: Schema.String },
   ChangedCalendar: { calendarId: Id },
+  ChangedRepeat: { repeat: EventDraft.fields.repeat },
   ToggledAllDay: { allDay: Schema.Boolean },
   RequestedClose: {},
   SubmittedEvent: {},
@@ -156,7 +167,7 @@ const Message = UiSchema.TaggedEnum({
 });
 
 const AllocateEventId = Command.make("calendar/AllocateEventId", {}, () =>
-  Effect.sync(() => Message.AllocatedEventId({ uid: SecureRandom.uuidV4Unsafe() })),
+  Effect.sync(() => Message.AllocatedEventId({ uid: allocateAppEventUid() })),
 );
 
 export const LocalEventEditorEvents = UiSchema.TaggedEnum({ Closed: {} });
@@ -218,6 +229,36 @@ function eventField(
   );
 }
 
+const isDate = Schema.is(DateString);
+
+const isRepeatFrequency = Schema.is(RepeatFrequency);
+
+function eventRepeatField(h: Html.H<typeof Message.Type>, draft: EventDraft) {
+  const date = isDate(draft.startDate) ? Temporal.PlainDate.from(draft.startDate) : undefined;
+  const weekday = date?.toLocaleString("en-US", { weekday: "long" });
+  const anniversary = date?.toLocaleString("en-US", { month: "long", day: "numeric" });
+
+  return h.label.class("event-editor-field").children(
+    "Repeat",
+    h.select
+      .value(draft.repeat ?? "")
+      .on("change", ({ value }) => {
+        if (value === "") return Message.ChangedRepeat({ repeat: null });
+
+        if (isRepeatFrequency(value)) return Message.ChangedRepeat({ repeat: value });
+      })
+      .children(
+        h.option.attr("value", "").children("Does not repeat"),
+        h.option.attr("value", "DAILY").children("Daily"),
+        h.option.attr("value", "WEEKLY").children(weekday ? `Weekly on ${weekday}` : "Weekly"),
+        h.option.attr("value", "MONTHLY").children(date ? `Monthly on day ${date.day}` : "Monthly"),
+        h.option
+          .attr("value", "YEARLY")
+          .children(anniversary ? `Yearly on ${anniversary}` : "Yearly"),
+      ),
+  );
+}
+
 /** Keep an independent draft open while calendar views and details refetch. */
 export const LocalEventEditorNoDeps = Html.component({
   name: "LocalEventEditor",
@@ -248,6 +289,10 @@ export const LocalEventEditorNoDeps = Html.component({
       $.props.original !== null || $.model.failure === "conflict"
         ? $.model
         : $.evolve({ draft: { ...$.model.draft, calendarId }, validation: null, failure: null }),
+    ChangedRepeat: ($, { repeat }) =>
+      $.props.original !== null || $.model.saving
+        ? $.model
+        : $.evolve({ draft: { ...$.model.draft, repeat }, validation: null }),
     ToggledAllDay: ($, { allDay }) =>
       $.evolve({ draft: { ...$.model.draft, allDay }, validation: null }),
     RequestedClose: ($) => ($.model.saving ? $.model : $.emit(LocalEventEditorEvents.Closed())),
@@ -379,6 +424,7 @@ export const LocalEventEditorNoDeps = Html.component({
                           ),
                           !draft.allDay && eventField(h, draft, "endTime", "End time", "time"),
                         ),
+                      !editing && eventRepeatField(h, draft),
                     ),
                     notice !== null &&
                       h.p.class("event-editor-error").attr("role", "alert").children(notice),

@@ -10,7 +10,12 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
-import { DateValue, UtcValue, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
+import {
+  DateValue,
+  Occurrence,
+  UtcValue,
+  ZonedValue,
+} from "../../packages/calendar/src/model-entry.ts";
 import { Series, StoredCalendar, StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { drag } from "../support/browser-interactions.ts";
@@ -1885,6 +1890,55 @@ test.describe("Local event editor", () => {
     await expect(page.getByText("No events scheduled.")).toBeVisible();
   });
 
+  test("creates one weekly series with the same local start time across daylight saving", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    const calendarPage = url(emptyHousehold).replace(date, "2026-03-01");
+    await page.goto(calendarPage);
+    await page.getByRole("button", { name: "Add event" }).click();
+
+    const editor = page.getByRole("dialog", { name: "Add event" });
+    await editor.getByRole("textbox", { name: "Title" }).fill("Swimming lesson");
+    await editor.getByLabel("Repeat", { exact: true }).selectOption({ label: "Weekly on Sunday" });
+    await editor.getByRole("button", { name: "Save event" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Swimming lesson/ })).toBeVisible();
+
+    const events = await request.get(eventPath(emptyHousehold));
+    expect(events.ok()).toBe(true);
+    const items = Schema.decodeUnknownSync(Schema.Array(StoredEvent))(await events.json());
+    expect(items.map(({ value }) => value)).toEqual([
+      {
+        event: {
+          uid: expect.stringMatching(/^fridgedoor-/u),
+          calendarId: "family",
+          title: "Swimming lesson",
+          start: ZonedValue.make({ value: "2026-03-01T09:00:00", timeZone }),
+          end: ZonedValue.make({ value: "2026-03-01T10:00:00", timeZone }),
+          rrule: { freq: "WEEKLY" },
+        },
+        overrides: [],
+      },
+    ]);
+
+    const occurrences = await request.get(`${emptyHousehold}/api/occurrences`, {
+      params: { from: "2026-03-01T00:00:00Z", to: "2026-03-09T00:00:00Z", timeZone },
+    });
+
+    expect(occurrences.ok()).toBe(true);
+    expect(
+      Schema.decodeUnknownSync(Schema.Array(Occurrence))(await occurrences.json()),
+    ).toMatchObject([
+      { startInstant: "2026-03-01T17:00:00Z" },
+      { startInstant: "2026-03-08T16:00:00Z" },
+    ]);
+    await page.goto(calendarPage.replace("2026-03-01", "2026-03-08"));
+    await expect(page.getByRole("button", { name: /Swimming lesson/ })).toBeVisible();
+  });
+
   test("keeps a draft open when another device moves the event out of the current view", async ({
     page,
     request,
@@ -1946,6 +2000,7 @@ test.describe("Local event editor", () => {
   }) => {
     await localCalendar(request, emptyHousehold);
     const start = DateValue.make({ value: date });
+    const importedSeriesUid = "fridgedoor-abcd1234-1234-4abc-9abc-123456789abc";
     await seedEvent(request, emptyHousehold, {
       event: {
         uid: "repeats",
@@ -1988,6 +2043,13 @@ test.describe("Local event editor", () => {
         "SUMMARY:Imported fair",
         "END:VEVENT",
         "BEGIN:VEVENT",
+        `UID:${importedSeriesUid}`,
+        "DTSTAMP:20261211T090000Z",
+        "DTSTART;VALUE=DATE:20261212",
+        "RRULE:FREQ=WEEKLY",
+        "SUMMARY:Imported repeating market",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
         "UID:detached",
         "RECURRENCE-ID;VALUE=DATE:20261212",
         "DTSTART;VALUE=DATE:20261212",
@@ -2007,6 +2069,7 @@ test.describe("Local event editor", () => {
       ["Repeating swim", "repeats"],
       ["Event with exclusions", "exclusions"],
       ["Imported fair", "imported"],
+      ["Imported repeating market", importedSeriesUid],
       ["Detached instance", "detached"],
     ] as const) {
       const fetched = page.waitForResponse(

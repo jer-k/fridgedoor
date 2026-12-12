@@ -29,6 +29,12 @@ const saved = StoredEvent.make({
 
 const update = { event: { ...saved.value.event, title: "Shared supper" }, version: saved.version };
 
+const repeat = {
+  ...saved.value.event,
+  uid: "fridgedoor-abcd1234-1234-4abc-9abc-123456789abc",
+  rrule: { freq: "WEEKLY" },
+} as const;
+
 const calendarUrl = "/api/calendars/family";
 
 const eventUrl = `${calendarUrl}/events/supper`;
@@ -81,11 +87,54 @@ it.effect("refuses both creation and updates against a freshly read non-local ca
   });
 
   return Effect.gen(function* () {
-    expect(yield* Effect.flip(SaveLocalEvent.make({ ...update, version: null }).effect)).toBe(
+    expect(yield* Effect.flip(SaveLocalEvent.make({ event: repeat, version: null }).effect)).toBe(
       "read-only",
     );
     expect(yield* Effect.flip(SaveLocalEvent.make(update).effect)).toBe("read-only");
     expect(calls).toEqual([`GET ${calendarUrl}`, `GET ${calendarUrl}`]);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("creates a preset series and refuses versioned writes with a recurrence rule", () => {
+  const calls: Array<string> = [];
+  const value = { event: repeat, overrides: [] };
+
+  const layer = writeLayer((request, path) => {
+    calls.push(`${request.method} ${path}`);
+
+    if (request.method === "GET") return Response.json(calendar);
+
+    const body: unknown = Predicate.isTagged("Uint8Array")(request.body)
+      ? JSON.parse(new TextDecoder().decode(request.body.body))
+      : null;
+
+    expect(body).toEqual(value);
+
+    return Response.json({ value, version: saved.version }, { status: 201 });
+  });
+
+  return Effect.gen(function* () {
+    yield* SaveLocalEvent.make({ event: repeat, version: null }).effect;
+    expect(
+      yield* Effect.flip(SaveLocalEvent.make({ event: repeat, version: saved.version }).effect),
+    ).toBe("read-only");
+    expect(
+      yield* Effect.flip(
+        SaveLocalEvent.make({
+          event: { ...repeat, rrule: { ...repeat.rrule, count: 3 } },
+          version: null,
+        }).effect,
+      ),
+    ).toBe("read-only");
+    expect(
+      yield* Effect.flip(
+        SaveLocalEvent.make({
+          event: { ...repeat, dtstamp: "2026-12-12T09:00:00Z" },
+          version: null,
+        }).effect,
+      ),
+    ).toBe("read-only");
+    expect(calls).toEqual([`GET ${calendarUrl}`, `POST ${calendarUrl}/events`]);
   }).pipe(Effect.provide(layer));
 });
 
