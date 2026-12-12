@@ -1,6 +1,6 @@
 import { UtcDateTime } from "@fridgedoor/calendar/model";
-import { Clock, Effect, Schema, Stream } from "effect";
-import { Subscription, UiSchema } from "effect/ui";
+import { Clock, Effect, Queue, Schema, Stream } from "effect";
+import { Query, Subscription, UiSchema } from "effect/ui";
 import { HtmlSubscription } from "effect/ui/html";
 
 export const calendarClockMessageFields = {
@@ -41,3 +41,28 @@ export function calendarClockSubscriptions(visible: boolean) {
     visible && Subscription.make("calendar-clock", clockTicks),
   ];
 }
+
+const visibilityChanges = Stream.unwrap(
+  Effect.map(Query.Visibility, (signal) =>
+    Stream.callback<boolean>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          Queue.offerUnsafe(queue, signal.get());
+
+          return signal.subscribe((visible) => Queue.offerUnsafe(queue, visible));
+        }),
+        (unsubscribe) => Effect.sync(unsubscribe),
+      ),
+    ),
+  ),
+);
+
+/** Report a fresh clock sample on wake so Calendar adopts the new day and resumes live updates together. */
+export const visibleCalendarClock = Subscription.make(
+  "calendar-clock",
+  visibilityChanges.pipe(
+    Stream.switchMap((visible) =>
+      visible ? clockTicks : Stream.succeed(CalendarClockMessage.ChangedVisibility({ visible })),
+    ),
+  ),
+);

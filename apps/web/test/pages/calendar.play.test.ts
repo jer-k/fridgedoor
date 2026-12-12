@@ -284,3 +284,147 @@ it.effect("resumes following local midnight with Today and restores a pinned dat
     );
   }).pipe(Effect.provide(TestHost.layer())),
 );
+
+const removableEvent = eventOn("Evening walk", date, "family");
+
+const liveOccurrences: ReadonlyArray<Occurrence> = [removableEvent];
+
+const liveHousehold = { occurrences: liveOccurrences, calendars, members: household };
+
+const dayOpener = Locator.attr("data-part", "day-button");
+
+const dayDialog = HtmlLocator.role("dialog", { name: /^Schedule for /u });
+
+const eventOpener = button(/Evening walk/u);
+
+const eventDialog = HtmlLocator.role("dialog", { name: "Evening walk" });
+
+it.effect.each([
+  {
+    reason: "the last event is deleted",
+    opener: dayOpener,
+    dialog: dayDialog,
+    changed: { ...liveHousehold, occurrences: [] },
+  },
+  {
+    reason: "the event moves to another day",
+    opener: eventOpener,
+    dialog: eventDialog,
+    changed: {
+      ...liveHousehold,
+      occurrences: [eventOn("Evening walk", tomorrow, "family")],
+    },
+  },
+  {
+    reason: "the event's calendar is removed",
+    opener: eventOpener,
+    dialog: eventDialog,
+    changed: {
+      ...liveHousehold,
+      calendars: calendars.filter(({ value }) => value.id !== "family"),
+    },
+  },
+  {
+    reason: "the calendar's owner leaves the roster",
+    opener: eventOpener,
+    dialog: eventDialog,
+    changed: {
+      ...liveHousehold,
+      members: household.filter(({ id }) => id !== "ada"),
+    },
+  },
+] as const)(
+  "keeps the details closed after $reason and the event returns",
+  ({ opener, dialog, changed }) =>
+    Effect.gen(function* () {
+      const route = AppRoute.Calendar({ search: { ...search, member: undefined } });
+      const signals = yield* Queue.unbounded<"changed">();
+      let snapshot: typeof liveHousehold = liveHousehold;
+      const publish = Queue.offer(signals, "changed").pipe(Effect.andThen(TestHost.settle));
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+
+        yield* play.click(opener);
+        yield* play.expect(dialog).toExist();
+
+        snapshot = changed;
+        yield* publish;
+        yield* play.expect(Locator.text("No events scheduled.")).toExist();
+        yield* play.expect(dialog).toBeAbsent();
+
+        snapshot = liveHousehold;
+        yield* publish;
+        yield* play.expect(opener).toHaveAttribute("aria-pressed", "false");
+        yield* play.expect(dialog).toBeAbsent();
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, url: AppRoute.print(route) }),
+            RefreshCalendar.layer,
+            Layer.succeed(HouseholdChanges, Stream.fromQueue(signals)),
+            ListCalendars.toLayer(() => Effect.sync(() => snapshot.calendars)),
+            ListMembers.toLayer(() => Effect.sync(() => snapshot.members)),
+            ListEventOccurrences.toLayer(() => Effect.sync(() => snapshot.occurrences)),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect(
+  "keeps same-day details on wake and clears yesterday's agenda on the next local day",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(from(tomorrow)) - 5_000);
+      const route = AppRoute.Calendar({ search: { ...search, date: undefined } });
+      const url = AppRoute.print(route);
+      const history = Router.memoryHistory(url);
+      const next = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+
+      const nextDay = new Intl.DateTimeFormat(undefined, {
+        calendar: "gregory",
+        dateStyle: "full",
+        timeZone: "UTC",
+      }).format(Date.parse(tomorrow));
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+
+        yield* play.click(eventOpener);
+        yield* play.expect(eventDialog).toExist();
+
+        yield* TestHost.setVisible(false);
+        yield* TestClock.adjust(2_000);
+        yield* TestHost.setVisible(true);
+        yield* play.expect(eventDialog).toExist();
+
+        yield* TestHost.setVisible(false);
+        yield* TestClock.adjust(4_000);
+        yield* TestHost.setVisible(true);
+        yield* play.expect(eventOpener).toBeAbsent();
+        yield* play.expect(eventDialog).toBeAbsent();
+        yield* play.expect(HtmlLocator.role("heading", { name: nextDay, level: 2 })).toExist();
+        yield* play.expect(Locator.text("Loading calendar…")).toExist();
+
+        yield* Deferred.succeed(next, [eventOn("Morning swim", tomorrow, "family")]);
+        yield* play.expect(button(/Morning swim/u)).toExist();
+        yield* play.expect(eventDialog).toBeAbsent();
+        yield* play.expect(person("Ada")).toHaveAttribute("aria-checked", "true");
+        expect(history.entries()).toEqual([url]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, history }),
+            RefreshCalendar.layer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed(calendars)),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(({ from: start }) =>
+              start === from(date) ? Effect.succeed([removableEvent]) : Deferred.await(next),
+            ),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(TestHost.layer())),
+);

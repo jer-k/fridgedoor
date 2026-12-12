@@ -6,14 +6,11 @@ import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, Member, StoredCalendar } from "@fridgedoor/domain/calendar";
-import { Effect, Layer, Option, Schema, Stream } from "effect";
+import { Effect, Equal, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import {
-  calendarClockMessageFields,
-  calendarClockSubscriptions,
-} from "../calendar/calendar-clock.ts";
+import { calendarClockMessageFields, visibleCalendarClock } from "../calendar/calendar-clock.ts";
 import {
   CalendarDate,
   calendarDayRange,
@@ -34,12 +31,12 @@ const { calendarId, occurrenceId } = AgendaEvents.cases.PressedOccurrence.fields
 
 const eventFields = { day, calendarId, occurrenceId };
 
-const Selection = UiSchema.TaggedEnum({ Day: {}, Event: eventFields });
+const Selection = UiSchema.TaggedEnum({ Day: { day }, Event: eventFields });
 
 const AgendaMessage = UiSchema.TaggedEnum({
   PressedDay: { day },
   PressedOccurrence: eventFields,
-  ReceivedOccurrences: {},
+  LostDetails: { selection: Selection },
   ClosedDetails: {},
   ClickedRetry: {},
 });
@@ -64,6 +61,57 @@ export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
 
 const matchesEvent = (occurrence: Occurrence, selected: typeof Selection.cases.Event.Type) =>
   occurrence.event.calendarId === selected.calendarId && occurrence.id === selected.occurrenceId;
+
+const DayAgendaProps = Schema.Struct({
+  date: CalendarDate,
+  now: UtcDateTime,
+  timeZone: Schema.String,
+  locale: Schema.String,
+  member: Schema.optional(Id),
+  members: Schema.Array(Member),
+  calendars: Schema.Array(StoredCalendar),
+});
+
+/** Use the same visible rows to render the agenda and decide whether details can stay open. */
+function visibleDay(
+  { date, timeZone, member, members, calendars }: typeof DayAgendaProps.Type,
+  results: ReadonlyArray<Occurrence>,
+) {
+  const range = calendarDayRange(Temporal.PlainDate.from(date), timeZone);
+  const membersById = new Map(members.map((member) => [member.id, member]));
+
+  const visibleCalendars = calendars.filter(({ ownerId }) =>
+    member === undefined ? ownerId === null || membersById.has(ownerId) : ownerId === member,
+  );
+
+  const calendarsById = new Map(visibleCalendars.map((calendar) => [calendar.value.id, calendar]));
+
+  const occurrences = occurrencesOnDay(results, range).filter(({ event }) =>
+    calendarsById.has(event.calendarId),
+  );
+
+  return { range, membersById, visibleCalendars, calendarsById, occurrences };
+}
+
+function visibleDetails(
+  selection: typeof Selection.Type | null,
+  date: string,
+  occurrences: ReadonlyArray<Occurrence>,
+) {
+  if (selection === null || selection.day !== date) {
+    return { selection: null, occurrence: undefined };
+  }
+
+  const occurrence = Selection.guards.Event(selection)
+    ? occurrences.find((item) => matchesEvent(item, selection))
+    : undefined;
+
+  const available = Selection.guards.Day(selection)
+    ? occurrences.length > 0
+    : occurrence !== undefined;
+
+  return { selection: available ? selection : null, occurrence };
+}
 
 const dateLabel = (date: string, locale: string) =>
   new Intl.DateTimeFormat(locale, {
@@ -92,15 +140,7 @@ function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
 /** Scope details and occurrence results to the active date and member. */
 const DayAgenda = Html.component({
   name: "DayAgenda",
-  props: Schema.Struct({
-    date: CalendarDate,
-    now: UtcDateTime,
-    timeZone: Schema.String,
-    locale: Schema.String,
-    member: Schema.optional(Id),
-    members: Schema.Array(Member),
-    calendars: Schema.Array(StoredCalendar),
-  }),
+  props: DayAgendaProps,
   model: Schema.NullOr(Selection),
   message: AgendaMessage,
   restore: false,
@@ -114,32 +154,34 @@ const DayAgenda = Html.component({
       },
       restore: false,
       dropPrevious: true,
-      onChange: (result) =>
-        AsyncResult.isSuccess(result) && !result.waiting
-          ? AgendaMessage.ReceivedOccurrences()
-          : undefined,
     },
   },
 }).make({
   init: () => null,
   update: {
-    PressedDay: () => Selection.Day(),
+    PressedDay: (_, event) => Selection.Day(event),
     PressedOccurrence: (_, event) => Selection.Event(event),
-    ReceivedOccurrences: ($) => {
-      const result = $.queries.occurrences;
-      const selected = $.model;
-
-      return selected?._tag === "Event" &&
-        AsyncResult.isSuccess(result) &&
-        !result.value.some((occurrence) => matchesEvent(occurrence, selected))
-        ? null
-        : selected;
-    },
+    LostDetails: ($, { selection }) => (Equal.equals($.model, selection) ? null : $.model),
     ClosedDetails: () => null,
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
   },
-  view: (h, selection) => {
-    const { date, now, timeZone, locale, member, members, calendars } = h.props;
+  subscriptions: ({ model, props, queries: { occurrences: result } }) => {
+    if (model === null) return [];
+
+    const occurrences = AsyncResult.isSuccess(result)
+      ? visibleDay(props, result.value).occurrences
+      : [];
+
+    return visibleDetails(model, props.date, occurrences).selection === null
+      ? [
+          Subscription.make("lost-agenda-details", JSON.stringify(model), () =>
+            Stream.succeed(AgendaMessage.LostDetails({ selection: model })),
+          ),
+        ]
+      : [];
+  },
+  view: (h, storedSelection) => {
+    const { date, now, timeZone, locale, members } = h.props;
     const result = h.queries.occurrences;
 
     if (!AsyncResult.isSuccess(result)) {
@@ -150,32 +192,20 @@ const DayAgenda = Html.component({
       );
     }
 
-    const range = calendarDayRange(Temporal.PlainDate.from(date), timeZone);
-    const membersById = new Map(members.map((member) => [member.id, member]));
-
-    const visibleCalendars = calendars.filter(({ ownerId }) =>
-      member === undefined ? ownerId === null || membersById.has(ownerId) : ownerId === member,
+    const { range, membersById, visibleCalendars, calendarsById, occurrences } = visibleDay(
+      h.props,
+      result.value,
     );
 
-    const calendarsById = new Map(
-      visibleCalendars.map((calendar) => [calendar.value.id, calendar]),
-    );
-
-    const occurrences = occurrencesOnDay(result.value, range).filter(({ event }) =>
-      calendarsById.has(event.calendarId),
-    );
-
+    const { selection, occurrence } = visibleDetails(storedSelection, date, occurrences);
     const selected = selection?._tag === "Event" ? selection : undefined;
-
-    const occurrence =
-      selected && occurrences.find((occurrence) => matchesEvent(occurrence, selected));
 
     const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
     const owner = calendar?.ownerId == null ? undefined : membersById.get(calendar.ownerId);
 
     const details = occurrence
       ? eventDetails(h, occurrence, locale, timeZone, { calendarName: calendar?.value.name, owner })
-      : selection?._tag === "Day" && occurrences.length > 0
+      : selection?._tag === "Day"
         ? dayDetails(h, dateLabel(date, locale), occurrences)
         : null;
 
@@ -237,7 +267,7 @@ export const CalendarPageNoDeps = Html.component({
   },
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
-    SampledCalendarClock: ($, { now }) => $.evolve({ now }),
+    SampledCalendarClock: ($, { now }) => $.evolve({ now, visible: true }),
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
     PickedDate: ($, { date }) =>
@@ -264,7 +294,7 @@ export const CalendarPageNoDeps = Html.component({
       ),
   },
   subscriptions: ({ model }) => [
-    ...calendarClockSubscriptions(model.visible),
+    visibleCalendarClock,
     model.visible &&
       Subscription.make(
         "household-changes",
