@@ -48,7 +48,7 @@ async function withHouseholdServer(
       return origin;
     };
 
-    const exited = once(server, "exit").then(([code, reason]) => {
+    const exited = once(server, "close").then(([code, reason]) => {
       throw new Error(`Household server exited during startup (${code ?? reason})`);
     });
 

@@ -5,7 +5,6 @@ import { DemoInitialization } from "../demo-data.ts";
 import { apiLayer } from "../api.ts";
 import { DatabaseLive } from "./database.ts";
 import { IcsFeedHttpLive, IcsFeedPolicyLive } from "./ics-feed-network.ts";
-
 import { staticApp } from "./static-app.ts";
 import { NodeSyncScheduler } from "./sync-driver.ts";
 
