@@ -21,18 +21,31 @@ it.effect("remeasures the row and children and releases its observers and queued
       ["Trail map", 110],
       ["First aid", 86],
       ["Flashlight", 104],
+      ["Compass", 78],
     ]);
 
-    vi.spyOn(window.HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const part = this.dataset["part"];
+    const computedStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
+      const part = element.getAttribute("data-part");
+      const id = element.getAttribute("data-overflow-id");
+      let width = id === null ? undefined : widths.get(id);
 
-      if (part === "root") return new DOMRect(0, 0, available, 44);
+      if (part === "root") width = available + 8;
 
-      if (part === "overflow") return new DOMRect(0, 0, 44, 44);
+      if (part === "overflow") width = 44;
 
-      return new DOMRect(0, 0, widths.get(this.textContent ?? "") ?? 0, 44);
+      if (width === undefined) return computedStyle(element);
+
+      const style = document.createElement("div").style;
+      style.width = `${width}px`;
+
+      if (part === "root") {
+        style.boxSizing = "border-box";
+        style.paddingLeft = "4px";
+        style.paddingRight = "4px";
+      }
+
+      return style;
     });
 
     const resize = window.ResizeObserver;
@@ -81,11 +94,14 @@ it.effect("remeasures the row and children and releases its observers and queued
         });
 
         const group = container.querySelector<HTMLElement>("[data-overflow-group]");
-        const status = group?.querySelector('[role="status"]');
+        const status = group?.querySelector('[data-part="status"]');
         const trailMap = group?.querySelectorAll("button")[1];
+        const trailMapItem = trailMap?.closest('[data-part="item"]');
         const lastItem = group?.querySelectorAll('[data-part="item"]')[3];
         assert.isDefined(trailMap);
+        assert.isNotNull(trailMapItem);
         assert.isDefined(lastItem);
+        expect(status?.hasAttribute("aria-live")).toBe(false);
         expect(observed).toHaveBeenCalledTimes(6);
         measure();
         yield* Effect.promise(() => expect.poll(() => status?.textContent).toBe("2 more items"));
@@ -97,20 +113,48 @@ it.effect("remeasures the row and children and releases its observers and queued
         measure();
         yield* Effect.promise(() => expect.poll(() => status?.textContent).toBe("3 more items"));
         expect(document.activeElement).toBe(group);
-        expect(trailMap.closest('[data-part="item"]')?.hasAttribute("inert")).toBe(true);
+        expect(trailMapItem?.hasAttribute("inert")).toBe(true);
 
         widths.set("Trail map", 70);
         resized();
         measure();
         yield* Effect.promise(() => expect.poll(() => status?.textContent).toBe("2 more items"));
         expect(group?.querySelectorAll("button")[1]).toBe(trailMap);
-        expect(trailMap.closest('[data-part="item"]')?.hasAttribute("inert")).toBe(false);
+        expect(trailMapItem?.hasAttribute("inert")).toBe(false);
+
+        trailMap.focus();
+        mount.setProps({ ...narrowProps, items: ["Compass", ...narrowProps.items] });
+        yield* Effect.promise(() => expect.poll(() => observed.mock.calls.length).toBe(7));
+        expect(document.activeElement).toBe(trailMap);
+        expect(trailMapItem?.hasAttribute("inert")).toBe(false);
+        measure();
+        yield* Effect.promise(() =>
+          expect.poll(() => trailMapItem?.hasAttribute("inert")).toBe(true),
+        );
+        expect(document.activeElement).toBe(group);
+        expect(group?.querySelector('[data-overflow-id="Compass"]')?.hasAttribute("inert")).toBe(
+          false,
+        );
 
         mount.setProps({ ...narrowProps, items: narrowProps.items.slice(0, 3), gap: 32 });
-        yield* Effect.promise(() => expect.poll(() => unobserved.mock.calls.length).toBe(1));
+        yield* Effect.promise(() => expect.poll(() => unobserved.mock.calls.length).toBe(2));
         expect(unobserved).toHaveBeenCalledWith(lastItem);
         measure();
         yield* Effect.promise(() => expect.poll(() => status?.textContent).toBe("2 more items"));
+
+        available = 44;
+        resized();
+        measure();
+        yield* Effect.promise(() => expect.poll(() => status?.textContent).toBe("3 more items"));
+        expect(group?.querySelectorAll('[data-part="item"][inert]')).toHaveLength(3);
+
+        mount.setProps({ ...narrowProps, items: [] });
+        yield* Effect.promise(() => expect.poll(() => unobserved.mock.calls.length).toBe(5));
+        measure();
+        expect(status?.textContent).toBe("");
+        expect(group?.querySelector<HTMLElement>('[data-part="overflow"]')?.style.visibility).toBe(
+          "hidden",
+        );
 
         resized();
         expect(frames.size).toBe(1);

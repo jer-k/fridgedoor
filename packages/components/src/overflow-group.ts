@@ -5,21 +5,34 @@ import { fitOverflowItems } from "./overflow-fit.ts";
 
 const Gap = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
 
+const ItemIds = Schema.Array(Schema.NonEmptyString);
+
+const sameItems = Schema.toEquivalence(ItemIds);
+
 /** A named horizontal group of ordered item IDs, with optional spacing in CSS pixels. */
 export const OverflowGroupProps = Schema.Struct({
   label: Schema.NonEmptyString,
-  items: Schema.Array(Schema.NonEmptyString),
+  items: ItemIds,
   gap: Schema.optional(Gap),
 });
 
 /** Props accepted by the headless OverflowGroup. */
 export type OverflowGroupProps = typeof OverflowGroupProps.Type;
 
-const Message = UiSchema.TaggedEnum({ MeasuredFit: { visible: Schema.Natural } });
+const Message = UiSchema.TaggedEnum({ MeasuredFit: { visible: ItemIds } });
 
 const px = (value: string) => Number.parseFloat(value) || 0;
 
-/** Observes the row and its intrinsic widths, batching measurements before the next paint. */
+function inlineInsets(style: CSSStyleDeclaration) {
+  return (
+    px(style.paddingLeft) +
+    px(style.paddingRight) +
+    px(style.borderLeftWidth) +
+    px(style.borderRightWidth)
+  );
+}
+
+/** Observes layout widths and requests one measurement for a batch of changes. */
 const MeasureOverflow = Mount.makeStream(
   "MeasureOverflow",
   { args: { gap: Gap } },
@@ -32,9 +45,15 @@ const MeasureOverflow = Mount.makeStream(
 
         let gap = initial.gap;
         let frame: number | undefined;
-        let reported: number | null = null;
-        let items: HTMLElement[] = [];
+        let reported: readonly string[] | null = null;
+        let items = new Map<HTMLElement, string>();
         let counter: HTMLElement | null = null;
+
+        const outerWidth = (element: HTMLElement) => {
+          const style = view.getComputedStyle(element);
+
+          return px(style.width) + (style.boxSizing === "border-box" ? 0 : inlineInsets(style));
+        };
 
         const measure = () => {
           frame = undefined;
@@ -43,28 +62,34 @@ const MeasureOverflow = Mount.makeStream(
 
           const style = view.getComputedStyle(node);
 
-          const insets =
-            px(style.paddingLeft) +
-            px(style.paddingRight) +
-            px(style.borderLeftWidth) +
-            px(style.borderRightWidth);
-
-          const available = Math.max(0, node.getBoundingClientRect().width - insets);
-          const widths = items.map((item) => item.getBoundingClientRect().width);
-
-          const visible = fitOverflowItems(
-            widths,
-            available,
-            gap,
-            counter?.getBoundingClientRect().width ?? 0,
+          const available = Math.max(
+            0,
+            px(style.width) - (style.boxSizing === "border-box" ? inlineInsets(style) : 0),
           );
 
-          if (visible === reported) return;
+          const count = fitOverflowItems(
+            Array.from(items.keys(), outerWidth),
+            available,
+            gap,
+            counter === null ? 0 : outerWidth(counter),
+          );
 
-          const active = node.ownerDocument.activeElement;
+          const visible = [...items.values()].slice(0, count);
 
-          if (items.some((item, index) => index >= visible && item.contains(active))) {
-            node.focus({ preventScroll: true });
+          if (reported !== null && sameItems(reported, visible)) return;
+
+          const root = node.getRootNode();
+
+          const active =
+            root instanceof view.ShadowRoot ? root.activeElement : node.ownerDocument.activeElement;
+
+          const visibleIds = new Set(visible);
+
+          for (const [item, id] of items) {
+            if (!visibleIds.has(id) && item.contains(active)) {
+              node.focus({ preventScroll: true });
+              break;
+            }
           }
 
           reported = visible;
@@ -78,20 +103,28 @@ const MeasureOverflow = Mount.makeStream(
         const sizes = new view.ResizeObserver(schedule);
 
         const watchChildren = () => {
-          const nextItems = Array.from(
-            node.querySelectorAll<HTMLElement>(':scope > [data-part="item"]'),
-          );
+          const nextItems = new Map<HTMLElement, string>();
 
-          const nextCounter = node.querySelector<HTMLElement>(':scope > [data-part="overflow"]');
-          const previous = new Set(counter === null ? items : [...items, counter]);
-          const next = new Set(nextCounter === null ? nextItems : [...nextItems, nextCounter]);
+          for (const item of node.querySelectorAll<HTMLElement>(":scope > [data-overflow-id]")) {
+            const id = item.getAttribute("data-overflow-id");
 
-          for (const child of previous) {
-            if (!next.has(child)) sizes.unobserve(child);
+            if (id !== null) nextItems.set(item, id);
           }
 
-          for (const child of next) {
-            if (!previous.has(child)) sizes.observe(child, { box: "border-box" });
+          const nextCounter = node.querySelector<HTMLElement>(':scope > [data-part="overflow"]');
+
+          for (const item of items.keys()) {
+            if (!nextItems.has(item)) sizes.unobserve(item);
+          }
+
+          for (const item of nextItems.keys()) {
+            if (!items.has(item)) sizes.observe(item, { box: "border-box" });
+          }
+
+          if (nextCounter !== counter) {
+            if (counter !== null) sizes.unobserve(counter);
+
+            if (nextCounter !== null) sizes.observe(nextCounter, { box: "border-box" });
           }
 
           items = nextItems;
@@ -125,7 +158,7 @@ const MeasureOverflow = Mount.makeStream(
     ),
 );
 
-const intrinsic = { flex: "none", inlineSize: "max-content" };
+const intrinsic = { inlineSize: "max-content" };
 
 const concealed = {
   position: "absolute",
@@ -140,7 +173,7 @@ const counterCell = { gridArea: "1 / 1" };
 export const OverflowGroupNoDeps = Html.component({
   name: "OverflowGroup",
   props: OverflowGroupProps,
-  model: Schema.Struct({ visible: Schema.NullOr(Schema.Natural) }),
+  model: Schema.Struct({ visible: Schema.NullOr(ItemIds) }),
   message: Message,
   restore: false,
 }).make({
@@ -151,8 +184,9 @@ export const OverflowGroupNoDeps = Html.component({
   parts: (p, model) => {
     const { props } = p;
     const gap = props.gap ?? 0;
-    const visible = Math.min(model.visible ?? 0, props.items.length);
-    const overflowCount = model.visible === null ? 0 : props.items.length - visible;
+    const visible = new Set(model.visible);
+    const measured = model.visible !== null;
+    const overflowCount = measured ? props.items.filter((id) => !visible.has(id)).length : 0;
 
     return {
       root: p.part(["div", "section"], (b) =>
@@ -165,17 +199,13 @@ export const OverflowGroupNoDeps = Html.component({
             tabindex: "-1",
           })
           .style({
-            display: "flex",
-            alignItems: "center",
-            columnGap: `${gap}px`,
-            minInlineSize: "0",
+            "--overflow-group-gap": `${gap}px`,
             position: "relative",
-            overflow: "clip",
           })
           .onMount(MeasureOverflow({ gap })),
       ),
-      items: props.items.map((id, index) => {
-        const hidden = index >= visible;
+      items: props.items.map((id) => {
+        const hidden = !visible.has(id);
 
         return {
           id,
@@ -184,6 +214,7 @@ export const OverflowGroupNoDeps = Html.component({
             b
               .attrs({
                 "data-part": "item",
+                "data-overflow-id": id,
                 "data-overflowed": hidden ? "" : undefined,
                 "aria-hidden": hidden ? "true" : undefined,
                 inert: hidden ? "" : undefined,
@@ -198,7 +229,6 @@ export const OverflowGroupNoDeps = Html.component({
           ...intrinsic,
           ...(overflowCount === 0 ? concealed : undefined),
           display: "grid",
-          whiteSpace: "nowrap",
         }),
       ),
       overflowSizer: p.part("span", (b) =>
@@ -209,16 +239,15 @@ export const OverflowGroupNoDeps = Html.component({
           ...counterCell,
           contain: "inline-size",
           overflow: "hidden",
-          textAlign: "center",
         }),
       ),
       status: p.part(["div", "span"], (b) =>
         b
           .attrs({
             "data-part": "status",
-            role: "status",
-            "aria-live": "polite",
-            "aria-atomic": "true",
+            role: measured ? "status" : undefined,
+            "aria-live": measured ? "polite" : undefined,
+            "aria-atomic": measured ? "true" : undefined,
           })
           .style({
             position: "absolute",

@@ -665,12 +665,14 @@ change. The consumer supplies the markup, counter wording and visual styling.
 
 ```ts
 import { OverflowGroup } from "@fridgedoor/components/overflow-group";
+import "@fridgedoor/components/overflow-group/base.css";
+import "@fridgedoor/components/overflow-group/default.css";
 
 // Inside a consumer view, with labelsById populated for each item ID.
 OverflowGroup(h, {
   props: { label: "Hike packing list", items: itemIds, gap: 8 },
   view: (overflowGroup) =>
-    overflowGroup.root(h.div).children(
+    overflowGroup.root(h.div.class("packing-list-row")).children(
       overflowGroup.items.map(({ id, item }) =>
         item(h.div.key(id)).children(h.span(labelsById.get(id))),
       ),
@@ -689,7 +691,15 @@ OverflowGroup(h, {
 });
 ```
 
+The optional `base.css` lays out the row and clips content that exceeds it.
+Import `default.css` as well for a centered, neutral counter badge. If you
+supply your own row layout, use a horizontal non-wrapping row with intrinsic
+item widths and set the column gap from `--overflow-group-gap`.
+
 Give the root a constrained width, such as a block that fills its grid column.
+Add padding on the row itself, such as `.packing-list-row { padding: 4px; }`,
+or use an inset focus outline. The padding reserves room for focus outlines
+inside the clipping boundary. Keep it large enough for your outline and offset.
 Render each item exactly once, in input order, as a direct child of the root.
 Use unique, stable item IDs as keys. Place the counter and status after the
 items and keep all parts mounted. Use classes or style inner elements to
@@ -707,10 +717,15 @@ reports the full count. Localize the status text with the visible
 
 Overflowed items remain mounted for measurement and retain their local state.
 They are hidden from assistive technology and skipped in the tab order. The
-visible items keep their natural tab order. When resizing would hide the
+visible items keep their natural tab order. When a new fit would hide the
 focused item, focus moves to the named group so the next Tab continues from
-the start of the row. The counter is passive and the status announces changes
-politely. All required geometry is set by the parts, so no CSS import is needed.
+the start of the row. The status and its initial count are added together
+after the first fit. Later changes update the polite live region.
+
+The counter is passive. If items perform actions or offer choices, provide
+another way to reach every item outside the clipped row. The packing-list
+example gives its row and an **All packing items** disclosure the same
+selection state. The disclosure is reachable even when the row only shows its count.
 
 # Drag and drop
 

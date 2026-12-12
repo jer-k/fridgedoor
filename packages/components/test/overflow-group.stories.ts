@@ -12,12 +12,12 @@ const narrow = fromCase(OverflowGroupCases.narrow);
 const meta: Meta = {
   title: "Components/Overflow Group",
   component: componentStory(narrow.component, { target: OverflowGroup }),
-  args: narrow.args,
   parameters: {
+    styleLayers: "overflow-group",
     effect: {
       presets: {
-        Wide: fromCase(OverflowGroupCases.wide).args,
         Narrow: narrow.args,
+        Wide: fromCase(OverflowGroupCases.wide).args,
         "Count only": fromCase(OverflowGroupCases.counter).args,
         Empty: fromCase(OverflowGroupCases.empty).args,
       },

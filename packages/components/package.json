@@ -16,6 +16,8 @@
     "./lightbox/base.css": "./src/lightbox/base.css",
     "./lightbox/default.css": "./src/lightbox/default.css",
     "./overflow-group": "./src/overflow-group.ts",
+    "./overflow-group/base.css": "./src/overflow-group/base.css",
+    "./overflow-group/default.css": "./src/overflow-group/default.css",
     "./dnd": "./src/dnd/index.ts"
   },
   "devDependencies": {
