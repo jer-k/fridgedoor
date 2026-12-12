@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator } from "@playwright/test";
+import { test } from "../support/isolated-household.ts";
 
 async function addHouseholdMember(request: APIRequestContext) {
   const id = randomUUID();
@@ -227,7 +228,12 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await expect(page).toHaveURL((url) => url.searchParams.get("view") === "by-person");
 });
 
-test("saves the draft on retry after another device edits the task", async ({ page, request }) => {
+test("saves the draft on retry after another device edits the task", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const tasksUrl = `${emptyHousehold}/api/tasks`;
   const id = randomUUID();
   const title = `Water plants ${id.slice(0, 8)}`;
   const updated = `Water seedlings ${id.slice(0, 8)}`;
@@ -243,17 +249,17 @@ test("saves the draft on retry after another device edits the task", async ({ pa
     position: 0,
   };
 
-  const created = await request.post("/api/tasks", { data: { id, ...details } });
+  const created = await request.post(tasksUrl, { data: { id, ...details } });
   expect(created.ok()).toBe(true);
   const { version } = await created.json();
 
-  await page.goto("/tasks?view=by-person");
+  await page.goto(`${emptyHousehold}/tasks?view=by-person`);
   await page.getByRole("button", { name: title, exact: true }).tap();
   const editor = page.getByRole("dialog", { name: "Edit task" });
   const input = editor.getByRole("textbox", { name: "Title" });
   await input.fill(draft);
 
-  const remote = await request.put(`/api/tasks/${id}`, {
+  const remote = await request.put(`${tasksUrl}/${id}`, {
     data: { ...details, title: updated, version },
   });
 
@@ -270,12 +276,16 @@ test("saves the draft on retry after another device edits the task", async ({ pa
   await expect(editor).toHaveCount(0);
 
   await page.getByRole("button", { name: draft, exact: true }).tap();
-  const saved = await request.get("/api/tasks");
+  await expect(editor).toBeVisible();
+  await expect(input).toHaveValue(draft);
+  const saved = await request.get(tasksUrl);
   expect(saved.ok()).toBe(true);
   const current = (await saved.json()).find((entry: { id: string }) => entry.id === id);
 
+  expect(current.title).toBe(draft);
+
   const removed = await request.delete(
-    `/api/tasks/${id}?version=${encodeURIComponent(current.version)}`,
+    `${tasksUrl}/${id}?version=${encodeURIComponent(current.version)}`,
   );
 
   expect(removed.ok()).toBe(true);
@@ -399,13 +409,14 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
 test("runs today's ordered personal steps with safe completion and live undo", async ({
   page,
   request,
+  emptyHousehold,
 }, testInfo) => {
   const suffix = randomUUID();
   const ada = { id: `ada-${suffix}`, name: `Ada ${suffix.slice(0, 5)}`, colour: "#367951" };
   const max = { id: `max-${suffix}`, name: `Max ${suffix.slice(0, 5)}`, colour: "#6961bd" };
 
   for (const member of [ada, max]) {
-    const response = await request.post("/api/members", { data: member });
+    const response = await request.post(`${emptyHousehold}/api/members`, { data: member });
 
     expect(response.ok()).toBe(true);
   }
@@ -419,7 +430,7 @@ test("runs today's ordered personal steps with safe completion and live undo", a
     const id = `${position}-${partOfDay}-${suffix}`;
     const title = `${label} ${suffix.slice(0, 5)}`;
 
-    const response = await request.post("/api/tasks", {
+    const response = await request.post(`${emptyHousehold}/api/tasks`, {
       data: {
         id,
         title,
@@ -448,7 +459,7 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   if (testInfo.project.name.includes("phone"))
     await page.setViewportSize({ width: 320, height: 640 });
 
-  await page.goto(`/tasks?view=by-time-of-day${density}`);
+  await page.goto(`${emptyHousehold}/tasks?view=by-time-of-day${density}`);
 
   const trigger = page.getByRole("button", { name: "My routine", exact: true });
   await trigger.press("Enter");
@@ -461,7 +472,11 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   const personalRead = page.waitForResponse((response) => {
     const url = new URL(response.url());
 
-    return url.pathname === "/api/task-routine" && url.searchParams.get("memberId") === ada.id;
+    return (
+      url.origin === emptyHousehold &&
+      url.pathname === "/api/task-routine" &&
+      url.searchParams.get("memberId") === ada.id
+    );
   });
 
   await routine.getByRole("button", { name: ada.name, exact: true }).tap();
@@ -488,7 +503,7 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   let writes = 0;
   const preconditions: Array<string | null> = [];
 
-  await page.route("**/api/task-completions?*", async (route) => {
+  await page.route(`${emptyHousehold}/api/task-completions?*`, async (route) => {
     preconditions.push(new URL(route.request().url()).searchParams.get("expectedPersonalSlot"));
 
     if (route.request().method() === "PUT") {
@@ -514,11 +529,13 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await expect(routine.getByText("1 of 3 finished")).toBeVisible();
   expect(writes).toBe(1);
 
-  await routine.getByRole("button", { name: `Undo ${first.title} (Morning)` }).press("Enter");
+  const undo = routine.getByRole("button", { name: `Undo ${first.title} (Morning)`, exact: true });
+  await expect(undo).toBeEnabled();
+  await undo.press("Enter");
   await expect(mark).toBeEnabled();
   expect(preconditions).toEqual([ada.id, ada.id]);
 
-  const remoteWrite = await request.put("/api/task-completions?timeZone=UTC", {
+  const remoteWrite = await request.put(`${emptyHousehold}/api/task-completions?timeZone=UTC`, {
     data: {
       taskId: first.id,
       occurrenceKey: "once",
@@ -538,5 +555,5 @@ test("runs today's ordered personal steps with safe completion and live undo", a
 
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
-  await expect(page).toHaveURL(`/tasks?view=by-time-of-day${density}`);
+  await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-time-of-day${density}`);
 });
