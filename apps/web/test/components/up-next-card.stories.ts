@@ -14,7 +14,7 @@ const meta: Meta<Args> = {
   title: "App/Up next card",
   component: componentStory(fixture.component),
   args: fixture.args,
-  globals: { theme: "light", density: "wall" },
+  globals: { density: "wall" },
   argTypes: {
     event: {
       control: "select",

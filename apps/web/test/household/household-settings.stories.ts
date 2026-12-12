@@ -16,7 +16,6 @@ type Args = { readonly density?: "wall"; readonly household: keyof typeof househ
 
 const meta: Meta<Args> = {
   title: "Household/Settings",
-  globals: { theme: "light" },
   component: componentStory(fromCase(HouseholdCases.members).component, {
     target: HouseholdSettingsNoDeps,
   }),

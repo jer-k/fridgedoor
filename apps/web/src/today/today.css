@@ -21,12 +21,12 @@
   grid-template-columns: minmax(0, 1fr) var(--today-orchard-column);
   align-items: center;
   gap: clamp(0.5rem, 2cqi, 1.5rem);
-  border-radius: var(--fd-orchard-panel-radius);
-  padding: clamp(0.875rem, 2.3cqi, 1.75rem);
+  padding-inline: min(1cqi, 0.75rem);
 }
 
 .today-overview {
-  --today-orchard-column: min(40%, 18rem);
+  --today-orchard-column: min(44%, 18rem);
+  padding-block: var(--fd-orchard-gap);
 }
 
 .today-overview-copy {
@@ -98,7 +98,6 @@
 
 .today-calendar {
   display: grid;
-  gap: clamp(0.75rem, 1.5vw, 1.25rem);
   min-inline-size: 0;
 }
 
@@ -149,19 +148,20 @@
 }
 
 .today-hero {
-  --today-orchard-column: min(34%, 23rem);
-  background: var(--fd-orchard-canvas);
+  --today-orchard-column: min(40%, 29rem);
+  padding-inline-end: 0;
 }
 
 .today-hero-copy {
   display: grid;
+  padding-block: var(--fd-orchard-gap) calc(1.5 * var(--fd-orchard-gap));
   gap: clamp(0.625rem, 1.25cqi, 1rem);
   min-inline-size: 0;
 }
 
 .today-hero .today-orchard {
   align-self: end;
-  max-block-size: 12rem;
+  max-block-size: 16rem;
   object-position: right bottom;
 }
 
@@ -178,7 +178,7 @@
 }
 
 .today-hero .fd-up-next-card-title {
-  font-size: clamp(1.625rem, 1.25rem + 3.5cqi, 3.5rem);
+  font-size: clamp(1.625rem, 1.25rem + 4.5cqi, 2.85em);
 }
 
 .today-hero-copy > .today-action {
@@ -233,6 +233,11 @@
 }
 
 @container today (max-width: 30rem) {
+  .today-dashboard[data-density="standard"] .fd-member-picker-option {
+    padding-inline: 0.375em;
+    gap: 0.3em;
+  }
+
   .today-hero .fd-up-next-card,
   .today-hero .today-action {
     font-size: var(--fd-orchard-touch-text);

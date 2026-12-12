@@ -19,7 +19,6 @@ type Args = Component.Props<typeof TaskEditorNoDeps> & { readonly saves: keyof t
 
 const meta: Meta<Args> = {
   title: "Tasks/Task editor",
-  globals: { theme: "light" },
   component: componentStory(TaskEditorNoDeps),
   parameters: {
     effect: {
