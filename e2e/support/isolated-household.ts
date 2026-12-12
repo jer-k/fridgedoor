@@ -9,10 +9,12 @@ async function withHouseholdServer(
   databaseUrl: string,
   use: (origin: string) => Promise<void>,
   demoData: boolean,
+  allowLocalCalendarFeed: boolean,
 ) {
   const server = spawn(process.execPath, ["apps/server/test/isolated-household-server.ts"], {
     env: {
       ...process.env,
+      ...(allowLocalCalendarFeed && { CALENDAR_ALLOWED_HOSTS: "127.0.0.1" }),
       NODE_ENV: "test",
       DATABASE_URL: databaseUrl,
       FRIDGEDOOR_DEMO_DATA: String(demoData),
@@ -69,12 +71,12 @@ async function withHouseholdServer(
 export async function isolatedHousehold(
   page: Page,
   use: (origin: string) => Promise<void>,
-  { demoData = false } = {},
+  { demoData = false, allowLocalCalendarFeed = false } = {},
 ) {
   const pgUrl = process.env["TEST_DATABASE_URL"];
 
   if (pgUrl === undefined) {
-    await withHouseholdServer(page, ":memory:", use, demoData);
+    await withHouseholdServer(page, ":memory:", use, demoData, allowLocalCalendarFeed);
 
     return;
   }
@@ -83,13 +85,17 @@ export async function isolatedHousehold(
     Effect.scoped(
       isolatedPostgresUrl(pgUrl).pipe(
         Effect.flatMap((url) =>
-          Effect.promise(() => withHouseholdServer(page, url, use, demoData)),
+          Effect.promise(() =>
+            withHouseholdServer(page, url, use, demoData, allowLocalCalendarFeed),
+          ),
         ),
       ),
     ),
   );
 }
 
-export const test = base.extend<{ emptyHousehold: string }>({
-  emptyHousehold: ({ page }, use) => isolatedHousehold(page, use),
+export const test = base.extend<{ emptyHousehold: string; allowLocalCalendarFeed: boolean }>({
+  allowLocalCalendarFeed: [false, { option: true }],
+  emptyHousehold: ({ page, allowLocalCalendarFeed }, use) =>
+    isolatedHousehold(page, use, { allowLocalCalendarFeed }),
 });

@@ -25,6 +25,8 @@ export type IcsFeedResponse =
       readonly text: string;
       readonly configuredUrl: string;
       readonly validators: IcsFeedValidators;
+      /** Intermediate feed addresses used to strip private references from downloaded data. */
+      readonly redirectUrls?: ReadonlyArray<string>;
     }
   | { readonly kind: "notModified" };
 
@@ -163,6 +165,7 @@ const networkError = () =>
 export const fetchIcsFeed = Effect.fn(
   function* (address: string, options: IcsFeedOptions, validators?: IcsFeedValidators) {
     const configuredUrl = (yield* parseFeedUrl(address)).href;
+    const redirectUrls: string[] = [];
     let url = configuredUrl;
 
     for (let hop = 0; ; hop++) {
@@ -174,8 +177,15 @@ export const fetchIcsFeed = Effect.fn(
         url === validators?.effectiveUrl ? validators : undefined,
       );
 
-      if (response.kind === "snapshot")
-        return { ...response, configuredUrl } satisfies IcsFeedResponse;
+      if (response.kind === "snapshot") {
+        const intermediates = redirectUrls.slice(0, -1);
+
+        return {
+          ...response,
+          configuredUrl,
+          ...(intermediates.length > 0 && { redirectUrls: intermediates }),
+        } satisfies IcsFeedResponse;
+      }
 
       if (response.kind === "notModified") return response;
 
@@ -187,6 +197,7 @@ export const fetchIcsFeed = Effect.fn(
       }
 
       url = (yield* parseUrl(response.location, url)).href;
+      redirectUrls.push(url);
     }
   },
   (effect, _address, options, _validators?: IcsFeedValidators) =>
@@ -207,10 +218,10 @@ const decodedUrl = (value: string) =>
     () => value,
   );
 
-function feedReferences(configuredUrl: string, effectiveUrl: string) {
+function feedReferences(urls: ReadonlyArray<string>) {
   const variants = new Set<string>();
 
-  for (const address of new Set([configuredUrl, effectiveUrl])) {
+  for (const address of new Set(urls)) {
     const url: FeedUrl = Result.getOrThrow(Url.fromString(address));
     const path = url.pathname.replace(/\/+$/, "");
     const schemes = url.protocol === "https:" ? ["https:", "webcal:", "webcals:"] : [url.protocol];
@@ -271,7 +282,11 @@ export const applyIcsFeed = Effect.fn(function* (
       },
       response.kind === "snapshot" ? response.text : undefined,
       response.kind === "snapshot"
-        ? feedReferences(response.configuredUrl, response.validators.effectiveUrl)
+        ? feedReferences([
+            response.configuredUrl,
+            response.validators.effectiveUrl,
+            ...(response.redirectUrls ?? []),
+          ])
         : undefined,
     )
     .pipe(

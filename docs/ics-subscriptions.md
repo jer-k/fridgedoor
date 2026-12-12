@@ -1,0 +1,63 @@
+# Recover an existing ICS subscription
+
+In **Settings → Calendars**, an ICS subscription shows its current sync status
+and the last successful sync in your device’s time zone. **Refresh now** makes
+one server-side attempt using the saved feed address. A failure keeps the saved
+events available for everyday use. When the feed is reachable again, choose
+**Refresh now** to recover. A manual refresh also works when automatic sync is
+paused and leaves the subscription paused.
+
+**Change owner** assigns the subscription to a household member or **No owner**.
+This updates how the calendar appears in person filters. If another device or
+a refresh changes the calendar while the form is open, review the current
+version before saving your selection.
+
+## HTTP contract
+
+These operations are defined by `FridgedoorApi` in
+[`packages/domain/src/api.ts`](../packages/domain/src/api.ts).
+
+| Request                                                      | Result for an ICS subscription                                                                                                                                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/calendars` or `GET /api/calendars/:calendarId`     | Returns `source: "ics"`, `ownerId`, `version`, calendar metadata in `value`, and `sync`.                                                                                                                                                    |
+| `POST /api/calendars/:calendarId/refresh` with an empty body | Returns `200` with the current calendar after a successful check. The server also accepts a provider `304` when it sent a validator.                                                                                                        |
+| `PUT /api/calendars/:calendarId`                             | Returns `200` with the updated calendar. Send `source: "ics"`, `value` and `version` from the reviewed calendar, and the desired `ownerId`. Omit `url`, `enabled` and `pollIntervalSeconds` to preserve the existing subscription settings. |
+
+`sync.enabled` and `sync.pollIntervalSeconds` describe automatic polling.
+`sync.lastSyncAt` is the last successful check as a UTC timestamp, including
+an unchanged result. `sync.lastError` is a safe diagnostic or `null`.
+`sync.nextAttemptAt` is the scheduled UTC timestamp, including failure backoff,
+or `null` when polling is paused.
+
+Use a household member ID from `GET /api/members` or send `ownerId: null`.
+The owner write makes no feed request and leaves feed data and sync status
+intact. A stale `version` returns `409 Conflict`. Fetch the latest calendar
+and review it before trying again. An unknown calendar or owner returns
+`404 NotFound`. Refresh returns `400 InvalidCalendarRequest` for a local
+calendar and `422 SubscriptionFeedError` if the feed cannot be reached,
+accepted or parsed. After `422`, `GET` returns the updated error status. The
+last successful timestamp, events and revision remain available. Healthy
+unchanged checks leave calendar and event revisions intact.
+
+The server removes references to feed addresses from preserved ICS metadata.
+A snapshot that copies a feed address into event data is rejected so the
+address stays private and previously synced events remain available.
+
+Clients can listen to `GET /api/changes` and refetch after `changed`. Content
+updates, owner writes, manual checks and changes in sync health can all affect
+the settings view. Routine scheduled checks with unchanged content and health
+do not publish a change.
+
+## Private deployment setup
+
+The calendar API accepts the feed address on creation as the write-only `url`
+field. Keep it on the server side and treat the database and its backups as
+secrets. Keep request bodies and SQL bind parameters out of deployment logs.
+Refresh, reads and owner updates use the calendar ID. Guided URL entry
+requires a private deployment boundary because the API is unauthenticated and
+the stock hosted Workers and previews are public. Use demo data there.
+
+Node checks feed destinations on every hop and supports an explicit
+`CALENDAR_ALLOWED_HOSTS` allowlist for household LAN or Tailscale feeds. The
+Cloudflare runtime uses public fetch networking. Its deployment needs a feed
+reachable from that runtime. See [Cloudflare setup](cloudflare.md).

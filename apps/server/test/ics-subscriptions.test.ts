@@ -520,11 +520,15 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
                 updated.version,
               );
 
+              const changes = yield* store.changes.pipe(Stream.toQueue({ capacity: 8 }));
+              assert.equal(yield* Queue.take(changes), "ready");
+
               const blocked = "http://[::ffff:127.0.0.1]/private-redirect.ics";
               fake.replies.set(googleUrl, { kind: "redirect", location: blocked });
 
               yield* advanceToPoll(healthy.sync?.nextAttemptAt);
               yield* scheduler.withPermit(id)(Effect.void);
+              assert.equal(yield* Queue.take(changes), "changed");
               const failed = yield* household.getCalendar(id);
               const state = yield* store.getSyncState(id);
 
@@ -542,6 +546,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               fake.replies.set(googleUrl, { kind: "network" });
               yield* advanceToPoll(failed.sync?.nextAttemptAt);
               yield* scheduler.withPermit(id)(Effect.void);
+              assert.equal(yield* Queue.take(changes), "changed");
               const secondFailure = yield* household.getCalendar(id);
 
               assert.equal((yield* store.getSyncState(id))?.value.failureCount, 2);
@@ -555,6 +560,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               fake.replies.set(googleUrl, snapshot('"1"', recurring));
               yield* advanceToPoll(secondFailure.sync?.nextAttemptAt);
               yield* scheduler.withPermit(id)(Effect.void);
+              assert.equal(yield* Queue.take(changes), "changed");
               const recovered = yield* household.getCalendar(id);
 
               assert.isNull(recovered.sync?.lastError);

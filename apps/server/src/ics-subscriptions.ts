@@ -149,7 +149,9 @@ const makeSubscriptions = Effect.gen(function* () {
     (effect, payload, _expected?: string) => withPermit(payload.value.id)(effect),
   );
 
-  const sync = Effect.fn(function* (id: string, row: Subscription) {
+  const sync = Effect.fn(function* (id: string, row: Subscription, manual: boolean) {
+    const previous = manual ? undefined : (yield* store.getSyncState(id))?.value;
+
     const result = yield* syncIcsFeed(id, row.url, options).pipe(
       Effect.provideService(HttpClient.HttpClient, http),
       Effect.result,
@@ -158,9 +160,11 @@ const makeSubscriptions = Effect.gen(function* () {
     if (Result.isFailure(result) && Predicate.isTagged(result.failure, "NotFound"))
       return yield* result.failure;
 
-    const failures = Result.isFailure(result)
-      ? Math.max(1, (yield* store.getSyncState(id))?.value.failureCount ?? 0)
-      : 0;
+    const state = Result.isFailure(result)
+      ? (yield* store.getSyncState(id))?.value
+      : result.success.state;
+
+    const failures = Result.isFailure(result) ? Math.max(1, state?.failureCount ?? 0) : 0;
 
     const next = row.enabled === 1 ? yield* nextAttempt(row.poll_interval_seconds, failures) : null;
 
@@ -168,6 +172,14 @@ const makeSubscriptions = Effect.gen(function* () {
       UPDATE ${subscriptions} SET next_attempt_at = ${next}
       WHERE namespace = ${namespace} AND calendar_id = ${id}
     `;
+
+    const contentChanged = Result.isSuccess(result) && result.success.changed;
+
+    const statusChanged =
+      previous?.lastError !== state?.lastError ||
+      (previous?.lastSyncAt == null && state?.lastSyncAt != null);
+
+    if (!contentChanged && (manual || statusChanged)) yield* store.notifyChange;
 
     yield* Effect.fromResult(result);
   });
@@ -183,7 +195,7 @@ const makeSubscriptions = Effect.gen(function* () {
         });
       }
 
-      yield* sync(id, row);
+      yield* sync(id, row, true);
 
       return yield* household.getCalendar(id);
     },
@@ -194,7 +206,7 @@ const makeSubscriptions = Effect.gen(function* () {
     const row = yield* find(id);
 
     if (row?.enabled === 1 && row.next_attempt_at !== null && row.next_attempt_at <= cutoff) {
-      yield* sync(id, row).pipe(
+      yield* sync(id, row, false).pipe(
         Effect.catchTags({ IcsFeedError: () => Effect.void, NotFound: () => Effect.void }),
       );
     }

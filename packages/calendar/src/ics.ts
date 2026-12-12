@@ -499,14 +499,23 @@ export function parse(text: string): Result.Result<IcsDocument, IcsError> {
   return parseDocument(text);
 }
 
-/** Keep both interpretations of a detached VEVENT and optionally omit sensitive passthrough values. */
+/** Keep both interpretations of a detached VEVENT. When filtering sensitive values, omit passthrough references and reject references in event data. */
 export function parseForImport(text: string, omitExtraValue?: OmitExtraValue) {
   const detached: DetachedEvent[] = [];
 
-  return Result.map(parseDocument(text, detached, omitExtraValue), (document) => ({
-    ...document,
-    detached,
-  }));
+  return Result.flatMap(parseDocument(text, detached, omitExtraValue), (document) => {
+    if (
+      omitExtraValue !== undefined &&
+      (containsOmittedValue([document.events, document.overrides], omitExtraValue) ||
+        detached.some(({ standalone, entry }) =>
+          containsOmittedValue([standalone, entry], omitExtraValue),
+        ))
+    ) {
+      return Result.fail(new IcsError({ message: "Feed address found in event data" }));
+    }
+
+    return Result.succeed({ ...document, detached });
+  });
 }
 
 function parseDocument(
