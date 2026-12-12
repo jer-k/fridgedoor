@@ -3,7 +3,8 @@ import { Mount } from "effect/ui";
 
 export const taskMenuTouchAttribute = "data-task-menu-touch";
 
-const tapSlop = 8;
+/** Chromium still delivers a native tap after 15 CSS pixels of finger drift. */
+const tapSlop = 16;
 
 /**
  * Release on the original menu item even when a live update moves it. Listen
@@ -73,11 +74,14 @@ export const TrackTaskMenuTouch = Mount.makeStream("TrackTaskMenuTouch", {}, (bo
             }
           };
 
-          document.addEventListener("touchstart", cancel, {
-            capture: true,
-            passive: true,
-            signal,
-          });
+          document.addEventListener(
+            "touchstart",
+            (next) => {
+              if (next.touches.length === 1) clear();
+              else cancel();
+            },
+            { capture: true, passive: true, signal },
+          );
           target.addEventListener("contextmenu", cancel, { signal });
           target.addEventListener(
             "touchmove",
@@ -89,6 +93,7 @@ export const TrackTaskMenuTouch = Mount.makeStream("TrackTaskMenuTouch", {}, (bo
             { passive: true, signal },
           );
           target.addEventListener("touchcancel", clear, { passive: true, signal });
+          document.addEventListener("touchcancel", clear, { capture: true, passive: true, signal });
           target.addEventListener("touchend", end, { passive: false, signal });
           document.addEventListener("touchend", end, { capture: true, passive: false, signal });
         };

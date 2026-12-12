@@ -651,6 +651,10 @@ for (const change of ["roster reflow", "action change", "task removal", "cancell
     await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
 
     if (change === "roster reflow") {
+      await input.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ ...point, x: point.x - 12 }],
+      });
       await createMember("000-new", "New housemate");
       await expect(menu.getByRole("menuitem", { name: "Move to New housemate" })).toBeVisible();
       await expect.poll(async () => (await skip.boundingBox())?.x).toBeGreaterThan(point.x);
