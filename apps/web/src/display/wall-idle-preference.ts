@@ -2,20 +2,16 @@ export const wallIdleMinutes = 2;
 
 export const wallIdleStorageKey = "fridgedoor.wall-idle-return";
 
-export function readWallIdleReturn(): boolean | null {
+export function readLegacyWallIdleReturn(): boolean | null {
   try {
-    return window.localStorage.getItem(wallIdleStorageKey) === "true";
+    const stored = window.localStorage.getItem(wallIdleStorageKey);
+
+    if (stored === "true") return true;
+
+    if (stored === "false") return false;
+
+    return null;
   } catch {
     return null;
-  }
-}
-
-export function saveWallIdleReturn(enabled: boolean): boolean {
-  try {
-    window.localStorage.setItem(wallIdleStorageKey, String(enabled));
-
-    return true;
-  } catch {
-    return false;
   }
 }

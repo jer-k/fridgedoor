@@ -27,6 +27,7 @@ import {
   Version,
 } from "./calendar.ts";
 import { DinnersGroup, MealsGroup } from "./dinners.ts";
+import { DisplaysGroup } from "./displays.ts";
 import {
   ConnectGoogleAccount,
   GoogleAccount,
@@ -361,4 +362,5 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   ListsGroup,
   DinnersGroup,
   MealsGroup,
+  DisplaysGroup,
 ) {}

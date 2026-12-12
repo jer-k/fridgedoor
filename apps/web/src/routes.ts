@@ -1,6 +1,7 @@
 import { Route } from "effect/ui";
-import { Option, Schema } from "effect";
+import { Schema } from "effect";
 import { Id } from "@fridgedoor/domain/calendar";
+import { DisplayDensity } from "@fridgedoor/domain/displays";
 import { CalendarDate } from "./calendar/day-range.ts";
 
 const tasksSearch = {
@@ -10,32 +11,20 @@ const tasksSearch = {
 
 export const HouseholdCalendarView = Schema.Literals(["agenda", "day", "week", "month"]);
 
-const readViewId = Schema.decodeUnknownOption(Schema.String);
-
-const redirectToTasks: Route.Redirect["to"] = (_, search) =>
-  AppRoute.Tasks({
+export const AppRoute = Route.union({
+  Home: Route.make("/", { search: { ...tasksSearch, density: Schema.optional(DisplayDensity) } }),
+  Today: Route.make("/today", { search: { ...tasksSearch, member: Schema.optional(Id) } }),
+  Calendar: Route.make("/calendar", {
     search: {
-      view: Option.getOrUndefined(readViewId(search["view"])),
-      density: search["density"] === "wall" ? "wall" : undefined,
+      ...tasksSearch,
+      date: Schema.optional(CalendarDate),
+      calendarView: Schema.optional(HouseholdCalendarView),
+      member: Schema.optional(Id),
     },
-  });
-
-export const AppRoute = Route.union(
-  {
-    Today: Route.make("/today", { search: { ...tasksSearch, member: Schema.optional(Id) } }),
-    Calendar: Route.make("/calendar", {
-      search: {
-        ...tasksSearch,
-        date: Schema.optional(CalendarDate),
-        calendarView: Schema.optional(HouseholdCalendarView),
-        member: Schema.optional(Id),
-      },
-    }),
-    Tasks: Route.make("/tasks", { search: tasksSearch }),
-    Settings: Route.make("/settings", { search: tasksSearch }),
-    NotFound: Route.make("/*"),
-  },
-  Route.redirect("/", redirectToTasks),
-);
+  }),
+  Tasks: Route.make("/tasks", { search: tasksSearch }),
+  Settings: Route.make("/settings", { search: tasksSearch }),
+  NotFound: Route.make("/*"),
+});
 
 export const CalendarRoute = AppRoute.subset(["Calendar"]);

@@ -52,6 +52,9 @@ assignment changes, or skip and undo-skip actions.
 
 ### Wall display
 
+In **Settings → Display**, choose which page and layout open from home on this
+browser. See [Display preferences](docs/displays.md) for the direct API.
+
 In **Settings → Display**, turn on **Return to Today when idle** for this browser.
 It starts off. With wall density, Calendar and Tasks return to the household’s
 Today screen after two minutes of inactivity, keeping the wall layout and selected
