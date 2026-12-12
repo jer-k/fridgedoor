@@ -1,0 +1,299 @@
+import { ListId, ListName } from "@fridgedoor/domain/lists";
+import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
+import { SecureRandom } from "effect/crypto";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
+import { EmptyLists, SharedListPanel } from "../lists/shared-list-panel.ts";
+import { GetSharedList, ListSharedLists } from "../queries/lists.ts";
+import { AppRoute } from "../routes.ts";
+import { Api } from "../services/api.ts";
+import { HouseholdConnection } from "../services/household-changes.ts";
+import "../lists/lists.css";
+
+const Message = UiSchema.TaggedEnum({
+  ChangedConnectivity: { online: Schema.Boolean },
+  LoadedLists: { ids: Schema.Array(ListId) },
+  ReceivedChange: {},
+  LostConnection: {},
+  ClickedRefresh: {},
+  ClickedNewList: {},
+  UpdatedName: { name: Schema.String },
+  ClickedDiscardDraft: {},
+  SubmittedList: {},
+  CreatedList: { listId: ListId },
+  FailedCreateList: { retryId: Schema.NullOr(ListId), reason: Schema.String },
+});
+
+const NewListButton = Html.ref("NewList", "button");
+
+const NewListName = Html.ref("NewListName", "input");
+
+const NewListDraft = Schema.Struct({
+  name: Schema.String,
+  retryId: Schema.NullOr(ListId),
+  busy: Schema.Boolean,
+  error: Schema.NullOr(Schema.String),
+});
+
+const isListName = Schema.is(ListName);
+
+class RefreshLists extends Command.Service<RefreshLists>()("lists/RefreshLists", {
+  invalidates: () => [ListSharedLists, GetSharedList],
+}) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
+
+class CreateList extends Command.Service<CreateList>()("lists/CreateList", {
+  args: { name: ListName, retryId: Schema.NullOr(ListId) },
+  success: Message,
+  invalidates: () => [ListSharedLists],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) =>
+        ({ name, retryId }) =>
+          Effect.suspend(() => {
+            const id = retryId ?? SecureRandom.uuidV4Unsafe();
+
+            return api.lists.create({ payload: { id, name } }).pipe(
+              Effect.timeout("8 seconds"),
+              Effect.match({
+                onSuccess: () => Message.CreatedList({ listId: id }),
+                onFailure: (error) =>
+                  Predicate.isTagged("Conflict")(error)
+                    ? Message.FailedCreateList({
+                        retryId: null,
+                        reason: "This list could not be created. Try creating it again.",
+                      })
+                    : Message.FailedCreateList({
+                        retryId: id,
+                        reason:
+                          "The list may already exist. You can retry safely or discard this draft.",
+                      }),
+              }),
+            );
+          }),
+    ),
+  );
+}
+
+export const ListsPageNoDeps = Html.component({
+  name: "ListsPage",
+  props: Schema.Struct({ route: AppRoute.subset(["Lists"]) }),
+  model: Schema.Struct({
+    online: Schema.Boolean,
+    disconnected: Schema.Boolean,
+    initialListId: Schema.NullOr(ListId),
+    draft: Schema.NullOr(NewListDraft),
+  }),
+  restore: false,
+  message: Message,
+  queries: {
+    lists: {
+      query: ListSharedLists,
+      args: () => ({}),
+      onChange: (result) =>
+        AsyncResult.isSuccess(result) && !result.waiting
+          ? Message.LoadedLists({ ids: result.value.map(({ id }) => id) })
+          : undefined,
+    },
+  },
+}).make({
+  init: () => ({ online: true, disconnected: false, initialListId: null, draft: null }),
+  subscriptions: ({ model }) => [
+    HtmlSubscription.onConnectivity((online) => Message.ChangedConnectivity({ online })),
+    model.online &&
+      Subscription.make(
+        "list changes",
+        Stream.unwrap(HouseholdConnection).pipe(
+          Stream.map((event) =>
+            event === "disconnected" ? Message.LostConnection() : Message.ReceivedChange(),
+          ),
+        ),
+      ),
+  ],
+  update: {
+    ChangedConnectivity: ($, { online }) =>
+      online === $.model.online ? $.model : $.evolve({ online, disconnected: true }),
+    LoadedLists: ($, { ids }) =>
+      ids[0] && ($.model.initialListId === null || !ids.includes($.model.initialListId))
+        ? $.evolve({ initialListId: ids[0] })
+        : $.model,
+    ReceivedChange: ($) =>
+      $.model.online ? $.evolve({ disconnected: false }).run(RefreshLists.make({})) : $.model,
+    LostConnection: ($) => $.evolve({ disconnected: true }),
+    ClickedRefresh: ($) => $.run(RefreshLists.make({})),
+    ClickedNewList: ($) =>
+      $.evolve({ draft: { name: "", retryId: null, busy: false, error: null } }).run(
+        HtmlCommand.focus(NewListName, () => Component.noop),
+      ),
+    UpdatedName: ($, { name }) => {
+      const { draft } = $.model;
+
+      if (draft === null || draft.busy || draft.retryId !== null) return $.model;
+
+      return $.evolve({ draft: { ...draft, name, error: null } });
+    },
+    ClickedDiscardDraft: ($) =>
+      $.model.draft?.busy
+        ? $.model
+        : $.evolve({ draft: null }).run(HtmlCommand.focus(NewListButton, () => Component.noop)),
+    SubmittedList: ($) => {
+      const { draft } = $.model;
+
+      if (draft === null || draft.busy) return $.model;
+
+      if (!isListName(draft.name)) {
+        return $.evolve({
+          draft: { ...draft, error: "Enter a list name of 1–120 characters." },
+        }).run(HtmlCommand.focus(NewListName, () => Component.noop));
+      }
+
+      return $.evolve({ draft: { ...draft, busy: true, error: null } }).run(
+        CreateList.make({ name: draft.name, retryId: draft.retryId }),
+      );
+    },
+    CreatedList: ($, { listId }) =>
+      $.evolve({ draft: null }).run(
+        Router.patchSearch(AppRoute, $.props.route, { list: listId }, { history: "push" }).pipe(
+          Command.asNoop,
+        ),
+        HtmlCommand.focus(NewListButton, () => Component.noop),
+      ),
+    FailedCreateList: ($, { retryId, reason }) =>
+      $.model.draft === null
+        ? $.model
+        : $.evolve({ draft: { ...$.model.draft, retryId, busy: false, error: reason } }),
+  },
+  head: () => [Head.title("Lists · fridgedoor")],
+  view: (h, { online, disconnected, initialListId, draft }) => {
+    const { search } = h.props.route;
+    const lists = AsyncResult.getOrElse(h.queries.lists, () => []);
+    const selected = search.list ?? initialListId;
+    const locked = draft !== null && (draft.busy || draft.retryId !== null);
+
+    const page = h.section
+      .class("lists-page")
+      .attr("data-prevent-idle", draft === null ? undefined : "");
+
+    return page.children(
+      h.header
+        .class("lists-page-header")
+        .children(
+          h.h1("Lists"),
+          draft === null
+            ? h.button
+                .ref(NewListButton)
+                .class("lists-button lists-primary")
+                .attr("type", "button")
+                .on("click", Message.ClickedNewList())
+                .children("New list")
+            : null,
+        ),
+      disconnected || !online
+        ? h.p
+            .attr("role", "status")
+            .class("lists-notice")
+            .children(
+              online ? "Reconnecting to the household…" : "Offline. Your drafts are still here.",
+            )
+        : null,
+      draft !== null
+        ? h.form
+            .class("lists-panel lists-form")
+            .on("submit", Message.SubmittedList())
+            .children(
+              h.label.children(
+                "List name",
+                h.input
+                  .ref(NewListName)
+                  .attrs({ maxlength: "120", readonly: locked ? "" : undefined })
+                  .value(draft.name)
+                  .on("input", ({ value }) => Message.UpdatedName({ name: value })),
+              ),
+              draft.error &&
+                h.p
+                  .class("lists-error")
+                  .attrs({ role: "alert", id: "lists-create-error" })
+                  .children(draft.error),
+              h.div.class("lists-actions").children(
+                h.button
+                  .class("lists-button lists-primary")
+                  .attrs({ type: "submit", "aria-disabled": draft.busy ? "true" : undefined })
+                  .children(
+                    draft.busy ? "Creating…" : draft.retryId ? "Retry creation" : "Create list",
+                  ),
+                !draft.busy &&
+                  h.button
+                    .class("lists-button")
+                    .attrs({
+                      type: "button",
+                      "aria-describedby": draft.retryId === null ? undefined : "lists-create-error",
+                    })
+                    .on("click", Message.ClickedDiscardDraft())
+                    .children(draft.retryId === null ? "Cancel" : "Discard draft"),
+              ),
+            )
+        : null,
+      AsyncResult.isInitial(h.queries.lists)
+        ? h.p.attr("role", "status").children("Loading lists…")
+        : null,
+      AsyncResult.isFailure(h.queries.lists)
+        ? h.div
+            .class("lists-notice")
+            .children(
+              h.p.attr("role", "alert").children("Couldn’t refresh your lists."),
+              h.button
+                .class("lists-button")
+                .attr("type", "button")
+                .on("click", Message.ClickedRefresh())
+                .children("Retry"),
+            )
+        : null,
+      lists.length > 0
+        ? h.nav
+            .attr("aria-label", "Household lists")
+            .class("lists-switcher")
+            .children(
+              lists.map(({ id, name }) =>
+                h.a
+                  .key(id)
+                  .class("lists-button")
+                  .attrs({
+                    href: AppRoute.Lists.href({ search: { ...search, list: id } }),
+                    "aria-current": id === selected ? "page" : undefined,
+                  })
+                  .children(name),
+              ),
+            )
+        : null,
+      selected !== null
+        ? SharedListPanel(h, {
+            props: {
+              listId: selected,
+              implicitSelection: search.list === undefined,
+              availableIds:
+                AsyncResult.isSuccess(h.queries.lists) && !h.queries.lists.waiting
+                  ? lists.map(({ id }) => id)
+                  : null,
+            },
+          })
+        : Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
+          ? EmptyLists(h)
+          : null,
+    );
+  },
+});
+
+export const ListsPage = ListsPageNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(
+      ListSharedLists.layer,
+      RefreshLists.layer,
+      CreateList.layer,
+      HouseholdConnection.layer,
+    ).pipe(Layer.provide(Api.layer)),
+  ),
+);

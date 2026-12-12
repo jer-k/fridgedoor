@@ -6,7 +6,7 @@ Wall. These preferences apply when that browser opens `/`. An explicit page
 URL keeps its own view, layout and filters. On the home URL, an explicit
 `view` or `density` query parameter still takes precedence.
 
-The optional idle return goes from wall-mode Calendar or Tasks to wall-mode
+The optional idle return goes from wall-mode Calendar, Tasks or Lists to wall-mode
 Today after two minutes of inactivity. It waits until dialogs and edits finish.
 The first successful connection imports an existing idle choice if the
 installation has no settings on the server. When the server is unavailable,

@@ -17,6 +17,7 @@ import {
   ZonedValue,
 } from "../../packages/calendar/src/model-entry.ts";
 import { Series, StoredCalendar, StoredEvent } from "../../packages/domain/src/calendar.ts";
+import { SharedList } from "../../packages/domain/src/lists.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { drag } from "../support/browser-interactions.ts";
 
@@ -104,6 +105,225 @@ async function expectNoPageOverflow(page: Page) {
     ),
   ).toBeLessThanOrEqual(0);
 }
+
+test.describe("Shared lists", () => {
+  test("holds the initial list and its draft when an earlier list arrives", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const listsUrl = `${emptyHousehold}/api/lists`;
+
+    const groceries = await request.post(listsUrl, {
+      data: { id: "z-groceries", name: "Groceries" },
+    });
+
+    expect(groceries.status()).toBe(201);
+    await page.goto(`${emptyHousehold}/lists`);
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    const draft = page.getByRole("textbox", { name: "Add items" });
+
+    await draft.fill("Pears");
+    const errands = await request.post(listsUrl, { data: { id: "a-errands", name: "Errands" } });
+
+    expect(errands.status()).toBe(201);
+    const switcher = page.getByRole("navigation", { name: "Household lists" });
+
+    await expect(switcher.getByRole("link")).toHaveText(["Errands", "Groceries"]);
+    await expect(switcher.getByRole("link", { name: "Groceries" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    await expect(draft).toHaveValue("Pears");
+    await expect(draft).toBeFocused();
+
+    const { version } = await groceries.json();
+    const removed = await request.delete(`${listsUrl}/z-groceries`, { params: { version } });
+    expect(removed.status()).toBe(204);
+    await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
+    const recovered = page.getByRole("textbox", { name: "Items from removed list" });
+    await expect(recovered).toHaveValue("Pears");
+    await expect(recovered).toHaveAttribute("readonly", "");
+    await expect(draft).toHaveValue("");
+    await page.getByRole("button", { name: "Discard removed list draft" }).click();
+    await expect(recovered).toHaveCount(0);
+    await expect(page.getByText("This list is empty.")).toBeVisible();
+    const last = Schema.decodeUnknownSync(SharedList)(await errands.json());
+
+    expect(
+      (
+        await request.delete(`${listsUrl}/a-errands`, { params: { version: last.version } })
+      ).status(),
+    ).toBe(204);
+    await expect(page.getByRole("heading", { name: "No lists yet" })).toBeVisible();
+  });
+
+  test("adds a batch once and checks and undoes items across a phone and a wall display", async ({
+    page,
+    browser,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(`${emptyHousehold}/tasks?view=by-person`);
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    const links = navigation.getByRole("link");
+
+    await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Settings"]);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+
+    const targets = await links.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { width, height, top } = element.getBoundingClientRect();
+
+        return { width, height, top, fontSize: getComputedStyle(element).fontSize };
+      }),
+    );
+
+    for (const { width, height, top, fontSize } of targets) {
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBeGreaterThanOrEqual(44);
+      expect(top).toBe(targets[0]?.top);
+      expect(fontSize).toBe("16px");
+    }
+
+    await expectNoPageOverflow(page);
+    await navigation.getByRole("link", { name: "Lists" }).tap();
+    await expect(page).toHaveURL(`${emptyHousehold}/lists?view=by-person`);
+    await expect(page.getByRole("heading", { name: "No lists yet" })).toBeVisible();
+    await page.getByRole("button", { name: "New list" }).press("Enter");
+    const name = page.getByRole("textbox", { name: "List name" });
+
+    await expect(name).toBeFocused();
+    await name.fill("Groceries");
+    await name.press("Enter");
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    await expect(page).toHaveURL((url) => url.searchParams.has("list"));
+
+    const link = new URL(page.url());
+
+    const wall = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      hasTouch: true,
+    });
+
+    try {
+      const wallPage = await wall.newPage();
+      link.searchParams.set("density", "wall");
+      await wallPage.goto(link.href);
+      await expect(wallPage.getByRole("heading", { name: "Groceries" })).toBeVisible();
+      await expect(
+        wallPage
+          .getByRole("navigation", { name: "Main navigation" })
+          .getByRole("link", { name: "Lists" }),
+      ).toHaveAttribute("aria-current", "page");
+
+      const batchRequests: Array<string | null> = [];
+
+      await page.route("**/api/lists/*/items/batch", async (route) => {
+        batchRequests.push(route.request().postData());
+
+        if (batchRequests.length === 1) {
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          await route.abort("connectionreset");
+        } else {
+          await route.continue();
+        }
+      });
+
+      const items = page.getByRole("textbox", { name: "Add items" });
+      const lines = "Pears\n\nOats\nPears";
+
+      await items.fill(lines);
+      await page.getByRole("button", { name: "Add items" }).tap();
+      const retry = page.getByRole("button", { name: "Retry add" });
+      await expect(retry).toBeEnabled();
+      await expect(items).toHaveValue(lines);
+      await expect(items).toBeFocused();
+      await expect(wallPage.getByRole("checkbox", { name: "Pears" })).toHaveCount(2);
+      await retry.press("Enter");
+      await expect(items).toHaveValue("");
+      expect(batchRequests).toEqual([batchRequests[0], batchRequests[0]]);
+
+      const rows = page.getByRole("list", { name: "Items", exact: true }).getByRole("checkbox");
+      const firstPear = page.getByRole("checkbox", { name: "Pears" }).first();
+
+      await expect(rows).toHaveText(["Pears", "Oats", "Pears"]);
+      await firstPear.press("Space");
+      await expect(rows).toHaveText(["Oats", "Pears", "Pears"]);
+      await expect(rows.last()).toBeChecked();
+      await expect(rows.last()).toBeFocused();
+
+      const wallRows = wallPage
+        .getByRole("list", { name: "Items", exact: true })
+        .getByRole("checkbox");
+
+      await expect(wallRows.last()).toBeChecked();
+      await wallRows.last().tap();
+      await expect(rows).toHaveText(["Pears", "Oats", "Pears"]);
+      await expect(rows.first()).not.toBeChecked();
+      await expectNoPageOverflow(page);
+    } finally {
+      await wall.close();
+    }
+  });
+
+  test("refreshes a renamed list after reconnecting and keeps both drafts while switching lists", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const listsUrl = `${emptyHousehold}/api/lists`;
+    const created = await request.post(listsUrl, { data: { id: "groceries", name: "Groceries" } });
+    expect(created.status()).toBe(201);
+    const groceries = Schema.decodeUnknownSync(SharedList)(await created.json());
+    const errands = await request.post(listsUrl, { data: { id: "errands", name: "Errands" } });
+    expect(errands.status()).toBe(201);
+
+    await page.goto(`${emptyHousehold}/lists?list=groceries`);
+    await page.getByRole("button", { name: "Rename list" }).press("Enter");
+    const name = page.getByRole("textbox", { name: "List name" });
+    const items = page.getByRole("textbox", { name: "Add items" });
+
+    await expect(name).toBeFocused();
+    await name.fill("Market shopping");
+    await items.fill("Green apples");
+    await page.context().setOffline(true);
+    await expect(page.getByRole("status").filter({ hasText: "Offline." })).toBeVisible();
+
+    try {
+      const renamed = await request.put(`${listsUrl}/groceries`, {
+        data: { name: "Weekend groceries", version: groceries.version },
+      });
+
+      expect(renamed.ok()).toBe(true);
+    } finally {
+      await page.context().setOffline(false);
+    }
+
+    await expect(page.getByRole("heading", { name: "Weekend groceries" })).toBeVisible();
+    await expect(name).toHaveValue("Market shopping");
+    await expect(items).toHaveValue("Green apples");
+    await page.getByRole("button", { name: "Save name" }).tap();
+    await expect(page.getByRole("alert")).toHaveText(/renamed on another device/);
+
+    const switcher = page.getByRole("navigation", { name: "Household lists" });
+
+    await switcher.getByRole("link", { name: "Errands" }).tap();
+    await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
+    await expect(items).toHaveValue("");
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Weekend groceries" })).toBeVisible();
+    await expect(name).toHaveValue("Market shopping");
+    await expect(items).toHaveValue("Green apples");
+    await page.getByRole("button", { name: "Save name" }).tap();
+    await expect(page.getByRole("heading", { name: "Market shopping" })).toBeVisible();
+    await expect(switcher.getByRole("link", { name: "Market shopping" })).toBeVisible();
+  });
+});
 
 test.describe("Today dashboard", () => {
   test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
@@ -713,7 +933,7 @@ test.describe("Calendar Agenda route", () => {
     await expect(navigation).toHaveCSS("bottom", "0px");
     const calendarTop = await calendarLink.evaluate((link) => link.getBoundingClientRect().top);
 
-    for (const name of ["Today", "Calendar", "Tasks", "Settings"]) {
+    for (const name of ["Today", "Calendar", "Tasks", "Lists", "Settings"]) {
       const link = navigation.getByRole("link", { name, exact: true });
 
       await expect(link).toBeInViewport({ ratio: 1 });
@@ -1463,6 +1683,111 @@ test.describe("Wall idle return", () => {
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
     await expect(page.getByRole("radio", { name: "Everyone" })).toBeChecked();
+  });
+
+  test("holds Lists drafts and restarts the wall idle interval after discarding an uncertain add", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const listsUrl = `${emptyHousehold}/api/lists`;
+
+    for (const [id, name] of [
+      ["groceries", "Groceries"],
+      ["errands", "Errands"],
+    ]) {
+      const created = await request.post(listsUrl, { data: { id, name } });
+
+      expect(created.status()).toBe(201);
+    }
+
+    await enable(page, emptyHousehold);
+    const reads = new Set<import("@playwright/test").Request>();
+    const readPaths = /\/api\/(?:lists|displays)(?:[/?]|$)/u;
+
+    page.on("request", (read) => {
+      if (read.method() === "GET" && readPaths.test(read.url())) reads.add(read);
+    });
+    page.on("requestfinished", (read) => reads.delete(read));
+    page.on("requestfailed", (read) => reads.delete(read));
+
+    const advanceIdle = async (ms: number) => {
+      await expect.poll(() => reads.size).toBe(0);
+      await page.clock.fastForward(ms);
+    };
+
+    await page.goto(`${emptyHousehold}/lists${search}&list=groceries`);
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    await page.getByRole("button", { name: "New list" }).press("Enter");
+    const name = page.getByRole("textbox", { name: "List name" });
+
+    await name.fill("Camping");
+    await advanceIdle(idleMs + 1_000);
+    await expect(name).toHaveValue("Camping");
+    await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+
+    const items = page.getByRole("textbox", { name: "Add items" });
+    const switcher = page.getByRole("navigation", { name: "Household lists" });
+    const pasted = "Pears\nOats";
+
+    await items.fill(pasted);
+    await switcher.getByRole("link", { name: "Errands" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
+    await advanceIdle(idleMs + 1_000);
+    await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
+    await switcher.getByRole("link", { name: "Groceries" }).press("Enter");
+    await expect(items).toHaveValue(pasted);
+
+    let requests = 0;
+
+    await page.route("**/api/lists/groceries/items/batch", async (route) => {
+      requests += 1;
+      const response = await route.fetch();
+
+      expect(response.ok()).toBe(true);
+      await route.abort("connectionreset");
+    });
+
+    const refresh = Promise.withResolvers<void>();
+    const discard = page.getByRole("button", { name: "Discard draft" });
+
+    await page.route(readPaths, async (route) => {
+      if (requests > 0 && route.request().method() === "GET") await refresh.promise;
+      await route.fallback();
+    });
+
+    try {
+      await page.getByRole("button", { name: "Add items" }).press("Enter");
+      await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
+      await expect(items).toHaveValue(pasted);
+      await expect
+        .poll(() => [...reads].some((read) => read.url() === listsUrl + "/groceries"))
+        .toBe(true);
+    } finally {
+      refresh.resolve();
+    }
+
+    await expect(page.getByRole("checkbox", { name: "Pears" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Oats" })).toBeVisible();
+    await expect(items).toHaveValue(pasted);
+    await expect(discard).toBeVisible();
+    await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
+    await advanceIdle(idleMs + 1_000);
+    await expect(items).toHaveValue(pasted);
+    await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
+    await discard.press("Enter");
+    await expect(items).toHaveValue("");
+    await expect(items).toBeFocused();
+    await expect(page.getByRole("checkbox", { name: "Pears" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Oats" })).toBeVisible();
+    expect(requests).toBe(1);
+
+    await expect(page.locator("[data-idle-zone]")).toBeVisible();
+    await page.clock.runFor(500);
+    await advanceIdle(idleMs - 1_000);
+    await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
   test("waits while a Tasks menu, draft, confirmation or save is open", async ({
