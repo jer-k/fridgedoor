@@ -228,7 +228,8 @@
   gap: var(--fd-orchard-gap);
 }
 
-.lists-template-delete {
+.lists-template-delete,
+.lists-danger {
   border-color: var(--fd-orchard-warning);
   color: var(--fd-orchard-warning);
 }
@@ -238,4 +239,65 @@
   margin-block: 0.25rem;
   padding-inline-start: 1.5rem;
   overflow: auto;
+}
+
+.lists-shopping,
+.lists-aisle-groups {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--fd-orchard-gap);
+}
+
+.lists-shopping:empty {
+  display: none;
+}
+
+.lists-shopping [aria-pressed="true"] {
+  border-color: var(--fd-orchard-accent);
+  background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
+}
+
+.lists-aisle {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.5rem;
+}
+
+.lists-aisle h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--fd-orchard-heading-font);
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  font-weight: 600;
+}
+
+.lists-shopping :is(p, li, label) {
+  overflow-wrap: anywhere;
+}
+
+.lists-item-with-aisle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.375rem;
+  padding-block: 0.25rem;
+}
+
+.lists-aisle-order {
+  display: grid;
+  min-inline-size: 0;
+  padding-inline-start: 1.625rem;
+  margin-block: 0;
+  gap: 0.75rem;
+}
+
+.lists-aisle-order .lists-actions {
+  margin-block-start: 0.375rem;
+}
+
+.lists-aisle-editor {
+  padding: 0.75rem;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-control-radius);
 }

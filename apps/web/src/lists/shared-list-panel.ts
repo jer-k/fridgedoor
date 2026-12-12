@@ -11,12 +11,14 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { GetSharedList, ListSharedLists } from "../queries/lists.ts";
+import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { Api } from "../services/api.ts";
+import { listItems } from "./list-items.ts";
+import { ShoppingAisles } from "./shopping-aisles.ts";
 
-export function EmptyLists<M>(h: Html.H<M>) {
+export function EmptyLists<M>(h: Html.H<M>, nested = false) {
   return h.div
-    .class("lists-panel lists-empty")
+    .class(nested ? "lists-empty" : "lists-panel lists-empty")
     .children(
       h.h2("No lists yet"),
       h.p("Create a list for groceries, errands, or anything you share."),
@@ -39,7 +41,7 @@ const Message = UiSchema.TaggedEnum({
   SubmittedItems: {},
   AddedItems: { listId: ListId },
   FailedAdd: { listId: ListId, retry: Schema.NullOr(AddListItems), reason: Schema.String },
-  ClickedItem: { listId: ListId, item: ListItem },
+  ClickedItem: { listId: ListId, item: ListItem, fromAisles: Schema.optionalKey(Schema.Boolean) },
   SettledItem: { ...ItemSlot.fields, error: Schema.NullOr(Schema.String) },
 });
 
@@ -115,7 +117,7 @@ const renamedElsewhere =
 
 class RefreshList extends Command.Service<RefreshList>()("lists/RefreshList", {
   args: { listId: ListId },
-  invalidates: (params) => [GetSharedList.entry(params)],
+  invalidates: (params) => [GetSharedList.entry(params), GetGroupedList.entry(params)],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
@@ -123,7 +125,11 @@ class RefreshList extends Command.Service<RefreshList>()("lists/RefreshList", {
 class RenameList extends Command.Service<RenameList>()("lists/RenameList", {
   args: { listId: ListId, name: ListName, version: ListId },
   success: Message,
-  invalidates: ({ listId }) => [ListSharedLists, GetSharedList.entry({ listId })],
+  invalidates: ({ listId }) => [
+    ListSharedLists,
+    GetSharedList.entry({ listId }),
+    GetGroupedList.entry({ listId }),
+  ],
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -154,7 +160,7 @@ class RenameList extends Command.Service<RenameList>()("lists/RenameList", {
 class AddItems extends Command.Service<AddItems>()("lists/AddItems", {
   args: { listId: ListId, lines: Schema.Array(ListItemText), retry: Schema.NullOr(AddListItems) },
   success: Message,
-  invalidates: ({ listId }) => [GetSharedList.entry({ listId })],
+  invalidates: ({ listId }) => [GetSharedList.entry({ listId }), GetGroupedList.entry({ listId })],
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -207,7 +213,7 @@ class AddItems extends Command.Service<AddItems>()("lists/AddItems", {
 export class ToggleItem extends Command.Service<ToggleItem>()("lists/ToggleItem", {
   args: { listId: ListId, item: ListItem },
   success: Message,
-  invalidates: ({ listId }) => [GetSharedList.entry({ listId })],
+  invalidates: ({ listId }) => [GetSharedList.entry({ listId }), GetGroupedList.entry({ listId })],
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -437,12 +443,12 @@ export const SharedListPanelNoDeps = Html.component({
       $.evolve({
         drafts: withDraft($.model.drafts, listId, { adding: false, retry, addError: reason }),
       }),
-    ClickedItem: ($, { listId, item }) => {
+    ClickedItem: ($, { listId, item, fromAisles }) => {
       const { drafts, pending } = $.model;
 
       if (
         listId !== $.props.listId ||
-        !AsyncResult.isSuccess($.queries.list) ||
+        (!fromAisles && !AsyncResult.isSuccess($.queries.list)) ||
         pending.some((slot) => sameSlot(slot, listId, item.id))
       ) {
         return $.model;
@@ -469,15 +475,12 @@ export const SharedListPanelNoDeps = Html.component({
     const { rename, text, adding, retry, addError, itemError } = draftFor(drafts, listId);
     const disableAdd = adding || list === undefined;
 
-    if (
+    const empty =
       missing &&
       h.props.implicitSelection &&
       h.props.availableIds?.length === 0 &&
       pending.length === 0 &&
-      !drafts.some(hasDraft)
-    ) {
-      return EmptyLists(h);
-    }
+      !drafts.some(hasDraft);
 
     return h.section
       .class("lists-panel lists-detail")
@@ -520,7 +523,8 @@ export const SharedListPanelNoDeps = Html.component({
               ),
           ),
         AsyncResult.isInitial(result) ? h.p.attr("role", "status").children("Loading list…") : null,
-        AsyncResult.isFailure(result)
+        empty && EmptyLists(h, true),
+        !empty && AsyncResult.isFailure(result)
           ? h.div
               .class("lists-notice")
               .children(
@@ -621,36 +625,32 @@ export const SharedListPanelNoDeps = Html.component({
               ),
             ),
         itemError && h.p.class("lists-error").attr("role", "alert").children(itemError),
-        list &&
-          (list.items.length === 0
-            ? h.p.class("lists-empty").children("This list is empty.")
-            : h.ul
-                .class("lists-items")
-                .attr("aria-label", "Items")
-                .children(
-                  list.items.map((item) => {
-                    const busy = pending.some((slot) => sameSlot(slot, listId, item.id));
-
-                    return h.li
-                      .key(`${listId}:${item.id}`)
-                      .attr("data-checked", item.checked ? "" : undefined)
-                      .children(
-                        h.button
-                          .class("lists-item")
-                          .attrs({
-                            type: "button",
-                            role: "checkbox",
-                            "aria-checked": item.checked ? "true" : "false",
-                            "aria-disabled": busy || !fresh ? "true" : undefined,
-                          })
-                          .on("click", Message.ClickedItem({ listId, item }))
-                          .children(
-                            h.span.class("lists-check").attr("aria-hidden", "true"),
-                            h.span.class("lists-item-text").children(item.text),
-                          ),
-                      );
-                  }),
-                )),
+        ShoppingAisles(h, {
+          props: {
+            listId,
+            availableIds: h.props.availableIds,
+            visible: list !== undefined,
+            pendingItems: pending.flatMap((slot) => (slot.listId === listId ? [slot.itemId] : [])),
+          },
+          slots: {
+            flat:
+              list &&
+              (list.items.length === 0
+                ? h.p.class("lists-empty").children("This list is empty.")
+                : listItems(
+                    h,
+                    listId,
+                    "Items",
+                    list.items,
+                    (id) => !fresh || pending.some((slot) => sameSlot(slot, listId, id)),
+                    (item) => Message.ClickedItem({ listId, item }),
+                  )),
+          },
+          onEmit: {
+            ClickedItem: ({ listId, item }) =>
+              Message.ClickedItem({ listId, item, fromAisles: true }),
+          },
+        }),
       );
   },
 });
