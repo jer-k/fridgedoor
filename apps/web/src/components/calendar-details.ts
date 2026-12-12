@@ -60,14 +60,15 @@ export function calendarDetailsId<M>(h: Html.H<M>) {
   return h.id("calendar-details");
 }
 
-/** An event or day summary with an optional action and opener and close-button focus targets. */
-export function CalendarDetails<M, R = never>(
+/** An event or day summary with optional actions and opener and close-button focus targets. */
+export function CalendarDetails<M, Actions extends View.Children<M> = []>(
   h: Html.H<M>,
   details: Details<M> | null,
   onClose: M,
   triggerId?: string,
   closeRef?: Renderer.Ref<HTMLButtonElement>,
-  action?: View.Content<M, R>,
+  actions?: Actions,
+  disablePointerDismissal?: boolean,
 ) {
   const close = h.button.class("calendar-action");
 
@@ -76,6 +77,7 @@ export function CalendarDetails<M, R = never>(
       id: calendarDetailsId(h),
       open: details !== null,
       ...(triggerId !== undefined && { triggerId }),
+      ...(disablePointerDismissal && { disablePointerDismissal }),
     },
     onEmit: {
       RequestedOpen: () => undefined,
@@ -102,7 +104,7 @@ export function CalendarDetails<M, R = never>(
                 .children(
                   details && "title" in details && dialog.title(h.h2).children(details.title),
                   details?.content,
-                  action,
+                  actions,
                   dialog
                     .initialFocus(
                       dialog.close(closeRef === undefined ? close : close.ref(closeRef)),

@@ -10,6 +10,7 @@ import { MemberPicker } from "#components/member-picker";
 import { ViewSwitcher } from "#components/view-switcher";
 import { GetStoredEvent, ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
+import { GetEventTravel } from "#queries/travel";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, Member, StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Effect, Equal, Layer, Option, Schema, Stream } from "effect";
@@ -34,6 +35,7 @@ import {
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../calendar/event-editor.ts";
+import { eventTravelEditor, SaveEventTravel } from "../calendar/event-travel-editor.ts";
 import { JumpToDate } from "../calendar/jump-to-date.ts";
 import {
   calendarMonthLabel,
@@ -97,7 +99,13 @@ const PageMessage = UiSchema.TaggedEnum({
 export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
   "calendar/RefreshCalendar",
   {
-    invalidates: () => [ListCalendars, ListMembers, ListEventOccurrences, GetStoredEvent],
+    invalidates: () => [
+      ListCalendars,
+      ListMembers,
+      ListEventOccurrences,
+      GetStoredEvent,
+      GetEventTravel,
+    ],
   },
 ) {
   static readonly layer = this.toLayer(() => Effect.void);
@@ -242,6 +250,7 @@ const DayAgenda = Html.component({
     const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
     const ownerId = calendar?.ownerId;
     const owner = ownerId == null ? ownerId : membersById.get(ownerId);
+    const travel = eventTravelEditor(h, occurrence);
 
     const details = occurrence
       ? eventDetails(h, occurrence, locale, timeZone, { calendarName: calendar?.value.name, owner })
@@ -285,12 +294,17 @@ const DayAgenda = Html.component({
         AgendaMessage.ClosedDetails(),
         triggerId,
         undefined,
-        occurrence && calendar?.source === "local" && triggerId !== undefined
-          ? EditLocalEventAction(h, {
+        [
+          occurrence &&
+            calendar?.source === "local" &&
+            triggerId !== undefined &&
+            EditLocalEventAction(h, {
               props: { occurrence, calendar, timeZone, triggerId },
               onEmit: { ClickedEditEvent: AgendaMessage.ClickedEditEvent },
-            })
-          : undefined,
+            }),
+          travel,
+        ],
+        travel !== undefined,
       ),
     );
   },
@@ -570,6 +584,8 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       GetStoredEvent.layer,
+      GetEventTravel.layer,
+      SaveEventTravel.layer,
       SaveLocalEvent.layer,
       SaveRepeatingEvent.layer,
       RemoveLocalEvent.layer,

@@ -14,11 +14,12 @@ import { ListCountdowns } from "#queries/countdowns";
 import { GetDinnerDay } from "#queries/dinners";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
+import { ListDepartures } from "#queries/travel";
 import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
-import { Id, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
+import { Id, type Departure, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
 import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
-import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
+import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -110,6 +111,7 @@ export class RefreshToday extends Command.Service<RefreshToday>()("today/Refresh
 
     return [
       ListEventOccurrences,
+      ListDepartures,
       ListCalendars,
       ListMembers,
       GetDinnerDay,
@@ -179,6 +181,81 @@ function showsChoreSlot(slotMemberId: string | null, memberId: string | null, ro
 const sameOccurrence = (event: Occurrence, selection: typeof Selection.cases.Occurrence.Type) =>
   event.event.calendarId === selection.calendarId && event.id === selection.occurrenceId;
 
+const matchesCalendarOwner = (
+  ownerId: string | null | undefined,
+  memberId: string | undefined,
+  hasOwner: (id: string) => boolean,
+) =>
+  memberId === undefined
+    ? ownerId !== undefined && (ownerId === null || hasOwner(ownerId))
+    : ownerId === memberId;
+
+function upcomingDeparture(
+  now: string | null,
+  memberId: string | undefined,
+  {
+    calendars,
+    members,
+    departures,
+  }: {
+    readonly calendars: AsyncResult.AsyncResult<ReadonlyArray<typeof StoredCalendar.Type>, unknown>;
+    readonly members: AsyncResult.AsyncResult<Roster, unknown>;
+    readonly departures: AsyncResult.AsyncResult<ReadonlyArray<typeof Departure.Type>, unknown>;
+  },
+) {
+  if (
+    now === null ||
+    !AsyncResult.isSuccess(calendars) ||
+    !AsyncResult.isSuccess(members) ||
+    !AsyncResult.isSuccess(departures)
+  )
+    return undefined;
+
+  const owners = new Map(calendars.value.map(({ value, ownerId }) => [value.id, ownerId]));
+  const roster = new Set(members.value.map(({ id }) => id));
+  const instant = Date.parse(now);
+
+  return departures.value.find(
+    ({ departureInstant, occurrence }) =>
+      Date.parse(departureInstant) > instant &&
+      matchesCalendarOwner(owners.get(occurrence.event.calendarId), memberId, (id) =>
+        roster.has(id),
+      ),
+  );
+}
+
+function departureTime(instant: string, locale: string, timeZone: string) {
+  const local = Temporal.Instant.from(instant).toZonedDateTimeISO(timeZone).toPlainDateTime();
+
+  const ambiguous =
+    local.toZonedDateTime(timeZone, { disambiguation: "earlier" }).offset !==
+    local.toZonedDateTime(timeZone, { disambiguation: "later" }).offset;
+
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    hour: "numeric",
+    minute: "2-digit",
+    ...(ambiguous && { timeZoneName: "short" }),
+  }).format(Date.parse(instant));
+}
+
+const sampleAtDeparture = (at: string) =>
+  Stream.fromEffect(
+    Effect.gen(function* () {
+      const deadline = Date.parse(at);
+      let now = yield* Clock.currentTimeMillis;
+
+      while (now < deadline) {
+        yield* Effect.sleep(deadline - now);
+        now = yield* Clock.currentTimeMillis;
+      }
+
+      return Message.SampledCalendarClock({
+        now: Temporal.Instant.fromEpochMilliseconds(now).toString({ smallestUnit: "second" }),
+      });
+    }),
+  );
+
 function todayCalendar(
   now: string | null,
   props: {
@@ -212,9 +289,7 @@ function todayCalendar(
   const visible = occurrences.value.filter(({ event }) => {
     const ownerId = calendarsById.get(event.calendarId)?.ownerId;
 
-    return memberId === undefined
-      ? ownerId !== undefined && (ownerId === null || rosterById.has(ownerId))
-      : ownerId === memberId;
+    return matchesCalendarOwner(ownerId, memberId, (id) => rosterById.has(id));
   });
 
   const all = occurrencesOnDay(visible, range);
@@ -303,6 +378,11 @@ export const TodayDashboardNoDeps = Html.component({
     },
     occurrences: {
       query: ListEventOccurrences,
+      args: todayQuery,
+      dropPrevious: true,
+    },
+    departures: {
+      query: ListDepartures,
       args: todayQuery,
       dropPrevious: true,
     },
@@ -441,27 +521,35 @@ export const TodayDashboardNoDeps = Html.component({
       }),
     ClosedDetails: ($) => $.evolve({ selection: null }),
   },
-  subscriptions: ({ model, props, queries }) => [
-    ...calendarClockSubscriptions(model.visible),
-    model.visible &&
-      model.now !== null &&
-      Subscription.make(
-        "household-changes",
-        Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedHouseholdChange())),
-      ),
-    props.memberId !== undefined &&
-      isUnavailableMember(queries.members, props.memberId) &&
-      Subscription.make("unavailable-member", props.memberId, (memberId) =>
-        Stream.succeed(Message.UnavailableMember({ memberId })),
-      ),
-    model.selection !== null &&
-      visibleSelection(
-        model.selection,
-        todayCalendar(model.now, props, queries),
-        props.memberId ?? null,
-      ) === null &&
-      Subscription.make("unavailable-details", Stream.succeed(Message.UnavailableDetails())),
-  ],
+  subscriptions: ({ model, props, queries }) => {
+    const departure = model.visible
+      ? upcomingDeparture(model.now, props.memberId, queries)
+      : undefined;
+
+    return [
+      ...calendarClockSubscriptions(model.visible),
+      departure !== undefined &&
+        Subscription.make("next-departure", departure.departureInstant, sampleAtDeparture),
+      model.visible &&
+        model.now !== null &&
+        Subscription.make(
+          "household-changes",
+          Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedHouseholdChange())),
+        ),
+      props.memberId !== undefined &&
+        isUnavailableMember(queries.members, props.memberId) &&
+        Subscription.make("unavailable-member", props.memberId, (memberId) =>
+          Stream.succeed(Message.UnavailableMember({ memberId })),
+        ),
+      model.selection !== null &&
+        visibleSelection(
+          model.selection,
+          todayCalendar(model.now, props, queries),
+          props.memberId ?? null,
+        ) === null &&
+        Subscription.make("unavailable-details", Stream.succeed(Message.UnavailableDetails())),
+    ];
+  },
   view: (h, { now, day, selection: storedSelection, pendingChores, choreError }) => {
     const { timeZone, locale, density, taskViewId, taskBoardHref } = h.props;
     const memberId = h.props.memberId ?? null;
@@ -469,6 +557,7 @@ export const TodayDashboardNoDeps = Html.component({
     const chores = h.queries.chores;
     const weatherSettings = AsyncResult.getOrElse(h.queries.weatherSettings, () => null);
     const range = now === null ? null : todayRange(now, timeZone);
+    const departure = upcomingDeparture(now, h.props.memberId, h.queries);
 
     const wall = density === "wall";
     const date = now === null ? null : new Date(now);
@@ -583,7 +672,24 @@ export const TodayDashboardNoDeps = Html.component({
       );
 
     const withTonight = (agenda: View.Content<typeof Message.Type>) =>
-      h.div.class("today-agenda-stack").children(tonight, countdown, agenda);
+      h.div.class("today-agenda-stack").children(
+        departure &&
+          h.p
+            .key("leave-by")
+            .class("today-departure")
+            .children(
+              h.strong.children(
+                "Leave by ",
+                h.time
+                  .attr("datetime", departure.departureInstant)
+                  .children(departureTime(departure.departureInstant, locale, timeZone)),
+              ),
+              h.bdi.children(departure.occurrence.event.title || "Untitled event"),
+            ),
+        tonight,
+        countdown,
+        agenda,
+      );
 
     const supportingCards = (agenda: View.Content<typeof Message.Type>) =>
       h.div
@@ -803,6 +909,7 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
       ListCalendars.layer,
       ListCountdowns.layer,
       ListEventOccurrences.layer,
+      ListDepartures.layer,
       ListMembers.layer,
       GetDinnerDay.layer,
       GetWeather.layer,

@@ -5,6 +5,7 @@ import {
   ListEventOccurrences,
 } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
+import { GetEventTravel } from "#queries/travel";
 import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
@@ -24,6 +25,7 @@ import {
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
+import { SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
@@ -34,6 +36,10 @@ import { timed } from "../today/today-fixtures.ts";
 
 const editorLayer = Layer.mergeAll(
   GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
+  GetEventTravel.toLayer(() =>
+    Effect.succeed({ travelMinutes: null, version: null, eventVersion: "1" }),
+  ),
+  SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
   SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
   SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
   RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),
@@ -1056,6 +1062,8 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
           GetStoredEvent.toLayer(() =>
             Effect.succeed({ value: { event: original, overrides: [] }, version: "original" }),
           ),
+          GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+          SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
           SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
           RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),

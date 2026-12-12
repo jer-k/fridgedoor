@@ -1,0 +1,46 @@
+.event-travel-editor {
+  display: grid;
+  gap: 0.5rem;
+  justify-self: stretch;
+  border-block-start: 1px solid var(--fd-orchard-line);
+  padding-block-start: var(--fd-orchard-gap);
+}
+
+.event-travel-editor :is(h3, p) {
+  margin: 0;
+}
+
+.event-travel-editor form {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.event-travel-editor input {
+  box-sizing: border-box;
+  inline-size: min(100%, 9rem);
+  min-block-size: var(--fd-orchard-target-size);
+  padding-inline: 0.75em;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.event-travel-editor input:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.event-travel-editor [aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.event-travel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

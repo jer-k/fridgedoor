@@ -5,6 +5,18 @@ Google, or CalDAV calendar. The setting belongs to the household database. The
 API uses the duration the caller supplies and makes zero routing or provider
 requests for travel reads and writes. Calendar exports omit travel settings.
 
+Open a timed event in Calendar and enter or clear its travel minutes in the
+event details. The value applies to all occurrences of that event on that
+calendar and is shared across the household. If the event or its travel time
+changes while you edit, Calendar keeps your draft and asks you to review the
+latest version before saving again. An unconfirmed save can retry the same
+conditional request.
+
+Today shows the earliest upcoming departure on the display’s local date for
+the selected member filter. An early event tomorrow can have a departure
+today. The wall display keeps the next event and the next departure visible
+as separate items when they refer to different events.
+
 | HTTP request                                        | `FridgedoorApi` typed client method     |
 | --------------------------------------------------- | --------------------------------------- |
 | `GET /api/calendars/:calendarId/events/:uid/travel` | `events.getTravel({ params })`          |
