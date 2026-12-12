@@ -26,8 +26,9 @@ export const AppShellNoDeps = Html.component({
     const calendar = Predicate.isTagged("Calendar")(route);
     const tasks = Predicate.isTagged("Tasks")(route);
     const lists = Predicate.isTagged("Lists")(route);
+    const meals = Predicate.isTagged("Meals")(route);
     const settings = Predicate.isTagged("Settings")(route);
-    const wall = (today || calendar || tasks || lists) && density === "wall";
+    const wall = (today || calendar || tasks || lists || meals) && density === "wall";
 
     const calendarSearch = {
       view,
@@ -69,6 +70,12 @@ export const AppShellNoDeps = Html.component({
               "aria-current": lists ? "page" : undefined,
             })
             .children("Lists"),
+          h.a
+            .attrs({
+              href: meals ? AppRoute.print(route) : AppRoute.Meals.href({ search: taskSearch }),
+              "aria-current": meals ? "page" : undefined,
+            })
+            .children("Meals"),
           h.a
             .attrs({
               href: AppRoute.Settings.href({ search: taskSearch }),

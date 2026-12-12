@@ -56,3 +56,11 @@ Retry an unconfirmed write with the original ID or date, body and revision. An i
 - `400` rejects malformed requests. An empty, reversed or overlong range with correctly formed dates returns `{ "_tag": "InvalidDinnerRange", "maxDays": 31 }`.
 
 Subscribe to `GET /api/changes` using server-sent events or the typed `events.changes()` method. Refetch reads when the stream reports `ready` after subscribing or reconnecting, and when it reports `changed`. An actual dinner or meal write signals after committing. Replays and rejected writes leave the feed unchanged.
+
+## Meals page and integration points
+
+`/meals?date=2026-12-10` opens the Monday–Sunday week containing that date and highlights Thursday. Without `date`, the planner follows the local day using the same display time zone as Today. The typed route is `AppRoute.Meals.href({ search: { date, view, density } })`. Week controls preserve `view` and `density`.
+
+For Tonight on Today, use `GetDinnerDay` from `apps/web/src/queries/dinners.ts` with `{ date }` from Today’s live clock and time zone. Invalidate the query on `HouseholdChanges` and link to the typed Meals route with the same date and display preferences. A text dinner uses `dinner.text`, and a reusable meal uses `dinner.meal.name`.
+
+For ingredient review, add the action alongside Edit dinner in `DinnerWeek` in `apps/web/src/pages/meals.ts` when `day.dinner?.kind === "meal"` and there are ingredient lines. The action can pass `day.date` and the resolved `day.dinner.meal` to the review component. The meal supplies `id`, `version`, and the ordered `ingredients`. Carry the lines through review with their quantities, spacing and order. The date slot’s `version` belongs to dinner planning. Use stable list item IDs for retrying the eventual list write.

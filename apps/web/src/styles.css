@@ -220,16 +220,17 @@ body {
     position: fixed;
     inset: auto 0 0;
     flex-direction: row;
-    gap: 0.25rem;
+    gap: 0;
     min-block-size: 0;
-    padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+    padding: 0.5rem 0.125rem calc(0.5rem + env(safe-area-inset-bottom));
     border: 0;
     border-block-start: 1px solid var(--fd-orchard-line);
   }
 
   .app:not([data-wall]) .app-nav a {
     flex: 1 1 auto;
-    padding-inline: 0.25rem;
+    padding-inline: 0.125rem;
+    font-size: 1rem;
   }
 
   .app-mark {
@@ -239,13 +240,18 @@ body {
 
 @media (max-width: 600px) {
   .app[data-wall] .app-nav {
-    gap: 0.25rem;
-    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 0;
+    padding-inline: 0.125rem;
+  }
+
+  .app[data-wall] .app-mark {
+    display: none;
   }
 
   .app[data-wall] .app-nav a {
-    flex: 1;
-    padding-inline: 0.5rem;
+    flex: 1 1 auto;
+    padding-inline: 0.125rem;
     font-size: 1rem;
   }
 
