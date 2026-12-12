@@ -1,4 +1,10 @@
-import { ListId, ListName, ListTemplate, SharedList } from "@fridgedoor/domain/lists";
+import {
+  ListId,
+  ListName,
+  ListTemplate,
+  type ListTemplateDetail,
+  SharedList,
+} from "@fridgedoor/domain/lists";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
@@ -6,7 +12,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { ListSharedLists } from "../queries/lists.ts";
-import { ListTemplates } from "../queries/list-templates.ts";
+import { GetListTemplate, ListTemplates } from "../queries/list-templates.ts";
 import { Api } from "../services/api.ts";
 
 const Panel = UiSchema.TaggedEnum({
@@ -76,7 +82,7 @@ const unconfirmedText = {
 };
 
 class RefreshTemplates extends Command.Service<RefreshTemplates>()("lists/RefreshTemplates", {
-  invalidates: () => [ListTemplates],
+  invalidates: () => [ListTemplates, GetListTemplate],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
@@ -173,12 +179,39 @@ function button(h: Html.H<typeof Message.Type>, label: string, message: typeof M
   return h.button.class("lists-button").attr("type", "button").on("click", message).children(label);
 }
 
+function templatePreview(
+  h: Html.H<typeof Message.Type>,
+  result: AsyncResult.AsyncResult<typeof ListTemplateDetail.Type, string>,
+) {
+  return AsyncResult.match(result, {
+    onInitial: () => h.p("Loading items…"),
+    onFailure: () =>
+      h.div.children(
+        h.p.attr("role", "alert").children("Couldn’t load template items."),
+        button(h, "Retry items", Message.ClickedRefreshTemplates()),
+      ),
+    onSuccess: ({ value: { items } }) =>
+      h.div.children(
+        h.p(items.length === 1 ? "1 saved item" : `${items.length} saved items`),
+        items.length > 0 &&
+          h.ul
+            .class("lists-template-preview")
+            .attr("aria-label", "Saved items")
+            .children(items.map((text) => h.li.attr("dir", "auto").children(text))),
+      ),
+  });
+}
+
 function chooseTemplate(
   h: Html.H<typeof Message.Type>,
   { selectedId, listName }: typeof Model.Type,
   result: AsyncResult.AsyncResult<readonly ListTemplate[], string>,
+  detail: AsyncResult.AsyncResult<typeof ListTemplateDetail.Type, string>,
 ) {
-  const templates = AsyncResult.isSuccess(result) ? result.value : [];
+  const templates = AsyncResult.getOrElse(result, () => []).toSorted((a, b) =>
+    a.name.localeCompare(b.name),
+  );
+
   const selected = selectedTemplate(result, selectedId);
 
   return h.div(
@@ -213,6 +246,7 @@ function chooseTemplate(
                   ),
                 ),
             ),
+          selected !== undefined && templatePreview(h, detail),
           (templates.length > 0 || listName !== "") &&
             h.label.children(
               "New list name",
@@ -262,6 +296,14 @@ export const ListTemplatesDialogNoDeps = Html.component({
   events: Events,
   restore: false,
   queries: {
+    detail: {
+      query: GetListTemplate,
+      dropPrevious: true,
+      args: ({ model: { panel, selectedId } }) =>
+        selectedId !== null && (Panel.guards.Choosing(panel) || Panel.guards.Confirming(panel))
+          ? { templateId: selectedId }
+          : undefined,
+    },
     templates: {
       query: ListTemplates,
       args: ({ model }) => (Panel.guards.Closed(model.panel) ? undefined : {}),
@@ -314,6 +356,10 @@ export const ListTemplatesDialogNoDeps = Html.component({
       if (locked($.model) || Panel.guards.Closed(panel)) return $.model;
 
       if (Panel.guards.Confirming(panel)) {
+        const detail = $.queries.detail;
+
+        if (!AsyncResult.isSuccess(detail) || detail.value.id !== panel.template.id) return $.model;
+
         const { id, version } = panel.template;
 
         return $.evolve({ busy: true, error: null }).run(
@@ -338,7 +384,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
         ? Write.Save({ sourceListId: panel.source.id, name })
         : template && Write.Copy({ templateId: template.id, name });
 
-      if (write === undefined) return $.model;
+      if (write === undefined) return $.evolve({ error: "Choose a template first." });
 
       return $.evolve({ busy: true, error: null, notice: null }).run(
         WriteTemplate.make({ write, retryId: null }),
@@ -439,7 +485,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
                           h.div
                             .class("lists-template-content")
                             .children(
-                              chooseTemplate(h, model, h.queries.templates),
+                              chooseTemplate(h, model, h.queries.templates, h.queries.detail),
                               h.div
                                 .class("lists-actions")
                                 .children(
@@ -488,12 +534,14 @@ export const ListTemplatesDialogNoDeps = Html.component({
                               dialog
                                 .description(h.p)
                                 .children(`Delete “${template.name}”? ${deleteDescription}`),
+                              templatePreview(h, h.queries.detail),
                               h.div
                                 .class("lists-actions")
                                 .children(
                                   button(h, "Cancel", Message.ClickedBack()).ref(BackButton),
                                   h.button
                                     .class("lists-button lists-template-delete")
+                                    .disabled(!AsyncResult.isSuccess(h.queries.detail))
                                     .attr("type", "submit")
                                     .children("Confirm delete"),
                                 ),
@@ -509,8 +557,11 @@ export const ListTemplatesDialogNoDeps = Html.component({
 
 export const ListTemplatesDialog = ListTemplatesDialogNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(ListTemplates.layer, WriteTemplate.layer, RefreshTemplates.layer).pipe(
-      Layer.provide(Api.layer),
-    ),
+    Layer.mergeAll(
+      GetListTemplate.layer,
+      ListTemplates.layer,
+      WriteTemplate.layer,
+      RefreshTemplates.layer,
+    ).pipe(Layer.provide(Api.layer)),
   ),
 );

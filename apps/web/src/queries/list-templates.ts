@@ -1,4 +1,4 @@
-import { ListTemplate } from "@fridgedoor/domain/lists";
+import { ListId, ListTemplate, ListTemplateDetail } from "@fridgedoor/domain/lists";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Api } from "../services/api.ts";
@@ -13,6 +13,24 @@ export class ListTemplates extends Query.Service<ListTemplates>()("lists/ListTem
       Api,
       (api) => () =>
         api.listTemplates.list().pipe(
+          Effect.timeout("8 seconds"),
+          Effect.mapError(() => "unavailable" as const),
+        ),
+    ),
+  );
+}
+
+export class GetListTemplate extends Query.Service<GetListTemplate>()("lists/GetListTemplate", {
+  args: { templateId: ListId },
+  success: ListTemplateDetail,
+  error: Schema.Literal("unavailable"),
+  staleTime: "30 seconds",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) => (params) =>
+        api.listTemplates.get({ params }).pipe(
           Effect.timeout("8 seconds"),
           Effect.mapError(() => "unavailable" as const),
         ),

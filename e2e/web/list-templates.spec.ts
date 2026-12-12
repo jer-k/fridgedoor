@@ -74,6 +74,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
 
   await expect(templates.getByRole("option", { name: "Weekly shopping" })).toHaveCount(1);
   const selected = await templates.inputValue();
+  await expect(dialog.getByRole("listitem")).toHaveText(["Pears", "Pears"]);
   await expect(
     await dialog.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeLessThanOrEqual(0);
@@ -110,6 +111,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await templates.selectOption({ label: "Weekly shopping" });
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   const confirm = page.getByRole("dialog", { name: "Delete template?" });
+  await expect(confirm.getByRole("listitem")).toHaveText(["Pears", "Pears"]);
   await expect(confirm).toHaveAccessibleDescription(/original list and all lists created.*kept/);
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(await request.get(`${templatesUrl}/${selected}`)).toBeOK();
@@ -286,10 +288,12 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   await page.clock.fastForward(121_000);
   await expect(page).toHaveURL(lists);
   const remove = confirm.getByRole("button", { name: "Confirm delete" });
+  await expect(remove).toBeEnabled();
   await remove.press("Enter");
   await expect(dialog.getByRole("alert")).toHaveText(/template changed/);
   await expect(await request.get(templateUrl)).toBeOK();
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
+  await expect(remove).toBeEnabled();
   await remove.press("Enter");
 
   const close = confirm.getByRole("button", { name: "Close without confirming" });
@@ -303,4 +307,41 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   expect(versions).toEqual(["earlier-version", template.version]);
   expect(readList(await (await request.get(listUrl)).json())).toEqual(householdList);
+});
+
+test("shows the selected snapshot when template names match", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const listUrl = await seedList(request, emptyHousehold);
+  const templatesUrl = `${emptyHousehold}/api/list-templates`;
+
+  for (const id of ["Coats", "Boots"]) {
+    await expect(await request.post(`${listUrl}/items`, { data: { id, text: id } })).toBeOK();
+    await expect(
+      await request.post(templatesUrl, {
+        data: { id, sourceListId: source.id, name: "Weekend" },
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(`${emptyHousehold}/lists`);
+  await launch(page).press("Enter");
+
+  const dialog = chooser(page);
+  const select = dialog.getByRole("combobox", { name: "Template" });
+
+  await select.selectOption("Boots");
+  await expect(dialog.getByRole("listitem")).toHaveText(["Coats", "Boots"]);
+  await select.selectOption("Coats");
+  await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
+
+  const confirm = page.getByRole("dialog", { name: "Delete template?" });
+
+  await expect(confirm.getByRole("listitem")).toHaveText(["Coats"]);
+  await confirm.getByRole("button", { name: "Confirm delete" }).press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Template removed.");
+  await expect(await request.get(`${templatesUrl}/Boots`)).toBeOK();
+  expect((await request.get(`${templatesUrl}/Coats`)).status()).toBe(404);
 });

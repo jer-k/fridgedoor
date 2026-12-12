@@ -232,3 +232,10 @@
   border-color: var(--fd-orchard-warning);
   color: var(--fd-orchard-warning);
 }
+
+.lists-template-preview {
+  max-block-size: 8rem;
+  margin-block: 0.25rem;
+  padding-inline-start: 1.5rem;
+  overflow: auto;
+}
