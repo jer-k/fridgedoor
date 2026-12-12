@@ -51,6 +51,8 @@ import {
   TaskOccurrence,
   TaskOccurrenceQuery,
   TaskOrder,
+  TaskRoutine,
+  TaskRoutineQuery,
   TaskView,
   TaskViewDetails,
 } from "./tasks.ts";
@@ -314,6 +316,11 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
   HttpApiEndpoint.get("occurrences", "/api/task-occurrences", {
     query: TaskOccurrenceQuery,
     success: Schema.Array(TaskOccurrence),
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.get("routine", "/api/task-routine", {
+    query: TaskRoutineQuery,
+    success: TaskRoutine,
     error: TaskErrors,
   }),
   HttpApiEndpoint.put("complete", "/api/task-completions", {

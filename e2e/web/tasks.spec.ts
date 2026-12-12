@@ -444,6 +444,10 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   const shared = await addTask("Set the table", 0, "morning", "any");
 
   const density = testInfo.project.name.includes("wall") ? "&density=wall" : "";
+
+  if (testInfo.project.name.includes("phone"))
+    await page.setViewportSize({ width: 320, height: 640 });
+
   await page.goto(`/tasks?view=by-time-of-day${density}`);
 
   const trigger = page.getByRole("button", { name: "My routine", exact: true });
@@ -453,7 +457,15 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await expect(routine).toBeVisible();
   await expect(routine.getByRole("heading", { name: "Whose routine?" })).toBeVisible();
   await expect(routine.getByRole("progressbar")).toHaveCount(0);
+
+  const personalRead = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+
+    return url.pathname === "/api/task-routine" && url.searchParams.get("memberId") === ada.id;
+  });
+
   await routine.getByRole("button", { name: ada.name, exact: true }).tap();
+  expect((await personalRead).ok()).toBe(true);
 
   const mark = routine.getByRole("button", { name: `Mark ${first.title} done` });
   const markNext = routine.getByRole("button", { name: `Mark ${next.title} done` });

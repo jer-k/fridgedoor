@@ -10,6 +10,7 @@ import {
   type TaskCompletion,
   type TaskCompletionTarget,
   type TaskOrder,
+  type TaskRoutineQuery,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Context, Effect, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
@@ -24,10 +25,13 @@ import {
   compareOccurrences,
   completionSlot,
   cycleFinisher,
+  occurrenceDayRange,
   occurrenceRange,
   planTaskOccurrences,
+  projectRoutine,
   validCompletionKey,
   type CompletionRow,
+  type OccurrenceRange,
 } from "./occurrences.ts";
 import { versionedTable, type VersionedRow } from "./versioned.ts";
 
@@ -264,23 +268,38 @@ const makeTaskStore = Effect.gen(function* () {
       )}
     `;
 
-  const occurrences = Effect.fn(
-    function* (query: typeof TaskOccurrenceQuery.Type) {
-      const { from, to, timeZone, members } = query;
-      const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
+  const readOccurrenceSnapshot = <A, E>(effect: Effect.Effect<A, E>) =>
+    sql.withTransaction(effect).pipe(
+      Effect.provideService(
+        SqlClient.BeginTransaction,
+        sql.onDialectOrElse({
+          pg: () => "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
+          orElse: () => "BEGIN",
+        }),
+      ),
+      Effect.catchTag("SqlError", Effect.die),
+    );
 
+  const readPositionedOccurrences = Effect.fnUntraced(
+    function* (
+      range: OccurrenceRange,
+      memberIds: ReadonlyArray<string> | undefined,
+      acceptsTask?: (task: Task) => boolean,
+    ) {
       if (range.from.equals(range.to)) return [];
 
       const now = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis);
-      const rows = yield* taskRows(occurrenceTaskFilter(members));
+      const rows = yield* taskRows(occurrenceTaskFilter(memberIds));
 
       const occurrences = yield* Effect.forEach(
         groupTasks(rows),
         Effect.fnUntraced(function* (entry) {
           const task = yield* readTask(entry);
 
+          if (acceptsTask?.(task) === false) return [];
+
           const { keys, project } = yield* Effect.fromResult(
-            planTaskOccurrences(task, range, now, members),
+            planTaskOccurrences(task, range, now, memberIds),
           );
 
           if (keys?.length === 0) return [];
@@ -293,23 +312,37 @@ const makeTaskStore = Effect.gen(function* () {
         }),
       );
 
-      return occurrences
-        .flat()
-        .sort(compareOccurrences)
-        .map(({ occurrence }) => occurrence);
+      return occurrences.flat();
     },
-    (effect) =>
-      sql.withTransaction(effect).pipe(
-        Effect.provideService(
-          SqlClient.BeginTransaction,
-          sql.onDialectOrElse({
-            pg: () => "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
-            orElse: () => "BEGIN",
-          }),
-        ),
-      ),
-    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+    Effect.catchTag("SchemaError", Effect.die),
   );
+
+  const occurrences = Effect.fn(function* ({
+    from,
+    to,
+    timeZone,
+    members,
+  }: typeof TaskOccurrenceQuery.Type) {
+    const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
+    const entries = yield* readPositionedOccurrences(range, members);
+
+    return entries.sort(compareOccurrences).map(({ occurrence }) => occurrence);
+  }, readOccurrenceSnapshot);
+
+  const routine = Effect.fn(function* (query: typeof TaskRoutineQuery.Type) {
+    const { day, memberId, timeZone } = query;
+    const [member] = yield* sql`SELECT id FROM ${members} WHERE id = ${memberId}`;
+
+    if (member === undefined) return yield* new NotFound({ id: memberId });
+
+    const entries = yield* readPositionedOccurrences(
+      occurrenceDayRange(day, timeZone),
+      [memberId],
+      (task) => task.completion === "each" && task.assignees.includes(memberId),
+    );
+
+    return projectRoutine(query, entries);
+  }, readOccurrenceSnapshot);
 
   const writeCompletion = Effect.fn(
     function* (
@@ -451,6 +484,7 @@ const makeTaskStore = Effect.gen(function* () {
     reorder,
     removeTask,
     occurrences,
+    routine,
     complete,
     undo,
     listViews,

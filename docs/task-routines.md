@@ -1,39 +1,36 @@
 # Personal routines over HTTP
 
 Tasks → My routine starts with an explicit choice of one household member. It
-runs on the typed [Tasks and Members API](../packages/domain/src/api.ts), so an
+uses the typed [Tasks and Members API](../packages/domain/src/api.ts), so an
 HTTP client can follow the same flow with no browser state.
 
-1. Choose a member from `GET /api/members`. Read `GET /api/tasks` for the
-   task definitions and their manual `position`.
-2. Read `GET /api/task-occurrences` with the selected member's ID, the board's
-   IANA `timeZone`, and the half-open range from today's local midnight to
-   tomorrow's local midnight. For December 1, 2026 in Los Angeles, an example is
+1. Choose a member from `GET /api/members`.
+2. Read that member's routine for a plain `YYYY-MM-DD` date and the board's
+   IANA `timeZone`.
 
    ```sh
-   curl -fsS -G "$base/api/task-occurrences" \
-     --data-urlencode 'from=2026-12-01T08:00:00Z' \
-     --data-urlencode 'to=2026-12-02T08:00:00Z' \
-     --data-urlencode 'timeZone=America/Los_Angeles' \
-     --data-urlencode 'members=ada'
+   curl -fsS -G "$base/api/task-routine" \
+     --data-urlencode 'memberId=ada' \
+     --data-urlencode 'day=2026-12-01' \
+     --data-urlencode 'timeZone=America/Los_Angeles'
    ```
 
-   Compute both local midnights separately so this also works on dates with a
-   daylight saving transition.
+   The server reads from local midnight through the next local midnight,
+   including on daylight saving transitions. `steps` contains only the chosen
+   member's personal slots on the requested date. The server orders them by
+   Morning, Afternoon, Evening, then Anytime, using the manual task order in
+   each part. `current` and `next` are the first two pending or late steps.
+   Each is `null` if no step is available for that position. `progress.finished` counts done and
+   skipped steps, and `progress.total` counts all returned steps.
 
-3. Keep occurrences with today's returned `day`, `completion: "each"`, and a
-   slot whose `memberId` is the selected ID. The filter can also return
-   shared and unassigned chores, and overdue carry-forward items can have an
-   earlier day. Use Morning, Afternoon, Evening, then Anytime, in manual task
-   position order within each part. The first two pending or late slots are
-   current and next. Done and skipped slots count toward finished progress.
-4. Recheck the day and personal slot before writing. Use the occurrence's
-   `taskId`, `occurrenceKey`, and `partOfDay`, and always send the selected
-   `memberId`. Set `expectedPersonalSlot` to the same member ID in the query
-   for both PUT and DELETE. The server checks the precondition inside the
-   write transaction and returns HTTP 409 if the task became shared, the
-   assignment or part of day was removed, or the member IDs differ. For an
-   Anytime step send `null` as `partOfDay` in the PUT body and omit it on DELETE.
+3. Recheck the routine and the local day before writing. Use the step's
+   `occurrence.taskId`, `occurrence.occurrenceKey`, and `occurrence.partOfDay`.
+   Send the chosen member as `memberId` and set `expectedPersonalSlot` to
+   the same member ID in the query for both PUT and DELETE. The server checks
+   the precondition inside the write transaction and returns HTTP 409 if the
+   task became shared, the assignment or part of day was removed, or the
+   member IDs differ. For an Anytime step send `null` as `partOfDay` in the
+   PUT body and omit it on DELETE.
 
    ```sh
    curl -fsS -X PUT "$base/api/task-completions?timeZone=America%2FLos_Angeles&expectedPersonalSlot=ada" \
@@ -49,10 +46,9 @@ HTTP client can follow the same flow with no browser state.
      --data-urlencode 'timeZone=America/Los_Angeles'
    ```
 
-5. Refetch after either write, including after an uncertain response. The
-   read provides current progress and the next action. Recalculate the
-   range at midnight. A client can also follow `GET /api/changes` to refetch
-   on household changes.
+4. Refetch the routine after either write, including after an uncertain
+   response. Update the date at local midnight. A client can also follow
+   `GET /api/changes` to refetch on household changes.
 
 For ordinary task-board writes, omit `expectedPersonalSlot`. A PUT can use
 `memberId` to credit a member on a shared slot.

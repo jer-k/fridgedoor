@@ -1,6 +1,6 @@
 import { EditorWriteError } from "../../src/tasks/editor-controls.ts";
 import { ListMembers } from "#queries/list-members";
-import { ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
+import { GetTaskRoutine, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
 import { UtcValue } from "@fridgedoor/calendar/model";
 import type { Member } from "@fridgedoor/domain/calendar";
 import {
@@ -10,7 +10,6 @@ import {
   type TaskView,
 } from "@fridgedoor/domain/tasks";
 import { Deferred, Effect, Layer, Stream, Struct } from "effect";
-import { FetchHttpClient } from "effect/http";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import { projectMove } from "../../src/tasks/board-order.ts";
 import {
@@ -20,6 +19,11 @@ import {
   WriteTaskOrder,
 } from "../../src/tasks/task-board.ts";
 
+import {
+  RefreshRoutine,
+  TaskRoutineMessage,
+  WriteRoutineStep,
+} from "../../src/tasks/task-routine.ts";
 import { DeleteTask, SaveTask } from "../../src/tasks/task-editor.ts";
 import { DeleteView, SaveView } from "../../src/tasks/task-view-editor.ts";
 
@@ -192,11 +196,23 @@ export const boardFake = (
       const reject = (reason: string) => Effect.fail(EditorWriteError.Rejected({ reason }));
 
       return Layer.mergeAll(
-        FetchHttpClient.layer,
         ListMembers.toLayer(() => Effect.succeed(members)),
         ListTaskViews.toLayer(() => Effect.sync(() => currentViews)),
         ListTasks.toLayer(() => Effect.sync(() => tasks)),
         ListTaskOccurrences.toLayer(() => Effect.sync(() => occurrences)),
+        GetTaskRoutine.toLayer((query) =>
+          Effect.succeed({
+            ...query,
+            steps: [],
+            current: null,
+            next: null,
+            progress: { finished: 0, total: 0 },
+          }),
+        ),
+        RefreshRoutine.layer,
+        WriteRoutineStep.toLayer(({ memberId, day }) =>
+          Effect.succeed(TaskRoutineMessage.FinishedWrite({ memberId, day, issue: "unavailable" })),
+        ),
         SaveTask.toLayer(({ original, details }) => {
           if (writes === undefined) return reject("Couldn’t save this task.");
 

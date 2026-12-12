@@ -19,6 +19,7 @@ export const TasksHandlers = HttpApiBuilder.group(
       .handle("remove", ({ params, query }) => store.removeTask(params.taskId, query.version))
       .handle("reorder", ({ payload }) => store.reorder(payload))
       .handle("occurrences", ({ query }) => store.occurrences(query))
+      .handle("routine", ({ query }) => store.routine(query))
       .handle("complete", ({ payload, query: { timeZone, expectedPersonalSlot } }) =>
         store.complete(payload, timeZone, expectedPersonalSlot),
       )

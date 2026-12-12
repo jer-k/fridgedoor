@@ -1,13 +1,12 @@
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
-import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
+import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
 import { Id } from "@fridgedoor/domain/calendar";
 import {
-  partOfDayEndHour,
-  type Task,
-  TaskOccurrence,
-  TaskOccurrenceQuery,
+  TaskRoutineQuery,
   TaskSlot,
+  type TaskRoutine as RoutineData,
+  type TaskRoutineStep,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -15,13 +14,13 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
-import { boardRange, dayLabel } from "./board-time.ts";
+import { dayLabel, localDay } from "./board-time.ts";
 import { writeTaskCompletion } from "./task-completion.ts";
 import "./task-routine.css";
 
 const Scope = Schema.Struct({
   memberId: Id,
-  day: TaskOccurrence.fields.day,
+  day: TaskRoutineQuery.fields.day,
 });
 
 const StepAction = Schema.Struct({
@@ -47,58 +46,15 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
   IgnoredRepeat: {},
 });
 
-type Step = {
-  readonly occurrence: TaskOccurrence;
-  readonly slot: typeof TaskSlot.Type;
-};
+const finished = ({ slot }: TaskRoutineStep) => slot.status === "done" || slot.status === "skipped";
 
-const compareText = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+function targetStep(routine: RoutineData, action: typeof StepAction.Type) {
+  if (routine.day !== action.day || routine.memberId !== action.memberId) return undefined;
 
-const partOrder = (part: TaskOccurrence["partOfDay"]) =>
-  part === null ? 25 : partOfDayEndHour[part];
-
-const unfinished = ({ slot }: Step) => slot.status === "pending" || slot.status === "late";
-
-const finished = ({ slot }: Step) => slot.status === "done" || slot.status === "skipped";
-
-function routineSteps(
-  tasks: ReadonlyArray<Task>,
-  occurrences: ReadonlyArray<TaskOccurrence>,
-  { memberId, day }: typeof Scope.Type,
-) {
-  const positions = new Map<string, number>();
-
-  for (const { id, position, completion, assignees } of tasks) {
-    if (completion === "each" && assignees.includes(memberId)) positions.set(id, position);
-  }
-
-  return occurrences
-    .flatMap<Step>((occurrence) => {
-      if (
-        occurrence.day !== day ||
-        occurrence.completion !== "each" ||
-        !positions.has(occurrence.taskId)
-      )
-        return [];
-
-      const slot = occurrence.slots.find((slot) => slot.memberId === memberId);
-
-      return slot === undefined ? [] : [{ occurrence, slot }];
-    })
-    .sort(
-      ({ occurrence: a }, { occurrence: b }) =>
-        partOrder(a.partOfDay) - partOrder(b.partOfDay) ||
-        (positions.get(a.taskId) ?? 0) - (positions.get(b.taskId) ?? 0) ||
-        compareText(a.taskId, b.taskId) ||
-        compareText(a.id, b.id),
-    );
-}
-
-function targetStep(steps: ReadonlyArray<Step>, action: typeof StepAction.Type) {
   const step =
     action.status === "done"
-      ? steps.find(unfinished)
-      : steps.find((step) => finished(step) && step.occurrence.id === action.occurrenceId);
+      ? routine.current
+      : routine.steps.find((step) => finished(step) && step.occurrence.id === action.occurrenceId);
 
   return step?.occurrence.id === action.occurrenceId && step.slot.at === action.finishedAt
     ? step
@@ -108,13 +64,7 @@ function targetStep(steps: ReadonlyArray<Step>, action: typeof StepAction.Type) 
 const currentResult = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
 
-const dayRange = (now: number, timeZone: string) => {
-  const { days, from, to } = boardRange(now, timeZone, "today");
-
-  return { day: days[0], from, to, timeZone };
-};
-
-const routineQueries = [ListMembers, ListTasks, ListTaskOccurrences];
+const routineQueries = [ListMembers, GetTaskRoutine];
 
 export class RefreshRoutine extends Command.Service<RefreshRoutine>()("tasks/RefreshRoutine", {
   invalidates: () => routineQueries,
@@ -125,9 +75,9 @@ export class RefreshRoutine extends Command.Service<RefreshRoutine>()("tasks/Ref
 export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
   "tasks/WriteRoutineStep",
   {
-    args: { ...StepAction.fields, timeZone: TaskOccurrenceQuery.fields.timeZone },
+    args: { ...StepAction.fields, timeZone: TaskRoutineQuery.fields.timeZone },
     success: TaskRoutineMessage,
-    invalidates: () => routineQueries,
+    invalidates: () => [...routineQueries, ListTaskOccurrences],
   },
 ) {
   static readonly layer = this.toLayer(
@@ -136,26 +86,18 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
         const { memberId, day, status } = action;
 
         const write = Effect.gen(function* () {
-          const range = dayRange(yield* Clock.currentTimeMillis, timeZone);
+          const today = yield* Clock.currentTimeMillis;
 
-          if (range.day !== day) return yield* Effect.fail("changed" as const);
+          if (localDay(today, timeZone) !== day) return yield* Effect.fail("changed" as const);
 
-          const { from, to } = range;
+          const routine = yield* api.tasks
+            .routine({ query: { memberId, day, timeZone } })
+            .pipe(Effect.catchTag("NotFound", () => Effect.fail("changed" as const)));
 
-          const { tasks, occurrences } = yield* Effect.all(
-            {
-              tasks: api.tasks.list(),
-              occurrences: api.tasks.occurrences({
-                query: { from, to, timeZone, members: [memberId] },
-              }),
-            },
-            { concurrency: 2 },
-          );
-
-          const step = targetStep(routineSteps(tasks, occurrences, action), action);
+          const step = targetStep(routine, action);
           const now = yield* Clock.currentTimeMillis;
 
-          if (step === undefined || dayRange(now, timeZone).day !== day)
+          if (step === undefined || localDay(now, timeZone) !== day)
             return yield* Effect.fail("changed" as const);
 
           const { taskId, occurrenceKey, partOfDay } = step.occurrence;
@@ -197,14 +139,14 @@ const partNames = {
   evening: "Evening",
 } as const;
 
-const partName = ({ partOfDay }: TaskOccurrence) =>
+const partName = ({ partOfDay }: TaskRoutineStep["occurrence"]) =>
   partOfDay === null ? "Anytime" : partNames[partOfDay];
 
 const Routine = Html.component({
   name: "TaskRoutine",
   props: Schema.Struct({
     now: Schema.NullOr(Schema.Finite),
-    timeZone: TaskOccurrenceQuery.fields.timeZone,
+    timeZone: TaskRoutineQuery.fields.timeZone,
     density: Schema.optional(Schema.Literal("wall")),
     disabled: Schema.Boolean,
   }),
@@ -228,19 +170,15 @@ const Routine = Html.component({
           : TaskRoutineMessage.LoadedMembers({ ids: members.map(({ id }) => id) });
       },
     },
-    tasks: {
-      query: ListTasks,
-      args: ({ model }) => (model.open && model.memberId !== null ? {} : undefined),
-    },
-    occurrences: {
-      query: ListTaskOccurrences,
+    routine: {
+      query: GetTaskRoutine,
       dropPrevious: true,
       args: ({ model, props }) => {
         if (!model.open || model.memberId === null || props.now === null) return undefined;
 
-        const { from, to, timeZone } = dayRange(props.now, props.timeZone);
+        const { timeZone, now } = props;
 
-        return { from, to, timeZone, members: [model.memberId] };
+        return { day: localDay(now, timeZone), timeZone, memberId: model.memberId };
       },
     },
   },
@@ -277,19 +215,17 @@ export const TaskRoutineNoDeps = Routine.make({
         pending ||
         now === null ||
         memberId !== action.memberId ||
-        dayRange(now, timeZone).day !== action.day
+        localDay(now, timeZone) !== action.day
       )
         return $.model;
 
       const members = currentResult($.queries.members);
-      const tasks = currentResult($.queries.tasks);
-      const occurrences = currentResult($.queries.occurrences);
+      const routine = currentResult($.queries.routine);
 
       if (
         !members?.some(({ id }) => id === memberId) ||
-        tasks === undefined ||
-        occurrences === undefined ||
-        targetStep(routineSteps(tasks, occurrences, action), action) === undefined
+        routine === undefined ||
+        targetStep(routine, action) === undefined
       )
         return $.model;
 
@@ -308,7 +244,7 @@ export const TaskRoutineNoDeps = Routine.make({
       const { now, timeZone } = $.props;
 
       const sameRoutine =
-        $.model.memberId === memberId && now !== null && dayRange(now, timeZone).day === day;
+        $.model.memberId === memberId && now !== null && localDay(now, timeZone) === day;
 
       return $.evolve({
         pending: false,
@@ -328,38 +264,34 @@ export const TaskRoutineNoDeps = Routine.make({
           HtmlSubscription.onWindow("focus", TaskRoutineMessage.RequestedRefresh()),
         ],
   view: (h, model) => {
-    const { members, tasks, occurrences } = h.queries;
+    const { members, routine } = h.queries;
     const { now, timeZone, density } = h.props;
     const memberList = AsyncResult.isSuccess(members) ? members.value : [];
     const selected = memberList.find(({ id }) => id === model.memberId);
-    const day = now === null ? undefined : dayRange(now, timeZone).day;
+    const day = now === null ? undefined : localDay(now, timeZone);
 
     const results: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown>> =
-      selected === undefined ? [members] : [members, tasks, occurrences];
+      selected === undefined ? [members] : [members, routine];
 
     const loading = results.some((result) => AsyncResult.isInitial(result));
     const unavailable = results.some((result) => AsyncResult.isFailure(result));
     const busy = model.pending || results.some((result) => result.waiting);
 
-    const steps =
-      selected === undefined ||
-      day === undefined ||
-      !AsyncResult.isSuccess(tasks) ||
-      !AsyncResult.isSuccess(occurrences)
-        ? []
-        : routineSteps(tasks.value, occurrences.value, { memberId: selected.id, day });
-
-    const todo = steps.filter(unfinished);
-    const [current, next] = todo;
-    const finishedSteps = steps.filter(finished);
-    const total = todo.length + finishedSteps.length;
+    const data = AsyncResult.isSuccess(routine) ? routine.value : undefined;
+    const current = data?.current ?? null;
+    const next = data?.next ?? null;
+    const finishedSteps = data?.steps.filter(finished) ?? [];
+    const { finished: finishedCount, total } = data?.progress ?? { finished: 0, total: 0 };
 
     const issue =
       model.error?.day === day && model.error?.memberId === selected?.id
         ? model.error?.issue
         : undefined;
 
-    const stepButton = ({ occurrence, slot }: Step, status: (typeof StepAction.Type)["status"]) =>
+    const stepButton = (
+      { occurrence, slot }: TaskRoutineStep,
+      status: (typeof StepAction.Type)["status"],
+    ) =>
       h.button
         .class("editor-button", status === "done" && "editor-primary")
         .attrs({
@@ -410,22 +342,22 @@ export const TaskRoutineNoDeps = Routine.make({
             ),
           );
 
-    const routine = () =>
+    const renderRoutine = () =>
       h.div.class("routine-steps").children(
         total === 0
           ? h.p.attr("role", "status").children("You have no personal steps today.")
           : h.div.class("routine-progress").children(
-              h.p.attr("role", "status").children(`${finishedSteps.length} of ${total} finished`),
+              h.p.attr("role", "status").children(`${finishedCount} of ${total} finished`),
               h.progress.attrs({
                 "aria-label": "Routine progress",
-                value: String(finishedSteps.length),
+                value: String(finishedCount),
                 max: String(total),
               }),
             ),
-        current === undefined
-          ? total === 0
-            ? null
-            : h.h3.class("routine-all-done").children("You finished today’s routine!")
+        current === null
+          ? total > 0 && finishedCount === total
+            ? h.h3.class("routine-all-done").children("You finished today’s routine!")
+            : null
           : h.section
               .class("routine-current")
               .children(
@@ -441,7 +373,7 @@ export const TaskRoutineNoDeps = Routine.make({
                   : null,
                 stepButton(current, "done"),
               ),
-        next === undefined
+        next === null
           ? null
           : h.div
               .class("routine-next")
@@ -552,7 +484,7 @@ export const TaskRoutineNoDeps = Routine.make({
                       ? h.p.attr("role", "status").children("Loading your routine…")
                       : selected === undefined
                         ? personPicker()
-                        : routine(),
+                        : renderRoutine(),
                 ),
             ),
           ),
@@ -561,14 +493,14 @@ export const TaskRoutineNoDeps = Routine.make({
   },
 });
 
+export const taskRoutineLayer = Layer.mergeAll(
+  GetTaskRoutine.layer,
+  RefreshRoutine.layer,
+  WriteRoutineStep.layer,
+);
+
 export const TaskRoutine = TaskRoutineNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(
-      ListMembers.layer,
-      ListTasks.layer,
-      ListTaskOccurrences.layer,
-      RefreshRoutine.layer,
-      WriteRoutineStep.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    Layer.merge(ListMembers.layer, taskRoutineLayer).pipe(Layer.provide(Api.layer)),
   ),
 );
