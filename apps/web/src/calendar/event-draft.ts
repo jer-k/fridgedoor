@@ -10,12 +10,36 @@ import {
   UtcValue,
   ZonedValue,
   type Occurrence,
+  type RRule,
   type TimeValue,
 } from "@fridgedoor/calendar/model";
 import { Id, StoredEvent } from "@fridgedoor/domain/calendar";
 import { Predicate, Result, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 
 const isDateValue = Predicate.isTagged("Date");
+
+const appEventUidPrefix = "fridgedoor-";
+
+const isUuidV4 = Schema.is(Schema.String.check(Schema.isUUID(4)));
+
+export function allocateAppEventUid(): string {
+  return `${appEventUidPrefix}${SecureRandom.uuidV4Unsafe()}`;
+}
+
+/** Match the editor's UID convention alongside independent source, provider and stamp checks. */
+export function isAppEventUid(uid: string): boolean {
+  return uid.startsWith(appEventUidPrefix) && isUuidV4(uid.slice(appEventUidPrefix.length));
+}
+
+export const RepeatFrequency = Schema.Literals(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
+
+const isRepeatFrequency = Schema.is(RepeatFrequency);
+
+/** Match the frequency-only rules whose weekday or date comes from the series start. */
+export function isRepeatPresetRule(rule: RRule): boolean {
+  return isRepeatFrequency(rule.freq) && Object.keys(rule).length === 1;
+}
 
 export const EventDraft = Schema.Struct({
   calendarId: Id,
@@ -25,6 +49,7 @@ export const EventDraft = Schema.Struct({
   endDate: Schema.String,
   endTime: Schema.String,
   allDay: Schema.Boolean,
+  repeat: Schema.NullOr(RepeatFrequency),
 });
 
 export const OpenEventEditor = Schema.Struct({
@@ -37,13 +62,14 @@ export const OpenEventEditor = Schema.Struct({
 export type EventDraft = typeof EventDraft.Type;
 
 /**
+ * Check the event fields shared by local creation and editing. Callers check the
+ * calendar source and allowed recurrence separately.
+ *
  * The ICS parser supplies DTSTAMP even when absent from the input. The stored model
  * cannot distinguish these imports from API clients that also supplied a stamp.
- * Exclude both here and check the calendar source separately before every write.
  */
 export function isEligibleForLocalEditor(event: Event): boolean {
   return (
-    event.rrule === undefined &&
     event.rdates === undefined &&
     event.exdates === undefined &&
     event.provider === undefined &&
@@ -54,7 +80,7 @@ export function isEligibleForLocalEditor(event: Event): boolean {
 }
 
 export function isEditableEvent({ value: { event, overrides } }: typeof StoredEvent.Type): boolean {
-  return overrides.length === 0 && isEligibleForLocalEditor(event);
+  return event.rrule === undefined && overrides.length === 0 && isEligibleForLocalEditor(event);
 }
 
 export function matchesEditableOccurrence(
@@ -85,6 +111,7 @@ export function newEventDraft(day: string, calendarId: string): EventDraft {
     endDate: day,
     endTime: "10:00",
     allDay: false,
+    repeat: null,
   };
 }
 
@@ -191,7 +218,11 @@ export function buildEvent(
   }
 
   const { end: _end, duration: _duration, ...metadata } = original ?? {};
-  const details = { ...metadata, uid, calendarId: draft.calendarId, title };
+
+  const repeat =
+    original === undefined && draft.repeat !== null ? { rrule: { freq: draft.repeat } } : {};
+
+  const details = { ...metadata, uid, calendarId: draft.calendarId, title, ...repeat };
 
   if (draft.allDay) {
     if (draft.endDate < draft.startDate)

@@ -69,7 +69,10 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/web/test/recipes/draggable-week.cases.ts"],
+      files: [
+        "apps/web/test/calendar/event-draft.test.ts",
+        "apps/web/test/recipes/draggable-week.cases.ts",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",
