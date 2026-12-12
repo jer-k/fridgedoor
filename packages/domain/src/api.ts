@@ -55,6 +55,8 @@ import {
   TaskOccurrence,
   TaskOccurrenceQuery,
   TaskOrder,
+  TaskRoutine,
+  TaskRoutineQuery,
   TaskView,
   TaskViewDetails,
 } from "./tasks.ts";
@@ -299,7 +301,14 @@ const taskParams = { taskId: Id };
 
 const viewParams = { viewId: Id };
 
-const completionZone = { timeZone: TimeZone };
+const completionQuery = {
+  timeZone: TimeZone,
+  expectedPersonalSlot: Schema.optionalKey(
+    Id.annotate({
+      description: "Require memberId to match this member's current personal completion slot.",
+    }),
+  ),
+};
 
 /** Task definitions, expanded occurrences, and completion writes. */
 export class TasksGroup extends HttpApiGroup.make("tasks").add(
@@ -336,8 +345,13 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
     success: Schema.Array(TaskOccurrence),
     error: TaskErrors,
   }),
+  HttpApiEndpoint.get("routine", "/api/task-routine", {
+    query: TaskRoutineQuery,
+    success: TaskRoutine,
+    error: TaskErrors,
+  }),
   HttpApiEndpoint.put("complete", "/api/task-completions", {
-    query: completionZone,
+    query: completionQuery,
     payload: TaskCompletion,
     success: TaskCompletion,
     error: TaskErrors,
@@ -348,7 +362,7 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
       occurrenceKey: Id,
       partOfDay: Schema.optionalKey(PartOfDay),
       memberId: Schema.optionalKey(Id),
-      ...completionZone,
+      ...completionQuery,
     },
     success: HttpApiSchema.NoContent,
     error: TaskErrors,

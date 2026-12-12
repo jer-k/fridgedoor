@@ -591,6 +591,306 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect("completes and undoes only the selected personal routine slot over HTTP", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const task = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({ assignees: [ada.id, max.id], partsOfDay: ["morning", "evening"] }),
+          },
+        });
+
+        const timeZone = "America/Los_Angeles";
+
+        const query = {
+          from: "1969-12-31T08:00:00Z",
+          to: "1970-01-01T08:00:00Z",
+          timeZone,
+        };
+
+        const readSlots = (memberId: string) =>
+          client.tasks.occurrences({ query: { ...query, members: [memberId] } }).pipe(
+            Effect.map((items) =>
+              items
+                .filter(({ taskId }) => taskId === task.id)
+                .map(({ day, partOfDay, slots }) => ({
+                  day,
+                  partOfDay,
+                  slots,
+                })),
+            ),
+          );
+
+        const maxBefore = yield* readSlots(max.id);
+        const adaBefore = yield* readSlots(ada.id);
+
+        const target = {
+          taskId: task.id,
+          occurrenceKey: "once",
+          partOfDay: "morning",
+          memberId: ada.id,
+        } as const;
+
+        const writeQuery = { timeZone, expectedPersonalSlot: ada.id };
+        const wrongMember = { timeZone, expectedPersonalSlot: max.id };
+        const payload = { ...target, status: "done" } as const;
+
+        assert.deepEqual(
+          adaBefore.map(({ day, partOfDay, slots }) => [day, partOfDay, slots[0]?.memberId]),
+          [
+            ["1969-12-31", "morning", ada.id],
+            ["1969-12-31", "evening", ada.id],
+          ],
+        );
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.complete({ query: wrongMember, payload })),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots(ada.id), adaBefore);
+        yield* client.tasks.complete({ query: writeQuery, payload });
+
+        const [morning, evening] = yield* readSlots(ada.id);
+
+        assert.equal(morning?.slots[0]?.completedBy, ada.id);
+        assert.equal(morning?.slots[0]?.status, "done");
+        assert.deepEqual(evening, adaBefore[1]);
+        assert.deepEqual(yield* readSlots(max.id), maxBefore);
+
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.undo({ query: { ...target, ...wrongMember } })),
+          Conflict,
+        );
+        assert.deepEqual((yield* readSlots(ada.id))[0], morning);
+        yield* client.tasks.undo({ query: { ...target, ...writeQuery } });
+
+        assert.deepEqual(yield* readSlots(ada.id), adaBefore);
+        assert.deepEqual(yield* readSlots(max.id), maxBefore);
+      }),
+    );
+
+    it.effect("rejects stale personal completion and undo after the task becomes shared", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const details = taskDetails({ assignees: [ada.id, max.id] });
+
+        const { id, version } = yield* client.tasks.create({
+          payload: { ...details, id: SecureRandom.uuidV4Unsafe() },
+        });
+
+        const readSlots = client.tasks
+          .occurrences({ query: taskHistory })
+          .pipe(Effect.map((items) => items.find(({ taskId }) => taskId === id)?.slots));
+
+        const target = { taskId: id, occurrenceKey: "once", memberId: ada.id } as const;
+        const personalQuery = { ...utcZone, expectedPersonalSlot: ada.id };
+
+        assert.deepEqual(
+          (yield* readSlots)?.map(({ memberId }) => memberId),
+          [ada.id, max.id],
+        );
+        yield* client.tasks.update({
+          params: { taskId: id },
+          payload: { ...details, completion: "any", version },
+        });
+        yield* client.tasks.complete({
+          query: utcZone,
+          payload: { ...target, partOfDay: null, memberId: max.id, status: "skipped" },
+        });
+
+        const shared = yield* readSlots;
+
+        assert.deepInclude(shared?.[0], { memberId: null, status: "skipped", completedBy: max.id });
+        assert.instanceOf(
+          yield* Effect.flip(
+            client.tasks.complete({
+              query: personalQuery,
+              payload: { ...target, partOfDay: null, status: "done" },
+            }),
+          ),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots, shared);
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.undo({ query: { ...target, ...personalQuery } })),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots, shared);
+
+        yield* client.tasks.undo({ query: { ...target, ...utcZone } });
+        assert.deepInclude((yield* readSlots)?.[0], {
+          memberId: null,
+          status: "pending",
+          completedBy: null,
+        });
+      }),
+    );
+
+    it.effect("reads a member's ordered routine with current, next and progress over HTTP", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const create = (title: string, details: Partial<TaskDetails> = {}) =>
+          client.tasks.create({
+            payload: {
+              id: SecureRandom.uuidV4Unsafe(),
+              ...taskDetails({ title, assignees: [ada.id, max.id], ...details }),
+            },
+          });
+
+        const first = yield* create("Get dressed", {
+          position: 10,
+          partsOfDay: ["morning"],
+          schedule: OnceSchedule.make({ due: utc("1969-12-31T19:00:00Z") }),
+        });
+
+        const second = yield* create("Brush teeth", {
+          position: 20,
+          partsOfDay: ["morning"],
+          schedule: OnceSchedule.make({ due: utc("1969-12-31T18:00:00Z") }),
+        });
+
+        const evening = yield* create("Pack school bag", { position: 0, partsOfDay: ["evening"] });
+        const anytime = yield* create("Water the plant", { position: -1 });
+
+        yield* create("Shared", { completion: "any", partsOfDay: ["morning"] });
+        yield* create("Unassigned", { assignees: [] });
+        yield* create("Max only", { assignees: [max.id] });
+        yield* create("Yesterday's task", {
+          schedule: OnceSchedule.make({ due: DateValue.make({ value: "1969-12-30" }) }),
+        });
+
+        const day = "1969-12-31";
+        const timeZone = "America/Los_Angeles";
+        const query = { memberId: ada.id, day, timeZone };
+        const read = client.tasks.routine({ query });
+
+        const initial = yield* read;
+
+        assert.deepInclude(initial, query);
+        assert.deepEqual(
+          initial.steps.map(({ occurrence }) => occurrence.taskId),
+          [first.id, second.id, evening.id, anytime.id],
+        );
+        assert.isTrue(initial.steps.every(({ slot }) => slot.memberId === ada.id));
+        assert.equal(initial.current?.occurrence.taskId, first.id);
+        assert.equal(initial.next?.occurrence.taskId, second.id);
+        assert.deepEqual(initial.progress, { finished: 0, total: 4 });
+
+        for (const [task, status] of [
+          [first, "done"],
+          [second, "skipped"],
+        ] as const) {
+          yield* client.tasks.complete({
+            query: { timeZone, expectedPersonalSlot: ada.id },
+            payload: {
+              taskId: task.id,
+              occurrenceKey: "once",
+              partOfDay: "morning",
+              memberId: ada.id,
+              status,
+            },
+          });
+        }
+
+        const progressed = yield* read;
+
+        assert.equal(progressed.current?.occurrence.taskId, evening.id);
+        assert.equal(progressed.next?.occurrence.taskId, anytime.id);
+        assert.deepEqual(progressed.progress, { finished: 2, total: 4 });
+        assert.deepEqual(
+          progressed.steps.slice(0, 2).map(({ slot }) => slot.status),
+          ["done", "skipped"],
+        );
+        assert.equal(
+          (yield* client.tasks.routine({ query: { ...query, memberId: max.id } })).progress
+            .finished,
+          0,
+        );
+        assert.instanceOf(
+          yield* Effect.flip(
+            client.tasks.routine({ query: { ...query, memberId: "missing-member" } }),
+          ),
+          NotFound,
+        );
+      }),
+    );
+
+    it.effect(
+      "reads a plain routine date using the caller's zone across a daylight saving boundary",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+
+          const member = yield* client.members.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+          });
+
+          const create = (due: string) =>
+            client.tasks.create({
+              payload: {
+                id: SecureRandom.uuidV4Unsafe(),
+                ...taskDetails({
+                  assignees: [member.id],
+                  schedule: OnceSchedule.make({ due: utc(due) }),
+                }),
+              },
+            });
+
+          const first = yield* create("2026-11-01T07:00:00Z");
+          const last = yield* create("2026-11-02T07:59:59Z");
+
+          yield* create("2026-11-01T06:59:59Z");
+          yield* create("2026-11-02T08:00:00Z");
+
+          const query = { memberId: member.id, day: "2026-11-01", timeZone: "America/Los_Angeles" };
+          const local = yield* client.tasks.routine({ query });
+
+          assert.sameMembers(
+            local.steps.map(({ occurrence }) => occurrence.taskId),
+            [first.id, last.id],
+          );
+          assert.isTrue(local.steps.every(({ occurrence }) => occurrence.day === query.day));
+
+          const utcRoutine = yield* client.tasks.routine({ query: { ...query, timeZone: "UTC" } });
+
+          assert.isFalse(utcRoutine.steps.some(({ occurrence }) => occurrence.taskId === last.id));
+          const http = yield* HttpClient.HttpClient;
+
+          const badDate = HttpClientRequest.get("/api/task-routine").pipe(
+            HttpClientRequest.setUrlParams({ ...query, day: "2026-02-30" }),
+          );
+
+          assert.equal((yield* http.execute(badDate)).status, 400);
+        }),
+    );
+
     it.effect("validates task occurrence bounds and the 200-member limit", () =>
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient;

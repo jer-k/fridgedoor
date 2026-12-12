@@ -28,6 +28,7 @@ export const TasksPage = Html.component({
         timeZone,
         settingsHref: AppRoute.Settings.href({ search: h.props.route.search }),
         live: true,
+        showRoutine: true,
       },
       onEmit: {
         RequestedView: ({ viewId }) => TasksPageMessage.RequestedViewTaskBoard({ viewId }),

@@ -3,6 +3,7 @@ import {
   DateValue,
   RRule,
   TimeValue,
+  TimeZone,
   UtcValue,
   ZonedValue,
 } from "@fridgedoor/calendar/model";
@@ -132,6 +133,34 @@ export type TaskOccurrence = typeof TaskOccurrence.Type;
 
 /** Half-open instant range and read zone. The optional member filter accepts up to 200 IDs. */
 export const TaskOccurrenceQuery = OccurrenceQuery.mapFields(Struct.omit(["calendars"]));
+
+/** A personal routine for one member on a calendar date in the caller's time zone. */
+export const TaskRoutineQuery = Schema.Struct({
+  memberId: Id,
+  day: DateString,
+  timeZone: TimeZone,
+});
+
+/** An occurrence and the selected member's personal slot. */
+export const TaskRoutineStep = Schema.Struct({
+  occurrence: TaskOccurrence.mapFields(Struct.omit(["assignees", "completion", "slots"])),
+  slot: TaskSlot.mapFields((fields) => ({ ...fields, memberId: Id })),
+});
+
+/** A decoded step of a member's routine. */
+export type TaskRoutineStep = typeof TaskRoutineStep.Type;
+
+/** Ordered steps, the first two actionable steps, and the member's progress on the given day. */
+export const TaskRoutine = Schema.Struct({
+  ...TaskRoutineQuery.fields,
+  steps: Schema.Array(TaskRoutineStep),
+  current: Schema.NullOr(TaskRoutineStep),
+  next: Schema.NullOr(TaskRoutineStep),
+  progress: Schema.Struct({ finished: Schema.Natural, total: Schema.Natural }),
+});
+
+/** A decoded personal routine for a single day. */
+export type TaskRoutine = typeof TaskRoutine.Type;
 
 /** Identity of a completion. The optional member identifies a personal slot or credits a shared completion. */
 export const TaskCompletionTarget = Schema.Struct({
