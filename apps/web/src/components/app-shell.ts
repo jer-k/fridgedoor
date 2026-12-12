@@ -13,7 +13,8 @@ export const AppShellNoDeps = Html.component({
   update: {},
   view: (h) => {
     const { route } = h.props;
-    const search = Predicate.isTagged("NotFound")(route) ? {} : route.search;
+    const { view, density } = Predicate.isTagged("NotFound")(route) ? {} : route.search;
+    const search = { view, density };
     const today = Predicate.isTagged("Today")(route);
     const tasks = Predicate.isTagged("Tasks")(route);
     const settings = Predicate.isTagged("Settings")(route);
@@ -32,7 +33,7 @@ export const AppShellNoDeps = Html.component({
               .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
             h.a
               .attrs({
-                href: AppRoute.Today.href({ search }),
+                href: AppRoute.Today.href({ search: today ? route.search : search }),
                 "aria-current": today ? "page" : undefined,
               })
               .children("Today"),

@@ -5,14 +5,16 @@ import { expect, it } from "@effect/vitest";
 import { type Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { TaskOccurrence } from "@fridgedoor/domain/tasks";
-import { Deferred, Effect, Layer, Queue, Stream } from "effect";
+import { Deferred, Effect, Layer, Queue, Schema, Stream } from "effect";
 import { TestClock } from "effect/testing";
+import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import {
   RefreshToday,
   TodayDashboardNoDeps,
+  TodayFilterEvents,
   WriteTodayChore,
 } from "../../src/today/today-dashboard.ts";
 import { exampleOccurrence, household } from "../tasks/board-fixtures.ts";
@@ -36,6 +38,26 @@ const checkbox = (name: string) => HtmlLocator.role("checkbox", { name });
 const person = (name: string) => HtmlLocator.role("radio", { name });
 
 const noChoreWrites = WriteTodayChore.toLayer(() => Effect.die("Unexpected chore write"));
+
+const ControlledToday = Html.component({
+  name: "ControlledToday",
+  model: Schema.NullOr(Schema.String),
+  message: TodayFilterEvents,
+}).make({
+  init: () => null,
+  update: {
+    PickedMember: (_, { memberId }) => memberId,
+    UnavailableMember: () => null,
+  },
+  view: (h, memberId) =>
+    TodayDashboardNoDeps(h, {
+      props: { ...props, memberId: memberId ?? undefined },
+      onEmit: {
+        PickedMember: TodayFilterEvents.PickedMember,
+        UnavailableMember: TodayFilterEvents.UnavailableMember,
+      },
+    }),
+});
 
 it.effect("refreshes occurrences, calendar ownership and members on ready and changed", () =>
   Effect.gen(function* () {
@@ -142,7 +164,7 @@ it.effect("keeps the latest person's plans and slots when earlier filter reads a
     const reads: Array<string> = [];
 
     yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+      const play = yield* HtmlPlay.make(ControlledToday, undefined);
       const adaHero = HtmlLocator.role("heading", { name: "Library visit" });
       const maxHero = HtmlLocator.role("heading", { name: "Swim lesson" });
       const adaSlot = checkbox("Pack bags, Ada");
@@ -252,7 +274,7 @@ it.effect("falls back to Everyone when the selected member disappears on refresh
     let roster = household;
 
     yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+      const play = yield* HtmlPlay.make(ControlledToday, undefined);
       const hero = HtmlLocator.role("heading", { name: "Library visit" });
       const packed = checkbox("Pack lunch, Ada");
 
@@ -475,7 +497,7 @@ it.effect(
       let refetch = false;
 
       yield* Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+        const play = yield* HtmlPlay.make(ControlledToday, undefined);
         const ada = checkbox("Pack lunches, Ada · Morning");
 
         const checked = (value: boolean) =>

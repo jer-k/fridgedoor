@@ -36,6 +36,9 @@ are combined. See [CalDAV setup](docs/caldav-setup.md) for connecting an account
 ## Today
 
 Open **Today** in the main navigation to see the calendar and chores for the display’s local day.
+Use **Filter by person** to see a household member’s calendars and their own or shared
+chore checkboxes. Choosing a person adds `?member=<id>` to the Today URL so the selection
+survives reloads and can be shared. Choose **Everyone** to clear the filter.
 Use `/today?density=wall` on a wall display to feature the next timed event, or an ongoing
 event when there’s nothing coming up. The remaining agenda includes all-day plans and
 other events still in progress. Select an event to see its details. Calendar and household

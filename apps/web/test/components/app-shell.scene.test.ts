@@ -21,10 +21,17 @@ it.effect("shows the active destination and carries the board preferences into S
 it.effect("keeps the task view and wall density available when navigating from Today", () =>
   Effect.gen(function* () {
     const search = { view: "by-time-of-day", density: "wall" } as const;
-    const scene = yield* HtmlScene.make(AppShellNoDeps, { route: AppRoute.Today({ search }) });
+    const today = { ...search, member: "ada" };
+
+    const scene = yield* HtmlScene.make(AppShellNoDeps, {
+      route: AppRoute.Today({ search: today }),
+    });
 
     scene.expect(Locator.attr("aria-current", "page")).toHaveText("Today");
     scene.expect(Locator.attr("data-wall")).toExist();
+    scene
+      .expect(Locator.text("Today"))
+      .toHaveAttributes({ href: AppRoute.Today.href({ search: today }) });
     scene.expect(Locator.text("Tasks")).toHaveAttributes({ href: AppRoute.Tasks.href({ search }) });
     scene
       .expect(Locator.text("Settings"))

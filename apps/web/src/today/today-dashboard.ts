@@ -7,7 +7,7 @@ import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
-import type { Member } from "@fridgedoor/domain/calendar";
+import { Id, type Member } from "@fridgedoor/domain/calendar";
 import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -36,12 +36,15 @@ const DayFields = AgendaEvents.cases.PressedDay.fields;
 
 const OccurrenceFields = AgendaEvents.cases.PressedOccurrence.fields;
 
+const MemberFilter = MemberPickerEvents.cases.PickedMember.fields.memberId;
+
 const Selection = UiSchema.TaggedEnum({
-  Day: { day: DayFields.day },
+  Day: { day: DayFields.day, memberId: MemberFilter },
   Occurrence: {
     day: OccurrenceFields.day,
     calendarId: OccurrenceFields.calendarId,
     occurrenceId: OccurrenceFields.occurrenceId,
+    memberId: MemberFilter,
   },
 });
 
@@ -50,13 +53,17 @@ const ChoreWriteFailure = Schema.Struct({
   reason: CompletionWriteError,
 });
 
-const MemberFilter = MemberPickerEvents.cases.PickedMember.fields.memberId;
+export const TodayFilterEvents = UiSchema.TaggedEnum({
+  PickedMember: { memberId: MemberFilter },
+  UnavailableMember: { memberId: Id },
+});
 
 const Message = UiSchema.TaggedEnum({
   ...todayClockMessageFields,
   ReceivedHouseholdChange: {},
   PickedMember: { memberId: MemberFilter },
-  ReceivedMembers: {},
+  UnavailableMember: { memberId: Id },
+  ChangedDetailFilter: {},
   ClickedRetry: {},
   ClickedChoresRetry: {},
   ToggledChore: { day: DayFields.day, target: TaskCompletionTarget, checked: Schema.Boolean },
@@ -108,20 +115,23 @@ type Roster = ReadonlyArray<typeof Member.Type>;
 
 const hasMember = (members: Roster, memberId: string) => members.some(({ id }) => id === memberId);
 
+const isUnavailableMember = (members: AsyncResult.AsyncResult<Roster, unknown>, memberId: string) =>
+  AsyncResult.isSuccess(members) && !members.waiting && !hasMember(members.value, memberId);
+
 function todayQuery({
-  model: { now, memberId },
-  props: { timeZone },
+  model: { now },
+  props: { timeZone, memberId },
   queries: { members },
 }: {
-  readonly model: { readonly now: string | null; readonly memberId: string | null };
-  readonly props: { readonly timeZone: string };
+  readonly model: { readonly now: string | null };
+  readonly props: { readonly timeZone: string; readonly memberId?: string | undefined };
   readonly queries: { readonly members: AsyncResult.AsyncResult<Roster, unknown> };
 }): typeof TaskOccurrenceQuery.Type | undefined {
   if (now === null) return undefined;
 
   const { query } = todayRange(now, timeZone);
 
-  if (memberId === null) return query;
+  if (memberId === undefined) return query;
 
   return Option.exists(AsyncResult.value(members), (roster) => hasMember(roster, memberId))
     ? { ...query, members: [memberId] }
@@ -204,27 +214,23 @@ export const TodayDashboardNoDeps = Html.component({
     timeZone: Schema.String,
     locale: Schema.String,
     density: Schema.optional(Schema.Literal("wall")),
+    memberId: Schema.optional(Id),
     taskBoardHref: Schema.optional(Schema.String),
   }),
   model: Schema.Struct({
     visible: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
     day: Schema.NullOr(DayFields.day),
-    memberId: MemberFilter,
     selection: Schema.NullOr(Selection),
     pendingChores: Schema.Array(Schema.String),
     choreError: Schema.NullOr(ChoreWriteFailure),
   }),
   message: Message,
+  events: TodayFilterEvents,
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
-    members: {
-      query: ListMembers,
-      args: () => ({}),
-      onChange: (result) =>
-        AsyncResult.isSuccess(result) && !result.waiting ? Message.ReceivedMembers() : undefined,
-    },
+    members: { query: ListMembers, args: () => ({}) },
     chores: {
       query: ListTaskOccurrences,
       args: todayQuery,
@@ -245,7 +251,6 @@ export const TodayDashboardNoDeps = Html.component({
     visible: false,
     now: null,
     day: null,
-    memberId: null,
     selection: null,
     pendingChores: [],
     choreError: null,
@@ -279,18 +284,20 @@ export const TodayDashboardNoDeps = Html.component({
       if (memberId !== null && !Option.exists(roster, (members) => hasMember(members, memberId)))
         return $.model;
 
-      return memberId === $.model.memberId ? $.model : $.evolve({ memberId, selection: null });
+      return memberId === ($.props.memberId ?? null)
+        ? $.model
+        : $.evolve({ selection: null }).emit(TodayFilterEvents.PickedMember({ memberId }));
     },
-    ReceivedMembers: ($) => {
-      const { memberId } = $.model;
-      const result = $.queries.members;
+    UnavailableMember: ($, { memberId }) =>
+      memberId === $.props.memberId && isUnavailableMember($.queries.members, memberId)
+        ? $.emit(TodayFilterEvents.UnavailableMember({ memberId }))
+        : $.model,
+    ChangedDetailFilter: ($) => {
+      const { selection } = $.model;
 
-      return memberId !== null &&
-        AsyncResult.isSuccess(result) &&
-        !result.waiting &&
-        !hasMember(result.value, memberId)
-        ? $.evolve({ memberId: null, selection: null })
-        : $.model;
+      return selection === null || selection.memberId === ($.props.memberId ?? null)
+        ? $.model
+        : $.evolve({ selection: null });
     },
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
@@ -305,7 +312,7 @@ export const TodayDashboardNoDeps = Html.component({
         !AsyncResult.isSuccess(result) ||
         $.model.day !== day ||
         pendingChores.includes(slotId) ||
-        !showsChoreSlot(memberId, $.model.memberId, roster)
+        !showsChoreSlot(memberId, $.props.memberId ?? null, roster)
       )
         return $.model;
 
@@ -357,12 +364,20 @@ export const TodayDashboardNoDeps = Html.component({
         ? $.evolve({ selection: null })
         : $.model;
     },
-    PressedAgendaDay: ($, { day }) => $.evolve({ selection: Selection.Day({ day }) }),
+    PressedAgendaDay: ($, { day }) =>
+      $.evolve({ selection: Selection.Day({ day, memberId: $.props.memberId ?? null }) }),
     PressedEvent: ($, { day, calendarId, occurrenceId }) =>
-      $.evolve({ selection: Selection.Occurrence({ day, calendarId, occurrenceId }) }),
+      $.evolve({
+        selection: Selection.Occurrence({
+          day,
+          calendarId,
+          occurrenceId,
+          memberId: $.props.memberId ?? null,
+        }),
+      }),
     ClosedDetails: ($) => $.evolve({ selection: null }),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: ({ model, props, queries: { members } }) => [
     ...todayClockSubscriptions(model.visible),
     model.visible &&
       model.now !== null &&
@@ -370,9 +385,19 @@ export const TodayDashboardNoDeps = Html.component({
         "household-changes",
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedHouseholdChange())),
       ),
+    props.memberId !== undefined &&
+      isUnavailableMember(members, props.memberId) &&
+      Subscription.make("unavailable-member", props.memberId, (memberId) =>
+        Stream.succeed(Message.UnavailableMember({ memberId })),
+      ),
+    model.selection !== null &&
+      model.selection.memberId !== (props.memberId ?? null) &&
+      Subscription.make("changed-detail-filter", Stream.succeed(Message.ChangedDetailFilter())),
   ],
-  view: (h, { now, memberId, selection, pendingChores, choreError }) => {
+  view: (h, { now, selection: storedSelection, pendingChores, choreError }) => {
     const { timeZone, locale, density, taskBoardHref } = h.props;
+    const memberId = h.props.memberId ?? null;
+    const selection = storedSelection?.memberId === memberId ? storedSelection : null;
     const { calendars, members, occurrences } = h.queries;
     const chores = h.queries.chores;
     const range = now === null ? null : todayRange(now, timeZone);
