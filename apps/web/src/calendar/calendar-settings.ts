@@ -11,11 +11,11 @@ import { SectionHeader } from "../components/section-header.ts";
 import { StatusBadge, type StatusBadgeOptions } from "../components/status-badge.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { calendarTimeZones } from "./calendar-time-zones.ts";
+import { IcsFeedSetup } from "./ics-feed-setup.ts";
 import "./calendar-settings.css";
 
 const owner = Schema.NullOr(Id);
-
-const zoneChoices = [...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])];
 
 const isTimeZone = Schema.is(TimeZone);
 
@@ -514,9 +514,7 @@ export const CalendarSettingsNoDeps = Html.component({
 
     if (unavailable) alert = "This calendar is no longer available. Your selection is still here.";
 
-    const zones = zoneChoices.includes(deviceTimeZone)
-      ? zoneChoices
-      : [deviceTimeZone, ...zoneChoices];
+    const zones = calendarTimeZones(deviceTimeZone);
 
     return h.section
       .class("settings-panel calendar-settings")
@@ -751,6 +749,7 @@ export const CalendarSettingsNoDeps = Html.component({
                     .children(busy ? "Saving…" : editing ? "Save owner" : "Create calendar"),
                 ),
               ),
+        IcsFeedSetup(h, { props: { deviceTimeZone } }),
       );
   },
 });

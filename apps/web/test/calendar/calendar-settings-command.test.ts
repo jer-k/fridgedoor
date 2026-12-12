@@ -8,11 +8,14 @@ import {
 } from "@fridgedoor/domain/calendar";
 import { Effect, Layer, Schema } from "effect";
 import { HttpBody, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { Query } from "effect/ui";
 import {
   CalendarSettingsMessage as Message,
   RefreshIcsSubscription,
   SaveCalendar,
 } from "../../src/calendar/calendar-settings.ts";
+import { IcsFeedSetupMessage, SubscribeIcsFeed } from "../../src/calendar/ics-feed-setup.ts";
+import { ListIcsFeedAliases } from "../../src/queries/list-ics-feed-aliases.ts";
 import { Api } from "../../src/services/api.ts";
 
 const value = { id: "family", name: "Family", colour: "#27634c", timeZone: "UTC" };
@@ -31,9 +34,15 @@ function writeLayer(respond: (request: HttpClientRequest.HttpClientRequest, url:
     Effect.sync(() => HttpClientResponse.fromWeb(request, respond(request, url))),
   ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-  return Layer.mergeAll(SaveCalendar.layer, RefreshIcsSubscription.layer).pipe(
+  return Layer.mergeAll(
+    SaveCalendar.layer,
+    RefreshIcsSubscription.layer,
+    SubscribeIcsFeed.layer,
+    ListIcsFeedAliases.layer,
+  ).pipe(
     Layer.provide(Api.layer),
     Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
+    Layer.merge(Query.layer()),
   );
 }
 
@@ -169,3 +178,55 @@ it.effect(
     );
   },
 );
+
+it.effect("uses the alias contract and reports safe subscription outcomes", () => {
+  const id = "a8a8ebc0-9c9f-46c4-8ca4-c2a3c834023a";
+  const alias = { id, label: "School timetable" };
+  const payload = { ownerId: "ada", timeZone: "Europe/Paris" };
+  const notFound = Schema.encodeSync(Schema.toCodecJson(NotFound));
+  const feedError = Schema.encodeSync(Schema.toCodecJson(SubscriptionFeedError));
+
+  const responses = [
+    Response.json(conflict, { status: 409 }),
+    Response.json(notFound(new NotFound({ id })), { status: 404 }),
+    Response.json(notFound(new NotFound({ id: payload.ownerId })), { status: 404 }),
+    Response.json(
+      feedError(new SubscriptionFeedError({ message: "Synthetic upstream diagnostic" })),
+      { status: 422 },
+    ),
+    new Response("Synthetic transport diagnostic", { status: 503 }),
+    Response.json({ ...calendar, source: "ics" }),
+  ];
+
+  return Effect.gen(function* () {
+    expect(yield* ListIcsFeedAliases.get({})).toEqual([alias]);
+
+    const command = SubscribeIcsFeed.make({ aliasId: id, payload });
+
+    for (const issue of ["conflict", "unavailable", "owner", "feed", "unconfirmed"] as const) {
+      expect(yield* command.effect).toEqual(IcsFeedSetupMessage.FailedSubscribe({ issue }));
+    }
+
+    expect(yield* command.effect).toEqual(IcsFeedSetupMessage.SucceededSubscribe());
+  }).pipe(
+    Effect.provide(
+      writeLayer((request, url) => {
+        if (request.method === "GET") {
+          expect(url.pathname).toBe("/api/ics-feed-aliases");
+
+          return Response.json([alias]);
+        }
+
+        expect(request.method).toBe("PUT");
+        expect(url.pathname).toBe(`/api/ics-feed-aliases/${id}/subscription`);
+        expect(request.body).toBeInstanceOf(HttpBody.Uint8Array);
+
+        if (request.body instanceof HttpBody.Uint8Array) {
+          expect(JSON.parse(new TextDecoder().decode(request.body.body))).toEqual(payload);
+        }
+
+        return responses.shift() ?? new Response(null, { status: 500 });
+      }),
+    ),
+  );
+});

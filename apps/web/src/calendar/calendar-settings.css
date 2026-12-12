@@ -85,6 +85,10 @@
   margin-block: 1em 0.5em;
 }
 
+.calendar-ics-setup:not(:empty) {
+  margin-block-start: var(--fd-orchard-gap);
+}
+
 .calendar-settings :is(.editor-button, input, select) {
   box-sizing: border-box;
   max-inline-size: 100%;

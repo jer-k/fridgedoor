@@ -2190,6 +2190,107 @@ test.describe("Wall idle return", () => {
 });
 
 test.describe("Calendar settings", () => {
+  test("sets up a provisioned ICS feed and retries with the same choices", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+
+    const robin = { id: "robin", name: "Robin", colour: "#27634c" };
+    expect((await request.post(`${emptyHousehold}/api/members`, { data: robin })).status()).toBe(
+      201,
+    );
+
+    const alias = { id: "a8a8ebc0-9c9f-46c4-8ca4-c2a3c834023a", label: "School timetable" };
+    const aliasUrl = `${emptyHousehold}/api/ics-feed-aliases`;
+    let catalog: Array<typeof alias> = [];
+    const payload = { ownerId: robin.id, timeZone: "Europe/Paris" };
+
+    const calendar: typeof StoredCalendar.Type = {
+      value: {
+        id: "school",
+        name: "School timetable",
+        colour: "#808080",
+        timeZone: payload.timeZone,
+      },
+      source: "ics",
+      ownerId: payload.ownerId,
+      version: "1",
+      sync: {
+        enabled: true,
+        pollIntervalSeconds: 300,
+        lastSyncAt: null,
+        lastError: null,
+        nextAttemptAt: null,
+      },
+    };
+
+    let submitted = 0;
+    await page.route(aliasUrl, (route) => route.fulfill({ json: catalog }));
+    await page.route(`${aliasUrl}/${alias.id}/subscription`, async (route) => {
+      expect(route.request().method()).toBe("PUT");
+      expect(route.request().postDataJSON()).toEqual(payload);
+      submitted += 1;
+
+      if (submitted === 1) {
+        await route.abort();
+      } else {
+        await route.fulfill({ json: calendar });
+      }
+    });
+    await page.route(`${emptyHousehold}/api/calendars`, (route) =>
+      route.fulfill({ json: submitted < 2 ? [] : [calendar] }),
+    );
+
+    const loadedEmpty = page.waitForResponse(aliasUrl);
+    await page.goto(`${emptyHousehold}/settings`);
+    await loadedEmpty;
+    const calendars = page.getByRole("region", { name: "Calendars" });
+    const add = calendars.getByRole("button", { name: "Add ICS subscription" });
+    await expect(add).toHaveCount(0);
+
+    catalog = [alias];
+    await page.reload();
+    await add.press("Enter");
+    const setup = calendars.getByRole("form", { name: "Add ICS subscription" });
+    const feed = setup.getByRole("combobox", { name: "Feed" });
+    const owner = setup.getByRole("combobox", { name: "Owner" });
+    const zone = setup.getByRole("combobox", { name: "Time zone" });
+    const subscribe = setup.getByRole("button", { name: "Subscribe", exact: true });
+    await expect(feed).toBeFocused();
+    await expect(setup.getByRole("textbox")).toHaveCount(0);
+    await expect(zone).toHaveValue(
+      await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+    );
+    await expect(subscribe).toBeDisabled();
+    await feed.selectOption({ label: alias.label });
+    await expect(subscribe).toBeDisabled();
+    await owner.selectOption({ label: robin.name });
+    await zone.selectOption(payload.timeZone);
+    expect((await subscribe.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expectNoPageOverflow(page);
+
+    await subscribe.tap();
+    await expect(setup.getByRole("alert")).toContainText("Couldn’t confirm the subscription.");
+    await expect(feed).toHaveValue(alias.id);
+    await expect(owner).toBeDisabled();
+    await expect(zone).toHaveValue(payload.timeZone);
+    await setup.getByRole("button", { name: "Retry subscription" }).press("Enter");
+
+    const feedback = calendars.getByText("Subscription added.");
+    await expect(feedback).toBeFocused();
+    await expect(calendars.getByText("Europe/Paris · Robin")).toBeVisible();
+    await expect(
+      calendars.getByRole("button", { name: "Refresh now for School timetable" }),
+    ).toBeEnabled();
+    await expect(
+      calendars.getByRole("button", { name: "Change owner for School timetable" }),
+    ).toBeEnabled();
+    expect(submitted).toBe(2);
+    await expectNoPageOverflow(page);
+  });
+
   test("creates a calendar and changes or removes its owner", async ({
     page,
     request,
