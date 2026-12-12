@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { contrast } from "../../support/contrast.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 test("keeps status text readable in each theme and scales it in wall mode", async ({ page }) => {
@@ -18,12 +19,12 @@ test("keeps status text readable in each theme and scales it in wall mode", asyn
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
 
-    const contrast = await new AxeBuilder({ page })
+    const audit = await new AxeBuilder({ page })
       .include(".fd-status-badge")
       .withRules("color-contrast")
       .analyze();
 
-    expect(contrast.violations).toEqual([]);
+    expect(audit.violations).toEqual([]);
   }
 
   await expect(label).not.toHaveCSS("color", lightInk);
@@ -32,6 +33,28 @@ test("keeps status text readable in each theme and scales it in wall mode", asyn
     element.dataset.density = "wall";
   });
   await expect(badge).toHaveCSS("font-size", "22px");
+});
+
+test("each tone keeps readable contrast when the household overrides the system theme", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  for (const [preset, text] of [
+    ["connected", "Calendar connected"],
+    ["waiting", "Waiting to sync"],
+    ["warning", "Sync needs attention"],
+  ] as const) {
+    await page.goto(`${workbenchURL}StatusBadge/${preset}?bare`);
+    const badge = page.getByText(text, { exact: true }).locator("..");
+    await expect(badge).toBeVisible();
+    for (const scheme of ["dark", "light"] as const) {
+      await page
+        .locator("html")
+        .evaluate((root, theme) => root.setAttribute("data-theme", theme), scheme);
+      await expect(badge).toHaveCSS("color-scheme", scheme);
+      expect((await contrast(badge)).ratio).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });
 
 test("wraps a long right-to-left label and puts the marker on the leading side", async ({
