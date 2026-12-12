@@ -18,7 +18,7 @@ const meta: Meta<Args> = {
   argTypes: {
     title: { control: "text" },
     time: { control: "text" },
-    colour: { control: "color" },
+    colour: { control: "text", description: "Calendar colour in #rgb or #rrggbb format" },
     marker: { control: "boolean" },
     inButton: { control: "boolean" },
     buttonLabel: { control: "text" },

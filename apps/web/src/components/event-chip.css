@@ -31,7 +31,6 @@
 .fd-event-chip-time {
   flex-shrink: 0;
   max-inline-size: 45%;
-  color: var(--fd-orchard-muted);
   font-size: 0.875em;
   font-variant-numeric: tabular-nums;
 }
