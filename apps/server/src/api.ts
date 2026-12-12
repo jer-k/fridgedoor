@@ -32,6 +32,9 @@ import { NightScheduleStore } from "./night-schedules.ts";
 import type { SyncScheduler } from "./sync-scheduler.ts";
 import { TaskRecognitionHandlers, TasksHandlers, TaskViewsHandlers } from "./task-api.ts";
 import { TaskStore } from "./tasks/store.ts";
+import { WeatherHandlers } from "./weather-api.ts";
+import { WeatherProvider } from "./weather-provider.ts";
+import { Weather } from "./weather.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
   FridgedoorApi,
@@ -73,6 +76,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     MealsHandlers,
     DisplaysHandlers,
     CountdownsHandlers,
+    WeatherHandlers,
     HttpServer.layerServices,
   ]),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
@@ -82,6 +86,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(DinnerStore.layer),
   Layer.provide([DisplayStore.layer, NightScheduleStore.layer]),
   Layer.provide(CountdownStore.layer),
+  Layer.provide(Weather.layer),
 );
 
 type ApiPlatform =
@@ -92,5 +97,9 @@ type ApiPlatform =
   | IcsFeedPolicy
   | SyncScheduler;
 
-export const apiLayer = <A extends ApiPlatform, E, R>(platform: Layer.Layer<A, E, R>) =>
-  routes.pipe(Layer.provideMerge(platform));
+export function apiLayer<A extends ApiPlatform, E, R, WE = never, WR = never>(
+  platform: Layer.Layer<A, E, R>,
+  weatherProvider: Layer.Layer<WeatherProvider, WE, WR> = WeatherProvider.disabled,
+) {
+  return routes.pipe(Layer.provide(weatherProvider), Layer.provideMerge(platform));
+}

@@ -39,6 +39,8 @@ export const countdownsTable = "fridgedoor_countdowns";
 
 export const nightSchedulesTable = "fridgedoor_display_night_schedules";
 
+export const weatherSettingsTable = "fridgedoor_weather_settings";
+
 const presetFilter = {
   members: null,
   includeUnassigned: true,
@@ -381,5 +383,24 @@ export const migrations = {
 
     yield* sql`CREATE INDEX ${sql("fridgedoor_task_recognition_member_idx")}
       ON ${recognition}(member_id)`;
+  }),
+  "16_weather_settings": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const settings = sql(weatherSettingsTable);
+
+    yield* sql`CREATE TABLE ${settings} (
+      id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+      version INTEGER NOT NULL CHECK (version BETWEEN 0 AND 2147483647),
+      unit TEXT NOT NULL CHECK (unit IN ('celsius', 'fahrenheit')),
+      latitude_tenths INTEGER,
+      longitude_tenths INTEGER,
+      CHECK (
+        (latitude_tenths IS NULL AND longitude_tenths IS NULL)
+        OR (latitude_tenths IS NOT NULL AND longitude_tenths IS NOT NULL
+          AND latitude_tenths BETWEEN -900 AND 900 AND longitude_tenths BETWEEN -1800 AND 1800)
+      )
+    )`;
+
+    yield* sql`INSERT INTO ${settings} (id, version, unit) VALUES (1, 0, 'celsius')`;
   }),
 };
