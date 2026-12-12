@@ -58,7 +58,9 @@ an event to read its details. Open pages refresh when the household calendar cha
 
 Share a specific day and person with a link such as
 `/calendar?date=2026-12-12&calendarView=agenda&member=ada`. With no date, Calendar follows the
-display’s local day. Omit `member` for Everyone or add `density=wall` for the wall layout.
+display’s local day. **Today** clears the date and resumes following the display at midnight.
+The person filter travels between Today and Calendar. Omit `member` for Everyone or add
+`density=wall` for the wall layout.
 
 ## Code quality
 

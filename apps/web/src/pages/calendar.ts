@@ -48,7 +48,7 @@ const PageMessage = UiSchema.TaggedEnum({
   ...calendarClockMessageFields,
   ReceivedHouseholdChange: {},
   ClickedRetry: {},
-  PickedDate: { date: CalendarDate },
+  PickedDate: { date: Schema.optional(CalendarDate) },
   PickedMember: { memberId: Schema.NullOr(Id) },
 });
 
@@ -310,7 +310,7 @@ export const CalendarPageNoDeps = Html.component({
             nextLabel: "Next day",
             previousDisabled: date <= firstCalendarDate,
             nextDisabled: date >= lastCalendarDate,
-            todayDisabled: date === today,
+            todayDisabled: requestedDate === undefined,
             onPrevious: PageMessage.PickedDate({
               date:
                 date <= firstCalendarDate
@@ -323,7 +323,7 @@ export const CalendarPageNoDeps = Html.component({
                   ? date
                   : Temporal.PlainDate.from(date).add({ days: 1 }).toString(),
             }),
-            onToday: PageMessage.PickedDate({ date: today }),
+            onToday: PageMessage.PickedDate({}),
           }),
         roster !== undefined &&
           MemberPicker(h, {

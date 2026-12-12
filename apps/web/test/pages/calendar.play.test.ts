@@ -228,3 +228,46 @@ it.effect("reconnects when visible and allows clearing a member removed from the
     expect(closed).toBe(2);
   }).pipe(Effect.provide(TestHost.layer())),
 );
+
+it.effect("resumes following local midnight with Today and restores a pinned date on Back", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse(from(tomorrow)) - 1_000);
+    const history = Router.memoryHistory(initialUrl);
+    const current = eventOn("Evening walk", date, "family");
+    const next = eventOn("Morning swim", tomorrow, "family");
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route: AppRoute.Calendar({ search }) });
+      const today = button("Today");
+
+      yield* play.expect(button(/Evening walk/)).toExist();
+      yield* play.click(today);
+      yield* play.expect(today).toHaveAttribute("aria-disabled", "true");
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...search, date: undefined } }),
+      );
+
+      yield* TestClock.adjust(1_000);
+      yield* play.expect(button(/Morning swim/)).toExist();
+      yield* play.expect(button(/Evening walk/)).toBeAbsent();
+      yield* play.expect(person("Ada")).toHaveAttribute("aria-checked", "true");
+      history.go(-1);
+      yield* play.expect(button(/Evening walk/)).toExist();
+      yield* play.expect(button(/Morning swim/)).toBeAbsent();
+      expect(history.current().url).toBe(initialUrl);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(({ from: start }) =>
+            Effect.succeed([start === from(date) ? current : next]),
+          ),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(TestHost.layer())),
+);
