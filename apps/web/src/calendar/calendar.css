@@ -47,10 +47,15 @@
 .calendar-jump-dialog {
   inline-size: min(100%, 23em);
   padding: 0;
+
+  @media (max-width: 36rem) {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
 }
 
 .calendar-jump-header {
   display: flex;
+  justify-self: stretch;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;

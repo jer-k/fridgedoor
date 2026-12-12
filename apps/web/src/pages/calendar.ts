@@ -279,16 +279,18 @@ export const CalendarPageNoDeps = Html.component({
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
     PickedDate: ($, { date }) =>
-      $.run(
-        Router.patchSearch(
-          AppRoute,
-          $.props.route,
-          { date, calendarView: $.props.route.search.calendarView ?? "agenda" },
-          {
-            history: "push",
-          },
-        ).pipe(Command.asNoop),
-      ),
+      date === $.props.route.search.date
+        ? $.model
+        : $.run(
+            Router.patchSearch(
+              AppRoute,
+              $.props.route,
+              { date, calendarView: $.props.route.search.calendarView ?? "agenda" },
+              {
+                history: "push",
+              },
+            ).pipe(Command.asNoop),
+          ),
     PickedMember: ($, { memberId }) =>
       $.run(
         Router.patchSearch(
@@ -381,7 +383,10 @@ export const CalendarPageNoDeps = Html.component({
             onToday: PageMessage.PickedDate({}),
             action: JumpToDate(h, {
               props: { date, now, timeZone, locale },
-              onEmit: { PickedDate: PageMessage.PickedDate },
+              onEmit: {
+                PickedDate: ({ date: picked }) =>
+                  PageMessage.PickedDate(picked === today ? {} : { date: picked }),
+              },
             }),
           }),
         roster !== undefined &&

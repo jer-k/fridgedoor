@@ -277,6 +277,14 @@ it.effect("resumes following local midnight with Today and restores a pinned dat
         AppRoute.Calendar.href({ search: { ...search, date: undefined } }),
       );
 
+      const beforePick = history.entries();
+      yield* play.click(jump);
+      yield* play.expect(picker).toExist();
+      yield* play.click(dayButton(date));
+      yield* play.expect(picker).toBeAbsent();
+      expect(history.entries()).toEqual(beforePick);
+      yield* play.expect(today).toHaveAttribute("aria-disabled", "true");
+
       yield* TestClock.adjust(1_000);
       yield* play.expect(button(/Morning swim/)).toExist();
       yield* play.expect(button(/Evening walk/)).toBeAbsent();
