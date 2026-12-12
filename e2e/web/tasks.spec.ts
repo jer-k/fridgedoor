@@ -15,7 +15,9 @@ async function addHouseholdMember(request: APIRequestContext, origin = "") {
 test("finishes, undoes and skips tasks, switches views and receives live changes", async ({
   page,
   request,
+  emptyHousehold,
 }, testInfo) => {
+  const api = `${emptyHousehold}/api`;
   const id = randomUUID();
   const title = `Brush teeth ${id.slice(0, 8)}`;
   const member = `Ada ${id.slice(0, 8)}`;
@@ -35,15 +37,15 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
 
   expect(
     (
-      await request.post("/api/members", {
+      await request.post(`${api}/members`, {
         data: { id: memberId, name: member, colour: "#33875e" },
       })
     ).ok(),
   ).toBe(true);
-  expect((await request.post("/api/tasks", { data: task })).ok()).toBe(true);
+  expect((await request.post(`${api}/tasks`, { data: task })).ok()).toBe(true);
   const density = testInfo.project.name.includes("wall") ? "&density=wall" : "";
 
-  await page.goto(`/tasks?view=by-person${density}`);
+  await page.goto(`${emptyHousehold}/tasks?view=by-person${density}`);
 
   const toggle = page.getByRole("button", {
     name: `Mark ${title} done for ${member}`,
@@ -55,7 +57,13 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await toggle.tap();
   await expect(undo).toHaveAttribute("aria-pressed", "true");
   await expect(undo).toBeEnabled();
-  await page.reload();
+
+  const [occurrences] = await Promise.all([
+    page.waitForRequest((request) => request.url().startsWith(`${api}/task-occurrences?`)),
+    page.waitForResponse((response) => response.url() === `${api}/changes` && response.ok()),
+    page.reload(),
+  ]);
+
   await expect(undo).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: title });
   await expect(row.getByText(`Done by ${member}`, { exact: true })).toBeVisible();
@@ -63,9 +71,39 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await undo.tap();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: `Actions for ${title} for ${member}` }).tap();
-  await page.getByRole("menuitem", { name: "Skip" }).tap();
+
+  const [skipped] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().startsWith(`${api}/task-completions?`) &&
+        response.request().method() === "PUT",
+    ),
+    page.getByRole("menuitem", { name: "Skip", exact: true }).tap(),
+  ]);
+
+  expect(skipped.status()).toBe(200);
+  expect(await skipped.json()).toEqual({
+    taskId: task.id,
+    occurrenceKey: "once",
+    partOfDay: "morning",
+    memberId,
+    status: "skipped",
+  });
   await expect(toggle).toBeDisabled();
   await expect(row.getByText("Skipped")).toBeVisible();
+
+  const saved = await request.get(occurrences.url());
+  expect(saved.ok()).toBe(true);
+  expect(await saved.json()).toContainEqual(
+    expect.objectContaining({
+      taskId: task.id,
+      occurrenceKey: "once",
+      partOfDay: "morning",
+      slots: [
+        expect.objectContaining({ memberId: null, completedBy: memberId, status: "skipped" }),
+      ],
+    }),
+  );
 
   await page.getByRole("tab", { name: "By time of day" }).tap();
   await expect(page).toHaveURL(
@@ -77,14 +115,16 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await expect(row.getByText(member, { exact: true })).toBeVisible();
 
   const liveTitle = `Pack lunch ${id.slice(0, 8)}`;
+  const liveTask = page.getByText(liveTitle, { exact: true });
+  await expect(liveTask).toHaveCount(0);
   expect(
     (
-      await request.post("/api/tasks", {
+      await request.post(`${api}/tasks`, {
         data: { ...task, title: liveTitle, id: `live-${id}`, partsOfDay: ["afternoon"] },
       })
     ).ok(),
   ).toBe(true);
-  await expect(page.getByText(liveTitle, { exact: true })).toBeVisible();
+  await expect(liveTask).toBeVisible();
 });
 
 test("refetches tasks created while the SSE connection was down", async ({ page, request }) => {
