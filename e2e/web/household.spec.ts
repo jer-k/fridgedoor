@@ -1,5 +1,5 @@
 import { Effect, Predicate } from "effect";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
@@ -94,11 +94,23 @@ async function expectNoPageOverflow(page: Page) {
 test.describe("Today dashboard", () => {
   test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
 
+  async function expectOrchardBeside(panel: Locator, copy: Locator) {
+    const illustration = panel.locator('img[alt=""][aria-hidden="true"]');
+    await expect(illustration).toBeVisible();
+    await expect(illustration).toHaveJSProperty("complete", true);
+    await expect(illustration).toHaveJSProperty("naturalWidth", 480);
+    await expect(panel.getByRole("img")).toHaveCount(0);
+
+    const [picture, text] = await Promise.all([illustration.boundingBox(), copy.boundingBox()]);
+
+    expect(picture!.x).toBeGreaterThanOrEqual(text!.x + text!.width - 1);
+  }
+
   test("shows today's real calendar, inspects events and reflects a remote write", async ({
     page,
     request,
     emptyHousehold,
-  }) => {
+  }, testInfo) => {
     await page.clock.setFixedTime(new Date("2026-12-02T18:00:00Z"));
 
     const member = await request.post(`${emptyHousehold}/api/members`, {
@@ -160,20 +172,51 @@ test.describe("Today dashboard", () => {
       "aria-current",
       "page",
     );
-    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    const today = page.getByRole("heading", { name: "Today", level: 1 });
+    await expect(today).toBeVisible();
     await expect(page.getByRole("button", { name: /Library pickup/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /Teacher training day/ })).toBeVisible();
+
+    const overview = page.locator(".today-overview");
+    const calendarPanel = page.getByRole("region", { name: "On the calendar" });
+    const date = "Wednesday, December 2, 2026";
+
+    await expectOrchardBeside(overview, today);
+    await expect(overview.getByText(date, { exact: true })).toBeHidden();
+    await expect(calendarPanel.getByRole("button", { name: date })).toBeVisible();
+    await expect(calendarPanel).toHaveCSS("border-top-width", "1px");
+    await expect(calendarPanel.getByRole("region", { name: "Agenda" })).toHaveCSS(
+      "border-top-width",
+      "0px",
+    );
+
+    const pickupRow = calendarPanel.getByRole("button", { name: /Library pickup/ });
+    await expect(pickupRow.getByText("Ada", { exact: true })).toBeVisible();
+
+    const initials = pickupRow.locator(".fd-member-avatar");
+
+    if (testInfo.project.name.includes("phone portrait")) {
+      await expect(initials).toBeHidden();
+    } else {
+      await expect(initials).toBeVisible();
+    }
+
     await expectNoPageOverflow(page);
 
     await page.goto(`${emptyHousehold}/today?view=by-person&density=wall`);
     const remaining = page.getByRole("region", { name: "Remaining today" });
-    await expect(page.getByRole("heading", { name: "Library pickup" })).toBeVisible();
+    const heroHeading = page.getByRole("heading", { name: "Library pickup" });
+    await expect(heroHeading).toBeVisible();
     await expect(page.getByText("In 15 min", { exact: true })).toBeVisible();
     await expect(page.getByText("Owned by Ada", { exact: true })).toBeVisible();
     await expect(remaining.getByRole("button", { name: /Library pickup/ })).toHaveCount(0);
     await expect(remaining.getByRole("button", { name: /Teacher training day/ })).toBeVisible();
+    await expect(remaining.getByRole("heading", { name: "Remaining today" })).toBeInViewport();
 
     const details = page.getByRole("button", { name: "View event details" });
+    const hero = page.locator(".today-hero");
+    await expectOrchardBeside(hero, heroHeading);
+    await expectOrchardBeside(hero, details);
     await details.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Library pickup" });
     await expect(dialog.getByText("Library entrance")).toBeVisible();

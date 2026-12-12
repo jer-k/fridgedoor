@@ -12,8 +12,18 @@ import { Dialog } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts";
+import orchardLandscape from "./orchard-landscape.svg?url";
 import { todayClockMessageFields, todayClockSubscriptions } from "./today-clock.ts";
 import "./today.css";
+
+const OrchardIllustration = <M>(h: Html.H<M>) =>
+  h.img.class("today-orchard").attrs({
+    src: orchardLandscape,
+    alt: "",
+    "aria-hidden": "true",
+    width: "480",
+    height: "264",
+  });
 
 const DayFields = AgendaEvents.cases.PressedDay.fields;
 
@@ -252,22 +262,25 @@ export const TodayDashboardNoDeps = Html.component({
       return h.div.class("today-calendar").children(
         hero !== null &&
           h.div.class("today-hero").children(
-            UpNextCard(h, { occurrence: hero, now: Date.parse(now), timeZone, locale, owner }),
-            h.div.class("today-hero-action").children(
-              owner && MemberAvatar(h, { member: owner, decorative: true }),
-              h.button
-                .class("today-action")
-                .attr("aria-haspopup", "dialog")
-                .on(
-                  "click",
-                  Message.PressedEvent({
-                    day,
-                    calendarId: hero.event.calendarId,
-                    occurrenceId: hero.id,
-                  }),
-                )
-                .children("View event details"),
+            h.div.class("today-hero-copy").children(
+              UpNextCard(h, { occurrence: hero, now: Date.parse(now), timeZone, locale, owner }),
+              h.div.class("today-hero-action").children(
+                owner && MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+                h.button
+                  .class("today-action")
+                  .attr("aria-haspopup", "dialog")
+                  .on(
+                    "click",
+                    Message.PressedEvent({
+                      day,
+                      calendarId: hero.event.calendarId,
+                      occurrenceId: hero.id,
+                    }),
+                  )
+                  .children("View event details"),
+              ),
             ),
+            OrchardIllustration(h),
           ),
         h.section
           .class("today-agenda")
@@ -292,7 +305,13 @@ export const TodayDashboardNoDeps = Html.component({
                 PressedDay: Message.PressedAgendaDay,
                 PressedOccurrence: Message.PressedEvent,
               },
-              renderOwner: (member) => MemberAvatar(h, { member, decorative: true }),
+              renderOwner: (member) =>
+                h.span
+                  .class("today-agenda-member")
+                  .children(
+                    MemberAvatar(h, { member, size: "compact", decorative: true }),
+                    h.bdi.children(member.name.trim()),
+                  ),
             }),
           ),
         Details(
@@ -329,15 +348,22 @@ export const TodayDashboardNoDeps = Html.component({
         h.header
           .class("today-overview")
           .children(
-            h.div.children(
-              range && h.time.attr("datetime", range.dates.from).children(dateLabel),
-              h.h1("Today"),
-            ),
-            now &&
-              h.time
-                .class("today-clock")
-                .attrs({ datetime: now, "aria-live": "off" })
-                .children(clockLabel),
+            h.div
+              .class("today-overview-copy")
+              .children(
+                h.h1("Today"),
+                range &&
+                  h.time
+                    .class("today-overview-date")
+                    .attr("datetime", range.dates.from)
+                    .children(dateLabel),
+                now &&
+                  h.time
+                    .class("today-clock")
+                    .attrs({ datetime: now, "aria-live": "off" })
+                    .children(clockLabel),
+              ),
+            !wall && OrchardIllustration(h),
           ),
         calendar(),
       );
