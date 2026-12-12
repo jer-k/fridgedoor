@@ -1,10 +1,10 @@
 import { DateString, type Occurrence } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 
-/** Bounds that leave room for the exclusive end of an Agenda day and its UTC offset. */
+/** Bounds shared with the calendar grids, leaving room for adjacent days and UTC offsets. */
 export const firstCalendarDate = "0001-01-01";
 
-export const lastCalendarDate = "9999-12-30";
+export const lastCalendarDate = "9998-12-31";
 
 /** A Gregorian date whose full local day fits the calendar range. */
 export const CalendarDate = DateString.check(
