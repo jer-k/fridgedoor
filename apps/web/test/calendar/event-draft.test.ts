@@ -198,11 +198,20 @@ it("adds optional location and multiline notes when creating an event", () => {
 });
 
 it("clears location while preserving untouched notes and the stored time representation", () => {
-  const original = { ...event, title: " Breakfast ", description: " Picnic\r\n\r\nPack water " };
+  const original = {
+    ...event,
+    title: " Breakfast ",
+    location: "Garden\r\nRoom 4",
+    description: " Picnic\r\n\r\nPack water ",
+  };
+
   const initial = existingEventDraft(stored(original), zone);
   const { location: _location, ...withoutLocation } = original;
 
-  expect(initial).toMatchObject({ location: "Garden", description: " Picnic\n\nPack water " });
+  expect(initial).toMatchObject({
+    location: "Garden Room 4",
+    description: " Picnic\n\nPack water ",
+  });
   expect(
     Result.getOrThrow(buildEvent({ ...initial, location: "" }, "plan", original, initial, zone)),
   ).toEqual(withoutLocation);

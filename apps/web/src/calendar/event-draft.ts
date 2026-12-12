@@ -156,7 +156,7 @@ export function draftFromEvent(event: Event, zone: string): EventDraft {
   const base = {
     ...newEventDraft(event.start.value.slice(0, 10), event.calendarId),
     title: event.title,
-    location: event.location?.replace(/[\r\n]/gu, "") ?? "",
+    location: event.location?.replace(/\r\n?|\n/gu, " ") ?? "",
     description: event.description?.replace(/\r\n?/gu, "\n") ?? "",
   };
 

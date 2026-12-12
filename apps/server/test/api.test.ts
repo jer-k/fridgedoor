@@ -1576,6 +1576,8 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         const master = event({
           calendarId,
           uid: "daily/test@home",
+          location: "Pool",
+          description: "Bring water.\r\nMeet by the gate.",
           rrule: { freq: "DAILY", count: 4 },
         });
 
@@ -1587,15 +1589,19 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         });
 
         assert.deepEqual(yield* client.events.get({ params }), created);
+        assert.strictEqual(created.value.event.description, "Bring water.\r\nMeet by the gate.");
+        assert.strictEqual(created.value.event.location, "Pool");
+        const { location: _location, ...withoutLocation } = master;
 
         const replaced = yield* client.events.update({
           params,
           payload: {
-            value: { event: { ...master, description: "Replacement" }, overrides: [] },
+            value: { event: { ...withoutLocation, description: "Replacement" }, overrides: [] },
             version: created.version,
           },
         });
 
+        assert.notProperty(replaced.value.event, "location");
         const staleRequest = { params, payload: created };
         assert.strictEqual(
           (yield* client.events.update({ ...staleRequest, responseMode: "response-only" })).status,
@@ -1611,7 +1617,11 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           payload: {
             version: replaced.version,
             timeZone,
-            edit: { scope: "this", recurrenceId: dayTwo, patch: { title: "Override" } },
+            edit: {
+              scope: "this",
+              recurrenceId: dayTwo,
+              patch: { title: "Override", description: "", location: "Room 4" },
+            },
           },
         });
 
@@ -1629,6 +1639,9 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.lengthOf(occurrences, 4);
         assert.strictEqual(occurrences[1]?.event.title, "Override");
         assert.isTrue(occurrences[1]?.overridden);
+        assert.strictEqual(occurrences[1]?.event.location, "Room 4");
+        assert.strictEqual(occurrences[1]?.event.description, "");
+        assert.strictEqual(occurrences[2]?.event.description, "Replacement");
         assert.deepEqual(
           yield* client.events.occurrences({ query: { ...query, members: ["missing"] } }),
           [],
@@ -1649,7 +1662,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             edit: {
               scope: "following",
               recurrenceId: utc("2026-01-03T09:00:00Z"),
-              patch: { title: "Split" },
+              patch: { title: "Split", description: "" },
               newUid: "following",
             },
           },
@@ -1658,6 +1671,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.isDefined(old);
         assert.isDefined(following);
         assert.strictEqual(following.value.event.uid, "following");
+        assert.strictEqual(following.value.event.description, "");
         assert.strictEqual(
           (yield* client.events.get({ params })).value.event.rrule?.until?.value,
           dayTwo.value,
@@ -1668,12 +1682,18 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           payload: {
             version: old.version,
             timeZone,
-            edit: { scope: "all", patch: { title: "Renamed" } },
+            edit: {
+              scope: "all",
+              patch: { title: "Renamed", description: "New instructions", location: "" },
+            },
           },
         });
 
         assert.isDefined(renamed);
         assert.strictEqual(renamed.value.overrides[0]?.patch?.title, "Override");
+        assert.strictEqual(renamed.value.event.location, "");
+        assert.strictEqual(renamed.value.overrides[0]?.patch?.description, "");
+        assert.strictEqual(renamed.value.overrides[0]?.patch?.location, "Room 4");
 
         const [cancelled] = yield* client.events.edit({
           params,
