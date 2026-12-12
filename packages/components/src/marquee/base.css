@@ -1,0 +1,18 @@
+[data-marquee-root],
+[data-marquee-viewport] {
+  min-inline-size: 0;
+}
+
+[data-marquee-viewport] {
+  overflow-x: auto;
+  scroll-behavior: auto;
+}
+
+[data-marquee-viewport] > [data-part="content"] {
+  inline-size: max-content;
+}
+
+:where([data-marquee-root]) > :where(button[data-part="toggle"]) {
+  min-inline-size: max(44px, var(--fd-carousel-target, 44px));
+  min-block-size: max(44px, var(--fd-carousel-target, 44px));
+}

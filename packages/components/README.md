@@ -839,6 +839,68 @@ another way to reach every item outside the clipped row. The packing-list
 example gives its row and an **All packing items** disclosure the same
 selection state. The disclosure is reachable even when the row only shows its count.
 
+# Marquee
+
+`@fridgedoor/components/marquee` displays a short, left-to-right row of
+informational items, such as notices on a wall display. An overflowing row
+scrolls back and forth at a steady speed and reverses at each end. Render
+the items once, in reading order. Use this component for passive text or
+images and place actions outside the viewport. The viewport uses left-to-right
+scrolling. Set `dir` on individual items for right-to-left text.
+
+```ts
+import { Marquee } from "@fridgedoor/components/marquee";
+import "@fridgedoor/components/marquee/base.css";
+import "@fridgedoor/components/marquee/default.css";
+
+Marquee(h, {
+  props: {
+    label: "Community notices",
+    pauseLabel: "Pause scrolling",
+    resumeLabel: "Resume scrolling",
+    speed: 32,
+  },
+  view: (marquee) =>
+    marquee
+      .root(h.section)
+      .children(
+        marquee.toggle(h.button).children(marquee.toggleLabel),
+        marquee
+          .viewport(h.div)
+          .children(
+            marquee
+              .content(h.ul)
+              .style({ display: "flex", gap: "1rem" })
+              .children(h.li("Library returns"), h.li("Garden club")),
+          ),
+      ),
+});
+```
+
+Render the viewport and button directly inside `root` and put `content`
+directly inside the viewport. Set the viewport width through its container and arrange
+the content as a single row in your own CSS, for example with `display: flex`
+and non-shrinking items. Base CSS provides the native scrolling viewport and
+intrinsic content width. If drawing your own styles, use `overflow-x: auto`,
+`scroll-behavior: auto`, and keep the native scrollbar usable. Default CSS
+adds the shared theme and density tokens. Each part exposes a `data-part`
+attribute.
+
+The three label props name the scroll region and the native button in both
+states. The optional `speed` is positive CSS pixels per second and defaults
+to 32. Keep the toggle visible. It retains focus and reports itself as
+unavailable while the row fits or reduced motion is enabled.
+
+Focusing the viewport or interacting with it by keyboard, pointer, or
+horizontal wheel pauses playback until the user resumes. Scrolling the
+strip through browser search or assistive technology also pauses it.
+The native viewport supports
+keyboard, scrollbar and touch scrolling while stopped. Reduced motion
+keeps the native scrollbar and displays the row at rest. A hidden document
+or offscreen viewport suspends playback, and a visible viewport continues
+from its current position when playback is enabled. The viewport and strip
+are measured again when either resizes.
+
 # Drag and drop
 
 Vendored from [Butch78/effect-ui-dnd at 65579446330173d2889d03e68f43cbbbd3b06d34](https://github.com/Butch78/effect-ui-dnd/tree/65579446330173d2889d03e68f43cbbbd3b06d34), dated 2026-11-26. The original copyright and MIT grant are in [LICENSE-effect-ui-dnd](LICENSE-effect-ui-dnd).
