@@ -11,7 +11,9 @@ import marqueeDefault from "@fridgedoor/components/marquee/default.css?inline";
 import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
 import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
+import dashboardGridBase from "@fridgedoor/components/dashboard-grid/base.css?inline";
 import overflowGroupBase from "@fridgedoor/components/overflow-group/base.css?inline";
+import dashboardGridDefault from "@fridgedoor/components/dashboard-grid/default.css?inline";
 import overflowGroupDefault from "@fridgedoor/components/overflow-group/default.css?inline";
 import flipClockBase from "@fridgedoor/components/flip-clock/base.css?inline";
 import flipClockDefault from "@fridgedoor/components/flip-clock/default.css?inline";
@@ -21,12 +23,13 @@ import "../../../packages/components/test/overflow-group.cases.css";
 import "./preview.css";
 import { styleLayers } from "./style-layers.ts";
 
-const carouselStyles = styleLayers({
+const componentStyles = styleLayers({
   bases: {
     marquee: marqueeBase,
     pager: pagerBase,
     carousel: carouselBase,
     lightbox: lightboxBase,
+    "dashboard-grid": dashboardGridBase,
     "overflow-group": overflowGroupBase,
     "flip-clock": flipClockBase,
   },
@@ -35,6 +38,7 @@ const carouselStyles = styleLayers({
     pager: pagerDefault,
     carousel: carouselDefault,
     lightbox: lightboxDefault,
+    "dashboard-grid": dashboardGridDefault,
     "overflow-group": overflowGroupDefault,
     "flip-clock": flipClockDefault,
   },
@@ -42,9 +46,9 @@ const carouselStyles = styleLayers({
 });
 
 const preview: Preview = {
-  ...carouselStyles,
+  ...componentStyles,
   decorators: [
-    ...carouselStyles.decorators,
+    ...componentStyles.decorators,
     (story, { globals }) => ({
       ...story(),
       dataset: {

@@ -55,6 +55,84 @@ Countdown(h, {
 The component ships no CSS. Consumers style the text and native progress
 element through the `data-part` attributes or their own classes.
 
+# DashboardGrid
+
+`@fridgedoor/components/dashboard-grid` lays out consumer-rendered widgets in
+reading order. The consumer owns widget order and requested column spans.
+
+## Usage
+
+```ts
+import { DashboardGrid } from "@fridgedoor/components/dashboard-grid";
+import "@fridgedoor/components/dashboard-grid/base.css";
+
+// In a consumer's view. The consumer handles RequestedSpan by id and renders
+// its own widget content and labels.
+DashboardGrid(h, {
+  props: { widgets: model.widgets, maxColumns: 4, minColumnWidth: 200, gap: 12 },
+  onEmit: { RequestedSpan: ({ id, span }) => Message.RequestedSpan({ id, span }) },
+  view: (grid) =>
+    grid
+      .root(h.section.attr("aria-label", "Workspace dashboard"))
+      .children(
+        grid.widgets.map(({ id, span, item, narrower, wider, spanStatus }) =>
+          item(h.article.key(id)).children(
+            renderWidget(id),
+            narrower(h.button, `Narrow ${titleFor(id)}`).children("−"),
+            wider(h.button, `Widen ${titleFor(id)}`).children("+"),
+            spanStatus(h.p).children(`${span} ${span === 1 ? "column" : "columns"}`),
+          ),
+        ),
+      ),
+});
+```
+
+- Give the root an available inline size and render each keyed `item` as a
+  direct child, in the order supplied by `grid.widgets`. Placement flows
+  across rows without filling earlier holes, so visual, reading and tab
+  order agree. The root and widgets keep the semantics of the elements you
+  supply.
+- The grid fits as many `minColumnWidth` tracks and `gap`s as its content box
+  allows, up to `maxColumns`. Defaults are 200 CSS pixels, 12 CSS pixels and
+  4 columns. A narrow or unmeasured container uses one column, even when
+  it is narrower than `minColumnWidth`. The root is observed for container
+  size changes. If ResizeObserver is unavailable, the grid stays at one column.
+- Each widget has a unique `id`, a requested `span` and optional
+  `minSpan` and `maxSpan`. Column counts and spans are positive integers.
+  The displayed span fits both the widget bounds and the available
+  columns. If the maximum or available count is below the minimum, that
+  smaller limit wins. The requested span stays intact through reflow.
+- Render `narrower` and `wider` on native buttons with widget-specific
+  accessible names. The buttons emit `RequestedSpan` with the widget id and
+  the next span, one column from the displayed span. The display and
+  status update when the consumer sets the new prop. At a bound, the button
+  remains focusable with `aria-disabled` and emits nothing. Render
+  `spanStatus` next to the controls to describe the current span. A widget's
+  status announces changes politely while one of its resize buttons has
+  focus. Other statuses stay silent during mount and reflow. Omit all three
+  parts in a dashboard with no resize controls.
+- For reordering, the workbench fixture composes `DragArea` around the grid
+  and applies its item and zone parts to the same keyed widget elements.
+  It uses horizontal drop placement with multiple columns and vertical
+  drop placement with one column.
+  Its separate drag handle leaves the resize buttons and other widget
+  controls available. On a drop, the fixture uses `reorder` and passes the
+  changed widget order back to the grid.
+
+The base CSS supplies grid mechanics and minimum 44px resize targets.
+The root exposes `data-dashboard-grid`, `data-columns`,
+`--dashboard-grid-columns` and `--dashboard-grid-gap`. Items expose
+`data-dashboard-widget`, `data-span` and `--dashboard-grid-span`. The
+resize buttons expose `data-dashboard-resize="narrower"` or `"wider"`.
+Allow widget content to shrink or wrap inside its tracks.
+
+Add `@fridgedoor/components/dashboard-grid/default.css` for neutral cards
+and resize buttons. Customize the theme with `--fd-dashboard-*` properties
+such as `--fd-dashboard-surface`, `--fd-dashboard-border`,
+`--fd-dashboard-radius` and `--fd-dashboard-target`. The default theme
+inherits the color scheme and uses 56px resize targets under
+`data-density="wall"`.
+
 # Pager
 
 `@fridgedoor/components/pager` is a browser-only, headless Effect UI component
