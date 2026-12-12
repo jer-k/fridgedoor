@@ -145,8 +145,9 @@ function selectionFor(
   };
 }
 
+/** A stalled refresh of the task board must not block recovery of an unconfirmed write. */
 const submit = (attempt: typeof Attempt.Type) =>
-  SetPreparationCompletion.make(attempt).pipe(Command.afterRefetch("Infinity"));
+  SetPreparationCompletion.make(attempt).pipe(Command.afterRefetch("6 seconds"));
 
 export const PreparationItemsNoDeps = Html.component({
   name: "PreparationItems",
