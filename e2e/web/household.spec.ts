@@ -1079,7 +1079,7 @@ test.describe("Calendar month view", () => {
     for (const name of [
       "Thursday, December 31, 2026",
       /^New Year brunch,/,
-      "1 more event, Thursday, December 17, 2026",
+      "+1 more event, Thursday, December 17, 2026",
     ]) {
       const box = await december.getByRole("button", { name, exact: true }).boundingBox();
 
@@ -1106,7 +1106,7 @@ test.describe("Calendar month view", () => {
     await page.goBack();
     await expect(page).toHaveURL(decemberUrl);
     await december
-      .getByRole("button", { name: "1 more event, Thursday, December 17, 2026" })
+      .getByRole("button", { name: "+1 more event, Thursday, December 17, 2026" })
       .click();
     const overflowUrl = calendarUrl(emptyHousehold, "2026-12-17", "agenda");
     await expect(page).toHaveURL(overflowUrl);

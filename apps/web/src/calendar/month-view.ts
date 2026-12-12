@@ -283,7 +283,10 @@ export const MonthViewNoDeps = Html.component({
                       : { occurrence };
                   })
                 : [],
-              labels: { overflow: "+{count}" },
+              labels: {
+                overflow: "+{count}",
+                overflowLabel: { one: "+{count} more event", other: "+{count} more events" },
+              },
               ...(active && { selectedDay: date }),
               ...(active && occurrence && selected && { selectedOccurrence: selected }),
             },

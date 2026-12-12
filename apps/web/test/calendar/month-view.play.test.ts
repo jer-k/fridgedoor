@@ -81,7 +81,7 @@ it.effect(
 
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(MonthViewNoDeps, props);
-      const overflow = button(`1 more event, ${dateLabel("2026-03-16")}`);
+      const overflow = button(`+1 more event, ${dateLabel("2026-03-16")}`);
 
       yield* play.expect(button(/^Library sale,/)).toExist();
       yield* play.expect(button(/^School fair,/)).toExist();

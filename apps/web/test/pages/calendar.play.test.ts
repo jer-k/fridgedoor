@@ -882,7 +882,7 @@ it.effect("opens Month dates and overflow in Agenda and discards delayed member 
       });
 
       const brunch = button(/New Year brunch/);
-      const overflow = button(`1 more event, ${calendarDateLabel(busyDate, locale)}`);
+      const overflow = button(`+1 more event, ${calendarDateLabel(busyDate, locale)}`);
       const details = HtmlLocator.role("dialog", { name: "New Year brunch" });
 
       yield* play.click(brunch);
