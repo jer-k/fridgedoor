@@ -7,10 +7,15 @@ import { Deferred, Effect, Layer, Queue, Schema, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { HtmlLocator, HtmlPlay, TestMediaQueries } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { calendarDayRange, lastCalendarDate } from "../../src/calendar/day-range.ts";
+import {
+  calendarDateLabel,
+  calendarDayRange,
+  lastCalendarDate,
+} from "../../src/calendar/day-range.ts";
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
+import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
@@ -454,6 +459,38 @@ it.effect(
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
+it.effect("starts showing the current time when a pinned future day arrives", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse(from(tomorrow)) - 1_000);
+    const route = AppRoute.Calendar({ search: { ...search, calendarView: "day", date: tomorrow } });
+    const history = Router.memoryHistory(AppRoute.print(route));
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route });
+
+      const heading = button(
+        calendarDateLabel(tomorrow, Intl.DateTimeFormat().resolvedOptions().locale),
+      );
+
+      yield* play.expect(heading).toHaveAttributes({ "aria-current": false });
+      yield* TestClock.adjust(1_000);
+      yield* play.expect(heading).toHaveAttribute("aria-current", "date");
+      expect(history.current().url).toBe(AppRoute.print(route));
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
+);
+
 it.effect("browses across years without navigating and opens the selected leap day", () => {
   const originalSearch = { ...search, date: "2027-12-29" };
   const originalUrl = AppRoute.Calendar.href({ search: originalSearch });
@@ -546,5 +583,204 @@ it.effect("can open at the last Calendar date and disables dates beyond it", () 
     yield* play.focus(lastDay);
     yield* play.press("ArrowRight");
     yield* play.expect(lastDay).toBeFocused();
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("restores the view and date across week paging, resizing, and member changes", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const start = { ...search, date: "2026-12-28", calendarView: undefined };
+    const url = AppRoute.Calendar.href({ search: start });
+    const history = Router.memoryHistory(url);
+    const lateAda = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const oldEvent = eventOn("Ada’s New Year walk", "2027-01-01", "family");
+    const newEvent = eventOn("Max’s New Year swim", "2027-01-01", "pool");
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, {
+        route: AppRoute.Calendar({ search: start }),
+      });
+
+      const week = person("Week");
+
+      const columns = Locator.inside(
+        Locator.attr("data-current", ""),
+        Locator.attr("data-part", "day-column"),
+      );
+
+      const header = (date: string) =>
+        button(calendarDateLabel(date, Intl.DateTimeFormat().resolvedOptions().locale));
+
+      const monday = header("2026-12-28");
+      const thursday = header("2026-12-31");
+
+      yield* play.expect(person("Agenda")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(person("Month")).toBeAbsent();
+      yield* play.click(week);
+      yield* play.expect(columns).toHaveCount(7);
+      yield* play.focus(monday);
+      yield* play.press("PageDown");
+      yield* play.expect(header("2027-01-04")).toBeFocused();
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...start, calendarView: "week", date: "2027-01-04" } }),
+      );
+
+      history.go(-1);
+      yield* play.expect(monday).toExist();
+      yield* TestMediaQueries.set(compactCalendarMedia, true);
+      yield* play.expect(columns).toHaveCount(3);
+      yield* play.expect(thursday).toBeAbsent();
+      yield* play.focus(monday);
+      yield* play.press("PageDown");
+      yield* play.expect(thursday).toBeFocused();
+      yield* play.expect(header("2027-01-01")).toExist();
+      yield* play.expect(header("2027-01-02")).toExist();
+
+      yield* play.click(person("Max"));
+      yield* play.expect(button(/Max’s New Year swim/)).toExist();
+      yield* Deferred.succeed(lateAda, [oldEvent]);
+      yield* TestHost.settle;
+      yield* play.expect(button(/Ada’s New Year walk/)).toBeAbsent();
+
+      yield* play.click(person("Day"));
+      yield* play.expect(columns).toHaveCount(1);
+      yield* play.click(button("Next day"));
+      yield* play.expect(button(/Max’s New Year swim/)).toExist();
+
+      const daySearch = {
+        ...start,
+        date: "2027-01-01",
+        calendarView: "day",
+        member: "max",
+      } as const;
+
+      expect(history.current().url).toBe(AppRoute.Calendar.href({ search: daySearch }));
+      history.go(-2);
+      yield* play.expect(week).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(thursday).toExist();
+      yield* play.expect(person("Max")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(button(/Max’s New Year swim/)).toExist();
+      history.go(2);
+      yield* play.expect(person("Day")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(button(/Max’s New Year swim/)).toExist();
+      expect(history.current().url).toBe(AppRoute.Calendar.href({ search: daySearch }));
+
+      const today = button("Today");
+
+      yield* play.click(today);
+      yield* play.expect(today).toHaveAttribute("aria-disabled", "true");
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...daySearch, date: undefined } }),
+      );
+      history.go(-1);
+      yield* play.expect(button(/Max’s New Year swim/)).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer((args) => {
+            if (args.members?.[0] === "ada" && args.from === from("2026-12-31")) {
+              return Deferred.await(lateAda);
+            }
+
+            return Effect.succeed(
+              args.members?.[0] === "max" &&
+                args.from <= newEvent.startInstant &&
+                args.to > newEvent.startInstant
+                ? [newEvent]
+                : [],
+            );
+          }),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
+);
+
+it.effect("shows overlapping events and read-only details and refreshes the active day", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const daySearch = { ...search, calendarView: "day" } as const;
+    const history = Router.memoryHistory(AppRoute.Calendar.href({ search: daySearch }));
+    const signals = yield* Queue.unbounded<"changed">();
+    const boundary = Temporal.Instant.from(from(date));
+
+    const overnight = timed(
+      "Overnight train",
+      boundary.subtract({ minutes: 45 }).toString(),
+      boundary.add({ minutes: 60 }).toString(),
+      "family",
+    );
+
+    const overlapping = timed(
+      "Early breakfast",
+      boundary.add({ minutes: 15 }).toString(),
+      boundary.add({ minutes: 90 }).toString(),
+      "family",
+    );
+
+    let events: ReadonlyArray<Occurrence> = [overnight, overlapping];
+    let subscribed = false;
+
+    const changes = Stream.unwrap(
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          subscribed = true;
+
+          return Stream.fromQueue(signals);
+        }),
+        () =>
+          Effect.sync(() => {
+            subscribed = false;
+          }),
+      ),
+    );
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, {
+        route: AppRoute.Calendar({ search: daySearch }),
+      });
+
+      const train = button(/Overnight train/);
+      const details = HtmlLocator.role("dialog", { name: "Overnight train" });
+      const schedule = HtmlLocator.role("dialog", { name: /Schedule for/ });
+
+      yield* play.expect(train).toHaveAttribute("data-continues-before", "");
+      yield* play.expect(button(/Early breakfast/)).toExist();
+      yield* play.click(
+        button(calendarDateLabel(date, Intl.DateTimeFormat().resolvedOptions().locale)),
+      );
+      yield* play.click(Locator.inside(schedule, train));
+      yield* play.expect(details).toExist();
+      yield* play.expect(Locator.inside(details, button("Close"))).toBeFocused();
+      yield* play.expect(Locator.inside(details, Locator.text("Ada"))).toExist();
+      yield* play.expect(Locator.inside(details, Locator.text("Family"))).toExist();
+
+      events = [overlapping];
+      yield* Queue.offer(signals, "changed");
+      yield* play.expect(details).toBeAbsent();
+      yield* play.expect(train).toBeAbsent();
+      yield* play.expect(button(/Early breakfast/)).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, changes),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(({ from: start }) =>
+            Effect.sync(() => (start === from(date) ? events : [])),
+          ),
+        ),
+      ),
+      Effect.scoped,
+    );
+
+    expect(subscribed).toBe(false);
   }).pipe(Effect.provide(TestHost.layer())),
 );

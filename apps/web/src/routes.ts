@@ -8,6 +8,8 @@ const tasksSearch = {
   density: Schema.optional(Schema.Literal("wall")),
 };
 
+export const HouseholdCalendarView = Schema.Literals(["agenda", "day", "week"]);
+
 const readViewId = Schema.decodeUnknownOption(Schema.String);
 
 const redirectToTasks: Route.Redirect["to"] = (_, search) =>
@@ -25,7 +27,7 @@ export const AppRoute = Route.union(
       search: {
         ...tasksSearch,
         date: Schema.optional(CalendarDate),
-        calendarView: Schema.optional(Schema.Literal("agenda")),
+        calendarView: Schema.optional(HouseholdCalendarView),
         member: Schema.optional(Id),
       },
     }),
@@ -35,3 +37,5 @@ export const AppRoute = Route.union(
   },
   Route.redirect("/", redirectToTasks),
 );
+
+export const CalendarRoute = AppRoute.subset(["Calendar"]);

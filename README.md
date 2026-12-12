@@ -52,13 +52,19 @@ assignment changes, or skip and undo-skip actions.
 
 ## Calendar
 
-Open **Calendar** in the main navigation to browse one local day at a time. Select a person
-to see events from their calendars, or choose **Everyone** for the household agenda. Select
-an event to read its details. Open pages refresh when the household calendar changes.
+Open **Calendar** to browse the household schedule. **Agenda** lists one day’s events.
+**Day** and **Week** show events by time. Week starts on Monday on wider screens and
+shows three consecutive dates at a time on phones. Swipe the schedule sideways or use
+the date controls to move between periods. Select a date heading to list its events,
+including overlapping appointments.
+
+Select a person to see their calendars, or choose **Everyone** for the household schedule.
+Select an event to read its details. Open pages refresh when the household calendar changes.
 
 Share a specific day and person with a link such as
-`/calendar?date=2026-12-12&calendarView=agenda&member=ada`. With no date, Calendar follows the
-display’s local day. **Today** clears the date and resumes following the display at midnight.
+`/calendar?date=2026-12-12&calendarView=agenda&member=ada`. Use `calendarView=day` or
+`calendarView=week` for a time grid. With no date, Calendar follows the display’s local day.
+**Today** clears the date and resumes following the display at midnight.
 The person filter travels between Today and Calendar. Omit `member` for Everyone or add
 `density=wall` for the wall layout.
 

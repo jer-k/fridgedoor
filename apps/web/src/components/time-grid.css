@@ -189,6 +189,36 @@
   background: var(--fd-orchard-warning);
 }
 
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] {
+  --fd-calendar-hour-gutter: 3em;
+  --fd-calendar-column-unit: 0px;
+
+  block-size: 100%;
+  border: 0;
+}
+
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] [data-part="frame"] {
+  overflow: clip;
+}
+
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] [data-part="schedule"] {
+  inline-size: 100%;
+}
+
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view]
+  :is([data-part="day-band"], [data-part="scroller"]) {
+  touch-action: pan-y pinch-zoom;
+}
+
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] [data-part="time-slot"]::before {
+  content: none;
+}
+
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] [data-part="time-slot"] {
+  inline-size: 100%;
+  border-inline-end: 0;
+}
+
 @media (forced-colors: active) {
   .fd-time-grid[data-calendar-root][data-view] button[data-selected] {
     border-color: Highlight;

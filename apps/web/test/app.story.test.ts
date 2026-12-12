@@ -33,13 +33,14 @@ it("round-trips the Calendar URL and removes invalid or repeated Calendar inputs
     view: "by-person",
     density: "wall",
     date: "2026-12-12",
-    calendarView: "agenda",
     member: "Ada + Lee",
   } as const;
 
-  const route = AppRoute.Calendar({ search });
+  for (const calendarView of ["agenda", "day", "week"] as const) {
+    const route = AppRoute.Calendar({ search: { ...search, calendarView } });
 
-  expect(AppRoute.parse(AppRoute.print(route))).toEqual(Option.some(route));
+    expect(AppRoute.parse(AppRoute.print(route))).toEqual(Option.some(route));
+  }
 
   const badLink = AppRoute.resolve(
     "/calendar?date=2026-02-29&calendarView=month&member=ada&member=max&view=by-person&density=wall",

@@ -21,10 +21,12 @@ export interface ViewSwitcherOptions<M> {
   readonly key: string;
   /** The calendar owner's current selection. */
   readonly value: CalendarView;
+  /** Views available here, in reading and keyboard navigation order. */
+  readonly views?: ReadonlyArray<CalendarView> | undefined;
   /** Accessible group name. Defaults to “Calendar view” when omitted or blank. */
   readonly label?: string | undefined;
   /** Map a pick to a parent message. The parent decides when to update `value`. */
-  readonly onPick: (value: CalendarView) => M;
+  readonly onPick: (value: CalendarView) => M | undefined;
 }
 
 /**
@@ -42,16 +44,17 @@ export interface ViewSwitcherOptions<M> {
  */
 export function ViewSwitcher<M>(h: Html.H<M>, options: ViewSwitcherOptions<M>) {
   const label = options.label?.trim() || "Calendar view";
+  const availableItems = options.views?.map((value) => ({ value })) ?? items;
 
   return CalendarViewGroup(h, {
     key: options.key,
-    props: { value: options.value, items },
+    props: { value: options.value, items: availableItems },
     onEmit: { Picked: ({ value }) => options.onPick(value) },
     view: (group) =>
       group
         .root(h.div.class("fd-view-switcher").attr("aria-label", label))
         .children(
-          items.map(({ value }) =>
+          availableItems.map(({ value }) =>
             group
               .radio({ element: h.button.class("fd-view-switcher-radio"), value })
               .children(labels[value]),

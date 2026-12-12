@@ -1,3 +1,4 @@
+import type { Component } from "effect/ui";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DirectionProvider } from "effect/ui/kit";
@@ -147,8 +148,26 @@ export function keyboardStep(
   if (key === "ArrowRight") return sign;
 }
 
+type PagerBehavior = {
+  readonly init: () => PagerModel;
+  readonly update: {
+    readonly [Tag in PagerMessage["_tag"]]: (
+      context: Component.Update<
+        PagerModel,
+        PagerMessage,
+        PagerEvents,
+        PagerProps,
+        {},
+        PagerMessage,
+        NonNullable<typeof PagerDef.reads>
+      >,
+      message: Extract<PagerMessage, { readonly _tag: Tag }>,
+    ) => PagerModel | Component.Step<PagerModel, PagerMessage, PagerEvents>;
+  };
+};
+
 /** Controlled request, animation acknowledgement, and announcement behavior. */
-export const pagerBehavior: Pick<Parameters<typeof PagerDef.make>[0], "init" | "update"> = {
+export const pagerBehavior: PagerBehavior = {
   init: () => ({ motion: "idle", revision: 0, requested: null, announced: null, jumped: false }),
   update: {
     PressedControl: ($, { step, reason }) => {

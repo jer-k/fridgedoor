@@ -1,6 +1,6 @@
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { MemberDetails } from "@fridgedoor/domain/calendar";
-import { View } from "effect/ui";
+import { type Renderer, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { EventCard } from "./event-card.ts";
@@ -43,12 +43,15 @@ export function dayDetails<M>(
   h: Html.H<M>,
   dateLabel: string,
   occurrences: ReadonlyArray<Occurrence>,
+  schedule?: View.Content<M>,
 ): Details<M> {
+  const summary = h.p.children(
+    `${occurrences.length} scheduled · ${occurrences.filter((item) => !("startInstant" in item)).length} all day`,
+  );
+
   return {
     title: `Schedule for ${dateLabel}`,
-    content: h.p.children(
-      `${occurrences.length} scheduled · ${occurrences.filter((item) => !("startInstant" in item)).length} all day`,
-    ),
+    content: schedule === undefined ? summary : h.div(summary, schedule),
   };
 }
 
@@ -57,13 +60,16 @@ export function calendarDetailsId<M>(h: Html.H<M>) {
   return h.id("calendar-details");
 }
 
-/** A read-only event or day summary. Pass the current trigger's ID to return focus there. */
+/** A read-only event or day summary with an optional opener ID and close button ref for focus. */
 export function CalendarDetails<M>(
   h: Html.H<M>,
   details: Details<M> | null,
   onClose: M,
   triggerId?: string,
+  closeRef?: Renderer.Ref<HTMLButtonElement>,
 ) {
+  const close = h.button.class("calendar-action");
+
   return Dialog(h, {
     props: {
       id: calendarDetailsId(h),
@@ -96,7 +102,9 @@ export function CalendarDetails<M>(
                   details && "title" in details && dialog.title(h.h2).children(details.title),
                   details?.content,
                   dialog
-                    .initialFocus(dialog.close(h.button.class("calendar-action")))
+                    .initialFocus(
+                      dialog.close(closeRef === undefined ? close : close.ref(closeRef)),
+                    )
                     .children("Close"),
                 ),
             ),

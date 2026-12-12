@@ -7,6 +7,7 @@ import {
 } from "#components/calendar-details";
 import { DateNavigator } from "#components/date-navigator";
 import { MemberPicker } from "#components/member-picker";
+import { ViewSwitcher } from "#components/view-switcher";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
@@ -14,28 +15,30 @@ import { Id, Member, StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Effect, Equal, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlSubscription } from "effect/ui/html";
 import { calendarClockMessageFields, visibleCalendarClock } from "../calendar/calendar-clock.ts";
 import {
   CalendarDate,
+  calendarDateLabel,
   calendarDayRange,
-  firstCalendarDate,
-  lastCalendarDate,
+  calendarPeriod,
+  calendarPeriodLabel,
   occurrencesOnDay,
 } from "../calendar/day-range.ts";
 import { JumpToDate } from "../calendar/jump-to-date.ts";
-import { AppRoute } from "../routes.ts";
+import { CalendarTimeViewsNoDeps, compactCalendarMedia } from "../calendar/time-views.ts";
+import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "../calendar/calendar.css";
-
-const CalendarRoute = AppRoute.subset(["Calendar"]);
 
 const { day } = AgendaEvents.cases.PressedDay.fields;
 
 const { calendarId, occurrenceId } = AgendaEvents.cases.PressedOccurrence.fields;
 
 const eventFields = { day, calendarId, occurrenceId };
+
+const stepLabels = { 1: "day", 3: "3 days", 7: "week" };
 
 const Selection = UiSchema.TaggedEnum({ Day: { day }, Event: eventFields });
 
@@ -53,9 +56,11 @@ const PageMessage = UiSchema.TaggedEnum({
   ClickedRetry: {},
   PickedDate: { date: Schema.optional(CalendarDate) },
   PickedMember: { memberId: Schema.NullOr(Id) },
+  PickedView: { view: HouseholdCalendarView },
+  ChangedCalendarWidth: { compact: Schema.Boolean },
 });
 
-/** Refresh the agenda and the roster and calendar metadata it displays. */
+/** Refresh the calendar and the roster and calendar metadata it displays. */
 export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
   "calendar/RefreshCalendar",
   {
@@ -118,13 +123,6 @@ function visibleDetails(
 
   return { selection: available ? selection : null, occurrence };
 }
-
-const dateLabel = (date: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, {
-    calendar: "gregory",
-    dateStyle: "full",
-    timeZone: "UTC",
-  }).format(Date.parse(date));
 
 function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
   return h.div
@@ -213,7 +211,7 @@ const DayAgenda = Html.component({
     const details = occurrence
       ? eventDetails(h, occurrence, locale, timeZone, { calendarName: calendar?.value.name, owner })
       : selection?._tag === "Day"
-        ? dayDetails(h, dateLabel(date, locale), occurrences)
+        ? dayDetails(h, calendarDateLabel(date, locale), occurrences)
         : null;
 
     const detailTriggerId = (event: AgendaEvents) => agendaDetailTriggerId(h, event);
@@ -259,6 +257,7 @@ export const CalendarPageNoDeps = Html.component({
     timeZone: Schema.String,
     locale: Schema.String,
     visible: Schema.Boolean,
+    compact: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
   }),
   message: PageMessage,
@@ -271,10 +270,11 @@ export const CalendarPageNoDeps = Html.component({
   init: () => {
     const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
 
-    return { timeZone, locale, visible: false, now: null };
+    return { timeZone, locale, visible: false, compact: false, now: null };
   },
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
+    ChangedCalendarWidth: ($, { compact }) => $.evolve({ compact }),
     SampledCalendarClock: ($, { now }) => $.evolve({ now, visible: true }),
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
@@ -302,9 +302,25 @@ export const CalendarPageNoDeps = Html.component({
           },
         ).pipe(Command.asNoop),
       ),
+    PickedView: ($, { view }) =>
+      view === ($.props.route.search.calendarView ?? "agenda")
+        ? $.model
+        : $.run(
+            Router.patchSearch(
+              AppRoute,
+              $.props.route,
+              { calendarView: view },
+              {
+                history: "push",
+              },
+            ).pipe(Command.asNoop),
+          ),
   },
   subscriptions: ({ model }) => [
     visibleCalendarClock,
+    HtmlSubscription.onMediaQuery(compactCalendarMedia, (compact) =>
+      PageMessage.ChangedCalendarWidth({ compact }),
+    ),
     model.visible &&
       Subscription.make(
         "household-changes",
@@ -312,8 +328,9 @@ export const CalendarPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Calendar · fridgedoor")],
-  view: (h, { timeZone, locale, now }) => {
-    const { date: requestedDate, member, density } = h.props.route.search;
+  view: (h, { timeZone, locale, now, compact }) => {
+    const { route } = h.props;
+    const { date: requestedDate, member, density, calendarView = "agenda" } = route.search;
     const { calendars, members } = h.queries;
     const roster = Option.getOrUndefined(AsyncResult.value(members));
 
@@ -323,6 +340,9 @@ export const CalendarPageNoDeps = Html.component({
         : Temporal.Instant.from(now).toZonedDateTimeISO(timeZone).toPlainDate().toString();
 
     const date = requestedDate ?? today;
+    const dayCount = calendarView === "week" ? (compact ? 3 : 7) : 1;
+    const period = date === undefined ? undefined : calendarPeriod(date, dayCount);
+    const step = stepLabels[dayCount];
 
     const calendar = () => {
       if (AsyncResult.isFailure(calendars) || AsyncResult.isFailure(members)) {
@@ -333,6 +353,7 @@ export const CalendarPageNoDeps = Html.component({
         roster === undefined ||
         !AsyncResult.isSuccess(calendars) ||
         now === null ||
+        today === undefined ||
         date === undefined
       ) {
         return CalendarFeedback(h, null, PageMessage.ClickedRetry());
@@ -347,10 +368,24 @@ export const CalendarPageNoDeps = Html.component({
           );
       }
 
-      return DayAgenda(h, {
-        key: JSON.stringify([date, member]),
-        props: { date, now, timeZone, locale, member, members: roster, calendars: calendars.value },
-      });
+      const memberIds = new Set(roster.map(({ id }) => id));
+
+      const visibleCalendars = calendars.value.filter(({ ownerId }) =>
+        member === undefined ? ownerId === null || memberIds.has(ownerId) : ownerId === member,
+      );
+
+      const display = { date, timeZone, locale, members: roster, calendars: visibleCalendars };
+
+      return calendarView === "agenda"
+        ? DayAgenda(h, {
+            key: JSON.stringify([date, member]),
+            props: { ...display, now, member },
+          })
+        : CalendarTimeViewsNoDeps(h, {
+            key: JSON.stringify([calendarView, dayCount, member]),
+            props: { ...display, route, view: calendarView, dayCount, today },
+            onEmit: { ClickedRetry: () => PageMessage.ClickedRetry() },
+          });
     };
 
     return h.section
@@ -358,27 +393,31 @@ export const CalendarPageNoDeps = Html.component({
       .attr("data-density", density ?? "standard")
       .children(
         h.h1("Calendar"),
+        ViewSwitcher(h, {
+          key: "calendar-view",
+          value: calendarView,
+          views: HouseholdCalendarView.literals,
+          onPick: (view) => (view === "month" ? undefined : PageMessage.PickedView({ view })),
+        }),
         date !== undefined &&
-          today !== undefined &&
           now !== null &&
+          period !== undefined &&
           DateNavigator(h, {
-            label: dateLabel(date, locale),
-            previousLabel: "Previous day",
-            nextLabel: "Next day",
-            previousDisabled: date <= firstCalendarDate,
-            nextDisabled: date >= lastCalendarDate,
+            label: calendarPeriodLabel(
+              period.dateAt(period.index),
+              period.daysAt(period.index),
+              locale,
+            ),
+            previousLabel: `Previous ${step}`,
+            nextLabel: `Next ${step}`,
+            previousDisabled: period.index === 0,
+            nextDisabled: period.index === period.max,
             todayDisabled: requestedDate === undefined,
             onPrevious: PageMessage.PickedDate({
-              date:
-                date <= firstCalendarDate
-                  ? date
-                  : Temporal.PlainDate.from(date).subtract({ days: 1 }).toString(),
+              date: period.index === 0 ? date : period.dateIn(period.index - 1),
             }),
             onNext: PageMessage.PickedDate({
-              date:
-                date >= lastCalendarDate
-                  ? date
-                  : Temporal.PlainDate.from(date).add({ days: 1 }).toString(),
+              date: period.index === period.max ? date : period.dateIn(period.index + 1),
             }),
             onToday: PageMessage.PickedDate({}),
             action: JumpToDate(h, {
