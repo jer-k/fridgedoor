@@ -921,6 +921,76 @@ it.effect("refreshes a deadline with the Today clock and keeps rows on a failed 
   }),
 );
 
+for (const change of ["member", "day"]) {
+  it.effect(`enables fresh chores after a ${change} change during an overdue refresh`, () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(midnight - 10_000);
+      const writes: Array<string> = [];
+      const changes = yield* Queue.unbounded<"changed">();
+      let stalled = false;
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(ControlledToday, {});
+        const first = checkbox("Pack lunch");
+        const second = checkbox("Wash fruit");
+
+        yield* play.click(first);
+        yield* TestClock.adjust("9 seconds");
+        yield* play
+          .expect(first)
+          .toHaveAttributes({ "aria-disabled": "true", "aria-readonly": "true" });
+        yield* play.click(first);
+        yield* play.expect(HtmlLocator.role("alert")).toHaveText(/Chore saved/);
+        expect(writes).toEqual(["Pack lunch"]);
+
+        if (change === "member") yield* play.click(person("Ada"));
+        else yield* TestClock.adjust("1 second");
+
+        yield* play.expect(Locator.and(second, Locator.attr("aria-disabled", "true"))).toBeAbsent();
+        yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
+        stalled = true;
+        yield* Queue.offer(changes, "changed");
+        yield* TestHost.settle;
+        yield* play.expect(Locator.and(second, Locator.attr("aria-disabled", "true"))).toBeAbsent();
+        yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
+        yield* play.click(second);
+        expect(writes).toEqual(["Pack lunch", "Wash fruit"]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            TestHost.layer(),
+            RefreshToday.layer,
+            emptyDepartures,
+            noWeather,
+            emptyCountdowns,
+            emptyDinner,
+            WriteTodayChore.toLayer(({ target }) =>
+              Effect.sync(() => {
+                writes.push(target.taskId);
+              }),
+            ),
+            Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
+            ListCalendars.toLayer(() => Effect.succeed([])),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(() => Effect.succeed([])),
+            ListTaskOccurrences.toLayer(({ from, members }) => {
+              const fresh = from === "2026-12-02T08:00:00Z" || members?.includes("ada");
+
+              return stalled || (!fresh && writes.length > 0)
+                ? Effect.never
+                : Effect.succeed([
+                    exampleOccurrence(fresh ? "Wash fruit" : "Pack lunch", {
+                      day: from.slice(0, 10),
+                    }),
+                  ]);
+            }),
+          ),
+        ),
+      );
+    }),
+  );
+}
+
 it.effect("accepts a second slot while the first write's refresh is still pending", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(midnight);

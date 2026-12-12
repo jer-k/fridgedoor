@@ -830,7 +830,7 @@ test.describe("Today dashboard", () => {
     await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
   });
 
-  for (const recovery of ["Retry chores", "a later household change"]) {
+  for (const recovery of ["Retry chores", "a later household change", "repeated live updates"]) {
     test(`recovers Today chores with ${recovery} when the read after a check stalls`, async ({
       page,
       request,
@@ -949,6 +949,29 @@ test.describe("Today dashboard", () => {
         const idleBlocker = page.locator(".today-dashboard[data-prevent-idle]");
         await expect(idleBlocker).toHaveCount(1);
         await expect(check).toHaveAttribute("aria-description", "Saving…");
+
+        if (recovery === "repeated live updates") {
+          for (const id of ["bea", "pat"]) {
+            await page.clock.runFor(6_000);
+
+            const refreshed = page.waitForRequest(`${api}/task-occurrences?*`);
+
+            const member = await request.post(`${api}/members`, {
+              data: { id, name: id, colour: "#27634c" },
+            });
+
+            expect(member.status()).toBe(201);
+            await refreshed;
+          }
+
+          await expect(idleBlocker).toHaveCount(0);
+          await expect(check).toBeDisabled();
+          await expect(check).not.toHaveAttribute("aria-description", "Saving…");
+          await expect(chores.getByRole("alert")).toContainText("Chore saved");
+          await check.press("Space");
+          expect(writes).toBe(1);
+        }
+
         await page.clock.runFor(9_000);
 
         await expect(chores.getByRole("alert")).toHaveText("Couldn’t load today’s chores.");
@@ -997,6 +1020,7 @@ test.describe("Today dashboard", () => {
         expect(writes).toBe(1);
       } finally {
         release.resolve();
+        await Promise.all(heldResponses);
       }
     });
   }
