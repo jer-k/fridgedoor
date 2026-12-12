@@ -730,6 +730,8 @@ test.describe("Calendar Agenda route", () => {
     await expect(train).toBeFocused();
 
     await max.press("Enter");
+    await expect(ada).toBeChecked();
+    await max.press("Space");
     await expect(page).toHaveURL(agendaUrl("2026-03-08", "max"));
     await expect(max).toHaveAttribute("aria-checked", "true");
     await expect(max).toBeFocused();
