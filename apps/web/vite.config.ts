@@ -27,8 +27,8 @@ const workbenchCases = [
 const workbenchBase = [
   "/src/styles.css",
   "@fridgedoor/calendar/ui/base.css",
-  "@fridgedoor/components/pager/base.css",
   "@fridgedoor/components/swipe-actions/base.css",
+  "@fridgedoor/components/pager/base.css",
   "@fridgedoor/components/lightbox/base.css",
   "@fridgedoor/components/overflow-group/base.css",
   "@fridgedoor/components/flip-clock/base.css",
