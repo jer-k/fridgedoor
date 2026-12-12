@@ -164,7 +164,7 @@ it.effect("keeps the latest person's plans and slots when earlier filter reads a
     const reads: Array<string> = [];
 
     yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ControlledToday, undefined);
+      const play = yield* HtmlPlay.make(ControlledToday, {});
       const adaHero = HtmlLocator.role("heading", { name: "Library visit" });
       const maxHero = HtmlLocator.role("heading", { name: "Swim lesson" });
       const adaSlot = checkbox("Pack bags, Ada");
@@ -274,7 +274,7 @@ it.effect("falls back to Everyone when the selected member disappears on refresh
     let roster = household;
 
     yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(ControlledToday, undefined);
+      const play = yield* HtmlPlay.make(ControlledToday, {});
       const hero = HtmlLocator.role("heading", { name: "Library visit" });
       const packed = checkbox("Pack lunch, Ada");
 
@@ -497,7 +497,7 @@ it.effect(
       let refetch = false;
 
       yield* Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(ControlledToday, undefined);
+        const play = yield* HtmlPlay.make(ControlledToday, {});
         const ada = checkbox("Pack lunches, Ada · Morning");
 
         const checked = (value: boolean) =>

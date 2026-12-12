@@ -444,6 +444,28 @@ test.describe("Today dashboard", () => {
     await expect(maxSlot).toBeVisible();
     await expect(chores.getByRole("status")).toHaveText("0 of 2 done");
 
+    const todayURL = `${emptyHousehold}/today${search}`;
+    await expect(page).toHaveURL(`${todayURL}&member=max`);
+    await page.reload();
+    await expect(max).toBeChecked();
+    await expect(maxHero).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(`${todayURL}&member=ada`);
+    await expect(ada).toBeChecked();
+    await expect(adaHero).toBeVisible();
+    await expect(maxSlot).toHaveCount(0);
+    await page.goForward();
+    await expect(max).toBeChecked();
+    await expect(maxHero).toBeVisible();
+    await everyone.tap();
+    await expect(page).toHaveURL(todayURL);
+    await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
+    await page.goto(`${todayURL}&member=unknown`);
+    await expect(everyone).toBeChecked();
+    await expect(page).toHaveURL(todayURL);
+    await max.tap();
+    await expect(max).toBeChecked();
+
     for (const path of ["calendars/max", "members/max"]) {
       const resource = await request.get(`${api}/${path}`);
       expect(resource.ok()).toBe(true);
