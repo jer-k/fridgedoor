@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { CalendarReadFailed, ListEventOccurrences } from "#queries/calendar";
+import { CalendarReadFailed, GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { assert, expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { OccurrenceQuery } from "@fridgedoor/domain/calendar";
@@ -11,11 +11,15 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { vi } from "vitest";
 import {
   MonthViewEvents,
-  MonthViewNoDeps,
+  MonthViewNoDeps as EditableMonthViewNoDeps,
   type MonthViewProps,
 } from "../../src/calendar/month-view.ts";
 import { household } from "../tasks/board-fixtures.ts";
 import { allDay, timed } from "../today/today-fixtures.ts";
+
+const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
+  Component.provide(GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed()))),
+);
 
 type Query = typeof OccurrenceQuery.Type;
 

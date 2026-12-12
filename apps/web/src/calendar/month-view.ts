@@ -1,7 +1,7 @@
 import { CalendarDetails, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
 import { MonthGridEvents, calendarOccurrenceId, renderMonthGrid } from "#components/month-grid";
-import { ListEventOccurrences } from "#queries/calendar";
+import { GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { monthWeeks } from "@fridgedoor/calendar/layout";
 import { TimeZone, UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { monthAtPage, pageOfMonth, shiftMonth } from "@fridgedoor/calendar/paging";
@@ -12,6 +12,8 @@ import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "eff
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Api } from "../services/api.ts";
 import { CalendarDate, firstCalendarDate, lastCalendarDate } from "./day-range.ts";
+import { OpenEventEditor } from "./event-draft.ts";
+import { EditLocalEventAction } from "./event-editor.ts";
 import "./month-view.css";
 
 const lastPage = pageOfMonth(firstCalendarDate, lastCalendarDate);
@@ -48,12 +50,14 @@ export const MonthViewProps = Schema.Struct({
   member: Schema.optional(Id),
   members: Schema.Array(Member),
   calendars: Schema.Array(StoredCalendar),
+  editable: Schema.optionalKey(Schema.Boolean),
 });
 
 /** A controlled month change, or a request to show a date in Agenda. */
 export const MonthViewEvents = UiSchema.TaggedEnum({
   RequestedMonthDate: { date: CalendarDate },
   RequestedDateAgenda: { date: CalendarDate },
+  ClickedEditEvent: OpenEventEditor.fields,
 });
 
 const { day, calendarId, occurrenceId } = MonthGridEvents.cases.PressedOccurrence.fields;
@@ -69,6 +73,7 @@ const MonthViewMessage = UiSchema.TaggedEnum({
   ChangedDate: {},
   LeftMonthView: {},
   ClosedDetails: {},
+  ClickedEditEvent: OpenEventEditor.fields,
   LostSelection: {},
   ClickedRetry: {},
 });
@@ -204,6 +209,8 @@ export const MonthViewNoDeps = Html.component({
         focus: null,
       }),
     ClosedDetails: ($) => $.evolve({ selected: null }),
+    ClickedEditEvent: ($, target) =>
+      $.evolve({ selected: null }).emit(MonthViewEvents.ClickedEditEvent(target)),
     LostSelection: ($) => $.evolve({ selected: null }),
     ClickedRetry: ($) =>
       $.run(RetryOccurrences.make(occurrenceQuery($.props)).pipe(Command.asNoop)),
@@ -243,6 +250,11 @@ export const MonthViewNoDeps = Html.component({
 
     const detailTriggerId = (day: string, occurrenceId: string) =>
       h.id("month-event", JSON.stringify([day, occurrenceId]));
+
+    const triggerId =
+      occurrence && selected
+        ? detailTriggerId(selected.day, calendarOccurrenceId(occurrence))
+        : undefined;
 
     const details =
       occurrence && calendar
@@ -316,8 +328,13 @@ export const MonthViewNoDeps = Html.component({
         h,
         details,
         MonthViewMessage.ClosedDetails(),
-        occurrence && selected
-          ? detailTriggerId(selected.day, calendarOccurrenceId(occurrence))
+        triggerId,
+        undefined,
+        h.props.editable && occurrence && calendar?.source === "local" && triggerId !== undefined
+          ? EditLocalEventAction(h, {
+              props: { occurrence, timeZone, triggerId },
+              onEmit: { ClickedEditEvent: MonthViewMessage.ClickedEditEvent },
+            })
           : undefined,
       ),
     );
@@ -326,5 +343,7 @@ export const MonthViewNoDeps = Html.component({
 
 /** Read-only month view with the HTTP occurrence query supplied. */
 export const MonthView = MonthViewNoDeps.pipe(
-  Component.provide(ListEventOccurrences.layer.pipe(Layer.provide(Api.layer))),
+  Component.provide(
+    Layer.merge(ListEventOccurrences.layer, GetStoredEvent.layer).pipe(Layer.provide(Api.layer)),
+  ),
 );
