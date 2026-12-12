@@ -284,8 +284,8 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   };
 
   const lists = `${emptyHousehold}/lists${search}&list=${source.id}`;
-  const staleVersion = "earlier-version";
-  const expectedVersions = [staleVersion, template.version];
+  const stale = { ...template, name: "Camping (earlier)", version: "earlier-version" };
+  const expectedVersions = [stale.version, template.version];
   const catalogReads = new WeakMap<Request, number>();
   let completedDeletes = 0;
 
@@ -295,7 +295,7 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
     catalogReads.set(req, completedDeletes);
 
     if (completedDeletes === 0) {
-      await route.fulfill({ json: [{ ...template, version: staleVersion }] });
+      await route.fulfill({ json: [stale] });
     } else {
       await route.continue();
     }
@@ -338,10 +338,11 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   await page.goto(lists);
   await launch(page).press("Enter");
   const dialog = chooser(page);
-  await dialog.getByRole("combobox", { name: "Template" }).selectOption({ label: "Camping" });
+  await dialog.getByRole("combobox", { name: "Template" }).selectOption({ label: stale.name });
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   const confirm = page.getByRole("dialog", { name: "Delete template?" });
   const remove = confirm.getByRole("button", { name: "Confirm delete" });
+  await expect(confirm).toContainText(`Delete “${stale.name}”?`);
   await expect(remove).toBeEnabled();
   await advanceIdle();
   await expect(page).toHaveURL(lists);
@@ -352,9 +353,11 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   expect(await (await reloaded).json()).toEqual([template]);
   await expect(await request.get(templateUrl)).toBeOK();
   await expect(confirm).toBeHidden();
+  await expect(dialog.getByRole("option", { name: template.name, exact: true })).toHaveCount(1);
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   await expect(remove).toBeEnabled();
-  expect(versions).toEqual([staleVersion]);
+  await expect(confirm).toContainText(`Delete “${template.name}”?`);
+  expect(versions).toEqual([stale.version]);
   const refreshed = waitForCatalog(2);
   await remove.press("Enter");
 
