@@ -140,4 +140,4 @@ export const CalendarPagerCases = Case.make(CalendarPagerExample, {
   rtl: { props: { ...months, direction: "rtl" } },
   "native-scroller": { props: { ...months, nativeScroller: true } },
   "held-period": { props: { ...months, acceptRequests: false } },
-});
+} as const);
