@@ -59,7 +59,11 @@ export const TrackSwipeActions = Mount.makeStream(
         let blurredOnClose = false;
         const listening = new AbortController();
 
-        const overflows = () => actions.scrollWidth > actions.clientWidth + scrollEndSlack;
+        const overflows = () => {
+          const slack = actions.hasAttribute("data-overflowing") ? scrollEndSlack : 0;
+
+          return actions.scrollWidth > actions.clientWidth + slack;
+        };
 
         const syncOverflow = () =>
           actions.toggleAttribute("data-overflowing", args.open && overflows());
@@ -121,9 +125,10 @@ export const TrackSwipeActions = Mount.makeStream(
             actions.addEventListener(
               "focusin",
               ({ target }) => {
-                if (args.open && target instanceof Element && overflows()) {
-                  revealFocusedAction(actions, target);
-                }
+                if (!args.open || !(target instanceof Element)) return;
+
+                syncOverflow();
+                if (actions.hasAttribute("data-overflowing")) revealFocusedAction(actions, target);
               },
               { signal: listening.signal },
             );

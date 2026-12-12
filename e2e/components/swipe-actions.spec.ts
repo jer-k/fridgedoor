@@ -78,6 +78,12 @@ for (const variant of ["open", "open-rtl"]) {
     await snooze.focus();
     await expect(snooze).toBeFocused();
     await expect(snooze).toBeInViewport({ ratio: fullyVisible });
+    await page.keyboard.press("Shift+Tab");
+    await expect(pin).toBeFocused();
+    await expect(pin).toBeInViewport({ ratio: fullyVisible });
+    await page.keyboard.press("Tab");
+    await expect(snooze).toBeFocused();
+    await expect(snooze).toBeInViewport({ ratio: fullyVisible });
   });
 }
 
@@ -186,6 +192,21 @@ test("a vertical Pager and a nested swipe row each handle their own axis", async
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
   await drag(page, row, input, -0.6, true, "vertical");
+  await expect(pager.getByRole("heading", { name: "Tomorrow's reminders" })).toBeInViewport();
+});
+
+test("a vertical touch drag on a visible action reaches the enclosing Pager", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Touch drag uses the Chromium DevTools Protocol");
+  await setReducedMotion(page, "reduce");
+  await page.goto(`${workbenchURL}PagedSwipeActionsExample/vertical?bare`);
+  const pager = page.getByRole("region", { name: "Reminder pages" });
+  await pager.getByRole("button", { name: "Row actions" }).tap();
+  const pin = pager.getByRole("button", { name: "Pin" });
+  await expect(pin).toBeInViewport({ ratio: fullyVisible });
+  await drag(page, pin, "touch", -1, true, "vertical");
   await expect(pager.getByRole("heading", { name: "Tomorrow's reminders" })).toBeInViewport();
 });
 
