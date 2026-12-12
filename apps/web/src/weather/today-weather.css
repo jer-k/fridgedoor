@@ -1,0 +1,40 @@
+.today-weather {
+  min-inline-size: 0;
+  color: var(--fd-orchard-ink);
+  font-size: var(--fd-orchard-text-size);
+}
+
+.today-weather p {
+  margin: 0;
+}
+
+.today-weather-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  line-height: 1.25;
+}
+
+.today-weather-conditions strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.today-weather-conditions small,
+.today-weather-credit {
+  color: var(--fd-orchard-muted);
+}
+
+.today-weather-credit {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.today-weather-credit a {
+  color: var(--fd-orchard-accent);
+  text-underline-offset: 0.15em;
+}
+
+.today-dashboard[data-density="wall"] .today-weather {
+  font-size: var(--fd-orchard-wall-text);
+}

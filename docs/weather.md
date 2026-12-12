@@ -18,6 +18,14 @@ Backups made before clearing the location can still contain them. When
 refreshing weather, the server sends the coordinates to Open-Meteo, whose
 logs can retain them for up to 90 days. [Open-Meteo terms of service](https://open-meteo.com/en/terms)
 
+On a private install with the provider enabled, open **Settings → Weather**.
+Enter the latitude and longitude in decimal degrees with up to one decimal
+place, pick a temperature unit, and save. **Clear weather location** removes
+the saved coordinates and turns weather off on every display. Today shows
+the current conditions and, when available, the high and low for the current
+day at the forecast location. It labels older readings and omits weather
+when no usable reading is available.
+
 ## Read and update settings
 
 `GET /api/weather/settings` returns `version`, `unit`, `location`, and

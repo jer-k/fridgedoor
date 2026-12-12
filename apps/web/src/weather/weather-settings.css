@@ -1,0 +1,51 @@
+.weather-settings form,
+.weather-fields label {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.weather-settings form {
+  gap: 0.75rem;
+}
+
+.weather-settings form p {
+  margin: 0;
+  color: var(--fd-orchard-muted);
+}
+
+.weather-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+}
+
+.weather-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.weather-settings :is(input, select, button) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: var(--fd-orchard-touch-target);
+  padding-inline: 0.625rem;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font: inherit;
+}
+
+.weather-settings :is(input, select, button):disabled {
+  color: var(--fd-orchard-muted);
+}
+
+.weather-settings :is(input, select, button):focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.weather-settings [role="alert"] {
+  color: var(--fd-orchard-warning);
+}

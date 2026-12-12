@@ -10,6 +10,7 @@ import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { CountdownSettings } from "../countdowns/countdown-settings.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { Api } from "../services/api.ts";
+import { WeatherSettings } from "../weather/weather-settings.ts";
 
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
@@ -29,6 +30,7 @@ export const SettingsPageNoDeps = Html.component({
       CountdownSettings(h, { props: { locale } }),
       DisplaySettings(h, {}),
       NightScheduleSettings(h, {}),
+      WeatherSettings(h, {}),
       h.section.class("settings-panel").children(
         h.h2("About"),
         h.p.attr("role", "status").children(

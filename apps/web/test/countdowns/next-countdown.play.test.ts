@@ -14,7 +14,7 @@ import {
   TodayDashboardNoDeps,
   WriteTodayChore,
 } from "../../src/today/today-dashboard.ts";
-import { emptyDinner } from "../today/today-fixtures.ts";
+import { emptyDinner, noWeather } from "../today/today-fixtures.ts";
 
 it.effect(
   "uses the current display date when countdowns arrive late, at midnight, and on wake",
@@ -62,6 +62,7 @@ it.effect(
             ListEventOccurrences.toLayer(() => Effect.succeed([])),
             ListTaskOccurrences.toLayer(() => Effect.succeed([])),
             RefreshToday.layer,
+            noWeather,
             WriteTodayChore.toLayer(() => Effect.die("Unexpected chore write")),
             Layer.succeed(HouseholdChanges, Stream.never),
           ),
