@@ -73,6 +73,19 @@ Share a specific day and person with a link such as
 The person filter travels between Today and Calendar. Omit `member` for Everyone or add
 `density=wall` for the wall layout.
 
+## Calendar settings
+
+Open **Settings → Calendars** to create a local calendar. Give it a name and
+colour, choose a time zone or keep your device's default, and choose a household
+member or **No owner**. Use **Change owner** on a local calendar to reassign it
+or remove its owner. Imported calendars are read-only here and show their source
+and sync status.
+
+If another device changes a calendar while you're editing its owner, Settings
+shows the current owner and keeps your selection. Choose **Keep my selection on
+this version**, then **Save owner** to apply it to the version you reviewed.
+If the server is unreachable, keep Settings open and retry when it reconnects.
+
 ## Code quality
 
 Run `pnpm check` from the repo root before submitting changes. It runs

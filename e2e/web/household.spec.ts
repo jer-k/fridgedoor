@@ -1154,3 +1154,179 @@ test.describe("Calendar month view", () => {
     await expect(december).toBeVisible();
   });
 });
+
+test.describe("Calendar settings", () => {
+  test("creates a calendar and changes or removes its owner", async ({
+    page,
+    request,
+    emptyHousehold,
+  }, testInfo) => {
+    const density = testInfo.project.name.includes("wall") ? "?density=wall" : "";
+    await page.goto(`${emptyHousehold}/settings${density}`);
+    await addMember(page, "Robin", "Forest");
+    await addMember(page, "Kit", "Clay");
+
+    const calendars = page.getByRole("region", { name: "Calendars" });
+    const add = calendars.getByRole("button", { name: "Add calendar" });
+    await add.press("Enter");
+    const name = calendars.getByRole("textbox", { name: "Calendar name" });
+    const zone = calendars.getByRole("combobox", { name: "Time zone" });
+    const owner = calendars.getByRole("combobox", { name: "Owner" });
+    await expect(name).toBeFocused();
+    await expect(zone).toHaveValue(
+      await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+    );
+    await expect(owner).toHaveValue("");
+    await name.fill("Family plans");
+    await calendars.getByLabel("Colour").fill("#3979a8");
+    await zone.selectOption("Europe/Paris");
+    await owner.selectOption({ label: "Robin" });
+
+    const create = calendars.getByRole("button", { name: "Create calendar" });
+    const bounds = await create.boundingBox();
+    expect(bounds?.height).toBeGreaterThanOrEqual(density ? 56 : 44);
+    await expectNoPageOverflow(page);
+
+    const created = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/calendars") && response.request().method() === "POST",
+    );
+
+    await create.tap();
+    const response = await created;
+    expect(response.status()).toBe(201);
+
+    const calendar = await response.json();
+    expect(calendar).toMatchObject({
+      source: "local",
+      value: { name: "Family plans", colour: "#3979a8", timeZone: "Europe/Paris" },
+    });
+    expect(calendar.ownerId).not.toBeNull();
+
+    const edit = calendars.getByRole("button", { name: "Change owner for Family plans" });
+    const save = calendars.getByRole("button", { name: "Save owner" });
+    const row = calendars.getByRole("listitem").filter({ hasText: "Family plans" });
+    await expect(row.getByText("Europe/Paris · Robin")).toBeVisible();
+    await edit.tap();
+    await expect(owner).toBeFocused();
+    await owner.selectOption({ label: "Kit" });
+    await save.press("Enter");
+    await expect(row.getByText("Europe/Paris · Kit")).toBeVisible();
+    await expect(edit).toBeFocused();
+    await edit.tap();
+    await owner.selectOption({ label: "No owner" });
+    await save.tap();
+    await expect(row.getByText("Europe/Paris · No owner")).toBeVisible();
+
+    const saved = await request.get(`${emptyHousehold}/api/calendars/${calendar.value.id}`);
+    expect(saved.ok()).toBe(true);
+    expect(await saved.json()).toMatchObject({ value: calendar.value, ownerId: null });
+    await expectNoPageOverflow(page);
+  });
+
+  test("keeps the draft after a version conflict and reviews the current owner", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const membersUrl = `${emptyHousehold}/api/members`;
+    const robin = { id: "robin", name: "Robin", colour: "#27634c" };
+    const kit = { id: "kit", name: "Kit", colour: "#ba5c46" };
+
+    for (const data of [robin, kit]) {
+      expect((await request.post(membersUrl, { data })).status()).toBe(201);
+    }
+
+    const calendarsUrl = `${emptyHousehold}/api/calendars`;
+    const calendarUrl = `${calendarsUrl}/family`;
+    const value = { id: "family", name: "Family plans", colour: "#27634c", timeZone: "UTC" };
+    const data = { value, source: "local", ownerId: null };
+    const created = await request.post(calendarsUrl, { data });
+    expect(created.status()).toBe(201);
+
+    const original = await created.json();
+    await page.goto(`${emptyHousehold}/settings`);
+    const calendars = page.getByRole("region", { name: "Calendars" });
+    await calendars.getByRole("button", { name: "Change owner for Family plans" }).tap();
+    const owner = calendars.getByRole("combobox", { name: "Owner" });
+    const save = calendars.getByRole("button", { name: "Save owner" });
+    await owner.selectOption({ label: "Robin" });
+
+    const renamed = { ...value, name: "Shared plans", colour: "#3979a8", timeZone: "Europe/Paris" };
+    await page.route(
+      calendarUrl,
+      async (route) => {
+        const changed = await request.put(calendarUrl, {
+          data: { ...data, value: renamed, ownerId: kit.id, version: original.version },
+        });
+
+        expect(changed.ok()).toBe(true);
+        await route.continue();
+      },
+      { times: 1 },
+    );
+
+    const conflicted = page.waitForResponse(
+      (response) => response.url() === calendarUrl && response.request().method() === "PUT",
+    );
+
+    await save.tap();
+    expect((await conflicted).status()).toBe(409);
+    await expect(calendars.getByRole("alert")).toContainText("Current owner: Kit");
+    await expect(owner).toHaveValue(robin.id);
+    await expect(save).toBeDisabled();
+    await calendars.getByRole("button", { name: "Keep my selection on this version" }).tap();
+    await expect(owner).toHaveValue(robin.id);
+    await save.tap();
+    await expect(calendars.getByText("Europe/Paris · Robin")).toBeVisible();
+
+    const saved = await request.get(calendarUrl);
+    expect(saved.ok()).toBe(true);
+    expect(await saved.json()).toMatchObject({ value: renamed, ownerId: robin.id });
+  });
+
+  test("retries an unconfirmed creation without creating a duplicate", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const calendarsUrl = `${emptyHousehold}/api/calendars`;
+    await page.goto(`${emptyHousehold}/settings`);
+    const calendars = page.getByRole("region", { name: "Calendars" });
+    await expect(calendars.getByText("Your household has no calendars yet.")).toBeVisible();
+    await calendars.getByRole("button", { name: "Add calendar" }).tap();
+
+    const name = calendars.getByRole("textbox", { name: "Calendar name" });
+    const create = calendars.getByRole("button", { name: "Create calendar" });
+    await name.fill("Holidays");
+    await calendars.getByRole("combobox", { name: "Time zone" }).selectOption("UTC");
+
+    let dropped = false;
+
+    await page.route(calendarsUrl, async (route) => {
+      if (route.request().method() !== "POST" || dropped) {
+        await route.continue();
+
+        return;
+      }
+
+      dropped = true;
+
+      const saved = await route.fetch();
+      expect(saved.status()).toBe(201);
+      await route.abort();
+    });
+    await create.tap();
+    await expect(calendars.getByRole("alert")).toContainText("Couldn’t confirm the save.");
+    await expect(name).toHaveValue("Holidays");
+    await expect(calendars.getByRole("combobox", { name: "Time zone" })).toHaveValue("UTC");
+    await create.tap();
+    await expect(calendars.getByText("Calendar created.")).toBeVisible();
+
+    const saved = await request.get(calendarsUrl);
+    expect(saved.ok()).toBe(true);
+    expect(await saved.json()).toMatchObject([
+      { value: { name: "Holidays", timeZone: "UTC" }, source: "local", ownerId: null },
+    ]);
+  });
+});
