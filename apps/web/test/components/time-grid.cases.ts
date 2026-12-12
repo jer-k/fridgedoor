@@ -193,4 +193,4 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     },
     layer: clock,
   },
-});
+} as const);
