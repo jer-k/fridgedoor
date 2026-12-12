@@ -2,6 +2,7 @@ import { Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { AppShell } from "#components/app-shell";
+import { CalendarPage } from "./pages/calendar.ts";
 import { SettingsPage } from "./pages/settings.ts";
 import { TasksPage } from "./pages/tasks.ts";
 import { TodayPage } from "./pages/today.ts";
@@ -23,6 +24,7 @@ export const AppNoDeps = Html.component({
   view: (h, { route }) => {
     const content = AppRoute.match(route, {
       Today: (route) => TodayPage(h, { props: { route } }),
+      Calendar: (route) => CalendarPage(h, { props: { route } }),
       Tasks: (route) => TasksPage(h, { props: { route } }),
       Settings: () => SettingsPage(h, { props: {} }),
       NotFound: () =>

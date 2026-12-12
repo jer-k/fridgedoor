@@ -1,21 +1,15 @@
 import type { Occurrence } from "@fridgedoor/calendar/model";
+import { calendarDayRange, occurrencesOnDay } from "../calendar/day-range.ts";
+
+export { occurrencesOnDay };
 
 type TimedOccurrence = Extract<Occurrence, { readonly startInstant: string }>;
 
-/** The same local day expressed as instant bounds for queries and date bounds for Agenda. */
+/** The current local day as both query and Agenda bounds. */
 export function todayRange(now: string, timeZone: string) {
-  const today = Temporal.Instant.from(now).toZonedDateTimeISO(timeZone);
-  const date = today.toPlainDate();
-  const tomorrow = date.add({ days: 1 });
+  const today = Temporal.Instant.from(now).toZonedDateTimeISO(timeZone).toPlainDate();
 
-  return {
-    query: {
-      from: today.startOfDay().toInstant().toString(),
-      to: tomorrow.toZonedDateTime(timeZone).toInstant().toString(),
-      timeZone,
-    },
-    dates: { from: date.toString(), to: tomorrow.toString() },
-  };
+  return calendarDayRange(today, timeZone);
 }
 
 type TodayRange = ReturnType<typeof todayRange>;
@@ -24,18 +18,6 @@ interface TodaySchedule {
   readonly status: "empty" | "finished" | "remaining";
   readonly hero: TimedOccurrence | null;
   readonly remaining: ReadonlyArray<Occurrence>;
-}
-
-/** Keep occurrences that belong to the requested local day, including those that continue into it. */
-export function occurrencesOnDay(occurrences: ReadonlyArray<Occurrence>, day: TodayRange) {
-  return occurrences.filter((occurrence) => {
-    const timed = "startInstant" in occurrence;
-    const { from, to } = timed ? day.query : day.dates;
-    const start = timed ? occurrence.startInstant : occurrence.start.value;
-    const end = timed ? occurrence.endInstant : occurrence.end.value;
-
-    return start < to && (start === end ? start >= from : end > from);
-  });
 }
 
 function compareHero(first: TimedOccurrence, second: TimedOccurrence, now: string): number {

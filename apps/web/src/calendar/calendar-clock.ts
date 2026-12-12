@@ -3,16 +3,16 @@ import { Clock, Effect, Schema, Stream } from "effect";
 import { Subscription, UiSchema } from "effect/ui";
 import { HtmlSubscription } from "effect/ui/html";
 
-export const todayClockMessageFields = {
+export const calendarClockMessageFields = {
   ChangedVisibility: { visible: Schema.Boolean },
-  SampledTodayClock: { now: UtcDateTime },
+  SampledCalendarClock: { now: UtcDateTime },
 };
 
-const TodayClockMessage = UiSchema.TaggedEnum(todayClockMessageFields);
+const CalendarClockMessage = UiSchema.TaggedEnum(calendarClockMessageFields);
 
 const minuteMs = 60_000;
 
-const clockTicks = Stream.unfold<number | null, typeof TodayClockMessage.Type, never, never>(
+const clockTicks = Stream.unfold<number | null, typeof CalendarClockMessage.Type, never, never>(
   null,
   (previousMinute) =>
     Effect.gen(function* () {
@@ -28,16 +28,16 @@ const clockTicks = Stream.unfold<number | null, typeof TodayClockMessage.Type, n
       });
 
       return [
-        TodayClockMessage.SampledTodayClock({ now: sample }),
+        CalendarClockMessage.SampledCalendarClock({ now: sample }),
         Math.floor(now / minuteMs),
       ] as const;
     }),
 );
 
 /** Store visibility in the component model, initially false until the host provides its value. */
-export function todayClockSubscriptions(visible: boolean) {
+export function calendarClockSubscriptions(visible: boolean) {
   return [
-    HtmlSubscription.onVisibility((visible) => TodayClockMessage.ChangedVisibility({ visible })),
-    visible && Subscription.make("today-clock", clockTicks),
+    HtmlSubscription.onVisibility((visible) => CalendarClockMessage.ChangedVisibility({ visible })),
+    visible && Subscription.make("calendar-clock", clockTicks),
   ];
 }

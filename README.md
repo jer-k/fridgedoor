@@ -50,6 +50,16 @@ Unfinished one-off chores and current after-completion cycles carry forward when
 Skipped or missed slots appear with their status. Open the task board for scheduling,
 assignment changes, or skip and undo-skip actions.
 
+## Calendar
+
+Open **Calendar** in the main navigation to browse one local day at a time. Select a person
+to see events from their calendars, or choose **Everyone** for the household agenda. Select
+an event to read its details. Open pages refresh when the household calendar changes.
+
+Share a specific day and person with a link such as
+`/calendar?date=2026-12-12&calendarView=agenda&member=ada`. With no date, Calendar follows the
+display’s local day. Omit `member` for Everyone or add `density=wall` for the wall layout.
+
 ## Code quality
 
 Run `pnpm check` from the repo root before submitting changes. It runs

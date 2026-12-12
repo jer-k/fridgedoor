@@ -20,13 +20,16 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DialogTrigger } from "effect/ui/kit";
+import {
+  calendarClockMessageFields,
+  calendarClockSubscriptions,
+} from "../calendar/calendar-clock.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
 import { CompletionWriteError, writeTaskCompletion } from "../tasks/task-completion.ts";
 import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts";
 import orchardLandscape from "./orchard-landscape.svg?url";
-import { todayClockMessageFields, todayClockSubscriptions } from "./today-clock.ts";
 import "./today.css";
 
 const OrchardIllustration = <M>(h: Html.H<M>) =>
@@ -65,7 +68,7 @@ export const TodayFilterEvents = UiSchema.TaggedEnum({
 });
 
 const Message = UiSchema.TaggedEnum({
-  ...todayClockMessageFields,
+  ...calendarClockMessageFields,
   ReceivedHouseholdChange: {},
   PickedMember: { memberId: MemberFilter },
   UnavailableMember: { memberId: Id },
@@ -286,7 +289,7 @@ export const TodayDashboardNoDeps = Html.component({
   }),
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible, now: visible ? $.model.now : null }),
-    SampledTodayClock: ($, { now }) => {
+    SampledCalendarClock: ($, { now }) => {
       const { selection, day: previousDay, now: previous, choreError } = $.model;
       const { timeZone } = $.props;
       const day = todayRange(now, timeZone).dates.from;
@@ -402,7 +405,7 @@ export const TodayDashboardNoDeps = Html.component({
     ClosedDetails: ($) => $.evolve({ selection: null }),
   },
   subscriptions: ({ model, props, queries }) => [
-    ...todayClockSubscriptions(model.visible),
+    ...calendarClockSubscriptions(model.visible),
     model.visible &&
       model.now !== null &&
       Subscription.make(

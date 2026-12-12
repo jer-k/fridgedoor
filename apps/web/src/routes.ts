@@ -1,6 +1,7 @@
-import { Id } from "@fridgedoor/domain/calendar";
 import { Route } from "effect/ui";
 import { Option, Schema } from "effect";
+import { Id } from "@fridgedoor/domain/calendar";
+import { CalendarDate } from "./calendar/day-range.ts";
 
 const tasksSearch = {
   view: Schema.optional(Schema.String),
@@ -20,6 +21,14 @@ const redirectToTasks: Route.Redirect["to"] = (_, search) =>
 export const AppRoute = Route.union(
   {
     Today: Route.make("/today", { search: { ...tasksSearch, member: Schema.optional(Id) } }),
+    Calendar: Route.make("/calendar", {
+      search: {
+        ...tasksSearch,
+        date: Schema.optional(CalendarDate),
+        calendarView: Schema.optional(Schema.Literal("agenda")),
+        member: Schema.optional(Id),
+      },
+    }),
     Tasks: Route.make("/tasks", { search: tasksSearch }),
     Settings: Route.make("/settings", { search: tasksSearch }),
     NotFound: Route.make("/*"),

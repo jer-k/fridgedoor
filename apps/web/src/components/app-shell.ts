@@ -14,11 +14,18 @@ export const AppShellNoDeps = Html.component({
   view: (h) => {
     const { route } = h.props;
     const { view, density } = Predicate.isTagged("NotFound")(route) ? {} : route.search;
-    const search = { view, density };
+    const taskSearch = { view, density };
     const today = Predicate.isTagged("Today")(route);
+    const calendar = Predicate.isTagged("Calendar")(route);
     const tasks = Predicate.isTagged("Tasks")(route);
     const settings = Predicate.isTagged("Settings")(route);
-    const wall = (today || tasks) && search.density === "wall";
+    const wall = (today || calendar || tasks) && density === "wall";
+
+    const calendarSearch = {
+      view,
+      density,
+      member: today || calendar ? route.search.member : undefined,
+    };
 
     return h.div
       .class("app")
@@ -33,19 +40,27 @@ export const AppShellNoDeps = Html.component({
               .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
             h.a
               .attrs({
-                href: AppRoute.Today.href({ search: today ? route.search : search }),
+                href: AppRoute.Today.href({ search: calendarSearch }),
                 "aria-current": today ? "page" : undefined,
               })
               .children("Today"),
             h.a
               .attrs({
-                href: AppRoute.Tasks.href({ search }),
+                href: calendar
+                  ? AppRoute.print(route)
+                  : AppRoute.Calendar.href({ search: calendarSearch }),
+                "aria-current": calendar ? "page" : undefined,
+              })
+              .children("Calendar"),
+            h.a
+              .attrs({
+                href: AppRoute.Tasks.href({ search: taskSearch }),
                 "aria-current": tasks ? "page" : undefined,
               })
               .children("Tasks"),
             h.a
               .attrs({
-                href: AppRoute.Settings.href({ search }),
+                href: AppRoute.Settings.href({ search: taskSearch }),
                 "aria-current": settings ? "page" : undefined,
               })
               .children("Settings"),

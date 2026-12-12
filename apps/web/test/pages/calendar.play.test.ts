@@ -1,0 +1,230 @@
+import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
+import { ListMembers } from "#queries/list-members";
+import { expect, it } from "@effect/vitest";
+import type { Occurrence } from "@fridgedoor/calendar/model";
+import type { StoredCalendar } from "@fridgedoor/domain/calendar";
+import { Deferred, Effect, Layer, Queue, Schema, Stream } from "effect";
+import { TestClock } from "effect/testing";
+import { Router, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
+import { calendarDayRange } from "../../src/calendar/day-range.ts";
+import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
+import { AppRoute } from "../../src/routes.ts";
+import { HouseholdChanges } from "../../src/services/household-changes.ts";
+import { household } from "../tasks/board-fixtures.ts";
+import { timed } from "../today/today-fixtures.ts";
+
+const RoutedMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
+
+const RoutedCalendar = Html.component({
+  name: "RoutedCalendar",
+  props: Schema.Struct({ route: AppRoute }),
+  model: AppRoute,
+  message: RoutedMessage,
+}).make({
+  init: ({ props }) => props.route,
+  update: { ChangedRoute: (_, { route }) => route },
+  subscriptions: ({ model }) => [
+    Router.subscription(AppRoute, model, (route) => RoutedMessage.ChangedRoute({ route })),
+  ],
+  view: (h, route) =>
+    AppRoute.guards.Calendar(route) ? CalendarPageNoDeps(h, { props: { route } }) : h.div(),
+});
+
+const date = "2026-12-12";
+
+const tomorrow = "2026-12-13";
+
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+const from = (date: string) => calendarDayRange(Temporal.PlainDate.from(date), timeZone).query.from;
+
+const eventOn = (title: string, date: string, calendarId: string) => {
+  const start = Temporal.Instant.from(from(date)).add({ hours: 10 });
+
+  return timed(title, start.toString(), start.add({ hours: 1 }).toString(), calendarId);
+};
+
+const calendars: ReadonlyArray<typeof StoredCalendar.Type> = [
+  {
+    value: { id: "family", name: "Family", colour: "#27634c", timeZone },
+    ownerId: "ada",
+    source: "local",
+    version: "1",
+  },
+  {
+    value: { id: "pool", name: "Pool", colour: "#6961bd", timeZone },
+    ownerId: "max",
+    source: "local",
+    version: "1",
+  },
+];
+
+const search = {
+  date,
+  calendarView: "agenda",
+  view: "by-person",
+  density: "wall",
+  member: "ada",
+} as const;
+
+const initialUrl = AppRoute.Calendar.href({ search });
+
+const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
+
+const person = (name: string) => HtmlLocator.role("radio", { name });
+
+it.effect("navigates by date and person with history, stable focus, and scoped event results", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const olderRequest = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const history = Router.memoryHistory(initialUrl);
+    const originalEvent = eventOn("Library visit", date, "family");
+    const delayedEvent = eventOn("Walk the dog", tomorrow, "family");
+    const newEvent = eventOn("Swim lesson", tomorrow, "pool");
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route: AppRoute.Calendar({ search }) });
+      const previousEvent = button(/Library visit/);
+      const next = button("Next day");
+      const max = person("Max");
+
+      yield* play.expect(previousEvent).toExist();
+      yield* play.expect(person("Ada")).toHaveAttributes({ "aria-checked": "true" });
+      yield* play.focus(previousEvent);
+      yield* play.click(previousEvent);
+      yield* play.expect(HtmlLocator.role("dialog", { name: "Library visit" })).toExist();
+      yield* play.click(button("Close"));
+      yield* play.expect(HtmlLocator.role("dialog", { name: "Library visit" })).toBeAbsent();
+
+      yield* play.focus(next);
+      yield* play.click(next);
+      yield* play.expect(next).toBeFocused();
+      yield* play.expect(previousEvent).toBeAbsent();
+      yield* play.expect(Locator.text("Loading calendar…")).toExist();
+
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...search, date: tomorrow } }),
+      );
+
+      yield* play.focus(max);
+      yield* play.click(max);
+      yield* play.expect(max).toBeFocused();
+      yield* play.expect(max).toHaveAttributes({ "aria-checked": "true" });
+      yield* play.expect(button(/Swim lesson/)).toExist();
+      yield* Deferred.succeed(olderRequest, [delayedEvent]);
+      yield* TestHost.settle;
+      yield* play.expect(button(/Walk the dog/)).toBeAbsent();
+
+      expect(history.entries()).toEqual([
+        initialUrl,
+        AppRoute.Calendar.href({ search: { ...search, date: tomorrow } }),
+        AppRoute.Calendar.href({ search: { ...search, date: tomorrow, member: "max" } }),
+      ]);
+
+      yield* Effect.sync(() => history.go(-1));
+      yield* play.expect(person("Ada")).toHaveAttributes({ "aria-checked": "true" });
+      yield* play.expect(button(/Walk the dog/)).toExist();
+      yield* play.expect(button(/Swim lesson/)).toBeAbsent();
+
+      yield* Effect.sync(() => history.go(-1));
+      yield* play.expect(previousEvent).toExist();
+      yield* play.expect(HtmlLocator.role("dialog", { name: "Library visit" })).toBeAbsent();
+
+      yield* Effect.sync(() => history.go(2));
+      yield* play.expect(max).toHaveAttributes({ "aria-checked": "true" });
+      yield* play.expect(button(/Swim lesson/)).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer((args) => {
+            if (args.from === from(date)) return Effect.succeed([originalEvent]);
+
+            if (args.members?.[0] === "ada") return Deferred.await(olderRequest);
+
+            return Effect.succeed([newEvent]);
+          }),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("reconnects when visible and allows clearing a member removed from the roster", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const history = Router.memoryHistory(initialUrl);
+    const signals = yield* Queue.unbounded<"ready" | "changed">();
+    let connections = 0;
+    let closed = 0;
+    let roster = household;
+    let adaEvent = eventOn("Library visit", date, "family");
+    const poolEvent = eventOn("Swim lesson", date, "pool");
+
+    const changes = Stream.unwrap(
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          connections++;
+
+          return Stream.concat(Stream.succeed("ready" as const), Stream.fromQueue(signals));
+        }),
+        () =>
+          Effect.sync(() => {
+            closed++;
+          }),
+      ),
+    );
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route: AppRoute.Calendar({ search }) });
+      yield* play.expect(button(/Library visit/)).toExist();
+
+      adaEvent = eventOn("Market visit", date, "family");
+      yield* Queue.offer(signals, "changed");
+      yield* TestHost.settle;
+      yield* play.expect(button(/Market visit/)).toExist();
+
+      yield* TestHost.setVisible(false);
+      yield* TestHost.settle;
+      expect(connections).toBe(1);
+      expect(closed).toBe(1);
+      roster = household.filter(({ id }) => id !== "ada");
+
+      yield* TestHost.setVisible(true);
+      yield* play.expect(Locator.text("This person is no longer in the household")).toExist();
+      yield* play.expect(button(/Market visit/)).toBeAbsent();
+      expect(connections).toBe(2);
+      expect(history.current().url).toBe(initialUrl);
+
+      yield* play.click(person("Everyone"));
+      yield* play.expect(button(/Swim lesson/)).toExist();
+      yield* play.expect(person("Everyone")).toHaveAttributes({ "aria-checked": "true" });
+      expect(history.current().url).toBe(
+        AppRoute.Calendar.href({ search: { ...search, member: undefined } }),
+      );
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, changes),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.sync(() => roster)),
+          ListEventOccurrences.toLayer((args) =>
+            Effect.sync(() => (args.members?.[0] === "ada" ? [adaEvent] : [adaEvent, poolEvent])),
+          ),
+        ),
+      ),
+      Effect.scoped,
+    );
+
+    expect(closed).toBe(2);
+  }).pipe(Effect.provide(TestHost.layer())),
+);

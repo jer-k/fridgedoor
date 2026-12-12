@@ -90,6 +90,7 @@ body {
 .app[data-wall] .app-nav {
   position: static;
   flex-direction: row;
+  flex-wrap: wrap;
   justify-content: end;
   min-block-size: 0;
   padding: 0.5rem clamp(1rem, 3vw, 3rem);
@@ -215,6 +216,17 @@ body {
 }
 
 @media (max-width: 600px) {
+  .app[data-wall] .app-nav {
+    gap: 0.25rem;
+    justify-content: space-between;
+  }
+
+  .app[data-wall] .app-nav a {
+    flex: 1;
+    padding-inline: 0.5rem;
+    font-size: 1rem;
+  }
+
   [data-part="task-sections"][data-layout="columns"] {
     scroll-snap-type: x proximity;
   }
