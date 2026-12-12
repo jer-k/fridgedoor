@@ -296,6 +296,35 @@ describe.each(databases)("%s lists HTTP API", (_, pg) => {
       }),
   );
 
+  it.effect("protects a list from deletion after another client adds or checks an item", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+
+      yield* Effect.gen(function* () {
+        const { lists } = yield* api;
+        const list = yield* lists.create({ payload: groceries });
+        const remove = lists.remove({ params, query: { version: list.version } });
+        const item = yield* lists.addItem({ params, payload: limes });
+
+        assert.deepEqual(yield* Effect.flip(remove), new Conflict({ id: list.id }));
+
+        const itemParams = { ...params, itemId: item.id };
+
+        const checked = yield* lists.updateItem({
+          params: itemParams,
+          payload: { text: item.text, checked: true, version: item.version },
+        });
+
+        assert.deepEqual(yield* Effect.flip(remove), new Conflict({ id: list.id }));
+        assert.deepEqual(yield* lists.get({ params }), { ...list, items: [checked] });
+
+        yield* lists.removeItem({ params: itemParams, query: { version: checked.version } });
+        yield* remove;
+        assert.deepEqual(yield* lists.list(), []);
+      }).pipe(Effect.provide(server(url)));
+    }),
+  );
+
   it.effect("validates HTTP inputs and prevents stale list metadata writes or ID reuse", () =>
     Effect.gen(function* () {
       const url = yield* isolatedDatabase(pg);

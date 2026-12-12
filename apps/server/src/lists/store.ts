@@ -8,7 +8,7 @@ import {
   type SharedList,
 } from "@fridgedoor/domain/lists";
 import { Array, Context, Effect, Layer, Order, Schema } from "effect";
-import { SecureRandom } from "effect/crypto";
+import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { listBatchesTable, listItemsTable, listsTable } from "../migrations/lists.ts";
 
@@ -47,6 +47,7 @@ const decodeBatchResult = Schema.decodeEffect(Schema.fromJsonString(AddListItems
 
 const makeListStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const digest = yield* Digest.Digest;
   const { notifyChange } = yield* CalendarStore;
   const lists = sql(listsTable);
   const items = sql(listItemsTable);
@@ -146,6 +147,12 @@ const makeListStore = Effect.gen(function* () {
 
     if (current.version !== expected) return yield* new Conflict({ id });
 
+    const [item] = yield* sql`
+      SELECT 1 FROM ${items} WHERE list_id = ${id} AND deleted = 0 LIMIT 1
+    `;
+
+    if (item !== undefined) return yield* new Conflict({ id });
+
     yield* sql`UPDATE ${lists} SET deleted = 1, name = '', original_name = '' WHERE id = ${id}`;
     yield* sql`DELETE FROM ${items} WHERE list_id = ${id}`;
     yield* sql`DELETE FROM ${batches} WHERE list_id = ${id}`;
@@ -198,21 +205,20 @@ const makeListStore = Effect.gen(function* () {
     return created;
   }, write);
 
-  const addItems = Effect.fn(function* (listId: string, request: AddListItems) {
+  const commitBatch = Effect.fn(function* (
+    listId: string,
+    request: AddListItems,
+    fingerprint: string,
+  ) {
     yield* lockList(listId);
     const { requestId, items: entries, skipActiveDuplicates = false } = request;
 
-    const payload = JSON.stringify([
-      skipActiveDuplicates,
-      entries.map(({ id, text }) => [id, text]),
-    ]);
-
-    const [previous] = yield* sql<{ payload: string; result: string }>`
-      SELECT payload, result FROM ${batches} WHERE list_id = ${listId} AND request_id = ${requestId}
+    const [previous] = yield* sql<{ fingerprint: string; result: string }>`
+      SELECT fingerprint, result FROM ${batches} WHERE list_id = ${listId} AND request_id = ${requestId}
     `;
 
     if (previous !== undefined) {
-      if (previous.payload !== payload) return yield* new Conflict({ id: requestId });
+      if (previous.fingerprint !== fingerprint) return yield* new Conflict({ id: requestId });
 
       return yield* decodeBatchResult(previous.result).pipe(Effect.orDie);
     }
@@ -245,14 +251,25 @@ const makeListStore = Effect.gen(function* () {
 
     const result = { added, skipped };
     yield* sql`
-      INSERT INTO ${batches} (list_id, request_id, payload, result)
-      VALUES (${listId}, ${requestId}, ${payload}, ${JSON.stringify(result)})
+      INSERT INTO ${batches} (list_id, request_id, fingerprint, result)
+      VALUES (${listId}, ${requestId}, ${fingerprint}, ${JSON.stringify(result)})
     `;
 
     if (added.length > 0) yield* notifyChange;
 
     return result;
   }, write);
+
+  const addItems = Effect.fn(function* (listId: string, request: AddListItems) {
+    const canonical = JSON.stringify([
+      request.skipActiveDuplicates ?? false,
+      request.items.map(({ id, text }) => [id, text]),
+    ]);
+
+    const fingerprint = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(canonical));
+
+    return yield* commitBatch(listId, request, fingerprint);
+  });
 
   const currentItem = Effect.fn(function* (listId: string, id: string, expected: string) {
     yield* lockList(listId);
@@ -301,5 +318,7 @@ const makeListStore = Effect.gen(function* () {
 export class ListStore extends Context.Service<ListStore, Effect.Success<typeof makeListStore>>()(
   "@fridgedoor/server/ListStore",
 ) {
-  static readonly layer = Layer.effect(ListStore, makeListStore);
+  static readonly layer = Layer.effect(ListStore, makeListStore).pipe(
+    Layer.provide(Digest.layerWebCrypto),
+  );
 }

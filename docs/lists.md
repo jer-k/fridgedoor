@@ -20,7 +20,7 @@ Generate an opaque ID on the client and keep it across retries. IDs and version 
 
 Each item has an independent version. Renaming a list changes its summary version. Adds, checks, edits and item deletes leave that version available for a later rename or list delete. Sending an unchanged value with its current version succeeds with the same version. After a conditional write times out, read the list to recover the current state and version.
 
-The server replays a list creation or single-item add with the same ID and original name or text by returning the current record. This preserves any later rename, edit or check. Reusing the ID with different original content, or after deleting its record, returns a conflict. Deleting a list removes its items and batch receipts and reserves the list ID.
+The server replays a list creation or single-item add with the same ID and original name or text by returning the current record. This preserves any later rename, edit or check. Reusing the ID with different original content, or after deleting its record, returns a conflict. Only empty lists can be deleted. A list containing any item, including a checked item, returns `409 Conflict` even if the list version matches. Remove each item using its current version first. Deleting an empty list removes its batch receipts and reserves the list ID.
 
 ## Atomic batch add
 
@@ -42,12 +42,12 @@ Content-Type: application/json
 
 If `3 limes` is already unchecked, the server returns the submitted IDs as `{"added":["tortillas-for-tacos"],"skipped":["limes-for-tacos"]}`. Each array preserves input order. A skipped entry does not reserve its item ID. An item ID already used in that list causes the batch to fail and roll back, including in skip mode.
 
-The server stores the result in the same transaction as the added items. Retrying with the same `requestId`, ordered entries and skip setting returns that stored result, even if items have since been checked, edited or removed. An omitted skip setting is equivalent to `false`. Reusing the request ID with different entries, order or skip setting returns `409 Conflict`. Keep the original payload until the request has a confirmed result.
+The server stores the result IDs and a SHA-256 digest of the ordered request in the same transaction as the added items. Batch receipts retain no item text. Retrying with the same `requestId`, ordered entries and skip setting returns that stored result, even if items have since been checked, edited or removed. An omitted skip setting is equivalent to `false`. Reusing the request ID with different entries, order or skip setting returns `409 Conflict`. Keep the original payload until the request has a confirmed result.
 
 ## Errors and change events
 
 - Invalid path parameters, bodies or query parameters return `400`.
 - A missing list or item returns `404` with `{"_tag":"NotFound","id":"…"}`.
-- A stale version or conflicting ID reuse returns `409` with `{"_tag":"Conflict","id":"…"}`. For a conflicting batch replay, `id` is the request ID. For a reused item ID, it is the item ID.
+- A stale version, a nonempty list deletion or conflicting ID reuse returns `409` with `{"_tag":"Conflict","id":"…"}`. For a conflicting batch replay, `id` is the request ID. For a reused item ID, it is the item ID.
 
 Subscribe to the household stream at `GET /api/changes`. Fetch the desired lists after `ready` or `changed`. A committed list or item mutation sends `changed`. One batch sends one signal when it adds items. Retries, unchanged writes, skipped-only batches and failed writes leave the visible data and change stream as they were.

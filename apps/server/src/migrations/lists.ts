@@ -35,7 +35,7 @@ export const migrateLists = Effect.gen(function* () {
   yield* sql`CREATE TABLE ${sql(listBatchesTable)} (
     list_id TEXT NOT NULL REFERENCES ${lists}(id) ON DELETE CASCADE,
     request_id TEXT NOT NULL,
-    payload TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
     result TEXT NOT NULL,
     PRIMARY KEY (list_id, request_id)
   )`;
