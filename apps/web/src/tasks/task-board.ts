@@ -40,6 +40,7 @@ import {
 import { groupBoard, type BoardRow, type Section, type Slot } from "./group-board.ts";
 import { CompletionWriteError, writeTaskCompletion } from "./task-completion.ts";
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
+import { taskMenuTouchAttribute, TrackTaskMenuTouch } from "./task-menu-touch.ts";
 import { TaskRoutineNoDeps, taskRoutineLayer } from "./task-routine.ts";
 import { DeleteView, SaveView, TaskViewEditorNoDeps } from "./task-view-editor.ts";
 
@@ -60,6 +61,21 @@ const SlotAction = Schema.Struct({
   target: TaskCompletionTarget,
   slotMemberId: Schema.NullOr(Schema.String),
 });
+
+const TaskMenuTouch = Schema.Struct({
+  viewId: Schema.String,
+  sectionId: Schema.String,
+  slot: SlotAction,
+  action: Schema.Union([
+    Schema.Struct({
+      status: Schema.Literals(["skipped", "undo"]),
+      label: Schema.String,
+    }),
+    Schema.Struct({ source: DragSource, sectionId: Schema.String }),
+  ]),
+});
+
+const readTaskMenuTouch = Schema.decodeUnknownOption(Schema.fromJsonString(TaskMenuTouch));
 
 const CompletionPatch = Schema.Struct({
   ...SlotAction.fields,
@@ -97,6 +113,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   RequestedOpenTaskMenu: { menuId: Schema.String },
   RequestedCloseTaskMenu: { menuId: Schema.String },
   PickedTaskMenuAction: { slot: SlotAction, status: WriteStatus },
+  ReleasedTaskMenuTouch: { choice: Schema.String },
   ClickedDoneToggle: { slot: SlotAction, pressed: Schema.Boolean },
   SucceededWriteCompletion: { slotId: Schema.String },
   FailedWriteCompletion: { slotId: Schema.String, reason: CompletionWriteError },
@@ -319,6 +336,21 @@ type BoardUpdate = Parameters<typeof writeSlot>[0];
 const slotKey = (occurrence: TaskOccurrence, memberId: string | null) =>
   JSON.stringify([occurrence.id, memberId]);
 
+const taskMenuId = (sectionId: string, slotId: string) => JSON.stringify([sectionId, slotId]);
+
+function completionMenuItem(status: Slot["status"]) {
+  switch (status) {
+    case "missed":
+      return undefined;
+    case "done":
+      return { value: "undo", label: "Undo" } as const;
+    case "skipped":
+      return { value: "undo", label: "Unskip" } as const;
+    default:
+      return { value: "skipped", label: "Skip" } as const;
+  }
+}
+
 function readBoard(
   queries: BoardUpdate["queries"],
   props: BoardUpdate["props"],
@@ -499,6 +531,43 @@ function saveDrop($: BoardUpdate, source: typeof DragSource.Type, target: DropTa
     );
 }
 
+const pickTouchedItem = Board.update("ReleasedTaskMenuTouch", ($, { choice }) => {
+  const picked = Option.getOrUndefined(readTaskMenuTouch(choice));
+
+  if (picked === undefined || $.model.editor !== null) return $.model;
+
+  const { viewId, sectionId, slot, action } = picked;
+
+  if ($.model.openMenu !== taskMenuId(sectionId, slot.slotId)) return $.model;
+
+  const board = readBoard($.queries, $.props, $.model);
+
+  const row = board?.sections
+    .find(({ id }) => id === sectionId)
+    ?.rows.find(({ occurrence }) => slotKey(occurrence, slot.slotMemberId) === slot.slotId);
+
+  const current = row?.slots.find(({ memberId }) => memberId === slot.slotMemberId);
+
+  if (
+    board?.view.id !== viewId ||
+    row === undefined ||
+    current === undefined ||
+    !matchesTarget(row.occurrence, slot.target) ||
+    (current.memberId ?? row.credit?.id ?? null) !== slot.target.memberId
+  )
+    return $.model;
+
+  if ("source" in action) {
+    return writeOrder($, TaskBoardMessage.PickedMove(action));
+  }
+
+  const item = completionMenuItem(current.status);
+
+  return item?.value === action.status && item.label === action.label
+    ? writeSlot($, TaskBoardMessage.PickedTaskMenuAction({ slot, status: action.status }))
+    : $.model;
+});
+
 const readDragSource = Schema.decodeUnknownOption(Schema.fromJsonString(DragSource));
 
 function dropTarget(zone: string, placement: typeof Placement.Type): DropTarget | null {
@@ -518,6 +587,7 @@ type DragParts = Component.Headless.Parts<typeof DragArea>;
 type BoardHtml = Html.H<typeof TaskBoardMessage.Type>;
 
 interface RowContext {
+  readonly viewId: string;
   readonly sectionId: string;
   readonly layout: TaskView["layout"];
   readonly byId: ReadonlyMap<string, typeof Member.Type>;
@@ -576,7 +646,7 @@ const SlotControls = (
   context: RowContext,
   inline: boolean,
 ) => {
-  const { sectionId, byId, openMenu, day, busySlots } = context;
+  const { viewId, sectionId, byId, openMenu, day, busySlots, source } = context;
   const { occurrence, credit } = row;
   const { title } = occurrence;
   const assigned = current.memberId === null ? undefined : byId.get(current.memberId);
@@ -589,7 +659,8 @@ const SlotControls = (
 
   const label = `${title}${memberSuffix}${daySuffix}`;
   const slotId = slotKey(occurrence, current.memberId);
-  const menuId = JSON.stringify([sectionId, slotId]);
+  const menuId = taskMenuId(sectionId, slotId);
+  const menuOpen = openMenu === menuId;
 
   const slot = {
     slotId,
@@ -607,13 +678,7 @@ const SlotControls = (
   const isMissed = current.status === "missed";
   const busy = busySlots.has(slotId) || context.orderBusy;
 
-  const actions = isMissed
-    ? []
-    : isDone
-      ? [{ value: "undo", label: "Undo" }]
-      : isSkipped
-        ? [{ value: "undo", label: "Unskip" }]
-        : [{ value: "skipped", label: "Skip" }];
+  const completion = completionMenuItem(current.status);
 
   const moveItems = context.destinations.map(({ id, title }) => ({
     value: id,
@@ -621,7 +686,7 @@ const SlotControls = (
     disabled: busySlots.size > 0,
   }));
 
-  const menuItems = [...actions, ...moveItems];
+  const menuItems = completion === undefined ? moveItems : [completion, ...moveItems];
 
   return h.div
     .key(slotId)
@@ -653,7 +718,7 @@ const SlotControls = (
           : Menu(h, {
               key: menuId,
               props: {
-                open: openMenu === menuId,
+                open: menuOpen,
                 items: menuItems,
                 disabled: busy,
               },
@@ -663,9 +728,9 @@ const SlotControls = (
                 Picked: ({ value }) =>
                   value === "undo" || value === "skipped"
                     ? TaskBoardMessage.PickedTaskMenuAction({ slot, status: value })
-                    : context.source === null
+                    : source === null
                       ? undefined
-                      : TaskBoardMessage.PickedMove({ source: context.source, sectionId: value }),
+                      : TaskBoardMessage.PickedMove({ source, sectionId: value }),
                 Highlighted: () => undefined,
                 RequestedQuery: () => undefined,
                 Settled: () => undefined,
@@ -684,12 +749,25 @@ const SlotControls = (
                       .popup(h.div)
                       .attr("data-part", "task-menu")
                       .children(
-                        menuItems.map((item) =>
-                          menu
-                            .item({ element: h.div.key(item.value), value: item.value })
+                        menuItems.map(({ value, label }) => {
+                          const action =
+                            value === "undo" || value === "skipped"
+                              ? { status: value, label }
+                              : source === null
+                                ? undefined
+                                : { source, sectionId: value };
+
+                          return menu
+                            .item({ element: h.div.key(value), value })
                             .attr("data-part", "task-menu-item")
-                            .children(item.label),
-                        ),
+                            .attr(
+                              taskMenuTouchAttribute,
+                              menuOpen && action !== undefined
+                                ? JSON.stringify({ viewId, sectionId, slot, action })
+                                : undefined,
+                            )
+                            .children(label);
+                        }),
                       ),
                   ),
                 ),
@@ -887,6 +965,7 @@ export const TaskBoardNoDeps = Board.make({
     RequestedCloseTaskMenu: ($, { menuId }) =>
       $.model.openMenu === menuId ? $.evolve({ openMenu: null }) : $.model,
     PickedTaskMenuAction: writeSlot,
+    ReleasedTaskMenuTouch: pickTouchedItem,
     ClickedDoneToggle: ($, { slot, pressed }) =>
       writeSlot(
         $,
@@ -1091,6 +1170,7 @@ export const TaskBoardNoDeps = Board.make({
                               h,
                               row,
                               {
+                                viewId: view.id,
                                 sectionId: section.id,
                                 layout: view.layout,
                                 byId,
@@ -1211,6 +1291,14 @@ export const TaskBoardNoDeps = Board.make({
           })
         : null;
 
+    const board = h.section
+      .attrs({ "data-task-board": "", "data-density": density })
+      .onMount(
+        TrackTaskMenuTouch({}).pipe(
+          Mount.map((choice) => TaskBoardMessage.ReleasedTaskMenuTouch({ choice })),
+        ),
+      );
+
     if (
       editor === null &&
       h.props.settingsHref !== undefined &&
@@ -1218,12 +1306,10 @@ export const TaskBoardNoDeps = Board.make({
       getValue(tasks)?.length === 0 &&
       AsyncResult.isSuccess(members)
     ) {
-      return h.section
-        .attrs({ "data-task-board": "", "data-density": density })
-        .children(
-          h.header.attr("data-part", "task-header").children(h.h1("Tasks")),
-          FirstRun(h, { props: { settingsHref: h.props.settingsHref } }),
-        );
+      return board.children(
+        h.header.attr("data-part", "task-header").children(h.h1("Tasks")),
+        FirstRun(h, { props: { settingsHref: h.props.settingsHref } }),
+      );
     }
 
     const viewActions = [
@@ -1231,14 +1317,9 @@ export const TaskBoardNoDeps = Board.make({
       ...(view === undefined ? [] : [{ value: "edit", label: "Edit view" }]),
     ];
 
-    const boardAttrs = {
-      "data-task-board": "",
-      "data-density": density,
-      "aria-busy":
-        model.pendingWrites.length > 0 || model.pendingOrder !== null ? "true" : undefined,
-    } as const;
+    const busy = model.pendingWrites.length > 0 || model.pendingOrder !== null;
 
-    return h.section.attrs(boardAttrs).children(
+    return board.attr("aria-busy", busy ? "true" : undefined).children(
       h.header.attr("data-part", "task-header").children(
         h.h1("Tasks"),
         dateText === undefined
@@ -1305,7 +1386,7 @@ export const TaskBoardNoDeps = Board.make({
                   now: model.now,
                   timeZone,
                   density,
-                  disabled: boardAttrs["aria-busy"] === "true",
+                  disabled: busy,
                 },
               })
             : null,

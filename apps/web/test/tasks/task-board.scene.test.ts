@@ -12,6 +12,7 @@ import {
   WriteCompletion,
   WriteTaskOrder,
 } from "../../src/tasks/task-board.ts";
+import { TrackTaskMenuTouch } from "../../src/tasks/task-menu-touch.ts";
 import {
   boardProps,
   chores,
@@ -49,6 +50,7 @@ const scene = (occurrence: typeof pending, viewId?: string) =>
     const scene = yield* HtmlScene.make(TaskBoardNoDeps, { ...boardProps, viewId });
 
     return scene
+      .expectMount(TrackTaskMenuTouch({}))
       .loaded("members", household)
       .loaded("tasks", definitions([occurrence]))
       .loaded("views", savedViews)
@@ -97,6 +99,7 @@ it.effect("shows and names the day of each occurrence in a weekly member column"
 
     const board = yield* HtmlScene.make(TaskBoardNoDeps, boardProps);
     board
+      .expectMount(TrackTaskMenuTouch({}))
       .loaded("members", household)
       .loaded("tasks", definitions([today]))
       .loaded("views", [{ ...personView, range: "week" }])

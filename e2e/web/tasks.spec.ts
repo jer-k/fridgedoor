@@ -558,3 +558,182 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await expect(trigger).toBeFocused();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-time-of-day${density}`);
 });
+
+for (const change of ["roster reflow", "action change", "task removal", "cancellation"] as const) {
+  test(`handles a native touch on Skip across ${change}`, async ({
+    page,
+    request,
+    emptyHousehold,
+    browserName,
+  }, testInfo) => {
+    test.skip(
+      browserName !== "chromium" || !testInfo.project.name.endsWith("tablet portrait"),
+      "Uses Chromium CDP to hold a native touch across a tablet layout change",
+    );
+
+    const title = "Brush teeth";
+    const memberId = "z-ada";
+    const otherId = "housemate-0";
+
+    const createMember = async (id: string, name: string) => {
+      const response = await request.post(`${emptyHousehold}/api/members`, {
+        data: { id, name, colour: "#27634c" },
+      });
+
+      expect(response.ok()).toBe(true);
+    };
+
+    await Promise.all([
+      createMember(memberId, "Ada"),
+      ...Array.from({ length: 5 }, (_, index) =>
+        createMember(`housemate-${index}`, `Housemate ${index}`),
+      ),
+    ]);
+
+    const taskId = "brush-teeth";
+
+    const created = await request.post(`${emptyHousehold}/api/tasks`, {
+      data: {
+        id: taskId,
+        title,
+        assignees: [memberId, otherId],
+        completion: "each",
+        // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- Public wire format.
+        schedule: { _tag: "Once" },
+        partsOfDay: ["morning"],
+        position: 0,
+      },
+    });
+
+    expect(created.ok()).toBe(true);
+    const { version } = await created.json();
+
+    const [occurrences] = await Promise.all([
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname === "/api/task-occurrences",
+      ),
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname === "/api/changes" && response.ok(),
+      ),
+      page.goto(`${emptyHousehold}/tasks?view=by-person`),
+    ]);
+
+    const actions = page.getByRole("button", { name: `Actions for ${title} for Ada`, exact: true });
+    const menu = page.getByRole("menu");
+    const skip = menu.getByRole("menuitem", { name: "Skip", exact: true });
+    await actions.tap();
+    await skip.tap({ trial: true });
+
+    const box = await skip.boundingBox();
+
+    if (box === null) throw new Error("Expected a visible Skip action");
+
+    const point = { x: Math.floor(box.x + box.width / 2), y: Math.floor(box.y + box.height / 2) };
+    expect(
+      await skip.evaluate(
+        (item, { x, y }) => item.contains(document.elementFromPoint(x, y)),
+        point,
+      ),
+    ).toBe(true);
+
+    const writes: Array<{ method: string; payload: unknown }> = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      const method = request.method();
+
+      if (method !== "GET" && (path === "/api/task-completions" || path === "/api/task-order")) {
+        writes.push({ method, payload: request.postDataJSON() });
+      }
+    });
+
+    const target = { taskId, occurrenceKey: "once", partOfDay: "morning", memberId };
+    const input = await page.context().newCDPSession(page);
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+
+    if (change === "roster reflow") {
+      await createMember("000-new", "New housemate");
+      await expect(menu.getByRole("menuitem", { name: "Move to New housemate" })).toBeVisible();
+      await expect.poll(async () => (await skip.boundingBox())?.x).toBeGreaterThan(point.x);
+    } else if (change === "action change") {
+      const completed = await request.put(`${emptyHousehold}/api/task-completions?timeZone=UTC`, {
+        data: { ...target, status: "done" },
+      });
+
+      expect(completed.ok()).toBe(true);
+      await expect(menu.getByRole("menuitem", { name: "Undo", exact: true })).toBeVisible();
+      await expect(skip).toHaveCount(0);
+    } else if (change === "task removal") {
+      const removed = await request.delete(
+        `${emptyHousehold}/api/tasks/${taskId}?version=${encodeURIComponent(version)}`,
+      );
+
+      expect(removed.ok()).toBe(true);
+      await expect(actions).toHaveCount(0);
+    }
+
+    const saved =
+      change === "roster reflow"
+        ? page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === "/api/task-completions" &&
+              response.request().method() === "PUT",
+          )
+        : null;
+
+    await input.send("Input.dispatchTouchEvent", {
+      type: change === "cancellation" ? "touchCancel" : "touchEnd",
+      touchPoints: [],
+    });
+    await input.detach();
+
+    if (saved !== null) {
+      expect((await saved).ok()).toBe(true);
+      await expect(
+        page.getByRole("heading", { name: "New housemate", exact: true }),
+      ).toBeAttached();
+      await expect(page.getByRole("button", { name: `Mark ${title} done for Ada` })).toBeDisabled();
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+
+    const persisted = await request.get(occurrences.url());
+    expect(persisted.ok()).toBe(true);
+
+    const tasks: Array<{
+      taskId: string;
+      slots: Array<{ memberId: string; status: string }>;
+    }> = await persisted.json();
+
+    const occurrence = tasks.find((item) => item.taskId === taskId);
+
+    if (change === "task removal") {
+      expect(occurrence).toBeUndefined();
+    } else {
+      expect(occurrence?.slots).toHaveLength(2);
+      const statuses = new Map(occurrence?.slots.map(({ memberId, status }) => [memberId, status]));
+
+      expect(["pending", "late"]).toContain(statuses.get(otherId));
+
+      if (change === "cancellation") {
+        expect(["pending", "late"]).toContain(statuses.get(memberId));
+      } else {
+        expect(statuses.get(memberId)).toBe(change === "roster reflow" ? "skipped" : "done");
+      }
+    }
+
+    expect(writes).toEqual(
+      change === "roster reflow"
+        ? [{ method: "PUT", payload: { ...target, status: "skipped" } }]
+        : [],
+    );
+
+    if (change === "cancellation") {
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await actions.press("ArrowDown");
+      await expect(skip).toBeFocused();
+      await skip.press("Enter");
+      await expect(page.getByRole("button", { name: `Mark ${title} done for Ada` })).toBeDisabled();
+      await expect(menu).toHaveCount(0);
+    }
+  });
+}
