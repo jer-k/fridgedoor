@@ -1231,7 +1231,7 @@ export const TaskBoardNoDeps = Board.make({
       "data-density": density,
       "aria-busy":
         model.pendingWrites.length > 0 || model.pendingOrder !== null ? "true" : undefined,
-    };
+    } as const;
 
     return h.section.attrs(boardAttrs).children(
       h.header.attr("data-part", "task-header").children(
