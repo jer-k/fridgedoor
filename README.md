@@ -83,6 +83,9 @@ that date in **Agenda**. **Jump to date** opens the chosen date in the current v
 Select a person to see their calendars, or choose **Everyone** for the household schedule.
 Select an event to read its details. Open pages refresh when the household calendar changes.
 
+Direct clients can set travel minutes for timed events and query when to leave.
+See the [calendar travel API](docs/calendar-travel.md).
+
 Choose **Add event** on Calendar to save an event to a local calendar. **Repeat**
 defaults to **Does not repeat**. Choose daily, weekly on the start weekday, monthly
 on the start day of the month, or yearly on the start month and day. Repeats skip

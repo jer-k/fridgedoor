@@ -41,6 +41,8 @@ export const nightSchedulesTable = "fridgedoor_display_night_schedules";
 
 export const weatherSettingsTable = "fridgedoor_weather_settings";
 
+export const eventTravelTable = "fridgedoor_event_travel";
+
 const presetFilter = {
   members: null,
   includeUnassigned: true,
@@ -402,5 +404,18 @@ export const migrations = {
     )`;
 
     yield* sql`INSERT INTO ${settings} (id, version, unit) VALUES (1, 0, 'celsius')`;
+  }),
+  "17_event_travel": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`CREATE TABLE ${sql(eventTravelTable)} (
+      namespace TEXT NOT NULL,
+      calendar_id TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      travel_minutes INTEGER CHECK (travel_minutes BETWEEN 1 AND 1440),
+      version TEXT NOT NULL,
+      previous_version TEXT,
+      PRIMARY KEY (namespace, calendar_id, uid)
+    )`;
   }),
 };

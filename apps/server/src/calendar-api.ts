@@ -25,6 +25,7 @@ import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { SqlClient, type SqlError } from "effect/sql";
 import { CalDavCalendars } from "./caldav-calendars.ts";
+import { CalendarTravel } from "./calendar-travel.ts";
 import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsByteLimit, IcsSubscriptions } from "./ics-subscriptions.ts";
@@ -267,6 +268,7 @@ export const EventsHandlers = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const store = yield* CalendarStore;
     const household = yield* Household;
+    const travel = yield* CalendarTravel;
 
     return handlers
       .handle("list", ({ params }) => store.listEvents(params.calendarId).pipe(mapStoreErrors))
@@ -395,6 +397,12 @@ export const EventsHandlers = HttpApiBuilder.group(
             .pipe(mapStoreErrors),
         );
       })
+      .handle("getTravel", ({ params }) =>
+        travel.get(params).pipe(Effect.catchTag("SqlError", Effect.die)),
+      )
+      .handle("setTravel", ({ params, payload }) =>
+        travel.set(params, payload).pipe(Effect.catchTag("SqlError", Effect.die)),
+      )
       .handle("occurrences", ({ query }) => {
         const { calendars, members, from, to, timeZone } = query;
 
@@ -402,6 +410,14 @@ export const EventsHandlers = HttpApiBuilder.group(
           members === undefined ? calendars : household.calendarsFor(members, calendars);
 
         return store.occurrences({ from, to, timeZone }, scope).pipe(mapStoreErrors);
+      })
+      .handle("departures", ({ query }) => {
+        const { calendars, members } = query;
+
+        const scope =
+          members === undefined ? calendars : household.calendarsFor(members, calendars);
+
+        return travel.departures(query, scope).pipe(mapStoreErrors);
       })
       .handle("changes", () => Effect.succeed(store.changes));
   }),
