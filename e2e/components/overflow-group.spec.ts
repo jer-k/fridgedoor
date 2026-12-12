@@ -62,7 +62,11 @@ test("the count-only row leaves every choice reachable through the disclosure", 
   await expect(group.getByText("+4", { exact: true })).toBeVisible();
   await expect(group.getByRole("button")).toHaveCount(0);
 
-  await page.getByText("All packing items", { exact: true }).press("Enter");
+  const disclosure = page.getByText("All packing items", { exact: true });
+  expect(
+    await disclosure.evaluate((element) => element.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(44);
+  await disclosure.press("Enter");
   const firstAid = page.getByRole("button", { name: "First aid" });
   await firstAid.press("Enter");
   await expect(firstAid).toHaveAttribute("aria-pressed", "true");

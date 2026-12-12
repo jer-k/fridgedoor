@@ -693,8 +693,9 @@ OverflowGroup(h, {
 
 The optional `base.css` lays out the row and clips content that exceeds it.
 Import `default.css` as well for a centered, neutral counter badge. If you
-supply your own row layout, use a horizontal non-wrapping row with intrinsic
-item widths and set the column gap from `--overflow-group-gap`.
+supply your own row layout, clip overflow, use a horizontal non-wrapping
+row with non-shrinking items (`flex: none`), and set the column gap from
+`--overflow-group-gap`.
 
 Give the root a constrained width, such as a block that fills its grid column.
 Add padding on the row itself, such as `.packing-list-row { padding: 4px; }`,

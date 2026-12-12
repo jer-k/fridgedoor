@@ -73,7 +73,9 @@ const OverflowGroupExample = Html.component({
       props.items.length === 0
         ? undefined
         : h.details.children(
-            h.summary("All packing items"),
+            h.summary
+              .style({ minBlockSize: "44px", alignContent: "center" })
+              .children("All packing items"),
             h.div.class("packing-list-actions").children(props.items.map((id) => itemButton(id))),
           ),
     );
