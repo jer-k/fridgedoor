@@ -1,5 +1,12 @@
 import { recurrenceKey } from "@fridgedoor/calendar";
-import { DateValue, TimeZone, ZonedValue } from "@fridgedoor/calendar/model";
+import {
+  DateValue,
+  TimeZone,
+  ZonedValue,
+  type Calendar,
+  type Event,
+} from "@fridgedoor/calendar/model";
+import { CalendarStore } from "@fridgedoor/calendar/sql";
 import {
   AfterCompletionSchedule,
   OnceSchedule,
@@ -22,11 +29,111 @@ const DemoTimeZone = Config.schema(TimeZone, "FRIDGEDOOR_DEMO_TIME_ZONE").pipe(
   Config.withDefault("America/Los_Angeles"),
 );
 
-const members = [
-  { id: "demo-robin", name: "Robin", colour: "#27634c" },
-  { id: "demo-jules", name: "Jules", colour: "#3979a8" },
-  { id: "demo-kit", name: "Kit", colour: "#ba5c46" },
-];
+const robin = { id: "demo-robin", name: "Robin", colour: "#27634c" };
+
+const jules = { id: "demo-jules", name: "Jules", colour: "#3979a8" };
+
+const kit = { id: "demo-kit", name: "Kit", colour: "#ba5c46" };
+
+const seedCalendars = Effect.fnUntraced(function* (date: typeof DateValue.Type, timeZone: string) {
+  const household = yield* Household;
+  const store = yield* CalendarStore;
+  const at = (time: string) => ZonedValue.make({ value: `${date.value}T${time}:00`, timeZone });
+
+  const calendars: ReadonlyArray<
+    Omit<Calendar, "timeZone"> & {
+      readonly ownerId: string | null;
+      readonly events: ReadonlyArray<Omit<Event, "calendarId">>;
+    }
+  > = [
+    {
+      id: "demo-family-calendar",
+      name: "Family",
+      colour: "#6a5295",
+      ownerId: null,
+      events: [
+        {
+          uid: "demo-library-swap",
+          title: "Library book swap",
+          start: date,
+          duration: "P1D",
+          rrule: { freq: "WEEKLY" },
+          location: "Neighborhood library",
+          description: "Bring a book to trade from the basket by the door.",
+        },
+        {
+          uid: "demo-family-dinner",
+          title: "Family dinner",
+          start: at("18:30"),
+          duration: "PT45M",
+          rrule: { freq: "DAILY" },
+          location: "Home",
+        },
+      ],
+    },
+    {
+      ...robin,
+      id: "demo-robin-calendar",
+      ownerId: robin.id,
+      events: [
+        {
+          uid: "demo-morning-walk",
+          title: "Morning walk",
+          start: at("07:30"),
+          duration: "PT30M",
+          rrule: { freq: "DAILY" },
+          location: "Neighborhood park",
+        },
+      ],
+    },
+    {
+      ...jules,
+      id: "demo-jules-calendar",
+      ownerId: jules.id,
+      events: [
+        {
+          uid: "demo-community-garden",
+          title: "Community garden",
+          start: at("12:15"),
+          duration: "PT1H",
+          rrule: { freq: "WEEKLY" },
+          description: "Bring gloves and check the seedlings in the raised beds.",
+        },
+      ],
+    },
+    {
+      ...kit,
+      id: "demo-kit-calendar",
+      ownerId: kit.id,
+      events: [
+        {
+          uid: "demo-reading-challenge",
+          title: "Reading challenge",
+          start: date,
+          duration: "P1D",
+          rrule: { freq: "DAILY", count: 14 },
+          description: "Read for 20 minutes and add a sticker to the reading chart.",
+        },
+        {
+          uid: "demo-piano-practice",
+          title: "Piano practice",
+          start: at("16:00"),
+          duration: "PT30M",
+          rrule: { freq: "DAILY" },
+        },
+      ],
+    },
+  ];
+
+  for (const { ownerId, events, ...calendar } of calendars) {
+    yield* store.createCalendar({ ...calendar, timeZone });
+    yield* household.setOwner(calendar.id, ownerId, "local");
+
+    for (const event of events) {
+      yield* store.createEvent({ event: { ...event, calendarId: calendar.id }, overrides: [] });
+    }
+  }
+});
 
 const seed = Effect.gen(function* () {
   const household = yield* Household;
@@ -42,7 +149,7 @@ const seed = Effect.gen(function* () {
   const day = OnceSchedule.make({ due: date });
   const daily = RepeatingSchedule.make({ start: date, rrule: { freq: "DAILY" } });
 
-  for (const { id, ...details } of members) {
+  for (const { id, ...details } of [robin, jules, kit]) {
     yield* household.createMember(id, details);
   }
 
@@ -125,6 +232,8 @@ const seed = Effect.gen(function* () {
       timeZone,
     );
   }
+
+  yield* seedCalendars(date, timeZone);
 });
 
 /** The first startup claims the seed marker in the same transaction as all demo writes. */
