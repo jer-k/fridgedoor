@@ -1,4 +1,4 @@
-import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Schema } from "effect";
 import { DateValue } from "../../packages/calendar/src/model-entry.ts";
 import {
@@ -6,20 +6,21 @@ import {
   StoredEvent,
   type Series,
 } from "../../packages/domain/src/calendar.ts";
+import { test as base } from "../support/isolated-household.ts";
 
 const day = "2026-12-12";
 
 const test = base.extend<{ calendar: { id: string; pageUrl: string; eventsUrl: string } }>({
-  calendar: async ({ request }, use) => {
+  calendar: async ({ request, emptyHousehold }, use) => {
     const id = crypto.randomUUID();
 
-    const member = await request.post("/api/members", {
+    const member = await request.post(`${emptyHousehold}/api/members`, {
       data: { id, name: "Calendar removal fixture", colour: "#27634c" },
     });
 
     expect(member.status()).toBe(201);
 
-    const calendar = await request.post("/api/calendars", {
+    const calendar = await request.post(`${emptyHousehold}/api/calendars`, {
       data: {
         value: { id, name: "Calendar removal tests", colour: "#27634c", timeZone: "UTC" },
         source: "local",
@@ -31,8 +32,8 @@ const test = base.extend<{ calendar: { id: string; pageUrl: string; eventsUrl: s
 
     await use({
       id,
-      pageUrl: `/calendar?date=${day}&calendarView=agenda&member=${id}`,
-      eventsUrl: `/api/calendars/${id}/events`,
+      pageUrl: `${emptyHousehold}/calendar?date=${day}&calendarView=agenda&member=${id}`,
+      eventsUrl: `${emptyHousehold}/api/calendars/${id}/events`,
     });
   },
 });
@@ -228,8 +229,7 @@ test("keeps a local series with a stamped exception read-only", async ({
   await page.goto(calendar.pageUrl);
 
   const read = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === `${calendar.eventsUrl}/${uid}` && response.ok(),
+    (response) => response.url() === `${calendar.eventsUrl}/${uid}` && response.ok(),
   );
 
   await page.getByRole("button", { name: new RegExp(title, "u") }).click();
