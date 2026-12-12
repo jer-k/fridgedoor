@@ -5,9 +5,11 @@ import "@fridgedoor/calendar/ui/default.css";
 import "../../../packages/calendar/test/ui/month-demo.cases.css";
 import pagerBase from "@fridgedoor/components/pager/base.css?inline";
 import carouselBase from "@fridgedoor/components/carousel/base.css?inline";
+import tickerBase from "@fridgedoor/components/ticker/base.css?inline";
 import lightboxBase from "@fridgedoor/components/lightbox/base.css?inline";
 import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
 import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
+import tickerDefault from "@fridgedoor/components/ticker/default.css?inline";
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
 import overflowGroupBase from "@fridgedoor/components/overflow-group/base.css?inline";
 import overflowGroupDefault from "@fridgedoor/components/overflow-group/default.css?inline";
@@ -23,6 +25,7 @@ const carouselStyles = styleLayers({
   bases: {
     pager: pagerBase,
     carousel: carouselBase,
+    ticker: tickerBase,
     lightbox: lightboxBase,
     "overflow-group": overflowGroupBase,
     "flip-clock": flipClockBase,
@@ -30,6 +33,7 @@ const carouselStyles = styleLayers({
   themes: {
     pager: pagerDefault,
     carousel: carouselDefault,
+    ticker: tickerDefault,
     lightbox: lightboxDefault,
     "overflow-group": overflowGroupDefault,
     "flip-clock": flipClockDefault,

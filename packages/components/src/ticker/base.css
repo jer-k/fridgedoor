@@ -1,0 +1,4 @@
+:where([data-ticker-root]) :where([data-part="value"]) {
+  display: inline-block;
+  white-space: nowrap;
+}

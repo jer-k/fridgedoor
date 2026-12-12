@@ -1,0 +1,6 @@
+:where([data-ticker-root]) :where([data-part="value"]) {
+  color: var(--fd-ticker-color, inherit);
+  font-size: var(--fd-ticker-font-size, 2rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fd-ticker-font-weight, 650);
+}
