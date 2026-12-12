@@ -1,0 +1,506 @@
+import { MemberAvatar } from "#components/member-avatar";
+import { ListMembers } from "#queries/list-members";
+import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
+import { Id } from "@fridgedoor/domain/calendar";
+import {
+  TaskRoutineQuery,
+  TaskSlot,
+  type TaskRoutine as RoutineData,
+  type TaskRoutineStep,
+} from "@fridgedoor/domain/tasks";
+import { Clock, Effect, Layer, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
+import { Dialog } from "effect/ui/kit";
+import { Api } from "../services/api.ts";
+import { dayLabel, localDay } from "./board-time.ts";
+import { writeTaskCompletion } from "./task-completion.ts";
+import "./task-routine.css";
+
+const Scope = Schema.Struct({
+  memberId: Id,
+  day: TaskRoutineQuery.fields.day,
+});
+
+const StepAction = Schema.Struct({
+  ...Scope.fields,
+  occurrenceId: Id,
+  status: Schema.Literals(["done", "undo"]),
+  finishedAt: TaskSlot.fields.at,
+});
+
+const WriteIssue = Schema.Literals(["changed", "unavailable"]);
+
+const ScopedIssue = Schema.Struct({ ...Scope.fields, issue: WriteIssue });
+
+export const TaskRoutineMessage = UiSchema.TaggedEnum({
+  RequestedOpen: {},
+  RequestedClose: {},
+  PickedMember: { memberId: Id },
+  ClickedChangeMember: {},
+  LoadedMembers: { ids: Schema.Array(Id) },
+  ClickedStepAction: StepAction.fields,
+  FinishedWrite: { ...Scope.fields, issue: Schema.NullOr(WriteIssue) },
+  RequestedRefresh: {},
+  IgnoredRepeat: {},
+});
+
+const finished = ({ slot }: TaskRoutineStep) => slot.status === "done" || slot.status === "skipped";
+
+function targetStep(routine: RoutineData, action: typeof StepAction.Type) {
+  if (routine.day !== action.day || routine.memberId !== action.memberId) return undefined;
+
+  const step =
+    action.status === "done"
+      ? routine.current
+      : routine.steps.find((step) => finished(step) && step.occurrence.id === action.occurrenceId);
+
+  return step?.occurrence.id === action.occurrenceId && step.slot.at === action.finishedAt
+    ? step
+    : undefined;
+}
+
+const currentResult = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
+  AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
+
+const routineQueries = [ListMembers, GetTaskRoutine];
+
+export class RefreshRoutine extends Command.Service<RefreshRoutine>()("tasks/RefreshRoutine", {
+  invalidates: () => routineQueries,
+}) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
+
+export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
+  "tasks/WriteRoutineStep",
+  {
+    args: { ...StepAction.fields, timeZone: TaskRoutineQuery.fields.timeZone },
+    success: TaskRoutineMessage,
+    invalidates: () => [...routineQueries, ListTaskOccurrences],
+  },
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(Api, (api) =>
+      Effect.fnUntraced(function* ({ timeZone, ...action }) {
+        const { memberId, day, status } = action;
+
+        const write = Effect.gen(function* () {
+          const today = yield* Clock.currentTimeMillis;
+
+          if (localDay(today, timeZone) !== day) return yield* Effect.fail("changed" as const);
+
+          const routine = yield* api.tasks
+            .routine({ query: { memberId, day, timeZone } })
+            .pipe(Effect.catchTag("NotFound", () => Effect.fail("changed" as const)));
+
+          const step = targetStep(routine, action);
+          const now = yield* Clock.currentTimeMillis;
+
+          if (step === undefined || localDay(now, timeZone) !== day)
+            return yield* Effect.fail("changed" as const);
+
+          const { taskId, occurrenceKey, partOfDay } = step.occurrence;
+
+          yield* writeTaskCompletion(api, {
+            status,
+            target: { taskId, occurrenceKey, partOfDay, memberId },
+            timeZone,
+            expectedPersonalSlot: memberId,
+          });
+        });
+
+        const [issue] = yield* Effect.all(
+          [
+            write.pipe(
+              Effect.timeout("10 seconds"),
+              Effect.match({
+                onSuccess: () => null,
+                onFailure: (error) =>
+                  error === "changed" || error === "conflict"
+                    ? ("changed" as const)
+                    : ("unavailable" as const),
+              }),
+            ),
+            Effect.sleep("650 millis"),
+          ],
+          { concurrency: 2 },
+        );
+
+        return TaskRoutineMessage.FinishedWrite({ memberId, day, issue });
+      }),
+    ),
+  );
+}
+
+const partNames = {
+  morning: "Morning",
+  afternoon: "Afternoon",
+  evening: "Evening",
+} as const;
+
+const partName = ({ partOfDay }: TaskRoutineStep["occurrence"]) =>
+  partOfDay === null ? "Anytime" : partNames[partOfDay];
+
+const Routine = Html.component({
+  name: "TaskRoutine",
+  props: Schema.Struct({
+    now: Schema.NullOr(Schema.Finite),
+    timeZone: TaskRoutineQuery.fields.timeZone,
+    density: Schema.optional(Schema.Literal("wall")),
+    disabled: Schema.Boolean,
+  }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    memberId: Schema.NullOr(Id),
+    pending: Schema.Boolean,
+    error: Schema.NullOr(ScopedIssue),
+  }),
+  message: TaskRoutineMessage,
+  restore: false,
+  queries: {
+    members: {
+      query: ListMembers,
+      args: ({ model }) => (model.open ? {} : undefined),
+      onChange: (result) => {
+        const members = currentResult(result);
+
+        return members === undefined
+          ? undefined
+          : TaskRoutineMessage.LoadedMembers({ ids: members.map(({ id }) => id) });
+      },
+    },
+    routine: {
+      query: GetTaskRoutine,
+      dropPrevious: true,
+      args: ({ model, props }) => {
+        if (!model.open || model.memberId === null || props.now === null) return undefined;
+
+        const { timeZone, now } = props;
+
+        return { day: localDay(now, timeZone), timeZone, memberId: model.memberId };
+      },
+    },
+  },
+});
+
+export const TaskRoutineNoDeps = Routine.make({
+  init: () => ({ open: false, memberId: null, pending: false, error: null }),
+  update: {
+    RequestedOpen: ($) =>
+      $.props.disabled || $.model.open
+        ? $.model
+        : $.evolve({ open: true }).run(RefreshRoutine.make()),
+    RequestedClose: ($) =>
+      $.model.pending ? $.model : $.evolve({ open: false, memberId: null, error: null }),
+    PickedMember: ($, { memberId }) =>
+      !$.model.open ||
+      $.model.memberId !== null ||
+      $.model.pending ||
+      !currentResult($.queries.members)?.some(({ id }) => id === memberId)
+        ? $.model
+        : $.evolve({ memberId, error: null }),
+    ClickedChangeMember: ($) =>
+      $.model.pending ? $.model : $.evolve({ memberId: null, error: null }),
+    LoadedMembers: ($, { ids }) =>
+      $.model.memberId === null || ids.includes($.model.memberId)
+        ? $.model
+        : $.evolve({ memberId: null, error: null }),
+    ClickedStepAction: ($, action) => {
+      const { now, timeZone } = $.props;
+      const { open, memberId, pending } = $.model;
+
+      if (
+        !open ||
+        pending ||
+        now === null ||
+        memberId !== action.memberId ||
+        localDay(now, timeZone) !== action.day
+      )
+        return $.model;
+
+      const members = currentResult($.queries.members);
+      const routine = currentResult($.queries.routine);
+
+      if (
+        !members?.some(({ id }) => id === memberId) ||
+        routine === undefined ||
+        targetStep(routine, action) === undefined
+      )
+        return $.model;
+
+      return $.evolve({ pending: true, error: null }).run(
+        WriteRoutineStep.make({
+          day: action.day,
+          memberId: action.memberId,
+          occurrenceId: action.occurrenceId,
+          finishedAt: action.finishedAt,
+          status: action.status,
+          timeZone,
+        }).pipe(Command.afterRefetch("5 seconds")),
+      );
+    },
+    FinishedWrite: ($, { memberId, day, issue }) => {
+      const { now, timeZone } = $.props;
+
+      const sameRoutine =
+        $.model.memberId === memberId && now !== null && localDay(now, timeZone) === day;
+
+      return $.evolve({
+        pending: false,
+        error: sameRoutine && issue !== null ? { memberId, day, issue } : null,
+      });
+    },
+    RequestedRefresh: ($) => ($.model.open ? $.run(RefreshRoutine.make()) : $.model),
+    IgnoredRepeat: ($) => $.model,
+  },
+  subscriptions: ({ model }) =>
+    !model.open
+      ? []
+      : [
+          HtmlSubscription.onVisibility((visible) =>
+            visible ? TaskRoutineMessage.RequestedRefresh() : undefined,
+          ),
+          HtmlSubscription.onWindow("focus", TaskRoutineMessage.RequestedRefresh()),
+        ],
+  view: (h, model) => {
+    const { members, routine } = h.queries;
+    const { now, timeZone, density } = h.props;
+    const memberList = AsyncResult.isSuccess(members) ? members.value : [];
+    const selected = memberList.find(({ id }) => id === model.memberId);
+    const day = now === null ? undefined : localDay(now, timeZone);
+
+    const results: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown>> =
+      selected === undefined ? [members] : [members, routine];
+
+    const loading = results.some((result) => AsyncResult.isInitial(result));
+    const unavailable = results.some((result) => AsyncResult.isFailure(result));
+    const busy = model.pending || results.some((result) => result.waiting);
+
+    const data = AsyncResult.isSuccess(routine) ? routine.value : undefined;
+    const current = data?.current ?? null;
+    const next = data?.next ?? null;
+    const finishedSteps = data?.steps.filter(finished) ?? [];
+    const { finished: finishedCount, total } = data?.progress ?? { finished: 0, total: 0 };
+
+    const issue =
+      model.error?.day === day && model.error?.memberId === selected?.id
+        ? model.error?.issue
+        : undefined;
+
+    const stepButton = (
+      { occurrence, slot }: TaskRoutineStep,
+      status: (typeof StepAction.Type)["status"],
+    ) =>
+      h.button
+        .class("editor-button", status === "done" && "editor-primary")
+        .attrs({
+          type: "button",
+          "aria-label":
+            status === "done"
+              ? `Mark ${occurrence.title} done`
+              : `Undo ${occurrence.title} (${partName(occurrence)})`,
+          "aria-disabled": busy ? "true" : undefined,
+        })
+        .on(
+          "keydown",
+          ({ key, repeat }) =>
+            repeat && (key === "Enter" || key === " ")
+              ? TaskRoutineMessage.IgnoredRepeat()
+              : undefined,
+          { preventDefault: true },
+        )
+        .on("click", () =>
+          !busy && selected !== undefined && day !== undefined
+            ? TaskRoutineMessage.ClickedStepAction({
+                day,
+                memberId: selected.id,
+                occurrenceId: occurrence.id,
+                status,
+                finishedAt: slot.at,
+              })
+            : undefined,
+        )
+        .children(status === "done" ? "Mark done" : "Undo");
+
+    const personPicker = () =>
+      memberList.length === 0
+        ? h.p("Add a household member in Settings to start a routine.")
+        : h.div.class("routine-members").children(
+            h.h3("Whose routine?"),
+            h.ul(
+              memberList.map((member) =>
+                h.li.key(member.id).children(
+                  h.button
+                    .class("editor-button routine-member")
+                    .attr("type", "button")
+                    .disabled(busy)
+                    .on("click", TaskRoutineMessage.PickedMember({ memberId: member.id }))
+                    .children(MemberAvatar(h, { member, decorative: true }), h.span(member.name)),
+                ),
+              ),
+            ),
+          );
+
+    const renderRoutine = () =>
+      h.div.class("routine-steps").children(
+        total === 0
+          ? h.p.attr("role", "status").children("You have no personal steps today.")
+          : h.div.class("routine-progress").children(
+              h.p.attr("role", "status").children(`${finishedCount} of ${total} finished`),
+              h.progress.attrs({
+                "aria-label": "Routine progress",
+                value: String(finishedCount),
+                max: String(total),
+              }),
+            ),
+        current === null
+          ? total > 0 && finishedCount === total
+            ? h.h3.class("routine-all-done").children("You finished today’s routine!")
+            : null
+          : h.section
+              .class("routine-current")
+              .children(
+                h.p.class("routine-part").children(`Do now · ${partName(current.occurrence)}`),
+                h.h3(
+                  current.occurrence.icon === undefined
+                    ? null
+                    : h.span.attr("aria-hidden", "true").children(`${current.occurrence.icon} `),
+                  current.occurrence.title,
+                ),
+                current.occurrence.notes
+                  ? h.p.class("routine-notes").children(current.occurrence.notes)
+                  : null,
+                stepButton(current, "done"),
+              ),
+        next === null
+          ? null
+          : h.div
+              .class("routine-next")
+              .children(
+                h.p.class("routine-part").children(`Up next · ${partName(next.occurrence)}`),
+                h.p(next.occurrence.title),
+              ),
+        finishedSteps.length === 0
+          ? null
+          : h.div
+              .class("routine-finished")
+              .children(
+                h.h3("Finished steps"),
+                h.ol(
+                  finishedSteps.map((step) =>
+                    h.li
+                      .key(step.occurrence.id)
+                      .children(
+                        h.div(
+                          h.strong(step.occurrence.title),
+                          h.p
+                            .class("routine-part")
+                            .children(
+                              `${partName(step.occurrence)} · ${step.slot.status === "skipped" ? "Skipped" : "Done"}`,
+                            ),
+                        ),
+                        stepButton(step, "undo"),
+                      ),
+                  ),
+                ),
+              ),
+      );
+
+    return Dialog(h, {
+      props: { open: model.open, disablePointerDismissal: true },
+      onEmit: {
+        RequestedOpen: () => TaskRoutineMessage.RequestedOpen(),
+        RequestedClose: () => TaskRoutineMessage.RequestedClose(),
+        Settled: () => undefined,
+      },
+      view: (dialog) =>
+        h.div(
+          dialog
+            .trigger(h.button.class("editor-button routine-trigger"))
+            .disabled(h.props.disabled)
+            .children("My routine"),
+          dialog.portal(h.div)?.children(
+            dialog.backdrop(h.div.class("editor-backdrop")),
+            dialog.viewport(h.div.class("editor-viewport")).children(
+              dialog
+                .popup(h.div.class("editor-panel routine-panel"))
+                .attrs({
+                  "data-density": density,
+                  "data-prevent-idle": model.open ? "" : undefined,
+                })
+                .children(
+                  h.header
+                    .class("routine-header")
+                    .children(
+                      h.div(
+                        dialog.title(h.h2).children("Today’s routine"),
+                        day === undefined
+                          ? null
+                          : h.p.class("routine-part").children(dayLabel(day)),
+                      ),
+                      dialog
+                        .close(h.button.class("editor-button"))
+                        .disabled(model.pending)
+                        .children("Close"),
+                    ),
+                  selected === undefined
+                    ? null
+                    : h.div
+                        .class("routine-person")
+                        .children(
+                          h.span(
+                            MemberAvatar(h, { member: selected, decorative: true }),
+                            h.strong(selected.name),
+                          ),
+                          h.button
+                            .class("editor-button")
+                            .attr("type", "button")
+                            .disabled(model.pending)
+                            .on("click", TaskRoutineMessage.ClickedChangeMember())
+                            .children("Change person"),
+                        ),
+                  issue === undefined
+                    ? null
+                    : h.p
+                        .attr("role", "alert")
+                        .children(
+                          issue === "changed"
+                            ? "Your steps changed. Check your routine and try again."
+                            : "Couldn’t confirm that change. Check your routine before trying again.",
+                        ),
+                  model.pending ? h.p.attr("role", "status").children("Saving your step…") : null,
+                  unavailable
+                    ? h.div(
+                        h.p.attr("role", "status").children("Couldn’t load your routine."),
+                        h.button
+                          .class("editor-button")
+                          .attr("type", "button")
+                          .disabled(model.pending)
+                          .on("click", TaskRoutineMessage.RequestedRefresh())
+                          .children("Try again"),
+                      )
+                    : loading || (selected !== undefined && day === undefined)
+                      ? h.p.attr("role", "status").children("Loading your routine…")
+                      : selected === undefined
+                        ? personPicker()
+                        : renderRoutine(),
+                ),
+            ),
+          ),
+        ),
+    });
+  },
+});
+
+export const taskRoutineLayer = Layer.mergeAll(
+  GetTaskRoutine.layer,
+  RefreshRoutine.layer,
+  WriteRoutineStep.layer,
+);
+
+export const TaskRoutine = TaskRoutineNoDeps.pipe(
+  Component.provide(
+    Layer.merge(ListMembers.layer, taskRoutineLayer).pipe(Layer.provide(Api.layer)),
+  ),
+);

@@ -16,7 +16,11 @@ import {
   Change,
   EditSeries,
   Id,
+  IcsFeedAlias,
+  IcsFeedAliasId,
+  IcsFeedAliasSubscription,
   IcsUploadTooLarge,
+  LocalEventRemoval,
   Member,
   MemberDetails,
   OccurrenceQuery,
@@ -51,6 +55,8 @@ import {
   TaskOccurrence,
   TaskOccurrenceQuery,
   TaskOrder,
+  TaskRoutine,
+  TaskRoutineQuery,
   TaskView,
   TaskViewDetails,
 } from "./tasks.ts";
@@ -151,6 +157,23 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   }),
 ) {}
 
+/** Browse provisioned private ICS aliases and create their subscriptions using stable alias IDs. */
+export class IcsFeedAliasesGroup extends HttpApiGroup.make("icsFeedAliases").add(
+  HttpApiEndpoint.get("list", "/api/ics-feed-aliases", {
+    success: Schema.Array(IcsFeedAlias),
+  }),
+  HttpApiEndpoint.put("subscribe", "/api/ics-feed-aliases/:aliasId/subscription", {
+    params: { aliasId: IcsFeedAliasId },
+    payload: IcsFeedAliasSubscription,
+    success: StoredCalendar,
+    error: [
+      ...CalendarErrors,
+      SubscriptionFeedError.pipe(HttpApiSchema.status(422)),
+      CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
+    ],
+  }),
+) {}
+
 /** Series management, occurrence expansion and a streamed change feed. */
 export class EventsGroup extends HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("list", "/api/calendars/:calendarId/events", {
@@ -178,6 +201,12 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
   HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId/events/:uid", {
     params: eventParams,
     query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: CalendarMutationErrors,
+  }),
+  HttpApiEndpoint.post("removeLocal", "/api/calendars/:calendarId/events/:uid/remove", {
+    params: eventParams,
+    payload: LocalEventRemoval,
     success: HttpApiSchema.NoContent,
     error: CalendarMutationErrors,
   }),
@@ -272,7 +301,14 @@ const taskParams = { taskId: Id };
 
 const viewParams = { viewId: Id };
 
-const completionZone = { timeZone: TimeZone };
+const completionQuery = {
+  timeZone: TimeZone,
+  expectedPersonalSlot: Schema.optionalKey(
+    Id.annotate({
+      description: "Require memberId to match this member's current personal completion slot.",
+    }),
+  ),
+};
 
 /** Task definitions, expanded occurrences, and completion writes. */
 export class TasksGroup extends HttpApiGroup.make("tasks").add(
@@ -309,8 +345,13 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
     success: Schema.Array(TaskOccurrence),
     error: TaskErrors,
   }),
+  HttpApiEndpoint.get("routine", "/api/task-routine", {
+    query: TaskRoutineQuery,
+    success: TaskRoutine,
+    error: TaskErrors,
+  }),
   HttpApiEndpoint.put("complete", "/api/task-completions", {
-    query: completionZone,
+    query: completionQuery,
     payload: TaskCompletion,
     success: TaskCompletion,
     error: TaskErrors,
@@ -321,7 +362,7 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
       occurrenceKey: Id,
       partOfDay: Schema.optionalKey(PartOfDay),
       memberId: Schema.optionalKey(Id),
-      ...completionZone,
+      ...completionQuery,
     },
     success: HttpApiSchema.NoContent,
     error: TaskErrors,
@@ -355,6 +396,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   MembersGroup,
   CalendarsGroup,
+  IcsFeedAliasesGroup,
   EventsGroup,
   GoogleGroup,
   CalDavGroup,

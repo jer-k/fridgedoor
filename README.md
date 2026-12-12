@@ -50,6 +50,10 @@ Unfinished one-off chores and current after-completion cycles carry forward when
 Skipped or missed slots appear with their status. Open the task board for scheduling,
 assignment changes, or skip and undo-skip actions.
 
+On Tasks, open **My routine** and choose a household member to see their personal
+steps for today in order. See [Personal routines over HTTP](docs/task-routines.md)
+for the API flow.
+
 ### Wall display
 
 In **Settings → Display**, choose which page and layout open from home on this
@@ -109,6 +113,11 @@ rules with custom limits or other advanced settings are read-only. This includes
 the earlier segment of a series after a split, which has an end date. Manual ICS
 imports always receive a `DTSTAMP` field, which also makes events stamped by another
 API client read-only.
+
+Use **Delete event** for an eligible local one-off or **Cancel this occurrence**
+for one occurrence in a supported series. **Delete entire series** shows how
+many edited and cancelled occurrences will be removed. Each action asks for
+confirmation in the editor. See [Calendar removal and direct API use](docs/calendar-removal.md).
 
 If another device changes an event while you edit it, the drawer keeps your draft.
 Copy any changes you want to keep, then cancel and reopen the event to see the latest

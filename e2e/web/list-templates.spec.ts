@@ -1,0 +1,381 @@
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { Schema } from "effect";
+import { ListItem, ListTemplate, SharedListDetail } from "../../packages/domain/src/lists.ts";
+import { test } from "../support/isolated-household.ts";
+
+const source = { id: "groceries", name: "Groceries" };
+
+const readItem = Schema.decodeUnknownSync(ListItem);
+
+const readTemplate = Schema.decodeUnknownSync(ListTemplate);
+
+const readList = Schema.decodeUnknownSync(SharedListDetail);
+
+function launch(page: Page) {
+  return page.getByRole("button", { name: "Templates", exact: true });
+}
+
+function chooser(page: Page) {
+  return page.getByRole("dialog", { name: "List templates", exact: true });
+}
+
+function saveDialog(page: Page) {
+  return page.getByRole("dialog", { name: "Save as template", exact: true });
+}
+
+async function openSave(page: Page) {
+  await launch(page).press("Enter");
+  await chooser(page).getByRole("button", { name: "Save as template" }).press("Enter");
+
+  return saveDialog(page).getByRole("textbox", { name: "Template name" });
+}
+
+async function seedList(request: APIRequestContext, origin: string) {
+  const listUrl = `${origin}/api/lists/${source.id}`;
+  await expect(await request.post(`${origin}/api/lists`, { data: source })).toBeOK();
+
+  return listUrl;
+}
+
+test("saves, copies and deletes a named template by keyboard at 320px", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const listUrl = await seedList(request, emptyHousehold);
+  const templatesUrl = `${emptyHousehold}/api/list-templates`;
+  const added = await request.post(`${listUrl}/items`, { data: { id: "first", text: "Pears" } });
+
+  await expect(added).toBeOK();
+  const { id, text, version } = readItem(await added.json());
+
+  await expect(
+    await request.put(`${listUrl}/items/${id}`, { data: { text, version, checked: true } }),
+  ).toBeOK();
+  await expect(
+    await request.post(`${listUrl}/items`, { data: { id: "second", text: "Pears" } }),
+  ).toBeOK();
+  const before = readList(await (await request.get(listUrl)).json());
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`${emptyHousehold}/lists?view=by-person&list=${source.id}`);
+  await page.getByRole("textbox", { name: "Add items" }).fill("Draft oats");
+  await page.getByRole("button", { name: "New list", exact: true }).press("Enter");
+  const ordinaryListName = page.getByRole("textbox", { name: "List name", exact: true });
+  await ordinaryListName.fill("Draft list");
+
+  const templateName = await openSave(page);
+  await expect(templateName).toBeFocused();
+  await templateName.fill("Weekly shopping");
+  await templateName.press("Enter");
+  const dialog = chooser(page);
+  await expect(dialog.getByRole("status")).toHaveText("Saved “Weekly shopping”.");
+  const templates = dialog.getByRole("combobox", { name: "Template" });
+
+  await expect(templates.getByRole("option", { name: "Weekly shopping" })).toHaveCount(1);
+  const selected = await templates.inputValue();
+  await expect(dialog.getByRole("listitem")).toHaveText(["Pears", "Pears"]);
+  await expect(
+    await dialog.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  await expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+
+  await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await expect(launch(page)).toBeFocused();
+  await launch(page).press("Enter");
+  await templates.selectOption({ label: "Weekly shopping" });
+  const name = dialog.getByRole("textbox", { name: "New list name" });
+
+  await name.fill("Saturday groceries");
+  await name.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Saturday groceries" })).toBeVisible();
+  await expect(ordinaryListName).toHaveValue("Draft list");
+  await expect(page).toHaveURL((url) => url.searchParams.get("view") === "by-person");
+  const copyId = new URL(page.url()).searchParams.get("list");
+  const copyUrl = `${emptyHousehold}/api/lists/${copyId}`;
+  const copy = readList(await (await request.get(copyUrl)).json());
+
+  expect(copy.id).not.toBe(source.id);
+  expect(copy.items.map(({ text, checked }) => ({ text, checked }))).toEqual([
+    { text: "Pears", checked: false },
+    { text: "Pears", checked: false },
+  ]);
+  expect(copy.items.map(({ id }) => id)).not.toEqual(before.items.map(({ id }) => id));
+
+  await launch(page).press("Enter");
+  await templates.selectOption({ label: "Weekly shopping" });
+  await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
+  const confirm = page.getByRole("dialog", { name: "Delete template?" });
+  await expect(confirm.getByRole("listitem")).toHaveText(["Pears", "Pears"]);
+  await expect(confirm).toHaveAccessibleDescription(/original list and all lists created.*kept/);
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(await request.get(`${templatesUrl}/${selected}`)).toBeOK();
+  await confirm.getByRole("button", { name: "Confirm delete" }).press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Template removed.");
+  expect((await request.get(`${templatesUrl}/${selected}`)).status()).toBe(404);
+  expect(readList(await (await request.get(listUrl)).json())).toEqual(before);
+  expect(readList(await (await request.get(copyUrl)).json())).toEqual(copy);
+
+  await page.keyboard.press("Escape");
+  await expect(launch(page)).toBeFocused();
+  await page.getByRole("link", { name: "Groceries", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Groceries", exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Add items" })).toHaveValue("Draft oats");
+});
+
+test("retries identical saves and copies after the source and template disappear", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const listUrl = await seedList(request, emptyHousehold);
+  const templatesUrl = `${emptyHousehold}/api/list-templates`;
+  const search = "?view=by-person&density=wall";
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${emptyHousehold}/lists${search}&list=${source.id}`);
+  await expect(launch(page)).toHaveCSS("min-height", "56px");
+  const name = await openSave(page);
+  await name.fill("Camping");
+
+  const before = readList(await (await request.get(listUrl)).json());
+  await expect(
+    await request.put(listUrl, { data: { version: before.version, name: "Pantry" } }),
+  ).toBeOK();
+  await expect(page.getByRole("heading", { name: "Pantry", includeHidden: true })).toBeAttached();
+  await expect(name).toHaveValue("Camping");
+  const saves: Array<string | null> = [];
+
+  await page.route(templatesUrl, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+
+      return;
+    }
+
+    saves.push(route.request().postData());
+
+    if (saves.length > 1) {
+      await route.continue();
+
+      return;
+    }
+
+    await expect(await route.fetch()).toBeOK();
+    await route.abort("connectionreset");
+  });
+
+  await name.press("Enter");
+  const saving = saveDialog(page);
+  await expect(saving.getByRole("alert")).toHaveText(/template may already have been saved/);
+  await page.keyboard.press("Escape");
+  await expect(saving).toBeVisible();
+  const renamed = readList(await (await request.get(listUrl)).json());
+  await expect(await request.delete(listUrl, { params: { version: renamed.version } })).toBeOK();
+  await saving.getByRole("button", { name: "Retry", exact: true }).tap();
+  await expect(chooser(page).getByRole("status")).toHaveText("Saved “Camping”.");
+  expect(saves).toHaveLength(2);
+  expect(saves[1]).toBe(saves[0]);
+
+  const select = chooser(page).getByRole("combobox", { name: "Template" });
+  await select.selectOption({ label: "Camping" });
+  const templateUrl = `${templatesUrl}/${await select.inputValue()}`;
+  const template = readTemplate(await (await request.get(templateUrl)).json());
+  const copies: Array<string | null> = [];
+  const committed = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+
+  await page.route(`${templateUrl}/instantiate`, async (route) => {
+    copies.push(route.request().postData());
+
+    if (copies.length > 1) {
+      await route.continue();
+
+      return;
+    }
+
+    await expect(await route.fetch()).toBeOK();
+    committed.resolve();
+    await release.promise;
+    await route.abort("connectionreset");
+  });
+
+  await chooser(page).getByRole("textbox", { name: "New list name" }).fill("Festival packing");
+  await chooser(page).getByRole("button", { name: "Create list from template" }).tap();
+
+  try {
+    await expect(chooser(page).getByRole("status")).toHaveText("Creating list…");
+    await page.keyboard.press("Escape");
+    await expect(chooser(page)).toBeVisible();
+    await committed.promise;
+    await expect(
+      await request.delete(templateUrl, { params: { version: template.version } }),
+    ).toBeOK();
+  } finally {
+    release.resolve();
+  }
+
+  await expect(chooser(page).getByRole("alert")).toHaveText(/list may already have been created/);
+  await chooser(page).getByRole("button", { name: "Retry", exact: true }).tap();
+  await expect(chooser(page)).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Festival packing" })).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("view") === "by-person" && url.searchParams.get("density") === "wall",
+  );
+  expect(copies).toHaveLength(2);
+  expect(copies[1]).toBe(copies[0]);
+});
+
+test("requires fresh delete confirmation after a conflict and releases wall idle on deliberate exit", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const listUrl = await seedList(request, emptyHousehold);
+  const templatesUrl = `${emptyHousehold}/api/list-templates`;
+
+  const created = await request.post(templatesUrl, {
+    data: { id: "camping", sourceListId: source.id, name: "Camping" },
+  });
+
+  await expect(created).toBeOK();
+  const template = readTemplate(await created.json());
+  const templateUrl = `${templatesUrl}/${template.id}`;
+  const householdList = readList(await (await request.get(listUrl)).json());
+  const search = "?view=by-person&density=wall";
+  await page.clock.install();
+  await page.goto(`${emptyHousehold}/settings${search}`);
+  const idle = page.getByRole("switch", { name: "Return to Today when idle" });
+  await expect(idle).toBeEnabled();
+
+  const displayId = await page
+    .getByRole("region", { name: "Display" })
+    .getByText(/^[0-9a-f-]{36}$/u)
+    .innerText();
+
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      response.url() === `${emptyHousehold}/api/displays/${displayId}`,
+  );
+
+  await idle.press("Space");
+  await expect(idle).toHaveAttribute("aria-checked", "true");
+  await expect(idle).toBeEnabled();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toMatchObject({ id: displayId, wallIdleReturn: true });
+
+  const pending = new Set<import("@playwright/test").Request>();
+  page.on("request", (req) => {
+    if (/\/api\/(?:lists|list-templates|displays)(?:[/?]|$)/u.test(req.url())) pending.add(req);
+  });
+  page.on("requestfinished", (req) => pending.delete(req));
+  page.on("requestfailed", (req) => pending.delete(req));
+
+  const advanceIdle = async () => {
+    await expect.poll(() => pending.size).toBe(0);
+    await page.clock.fastForward(121_000);
+  };
+
+  const lists = `${emptyHousehold}/lists${search}&list=${source.id}`;
+  await page.goto(lists);
+
+  let reads = 0;
+  await page.route(templatesUrl, async (route) => {
+    if (reads++ === 0) {
+      await route.fulfill({ json: [{ ...template, version: "earlier-version" }] });
+    } else {
+      await route.continue();
+    }
+  });
+
+  const versions: Array<string | null> = [];
+  await page.route(`${templateUrl}?*`, async (route) => {
+    versions.push(new URL(route.request().url()).searchParams.get("version"));
+    const response = await route.fetch();
+
+    if (versions.length === 1) {
+      expect(response.status()).toBe(409);
+      await route.fulfill({ response });
+    } else {
+      await expect(response).toBeOK();
+      await route.abort("connectionreset");
+    }
+  });
+
+  await launch(page).press("Enter");
+  const dialog = chooser(page);
+  await dialog.getByRole("combobox", { name: "Template" }).selectOption({ label: "Camping" });
+  await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
+  const confirm = page.getByRole("dialog", { name: "Delete template?" });
+  const remove = confirm.getByRole("button", { name: "Confirm delete" });
+  await expect(remove).toBeEnabled();
+  await advanceIdle();
+  await expect(page).toHaveURL(lists);
+  await expect(remove).toBeEnabled();
+  const reloaded = page.waitForResponse(templatesUrl);
+  await remove.press("Enter");
+  await expect(dialog.getByRole("alert")).toHaveText(/template changed/);
+  expect(await (await reloaded).json()).toEqual([template]);
+  await expect(await request.get(templateUrl)).toBeOK();
+  await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
+  await expect(remove).toBeEnabled();
+  const refreshed = page.waitForResponse(templatesUrl);
+  await remove.press("Enter");
+
+  const close = confirm.getByRole("button", { name: "Close without confirming" });
+  await expect(close).toHaveAccessibleDescription(/template may already have been deleted/);
+  expect(await (await refreshed).json()).toEqual([]);
+  await advanceIdle();
+  await expect(page).toHaveURL(lists);
+  await close.press("Enter");
+  await expect(launch(page)).toBeFocused();
+  await page.clock.runFor(500);
+  await advanceIdle();
+  await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
+  expect(versions).toEqual(["earlier-version", template.version]);
+  expect(readList(await (await request.get(listUrl)).json())).toEqual(householdList);
+});
+
+test("shows the selected snapshot when template names match", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const listUrl = await seedList(request, emptyHousehold);
+  const templatesUrl = `${emptyHousehold}/api/list-templates`;
+
+  for (const id of ["Coats", "Boots"]) {
+    await expect(await request.post(`${listUrl}/items`, { data: { id, text: id } })).toBeOK();
+    await expect(
+      await request.post(templatesUrl, {
+        data: { id, sourceListId: source.id, name: "Weekend" },
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(`${emptyHousehold}/lists`);
+  await launch(page).press("Enter");
+
+  const dialog = chooser(page);
+  const select = dialog.getByRole("combobox", { name: "Template" });
+
+  await select.selectOption("Boots");
+  await expect(dialog.getByRole("listitem")).toHaveText(["Coats", "Boots"]);
+  await select.selectOption("Coats");
+  await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
+
+  const confirm = page.getByRole("dialog", { name: "Delete template?" });
+
+  await expect(confirm.getByRole("listitem")).toHaveText(["Coats"]);
+  await confirm.getByRole("button", { name: "Confirm delete" }).press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Template removed.");
+  await expect(await request.get(`${templatesUrl}/Boots`)).toBeOK();
+  expect((await request.get(`${templatesUrl}/Coats`)).status()).toBe(404);
+});

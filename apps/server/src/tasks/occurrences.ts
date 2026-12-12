@@ -9,6 +9,9 @@ import {
   type TaskCompletion,
   type TaskCompletionTarget,
   type TaskOccurrence,
+  type TaskRoutine,
+  type TaskRoutineQuery,
+  type TaskRoutineStep,
 } from "@fridgedoor/domain/tasks";
 import { Match, Predicate, Result, Schema, Struct } from "effect";
 
@@ -23,7 +26,7 @@ export interface CompletionRow {
   readonly cycle_finished: number;
 }
 
-interface Range {
+export interface OccurrenceRange {
   readonly from: Temporal.Instant;
   readonly to: Temporal.Instant;
   readonly timeZone: string;
@@ -41,7 +44,7 @@ const compare = Temporal.Instant.compare;
 
 const earlier = (a: Temporal.Instant, b: Temporal.Instant) => compare(a, b) < 0;
 
-const inRange = (at: Temporal.Instant, range: Range) =>
+const inRange = (at: Temporal.Instant, range: OccurrenceRange) =>
   !earlier(at, range.from) && earlier(at, range.to);
 
 const dayOf = (at: Temporal.Instant, zone: string) => at.toZonedDateTimeISO(zone).toPlainDate();
@@ -73,7 +76,7 @@ function series(task: Task, schedule: Extract<Task["schedule"], { _tag: "Repeati
 function repeating(
   task: Task,
   schedule: Extract<Task["schedule"], { _tag: "Repeating" }>,
-  range: Range,
+  range: OccurrenceRange,
 ) {
   return expand(series(task, schedule), [], range).pipe(
     Result.mapError((error) =>
@@ -90,7 +93,7 @@ export function occurrenceRange(
   from: string,
   to: string,
   timeZone: string,
-): Result.Result<Range, InvalidTaskRequest> {
+): Result.Result<OccurrenceRange, InvalidTaskRequest> {
   try {
     const start = Temporal.Instant.from(from);
     const end = Temporal.Instant.from(to);
@@ -103,6 +106,16 @@ export function occurrenceRange(
       return Result.fail(requestError("Expected instant bounds with an offset"));
     throw error;
   }
+}
+
+export function occurrenceDayRange(day: string, timeZone: string): OccurrenceRange {
+  const date = Temporal.PlainDate.from(day);
+
+  return {
+    from: midnight(date, timeZone),
+    to: midnight(date.add({ days: 1 }), timeZone),
+    timeZone,
+  };
 }
 
 export function completionSlot(
@@ -251,7 +264,7 @@ export function validCompletionKey(
 function repeatingCandidates(
   task: Task,
   schedule: Extract<Task["schedule"], { _tag: "Repeating" }>,
-  range: Range,
+  range: OccurrenceRange,
 ) {
   const { from, to, timeZone } = range;
   const start = dayOf(from, timeZone);
@@ -316,7 +329,7 @@ function projectOccurrence(
   candidate: Candidate,
   part: PartOfDay | null,
   index: ReadonlyMap<string, CompletionRow>,
-  range: Range,
+  range: OccurrenceRange,
   now: Temporal.Instant,
   members: ReadonlyArray<string> | undefined,
 ): TaskOccurrence | undefined {
@@ -389,7 +402,7 @@ interface OccurrencePlan {
 
 export function planTaskOccurrences(
   task: Task,
-  range: Range,
+  range: OccurrenceRange,
   now: Temporal.Instant,
   members?: ReadonlyArray<string>,
 ): Result.Result<OccurrencePlan, InvalidTaskRequest> {
@@ -455,10 +468,12 @@ function compareDueInstants(a: string | null, b: string | null) {
   return compare(a, b);
 }
 
-export function compareOccurrences(
-  a: { occurrence: TaskOccurrence; position: number },
-  b: { occurrence: TaskOccurrence; position: number },
-) {
+interface PositionedOccurrence {
+  readonly occurrence: TaskOccurrence;
+  readonly position: number;
+}
+
+export function compareOccurrences(a: PositionedOccurrence, b: PositionedOccurrence) {
   return (
     compareText(a.occurrence.day, b.occurrence.day) ||
     partOrder(a.occurrence.partOfDay) - partOrder(b.occurrence.partOfDay) ||
@@ -467,4 +482,55 @@ export function compareOccurrences(
     compareText(a.occurrence.title, b.occurrence.title) ||
     compareText(a.occurrence.id, b.occurrence.id)
   );
+}
+
+export function projectRoutine(
+  query: typeof TaskRoutineQuery.Type,
+  occurrences: ReadonlyArray<PositionedOccurrence>,
+): TaskRoutine {
+  const { day, memberId } = query;
+
+  const entries = occurrences.flatMap<{
+    readonly step: TaskRoutineStep;
+    readonly position: number;
+  }>(({ occurrence, position }) => {
+    if (occurrence.day !== day || occurrence.completion !== "each") return [];
+
+    const slot = occurrence.slots.find((slot) => slot.memberId === memberId);
+
+    return slot === undefined
+      ? []
+      : [
+          {
+            position,
+            step: {
+              occurrence: Struct.omit(occurrence, ["assignees", "completion", "slots"]),
+              slot: { ...slot, memberId },
+            },
+          },
+        ];
+  });
+
+  entries.sort(
+    (
+      { step: { occurrence: a }, position: aPosition },
+      { step: { occurrence: b }, position: bPosition },
+    ) =>
+      partOrder(a.partOfDay) - partOrder(b.partOfDay) ||
+      aPosition - bPosition ||
+      compareText(a.taskId, b.taskId) ||
+      compareText(a.id, b.id),
+  );
+
+  const steps = entries.map(({ step }) => step);
+
+  const [current = null, next = null] = steps.filter(
+    ({ slot }) => slot.status === "pending" || slot.status === "late",
+  );
+
+  const finished = steps.filter(
+    ({ slot }) => slot.status === "done" || slot.status === "skipped",
+  ).length;
+
+  return { ...query, steps, current, next, progress: { finished, total: steps.length } };
 }

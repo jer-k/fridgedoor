@@ -1,6 +1,6 @@
 import { FirstRun } from "#components/first-run";
 import { ListMembers } from "#queries/list-members";
-import { ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
+import { GetTaskRoutine, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
 import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Menu, Tabs } from "effect/ui/kit";
@@ -40,6 +40,7 @@ import {
 import { groupBoard, type BoardRow, type Section, type Slot } from "./group-board.ts";
 import { CompletionWriteError, writeTaskCompletion } from "./task-completion.ts";
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
+import { TaskRoutineNoDeps, taskRoutineLayer } from "./task-routine.ts";
 import { DeleteView, SaveView, TaskViewEditorNoDeps } from "./task-view-editor.ts";
 
 const BoardEditor = UiSchema.TaggedEnum({
@@ -182,7 +183,9 @@ export class WriteTaskOrder extends Command.Service<WriteTaskOrder>()("tasks/Wri
 export class RefreshBoard extends Command.Service<RefreshBoard>()("tasks/RefreshBoard", {
   args: { all: Schema.Boolean },
   invalidates: ({ all }) =>
-    all ? [ListMembers, ListTaskViews, ListTasks, ListTaskOccurrences] : [ListTaskOccurrences],
+    all
+      ? [ListMembers, ListTaskViews, ListTasks, ListTaskOccurrences, GetTaskRoutine]
+      : [ListTaskOccurrences, GetTaskRoutine],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
@@ -220,6 +223,7 @@ const Board = Html.component({
     density: Schema.optional(Schema.Literal("wall")),
     timeZone: TaskOccurrenceQuery.fields.timeZone,
     live: Schema.Boolean,
+    showRoutine: Schema.optional(Schema.Boolean),
     settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
     initialError: Schema.optional(CompletionWriteError),
@@ -1208,6 +1212,7 @@ export const TaskBoardNoDeps = Board.make({
         : null;
 
     if (
+      editor === null &&
       h.props.settingsHref !== undefined &&
       memberList.length === 0 &&
       getValue(tasks)?.length === 0 &&
@@ -1294,6 +1299,16 @@ export const TaskBoardNoDeps = Board.make({
                 ),
               ),
           }),
+          h.props.showRoutine
+            ? TaskRoutineNoDeps(h, {
+                props: {
+                  now: model.now,
+                  timeZone,
+                  density,
+                  disabled: boardAttrs["aria-busy"] === "true",
+                },
+              })
+            : null,
         ),
       ),
       h.props.settingsHref !== undefined &&
@@ -1373,6 +1388,7 @@ export const TaskBoard = TaskBoardNoDeps.pipe(
       DeleteView.layer,
       RefreshBoard.layer,
       SampleBoardClock.layer,
+      taskRoutineLayer,
       HouseholdChanges.layer,
     ).pipe(Layer.provide(Api.layer)),
   ),

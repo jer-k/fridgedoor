@@ -19,7 +19,11 @@ import {
   calendarDayRange,
   lastCalendarDate,
 } from "../../src/calendar/day-range.ts";
-import { SaveLocalEvent, SaveRepeatingEvent } from "../../src/calendar/event-editor.ts";
+import {
+  RemoveLocalEvent,
+  SaveLocalEvent,
+  SaveRepeatingEvent,
+} from "../../src/calendar/event-editor.ts";
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
@@ -32,6 +36,7 @@ const editorLayer = Layer.mergeAll(
   GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
   SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
   SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
+  RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),
 );
 
 const RoutedMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
@@ -1053,6 +1058,7 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
           ),
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
           SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
+          RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),
         ),
       ),
     );

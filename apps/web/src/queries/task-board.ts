@@ -1,5 +1,12 @@
 import { Query } from "effect/ui";
-import { Task, TaskOccurrence, TaskOccurrenceQuery, TaskView } from "@fridgedoor/domain/tasks";
+import {
+  Task,
+  TaskOccurrence,
+  TaskOccurrenceQuery,
+  TaskRoutine,
+  TaskRoutineQuery,
+  TaskView,
+} from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { Api } from "../services/api.ts";
 
@@ -48,6 +55,21 @@ export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
       Api,
       (api) => (query) =>
         api.tasks.occurrences({ query }).pipe(Effect.mapError(() => new BoardReadFailed())),
+    ),
+  );
+}
+
+export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTaskRoutine", {
+  args: TaskRoutineQuery.fields,
+  success: TaskRoutine,
+  error: BoardReadFailed,
+  staleTime: "30 seconds",
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) => (query) =>
+        api.tasks.routine({ query }).pipe(Effect.mapError(() => new BoardReadFailed())),
     ),
   );
 }

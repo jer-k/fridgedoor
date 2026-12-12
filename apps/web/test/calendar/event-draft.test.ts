@@ -1,17 +1,15 @@
 import { expect, it } from "@effect/vitest";
 import { expandDates } from "@fridgedoor/calendar";
 import { DateValue, UtcValue, ZonedValue, type Event } from "@fridgedoor/calendar/model";
-import type { StoredEvent } from "@fridgedoor/domain/calendar";
-import { Result } from "effect";
 import {
   allocateAppEventUid,
-  buildEvent,
-  existingEventDraft,
   isAppEventUid,
   isEditableEvent,
   isEligibleForLocalEditor,
-  newEventDraft,
-} from "../../src/calendar/event-draft.ts";
+  type StoredEvent,
+} from "@fridgedoor/domain/calendar";
+import { Result } from "effect";
+import { buildEvent, existingEventDraft, newEventDraft } from "../../src/calendar/event-draft.ts";
 
 const zone = "America/Los_Angeles";
 

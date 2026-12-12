@@ -6,8 +6,10 @@ import {
   SeriesPatch,
   TimeValue,
   TimeZone,
+  type RRule,
 } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { HttpApiSchema } from "effect/http-api";
 
 /** Nonempty string identifying a member, calendar or event UID. */
@@ -66,6 +68,27 @@ export type CalendarWrite = typeof CalendarWrite.Type;
 /** Calendar metadata and subscription edits with a revision precondition. */
 export const CalendarUpdate = Schema.Struct({ ...CalendarWrite.fields, version: Version });
 
+/** Random, lowercase UUID v4 assigned when an operator provisions an ICS feed alias. */
+export const IcsFeedAliasId = Schema.String.check(
+  Schema.isUUID(4),
+  Schema.isPattern(/^[a-f0-9-]+$/u),
+);
+
+/** The only public fields of a provisioned ICS feed alias. */
+export const IcsFeedAlias = Schema.Struct({
+  id: IcsFeedAliasId,
+  label: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,58}[A-Za-z0-9])?$/u)),
+});
+
+/** Initial alias subscription ownership and optional time zone for floating event times. */
+export const IcsFeedAliasSubscription = Schema.Struct({
+  ownerId: Schema.NullOr(Id),
+  timeZone: Schema.optionalKey(TimeZone),
+});
+
+/** Decoded alias subscription creation input. */
+export type IcsFeedAliasSubscription = typeof IcsFeedAliasSubscription.Type;
+
 /** Public external calendar sync settings and status. Feed URLs may contain private tokens and are never returned. */
 export const SubscriptionStatus = Schema.Struct({
   enabled: Schema.Boolean,
@@ -91,6 +114,95 @@ export const Series = Schema.Struct({ event: Event, overrides: Schema.Array(Over
 
 /** Stored series with the revision token needed to update, edit or delete it. */
 export const StoredEvent = Schema.Struct({ value: Series, version: Version });
+
+const appEventUidPrefix = "fridgedoor-";
+
+const isUuidV4 = Schema.is(Schema.String.check(Schema.isUUID(4)));
+
+/** Allocate a UID in the app's local event namespace. */
+export function allocateAppEventUid(): string {
+  return `${appEventUidPrefix}${SecureRandom.uuidV4Unsafe()}`;
+}
+
+/** Match the app UID convention independently of source and event provenance. */
+export function isAppEventUid(uid: string): boolean {
+  return uid.startsWith(appEventUidPrefix) && isUuidV4(uid.slice(appEventUidPrefix.length));
+}
+
+/** The frequency-only recurrence presets supported by the local editor. */
+export const RepeatFrequency = Schema.Literals(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
+
+const isRepeatFrequency = Schema.is(RepeatFrequency);
+
+/** Match a frequency-only recurrence rule whose weekday or date comes from the series start. */
+export function isRepeatPresetRule(
+  rule: RRule,
+): rule is { readonly freq: typeof RepeatFrequency.Type } {
+  return isRepeatFrequency(rule.freq) && Object.keys(rule).length === 1;
+}
+
+/** Check the source and provider links independently of the stored event's provenance. */
+export function isLocalEditCalendar(calendar: typeof StoredCalendar.Type, calendarId: string) {
+  return (
+    calendar.source === "local" &&
+    calendar.value.id === calendarId &&
+    calendar.google === undefined &&
+    calendar.caldav === undefined
+  );
+}
+
+/** The ICS parser supplies a DTSTAMP even when the source omits it. Detached imports can also carry RECURRENCE-ID in extra properties. */
+function hasLocalEventProvenance(event: Pick<Event, "provider" | "dtstamp" | "extra">): boolean {
+  return (
+    event.provider === undefined &&
+    event.dtstamp === undefined &&
+    !event.extra?.properties?.some(([name]) => name.toLowerCase() === "recurrence-id")
+  );
+}
+
+/** Check event eligibility independently of calendar source and recurrence rules. */
+export function isEligibleForLocalEditor(event: Event): boolean {
+  return (
+    event.rdates === undefined &&
+    event.exdates === undefined &&
+    event.status !== "cancelled" &&
+    hasLocalEventProvenance(event)
+  );
+}
+
+/** A local one-off can be edited or deleted only when it has no recurrence or exceptions. */
+export function isEditableEvent({ value: { event, overrides } }: typeof StoredEvent.Type): boolean {
+  return event.rrule === undefined && overrides.length === 0 && isEligibleForLocalEditor(event);
+}
+
+/** Only app series using a supported preset and local exceptions are eligible for local editing or removal. */
+export function isEditableSeries({
+  value: { event, overrides },
+}: typeof StoredEvent.Type): boolean {
+  return (
+    isAppEventUid(event.uid) &&
+    event.rrule !== undefined &&
+    isRepeatPresetRule(event.rrule) &&
+    isEligibleForLocalEditor(event) &&
+    overrides.every(({ patch }) => patch === undefined || hasLocalEventProvenance(patch))
+  );
+}
+
+/** Each action requires the event revision. Whole-series removal also requires the number of saved exceptions reviewed. */
+export const LocalEventRemoval = Schema.Union([
+  Schema.Struct({
+    scope: Schema.Literal("one-off"),
+    version: Version,
+    recurrenceId: Schema.optionalKey(Schema.Never),
+  }),
+  Schema.Struct({ scope: Schema.Literal("occurrence"), version: Version, recurrenceId: TimeValue }),
+  Schema.Struct({
+    scope: Schema.Literal("series"),
+    version: Version,
+    reviewedExceptionCount: Schema.Natural,
+    recurrenceId: Schema.optionalKey(Schema.Never),
+  }),
+]);
 
 /** Series edit request. A null patch in scope this cancels the occurrence identified by its original start. */
 export const EditSeries = Schema.Union([

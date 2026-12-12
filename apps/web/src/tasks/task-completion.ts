@@ -10,16 +10,21 @@ export function writeTaskCompletion(
     target,
     status,
     timeZone,
+    expectedPersonalSlot,
   }: {
     readonly target: TaskCompletionTarget;
     readonly status: TaskCompletion["status"] | "undo";
     readonly timeZone: string;
+    readonly expectedPersonalSlot?: string;
   },
 ) {
   const { partOfDay, memberId, taskId, occurrenceKey } = target;
 
+  const query =
+    expectedPersonalSlot === undefined ? { timeZone } : { timeZone, expectedPersonalSlot };
+
   const undoQuery = Object.assign(
-    { timeZone, taskId, occurrenceKey },
+    { ...query, taskId, occurrenceKey },
     partOfDay === null ? undefined : { partOfDay },
     memberId == null ? undefined : { memberId },
   );
@@ -27,7 +32,7 @@ export function writeTaskCompletion(
   const write =
     status === "undo"
       ? api.tasks.undo({ query: undoQuery })
-      : api.tasks.complete({ query: { timeZone }, payload: { ...target, status } });
+      : api.tasks.complete({ query, payload: { ...target, status } });
 
   return write.pipe(
     Effect.asVoid,

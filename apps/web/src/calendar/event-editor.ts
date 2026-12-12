@@ -14,31 +14,37 @@ import {
   TimeValue,
   TimeZone,
 } from "@fridgedoor/calendar/model";
-import { Id, StoredCalendar, StoredEvent, Version } from "@fridgedoor/domain/calendar";
+import {
+  allocateAppEventUid,
+  Id,
+  isAppEventUid,
+  isEditableEvent,
+  isEditableSeries,
+  isEligibleForLocalEditor,
+  isLocalEditCalendar,
+  isRepeatPresetRule,
+  LocalEventRemoval,
+  RepeatFrequency,
+  StoredCalendar,
+  StoredEvent,
+  Version,
+} from "@fridgedoor/domain/calendar";
 import { Effect, Layer, Predicate, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Button, Drawer } from "effect/ui/kit";
+import { Button, Dialog, Drawer } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import {
-  allocateAppEventUid,
   buildEvent,
   draftFromEvent,
   EventDraft,
   eventEditorZone,
-  isAppEventUid,
-  isEditableEvent,
-  isEligibleForLocalEditor,
-  isRepeatPresetRule,
   matchesEditableOccurrence,
   OpenEventEditor,
-  RepeatFrequency,
   sameTiming,
 } from "./event-draft.ts";
 import {
-  isEditableSeries,
-  isLocalEditCalendar,
   LoadSeriesValidator,
   SeriesEditScope,
   seriesEditorZone,
@@ -363,6 +369,68 @@ export class SaveRepeatingEvent extends Command.Service<SaveRepeatingEvent>()(
   static readonly layer = this.layerNoDeps.pipe(Layer.provide(LoadSeriesValidator.layer));
 }
 
+const EventRemovalScope = Schema.Literals(["one-off", "occurrence", "series"]);
+
+type EventRemovalScope = typeof EventRemovalScope.Type;
+
+export class RemoveLocalEvent extends Command.Service<RemoveLocalEvent>()(
+  "calendar/RemoveLocalEvent",
+  {
+    args: { calendarId: Id, uid: Id, payload: LocalEventRemoval },
+    success: Schema.Void,
+    error: WriteError,
+    invalidates: ({ calendarId, uid }) => [
+      ListCalendars,
+      ListEventOccurrences,
+      GetStoredEvent.entry({ calendarId, uid }),
+    ],
+  },
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(Api, (api) => ({ calendarId, uid, payload }) => {
+      const params = { calendarId, uid };
+
+      return api.events.removeLocal({ params, payload }).pipe(
+        Effect.mapError(writeError),
+        Effect.catch(
+          Effect.fnUntraced(function* (failure) {
+            if (failure !== "unavailable") return yield* Effect.fail(failure);
+
+            const result = yield* Effect.result(api.events.get({ params }));
+
+            if (Result.isFailure(result)) {
+              if (Predicate.isTagged(result.failure, "NotFound")) {
+                if (payload.scope !== "occurrence") return;
+
+                return yield* Effect.fail("missing" as const);
+              }
+
+              return yield* Effect.fail("unavailable" as const);
+            }
+
+            if (result.success.version === payload.version) {
+              return yield* Effect.fail("unavailable" as const);
+            }
+
+            if (payload.scope === "occurrence") {
+              const key = recurrenceKey(payload.recurrenceId);
+
+              if (
+                result.success.value.overrides.some(
+                  (entry) => entry.cancelled && recurrenceKey(entry.recurrenceId) === key,
+                )
+              )
+                return;
+            }
+
+            return yield* Effect.fail("conflict" as const);
+          }),
+        ),
+      );
+    }),
+  );
+}
+
 const TextField = Schema.Literals([
   "title",
   "location",
@@ -385,6 +453,10 @@ const Message = UiSchema.TaggedEnum({
   SucceededSave: {},
   FailedSave: { error: WriteError },
   RejectedSeriesEdit: { message: Schema.String },
+  ChoseRemoval: { scope: EventRemovalScope },
+  ClosedRemovalConfirmation: {},
+  ConfirmedRemoval: {},
+  FailedRemoval: { error: WriteError },
 });
 
 const AllocateEventId = Command.make("calendar/AllocateEventId", {}, () =>
@@ -411,6 +483,13 @@ const EditorModel = Schema.Struct({
   saving: Schema.Boolean,
   validation: Schema.NullOr(Schema.String),
   failure: Schema.NullOr(WriteError),
+  removal: Schema.NullOr(
+    Schema.Struct({
+      scope: EventRemovalScope,
+      open: Schema.Boolean,
+      failure: Schema.NullOr(WriteError),
+    }),
+  ),
 });
 
 const unavailable = "This calendar is no longer available for editing.";
@@ -438,6 +517,127 @@ function saveError(failure: typeof WriteError.Type, editing: boolean) {
 
 function freezesSave(failure: typeof WriteError.Type | null) {
   return failure === "conflict" || failure === "missing" || failure === "read-only";
+}
+
+function removalAvailable(
+  scope: EventRemovalScope,
+  original: typeof StoredEvent.Type | null,
+  recurrenceId: TimeValue | undefined,
+) {
+  if (original === null) return false;
+
+  return scope === "one-off"
+    ? recurrenceId === undefined && isEditableEvent(original)
+    : recurrenceId !== undefined && isEditableSeries(original);
+}
+
+const removalCopy = {
+  "one-off": {
+    action: "Delete event",
+    title: "Delete this event?",
+    confirm: "Delete this event",
+    effect: "This event will be permanently deleted from Calendar.",
+  },
+  occurrence: {
+    action: "Cancel this occurrence",
+    title: "Cancel this occurrence?",
+    confirm: "Cancel occurrence",
+    effect: "Only this occurrence will be cancelled. The rest of the series will stay on Calendar.",
+  },
+  series: {
+    action: "Delete entire series",
+    title: "Delete this entire series?",
+    confirm: "Delete every occurrence",
+    effect:
+      "Every past and future occurrence in this series will be permanently deleted from Calendar.",
+  },
+};
+
+function removalError(failure: typeof WriteError.Type) {
+  if (failure === "unavailable")
+    return "Couldn’t confirm the removal. Your draft is still here. Check Calendar or try again.";
+
+  if (failure === "invalid")
+    return "The calendar couldn’t remove this event. Your draft is still here.";
+
+  return saveError(failure, true);
+}
+
+/** Let the dialog finish closing so the kit can restore focus to the marked editor control. */
+function removalConfirmation(
+  h: Html.H<typeof Message.Type>,
+  removal: NonNullable<typeof EditorModel.Type.removal>,
+  original: typeof StoredEvent.Type,
+  initial: EventDraft,
+  zone: string,
+  saving: boolean,
+) {
+  const { scope, open, failure } = removal;
+  const copy = removalCopy[scope];
+
+  const date = Temporal.PlainDate.from(initial.startDate).toLocaleString(undefined, {
+    dateStyle: "long",
+  });
+
+  const when = initial.allDay ? date : `${date}, ${initial.startTime} (${zone})`;
+  const target = scope === "series" ? original.value.event.title : `${initial.title} · ${when}`;
+  const { overrides } = original.value;
+
+  const cancelled = overrides.filter(
+    (entry) => entry.cancelled || entry.patch?.status === "cancelled",
+  ).length;
+
+  const changed = overrides.length - cancelled;
+
+  return Dialog(h, {
+    props: {
+      open,
+      id: h.id("event-removal-confirmation"),
+      triggerId: h.id(freezesSave(failure) ? "close-event-editor" : `remove-event-${scope}`),
+      disablePointerDismissal: true,
+      forceRenderBackdrop: true,
+      finalFocus: !saving,
+    },
+    onEmit: {
+      RequestedOpen: () => undefined,
+      RequestedClose: () => Message.ClosedRemovalConfirmation(),
+      Settled: () => undefined,
+    },
+    view: (dialog) =>
+      dialog.portal(h.div)?.children(
+        dialog.backdrop(h.div.class("calendar-backdrop")),
+        dialog.viewport(h.div.class("calendar-viewport")).children(
+          dialog.popup(h.div.class("calendar-details event-removal-confirmation")).children(
+            dialog.title(h.h2).children(copy.title),
+            dialog
+              .description(h.p)
+              .children(
+                target,
+                h.br,
+                copy.effect,
+                scope === "series" && [
+                  h.br,
+                  `Saved exceptions include ${changed} individual ${changed === 1 ? "edit" : "edits"} and ${cancelled} ${cancelled === 1 ? "cancellation" : "cancellations"}.`,
+                ],
+              ),
+            failure !== null &&
+              h.p.class("event-editor-error").attr("role", "alert").children(removalError(failure)),
+            h.div.class("event-editor-actions").children(
+              dialog
+                .initialFocus(dialog.close(h.button.class("calendar-action")))
+                .disabled(saving)
+                .children("Back to edit"),
+              h.button
+                .class("calendar-action event-editor-remove")
+                .attr("type", "button")
+                .on("click", Message.ConfirmedRemoval())
+                .disabled(saving || freezesSave(failure))
+                .children(saving ? "Removing…" : copy.confirm),
+            ),
+          ),
+        ),
+      ) ?? View.text(""),
+  });
 }
 
 function eventField(
@@ -558,6 +758,7 @@ export const LocalEventEditorNoDeps = Html.component({
       saving: false,
       validation: null,
       failure: null,
+      removal: null,
     };
 
     return original === null ? $.set(model).run(AllocateEventId.make({})) : model;
@@ -612,12 +813,81 @@ export const LocalEventEditorNoDeps = Html.component({
       $.model.saving
         ? $.model
         : $.evolve({ draft: { ...$.model.draft, allDay }, validation: null }),
-    RequestedClose: ($) => ($.model.saving ? $.model : $.emit(LocalEventEditorEvents.Closed())),
+    RequestedClose: ($) =>
+      $.model.saving || $.model.removal?.open ? $.model : $.emit(LocalEventEditorEvents.Closed()),
+    ChoseRemoval: ($, { scope }) =>
+      $.model.saving ||
+      $.model.removal?.open ||
+      freezesSave($.model.failure) ||
+      !removalAvailable(scope, $.props.original, $.props.recurrenceId)
+        ? $.model
+        : $.evolve({ removal: { scope, open: true, failure: null } }),
+    ClosedRemovalConfirmation: ($) => {
+      const { removal, saving } = $.model;
+
+      return saving || removal === null
+        ? $.model
+        : $.evolve({ removal: { ...removal, open: false } });
+    },
+    ConfirmedRemoval: ($) => {
+      const { saving, removal, failure } = $.model;
+      const { original, recurrenceId } = $.props;
+
+      if (
+        saving ||
+        !removal?.open ||
+        original === null ||
+        freezesSave(failure) ||
+        !removalAvailable(removal.scope, original, recurrenceId)
+      )
+        return $.model;
+
+      const { scope } = removal;
+
+      const {
+        version,
+        value: {
+          event: { calendarId, uid },
+          overrides,
+        },
+      } = original;
+
+      const payload =
+        scope === "one-off"
+          ? { scope, version }
+          : scope === "series"
+            ? { scope, version, reviewedExceptionCount: overrides.length }
+            : recurrenceId === undefined
+              ? undefined
+              : { scope, version, recurrenceId };
+
+      if (payload === undefined) return $.model;
+
+      return $.evolve({ saving: true, removal: { ...removal, failure: null } }).run(
+        RemoveLocalEvent.make({ calendarId, uid, payload }).pipe(
+          Command.match({
+            onSuccess: () => Message.SucceededSave(),
+            onFailure: (error) => Message.FailedRemoval({ error }),
+          }),
+        ),
+      );
+    },
+    FailedRemoval: ($, { error }) => {
+      const { removal } = $.model;
+
+      if (removal === null) return $.model;
+
+      return $.evolve({
+        saving: false,
+        removal: { ...removal, failure: error },
+        failure: freezesSave(error) ? error : $.model.failure,
+      });
+    },
     SubmittedEvent: ($) => {
       const { draft, scope, saving, uid, failure } = $.model;
       const { calendars, original, recurrenceId, initial, zone } = $.props;
 
-      if (saving || uid === null || freezesSave(failure)) return $.model;
+      if (saving || $.model.removal?.open || uid === null || freezesSave(failure)) return $.model;
 
       if (!calendars.some((calendar) => isLocalEditCalendar(calendar, draft.calendarId))) {
         return $.evolve({ validation: unavailable });
@@ -663,7 +933,7 @@ export const LocalEventEditorNoDeps = Html.component({
     FailedSave: ($, { error }) => $.evolve({ saving: false, failure: error }),
     RejectedSeriesEdit: ($, { message }) => $.evolve({ saving: false, validation: message }),
   },
-  view: (h, { draft, scope, uid, saving, validation, failure }) => {
+  view: (h, { draft, scope, uid, saving, validation, failure, removal }) => {
     const { calendars, original, recurrenceId, triggerId, zone, initial, addTriggerId } = h.props;
 
     const seriesTarget = original !== null && recurrenceId !== undefined;
@@ -688,6 +958,9 @@ export const LocalEventEditorNoDeps = Html.component({
 
     const calendar = localCalendars.find(({ value }) => value.id === draft.calendarId);
     const choosingScope = recurrenceId !== undefined && scope === null;
+    const confirmingRemoval = removal?.open === true;
+    const removalFocusId = h.id("event-removal-confirmation");
+    const focusEditorClose = removal !== null && freezesSave(removal.failure);
 
     const notice =
       validation ??
@@ -700,7 +973,10 @@ export const LocalEventEditorNoDeps = Html.component({
     return Drawer(h, {
       props: {
         open: true,
-        triggerId: saving && replacesTrigger ? (addTriggerId ?? triggerId) : triggerId,
+        triggerId:
+          saving && (replacesTrigger || confirmingRemoval)
+            ? (addTriggerId ?? triggerId)
+            : triggerId,
         virtualKeyboard: true,
         disablePointerDismissal: true,
       },
@@ -800,11 +1076,35 @@ export const LocalEventEditorNoDeps = Html.component({
                         ),
                       ],
                     ),
-                    notice !== null &&
+                    !confirmingRemoval &&
+                      notice !== null &&
                       h.p.class("event-editor-error").attr("role", "alert").children(notice),
                     h.div.class("event-editor-actions").children(
+                      calendar !== undefined &&
+                        EventRemovalScope.literals
+                          .filter((option) => removalAvailable(option, original, recurrenceId))
+                          .map((option) =>
+                            h.button
+                              .class("calendar-action event-editor-remove")
+                              .attrs({
+                                id: h.id(`remove-event-${option}`),
+                                type: "button",
+                                "aria-haspopup": "dialog",
+                                "data-final-focus":
+                                  removal?.scope === option && !focusEditorClose
+                                    ? removalFocusId
+                                    : undefined,
+                              })
+                              .disabled(saving || freezesSave(failure))
+                              .on("click", Message.ChoseRemoval({ scope: option }))
+                              .children(removalCopy[option].action),
+                          ),
                       drawer
                         .close(h.button.class("calendar-action"))
+                        .attrs({
+                          id: h.id("close-event-editor"),
+                          "data-final-focus": focusEditorClose ? removalFocusId : undefined,
+                        })
                         .disabled(saving)
                         .children("Cancel"),
                       h.button
@@ -817,10 +1117,13 @@ export const LocalEventEditorNoDeps = Html.component({
                             calendar === undefined ||
                             freezesSave(failure),
                         )
-                        .children(saving ? "Saving…" : "Save event"),
+                        .children(saving && !confirmingRemoval ? "Saving…" : "Save event"),
                     ),
                   ),
               ),
+              removal !== null &&
+                original !== null &&
+                removalConfirmation(h, removal, original, initial, zone, saving),
             ),
           ),
         ) ?? View.text(""),

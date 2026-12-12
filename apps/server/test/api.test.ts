@@ -2,11 +2,12 @@ import { NodeSyncScheduler } from "../src/node/sync-driver.ts";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { parse } from "@fridgedoor/calendar/ics";
-import { DateValue } from "@fridgedoor/calendar/model";
+import { DateValue, type Event } from "@fridgedoor/calendar/model";
 import { calendarTables } from "@fridgedoor/calendar/sql";
-import { calendar, event, utc } from "@fridgedoor/calendar/testing";
+import { calendar, event, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
+  allocateAppEventUid,
   CalendarFeedUnavailable,
   Conflict,
   IcsUploadTooLarge,
@@ -590,6 +591,306 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect("completes and undoes only the selected personal routine slot over HTTP", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const task = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({ assignees: [ada.id, max.id], partsOfDay: ["morning", "evening"] }),
+          },
+        });
+
+        const timeZone = "America/Los_Angeles";
+
+        const query = {
+          from: "1969-12-31T08:00:00Z",
+          to: "1970-01-01T08:00:00Z",
+          timeZone,
+        };
+
+        const readSlots = (memberId: string) =>
+          client.tasks.occurrences({ query: { ...query, members: [memberId] } }).pipe(
+            Effect.map((items) =>
+              items
+                .filter(({ taskId }) => taskId === task.id)
+                .map(({ day, partOfDay, slots }) => ({
+                  day,
+                  partOfDay,
+                  slots,
+                })),
+            ),
+          );
+
+        const maxBefore = yield* readSlots(max.id);
+        const adaBefore = yield* readSlots(ada.id);
+
+        const target = {
+          taskId: task.id,
+          occurrenceKey: "once",
+          partOfDay: "morning",
+          memberId: ada.id,
+        } as const;
+
+        const writeQuery = { timeZone, expectedPersonalSlot: ada.id };
+        const wrongMember = { timeZone, expectedPersonalSlot: max.id };
+        const payload = { ...target, status: "done" } as const;
+
+        assert.deepEqual(
+          adaBefore.map(({ day, partOfDay, slots }) => [day, partOfDay, slots[0]?.memberId]),
+          [
+            ["1969-12-31", "morning", ada.id],
+            ["1969-12-31", "evening", ada.id],
+          ],
+        );
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.complete({ query: wrongMember, payload })),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots(ada.id), adaBefore);
+        yield* client.tasks.complete({ query: writeQuery, payload });
+
+        const [morning, evening] = yield* readSlots(ada.id);
+
+        assert.equal(morning?.slots[0]?.completedBy, ada.id);
+        assert.equal(morning?.slots[0]?.status, "done");
+        assert.deepEqual(evening, adaBefore[1]);
+        assert.deepEqual(yield* readSlots(max.id), maxBefore);
+
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.undo({ query: { ...target, ...wrongMember } })),
+          Conflict,
+        );
+        assert.deepEqual((yield* readSlots(ada.id))[0], morning);
+        yield* client.tasks.undo({ query: { ...target, ...writeQuery } });
+
+        assert.deepEqual(yield* readSlots(ada.id), adaBefore);
+        assert.deepEqual(yield* readSlots(max.id), maxBefore);
+      }),
+    );
+
+    it.effect("rejects stale personal completion and undo after the task becomes shared", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const details = taskDetails({ assignees: [ada.id, max.id] });
+
+        const { id, version } = yield* client.tasks.create({
+          payload: { ...details, id: SecureRandom.uuidV4Unsafe() },
+        });
+
+        const readSlots = client.tasks
+          .occurrences({ query: taskHistory })
+          .pipe(Effect.map((items) => items.find(({ taskId }) => taskId === id)?.slots));
+
+        const target = { taskId: id, occurrenceKey: "once", memberId: ada.id } as const;
+        const personalQuery = { ...utcZone, expectedPersonalSlot: ada.id };
+
+        assert.deepEqual(
+          (yield* readSlots)?.map(({ memberId }) => memberId),
+          [ada.id, max.id],
+        );
+        yield* client.tasks.update({
+          params: { taskId: id },
+          payload: { ...details, completion: "any", version },
+        });
+        yield* client.tasks.complete({
+          query: utcZone,
+          payload: { ...target, partOfDay: null, memberId: max.id, status: "skipped" },
+        });
+
+        const shared = yield* readSlots;
+
+        assert.deepInclude(shared?.[0], { memberId: null, status: "skipped", completedBy: max.id });
+        assert.instanceOf(
+          yield* Effect.flip(
+            client.tasks.complete({
+              query: personalQuery,
+              payload: { ...target, partOfDay: null, status: "done" },
+            }),
+          ),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots, shared);
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.undo({ query: { ...target, ...personalQuery } })),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots, shared);
+
+        yield* client.tasks.undo({ query: { ...target, ...utcZone } });
+        assert.deepInclude((yield* readSlots)?.[0], {
+          memberId: null,
+          status: "pending",
+          completedBy: null,
+        });
+      }),
+    );
+
+    it.effect("reads a member's ordered routine with current, next and progress over HTTP", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const create = (title: string, details: Partial<TaskDetails> = {}) =>
+          client.tasks.create({
+            payload: {
+              id: SecureRandom.uuidV4Unsafe(),
+              ...taskDetails({ title, assignees: [ada.id, max.id], ...details }),
+            },
+          });
+
+        const first = yield* create("Get dressed", {
+          position: 10,
+          partsOfDay: ["morning"],
+          schedule: OnceSchedule.make({ due: utc("1969-12-31T19:00:00Z") }),
+        });
+
+        const second = yield* create("Brush teeth", {
+          position: 20,
+          partsOfDay: ["morning"],
+          schedule: OnceSchedule.make({ due: utc("1969-12-31T18:00:00Z") }),
+        });
+
+        const evening = yield* create("Pack school bag", { position: 0, partsOfDay: ["evening"] });
+        const anytime = yield* create("Water the plant", { position: -1 });
+
+        yield* create("Shared", { completion: "any", partsOfDay: ["morning"] });
+        yield* create("Unassigned", { assignees: [] });
+        yield* create("Max only", { assignees: [max.id] });
+        yield* create("Yesterday's task", {
+          schedule: OnceSchedule.make({ due: DateValue.make({ value: "1969-12-30" }) }),
+        });
+
+        const day = "1969-12-31";
+        const timeZone = "America/Los_Angeles";
+        const query = { memberId: ada.id, day, timeZone };
+        const read = client.tasks.routine({ query });
+
+        const initial = yield* read;
+
+        assert.deepInclude(initial, query);
+        assert.deepEqual(
+          initial.steps.map(({ occurrence }) => occurrence.taskId),
+          [first.id, second.id, evening.id, anytime.id],
+        );
+        assert.isTrue(initial.steps.every(({ slot }) => slot.memberId === ada.id));
+        assert.equal(initial.current?.occurrence.taskId, first.id);
+        assert.equal(initial.next?.occurrence.taskId, second.id);
+        assert.deepEqual(initial.progress, { finished: 0, total: 4 });
+
+        for (const [task, status] of [
+          [first, "done"],
+          [second, "skipped"],
+        ] as const) {
+          yield* client.tasks.complete({
+            query: { timeZone, expectedPersonalSlot: ada.id },
+            payload: {
+              taskId: task.id,
+              occurrenceKey: "once",
+              partOfDay: "morning",
+              memberId: ada.id,
+              status,
+            },
+          });
+        }
+
+        const progressed = yield* read;
+
+        assert.equal(progressed.current?.occurrence.taskId, evening.id);
+        assert.equal(progressed.next?.occurrence.taskId, anytime.id);
+        assert.deepEqual(progressed.progress, { finished: 2, total: 4 });
+        assert.deepEqual(
+          progressed.steps.slice(0, 2).map(({ slot }) => slot.status),
+          ["done", "skipped"],
+        );
+        assert.equal(
+          (yield* client.tasks.routine({ query: { ...query, memberId: max.id } })).progress
+            .finished,
+          0,
+        );
+        assert.instanceOf(
+          yield* Effect.flip(
+            client.tasks.routine({ query: { ...query, memberId: "missing-member" } }),
+          ),
+          NotFound,
+        );
+      }),
+    );
+
+    it.effect(
+      "reads a plain routine date using the caller's zone across a daylight saving boundary",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+
+          const member = yield* client.members.create({
+            payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+          });
+
+          const create = (due: string) =>
+            client.tasks.create({
+              payload: {
+                id: SecureRandom.uuidV4Unsafe(),
+                ...taskDetails({
+                  assignees: [member.id],
+                  schedule: OnceSchedule.make({ due: utc(due) }),
+                }),
+              },
+            });
+
+          const first = yield* create("2026-11-01T07:00:00Z");
+          const last = yield* create("2026-11-02T07:59:59Z");
+
+          yield* create("2026-11-01T06:59:59Z");
+          yield* create("2026-11-02T08:00:00Z");
+
+          const query = { memberId: member.id, day: "2026-11-01", timeZone: "America/Los_Angeles" };
+          const local = yield* client.tasks.routine({ query });
+
+          assert.sameMembers(
+            local.steps.map(({ occurrence }) => occurrence.taskId),
+            [first.id, last.id],
+          );
+          assert.isTrue(local.steps.every(({ occurrence }) => occurrence.day === query.day));
+
+          const utcRoutine = yield* client.tasks.routine({ query: { ...query, timeZone: "UTC" } });
+
+          assert.isFalse(utcRoutine.steps.some(({ occurrence }) => occurrence.taskId === last.id));
+          const http = yield* HttpClient.HttpClient;
+
+          const badDate = HttpClientRequest.get("/api/task-routine").pipe(
+            HttpClientRequest.setUrlParams({ ...query, day: "2026-02-30" }),
+          );
+
+          assert.equal((yield* http.execute(badDate)).status, 400);
+        }),
+    );
+
     it.effect("validates task occurrence bounds and the 200-member limit", () =>
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient;
@@ -1083,6 +1384,12 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           client.events.update({ params: eventParams, payload: entry }).pipe(Effect.flip),
           client.events
             .remove({ params: eventParams, query: { version: entry.version } })
+            .pipe(Effect.flip),
+          client.events
+            .removeLocal({
+              params: eventParams,
+              payload: { scope: "one-off", version: entry.version },
+            })
             .pipe(Effect.flip),
           client.events
             .edit({
@@ -1862,6 +2169,408 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           query: { version: memberVersion },
         });
       }),
+    );
+
+    it.effect("requires a version and an explicit matching scope for local event removal", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+        const http = yield* HttpClient.HttpClient;
+        const calendarId = SecureRandom.uuidV4Unsafe();
+        const uid = allocateAppEventUid();
+        const params = { calendarId, uid };
+        yield* client.calendars.create({
+          payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+        });
+        const base = event({ calendarId, uid });
+
+        const original = yield* client.events.create({
+          params,
+          payload: { event: base, overrides: [] },
+        });
+
+        for (const body of [
+          {},
+          { scope: "one-off" },
+          { scope: "all", version: original.version },
+        ]) {
+          const response = yield* http.execute(
+            HttpClientRequest.post(`/api/calendars/${calendarId}/events/${uid}/remove`).pipe(
+              HttpClientRequest.bodyJsonUnsafe(body),
+            ),
+          );
+
+          assert.equal(response.status, 400);
+        }
+
+        const remove = (scope: "one-off" | "series", version: string) =>
+          client.events.removeLocal({
+            params,
+            payload:
+              scope === "series"
+                ? { scope, version, reviewedExceptionCount: 0 }
+                : { scope, version },
+          });
+
+        assert.instanceOf(yield* Effect.flip(remove("one-off", "stale")), Conflict);
+        assert.instanceOf(
+          yield* Effect.flip(remove("series", original.version)),
+          InvalidCalendarRequest,
+        );
+        assert.deepEqual(yield* client.events.get({ params }), original);
+        yield* remove("one-off", original.version);
+        assert.instanceOf(yield* Effect.flip(remove("one-off", original.version)), NotFound);
+
+        const series = yield* client.events.create({
+          params,
+          payload: { event: { ...base, rrule: { freq: "WEEKLY" } }, overrides: [] },
+        });
+
+        assert.instanceOf(yield* Effect.flip(remove("series", original.version)), Conflict);
+        assert.instanceOf(
+          yield* Effect.flip(remove("one-off", series.version)),
+          InvalidCalendarRequest,
+        );
+
+        const mixedScope = yield* http.execute(
+          HttpClientRequest.post(`/api/calendars/${calendarId}/events/${uid}/remove`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              scope: "series",
+              version: series.version,
+              reviewedExceptionCount: 0,
+              recurrenceId: base.start,
+            }),
+          ),
+        );
+
+        assert.equal(mixedScope.status, 400);
+        assert.deepEqual(yield* client.events.get({ params }), series);
+        yield* remove("series", series.version);
+        assert.instanceOf(yield* Effect.flip(client.events.get({ params })), NotFound);
+      }),
+    );
+
+    it.effect(
+      "cancels the original recurrence key of a moved occurrence and retains all patches",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const params = { calendarId, uid: allocateAppEventUid() };
+          const start = utc("2026-01-01T09:00:00Z");
+          const recurrenceId = utc("2026-01-02T09:00:00Z");
+          const movedStart = utc("2026-01-03T09:00:00Z");
+
+          const moved = {
+            recurrenceId,
+            cancelled: false,
+            patch: { start: movedStart, title: "Moved" },
+          };
+
+          const other = {
+            recurrenceId: movedStart,
+            cancelled: false,
+            patch: { title: "Another occurrence" },
+          };
+
+          const earlier = { recurrenceId: start, cancelled: true as const };
+          const master = event({ ...params, start, rrule: { freq: "DAILY" } });
+
+          yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+          });
+
+          const { version } = yield* client.events.create({
+            params,
+            payload: { event: master, overrides: [earlier, moved, other] },
+          });
+
+          const query = { ...occurrenceRange, to: "2026-01-04T00:00:00Z", calendars: [calendarId] };
+          const before = yield* client.events.occurrences({ query });
+          assert.sameDeepMembers(
+            before.map(({ event: { title }, recurrenceId }) => [title, recurrenceId]),
+            [
+              ["Moved", recurrenceId],
+              ["Another occurrence", movedStart],
+            ],
+          );
+
+          const cancel = (version: string, recurrenceId = moved.recurrenceId) =>
+            client.events.removeLocal({
+              params,
+              payload: { scope: "occurrence", version, recurrenceId },
+            });
+
+          assert.instanceOf(yield* Effect.flip(cancel("stale")), Conflict);
+          assert.instanceOf(
+            yield* Effect.flip(cancel(version, utc("2026-01-03T10:00:00Z"))),
+            InvalidCalendarRequest,
+          );
+          yield* cancel(version);
+          const current = yield* client.events.get({ params });
+          assert.notEqual(current.version, version);
+          assert.deepEqual(current.value, {
+            event: master,
+            overrides: [earlier, { ...moved, cancelled: true }, other],
+          });
+          assert.instanceOf(yield* Effect.flip(cancel(version)), Conflict);
+          assert.instanceOf(yield* Effect.flip(cancel(current.version)), InvalidCalendarRequest);
+          assert.deepEqual(
+            yield* client.events.occurrences({ query }),
+            before.filter(({ event }) => event.title !== "Moved"),
+          );
+          assert.deepEqual(yield* client.events.get({ params }), current);
+        }),
+    );
+
+    it.effect(
+      "requires the reviewed exception count and version before deleting a local series",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const http = yield* HttpClient.HttpClient;
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const uid = allocateAppEventUid();
+          const params = { calendarId, uid };
+          const master = event({ ...params, rrule: { freq: "DAILY" } });
+
+          const edited = {
+            recurrenceId: master.start,
+            cancelled: false,
+            patch: { title: "Local edit" },
+          };
+
+          const cancelled = {
+            recurrenceId: utc("2026-01-02T09:00:00Z"),
+            cancelled: true,
+            patch: { title: "Earlier edit before cancellation" },
+          };
+
+          yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+          });
+
+          const stored = yield* client.events.create({
+            params,
+            payload: { event: master, overrides: [edited, cancelled] },
+          });
+
+          const remove = (version: string, reviewedExceptionCount: number) =>
+            client.events.removeLocal({
+              params,
+              payload: { scope: "series", version, reviewedExceptionCount },
+            });
+
+          const unreviewed = yield* http.execute(
+            HttpClientRequest.post(`/api/calendars/${calendarId}/events/${uid}/remove`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ scope: "series", version: stored.version }),
+            ),
+          );
+
+          assert.equal(unreviewed.status, 400);
+          assert.instanceOf(yield* Effect.flip(remove(stored.version, 0)), InvalidCalendarRequest);
+          assert.instanceOf(yield* Effect.flip(remove(stored.version, 3)), InvalidCalendarRequest);
+          assert.deepEqual(yield* client.events.get({ params }), stored);
+
+          const updated = yield* client.events.update({
+            params,
+            payload: {
+              version: stored.version,
+              value: {
+                event: master,
+                overrides: [{ ...edited, patch: { title: "Concurrent edit" } }, cancelled],
+              },
+            },
+          });
+
+          assert.instanceOf(yield* Effect.flip(remove(stored.version, 2)), Conflict);
+          assert.deepEqual(yield* client.events.get({ params }), updated);
+          yield* remove(updated.version, 2);
+          assert.instanceOf(yield* Effect.flip(client.events.get({ params })), NotFound);
+        }),
+    );
+
+    it.effect(
+      "rejects whole-series removal when only a detached imported exception is stamped",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const uid = allocateAppEventUid();
+          const params = { calendarId, uid };
+          yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+          });
+          yield* client.events.create({
+            params,
+            payload: { event: event({ ...params, rrule: { freq: "DAILY" } }), overrides: [] },
+          });
+
+          const snapshot = yield* client.calendars.get({ params: { calendarId } });
+          yield* client.calendars.importIcs({
+            params: { calendarId },
+            query: { version: snapshot.version },
+            payload: ics(vevent(uid, "Imported exception", "RECURRENCE-ID:20260102T090000Z")),
+          });
+          const stored = yield* client.events.get({ params });
+          assert.isUndefined(stored.value.event.dtstamp);
+          assert.isDefined(stored.value.overrides[0]?.patch?.dtstamp);
+          assert.instanceOf(
+            yield* Effect.flip(
+              client.events.removeLocal({
+                params,
+                payload: { scope: "series", version: stored.version, reviewedExceptionCount: 1 },
+              }),
+            ),
+            InvalidCalendarRequest,
+          );
+          assert.deepEqual(yield* client.events.get({ params }), stored);
+        }),
+    );
+
+    it.effect(
+      "requires the canonical original key for an occurrence in a daylight-saving gap",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const params = { calendarId, uid: allocateAppEventUid() };
+          const timeZone = "America/Los_Angeles";
+          const start = zoned("2026-03-07T02:30:00", timeZone);
+          const recurrenceId = zoned("2026-03-08T02:30:00", timeZone);
+          const alias = utc("2026-03-08T10:30:00Z");
+          yield* client.calendars.create({
+            payload: {
+              value: calendar({ id: calendarId, timeZone }),
+              source: "local",
+              ownerId: null,
+            },
+          });
+
+          const { version } = yield* client.events.create({
+            params,
+            payload: {
+              event: event({ ...params, start, rrule: { freq: "DAILY" } }),
+              overrides: [],
+            },
+          });
+
+          const cancel = (recurrenceId: typeof start | typeof alias) =>
+            client.events.removeLocal({
+              params,
+              payload: { scope: "occurrence", version, recurrenceId },
+            });
+
+          assert.instanceOf(yield* Effect.flip(cancel(alias)), InvalidCalendarRequest);
+          yield* cancel(recurrenceId);
+          assert.deepEqual((yield* client.events.get({ params })).value.overrides, [
+            { recurrenceId, cancelled: true, patch: {} },
+          ]);
+        }),
+    );
+
+    it.effect(
+      "protects imported and provider events, unsupported rules and non-app series independently",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const calendarId = SecureRandom.uuidV4Unsafe();
+          const base = event({ calendarId, uid: allocateAppEventUid() });
+          const rule = { freq: "DAILY" } as const;
+
+          const cases: ReadonlyArray<{ event: Event; scope: "one-off" | "occurrence" }> = [
+            { event: { ...base, provider: { source: "google" } }, scope: "one-off" },
+            {
+              event: {
+                ...base,
+                uid: allocateAppEventUid(),
+                provider: { source: "caldav" },
+                rrule: rule,
+              },
+              scope: "occurrence",
+            },
+            { event: { ...base, uid: "outside-app", rrule: rule }, scope: "occurrence" },
+            {
+              event: { ...base, uid: allocateAppEventUid(), rrule: { ...rule, count: 5 } },
+              scope: "occurrence",
+            },
+            {
+              event: { ...base, uid: allocateAppEventUid(), rdates: [base.start] },
+              scope: "one-off",
+            },
+          ];
+
+          yield* client.calendars.create({
+            payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+          });
+
+          for (const { event, scope } of cases) {
+            const params = { calendarId, uid: event.uid };
+
+            const stored = yield* client.events.create({
+              params,
+              payload: { event, overrides: [] },
+            });
+
+            const { version } = stored;
+            assert.instanceOf(
+              yield* Effect.flip(
+                client.events.removeLocal({
+                  params,
+                  payload:
+                    scope === "occurrence"
+                      ? { scope, version, recurrenceId: event.start }
+                      : { scope, version },
+                }),
+              ),
+              InvalidCalendarRequest,
+            );
+
+            if (scope === "occurrence") {
+              assert.instanceOf(
+                yield* Effect.flip(
+                  client.events.removeLocal({
+                    params,
+                    payload: { scope: "series", version, reviewedExceptionCount: 0 },
+                  }),
+                ),
+                InvalidCalendarRequest,
+              );
+            }
+
+            assert.deepEqual(yield* client.events.get({ params }), stored);
+          }
+
+          const uid = allocateAppEventUid();
+          const snapshot = yield* client.calendars.get({ params: { calendarId } });
+          yield* client.calendars.importIcs({
+            params: { calendarId },
+            query: { version: snapshot.version },
+            payload: ics(vevent(uid, "Imported", "RRULE:FREQ=DAILY")),
+          });
+          const params = { calendarId, uid };
+          const imported = yield* client.events.get({ params });
+          assert.isDefined(imported.value.event.dtstamp);
+          const { version } = imported;
+          assert.instanceOf(
+            yield* Effect.flip(
+              client.events.removeLocal({
+                params,
+                payload: { scope: "occurrence", version, recurrenceId: imported.value.event.start },
+              }),
+            ),
+            InvalidCalendarRequest,
+          );
+          assert.instanceOf(
+            yield* Effect.flip(
+              client.events.removeLocal({
+                params,
+                payload: { scope: "series", version, reviewedExceptionCount: 0 },
+              }),
+            ),
+            InvalidCalendarRequest,
+          );
+          assert.deepEqual(yield* client.events.get({ params }), imported);
+        }),
     );
 
     it.effect("imports by UID, exports a text/calendar feed and streams committed changes", () =>

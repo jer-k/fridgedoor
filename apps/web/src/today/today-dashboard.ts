@@ -10,6 +10,7 @@ import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
+import { ListCountdowns } from "#queries/countdowns";
 import { GetDinnerDay } from "#queries/dinners";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
@@ -25,6 +26,7 @@ import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
 } from "../calendar/calendar-clock.ts";
+import { NextCountdown } from "../countdowns/next-countdown.ts";
 import { dinnerTitle } from "../meals/meal-draft.ts";
 import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
@@ -106,7 +108,7 @@ export class RefreshToday extends Command.Service<RefreshToday>()("today/Refresh
       ListCalendars,
       ListMembers,
       GetDinnerDay,
-      ...(area === "all" ? [ListTaskOccurrences] : []),
+      ...(area === "all" ? [ListTaskOccurrences, ListCountdowns] : []),
     ];
   },
 }) {
@@ -278,6 +280,7 @@ export const TodayDashboardNoDeps = Html.component({
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
+    countdowns: { query: ListCountdowns, args: () => ({}) },
     members: { query: ListMembers, args: () => ({}) },
     dinner: {
       query: GetDinnerDay,
@@ -559,8 +562,17 @@ export const TodayDashboardNoDeps = Html.component({
           h.span.class("today-tonight-link").children("Meal planner"),
         );
 
+    const countdown =
+      range !== null &&
+      NextCountdown(
+        h,
+        AsyncResult.getOrElse(h.queries.countdowns, () => []),
+        range.dates.from,
+        locale,
+      );
+
     const withTonight = (agenda: View.Content<typeof Message.Type>) =>
-      h.div.class("today-agenda-stack").children(tonight, agenda);
+      h.div.class("today-agenda-stack").children(tonight, countdown, agenda);
 
     const supportingCards = (agenda: View.Content<typeof Message.Type>) =>
       h.div
@@ -773,6 +785,7 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       ListCalendars.layer,
+      ListCountdowns.layer,
       ListEventOccurrences.layer,
       ListMembers.layer,
       GetDinnerDay.layer,

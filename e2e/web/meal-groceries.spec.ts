@@ -1,0 +1,284 @@
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { Schema } from "effect";
+import { DinnerDay, Meal } from "../../packages/domain/src/dinners.ts";
+import { AddListItems, ListItem, SharedListDetail } from "../../packages/domain/src/lists.ts";
+import { test } from "../support/isolated-household.ts";
+
+const date = "2026-11-01";
+
+const label = "Sunday, November 1, 2026";
+
+const ingredients = [
+  "1 can beans",
+  "3 limes",
+  "4 limes",
+  "4 limes",
+  "6 tortillas",
+  "3 Limes",
+  " 3 limes",
+];
+
+const groceries = { id: "groceries", name: "Groceries" };
+
+const market = { id: "market", name: "Market" };
+
+const readItem = Schema.decodeUnknownSync(ListItem);
+
+const readList = Schema.decodeUnknownSync(SharedListDetail);
+
+const readMeal = Schema.decodeUnknownSync(Meal);
+
+const readDinner = Schema.decodeUnknownSync(DinnerDay);
+
+const readBatch = Schema.decodeUnknownSync(Schema.fromJsonString(AddListItems));
+
+test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
+
+function slot(page: Page) {
+  return page
+    .getByRole("region", { name: "Dinner plan" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: label, exact: true }) });
+}
+
+function launcher(page: Page) {
+  return slot(page).getByRole("button", { name: `Add ingredients for ${label}`, exact: true });
+}
+
+function reviewDialog(page: Page) {
+  return page.getByRole("dialog", { name: "Add ingredients", exact: true });
+}
+
+async function seed(request: APIRequestContext, origin: string) {
+  const mealsUrl = `${origin}/api/meals`;
+  const dinnerUrl = `${origin}/api/dinners/${date}`;
+  const groceriesUrl = `${origin}/api/lists/${groceries.id}`;
+  const marketUrl = `${origin}/api/lists/${market.id}`;
+
+  const createdMeal = await request.post(mealsUrl, {
+    data: { id: "tacos", name: "Bean tacos", ingredients },
+  });
+
+  await expect(createdMeal).toBeOK();
+  const meal = readMeal(await createdMeal.json());
+
+  const planned = await request.put(dinnerUrl, {
+    data: { version: null, dinner: { kind: "meal", mealId: meal.id } },
+  });
+
+  await expect(planned).toBeOK();
+  const day = readDinner(await planned.json());
+
+  for (const list of [groceries, market]) {
+    await expect(await request.post(`${origin}/api/lists`, { data: list })).toBeOK();
+  }
+
+  await expect(
+    await request.post(`${groceriesUrl}/items`, { data: { id: "active", text: "3 limes" } }),
+  ).toBeOK();
+
+  const bought = await request.post(`${groceriesUrl}/items`, {
+    data: { id: "bought", text: "6 tortillas" },
+  });
+
+  await expect(bought).toBeOK();
+  const { id, text, version } = readItem(await bought.json());
+
+  await expect(
+    await request.put(`${groceriesUrl}/items/${id}`, { data: { text, version, checked: true } }),
+  ).toBeOK();
+
+  return { meal, day, dinnerUrl, groceriesUrl, marketUrl };
+}
+
+test("reviews pantry exclusions and exact matches by keyboard at 320px", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const { groceriesUrl, marketUrl } = await seed(request, emptyHousehold);
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`${emptyHousehold}/meals?date=${date}`);
+
+  const open = launcher(page);
+  const dialog = reviewDialog(page);
+
+  await expect(open).toHaveAttribute("aria-haspopup", "dialog");
+  await open.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(() => dialog.evaluate((element) => element.contains(document.activeElement)))
+    .toBe(true);
+
+  const destination = dialog.getByRole("combobox", { name: "Destination list" });
+
+  await destination.selectOption(groceries.id);
+  await expect(
+    dialog.getByRole("checkbox", { name: "3 limes Already on the list", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    dialog.getByRole("checkbox", { name: "4 limes Repeated ingredient", exact: true }),
+  ).toBeDisabled();
+  await expect(dialog.getByRole("checkbox", { name: "6 tortillas", exact: true })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "1 can beans", exact: true }).press("Space");
+  await dialog
+    .getByRole("button", { name: "Review selected ingredients", exact: true })
+    .press("Enter");
+  await expect(dialog.getByText("Add to Groceries", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("1 can beans", { exact: true })).toBeHidden();
+
+  const before = readList(await (await request.get(groceriesUrl)).json());
+
+  expect(before.items.map(({ id }) => id)).toEqual(["active", "bought"]);
+  expect(
+    await dialog.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+
+  await dialog.getByRole("button", { name: "Add 4 to list", exact: true }).press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("4 added to Groceries.");
+  await dialog.getByRole("button", { name: "Done", exact: true }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+
+  const after = readList(await (await request.get(groceriesUrl)).json());
+
+  expect(after.items.map(({ text, checked }) => ({ text, checked }))).toEqual([
+    { text: "3 limes", checked: false },
+    { text: "4 limes", checked: false },
+    { text: "6 tortillas", checked: false },
+    { text: "3 Limes", checked: false },
+    { text: " 3 limes", checked: false },
+    { text: "6 tortillas", checked: true },
+  ]);
+  expect(readList(await (await request.get(marketUrl)).json()).items).toEqual([]);
+});
+
+test("replays a committed wall-display send while another device changes the list and plan", async ({
+  page,
+  browser,
+  request,
+  emptyHousehold,
+}) => {
+  const { day, dinnerUrl, groceriesUrl } = await seed(request, emptyHousehold);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const url = `${emptyHousehold}/meals?date=${date}&density=wall`;
+
+  const secondDevice = await browser.newContext({
+    locale: "en-US",
+    timezoneId: "America/Los_Angeles",
+  });
+
+  const other = await secondDevice.newPage();
+
+  try {
+    await page.goto(url);
+    await other.goto(url);
+
+    const open = launcher(page);
+    const dialog = reviewDialog(page);
+    const otherDialog = reviewDialog(other);
+
+    await expect(open).toHaveCSS("min-height", "56px");
+    await open.tap();
+    await launcher(other).click();
+    await dialog.getByRole("combobox", { name: "Destination list" }).selectOption(groceries.id);
+    await otherDialog
+      .getByRole("combobox", { name: "Destination list" })
+      .selectOption(groceries.id);
+    await dialog.getByRole("checkbox", { name: "1 can beans", exact: true }).tap();
+    const review = dialog.getByRole("button", { name: "Review selected ingredients", exact: true });
+
+    await expect(review).toHaveCSS("min-height", "56px");
+    await review.tap();
+    const firstAdd = dialog.getByRole("button", { name: "Add 4 to list", exact: true });
+
+    await expect(firstAdd).toBeEnabled();
+    await expect(
+      await secondDevice.request.post(`${groceriesUrl}/items`, {
+        data: { id: "other-quantity", text: "4 limes" },
+      }),
+    ).toBeOK();
+    await expect(firstAdd).toBeDisabled();
+    await expect(dialog.getByRole("alert")).toHaveText(/The meal or list changed/);
+    await dialog.getByRole("button", { name: "Back to ingredients", exact: true }).tap();
+    await expect(
+      dialog.getByRole("checkbox", { name: "4 limes Already on the list", exact: true }),
+    ).toBeDisabled();
+    await review.tap();
+
+    const batches: Array<string | null> = [];
+
+    await page.route(`${groceriesUrl}/items/batch`, async (route) => {
+      batches.push(route.request().postData());
+
+      if (batches.length > 1) {
+        await route.continue();
+
+        return;
+      }
+
+      await expect(
+        await secondDevice.request.post(`${groceriesUrl}/items`, {
+          data: { id: "other-wording", text: "3 Limes" },
+        }),
+      ).toBeOK();
+      await expect(await route.fetch()).toBeOK();
+      await route.abort();
+    });
+
+    await dialog.getByRole("button", { name: "Add 3 to list", exact: true }).tap();
+    await expect(dialog.getByRole("alert")).toHaveText(/Couldn’t confirm the add to Groceries/);
+    await expect(dialog).toHaveAttribute("data-open", "");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    await expect(
+      otherDialog.getByRole("checkbox", { name: "6 tortillas Already on the list", exact: true }),
+    ).toBeDisabled();
+
+    const committed = readList(await (await secondDevice.request.get(groceriesUrl)).json());
+
+    await expect(
+      await secondDevice.request.put(dinnerUrl, {
+        data: { version: day.version, dinner: { kind: "text", text: "Leftovers tonight" } },
+      }),
+    ).toBeOK();
+
+    const edit = page.getByRole("button", {
+      name: `Edit dinner for ${label}`,
+      exact: true,
+      includeHidden: true,
+    });
+
+    await expect(page.getByText("Leftovers tonight", { exact: true })).toBeAttached();
+    await expect(
+      page.getByRole("button", {
+        name: `Add ingredients for ${label}`,
+        exact: true,
+        includeHidden: true,
+      }),
+    ).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Retry add", exact: true }).tap();
+    await expect(dialog.getByRole("status")).toHaveText(
+      "2 added to Groceries. 1 already on the list or repeated.",
+    );
+    expect(batches).toHaveLength(2);
+    expect(batches[1]).toBe(batches[0]);
+    const payload = readBatch(batches[0]);
+
+    expect(payload.skipActiveDuplicates).toBe(true);
+    expect(payload.items.map(({ text }) => text)).toEqual(["6 tortillas", "3 Limes", " 3 limes"]);
+    expect(readList(await (await request.get(groceriesUrl)).json())).toEqual(committed);
+    await dialog.getByRole("button", { name: "Done", exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(edit).toBeFocused();
+  } finally {
+    await secondDevice.close();
+  }
+});

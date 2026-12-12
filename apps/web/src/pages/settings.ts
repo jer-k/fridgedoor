@@ -7,24 +7,26 @@ import webPackage from "../../package.json" with { type: "json" };
 import { DisplaySettings } from "../display/display-settings.ts";
 import { NightScheduleSettings } from "../display/night-schedule-settings.ts";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
+import { CountdownSettings } from "../countdowns/countdown-settings.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { Api } from "../services/api.ts";
 
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
   props: Schema.Struct({}),
-  model: Schema.Struct({}),
+  model: Schema.Struct({ locale: Schema.String }),
   message: Schema.Never,
   queries: { health: { query: GetHealth, args: () => ({}) } },
 }).make({
-  init: () => ({}),
+  init: () => ({ locale: Intl.DateTimeFormat().resolvedOptions().locale }),
   update: {},
   head: () => [Head.title("Settings · fridgedoor")],
-  view: (h) =>
+  view: (h, { locale }) =>
     h.div.class("settings-page").children(
       h.h1("Settings"),
       HouseholdSettings(h, { props: { live: false } }),
       CalendarSettings(h, { props: { live: true } }),
+      CountdownSettings(h, { props: { locale } }),
       DisplaySettings(h, {}),
       NightScheduleSettings(h, {}),
       h.section.class("settings-panel").children(

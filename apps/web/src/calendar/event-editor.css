@@ -33,6 +33,18 @@
   gap: var(--fd-orchard-gap);
 }
 
+.event-removal-confirmation {
+  justify-items: stretch;
+}
+
+.calendar-action.event-editor-remove {
+  color: var(--fd-orchard-warning);
+}
+
+.event-removal-confirmation .event-editor-remove {
+  border-color: var(--fd-orchard-warning);
+}
+
 .event-editor fieldset {
   min-inline-size: 0;
   margin: 0;
@@ -119,7 +131,7 @@
 }
 
 .calendar-action.calendar-add-event:disabled,
-.event-editor .calendar-action:disabled {
+:is(.event-editor, .event-removal-confirmation) .calendar-action:disabled {
   opacity: 0.65;
   cursor: default;
 }

@@ -19,10 +19,22 @@ test("updates the shared slot by touch, then undoes it by keyboard at phone widt
   const target = await shared.boundingBox();
   expect(target?.width).toBeGreaterThanOrEqual(44);
   expect(target?.height).toBeGreaterThanOrEqual(44);
+  const tapped = await shared.elementHandle();
   await shared.tap();
   await expect(shared).toBeChecked();
   await expect(progress).toHaveAttribute("aria-valuetext", "2 of 6 done");
 
+  await expect
+    .poll(
+      () =>
+        shared.evaluate(
+          (button, original) =>
+            button === original && button.isConnected && !button.matches(":active"),
+          tapped,
+        ),
+      { message: "The tapped checkbox should finish touch activation before Space" },
+    )
+    .toBe(true);
   await shared.focus();
   await page.keyboard.press("Space");
   await expect(shared).toBeFocused();
