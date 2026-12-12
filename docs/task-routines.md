@@ -20,8 +20,14 @@ HTTP client can follow the same flow with no browser state.
    member's personal slots on the requested date. The server orders them by
    Morning, Afternoon, Evening, then Anytime, using the manual task order in
    each part. `current` and `next` are the first two pending or late steps.
-   Each is `null` if no step is available for that position. `progress.finished` counts done and
-   skipped steps, and `progress.total` counts all returned steps.
+   Each is `null` if no step is available for that position. The suggested
+   order guides the routine screen. Other clients can still complete a
+   personal step out of order.
+
+   `progress.finished` counts done and skipped steps. `progress.total` counts
+   all returned steps, including missed steps on past dates. A missed step
+   cannot be current or next. An overdue one-off carried forward on the board
+   keeps its earlier date and stays out of today's routine.
 
 3. Recheck the routine and the local day before writing. Use the step's
    `occurrence.taskId`, `occurrence.occurrenceKey`, and `occurrence.partOfDay`.
