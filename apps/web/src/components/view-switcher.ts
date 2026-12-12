@@ -1,0 +1,61 @@
+import { Schema } from "effect";
+import type { Html } from "effect/ui/html";
+import { makeRadioGroup } from "effect/ui/kit";
+import "./view-switcher.css";
+
+/** The calendar presentations in reading and keyboard navigation order. */
+export const CalendarView = Schema.Literals(["agenda", "day", "week", "month"]);
+
+/** The presentation selected by the calendar's owner. */
+export type CalendarView = typeof CalendarView.Type;
+
+const CalendarViewGroup = makeRadioGroup({ value: CalendarView });
+
+const labels = { agenda: "Agenda", day: "Day", week: "Week", month: "Month" };
+
+const items = CalendarView.literals.map((value) => ({ value }));
+
+/** A controlled selection and the message to send when the user picks a view. */
+export interface ViewSwitcherOptions<M> {
+  /** Stable instance key. Give each switcher under the same parent a distinct key. */
+  readonly key: string;
+  /** The calendar owner's current selection. */
+  readonly value: CalendarView;
+  /** Accessible group name. Defaults to “Calendar view” when omitted or blank. */
+  readonly label?: string | undefined;
+  /** Map a pick to a parent message. The parent decides when to update `value`. */
+  readonly onPick: (value: CalendarView) => M;
+}
+
+/**
+ * Draw an Orchard radio group that follows the surrounding density and reading direction.
+ * Set `data-density="wall"` on the surrounding region for larger text and touch targets.
+ *
+ * @example
+ * ```ts
+ * ViewSwitcher(h, {
+ *   key: "household-calendar",
+ *   value: model.view,
+ *   onPick: (view) => Message.PickedCalendarView({ view }),
+ * })
+ * ```
+ */
+export function ViewSwitcher<M>(h: Html.H<M>, options: ViewSwitcherOptions<M>) {
+  const label = options.label?.trim() || "Calendar view";
+
+  return CalendarViewGroup(h, {
+    key: options.key,
+    props: { value: options.value, items },
+    onEmit: { Picked: ({ value }) => options.onPick(value) },
+    view: (group) =>
+      group
+        .root(h.div.class("fd-view-switcher").attr("aria-label", label))
+        .children(
+          items.map(({ value }) =>
+            group
+              .radio({ element: h.button.class("fd-view-switcher-radio"), value })
+              .children(labels[value]),
+          ),
+        ),
+  });
+}

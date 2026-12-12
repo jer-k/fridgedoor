@@ -1,0 +1,52 @@
+.fd-view-switcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  gap: calc(var(--fd-orchard-gap) / 3);
+  padding: calc(var(--fd-orchard-gap) / 3);
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+}
+
+.fd-view-switcher-radio {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  min-inline-size: var(--fd-orchard-target-size);
+  min-block-size: var(--fd-orchard-target-size);
+  padding: 0.25em 0.625em;
+  border: 2px solid transparent;
+  border-radius: calc(var(--fd-orchard-control-radius) * 0.75);
+  color: var(--fd-orchard-ink);
+  background: transparent;
+  font: 600 var(--fd-orchard-text-size) / 1.25 var(--fd-orchard-font);
+  cursor: pointer;
+}
+
+.fd-view-switcher-radio[data-checked] {
+  color: var(--fd-orchard-on-accent);
+  background: var(--fd-orchard-accent);
+}
+
+.fd-view-switcher .fd-view-switcher-radio:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.fd-view-switcher-radio:active {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+@media (hover: hover) {
+  .fd-view-switcher-radio:not([data-checked]):hover {
+    background: var(--fd-orchard-accent-surface);
+  }
+}
+
+@media (forced-colors: active) {
+  .fd-view-switcher-radio[data-checked] {
+    border: 3px double Highlight;
+    text-decoration: underline;
+  }
+}
