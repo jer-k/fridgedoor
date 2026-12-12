@@ -124,13 +124,6 @@ function visibleDetails(
   return { selection: available ? selection : null, occurrence };
 }
 
-const dateLabel = (date: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, {
-    calendar: "gregory",
-    dateStyle: "full",
-    timeZone: "UTC",
-  }).format(Date.parse(date));
-
 function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
   return h.div
     .class("calendar-feedback")
