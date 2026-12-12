@@ -24,7 +24,24 @@ export const swipeActionsContentReserve = 120;
 
 const revealProperty = "--swipe-actions-reveal";
 
-/** Tracks viewport dragging and restores the toggle focus when the action tray closes. */
+/** The base stylesheet leaves a trailing pixel for rounding at the scroll limit. */
+const scrollEndSlack = 1;
+
+/** Scroll only the tray, aligning the closest edge of the focused control. */
+function revealFocusedAction(tray: HTMLElement, action: Element) {
+  const { left, right } = action.getBoundingClientRect();
+  const visibleLeft = tray.getBoundingClientRect().left + tray.clientLeft;
+  const fromLeft = left - visibleLeft;
+  const fromRight = right - (visibleLeft + tray.clientWidth);
+
+  if (fromLeft < 0 && fromRight <= 0) {
+    tray.scrollBy({ left: Math.floor(Math.max(fromLeft, fromRight)), behavior: "instant" });
+  } else if (fromRight > 0 && fromLeft >= 0) {
+    tray.scrollBy({ left: Math.ceil(Math.min(fromLeft, fromRight)), behavior: "instant" });
+  }
+}
+
+/** Tracks viewport dragging, tray overflow, and focus in the action tray. */
 export const TrackSwipeActions = Mount.makeStream(
   "TrackSwipeActions",
   { args: SwipeActionsProps },
@@ -41,6 +58,35 @@ export const TrackSwipeActions = Mount.makeStream(
         let sign = 1;
         let blurredOnClose = false;
         const listening = new AbortController();
+
+        const overflows = () => actions.scrollWidth > actions.clientWidth + scrollEndSlack;
+
+        const syncOverflow = () =>
+          actions.toggleAttribute("data-overflowing", args.open && overflows());
+
+        const sizes = new ResizeObserver(syncOverflow);
+
+        const observeSizes = () => {
+          sizes.disconnect();
+          sizes.observe(actions);
+
+          for (const action of actions.children) sizes.observe(action, { box: "border-box" });
+
+          syncOverflow();
+        };
+
+        const children = new MutationObserver(observeSizes);
+
+        const watchOverflow = () => {
+          observeSizes();
+          children.observe(actions, { childList: true });
+        };
+
+        const stopWatchingOverflow = () => {
+          children.disconnect();
+          sizes.disconnect();
+          actions.removeAttribute("data-overflowing");
+        };
 
         const width = () => {
           const available = node.clientWidth;
@@ -72,6 +118,17 @@ export const TrackSwipeActions = Mount.makeStream(
               },
               { signal: listening.signal },
             );
+            actions.addEventListener(
+              "focusin",
+              ({ target }) => {
+                if (args.open && target instanceof Element && overflows()) {
+                  revealFocusedAction(actions, target);
+                }
+              },
+              { signal: listening.signal },
+            );
+
+            if (args.open) watchOverflow();
 
             return trackSwipe(node, view, {
               horizontal: () => true,
@@ -79,9 +136,7 @@ export const TrackSwipeActions = Mount.makeStream(
               mouse: () => args.mouse === true,
               wheel: () => false,
               blocked: () => width() === 0,
-              ignoresTarget: (target) =>
-                actions.contains(target) &&
-                (!args.open || actions.scrollWidth > actions.clientWidth),
+              ignoresTarget: (target) => actions.contains(target) && (!args.open || overflows()),
               cancelOnBlur: true,
               candidate: () => {
                 sign = axisSign(
@@ -106,6 +161,7 @@ export const TrackSwipeActions = Mount.makeStream(
           (swipe) =>
             Effect.sync(() => {
               listening.abort();
+              stopWatchingOverflow();
               swipe.dispose();
               reset();
             }),
@@ -121,13 +177,20 @@ export const TrackSwipeActions = Mount.makeStream(
             )
               return;
 
+            const changedOpen = args.open !== next.open;
+
             const restoreFocus =
-              args.open && !next.open && (blurredOnClose || actions.matches(":focus-within"));
+              changedOpen && !next.open && (blurredOnClose || actions.matches(":focus-within"));
 
             args = next;
             blurredOnClose = false;
             swipe.clear();
             reset();
+
+            if (changedOpen) {
+              if (next.open) watchOverflow();
+              else stopWatchingOverflow();
+            }
 
             if (restoreFocus) {
               root

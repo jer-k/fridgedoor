@@ -34,11 +34,21 @@
     var(--swipe-actions-reveal, var(--swipe-actions-rest, 0px))
   );
   overflow: clip;
+  touch-action: pan-y pinch-zoom;
   transition: inline-size var(--swipe-actions-duration, 180ms) ease-out;
 }
 
 [data-swipe-actions-viewport] > [data-part="actions"]:not([inert]) {
   overflow: auto;
+}
+
+[data-swipe-actions-viewport] > [data-part="actions"]:not([inert])::after {
+  content: "";
+  flex: 0 0 1px;
+}
+
+[data-swipe-actions-viewport] > [data-part="actions"][data-overflowing] {
+  touch-action: auto;
 }
 
 [data-swipe-actions-viewport] > [data-part="actions"] > * {
