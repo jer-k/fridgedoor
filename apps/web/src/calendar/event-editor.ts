@@ -88,8 +88,10 @@ function writeError(error: { readonly _tag: string }): typeof WriteError.Type {
   return "unavailable";
 }
 
+const SaveLocalEventArgs = Schema.Struct({ event: Event, version: Schema.NullOr(Version) });
+
 export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/SaveLocalEvent", {
-  args: { event: Event, version: Schema.NullOr(Version) },
+  args: SaveLocalEventArgs.fields,
   success: Schema.Void,
   error: WriteError,
   invalidates: ({ event: { calendarId, uid } }) => [
@@ -101,7 +103,7 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
   static readonly layer = this.toLayer(
     Effect.map(Api, (api) =>
       Effect.fnUntraced(
-        function* ({ event, version }: typeof SaveLocalEvent.args.Type) {
+        function* ({ event, version }: typeof SaveLocalEventArgs.Type) {
           const { calendarId, uid } = event;
 
           if (!isOneOff(event)) return yield* Effect.fail("read-only" as const);
@@ -211,7 +213,7 @@ function eventField(
   return h.label.class("event-editor-field").children(
     label,
     h.input
-      .attrs({ type, required: "", step: type === "time" ? 1 : undefined })
+      .attrs({ type, required: "", step: type === "time" ? "1" : undefined })
       .value(draft[field])
       .on("input", ({ value }) => Message.ChangedField({ field, value })),
   );
