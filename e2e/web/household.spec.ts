@@ -952,6 +952,55 @@ test.describe("Calendar time views", () => {
     });
   }
 
+  test("keeps all 24 hours and weekday headings readable on a narrow calendar", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+
+    for (const density of ["", "&density=wall"]) {
+      for (const view of ["Day", "Week"]) {
+        await page.goto(
+          `${emptyHousehold}/calendar?date=2026-12-12&calendarView=${view.toLowerCase()}${density}`,
+        );
+        const grid = page.getByRole("region", { name: `${view} calendar` });
+        const headers = grid.locator('[data-part="day-header"]');
+        const hours = grid.locator('[data-part="hour-label"]');
+
+        await expect(headers).toHaveCount(view === "Week" ? 3 : 1);
+        await expect(hours).toHaveCount(24);
+        await page.evaluate(() => document.fonts.ready);
+
+        const clippedHours = await hours.evaluateAll((labels) =>
+          labels.flatMap((label, index) => {
+            const bottom =
+              labels[index + 1]?.getBoundingClientRect().top ??
+              label.parentElement!.getBoundingClientRect().bottom;
+
+            return label.scrollWidth > label.clientWidth ||
+              label.getBoundingClientRect().bottom > bottom
+              ? [label.textContent]
+              : [];
+          }),
+        );
+
+        expect(clippedHours).toEqual([]);
+
+        const target = density ? 56 : 44;
+
+        for (const header of await headers.all()) {
+          const bounds = await header.boundingBox();
+
+          expect(bounds?.width).toBeGreaterThanOrEqual(target);
+          expect(bounds?.height).toBeGreaterThanOrEqual(target);
+          expect(await header.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+        }
+
+        await expectNoPageOverflow(page);
+      }
+    }
+  });
+
   test("pages three consecutive dates on touch phones and scrolls the schedule vertically", async ({
     page,
     browserName,

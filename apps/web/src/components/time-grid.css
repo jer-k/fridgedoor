@@ -210,6 +210,13 @@
   touch-action: pan-y pinch-zoom;
 }
 
+.fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view]
+  :is([data-part="hour-label"], [data-part="day-header"]) {
+  padding-inline: 0.15em;
+  text-align: center;
+  white-space: normal;
+}
+
 .fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] [data-part="time-slot"]::before {
   content: none;
 }
