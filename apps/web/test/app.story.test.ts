@@ -27,3 +27,26 @@ it("parses a Today member ID and keeps only task preferences in the home redirec
     Option.some(AppRoute.Tasks({ search })),
   );
 });
+
+it("round-trips the Calendar URL and removes invalid or repeated Calendar inputs", () => {
+  const search = {
+    view: "by-person",
+    density: "wall",
+    date: "2026-12-12",
+    calendarView: "agenda",
+    member: "Ada + Lee",
+  } as const;
+
+  const route = AppRoute.Calendar({ search });
+
+  expect(AppRoute.parse(AppRoute.print(route))).toEqual(Option.some(route));
+
+  const badLink = AppRoute.resolve(
+    "/calendar?date=2026-02-29&calendarView=month&member=ada&member=max&view=by-person&density=wall",
+  );
+
+  expect(Option.getOrThrow(badLink)).toMatchObject({
+    invalid: ["date", "calendarView", "member"],
+    route: AppRoute.Calendar({ search: { view: "by-person", density: "wall" } }),
+  });
+});

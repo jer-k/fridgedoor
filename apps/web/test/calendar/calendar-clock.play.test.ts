@@ -6,20 +6,23 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { todayClockMessageFields, todayClockSubscriptions } from "../../src/today/today-clock.ts";
+import {
+  calendarClockMessageFields,
+  calendarClockSubscriptions,
+} from "../../src/calendar/calendar-clock.ts";
 
-const TodayClockTest = Html.component({
-  name: "TodayClockTest",
+const CalendarClockTest = Html.component({
+  name: "CalendarClockTest",
   model: Schema.Struct({ visible: Schema.Boolean, now: Schema.NullOr(UtcDateTime) }),
-  message: UiSchema.TaggedEnum(todayClockMessageFields),
+  message: UiSchema.TaggedEnum(calendarClockMessageFields),
   restore: false,
 }).make({
   init: () => ({ visible: false, now: null }),
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
-    SampledTodayClock: ($, { now }) => $.evolve({ now }),
+    SampledCalendarClock: ($, { now }) => $.evolve({ now }),
   },
-  subscriptions: ({ model }) => todayClockSubscriptions(model.visible),
+  subscriptions: ({ model }) => calendarClockSubscriptions(model.visible),
   view: (h, { now }) => h.time.attr("data-sample", "").children(now ?? "Waiting"),
 });
 
@@ -31,11 +34,11 @@ const pending = TestClock.testClockWith((clock) =>
 
 const midnight = Date.parse("2026-12-02T08:00:00Z");
 
-it.layer(TestHost.layer())("Today clock", (it) => {
+it.layer(TestHost.layer())("Calendar clock", (it) => {
   it.effect("samples immediately to the second and then on aligned minutes", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(midnight - 15_250);
-      const play = yield* HtmlPlay.make(TodayClockTest, {});
+      const play = yield* HtmlPlay.make(CalendarClockTest, {});
 
       yield* play.expect(sample).toHaveText("2026-12-02T07:59:44Z");
       expect(yield* pending).toEqual([midnight]);
@@ -53,7 +56,7 @@ it.layer(TestHost.layer())("Today clock", (it) => {
       yield* TestHost.setVisible(false);
 
       yield* Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(TodayClockTest, {});
+        const play = yield* HtmlPlay.make(CalendarClockTest, {});
         yield* play.expect(sample).toHaveText("Waiting");
         expect(yield* pending).toEqual([]);
 
@@ -80,7 +83,7 @@ it.layer(TestHost.layer())("Today clock", (it) => {
       const clock = yield* Clock.Clock;
       let skippedMs = 0;
 
-      const play = yield* HtmlPlay.make(TodayClockTest, {}).pipe(
+      const play = yield* HtmlPlay.make(CalendarClockTest, {}).pipe(
         Effect.provideService(Clock.Clock, {
           ...clock,
           currentTimeMillis: Effect.map(clock.currentTimeMillis, (now) => now + skippedMs),

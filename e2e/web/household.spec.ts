@@ -623,3 +623,193 @@ test("refreshes remote members and recovers from stale edits and removals", asyn
   expect(removed.status()).toBe(204);
   await expect(page.getByText("Your household has no members yet.")).toBeVisible();
 });
+
+test.describe("Calendar Agenda route", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  test("shares dates and people, restores browser history and refreshes real events", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.clock.setFixedTime(new Date("2026-03-07T21:00:00Z"));
+    const api = `${emptyHousehold}/api`;
+    const timeZone = "America/Los_Angeles";
+
+    for (const member of [
+      { id: "ada", name: "Ada", colour: "#27634c" },
+      { id: "max", name: "Max", colour: "#6961bd" },
+    ]) {
+      expect((await request.post(`${api}/members`, { data: member })).status()).toBe(201);
+      const { id, name, colour } = member;
+      expect(
+        (
+          await request.post(`${api}/calendars`, {
+            data: {
+              value: { id, name: `${name}’s plans`, colour, timeZone },
+              ownerId: id,
+              source: "local",
+            },
+          })
+        ).status(),
+      ).toBe(201);
+    }
+
+    const sleepover = await request.post(`${api}/calendars/ada/events`, {
+      data: {
+        event: {
+          uid: "sleepover",
+          calendarId: "ada",
+          title: "Cousins' sleepover",
+          start: DateValue.make({ value: "2026-03-07" }),
+          end: DateValue.make({ value: "2026-03-09" }),
+        },
+        overrides: [],
+      },
+    });
+
+    expect(sleepover.status()).toBe(201);
+
+    const overnight = await request.post(`${api}/calendars/ada/events`, {
+      data: {
+        event: {
+          uid: "overnight",
+          calendarId: "ada",
+          title: "Overnight train",
+          start: UtcValue.make({ value: "2026-03-08T07:00:00Z" }),
+          end: UtcValue.make({ value: "2026-03-08T10:30:00Z" }),
+          location: "Central Station",
+        },
+        overrides: [],
+      },
+    });
+
+    expect(overnight.status()).toBe(201);
+
+    const calendarUrl = `${emptyHousehold}/calendar?view=by-person&density=wall`;
+
+    const agendaUrl = (date: string, member: string) =>
+      `${calendarUrl}&date=${date}&calendarView=agenda&member=${member}`;
+
+    await page.goto(`${emptyHousehold}/calendar?view=by-person`);
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    const calendarLink = navigation.getByRole("link", { name: "Calendar" });
+    await expect(calendarLink).toHaveAttribute("aria-current", "page");
+    await expect(navigation).toHaveCSS("position", "fixed");
+    await expect(navigation).toHaveCSS("bottom", "0px");
+    const calendarTop = await calendarLink.evaluate((link) => link.getBoundingClientRect().top);
+
+    for (const name of ["Today", "Calendar", "Tasks", "Settings"]) {
+      const link = navigation.getByRole("link", { name, exact: true });
+
+      await expect(link).toBeInViewport({ ratio: 1 });
+      const bounds = await link.boundingBox();
+
+      expect(bounds!.y).toBe(calendarTop);
+      expect(bounds!.width).toBeGreaterThanOrEqual(44);
+      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+      await expect(link).toHaveCSS("font-size", "16px");
+    }
+
+    await expectNoPageOverflow(page);
+
+    await page.goto(`${emptyHousehold}/?view=by-person&density=wall`);
+    await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person&density=wall`);
+    await calendarLink.click();
+    await expect(page).toHaveURL(calendarUrl);
+    await expect(calendarLink).toHaveAttribute("aria-current", "page");
+    await expect(navigation.getByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/settings?view=by-person&density=wall",
+    );
+    await expect(navigation.getByRole("link", { name: "Tasks" })).toHaveAttribute(
+      "href",
+      "/tasks?view=by-person&density=wall",
+    );
+    await expectNoPageOverflow(page);
+
+    await page.goto(agendaUrl("2026-03-07", "ada"));
+    const agenda = page.getByRole("region", { name: "Agenda" });
+    const ada = page.getByRole("radio", { name: "Ada" });
+    const max = page.getByRole("radio", { name: "Max" });
+    const train = agenda.getByRole("button", { name: /Overnight train/ });
+    const next = page.getByRole("button", { name: "Next day" });
+
+    await expect(ada).toHaveAttribute("aria-checked", "true");
+    await expect(train).toBeVisible();
+    await next.press("Enter");
+    await expect(page).toHaveURL(agendaUrl("2026-03-08", "ada"));
+    await expect(next).toBeFocused();
+    await expect(train).toHaveAttribute("data-continues-before", "");
+    const sleepoverRow = agenda.getByRole("button", { name: /All day.*Continues.*sleepover/ });
+    await expect(sleepoverRow).toBeVisible();
+
+    await train.press("Enter");
+    const details = page.getByRole("dialog", { name: "Overnight train" });
+    await expect(details.getByText("Central Station")).toBeVisible();
+    await expect(details.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(details.getByText("Ada’s plans", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(details).toHaveCount(0);
+    await expect(train).toBeFocused();
+
+    await next.focus();
+    await expect(next).toBeFocused();
+    await sleepoverRow.tap();
+    const sleepoverDetails = page.getByRole("dialog", { name: "Cousins' sleepover" });
+    const close = sleepoverDetails.getByRole("button", { name: "Close" });
+    await expect(close).toBeFocused();
+    await close.tap();
+    await expect(sleepoverDetails).toHaveCount(0);
+    await expect(sleepoverRow).toBeFocused();
+
+    await max.press("Enter");
+    await expect(ada).toBeChecked();
+    await max.press("Space");
+    await expect(page).toHaveURL(agendaUrl("2026-03-08", "max"));
+    await expect(max).toHaveAttribute("aria-checked", "true");
+    await expect(max).toBeFocused();
+    await expect(agenda.getByText("No events scheduled.")).toBeVisible();
+
+    const swim = await request.post(`${api}/calendars/max/events`, {
+      data: {
+        event: {
+          uid: "swim",
+          calendarId: "max",
+          title: "Swim lesson",
+          start: UtcValue.make({ value: "2026-03-08T17:00:00Z" }),
+        },
+        overrides: [],
+      },
+    });
+
+    expect(swim.status()).toBe(201);
+    await expect(agenda.getByRole("button", { name: /Swim lesson/ })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(agendaUrl("2026-03-08", "ada"));
+    await expect(ada).toHaveAttribute("aria-checked", "true");
+    await expect(train).toHaveAttribute("data-continues-before", "");
+    await page.goBack();
+    await expect(page).toHaveURL(agendaUrl("2026-03-07", "ada"));
+    await expect(train).toHaveAttribute("data-continues-after", "");
+    await page.goForward();
+    await expect(page).toHaveURL(agendaUrl("2026-03-08", "ada"));
+    await expect(train).toHaveAttribute("data-continues-before", "");
+
+    await navigation.getByRole("link", { name: "Today" }).tap();
+    await expect(page).toHaveURL(`${emptyHousehold}/today?view=by-person&density=wall&member=ada`);
+    await expect(ada).toBeChecked();
+    await calendarLink.tap();
+    await expect(page).toHaveURL(`${calendarUrl}&member=ada`);
+    await expect(ada).toBeChecked();
+    await page.reload();
+    await expect(ada).toBeChecked();
+    await page.goto(agendaUrl("2026-03-08", "unknown"));
+    await expect(page.getByText(/This person is no longer in the household/)).toBeVisible();
+    await page.getByRole("radio", { name: "Everyone" }).tap();
+    await expect(page).toHaveURL(`${calendarUrl}&date=2026-03-08&calendarView=agenda`);
+    await expect(train).toBeVisible();
+  });
+});

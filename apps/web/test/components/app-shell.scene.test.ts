@@ -32,9 +32,39 @@ it.effect("keeps the task view and wall density available when navigating from T
     scene
       .expect(Locator.text("Today"))
       .toHaveAttributes({ href: AppRoute.Today.href({ search: today }) });
+    scene
+      .expect(Locator.text("Calendar"))
+      .toHaveAttributes({ href: AppRoute.Calendar.href({ search: today }) });
     scene.expect(Locator.text("Tasks")).toHaveAttributes({ href: AppRoute.Tasks.href({ search }) });
     scene
       .expect(Locator.text("Settings"))
       .toHaveAttributes({ href: AppRoute.Settings.href({ search }) });
   }),
+);
+
+it.effect(
+  "shows Calendar as active and carries the task preferences into the other destinations",
+  () =>
+    Effect.gen(function* () {
+      const search = { view: "by-person", density: "wall" } as const;
+
+      const route = AppRoute.Calendar({
+        search: { ...search, date: "2026-12-12", calendarView: "agenda", member: "ada" },
+      });
+
+      const scene = yield* HtmlScene.make(AppShellNoDeps, { route });
+
+      scene.expect(Locator.attr("aria-current", "page")).toHaveText("Calendar");
+      scene.expect(Locator.attr("data-wall")).toExist();
+      scene.expect(Locator.text("Calendar")).toHaveAttributes({ href: AppRoute.print(route) });
+      scene
+        .expect(Locator.text("Today"))
+        .toHaveAttributes({ href: AppRoute.Today.href({ search: { ...search, member: "ada" } }) });
+      scene
+        .expect(Locator.text("Tasks"))
+        .toHaveAttributes({ href: AppRoute.Tasks.href({ search }) });
+      scene
+        .expect(Locator.text("Settings"))
+        .toHaveAttributes({ href: AppRoute.Settings.href({ search }) });
+    }),
 );
