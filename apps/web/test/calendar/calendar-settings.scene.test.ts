@@ -144,6 +144,19 @@ it.effect("keeps a removed owner selection visible and lets the user select No o
   }),
 );
 
+it.effect("uses the Orchard accent for unsupported stored colours", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+
+    scene
+      .loaded("members", [])
+      .loaded("calendars", [{ ...family, value: { ...family.value, colour: "unknown" } }]);
+    scene.expect(Locator.attr("class", "member-colour")).toHaveStyle({
+      "background-color": "var(--fd-orchard-accent)",
+    });
+  }),
+);
+
 it.effect("lists imported calendars with visible source and safe sync status", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });

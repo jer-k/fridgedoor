@@ -44,7 +44,7 @@ const saveMessages = {
 
 /** Calendar Settings interactions and the safe outcomes of a calendar write. */
 export const CalendarSettingsMessage = UiSchema.TaggedEnum({
-  ClickedAddCalendar: {},
+  ClickedAddCalendar: { id: Id },
   ClickedChangeOwner: { id: Id },
   UpdatedCalendarField: {
     field: Schema.Literals(["name", "colour", "timeZone"]),
@@ -56,7 +56,7 @@ export const CalendarSettingsMessage = UiSchema.TaggedEnum({
   ClickedRefreshCalendars: {},
   ReceivedHouseholdChange: {},
   ReviewedCalendarVersion: { version: Version },
-  ClickedStartAnotherCalendar: {},
+  ClickedStartAnotherCalendar: { id: Id },
   SucceededSaveCalendar: {},
   FailedSaveCalendar: { issue: CalendarSaveIssue },
 });
@@ -221,10 +221,10 @@ export const CalendarSettingsNoDeps = Html.component({
   update: {
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendars.make({})),
     ClickedRefreshCalendars: ($) => $.run(RefreshCalendars.make({})),
-    ClickedAddCalendar: ($) =>
+    ClickedAddCalendar: ($, { id }) =>
       $.evolve({
         draft: Draft.Create({
-          id: SecureRandom.uuidV4Unsafe(),
+          id,
           name: "",
           colour: "#27634c",
           timeZone: $.model.deviceTimeZone,
@@ -292,12 +292,12 @@ export const CalendarSettingsNoDeps = Html.component({
         feedback: null,
       }).run(HtmlCommand.focus(CalendarOwner, () => Component.noop));
     },
-    ClickedStartAnotherCalendar: ($) => {
+    ClickedStartAnotherCalendar: ($, { id }) => {
       const { draft, issue } = $.model;
 
       if (issue !== "created" || !Draft.guards.Create(draft)) return $.model;
 
-      return $.evolve({ draft: { ...draft, id: SecureRandom.uuidV4Unsafe() }, issue: null }).run(
+      return $.evolve({ draft: { ...draft, id }, issue: null }).run(
         HtmlCommand.focus(CalendarName, () => Component.noop),
       );
     },
@@ -412,7 +412,7 @@ export const CalendarSettingsNoDeps = Html.component({
             .attr("type", "button")
             .ref(AddCalendar)
             .disabled(draft !== null)
-            .on("click", Message.ClickedAddCalendar())
+            .on("click", () => Message.ClickedAddCalendar({ id: SecureRandom.uuidV4Unsafe() }))
             .children("Add calendar"),
         }),
         h.p.attr("role", "status").children(draft === null ? feedback : null),
@@ -425,31 +425,31 @@ export const CalendarSettingsNoDeps = Html.component({
               : h.ul.class("calendar-settings-list").children(
                   value.map((calendar) =>
                     h.li.key(calendar.value.id).children(
-                      h.div
-                        .class("calendar-settings-details")
-                        .children(
-                          h.div
-                            .class("calendar-settings-name")
-                            .children(
-                              h.span
-                                .class("member-colour")
-                                .attr("aria-hidden", "true")
-                                .style({ backgroundColor: calendar.value.colour }),
-                              h.strong(calendar.value.name || "Untitled calendar"),
-                            ),
-                          h.p(
-                            `${calendar.value.timeZone} · ${ownerName(calendar.ownerId, members)}`,
-                          ),
-                          calendar.source === "local"
-                            ? null
-                            : h.div
-                                .class("calendar-settings-status")
-                                .children(
-                                  StatusBadge(h, { label: sources[calendar.source] }),
-                                  StatusBadge(h, { label: "Read only" }),
-                                  StatusBadge(h, syncStatus(calendar.sync)),
-                                ),
+                      h.div.class("calendar-settings-details").children(
+                        h.div.class("calendar-settings-name").children(
+                          h.span
+                            .class("member-colour")
+                            .attr("aria-hidden", "true")
+                            .style({
+                              backgroundColor: /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/iu.test(
+                                calendar.value.colour,
+                              )
+                                ? calendar.value.colour
+                                : "var(--fd-orchard-accent)",
+                            }),
+                          h.strong(calendar.value.name || "Untitled calendar"),
                         ),
+                        h.p(`${calendar.value.timeZone} · ${ownerName(calendar.ownerId, members)}`),
+                        calendar.source === "local"
+                          ? null
+                          : h.div
+                              .class("calendar-settings-status")
+                              .children(
+                                StatusBadge(h, { label: sources[calendar.source] }),
+                                StatusBadge(h, { label: "Read only" }),
+                                StatusBadge(h, syncStatus(calendar.sync)),
+                              ),
+                      ),
                       calendar.source === "local" &&
                         h.button
                           .class("editor-button")
@@ -500,7 +500,9 @@ export const CalendarSettingsNoDeps = Html.component({
                   h.button
                     .class("editor-button")
                     .attr("type", "button")
-                    .on("click", Message.ClickedStartAnotherCalendar())
+                    .on("click", () =>
+                      Message.ClickedStartAnotherCalendar({ id: SecureRandom.uuidV4Unsafe() }),
+                    )
                     .children("Start another calendar"),
                 h.fieldset.disabled(busy).children(
                   !editing && [
