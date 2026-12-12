@@ -1,34 +1,9 @@
 import { expect, it } from "@effect/vitest";
-import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calendar/model";
+import type { Occurrence } from "@fridgedoor/calendar/model";
 import { projectToday, todayRange } from "../../src/today/day-projection.ts";
+import { allDay, timed } from "./today-fixtures.ts";
 
 const pacific = "America/Los_Angeles";
-
-function allDay(id: string, from: string, to: string): Occurrence {
-  const start = DateValue.make({ value: from });
-  const end = DateValue.make({ value: to });
-  const event = Event.make({ uid: id, calendarId: "family", title: id, start, end });
-
-  return { id, uid: id, recurrenceId: start, start, end, event, overridden: false };
-}
-
-function timed(id: string, startInstant: string, endInstant: string, calendarId = "family") {
-  const start = UtcValue.make({ value: startInstant });
-  const end = UtcValue.make({ value: endInstant });
-  const event = Event.make({ uid: id, calendarId, title: id, start, end });
-
-  return {
-    id,
-    uid: id,
-    recurrenceId: start,
-    start,
-    end,
-    event,
-    overridden: false,
-    startInstant,
-    endInstant,
-  };
-}
 
 const project = (now: string, ...occurrences: ReadonlyArray<Occurrence>) =>
   projectToday(occurrences, now, todayRange(now, pacific));
@@ -72,10 +47,11 @@ it("uses resolved instants through a gap and both sides of a repeated local hour
   const second = timed("second 1:30", "2026-11-01T09:30:00Z", "2026-11-01T09:45:00Z");
 
   expect(project("2026-03-08T10:00:00Z", acrossGap).hero).toBe(acrossGap);
+  expect(project("2026-11-01T08:35:00Z", first).hero).toBe(first);
   expect(project("2026-11-01T08:35:00Z", second, first)).toEqual({
     status: "remaining",
-    hero: first,
-    remaining: [second],
+    hero: second,
+    remaining: [first],
   });
   expect(project("2026-11-01T08:45:00Z", first, second)).toEqual({
     status: "remaining",
@@ -105,6 +81,36 @@ it("keeps all-day and overlapping events and removes only the selected calendar 
     remaining: [allDayVisit],
   });
   expect(project("2026-12-01T18:00:00Z", later, next).hero).toBe(next);
+});
+
+it("features an imminent pickup while leaving an overnight event in the agenda", () => {
+  const overnight = timed("overnight", "2026-12-01T04:00:00Z", "2026-12-02T04:00:00Z");
+  const pickup = timed("pickup", "2026-12-01T18:05:00Z", "2026-12-01T18:30:00Z");
+  const reminder = timed("reminder", "2026-12-01T18:00:00Z", "2026-12-01T18:00:00Z");
+
+  expect(project("2026-12-01T18:00:00Z", overnight, pickup, reminder)).toEqual({
+    status: "remaining",
+    hero: reminder,
+    remaining: [overnight, pickup],
+  });
+  expect(project("2026-12-01T18:00:01Z", overnight, reminder, pickup)).toEqual({
+    status: "remaining",
+    hero: pickup,
+    remaining: [overnight],
+  });
+  expect(project("2026-12-01T18:06:00Z", overnight, pickup).hero).toBe(pickup);
+});
+
+it("keeps all-day events after timed events finish and removes them at midnight", () => {
+  const holiday = allDay("holiday", "2026-12-01", "2026-12-02");
+  const finished = timed("pickup", "2026-12-01T18:05:00Z", "2026-12-01T18:30:00Z");
+
+  expect(project("2026-12-02T07:59:59Z", holiday, finished)).toEqual({
+    status: "remaining",
+    hero: null,
+    remaining: [holiday],
+  });
+  expect(project("2026-12-02T08:00:00Z", holiday, finished).status).toBe("empty");
 });
 
 it("drops out-of-day results after rollover and distinguishes an empty day from a finished one", () => {

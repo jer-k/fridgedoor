@@ -26,37 +26,40 @@ interface TodaySchedule {
   readonly remaining: ReadonlyArray<Occurrence>;
 }
 
-function overlapsDay(occurrence: Occurrence, day: TodayRange): boolean {
-  const timed = "startInstant" in occurrence;
-  const { from, to } = timed ? day.query : day.dates;
-  const start = timed ? occurrence.startInstant : occurrence.start.value;
-  const end = timed ? occurrence.endInstant : occurrence.end.value;
+/** Keep occurrences that belong to the requested local day, including those that continue into it. */
+export function occurrencesOnDay(occurrences: ReadonlyArray<Occurrence>, day: TodayRange) {
+  return occurrences.filter((occurrence) => {
+    const timed = "startInstant" in occurrence;
+    const { from, to } = timed ? day.query : day.dates;
+    const start = timed ? occurrence.startInstant : occurrence.start.value;
+    const end = timed ? occurrence.endInstant : occurrence.end.value;
 
-  return start < to && (start === end ? start >= from : end > from);
+    return start < to && (start === end ? start >= from : end > from);
+  });
 }
 
 function compareHero(first: TimedOccurrence, second: TimedOccurrence, now: string): number {
-  const firstActive = first.startInstant <= now && first.endInstant > now;
-  const secondActive = second.startInstant <= now && second.endInstant > now;
+  const firstUpcoming = first.startInstant >= now;
+  const secondUpcoming = second.startInstant >= now;
 
-  if (firstActive !== secondActive) return firstActive ? -1 : 1;
+  if (firstUpcoming !== secondUpcoming) return firstUpcoming ? -1 : 1;
 
   const startOrder = first.startInstant.localeCompare(second.startInstant);
 
   return (
-    (firstActive ? -startOrder : startOrder) ||
+    (firstUpcoming ? startOrder : -startOrder) ||
     first.event.calendarId.localeCompare(second.event.calendarId) ||
     first.id.localeCompare(second.id)
   );
 }
 
-/** Use the latest active timed occurrence or the earliest upcoming one as the hero. */
+/** Select the earliest upcoming timed occurrence, falling back to the latest ongoing one. */
 export function projectToday(
   occurrences: ReadonlyArray<Occurrence>,
   now: string,
   day: TodayRange,
 ): TodaySchedule {
-  const today = occurrences.filter((occurrence) => overlapsDay(occurrence, day));
+  const today = occurrencesOnDay(occurrences, day);
 
   const remaining = today.filter(
     (occurrence) =>
