@@ -40,6 +40,8 @@ export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> 
   readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
   /** Optional decorative content for a known owner. Agenda includes the owner's name in the row label. */
   readonly renderOwner?: (owner: AgendaOwner) => View.Content<M>;
+  /** Assign IDs to the buttons that open a details dialog so it can return focus to them. */
+  readonly detailTriggerId?: (event: AgendaEvents) => string;
 };
 
 const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
@@ -50,7 +52,7 @@ const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
  */
 export function Agenda<M>(
   h: Html.H<M>,
-  { key, props, onEmit, onFailure, renderOwner, headingLevel = 2 }: AgendaOptions<M>,
+  { key, props, onEmit, onFailure, renderOwner, detailTriggerId, headingLevel = 2 }: AgendaOptions<M>,
 ) {
   const { occurrences, calendars, members, ...display } = props;
   const { labels } = display;
@@ -58,6 +60,11 @@ export function Agenda<M>(
   const calendarsById = new Map(calendars?.map((calendar) => [calendar.value.id, calendar]));
   const membersById = new Map(members?.map((member) => [member.id, member]));
   const now = Date.parse(display.now);
+
+  const triggerAttrs = (event: AgendaEvents) => ({
+    id: detailTriggerId?.(event),
+    "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
+  });
 
   return CalendarAgenda(h, {
     key,
@@ -85,6 +92,7 @@ export function Agenda<M>(
                     day
                       .button(h.button)
                       .attr("aria-label", isToday ? `${day.label}, ${today}` : day.label)
+                      .attrs(triggerAttrs(AgendaEvents.PressedDay({ day: day.day })))
                       .children(
                         h.time.attr("datetime", day.day).children(day.label),
                         isToday &&
@@ -126,6 +134,13 @@ export function Agenda<M>(
                         item
                           .button(h.button)
                           .attrs({
+                            ...triggerAttrs(
+                              AgendaEvents.PressedOccurrence({
+                                day: day.day,
+                                calendarId: occurrence.event.calendarId,
+                                occurrenceId: occurrence.id,
+                              }),
+                            ),
                             "aria-label": [time, title, location, sourceName, nowLabel]
                               .filter(Boolean)
                               .join(", "),

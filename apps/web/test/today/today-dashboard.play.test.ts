@@ -283,12 +283,17 @@ it.effect("falls back to Everyone when the selected member disappears on refresh
       yield* play.click(person("Ada"));
       yield* play.expect(hero).toExist();
       yield* play.expect(packed).toExist();
+      yield* play.click(HtmlLocator.role("button", { name: "View event details" }));
+      const dialog = HtmlLocator.role("dialog", { name: "Library visit" });
+
+      yield* play.expect(dialog).toExist();
 
       roster = household.filter(({ id }) => id !== "ada");
       yield* Queue.offer(changes, "changed");
       yield* Effect.yieldNow;
       yield* TestHost.settle;
       yield* play.expect(person("Everyone")).toHaveAttribute("aria-checked", "true");
+      yield* play.expect(dialog).toBeAbsent();
       yield* play.expect(person("Ada")).toBeAbsent();
       yield* play.expect(hero).toBeAbsent();
       yield* play.expect(packed).toBeAbsent();
@@ -349,17 +354,32 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
       yield* play.expect(eventButton(/Old calendar entry/)).toExist();
       yield* play.expect(checkbox("Pack lunch")).toExist();
       yield* play.click(eventButton(/Old calendar entry/));
-      yield* play.expect(HtmlLocator.role("dialog", { name: "Old calendar entry" })).toExist();
+      const eventDialog = HtmlLocator.role("dialog", { name: "Old calendar entry" });
+      yield* play.expect(eventDialog).toHaveText(/Dec 1\s*–\s*2, 2026/u);
+      yield* play
+        .expect(Locator.inside(eventDialog, Locator.text("All day", { exact: true })))
+        .toExist();
+      yield* play
+        .expect(Locator.inside(eventDialog, Locator.text("Unowned", { exact: true })))
+        .toExist();
+      yield* play
+        .expect(Locator.inside(eventDialog, Locator.text("Family", { exact: true })))
+        .toExist();
+      yield* play.expect(Locator.inside(eventDialog, HtmlLocator.role("button"))).toHaveCount(1);
       yield* play.click(HtmlLocator.role("button", { name: "Close" }));
+      yield* play.expect(eventDialog).toBeAbsent();
       yield* play.click(eventButton(/Tuesday, December 1/));
-      yield* play.expect(HtmlLocator.role("dialog", { name: /^Schedule for Tuesday/ })).toExist();
-      yield* play.click(HtmlLocator.role("button", { name: "Close" }));
+      const dayDialog = HtmlLocator.role("dialog", { name: /^Schedule for Tuesday/ });
+      yield* play
+        .expect(Locator.inside(dayDialog, Locator.text("1 scheduled · 1 all day")))
+        .toExist();
       yield* Queue.offer(changes, "changed");
       yield* TestHost.settle;
       expect(oldReads).toBe(2);
       expect(oldChoreReads).toBe(2);
 
       yield* TestClock.adjust(1000);
+      yield* play.expect(dayDialog).toBeAbsent();
       yield* play.expect(Locator.text("Loading today’s calendar…")).toExist();
       yield* play.expect(eventButton(/Old calendar entry/)).toBeAbsent();
       yield* play.expect(Locator.text("Loading today’s chores…")).toExist();
@@ -404,7 +424,9 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
             });
           }),
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
-          ListCalendars.toLayer(() => Effect.succeed([{ ...baseCalendar, ownerId: null }])),
+          ListCalendars.toLayer(() =>
+            Effect.succeed([{ ...baseCalendar, ownerId: null, source: "ics" }]),
+          ),
           ListMembers.toLayer(() => Effect.succeed([])),
           ListEventOccurrences.toLayer(({ from }) => {
             if (from === "2026-12-02T08:00:00Z") return Deferred.await(newer);

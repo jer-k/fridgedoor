@@ -141,7 +141,7 @@ test.describe("Today dashboard", () => {
           start: UtcValue.make({ value: "2026-12-02T18:15:00Z" }),
           end: UtcValue.make({ value: "2026-12-02T18:30:00Z" }),
           location: "Library entrance",
-          description: "Bring the signed form.",
+          description: "Bring the signed form.\n<em>Use the side door.</em>",
         },
         overrides: [],
       },
@@ -203,6 +203,24 @@ test.describe("Today dashboard", () => {
       await expect(initials).toBeVisible();
     }
 
+    const dialog = page.getByRole("dialog", { name: "Library pickup" });
+    const close = dialog.getByRole("button", { name: "Close" });
+    await pickupRow.tap();
+    await expect(close).toBeFocused();
+    await expect(dialog.getByRole("heading", { name: "Library pickup" })).toHaveCount(1);
+    await expect(dialog.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Family", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Dec 2, 2026", { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/10:15\s*AM/u)).toBeVisible();
+    await expect(dialog.getByText("Library entrance", { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByText("Bring the signed form. <em>Use the side door.</em>"),
+    ).toBeVisible();
+    await expect(dialog.getByRole("button")).toHaveCount(1);
+    await close.tap();
+    await expect(dialog).toHaveCount(0);
+    await expect(pickupRow).toBeFocused();
+
     await expectNoPageOverflow(page);
 
     await page.goto(`${emptyHousehold}/today?view=by-person&density=wall`);
@@ -225,9 +243,9 @@ test.describe("Today dashboard", () => {
     await expectOrchardBeside(hero, heroHeading);
     await expectOrchardBeside(hero, details);
     await details.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Library pickup" });
-    await expect(dialog.getByText("Library entrance")).toBeVisible();
-    await expect(dialog.getByText("Bring the signed form.")).toBeVisible();
+    await expect(close).toBeFocused();
+    await expect(dialog.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Family", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(details).toBeFocused();
