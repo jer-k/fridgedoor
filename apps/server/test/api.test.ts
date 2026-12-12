@@ -590,6 +590,82 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       }),
     );
 
+    it.effect("completes and undoes only the selected personal routine slot over HTTP", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const task = yield* client.tasks.create({
+          payload: {
+            id: SecureRandom.uuidV4Unsafe(),
+            ...taskDetails({ assignees: [ada.id, max.id], partsOfDay: ["morning", "evening"] }),
+          },
+        });
+
+        const timeZone = "America/Los_Angeles";
+
+        const query = {
+          from: "1969-12-31T08:00:00Z",
+          to: "1970-01-01T08:00:00Z",
+          timeZone,
+        };
+
+        const readSlots = (memberId: string) =>
+          client.tasks.occurrences({ query: { ...query, members: [memberId] } }).pipe(
+            Effect.map((items) =>
+              items
+                .filter(({ taskId }) => taskId === task.id)
+                .map(({ day, partOfDay, slots }) => ({
+                  day,
+                  partOfDay,
+                  slots,
+                })),
+            ),
+          );
+
+        const maxBefore = yield* readSlots(max.id);
+        const adaBefore = yield* readSlots(ada.id);
+
+        const target = {
+          taskId: task.id,
+          occurrenceKey: "once",
+          partOfDay: "morning",
+          memberId: ada.id,
+        } as const;
+
+        assert.deepEqual(
+          adaBefore.map(({ day, partOfDay, slots }) => [day, partOfDay, slots[0]?.memberId]),
+          [
+            ["1969-12-31", "morning", ada.id],
+            ["1969-12-31", "evening", ada.id],
+          ],
+        );
+        yield* client.tasks.complete({
+          query: { timeZone },
+          payload: { ...target, status: "done" },
+        });
+
+        const [morning, evening] = yield* readSlots(ada.id);
+
+        assert.equal(morning?.slots[0]?.completedBy, ada.id);
+        assert.equal(morning?.slots[0]?.status, "done");
+        assert.deepEqual(evening, adaBefore[1]);
+        assert.deepEqual(yield* readSlots(max.id), maxBefore);
+
+        yield* client.tasks.undo({ query: { ...target, timeZone } });
+
+        assert.deepEqual(yield* readSlots(ada.id), adaBefore);
+        assert.deepEqual(yield* readSlots(max.id), maxBefore);
+      }),
+    );
+
     it.effect("validates task occurrence bounds and the 200-member limit", () =>
       Effect.gen(function* () {
         const http = yield* HttpClient.HttpClient;

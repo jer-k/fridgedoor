@@ -10,6 +10,7 @@ import {
   type TaskView,
 } from "@fridgedoor/domain/tasks";
 import { Deferred, Effect, Layer, Stream, Struct } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import { projectMove } from "../../src/tasks/board-order.ts";
 import {
@@ -191,6 +192,7 @@ export const boardFake = (
       const reject = (reason: string) => Effect.fail(EditorWriteError.Rejected({ reason }));
 
       return Layer.mergeAll(
+        FetchHttpClient.layer,
         ListMembers.toLayer(() => Effect.succeed(members)),
         ListTaskViews.toLayer(() => Effect.sync(() => currentViews)),
         ListTasks.toLayer(() => Effect.sync(() => tasks)),

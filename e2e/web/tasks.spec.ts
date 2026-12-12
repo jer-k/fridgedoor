@@ -395,3 +395,131 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
   await undo.tap();
   await expect(titles).toHaveText([first, second]);
 });
+
+test("runs today's ordered personal steps with safe completion and live undo", async ({
+  page,
+  request,
+}, testInfo) => {
+  const suffix = randomUUID();
+  const ada = { id: `ada-${suffix}`, name: `Ada ${suffix.slice(0, 5)}`, colour: "#367951" };
+  const max = { id: `max-${suffix}`, name: `Max ${suffix.slice(0, 5)}`, colour: "#6961bd" };
+
+  for (const member of [ada, max]) {
+    const response = await request.post("/api/members", { data: member });
+
+    expect(response.ok()).toBe(true);
+  }
+
+  const addTask = async (
+    label: string,
+    position: number,
+    partOfDay: string,
+    completion: "each" | "any" = "each",
+  ) => {
+    const id = `${position}-${partOfDay}-${suffix}`;
+    const title = `${label} ${suffix.slice(0, 5)}`;
+
+    const response = await request.post("/api/tasks", {
+      data: {
+        id,
+        title,
+        position,
+        assignees: [ada.id, max.id],
+        completion,
+        // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- Send the public API wire format.
+        schedule: { _tag: "Once" },
+        partsOfDay: [partOfDay],
+      },
+    });
+
+    expect(response.ok()).toBe(true);
+
+    return { id, title };
+  };
+
+  const first = await addTask("Get dressed", 20, "morning");
+  const next = await addTask("Brush teeth", 40, "morning");
+
+  await addTask("Pack school bag", 0, "afternoon");
+  const shared = await addTask("Set the table", 0, "morning", "any");
+
+  const density = testInfo.project.name.includes("wall") ? "&density=wall" : "";
+  await page.goto(`/tasks?view=by-time-of-day${density}`);
+
+  const trigger = page.getByRole("button", { name: "My routine", exact: true });
+  await trigger.press("Enter");
+
+  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  await expect(routine).toBeVisible();
+  await expect(routine.getByRole("heading", { name: "Whose routine?" })).toBeVisible();
+  await expect(routine.getByRole("progressbar")).toHaveCount(0);
+  await routine.getByRole("button", { name: ada.name, exact: true }).tap();
+
+  const mark = routine.getByRole("button", { name: `Mark ${first.title} done` });
+  const markNext = routine.getByRole("button", { name: `Mark ${next.title} done` });
+  await expect(mark).toBeEnabled();
+  await expect(routine.getByText(next.title, { exact: true })).toBeVisible();
+  await expect(routine.getByText(shared.title, { exact: true })).toHaveCount(0);
+  await expect(routine.getByText("0 of 3 finished")).toBeVisible();
+  await expect(routine).toHaveAttribute("data-prevent-idle", "");
+  expect(await routine.evaluate((panel) => panel.scrollWidth)).toBeLessThanOrEqual(
+    await routine.evaluate((panel) => panel.clientWidth),
+  );
+
+  const target = await mark.boundingBox();
+
+  if (target === null) throw new Error("Expected a visible routine action");
+
+  expect(target.height).toBeGreaterThanOrEqual(density ? 56 : 44);
+
+  const letWriteFinish = Promise.withResolvers<void>();
+  let writes = 0;
+  await page.route("**/api/task-completions?*", async (route) => {
+    if (route.request().method() === "PUT") {
+      writes++;
+      await letWriteFinish.promise;
+    }
+
+    await route.continue();
+  });
+
+  try {
+    await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
+    await expect.poll(() => writes).toBe(1);
+    await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
+    await page.keyboard.press("Escape");
+    await expect(routine).toBeVisible();
+    await expect(routine.getByRole("button", { name: "Change person" })).toBeDisabled();
+  } finally {
+    letWriteFinish.resolve();
+  }
+
+  await expect(markNext).toBeEnabled();
+  await expect(routine.getByText("1 of 3 finished")).toBeVisible();
+  expect(writes).toBe(1);
+
+  await routine.getByRole("button", { name: `Undo ${first.title} (Morning)` }).press("Enter");
+  await expect(mark).toBeEnabled();
+
+  const remoteWrite = await request.put("/api/task-completions?timeZone=UTC", {
+    data: {
+      taskId: first.id,
+      occurrenceKey: "once",
+      partOfDay: "morning",
+      memberId: ada.id,
+      status: "done",
+    },
+  });
+
+  expect(remoteWrite.ok()).toBe(true);
+  await expect(markNext).toBeEnabled();
+
+  await routine.getByRole("button", { name: "Change person" }).tap();
+  await routine.getByRole("button", { name: max.name, exact: true }).tap();
+  await expect(mark).toBeEnabled();
+  await expect(routine.getByText("0 of 3 finished")).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(page).toHaveURL(`/tasks?view=by-time-of-day${density}`);
+});

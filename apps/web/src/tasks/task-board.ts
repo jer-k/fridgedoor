@@ -40,6 +40,7 @@ import {
 import { groupBoard, type BoardRow, type Section, type Slot } from "./group-board.ts";
 import { CompletionWriteError, writeTaskCompletion } from "./task-completion.ts";
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
+import { TaskRoutine } from "./task-routine.ts";
 import { DeleteView, SaveView, TaskViewEditorNoDeps } from "./task-view-editor.ts";
 
 const BoardEditor = UiSchema.TaggedEnum({
@@ -220,6 +221,7 @@ const Board = Html.component({
     density: Schema.optional(Schema.Literal("wall")),
     timeZone: TaskOccurrenceQuery.fields.timeZone,
     live: Schema.Boolean,
+    showRoutine: Schema.optional(Schema.Boolean),
     settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
     initialError: Schema.optional(CompletionWriteError),
@@ -1294,6 +1296,16 @@ export const TaskBoardNoDeps = Board.make({
                 ),
               ),
           }),
+          h.props.showRoutine
+            ? TaskRoutine(h, {
+                props: {
+                  now: model.now,
+                  timeZone,
+                  density,
+                  disabled: boardAttrs["aria-busy"] === "true",
+                },
+              })
+            : null,
         ),
       ),
       h.props.settingsHref !== undefined &&

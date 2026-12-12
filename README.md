@@ -50,6 +50,10 @@ Unfinished one-off chores and current after-completion cycles carry forward when
 Skipped or missed slots appear with their status. Open the task board for scheduling,
 assignment changes, or skip and undo-skip actions.
 
+On Tasks, open **My routine** and choose a household member to see their personal
+steps for today in order. See [Personal routines over HTTP](docs/task-routines.md)
+for the API flow.
+
 ### Wall display
 
 In **Settings → Display**, choose which page and layout open from home on this
