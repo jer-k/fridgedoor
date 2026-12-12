@@ -64,12 +64,19 @@ it.effect("requires explicit feed and owner choices and repeats the same unconfi
 
     scene.change(feed, { value: school.id }).expect(submit).toBeDisabled();
     scene.change(owner, { value: "member:robin" }).change(zone, { value: "Europe/Paris" });
+    scene.click(submit).expectExact(command);
+    scene.expect(HtmlLocator.role("status")).toHaveText("Confirming subscription…");
     scene
-      .click(submit)
-      .expectExact(command)
       .resolve(SubscribeIcsFeed, Message.FailedSubscribe({ issue: "unconfirmed" }))
       .waitExpired(SubscribeIcsFeed);
     scene.expect(Locator.text("Couldn’t confirm the subscription.")).toExist();
+    scene.loaded("aliases", []);
+    scene
+      .expect(HtmlLocator.role("alert"))
+      .toHaveText(
+        "Couldn’t confirm the subscription. Check the calendar list before trying again.",
+      );
+    scene.loaded("aliases", [school]);
     scene.expect(owner).toHaveValue("member:robin");
     scene.expect(zone).toHaveValue("Europe/Paris");
     scene.fire(owner, "change", { value: "none" });

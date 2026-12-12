@@ -109,6 +109,8 @@ const Feedback = Html.ref("IcsFeedFeedback", "p");
 
 const isAliasId = Schema.is(IcsFeedAliasId);
 
+const isMemberId = Schema.is(Id);
+
 const isTimeZone = Schema.is(TimeZone);
 
 const ownerValue = (id: string | null) => (id === null ? "none" : `member:${id}`);
@@ -116,9 +118,11 @@ const ownerValue = (id: string | null) => (id === null ? "none" : `member:${id}`
 function selectedOwner(value: string) {
   if (value === "none") return Message.SelectedOwner({ ownerId: null });
 
-  if (!value.startsWith("member:") || value.length === "member:".length) return undefined;
+  if (!value.startsWith("member:")) return undefined;
 
-  return Message.SelectedOwner({ ownerId: value.slice("member:".length) });
+  const ownerId = value.slice("member:".length);
+
+  return isMemberId(ownerId) ? Message.SelectedOwner({ ownerId }) : undefined;
 }
 
 /** Inline Calendar Settings setup for a provisioned ICS feed. */
@@ -280,9 +284,11 @@ export const IcsFeedSetupNoDeps = Html.component({
       .children("Cancel");
 
     if (!available) {
-      const unavailableNotice = failedAliases
-        ? "Couldn’t load feed choices. Your choices are still here."
-        : "No feeds are available. Your choices are still here.";
+      const unavailableNotice = unconfirmed
+        ? "Couldn’t confirm the subscription. Check the calendar list before trying again."
+        : failedAliases
+          ? "Couldn’t load feed choices. Your choices are still here."
+          : "No feeds are available. Your choices are still here.";
 
       return h.div
         .class("calendar-ics-setup")
@@ -310,9 +316,13 @@ export const IcsFeedSetupNoDeps = Html.component({
       .on("submit", Message.SubmittedSubscription())
       .children(
         h.h3.attr("id", "ics-feed-setup-heading").children("Add ICS subscription"),
+        busy && h.p.attr("role", "status").children("Confirming subscription…"),
         !busy &&
           notice !== null &&
-          h.p.attr("role", "alert").class("editor-error").children(notice),
+          h.p
+            .attr("role", issue === null ? "status" : "alert")
+            .class("editor-error")
+            .children(notice),
         h.fieldset.disabled(busy || unconfirmed).children(
           h.div.class("editor-grid").children(
             h.label.class("editor-field").children(
