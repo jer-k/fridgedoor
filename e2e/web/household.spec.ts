@@ -1946,6 +1946,10 @@ test.describe("Wall idle return", () => {
     await page.goto(calendar);
 
     await test.step("Wait for the browser to deliver the initial Week scrolls", async () => {
+      const compact = await page.evaluate(() => window.matchMedia("(width < 720px)").matches);
+      const week = page.getByRole("region", { name: "Week calendar" });
+      await expect(week.locator('[data-part="day-header"]')).toHaveCount(compact ? 3 : 7);
+
       const schedules = page.getByRole("region", {
         name: "Calendar schedule",
         includeHidden: true,
