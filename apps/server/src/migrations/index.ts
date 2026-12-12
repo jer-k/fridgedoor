@@ -1,6 +1,7 @@
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import { migrateLists } from "./lists.ts";
 
 export const membersTable = "fridgedoor_members";
 
@@ -284,4 +285,5 @@ export const migrations = {
     yield* sql`ALTER TABLE ${sql(taskCompletionsTable)}
       ADD COLUMN cycle_finished INTEGER NOT NULL DEFAULT 0 CHECK (cycle_finished IN (0, 1))`;
   }),
+  "9_lists": migrateLists,
 };

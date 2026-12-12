@@ -38,6 +38,7 @@ import {
   StartGoogleAuthorization,
 } from "./google.ts";
 import { DatabaseUnavailable, Health } from "./health.ts";
+import { ListsGroup } from "./lists.ts";
 import {
   PartOfDay,
   Task,
@@ -346,7 +347,7 @@ export class TaskViewsGroup extends HttpApiGroup.make("taskViews").add(
   }),
 ) {}
 
-/** Shared HTTP contract for household, calendar, task and system endpoints. */
+/** Shared HTTP contract for household, calendar, list, task and system endpoints. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   MembersGroup,
@@ -356,4 +357,5 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   CalDavGroup,
   TasksGroup,
   TaskViewsGroup,
+  ListsGroup,
 ) {}
