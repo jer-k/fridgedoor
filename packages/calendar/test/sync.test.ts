@@ -1,0 +1,180 @@
+import { SqliteClient } from "@effect/sql-sqlite-node";
+import { assert, layer } from "@effect/vitest";
+import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
+import { CalendarStore } from "../src/sql/index.ts";
+import { applyIcsFeed, IcsFeedError } from "../src/sync.ts";
+import { calendar } from "../src/testing.ts";
+
+const source = "https://school.example.test/cal";
+
+const intermediate = "https://redirect.example.test/";
+
+const target = "https://cdn.example.test/export?key=music%2Cclub%3Bparents%26staff";
+
+const eventLines = (uid: string, ...properties: string[]) =>
+  ["BEGIN:VEVENT", `UID:${uid}`, "DTSTART:20260102T093000Z", ...properties, "END:VEVENT"].join(
+    "\r\n",
+  );
+
+const snapshot = (...entries: string[]) => ({
+  kind: "snapshot" as const,
+  text: [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Test//EN",
+    ...entries,
+    "END:VCALENDAR",
+    "",
+  ].join("\r\n"),
+  configuredUrl: source,
+  redirectUrls: [intermediate],
+  validators: { effectiveUrl: target, etag: null, lastModified: null },
+});
+
+const storeLayer = CalendarStore.layerMigrated().pipe(
+  Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
+);
+
+layer(storeLayer)((it) => {
+  it.effect("preserves complete URLs that only share a prefix with a feed or redirect", () =>
+    Effect.gen(function* () {
+      const store = yield* CalendarStore;
+      const id = SecureRandom.uuidV4Unsafe();
+      const { version } = yield* store.createCalendar(calendar({ id }));
+
+      const description = [
+        `${source}endar/event/5`,
+        `${source}/event/5`,
+        `${source}%20trip`,
+        `${source}?view=school`,
+        "https://school.example.test/Cal",
+        "https://school.example.test:444/cal",
+        `${intermediate}meetings`,
+        `${intermediate}?view=school`,
+        "https://redirect.example.test.attendees.test/",
+        `${target}s`,
+        target.replace("%26", "&"),
+        `${source}%2Fevent/5`,
+        encodeURIComponent(`${source}/clubs`),
+      ].join(" ");
+
+      yield* applyIcsFeed(
+        id,
+        version,
+        null,
+        snapshot(eventLines("school-1", `DESCRIPTION:${description}`)),
+      );
+
+      const entry = yield* store.getEvent(id, "school-1");
+      assert.equal(entry.value.event.description, description);
+    }),
+  );
+
+  it.effect(
+    "rejects whole feed references in event text and preserves the last stored snapshot",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const { version } = yield* store.createCalendar(calendar({ id }));
+        const uid = "school-2";
+        yield* applyIcsFeed(id, version, null, snapshot(eventLines(uid, "SUMMARY:Saved event")));
+        const original = yield* store.getEvent(id, uid);
+        const current = yield* store.getCalendar(id);
+        const state = yield* store.getSyncState(id);
+
+        for (const description of [
+          `Open (${source}).`,
+          "Open 'WEBCALS://SCHOOL.EXAMPLE.TEST:443/cal/#details'",
+          `Open <${intermediate}>`,
+          `Open ${encodeURIComponent(target)}`,
+          `Open https://bookmark.example.test/?url=${encodeURIComponent(target)}&folder=School`,
+          `Open https://bookmark.example.test/?url=${source}`,
+          "Open https://cdn.example.test/export?key=music\\,club\\;parents%26staff",
+        ]) {
+          const rejected = yield* applyIcsFeed(
+            id,
+            current.version,
+            state,
+            snapshot(eventLines(uid, `DESCRIPTION:${description}`)),
+          ).pipe(Effect.flip);
+
+          assert.instanceOf(rejected, IcsFeedError);
+          assert.equal(rejected.message, "Feed does not contain a valid iCalendar snapshot");
+          assert.deepEqual(yield* store.getEvent(id, uid), original);
+          assert.deepEqual(yield* store.getSyncState(id), state);
+        }
+      }),
+  );
+
+  it.effect("filters nested extra fields while preserving neighboring metadata and links", () =>
+    Effect.gen(function* () {
+      const store = yield* CalendarStore;
+      const id = SecureRandom.uuidV4Unsafe();
+      const { version } = yield* store.createCalendar(calendar({ id }));
+
+      yield* applyIcsFeed(
+        id,
+        version,
+        null,
+        snapshot(
+          `X-LINK;X-FEED="${source}";X-KEEP=yes:${source}endar`,
+          eventLines(
+            "school-3",
+            "SUMMARY:Safe event",
+            "BEGIN:VALARM",
+            "DESCRIPTION:Keep this alarm",
+            "TRIGGER:-PT10M",
+            `X-SOURCE:${intermediate}\\nSee the calendar details`,
+            `X-EVENT-PAGE:${intermediate}event/5`,
+            `X-REFERENCE:${encodeURIComponent(target)}`,
+            "END:VALARM",
+          ),
+        ),
+      );
+
+      const exported = (yield* store.exportIcs(id)).replace(/\r?\n[ \t]/g, "");
+      assert.include(exported, `X-LINK;X-KEEP=yes:${source}endar`);
+      assert.include(exported, "DESCRIPTION:Keep this alarm");
+      assert.include(exported, `X-EVENT-PAGE:${intermediate}event/5`);
+      assert.notMatch(exported, /X-FEED=|X-SOURCE:|X-REFERENCE:/);
+    }),
+  );
+
+  it.effect(
+    "checks matched overrides and standalone detached events without changing their identities",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const { version } = yield* store.createCalendar(calendar({ id }));
+        const uid = `${source}endar/event/7`;
+        const recurrenceId = "RECURRENCE-ID:20260102T090000Z";
+        const master = eventLines(uid, "RRULE:FREQ=DAILY;COUNT=2");
+        const detached = eventLines(uid, recurrenceId, `LOCATION:${source}/entrance`);
+
+        yield* applyIcsFeed(id, version, null, snapshot(detached));
+
+        const original = yield* store.getEvent(id, uid);
+        const current = yield* store.getCalendar(id);
+        const state = yield* store.getSyncState(id);
+        assert.equal(original.value.event.uid, uid);
+        assert.equal(original.value.event.location, `${source}/entrance`);
+
+        const unsafe = eventLines(uid, recurrenceId, `LOCATION:${intermediate}`);
+
+        for (const entries of [[unsafe], [master, unsafe], [eventLines(source, recurrenceId)]]) {
+          const rejected = yield* applyIcsFeed(
+            id,
+            current.version,
+            state,
+            snapshot(...entries),
+          ).pipe(Effect.flip);
+
+          assert.instanceOf(rejected, IcsFeedError);
+          assert.deepEqual(yield* store.getEvent(id, uid), original);
+        }
+      }),
+  );
+});

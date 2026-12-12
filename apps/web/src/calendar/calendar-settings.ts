@@ -211,12 +211,17 @@ const syncDateFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
-function syncStatus(sync: typeof StoredCalendar.Type.sync): StatusBadgeOptions {
+const syncWarning = { label: "Sync needs attention", tone: "warning" } as const;
+
+function syncStatus(
+  sync: typeof StoredCalendar.Type.sync,
+  refreshFailed: boolean,
+): StatusBadgeOptions {
+  if (sync?.enabled === false) return { label: "Sync paused" };
+
+  if (refreshFailed || sync?.lastError != null) return syncWarning;
+
   if (sync === undefined) return { label: "Sync status unavailable" };
-
-  if (!sync.enabled) return { label: "Sync paused" };
-
-  if (sync.lastError !== null) return { label: "Sync needs attention", tone: "warning" };
 
   if (sync.lastSyncAt === null) return { label: "Waiting for first sync" };
 
@@ -273,6 +278,7 @@ export const CalendarSettingsNoDeps = Html.component({
       Schema.Struct({
         id: Id,
         outcome: Schema.Union([IcsRefreshOutcome, Schema.Literal("refreshing")]),
+        previousSyncAt: Schema.NullOr(Schema.String),
       }),
     ),
   }),
@@ -311,11 +317,17 @@ export const CalendarSettingsNoDeps = Html.component({
 
       if ($.model.refresh?.outcome === "refreshing" || calendar?.source !== "ics") return $.model;
 
-      return $.evolve({ refresh: { id, outcome: "refreshing" } }).run(
-        RefreshIcsSubscription.make({ id }).pipe(Command.afterRefetch("5 seconds")),
-      );
+      return $.evolve({
+        refresh: { id, outcome: "refreshing", previousSyncAt: calendar.sync?.lastSyncAt ?? null },
+      }).run(RefreshIcsSubscription.make({ id }).pipe(Command.afterRefetch("5 seconds")));
     },
-    FinishedRefreshSubscription: ($, { id, outcome }) => $.evolve({ refresh: { id, outcome } }),
+    FinishedRefreshSubscription: ($, { id, outcome }) => {
+      const { refresh } = $.model;
+
+      return refresh?.id === id && refresh.outcome === "refreshing"
+        ? $.evolve({ refresh: { ...refresh, outcome } })
+        : $.model;
+    },
     ClickedAddCalendar: ($, { id }) =>
       $.evolve({
         draft: Draft.Create({
@@ -538,12 +550,19 @@ export const CalendarSettingsNoDeps = Html.component({
                     const label = name || "Untitled calendar";
                     const isIcs = calendar.source === "ics";
                     const lastSynced = Date.parse(calendar.sync?.lastSyncAt ?? "");
-                    const outcome = refresh?.id === id ? refresh.outcome : null;
+                    const attempt = refresh?.id === id ? refresh : null;
+
+                    const syncedAfterAttempt =
+                      Number.isFinite(lastSynced) &&
+                      (attempt?.previousSyncAt == null ||
+                        lastSynced > Date.parse(attempt.previousSyncAt));
+
+                    const refreshFailed = attempt?.outcome === "feed" && !syncedAfterAttempt;
 
                     const refreshFeedback =
-                      outcome === null || (outcome === "feed" && calendar.sync?.lastError === null)
+                      attempt === null || (attempt.outcome === "feed" && !refreshFailed)
                         ? null
-                        : refreshMessages[outcome];
+                        : refreshMessages[attempt.outcome];
 
                     return h.li.key(id).children(
                       h.div.class("calendar-settings-details").children(
@@ -563,18 +582,17 @@ export const CalendarSettingsNoDeps = Html.component({
                         h.p(`${timeZone} · ${ownerName(calendar.ownerId, members)}`),
                         calendar.source === "local"
                           ? null
-                          : h.div.class("calendar-settings-status").children(
-                              StatusBadge(h, { label: sources[calendar.source] }),
-                              StatusBadge(h, { label: isIcs ? "Read-only events" : "Read only" }),
-                              StatusBadge(h, syncStatus(calendar.sync)),
-                              isIcs &&
-                                calendar.sync?.enabled === false &&
-                                calendar.sync.lastError !== null &&
-                                StatusBadge(h, {
-                                  label: "Sync needs attention",
-                                  tone: "warning",
-                                }),
-                            ),
+                          : h.div
+                              .class("calendar-settings-status")
+                              .children(
+                                StatusBadge(h, { label: sources[calendar.source] }),
+                                StatusBadge(h, { label: isIcs ? "Read-only events" : "Read only" }),
+                                StatusBadge(h, syncStatus(calendar.sync, refreshFailed)),
+                                isIcs &&
+                                  calendar.sync?.enabled === false &&
+                                  (calendar.sync.lastError !== null || refreshFailed) &&
+                                  StatusBadge(h, syncWarning),
+                              ),
                         isIcs && [
                           Number.isFinite(lastSynced) &&
                             h.p(

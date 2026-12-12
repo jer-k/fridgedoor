@@ -39,14 +39,30 @@ accepted or parsed. After `422`, `GET` returns the updated error status. The
 last successful timestamp, events and revision remain available. Healthy
 unchanged checks leave calendar and event revisions intact.
 
-The server removes references to feed addresses from preserved ICS metadata.
-A snapshot that copies a feed address into event data is rejected so the
-address stays private and previously synced events remain available.
+The server removes complete feed address references from preserved ICS
+metadata, including redirect addresses. A snapshot that copies one into event
+data is rejected. Previously synced events remain available.
 
 Clients can listen to `GET /api/changes` and refetch after `changed`. Content
 updates, owner writes, manual checks and changes in sync health can all affect
 the settings view. Routine scheduled checks with unchanged content and health
 do not publish a change.
+
+## Handling an address copied into an older snapshot
+
+If an older snapshot exposed a private feed address, restrict access to the
+affected deployment and revoke or rotate that address at the provider. Review
+prior exports, logs and backups as potentially sensitive. Avoid copying the
+address into tickets or chat.
+
+Remove the old address from event fields and metadata at the provider. From
+the private deployment, use a versioned `PUT` with the replacement `url` to
+apply a full snapshot from the new address. A successful refresh can reuse the
+stored snapshot when the provider returns `304`, so verify the replacement
+through a private read or export before restoring access. If you cannot get a
+clean replacement, keep the affected data private or remove the subscription
+through the versioned calendar API. Preserve event and recurrence IDs when
+correcting the source.
 
 ## Private deployment setup
 

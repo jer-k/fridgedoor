@@ -59,8 +59,9 @@ interface FeedUrl {
   readonly href: string;
   readonly host: string;
   readonly pathname: string;
-  readonly port: string;
-  readonly search: string;
+  readonly searchParams: Iterable<readonly [string, string]> & {
+    readonly values: () => Iterable<string>;
+  };
   readonly protocol: string;
   readonly username: string;
   readonly password: string;
@@ -218,37 +219,77 @@ const decodedUrl = (value: string) =>
     () => value,
   );
 
+const plainReference = /(?<![\p{L}\p{N}_.+-])(?:https?|webcals?):\/\/[^\s<>"`]+/giu;
+
+const encodedReference = /(?<![\p{L}\p{N}_.+-])(?:https?|webcals?)%3a%2f%2f[^\s<>"`&]+/giu;
+
+function trimUrlSuffix(value: string, suffixCharacters: string) {
+  let end = value.length;
+
+  while (end > 0 && suffixCharacters.includes(value.charAt(end - 1))) end--;
+
+  return value.slice(0, end);
+}
+
+function parseReference(candidate: string) {
+  const url: FeedUrl | undefined = Result.getOrUndefined(
+    Url.fromString(candidate.replace(/^webcals?:/i, "https:")),
+  );
+
+  return url?.username === "" && url.password === "" ? url : undefined;
+}
+
+function referenceKey(url: FeedUrl) {
+  return JSON.stringify([
+    url.protocol,
+    url.host,
+    trimUrlSuffix(url.pathname, "/").split("/").map(decodedUrl),
+    Array.from(url.searchParams),
+  ]);
+}
+
+/** Find complete references before decoding URL escapes so escaped path text cannot create a boundary. */
 function feedReferences(urls: ReadonlyArray<string>) {
-  const variants = new Set<string>();
+  const addresses = new Set(
+    urls.map((url) => referenceKey(Result.getOrThrow(Url.fromString(url)))),
+  );
 
-  for (const address of new Set(urls)) {
-    const url: FeedUrl = Result.getOrThrow(Url.fromString(address));
-    const path = url.pathname.replace(/\/+$/, "");
-    const schemes = url.protocol === "https:" ? ["https:", "webcal:", "webcals:"] : [url.protocol];
+  const matchesAddress = (value: string) => {
+    if (!value.includes("://")) return false;
 
-    const hosts =
-      url.port === ""
-        ? [url.host, `${url.host}:${url.protocol === "https:" ? 443 : 80}`]
-        : [url.host];
+    const url = parseReference(value);
 
-    for (const scheme of schemes) {
-      for (const host of hosts) {
-        for (const suffix of [url.pathname, path, path + "/"]) {
-          const variant = `${scheme}//${host}${suffix}${url.search}`.toLowerCase();
-          variants.add(variant);
-          variants.add(decodedUrl(variant).toLowerCase());
-        }
-      }
-    }
-  }
+    return url !== undefined && addresses.has(referenceKey(url));
+  };
 
-  const addresses = Array.from(variants);
+  const matches = (candidate: string, decode: (reference: string) => string) => {
+    const trimmed = trimUrlSuffix(candidate, ".,;!?')]}");
+    const value = decode(candidate);
+    const url = parseReference(value);
+
+    if (url === undefined) return trimmed !== candidate && matchesAddress(decode(trimmed));
+
+    return (
+      addresses.has(referenceKey(url)) ||
+      (trimmed !== candidate && matchesAddress(decode(trimmed))) ||
+      Array.from(url.searchParams.values()).some(matchesAddress)
+    );
+  };
 
   return (value: string) => {
-    const normalized = value.replace(/\\([,;])/g, "$1").toLowerCase();
-    const decoded = decodedUrl(normalized).toLowerCase();
+    const text = value.replace(/\\([nN,;\\])/g, (_, escaped: string) =>
+      escaped === "n" || escaped === "N" ? "\n" : escaped,
+    );
 
-    return addresses.some((url) => normalized.includes(url) || decoded.includes(url));
+    for (const [candidate] of text.matchAll(encodedReference)) {
+      if (matches(candidate, decodedUrl)) return true;
+    }
+
+    for (const [candidate] of text.matchAll(plainReference)) {
+      if (matches(candidate, (reference) => reference)) return true;
+    }
+
+    return false;
   };
 }
 

@@ -281,6 +281,44 @@ it.effect(
     }),
 );
 
+it.effect("reports a failed refresh through a stale read and clears it after a newer sync", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true });
+
+    const sync = {
+      enabled: true,
+      pollIntervalSeconds: 600,
+      lastSyncAt: "2026-12-10T20:00:00Z",
+      lastError: null,
+      nextAttemptAt: "2026-12-10T20:10:00Z",
+    };
+
+    const school = { ...family, source: "ics" as const, sync };
+    const warning = Locator.text("Sync needs attention");
+    const feedback = Locator.text("Saved events are still available.");
+
+    scene.loaded("members", []).loaded("calendars", [school]);
+    scene.click(button("Refresh now for Family")).expectExact(RefreshIcsSubscription);
+    scene
+      .resolve(
+        RefreshIcsSubscription,
+        Message.FinishedRefreshSubscription({ id: family.value.id, outcome: "feed" }),
+      )
+      .waitExpired(RefreshIcsSubscription);
+    scene.expect(feedback).toExist();
+    scene.expect(warning).toExist();
+    scene.expect(Locator.text("Synced")).toBeAbsent();
+
+    scene
+      .subscription("changes", Message.ReceivedHouseholdChange())
+      .resolve(RefreshCalendars, Component.noop)
+      .loaded("calendars", [{ ...school, sync: { ...sync, lastSyncAt: "2026-12-10T20:01:00Z" } }]);
+    scene.expect(feedback).toBeAbsent();
+    scene.expect(warning).toBeAbsent();
+    scene.expect(Locator.text("Synced")).toExist();
+  }),
+);
+
 it.effect("refreshes the calendar, occurrence and owner queries on household changes", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true });
