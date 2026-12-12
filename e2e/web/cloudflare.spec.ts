@@ -146,3 +146,31 @@ test("replays a shopping batch and preserves its checked item on workerd", async
   );
   expect((await request.delete(path, { params: { version } })).status()).toBe(204);
 });
+
+test("replaces a dated dinner with a reusable meal and replays the change on workerd", async ({
+  request,
+}) => {
+  const meal = { id: crypto.randomUUID(), name: "Tacos", ingredients: ["2 limes"] };
+  const created = await request.post("/api/meals", { data: meal });
+  expect(created.status()).toBe(201);
+
+  const slot = "/api/dinners/2026-12-10";
+  const initial = await (await request.get(slot)).json();
+
+  const planned = await request.put(slot, {
+    data: { version: initial.version, dinner: { kind: "text", text: "Leftovers" } },
+  });
+
+  expect(planned.ok()).toBe(true);
+
+  const data = {
+    version: (await planned.json()).version,
+    dinner: { kind: "meal", mealId: meal.id },
+  };
+
+  const updated = await request.put(slot, { data });
+  expect(updated.ok()).toBe(true);
+  const saved = await updated.json();
+  expect(saved).toMatchObject({ date: "2026-12-10", dinner: { kind: "meal", meal } });
+  expect(await (await request.put(slot, { data })).json()).toEqual(saved);
+});

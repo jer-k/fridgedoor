@@ -26,6 +26,7 @@ import {
   SubscriptionFeedError,
   Version,
 } from "./calendar.ts";
+import { DinnersGroup, MealsGroup } from "./dinners.ts";
 import {
   ConnectGoogleAccount,
   GoogleAccount,
@@ -347,7 +348,7 @@ export class TaskViewsGroup extends HttpApiGroup.make("taskViews").add(
   }),
 ) {}
 
-/** Shared HTTP contract for household, calendar, list, task and system endpoints. */
+/** Shared HTTP contract for the household server and its clients. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   MembersGroup,
@@ -358,4 +359,6 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   TasksGroup,
   TaskViewsGroup,
   ListsGroup,
+  DinnersGroup,
+  MealsGroup,
 ) {}

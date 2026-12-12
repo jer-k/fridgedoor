@@ -1,0 +1,58 @@
+# Dinner plan and reusable meals API
+
+Clients can plan dinner and maintain the meal library over HTTP. Use `Content-Type: application/json` for writes. The typed Effect client is `HttpApiClient.make(FridgedoorApi)` from the shared contract in `@fridgedoor/domain/api`. The dinner and meal schemas are available at `@fridgedoor/domain/dinners`.
+
+## Dinner plan
+
+Choose the date in the household’s calendar and send it as `YYYY-MM-DD`. The API uses the date exactly as supplied. For a relative date such as tonight, the caller chooses the display time zone and resolves the date before sending it. Clients on different devices should send the same date for the same slot, regardless of their device time zones.
+
+| HTTP request                                     | Typed client method                          | Result                                                                                                                               |
+| ------------------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/dinners?from=2026-12-10&to=2026-12-17` | `dinners.list({ query: { from, to } })`      | `200`. One slot per date in ascending order, including empty slots. The range includes `from` and excludes `to` and spans 1–31 days. |
+| `GET /api/dinners/2026-12-10`                    | `dinners.get({ params: { date } })`          | `200`. The slot for that date, even if empty.                                                                                        |
+| `PUT /api/dinners/2026-12-10`                    | `dinners.set({ params: { date }, payload })` | `200`. The current slot after replacement or clear.                                                                                  |
+
+Each slot has `date`, `version` and `dinner`. On a date that has never held a dinner, `version` and `dinner` are both `null`. A cleared slot has `dinner: null` and retains an opaque revision. Send exactly the slot revision you read, including `null` for a never-written date.
+
+To put “Leftovers” on a date for the first time, send this body to the date’s `PUT` endpoint.
+
+```json
+{ "version": null, "dinner": { "kind": "text", "text": "Leftovers" } }
+```
+
+To use a meal from the library, send `dinner: { "kind": "meal", "mealId": "bean-tacos" }` with the date’s `version`. The response contains `dinner: { "kind": "meal", "meal": { ... } }`. The embedded meal has the same fields as the library response, including its own `version`. A meal edit appears on every date that references it and leaves those dates’ revisions intact.
+
+To clear a date, send `dinner: null` with the date’s `version`. The response supplies the revision to use when planning dinner on that date again.
+
+## Meal library
+
+| HTTP request                | Typed client method                             | Result                                     |
+| --------------------------- | ----------------------------------------------- | ------------------------------------------ |
+| `GET /api/meals`            | `meals.list()`                                  | `200`. All reusable meals ordered by ID.   |
+| `GET /api/meals/bean-tacos` | `meals.get({ params: { mealId } })`             | `200`. The meal with that ID.              |
+| `POST /api/meals`           | `meals.create({ payload })`                     | `201`. The meal with its revision.         |
+| `PUT /api/meals/bean-tacos` | `meals.update({ params: { mealId }, payload })` | `200`. The updated meal with its revision. |
+
+The library sorts by ID in ASCII order on every database. You can edit a meal or clear its dinner slots. The API does not delete meals. Treat each revision as an opaque UUID.
+
+Generate an ID once per meal and keep it for retries. Use 1–128 characters, starting with an ASCII letter or digit. The remaining characters can also include `_` and `-`. This example body creates a reusable meal.
+
+```json
+{
+  "id": "bean-tacos",
+  "name": "Bean tacos",
+  "ingredients": ["1 can black beans", "6 tortillas", "2 limes"]
+}
+```
+
+Meal responses contain `id`, `name`, `ingredients` and `version`. For an update, send the full `name` and `ingredients` with the meal’s last-read `version`. Omit `ingredients` or send `[]` to save a meal without ingredient lines. Names and text dinners accept up to 200 UTF-16 code units. Ingredients accept up to 100 lines of 500 UTF-16 code units each. Every name, dinner text and ingredient line must contain non-whitespace text. Ingredient lines are stored in order with their spacing and quantities intact, including duplicates.
+
+## Conflicts and retries
+
+Retry an unconfirmed write with the original ID or date, body and revision. An identical replay of the latest applied write succeeds and keeps the same revision. A write using the current revision with identical content also keeps that revision. The response resolves any meal reference against the current library. Subsequent edits can make a replay stale.
+
+- `409 Conflict` returns `{ "_tag": "Conflict", "id": "..." }` with the date or meal ID. Refetch the resource before attempting any overwrite. A create request that reuses a meal ID with different details also returns `409`.
+- `404 NotFound` returns `{ "_tag": "NotFound", "id": "..." }` for a missing meal lookup, update or dinner reference.
+- `400` rejects malformed requests. An empty, reversed or overlong range with correctly formed dates returns `{ "_tag": "InvalidDinnerRange", "maxDays": 31 }`.
+
+Subscribe to `GET /api/changes` using server-sent events or the typed `events.changes()` method. Refetch reads when the stream reports `ready` after subscribing or reconnecting, and when it reports `changed`. An actual dinner or meal write signals after committing. Replays and rejected writes leave the feed unchanged.
