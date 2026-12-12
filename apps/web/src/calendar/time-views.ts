@@ -21,6 +21,8 @@ import {
   calendarPeriodLabel,
   occurrencesOnDay,
 } from "./day-range.ts";
+import { OpenEventEditor } from "./event-draft.ts";
+import { EditLocalEventAction } from "./event-editor.ts";
 
 export const compactCalendarMedia = "(width < 720px)";
 
@@ -66,6 +68,7 @@ const Message = UiSchema.TaggedEnum({
   SelectedDetails: Selection.fields,
   SelectedListedEvent: { occurrence: Schema.String },
   ClosedDetails: {},
+  ClickedEditEvent: OpenEventEditor.fields,
   ClickedRetry: {},
   ChangedPeriod: { index: Schema.Int },
   RequestedPeriod: { index: Schema.Int },
@@ -74,7 +77,7 @@ const Message = UiSchema.TaggedEnum({
   ReceivedOccurrences: {},
 });
 
-const Events = UiSchema.TaggedEnum({ ClickedRetry: {} });
+const Events = UiSchema.TaggedEnum({ ClickedRetry: {}, ClickedEditEvent: OpenEventEditor.fields });
 
 const ActiveTarget = Renderer.ref<HTMLButtonElement>("CalendarTimeViewTarget");
 
@@ -101,7 +104,7 @@ function selectDetails(event: typeof TimeGridEvents.Type) {
   });
 }
 
-/** Day and Week share a pager, independent range queries, and read-only details. */
+/** Day and Week share a pager, independent range queries, and event details. */
 export const CalendarTimeViewsNoDeps = Html.component({
   name: "CalendarTimeViews",
   props: TimeViewProps,
@@ -153,6 +156,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
             ),
           ),
     ClosedDetails: ($) => $.evolve({ selection: null }),
+    ClickedEditEvent: ($, target) =>
+      $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),
     RequestedPeriod: ($, { index }) => {
       const period = calendarPeriod($.props.date, $.props.dayCount);
@@ -243,6 +248,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
         : activeItems.find((item) => calendarOccurrenceId(item) === selection.occurrence);
 
     const calendar = event && calendarsById.get(event.event.calendarId);
+    const openerId = selection === null ? undefined : triggerId(activeDay, selection.trigger);
 
     const dayItems =
       selection === null
@@ -350,8 +356,14 @@ export const CalendarTimeViewsNoDeps = Html.component({
         h,
         details,
         Message.ClosedDetails(),
-        selection === null ? undefined : triggerId(activeDay, selection.trigger),
+        openerId,
         DetailClose,
+        event && calendar?.source === "local" && openerId !== undefined
+          ? EditLocalEventAction(h, {
+              props: { occurrence: event, timeZone, triggerId: openerId },
+              onEmit: { ClickedEditEvent: Message.ClickedEditEvent },
+            })
+          : undefined,
       ),
     );
   },

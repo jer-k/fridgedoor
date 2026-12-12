@@ -16,8 +16,6 @@ export type {
   FollowingOptions,
 } from "./edits.ts";
 
-export { instant, recurrenceKey } from "./time.ts";
-
 export { isMovableCalendar, moveOccurrence, moveOccurrenceTimes } from "./move.ts";
 
 export type { CalendarDropTarget, MoveOptions, MovedTimes } from "./move.ts";

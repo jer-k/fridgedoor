@@ -1,10 +1,17 @@
-import { Effect, Predicate } from "effect";
-import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import { Effect, Predicate, Schema } from "effect";
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
-import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
+import { DateValue, UtcValue, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
+import { Series, StoredCalendar, StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { drag } from "../support/browser-interactions.ts";
 
@@ -1565,5 +1572,296 @@ test.describe("Calendar settings", () => {
     expect(await saved.json()).toMatchObject([
       { value: { name: "Holidays", timeZone: "UTC" }, source: "local", ownerId: null },
     ]);
+  });
+});
+
+test.describe("Local event editor", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  const timeZone = "America/Los_Angeles";
+  const date = "2026-12-12";
+
+  const url = (origin: string, view = "agenda") =>
+    `${origin}/calendar?date=${date}&calendarView=${view}`;
+
+  const eventPath = (origin: string) => `${origin}/api/calendars/family/events`;
+
+  async function localCalendar(request: APIRequestContext, origin: string) {
+    const calendar = await request.post(`${origin}/api/calendars`, {
+      data: {
+        source: "local",
+        ownerId: null,
+        value: { id: "family", name: "Family", colour: "#27634c", timeZone },
+      },
+    });
+
+    expect(calendar.status()).toBe(201);
+
+    return Schema.decodeUnknownSync(StoredCalendar)(await calendar.json());
+  }
+
+  async function seedEvent(request: APIRequestContext, origin: string, series: typeof Series.Type) {
+    const response = await request.post(eventPath(origin), { data: series });
+    expect(response.status()).toBe(201);
+
+    return Schema.decodeUnknownSync(StoredEvent)(await response.json());
+  }
+
+  async function openEdit(page: Page, title: string) {
+    await page.getByRole("button", { name: new RegExp(title, "u") }).click();
+    const details = page.getByRole("dialog", { name: title, exact: true });
+    await details.getByRole("button", { name: "Edit event" }).click();
+
+    const editor = page.getByRole("dialog", { name: "Edit event" });
+    await expect(editor).toBeVisible();
+    await expect(details).toHaveCount(0);
+
+    return editor;
+  }
+
+  test("creates a timed event and edits it from the Calendar views", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await page.goto(url(emptyHousehold));
+    const add = page.getByRole("button", { name: "Add event" });
+    await expect(add).toBeEnabled();
+    await add.press("Enter");
+
+    const editor = page.getByRole("dialog", { name: "Add event" });
+    await expect(editor.getByLabel("Calendar")).toHaveValue("family");
+    await expect(editor.getByLabel("Start date")).toHaveValue(date);
+    await expect(editor.getByText(`Time zone: ${timeZone}`)).toBeVisible();
+    await editor.getByRole("textbox", { name: "Title" }).fill("Pottery class");
+    await editor.getByLabel("Start time").fill("10:00");
+    await editor.getByLabel("End time").fill("10:45");
+    await editor.getByRole("button", { name: "Save event" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page).toHaveURL(url(emptyHousehold));
+    await expect(page.getByRole("button", { name: /Pottery class/ })).toBeVisible();
+
+    let title = "Pottery class";
+
+    for (const [view, newTitle] of [
+      ["day", "Clay workshop"],
+      ["week", "Pottery workshop"],
+      ["month", "Family ceramics"],
+    ] as const) {
+      await page.goto(url(emptyHousehold, view));
+      const edit = await openEdit(page, title);
+      await expect(edit.getByLabel("Start time")).toHaveValue("10:00");
+      await edit.getByRole("textbox", { name: "Title" }).fill(newTitle);
+      await edit.getByRole("button", { name: "Save event" }).click();
+      await expect(edit).toHaveCount(0);
+      await expect(page.getByRole("button", { name: new RegExp(newTitle, "u") })).toBeVisible();
+      title = newTitle;
+    }
+
+    const response = await request.get(eventPath(emptyHousehold));
+    expect(response.ok()).toBe(true);
+    const items = Schema.decodeUnknownSync(Schema.Array(StoredEvent))(await response.json());
+    expect(items).toHaveLength(1);
+    expect(items[0]?.value).toMatchObject({
+      event: {
+        title,
+        start: ZonedValue.make({ value: `${date}T10:00:00`, timeZone }),
+        end: ZonedValue.make({ value: `${date}T10:45:00`, timeZone }),
+      },
+      overrides: [],
+    });
+  });
+
+  test("creates and updates all-day events using inclusive dates in the drawer", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    await page.setViewportSize({ width: 375, height: 720 });
+    await page.goto(url(emptyHousehold));
+    const add = page.getByRole("button", { name: "Add event" });
+    await expect(add).toBeEnabled();
+    await add.press("Enter");
+    const editor = page.getByRole("dialog", { name: "Add event" });
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await expect(add).toBeFocused();
+
+    await add.tap();
+    await editor.getByRole("textbox", { name: "Title" }).fill("School break");
+    await editor.getByRole("checkbox", { name: "All day" }).check();
+    await editor.getByLabel("Last day").fill("2026-12-11");
+    await editor.getByRole("button", { name: "Save event" }).click();
+    await expect(editor.getByRole("alert")).toHaveText(
+      "The last day must be on or after the start date.",
+    );
+    await editor.getByLabel("Last day").fill(date);
+    await editor.getByRole("button", { name: "Save event" }).click();
+    await expect(editor).toHaveCount(0);
+
+    const edit = await openEdit(page, "School break");
+    await expect(edit.getByRole("checkbox", { name: "All day" })).toBeChecked();
+    await expect(edit.getByLabel("Last day")).toHaveValue(date);
+    await edit.getByLabel("Last day").fill("2026-12-13");
+    await edit.getByRole("button", { name: "Save event" }).click();
+    await expect(edit).toHaveCount(0);
+
+    const response = await request.get(eventPath(emptyHousehold));
+    expect(response.ok()).toBe(true);
+    const items = Schema.decodeUnknownSync(Schema.Array(StoredEvent))(await response.json());
+    expect(items).toHaveLength(1);
+    expect(items[0]?.value.event).toMatchObject({
+      start: DateValue.make({ value: date }),
+      end: DateValue.make({ value: "2026-12-14" }),
+    });
+    await page.goto(url(emptyHousehold).replace(date, "2026-12-14"));
+    await expect(page.getByText("No events scheduled.")).toBeVisible();
+  });
+
+  test("keeps a draft open when another device moves the event out of the current view", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+
+    const original = await seedEvent(request, emptyHousehold, {
+      event: {
+        uid: "supper",
+        calendarId: "family",
+        title: "Soup night",
+        start: DateValue.make({ value: date }),
+        description: "Bring a bowl",
+      },
+      overrides: [],
+    });
+
+    await page.goto(url(emptyHousehold));
+    const editor = await openEdit(page, "Soup night");
+    const title = editor.getByRole("textbox", { name: "Title" });
+    await title.fill("My unsaved plan");
+
+    const refreshed = page.waitForResponse(
+      (response) => response.url().includes("/api/occurrences?") && response.ok(),
+    );
+
+    const eventUrl = `${eventPath(emptyHousehold)}/supper`;
+
+    const remote = {
+      ...original.value.event,
+      title: "Remote plan",
+      start: DateValue.make({ value: "2026-12-13" }),
+    };
+
+    const update = await request.put(eventUrl, {
+      data: { ...original, value: { ...original.value, event: remote } },
+    });
+
+    expect(update.ok()).toBe(true);
+    await refreshed;
+
+    await expect(title).toHaveValue("My unsaved plan");
+    await editor.getByRole("button", { name: "Save event" }).click();
+    await expect(editor.getByRole("alert")).toContainText("This event changed on another device.");
+    await expect(title).toHaveValue("My unsaved plan");
+    await expect(editor.getByRole("button", { name: "Save event" })).toBeDisabled();
+    const current = await request.get(eventUrl);
+    expect(Schema.decodeUnknownSync(StoredEvent)(await current.json()).value.event).toEqual(remote);
+    await editor.getByRole("button", { name: "Cancel" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page.getByText("No events scheduled.")).toBeVisible();
+  });
+
+  test("keeps imported and recurring events read-only in Calendar and leaves Today read-only", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await localCalendar(request, emptyHousehold);
+    const start = DateValue.make({ value: date });
+    await seedEvent(request, emptyHousehold, {
+      event: {
+        uid: "repeats",
+        calendarId: "family",
+        title: "Repeating swim",
+        start,
+        rrule: { freq: "WEEKLY" },
+      },
+      overrides: [],
+    });
+    await seedEvent(request, emptyHousehold, {
+      event: {
+        uid: "exclusions",
+        calendarId: "family",
+        title: "Event with exclusions",
+        start,
+        exdates: [DateValue.make({ value: "2026-12-19" })],
+      },
+      overrides: [],
+    });
+    await seedEvent(request, emptyHousehold, {
+      event: { uid: "local", calendarId: "family", title: "Local book club", start },
+      overrides: [],
+    });
+    const calendarUrl = `${emptyHousehold}/api/calendars/family`;
+
+    const calendar = Schema.decodeUnknownSync(StoredCalendar)(
+      await (await request.get(calendarUrl)).json(),
+    );
+
+    const imported = await request.post(`${calendarUrl}/import?version=${calendar.version}`, {
+      headers: { "content-type": "text/calendar" },
+      data: [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Test//EN",
+        "BEGIN:VEVENT",
+        "UID:imported",
+        "DTSTART;VALUE=DATE:20261212",
+        "SUMMARY:Imported fair",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:detached",
+        "RECURRENCE-ID;VALUE=DATE:20261212",
+        "DTSTART;VALUE=DATE:20261212",
+        "SUMMARY:Detached instance",
+        "END:VEVENT",
+        "END:VCALENDAR",
+        "",
+      ].join("\r\n"),
+    });
+
+    expect(imported.ok()).toBe(true);
+
+    await page.goto(url(emptyHousehold));
+    await expect(page.getByRole("button", { name: "Add event" })).toBeEnabled();
+
+    for (const [title, uid] of [
+      ["Repeating swim", "repeats"],
+      ["Event with exclusions", "exclusions"],
+      ["Imported fair", "imported"],
+      ["Detached instance", "detached"],
+    ] as const) {
+      const fetched = page.waitForResponse(
+        (response) => response.url() === `${eventPath(emptyHousehold)}/${uid}` && response.ok(),
+      );
+
+      await page.getByRole("button", { name: new RegExp(title, "u") }).click();
+      const details = page.getByRole("dialog", { name: title });
+      await expect(details).toBeVisible();
+      await fetched;
+      await expect(details.getByRole("button", { name: "Edit event" })).toHaveCount(0);
+      await details.getByRole("button", { name: "Close" }).click();
+    }
+
+    await page.clock.setFixedTime(new Date("2026-12-12T18:00:00Z"));
+    await page.goto(`${emptyHousehold}/today`);
+    await expect(page.getByRole("button", { name: "Add event" })).toHaveCount(0);
+    await page.getByRole("button", { name: /Local book club/ }).click();
+    const details = page.getByRole("dialog", { name: "Local book club" });
+    await expect(details).toBeVisible();
+    await expect(details.getByRole("button", { name: "Edit event" })).toHaveCount(0);
   });
 });

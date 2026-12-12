@@ -33,3 +33,5 @@ export {
   Weekday,
   ZonedValue,
 } from "./model.ts";
+
+export { endAt, instant, recurrenceKey } from "./time-values.ts";

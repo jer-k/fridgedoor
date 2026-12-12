@@ -60,13 +60,14 @@ export function calendarDetailsId<M>(h: Html.H<M>) {
   return h.id("calendar-details");
 }
 
-/** A read-only event or day summary with an optional opener ID and close button ref for focus. */
-export function CalendarDetails<M>(
+/** An event or day summary with an optional action and opener and close-button focus targets. */
+export function CalendarDetails<M, R = never>(
   h: Html.H<M>,
   details: Details<M> | null,
   onClose: M,
   triggerId?: string,
   closeRef?: Renderer.Ref<HTMLButtonElement>,
+  action?: View.Content<M, R>,
 ) {
   const close = h.button.class("calendar-action");
 
@@ -101,6 +102,7 @@ export function CalendarDetails<M>(
                 .children(
                   details && "title" in details && dialog.title(h.h2).children(details.title),
                   details?.content,
+                  action,
                   dialog
                     .initialFocus(
                       dialog.close(closeRef === undefined ? close : close.ref(closeRef)),

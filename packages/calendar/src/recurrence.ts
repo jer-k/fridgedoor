@@ -17,19 +17,20 @@ import type {
   TimeValue,
 } from "./model.ts";
 import { ruleStarts } from "./rrule-adapter.ts";
+import { endAt } from "./time-values.ts";
 import {
   comparableTimedValue,
   compareStarts,
   fromInstant,
-  fromWall,
   instant,
   isGapProjection,
   parseTimeInput,
   recurrenceKey,
   wall,
   zoneOf,
-  zoned,
 } from "./time.ts";
+
+export { endAt } from "./time-values.ts";
 
 /** Half-open instant range. String endpoints require an offset. The optional result limit is capped at MAX_OCCURRENCES. */
 export interface ExpandRange {
@@ -355,48 +356,6 @@ function makeOccurrence(
   }
 
   throw new RecurrenceError({ message: "The occurrence end must match the start type" });
-}
-
-/** Compute the end at a new start. Explicit timed ends carry elapsed duration forward, while nominal days and weeks follow the local calendar. */
-export function endAt(
-  event: Pick<Event, "start" | "end" | "duration">,
-  start: TimeValue,
-  zone: string,
-  durationOverride?: string,
-): TimeValue {
-  const duration = durationOverride ?? event.duration;
-
-  if (event.end !== undefined && durationOverride === undefined) {
-    if (isDateValue(event.start) && isDateValue(event.end)) {
-      const days = wall(event.start).toPlainDate().until(wall(event.end).toPlainDate()).days;
-
-      return fromWall(start, wall(start).add({ days }));
-    }
-
-    const elapsed = instant(event.start, zone).until(instant(event.end, zone));
-
-    return fromInstant(start, instant(start, zone).add(elapsed), zone);
-  }
-
-  if (isDateValue(start)) {
-    const days =
-      duration === undefined ? { days: 1 } : parseTimeInput(() => Temporal.Duration.from(duration));
-
-    if (duration?.includes("T"))
-      throw new RecurrenceError({ message: "All-day durations must use whole days" });
-
-    return fromWall(start, wall(start).add(days));
-  }
-
-  if (duration === undefined) return start;
-
-  return fromInstant(
-    start,
-    zoned(start, zone)
-      .add(parseTimeInput(() => Temporal.Duration.from(duration)))
-      .toInstant(),
-    zone,
-  );
 }
 
 /** Estimate a conservative duration in seconds for finding starts before a window whose occurrences can still overlap it. */

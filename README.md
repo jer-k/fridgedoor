@@ -74,6 +74,16 @@ that date in **Agenda**. **Jump to date** opens the chosen date in the current v
 Select a person to see their calendars, or choose **Everyone** for the household schedule.
 Select an event to read its details. Open pages refresh when the household calendar changes.
 
+Choose **Add event** on Calendar to save a one-off event to a local calendar. For an
+existing local one-off, open its details and choose **Edit event**. New timed events
+use the display’s time zone. A timed event saved in a named zone opens in that zone.
+If a new start or end falls in a skipped or repeated daylight-saving hour, choose a different time.
+For an all-day event, **Last day** is the final date on which it appears.
+
+Imported and repeating events are read-only. If another device changes an event while
+you edit it, the drawer keeps your draft. Copy any changes you want to keep, then
+cancel and reopen the event to see the latest revision.
+
 Share a specific day and person with a link such as
 `/calendar?date=2026-12-12&calendarView=month&member=ada`. Use `calendarView=day` or
 `calendarView=week` for a time grid. With no date, Calendar follows the display’s local day.

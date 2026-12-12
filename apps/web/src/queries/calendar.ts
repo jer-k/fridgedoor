@@ -1,5 +1,5 @@
 import { Occurrence } from "@fridgedoor/calendar/model";
-import { OccurrenceQuery, StoredCalendar } from "@fridgedoor/domain/calendar";
+import { Id, OccurrenceQuery, StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Api } from "../services/api.ts";
@@ -40,5 +40,21 @@ export class ListEventOccurrences extends Query.Service<ListEventOccurrences>()(
         .occurrences({ query })
         .pipe(Effect.mapError(() => new CalendarReadFailed()));
     }),
+  );
+}
+
+/** Load the master and all exceptions before offering to edit an occurrence. */
+export class GetStoredEvent extends Query.Service<GetStoredEvent>()("calendar/GetStoredEvent", {
+  args: { calendarId: Id, uid: Id },
+  success: StoredEvent,
+  error: CalendarReadFailed,
+  staleTime: 0,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) => (params) =>
+        api.events.get({ params }).pipe(Effect.mapError(() => new CalendarReadFailed())),
+    ),
   );
 }

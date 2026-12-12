@@ -1,4 +1,9 @@
-import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
+import {
+  CalendarReadFailed,
+  GetStoredEvent,
+  ListCalendars,
+  ListEventOccurrences,
+} from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
@@ -14,6 +19,7 @@ import {
   calendarDayRange,
   lastCalendarDate,
 } from "../../src/calendar/day-range.ts";
+import { SaveLocalEvent } from "../../src/calendar/event-editor.ts";
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
@@ -21,6 +27,11 @@ import { AppRoute } from "../../src/routes.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import { household } from "../tasks/board-fixtures.ts";
 import { timed } from "../today/today-fixtures.ts";
+
+const editorLayer = Layer.merge(
+  GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
+  SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
+);
 
 const RoutedMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
@@ -176,6 +187,7 @@ it.effect("navigates by date and person with history, stable focus, and scoped e
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed(calendars)),
           ListMembers.toLayer(() => Effect.succeed(household)),
@@ -249,6 +261,7 @@ it.effect("reconnects when visible and allows clearing a member removed from the
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, changes),
           ListCalendars.toLayer(() => Effect.succeed(calendars)),
           ListMembers.toLayer(() => Effect.sync(() => roster)),
@@ -303,6 +316,7 @@ it.effect("resumes following local midnight with Today and restores a pinned dat
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed(calendars)),
           ListMembers.toLayer(() => Effect.succeed(household)),
@@ -481,6 +495,7 @@ it.effect("starts showing the current time when a pinned future day arrives", ()
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed(calendars)),
           ListMembers.toLayer(() => Effect.succeed(household)),
@@ -551,6 +566,7 @@ it.effect("browses across years without navigating and opens the selected leap d
         TestHost.layer(),
         Router.memory({ routes: AppRoute, history }),
         RefreshCalendar.layer,
+        editorLayer,
         Layer.succeed(HouseholdChanges, Stream.never),
         ListCalendars.toLayer(() => Effect.succeed(calendars)),
         ListMembers.toLayer(() => Effect.succeed(household)),
@@ -679,6 +695,7 @@ it.effect("restores the view and date across week paging, resizing, and member c
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed(calendars)),
           ListMembers.toLayer(() => Effect.succeed(household)),
@@ -770,6 +787,7 @@ it.effect("shows overlapping events and read-only details and refreshes the acti
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, changes),
           ListCalendars.toLayer(() => Effect.succeed(calendars)),
           ListMembers.toLayer(() => Effect.succeed(household)),
@@ -843,6 +861,7 @@ it.effect(
           Layer.mergeAll(
             Router.memory({ routes: AppRoute, history }),
             RefreshCalendar.layer,
+            editorLayer,
             Layer.succeed(HouseholdChanges, Stream.never),
             ListCalendars.toLayer(() => Effect.succeed(calendars)),
             ListMembers.toLayer(() => Effect.succeed(household)),
@@ -916,6 +935,7 @@ it.effect("opens Month dates and overflow in Agenda and discards delayed member 
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed(calendars)),
           ListMembers.toLayer(() => Effect.succeed(household)),
@@ -964,10 +984,54 @@ it.effect("disables month arrows at the first and last supported months", () =>
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           RefreshCalendar.layer,
+          editorLayer,
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed([])),
           ListMembers.toLayer(() => Effect.succeed(household)),
           ListEventOccurrences.toLayer(() => Effect.succeed([])),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("opens the stored one-off draft from Agenda details, preserving it through refresh", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+    const history = Router.memoryHistory(initialUrl);
+    const changes = yield* Queue.unbounded<"ready" | "changed">();
+    const occurrence = eventOn("Agenda title", date, "family");
+    const original = { ...occurrence.event, title: "Stored title" };
+    let records: ReadonlyArray<Occurrence> = [occurrence];
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route: AppRoute.Calendar({ search }) });
+      const editor = HtmlLocator.role("dialog", { name: "Edit event" });
+      const title = Locator.inside(editor, HtmlLocator.role("textbox", { name: "Title" }));
+
+      yield* play.click(button(/Agenda title/));
+      yield* play.click(button("Edit event"));
+      yield* play.expect(title).toHaveValue("Stored title");
+      yield* play.type(title, "Draft title");
+      records = [];
+      yield* Queue.offer(changes, "changed");
+      yield* play.expect(title).toHaveValue("Draft title");
+      yield* play.click(button("Cancel"));
+      yield* play.expect(editor).toBeAbsent();
+      yield* play.expect(button(/Agenda title/)).toBeAbsent();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(() => Effect.sync(() => records)),
+          GetStoredEvent.toLayer(() =>
+            Effect.succeed({ value: { event: original, overrides: [] }, version: "original" }),
+          ),
+          SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
         ),
       ),
     );
