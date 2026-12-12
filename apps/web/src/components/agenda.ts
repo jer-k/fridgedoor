@@ -6,6 +6,7 @@ import {
   type AgendaProps as CalendarAgendaProps,
 } from "@fridgedoor/calendar/ui";
 import type { Member, StoredCalendar } from "@fridgedoor/domain/calendar";
+import { Predicate } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { DialogTrigger, type DialogTriggerElement } from "effect/ui/kit";
@@ -34,6 +35,16 @@ export interface AgendaProps extends Omit<CalendarAgendaProps, "occurrences" | "
 
 /** A day press or an occurrence press with calendar ID, occurrence ID, and displayed date. */
 export { AgendaEvents };
+
+/** Derive the details trigger ID from the Agenda button's date and occurrence identity. */
+export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
+  return Predicate.isTagged(event, "PressedDay")
+    ? h.id("agenda-day-details", event.day)
+    : h.id(
+        "agenda-event-details",
+        JSON.stringify([event.day, event.calendarId, event.occurrenceId]),
+      );
+}
 
 /** Render an Agenda and forward its day and occurrence presses to the parent. */
 export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> & {

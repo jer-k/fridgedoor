@@ -646,7 +646,11 @@ test.describe("Calendar Agenda route", () => {
       expect(
         (
           await request.post(`${api}/calendars`, {
-            data: { value: { id, name, colour, timeZone }, ownerId: id, source: "local" },
+            data: {
+              value: { id, name: `${name}’s plans`, colour, timeZone },
+              ownerId: id,
+              source: "local",
+            },
           })
         ).status(),
       ).toBe(201);
@@ -688,10 +692,30 @@ test.describe("Calendar Agenda route", () => {
     const agendaUrl = (date: string, member: string) =>
       `${calendarUrl}&date=${date}&calendarView=agenda&member=${member}`;
 
-    await page.goto(`${emptyHousehold}/?view=by-person&density=wall`);
-    await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person&density=wall`);
+    await page.goto(`${emptyHousehold}/calendar?view=by-person`);
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const calendarLink = navigation.getByRole("link", { name: "Calendar" });
+    await expect(calendarLink).toHaveAttribute("aria-current", "page");
+    await expect(navigation).toHaveCSS("position", "fixed");
+    await expect(navigation).toHaveCSS("bottom", "0px");
+    const calendarTop = await calendarLink.evaluate((link) => link.getBoundingClientRect().top);
+
+    for (const name of ["Today", "Calendar", "Tasks", "Settings"]) {
+      const link = navigation.getByRole("link", { name, exact: true });
+
+      await expect(link).toBeInViewport({ ratio: 1 });
+      const bounds = await link.boundingBox();
+
+      expect(bounds!.y).toBe(calendarTop);
+      expect(bounds!.width).toBeGreaterThanOrEqual(44);
+      expect(bounds!.height).toBeGreaterThanOrEqual(44);
+      await expect(link).toHaveCSS("font-size", "16px");
+    }
+
+    await expectNoPageOverflow(page);
+
+    await page.goto(`${emptyHousehold}/?view=by-person&density=wall`);
+    await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person&density=wall`);
     await calendarLink.click();
     await expect(page).toHaveURL(calendarUrl);
     await expect(calendarLink).toHaveAttribute("aria-current", "page");
@@ -718,16 +742,27 @@ test.describe("Calendar Agenda route", () => {
     await expect(page).toHaveURL(agendaUrl("2026-03-08", "ada"));
     await expect(next).toBeFocused();
     await expect(train).toHaveAttribute("data-continues-before", "");
-    await expect(
-      agenda.getByRole("button", { name: /All day.*Continues.*sleepover/ }),
-    ).toBeVisible();
+    const sleepoverRow = agenda.getByRole("button", { name: /All day.*Continues.*sleepover/ });
+    await expect(sleepoverRow).toBeVisible();
 
     await train.press("Enter");
     const details = page.getByRole("dialog", { name: "Overnight train" });
     await expect(details.getByText("Central Station")).toBeVisible();
+    await expect(details.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(details.getByText("Ada’s plans", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(details).toHaveCount(0);
     await expect(train).toBeFocused();
+
+    await next.focus();
+    await expect(next).toBeFocused();
+    await sleepoverRow.tap();
+    const sleepoverDetails = page.getByRole("dialog", { name: "Cousins' sleepover" });
+    const close = sleepoverDetails.getByRole("button", { name: "Close" });
+    await expect(close).toBeFocused();
+    await close.tap();
+    await expect(sleepoverDetails).toHaveCount(0);
+    await expect(sleepoverRow).toBeFocused();
 
     await max.press("Enter");
     await expect(ada).toBeChecked();

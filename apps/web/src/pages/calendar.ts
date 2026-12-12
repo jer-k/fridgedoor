@@ -1,4 +1,4 @@
-import { Agenda, AgendaEvents } from "#components/agenda";
+import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
 import { CalendarDetails, dayDetails, eventDetails } from "#components/calendar-details";
 import { DateNavigator } from "#components/date-navigator";
 import { MemberPicker } from "#components/member-picker";
@@ -151,16 +151,18 @@ const DayAgenda = Html.component({
     }
 
     const range = calendarDayRange(Temporal.PlainDate.from(date), timeZone);
-    const memberIds = new Set(members.map(({ id }) => id));
+    const membersById = new Map(members.map((member) => [member.id, member]));
 
     const visibleCalendars = calendars.filter(({ ownerId }) =>
-      member === undefined ? ownerId === null || memberIds.has(ownerId) : ownerId === member,
+      member === undefined ? ownerId === null || membersById.has(ownerId) : ownerId === member,
     );
 
-    const calendarIds = new Set(visibleCalendars.map(({ value }) => value.id));
+    const calendarsById = new Map(
+      visibleCalendars.map((calendar) => [calendar.value.id, calendar]),
+    );
 
     const occurrences = occurrencesOnDay(result.value, range).filter(({ event }) =>
-      calendarIds.has(event.calendarId),
+      calendarsById.has(event.calendarId),
     );
 
     const selected = selection?._tag === "Event" ? selection : undefined;
@@ -168,11 +170,24 @@ const DayAgenda = Html.component({
     const occurrence =
       selected && occurrences.find((occurrence) => matchesEvent(occurrence, selected));
 
+    const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
+    const owner = calendar?.ownerId == null ? undefined : membersById.get(calendar.ownerId);
+
     const details = occurrence
-      ? eventDetails(h, occurrence, locale, timeZone)
+      ? eventDetails(h, occurrence, locale, timeZone, { calendarName: calendar?.value.name, owner })
       : selection?._tag === "Day" && occurrences.length > 0
         ? dayDetails(h, dateLabel(date, locale), occurrences)
         : null;
+
+    const detailTriggerId = (event: AgendaEvents) => agendaDetailTriggerId(h, event);
+
+    const triggerId =
+      selection === null
+        ? undefined
+        : Selection.match(selection, {
+            Day: () => detailTriggerId(AgendaEvents.PressedDay({ day: date })),
+            Event: (event) => detailTriggerId(AgendaEvents.PressedOccurrence(event)),
+          });
 
     return h.div(
       Agenda(h, {
@@ -191,8 +206,9 @@ const DayAgenda = Html.component({
           PressedDay: AgendaMessage.PressedDay,
           PressedOccurrence: AgendaMessage.PressedOccurrence,
         },
+        detailTriggerId,
       }),
-      CalendarDetails(h, details, AgendaMessage.ClosedDetails()),
+      CalendarDetails(h, details, AgendaMessage.ClosedDetails(), triggerId),
     );
   },
 });

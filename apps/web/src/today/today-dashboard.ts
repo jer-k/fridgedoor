@@ -1,4 +1,4 @@
-import { Agenda, AgendaEvents } from "#components/agenda";
+import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
 import {
   CalendarDetails,
   calendarDetailsId,
@@ -15,7 +15,7 @@ import { ListTaskOccurrences } from "#queries/task-board";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
 import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
-import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -580,13 +580,7 @@ export const TodayDashboardNoDeps = Html.component({
           ? dayDetails(h, dateLabel, all)
           : null;
 
-      const detailTriggerId = (event: AgendaEvents) =>
-        Predicate.isTagged(event, "PressedDay")
-          ? h.id("agenda-day-details", event.day)
-          : h.id(
-              "agenda-event-details",
-              JSON.stringify([event.day, event.calendarId, event.occurrenceId]),
-            );
+      const detailTriggerId = (event: AgendaEvents) => agendaDetailTriggerId(h, event);
 
       const heroTriggerId =
         hero === null

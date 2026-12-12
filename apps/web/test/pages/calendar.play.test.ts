@@ -90,14 +90,27 @@ it.effect("navigates by date and person with history, stable focus, and scoped e
       const previousEvent = button(/Library visit/);
       const next = button("Next day");
       const max = person("Max");
+      const details = HtmlLocator.role("dialog", { name: "Library visit" });
+
+      const dayButton = Locator.attr("data-part", "day-button");
+
+      yield* play.expect(dayButton).toHaveAttributes({ "aria-haspopup": "dialog", id: /\S/u });
+      yield* play.click(dayButton);
+      yield* play.expect(HtmlLocator.role("dialog", { name: /^Schedule for /u })).toExist();
+      yield* play.click(button("Close"));
 
       yield* play.expect(previousEvent).toExist();
+      yield* play.expect(previousEvent).toHaveAttributes({ "aria-haspopup": "dialog", id: /\S/u });
       yield* play.expect(person("Ada")).toHaveAttributes({ "aria-checked": "true" });
       yield* play.focus(previousEvent);
       yield* play.click(previousEvent);
-      yield* play.expect(HtmlLocator.role("dialog", { name: "Library visit" })).toExist();
+      yield* play.expect(details).toExist();
+      yield* play.expect(Locator.inside(details, Locator.text("Ada", { exact: true }))).toExist();
+      yield* play
+        .expect(Locator.inside(details, Locator.text("Family", { exact: true })))
+        .toExist();
       yield* play.click(button("Close"));
-      yield* play.expect(HtmlLocator.role("dialog", { name: "Library visit" })).toBeAbsent();
+      yield* play.expect(details).toBeAbsent();
 
       yield* play.focus(next);
       yield* play.click(next);
