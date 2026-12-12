@@ -812,4 +812,52 @@ test.describe("Calendar Agenda route", () => {
     await expect(page).toHaveURL(`${calendarUrl}&date=2026-03-08&calendarView=agenda`);
     await expect(train).toBeVisible();
   });
+
+  test("jumps to a leap day and keeps the date filters on a narrow wall display", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.clock.setFixedTime(new Date("2027-12-29T20:00:00Z"));
+    const ada = { id: "ada", name: "Ada", colour: "#27634c" };
+    const member = await request.post(`${emptyHousehold}/api/members`, { data: ada });
+    expect(member.status()).toBe(201);
+
+    const calendarUrl = (date: string) =>
+      `${emptyHousehold}/calendar?view=by-person&density=wall&date=${date}&calendarView=agenda&member=ada`;
+
+    const firstUrl = calendarUrl("2027-12-29");
+    await page.goto(firstUrl);
+
+    const jump = page.getByRole("button", { name: "Jump to date" });
+    const picker = page.getByRole("dialog", { name: "Jump to date" });
+    const selectedDay = picker.getByRole("button", { name: "Wednesday, December 29, 2027" });
+    const leapDay = picker.getByRole("button", { name: "Tuesday, February 29, 2028" });
+
+    await jump.press("Enter");
+    await expect(selectedDay).toBeFocused();
+    await page.keyboard.press("PageDown");
+    await expect(picker.getByRole("grid", { name: "January 2028" })).toBeVisible();
+    await expect(page).toHaveURL(firstUrl);
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(jump).toBeFocused();
+
+    await jump.tap();
+    await expect(picker.getByRole("grid", { name: "December 2027" })).toBeVisible();
+    await picker.getByRole("button", { name: "Next month" }).tap();
+    await picker.getByRole("button", { name: "Next month" }).tap();
+    await expect(page).toHaveURL(firstUrl);
+    await expectNoPageOverflow(page);
+    await leapDay.tap();
+
+    await expect(page).toHaveURL(calendarUrl("2028-02-29"));
+    await expect(page.getByRole("heading", { name: "Tuesday, February 29, 2028" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Ada" })).toHaveAttribute("aria-checked", "true");
+    await expect(picker).toHaveCount(0);
+    await expect(jump).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(firstUrl);
+  });
 });

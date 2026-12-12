@@ -23,6 +23,7 @@ import {
   lastCalendarDate,
   occurrencesOnDay,
 } from "../calendar/day-range.ts";
+import { JumpToDate } from "../calendar/jump-to-date.ts";
 import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -278,16 +279,18 @@ export const CalendarPageNoDeps = Html.component({
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
     PickedDate: ($, { date }) =>
-      $.run(
-        Router.patchSearch(
-          AppRoute,
-          $.props.route,
-          { date, calendarView: "agenda" },
-          {
-            history: "push",
-          },
-        ).pipe(Command.asNoop),
-      ),
+      date === $.props.route.search.date
+        ? $.model
+        : $.run(
+            Router.patchSearch(
+              AppRoute,
+              $.props.route,
+              { date, calendarView: $.props.route.search.calendarView ?? "agenda" },
+              {
+                history: "push",
+              },
+            ).pipe(Command.asNoop),
+          ),
     PickedMember: ($, { memberId }) =>
       $.run(
         Router.patchSearch(
@@ -357,6 +360,7 @@ export const CalendarPageNoDeps = Html.component({
         h.h1("Calendar"),
         date !== undefined &&
           today !== undefined &&
+          now !== null &&
           DateNavigator(h, {
             label: dateLabel(date, locale),
             previousLabel: "Previous day",
@@ -377,6 +381,13 @@ export const CalendarPageNoDeps = Html.component({
                   : Temporal.PlainDate.from(date).add({ days: 1 }).toString(),
             }),
             onToday: PageMessage.PickedDate({}),
+            action: JumpToDate(h, {
+              props: { date, now, timeZone, locale },
+              onEmit: {
+                PickedDate: ({ date: picked }) =>
+                  PageMessage.PickedDate(picked === today ? {} : { date: picked }),
+              },
+            }),
           }),
         roster !== undefined &&
           MemberPicker(h, {
