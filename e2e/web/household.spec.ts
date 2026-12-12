@@ -1,15 +1,5 @@
-import { Effect, Predicate, Schema } from "effect";
-import {
-  expect,
-  test as base,
-  type APIRequestContext,
-  type Locator,
-  type Page,
-} from "@playwright/test";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { createServer } from "node:net";
-import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
+import { Schema } from "effect";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import {
   DateValue,
   Occurrence,
@@ -19,75 +9,7 @@ import {
 import { Series, StoredCalendar, StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { drag } from "../support/browser-interactions.ts";
-
-async function withHouseholdServer(
-  page: Page,
-  databaseUrl: string,
-  use: (origin: string) => Promise<void>,
-) {
-  const listener = createServer().listen(0, "127.0.0.1");
-  await once(listener, "listening");
-  const address = listener.address();
-
-  if (address === null || Predicate.isString(address)) throw new Error("Expected a TCP address");
-  await new Promise<void>((resolve) => listener.close(() => resolve()));
-
-  const origin = `http://127.0.0.1:${address.port}`;
-
-  const server = spawn(process.execPath, ["apps/server/src/node/main.ts"], {
-    env: {
-      ...process.env,
-      PORT: String(address.port),
-      DATABASE_URL: databaseUrl,
-      FRIDGEDOOR_DEMO_DATA: "false",
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-
-  const closed = once(server, "close");
-  let logs = "";
-  server.stdout.on("data", (chunk: Buffer) => {
-    logs += chunk.toString();
-  });
-  server.stderr.on("data", (chunk: Buffer) => {
-    logs += chunk.toString();
-  });
-
-  try {
-    await expect
-      .poll(async () => (await fetch(`${origin}/api/health`).catch(() => undefined))?.ok, {
-        timeout: 10_000,
-      })
-      .toBe(true);
-    await use(origin);
-  } catch (cause) {
-    throw new Error(`Household test server logs:\n${logs}`, { cause });
-  } finally {
-    await page.close();
-    server.kill("SIGTERM");
-    await closed;
-  }
-}
-
-const test = base.extend<{ emptyHousehold: string }>({
-  emptyHousehold: async ({ page }, use) => {
-    const pgUrl = process.env["TEST_DATABASE_URL"];
-
-    if (pgUrl === undefined) {
-      await withHouseholdServer(page, ":memory:", use);
-
-      return;
-    }
-
-    await Effect.runPromise(
-      Effect.scoped(
-        isolatedPostgresUrl(pgUrl).pipe(
-          Effect.flatMap((url) => Effect.promise(() => withHouseholdServer(page, url, use))),
-        ),
-      ),
-    );
-  },
-});
+import { test } from "../support/isolated-household.ts";
 
 async function addMember(page: Page, name: string, colour: string) {
   await page.getByRole("button", { name: "Add member" }).tap();

@@ -1,8 +1,9 @@
-import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { Schema } from "effect";
 import { randomUUID } from "node:crypto";
 import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { StoredEvent } from "../../packages/domain/src/calendar.ts";
+import { test as base } from "../support/isolated-household.ts";
 
 const timeZone = "America/Los_Angeles";
 
@@ -13,10 +14,10 @@ const readEvent = Schema.decodeUnknownSync(StoredEvent);
 const readSeries = Schema.decodeUnknownSync(Schema.Array(StoredEvent));
 
 const test = base.extend<{ calendarId: string }>({
-  calendarId: async ({ page, request }, use, { project }) => {
+  calendarId: async ({ page, request, emptyHousehold }, use, { project }) => {
     const id = `metadata-${randomUUID()}`;
 
-    const response = await request.post("/api/calendars", {
+    const response = await request.post(`${emptyHousehold}/api/calendars`, {
       data: {
         source: "local",
         ownerId: null,
@@ -30,7 +31,7 @@ const test = base.extend<{ calendarId: string }>({
 
     const density = project.name.includes("wall") ? "&density=wall" : "";
 
-    await page.goto(`/calendar?date=${day}&calendarView=agenda${density}`);
+    await page.goto(`${emptyHousehold}/calendar?date=${day}&calendarView=agenda${density}`);
     await use(id);
   },
 });
@@ -51,24 +52,29 @@ const eventButton = (page: Page, title: string) => page.getByRole("button", { na
 async function openEdit(page: Page, title: string) {
   await eventButton(page, title).tap();
   const details = page.getByRole("dialog", { name: title, exact: true });
-  await details.getByRole("button", { name: "Edit event" }).tap();
+  const edit = details.getByRole("button", { name: "Edit event" });
+  await expect(edit).toBeEnabled();
+  await edit.tap();
 
-  return page.getByRole("dialog", { name: "Edit event", exact: true });
+  const editor = page.getByRole("dialog", { name: "Edit event", exact: true });
+  await expect(editor).toBeVisible();
+
+  return editor;
 }
 
 function writeResponse(page: Page, path: string, method: "POST" | "PUT") {
   return page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === path && response.request().method() === method,
+    (response) => response.url() === path && response.request().method() === method,
   );
 }
 
 test("creates, clears and preserves a conflicting location and notes draft", async ({
   page,
   request,
+  emptyHousehold,
   calendarId,
 }) => {
-  const events = `/api/calendars/${calendarId}/events`;
+  const events = `${emptyHousehold}/api/calendars/${calendarId}/events`;
   const title = `Picnic ${calendarId.slice(9, 17)}`;
   const description = "Bring water\n\nMeet by the <gate>";
   const add = page.getByRole("button", { name: "Add event", exact: true });
@@ -143,11 +149,12 @@ test("creates, clears and preserves a conflicting location and notes draft", asy
 test("edits metadata across series scopes from the original slot of a moved occurrence", async ({
   page,
   request,
+  emptyHousehold,
   calendarId,
 }) => {
   const uid = `fridgedoor-${randomUUID()}`;
   const title = `Makeup lesson ${calendarId.slice(9, 17)}`;
-  const events = `/api/calendars/${calendarId}/events`;
+  const events = `${emptyHousehold}/api/calendars/${calendarId}/events`;
   const path = `${events}/${uid}/edit`;
   const at = (value: string) => ZonedValue.make({ value, timeZone });
   const recurrenceId = at(`${day}T09:00:00`);
@@ -217,6 +224,7 @@ test("edits metadata across series scopes from the original slot of a moved occu
   expect(oneSaved?.value.overrides).toHaveLength(retained.length);
   expect(oneSaved?.value.overrides).toEqual(expect.arrayContaining(retained));
 
+  await expect(eventButton(page, title)).toBeFocused();
   await openEdit(page, title);
   await scope(editor).selectOption("following");
   await expect(editor.getByLabel("Start time")).toHaveValue("09:00");
