@@ -1,3 +1,8 @@
+import {
+  GetDeparturePreparation,
+  ListDeparturePreparation,
+  ListPreparationChoices,
+} from "#queries/departure-preparation";
 import { GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { GetEventTravel, ListDepartures } from "#queries/travel";
 import type { Occurrence } from "@fridgedoor/calendar/model";
@@ -46,6 +51,9 @@ export class SaveEventTravel extends Command.Service<SaveEventTravel>()(
       GetStoredEvent.entry(params),
       ListEventOccurrences,
       ListDepartures,
+      GetDeparturePreparation.entry(params),
+      ListPreparationChoices,
+      ListDeparturePreparation,
     ],
   },
 ) {

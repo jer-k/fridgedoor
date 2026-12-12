@@ -11,6 +11,7 @@ import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListCountdowns } from "#queries/countdowns";
+import { ListDeparturePreparation } from "#queries/departure-preparation";
 import { GetDinnerDay } from "#queries/dinners";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
@@ -37,6 +38,7 @@ import { nextBoardRefresh } from "../tasks/board-time.ts";
 import { CompletionWriteError, writeTaskCompletion } from "../tasks/task-completion.ts";
 import { TodayWeather } from "../weather/today-weather.ts";
 import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts";
+import { TodayDeparture, preparationForDeparture } from "./today-departure.ts";
 import orchardLandscape from "./orchard-landscape.svg?url";
 import "./today.css";
 
@@ -113,6 +115,7 @@ export class RefreshToday extends Command.Service<RefreshToday>()("today/Refresh
     return [
       ListEventOccurrences,
       ListDepartures,
+      ListDeparturePreparation,
       ListCalendars,
       ListMembers,
       GetDinnerDay,
@@ -134,7 +137,7 @@ export class WriteTodayChore extends Command.Service<WriteTodayChore>()("today/W
   error: CompletionWriteError,
   mode: "queue",
   group: ["slotId"],
-  invalidates: () => [ListTaskOccurrences],
+  invalidates: () => [ListTaskOccurrences, ListDeparturePreparation],
 }) {
   static readonly layer = this.toLayer(
     Effect.map(Api, (api) => (args) => writeTaskCompletion(api, args)),
@@ -208,7 +211,8 @@ function upcomingDeparture(
     now === null ||
     !AsyncResult.isSuccess(calendars) ||
     !AsyncResult.isSuccess(members) ||
-    !AsyncResult.isSuccess(departures)
+    !AsyncResult.isSuccess(departures) ||
+    (memberId !== undefined && !hasMember(members.value, memberId))
   )
     return undefined;
 
@@ -223,21 +227,6 @@ function upcomingDeparture(
         roster.has(id),
       ),
   );
-}
-
-function departureTime(instant: string, locale: string, timeZone: string) {
-  const local = Temporal.Instant.from(instant).toZonedDateTimeISO(timeZone).toPlainDateTime();
-
-  const ambiguous =
-    local.toZonedDateTime(timeZone, { disambiguation: "earlier" }).offset !==
-    local.toZonedDateTime(timeZone, { disambiguation: "later" }).offset;
-
-  return new Intl.DateTimeFormat(locale, {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-    ...(ambiguous && { timeZoneName: "short" }),
-  }).format(Date.parse(instant));
 }
 
 const sampleAtDeparture = (at: string) =>
@@ -387,6 +376,17 @@ export const TodayDashboardNoDeps = Html.component({
     departures: {
       query: ListDepartures,
       args: todayQuery,
+      dropPrevious: true,
+    },
+    preparation: {
+      query: ListDeparturePreparation,
+      args: (context) => {
+        const query = todayQuery(context);
+
+        if (query?.members === undefined) return query;
+
+        return { ...query, assignees: query.members };
+      },
       dropPrevious: true,
     },
   },
@@ -566,7 +566,7 @@ export const TodayDashboardNoDeps = Html.component({
   ) => {
     const { timeZone, locale, density, taskViewId, taskBoardHref } = h.props;
     const memberId = h.props.memberId ?? null;
-    const { calendars, members, occurrences, dinner } = h.queries;
+    const { calendars, members, occurrences, dinner, preparation } = h.queries;
     const chores = h.queries.chores;
     const weatherSettings = AsyncResult.getOrElse(h.queries.weatherSettings, () => null);
     const range = now === null ? null : todayRange(now, timeZone);
@@ -695,19 +695,19 @@ export const TodayDashboardNoDeps = Html.component({
 
     const withTonight = (agenda: View.Content<typeof Message.Type>) =>
       h.div.class("today-agenda-stack").children(
-        departure &&
-          h.p
-            .key("leave-by")
-            .class("today-departure")
-            .children(
-              h.strong.children(
-                "Leave by ",
-                h.time
-                  .attr("datetime", departure.departureInstant)
-                  .children(departureTime(departure.departureInstant, locale, timeZone)),
-              ),
-              h.bdi.children(departure.occurrence.event.title || "Untitled event"),
-            ),
+        departure !== undefined &&
+          now !== null &&
+          TodayDeparture(h, {
+            departure,
+            checklist: AsyncResult.isSuccess(preparation)
+              ? preparationForDeparture(departure, preparation.value)
+              : undefined,
+            now,
+            locale,
+            timeZone,
+            members: roster ?? [],
+            taskBoardHref,
+          }),
         tonight,
         countdown,
         agenda,
@@ -932,6 +932,7 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
       ListCountdowns.layer,
       ListEventOccurrences.layer,
       ListDepartures.layer,
+      ListDeparturePreparation.layer,
       ListMembers.layer,
       GetDinnerDay.layer,
       GetWeather.layer,

@@ -1,15 +1,21 @@
 // @vitest-environment happy-dom
+import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { CalendarReadFailed, GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { GetEventTravel } from "#queries/travel";
 import { assert, expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { OccurrenceQuery } from "@fridgedoor/domain/calendar";
+import { PreparationUnavailable } from "@fridgedoor/domain/departure-preparation";
 import { Deferred, Effect, Layer } from "effect";
 import { Component } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { vi } from "vitest";
+import {
+  ChangeEventPreparation,
+  RefreshEventPreparation,
+} from "../../src/calendar/event-preparation-editor.ts";
 import { SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
 import {
   MonthViewEvents,
@@ -23,6 +29,12 @@ const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      GetDeparturePreparation.toLayer(() =>
+        Effect.succeed(PreparationUnavailable.make({ reason: "noTravel" })),
+      ),
+      ListPreparationChoices.toLayer(() => Effect.die("Unexpected preparation choices read")),
+      ChangeEventPreparation.toLayer(() => Effect.die("Unexpected preparation change")),
+      RefreshEventPreparation.layer,
       GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
       SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
     ),

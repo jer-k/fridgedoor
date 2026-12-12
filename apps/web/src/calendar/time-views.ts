@@ -28,6 +28,7 @@ import {
 } from "./day-range.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
+import { eventPreparationEditor } from "./event-preparation-editor.ts";
 import { eventTravelEditor } from "./event-travel-editor.ts";
 
 export const compactCalendarMedia = "(width < 720px)";
@@ -255,6 +256,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
     const calendar = event && calendarsById.get(event.event.calendarId);
     const travel = eventTravelEditor(h, event);
+    const preparation = eventPreparationEditor(h, event, timeZone, members);
     const openerId = selection === null ? undefined : triggerId(activeDay, selection.trigger);
 
     const dayItems =
@@ -374,6 +376,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
               onEmit: { ClickedEditEvent: Message.ClickedEditEvent },
             }),
           travel,
+          preparation,
         ],
         travel !== undefined,
       ),

@@ -1,3 +1,4 @@
+import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import {
   CalendarReadFailed,
   GetStoredEvent,
@@ -6,6 +7,7 @@ import {
 } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { GetEventTravel } from "#queries/travel";
+import { PreparationUnavailable } from "@fridgedoor/domain/departure-preparation";
 import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
@@ -25,6 +27,10 @@ import {
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
+import {
+  ChangeEventPreparation,
+  RefreshEventPreparation,
+} from "../../src/calendar/event-preparation-editor.ts";
 import { SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
@@ -34,7 +40,17 @@ import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import { household } from "../tasks/board-fixtures.ts";
 import { timed } from "../today/today-fixtures.ts";
 
+const preparationLayer = Layer.mergeAll(
+  GetDeparturePreparation.toLayer(() =>
+    Effect.succeed(PreparationUnavailable.make({ reason: "noTravel" })),
+  ),
+  ListPreparationChoices.toLayer(() => Effect.die("Unexpected preparation choices read")),
+  ChangeEventPreparation.toLayer(() => Effect.die("Unexpected preparation change")),
+  RefreshEventPreparation.layer,
+);
+
 const editorLayer = Layer.mergeAll(
+  preparationLayer,
   GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
   GetEventTravel.toLayer(() =>
     Effect.succeed({ travelMinutes: null, version: null, eventVersion: "1" }),
@@ -1062,6 +1078,7 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
           GetStoredEvent.toLayer(() =>
             Effect.succeed({ value: { event: original, overrides: [] }, version: "original" }),
           ),
+          preparationLayer,
           GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
           SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),

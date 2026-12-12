@@ -34,12 +34,14 @@ function todayHttp(
     readSettings = () => ({ version: 0, unit: "celsius", location: null, canConfigure: false }),
     readWeather,
     readDepartures,
+    readPreparation,
     openedChanges,
   }: {
     readonly changes?: Stream.Stream<Uint8Array>;
     readonly readSettings?: () => typeof WeatherSettings.Type;
     readonly readWeather?: () => typeof HouseholdWeather.Type;
     readonly readDepartures?: (members: ReadonlyArray<string>) => void;
+    readonly readPreparation?: (members: ReadonlyArray<string>) => void;
     readonly openedChanges?: () => void;
     readonly schedule?: {
       readonly calendar: typeof StoredCalendar.Type;
@@ -61,6 +63,14 @@ function todayHttp(
 
       if (request.method === "GET" && url.pathname === "/api/departures") {
         readDepartures?.(members);
+
+        return respond(Response.json([]));
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/departure-preparation") {
+        const assignees = url.searchParams.getAll("assignees");
+        expect(assignees).toEqual(members);
+        readPreparation?.(members);
 
         return respond(Response.json([]));
       }
@@ -121,6 +131,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
     const history = Router.memoryHistory(adaUrl);
     const reads: Array<ReadonlyArray<string>> = [];
     const departures: Array<ReadonlyArray<string>> = [];
+    const preparation: Array<ReadonlyArray<string>> = [];
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
@@ -129,6 +140,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
       yield* play.expect(chore("Chore for everyone")).toBeAbsent();
       expect(reads).toEqual([["ada"], ["ada"]]);
       expect(departures).toEqual([["ada"]]);
+      expect(preparation).toEqual([["ada"]]);
 
       yield* play.click(person("Max"));
       yield* play.expect(person("Max")).toBeFocused();
@@ -138,6 +150,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
       yield* play.expect(chore("Chore for everyone")).toExist();
       expect(history.entries()).toEqual([adaUrl, maxUrl, allUrl]);
       expect(departures).toEqual([["ada"], ["max"], []]);
+      expect(preparation).toEqual([["ada"], ["max"], []]);
 
       history.go(-1);
       yield* play.expect(person("Max")).toHaveAttribute("aria-checked", "true");
@@ -156,6 +169,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
           Router.memory({ routes: AppRoute, history }),
           todayHttp(Effect.succeed(household), (members) => reads.push(members), {
             readDepartures: (members) => departures.push(members),
+            readPreparation: (members) => preparation.push(members),
           }),
           TestHost.layer(),
         ),
@@ -173,6 +187,7 @@ it.effect("replaces an unknown or deleted Today member after the roster settles"
     const changes = yield* Queue.unbounded<Uint8Array>();
     const reads: Array<ReadonlyArray<string>> = [];
     const departures: Array<ReadonlyArray<string>> = [];
+    const preparation: Array<ReadonlyArray<string>> = [];
     let roster = household;
 
     const readMembers = Deferred.await(rosterReady).pipe(Effect.map(() => roster));
@@ -182,6 +197,7 @@ it.effect("replaces an unknown or deleted Today member after the roster settles"
       yield* play.expect(chore("Chore for everyone")).toBeAbsent();
       expect(reads).toEqual([]);
       expect(departures).toEqual([]);
+      expect(preparation).toEqual([]);
 
       yield* Deferred.succeed(rosterReady, undefined);
       yield* play.expect(person("Everyone")).toHaveAttribute("aria-checked", "true");
@@ -189,6 +205,7 @@ it.effect("replaces an unknown or deleted Today member after the roster settles"
       expect(history.entries()).toEqual([allUrl]);
       expect(reads).toEqual([[], []]);
       expect(departures).toEqual([[]]);
+      expect(preparation).toEqual([[]]);
 
       yield* play.click(person("Ada"));
       yield* play.click(person("Everyone"));
@@ -214,6 +231,7 @@ it.effect("replaces an unknown or deleted Today member after the roster settles"
           Router.memory({ routes: AppRoute, history }),
           todayHttp(readMembers, (members) => reads.push(members), {
             readDepartures: (members) => departures.push(members),
+            readPreparation: (members) => preparation.push(members),
             changes: Stream.fromQueue(changes),
           }),
           TestHost.layer(),
@@ -230,24 +248,28 @@ it.effect("can clear a member link when the roster stays unavailable", () =>
     const everyone = HtmlLocator.role("button", { name: "Show everyone" });
     const reads: Array<ReadonlyArray<string>> = [];
     const departures: Array<ReadonlyArray<string>> = [];
+    const preparation: Array<ReadonlyArray<string>> = [];
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
       yield* play.expect(everyone).toExist();
       expect(reads).toEqual([]);
       expect(departures).toEqual([]);
+      expect(preparation).toEqual([]);
       yield* play.click(everyone);
       yield* play.expect(everyone).toBeAbsent();
       yield* play.expect(chore("Chore for everyone")).toExist();
       expect(history.current().url).toBe(`${today}${extras}`);
       expect(reads).toEqual([[], []]);
       expect(departures).toEqual([[]]);
+      expect(preparation).toEqual([[]]);
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
           Router.memory({ routes: AppRoute, history }),
           todayHttp(Effect.fail("unavailable"), (members) => reads.push(members), {
             readDepartures: (members) => departures.push(members),
+            readPreparation: (members) => preparation.push(members),
           }),
           TestHost.layer(),
         ),
@@ -263,6 +285,7 @@ it.effect("retries the roster for a member link without loading Everyone’s pla
     const roster = yield* Deferred.make<typeof household>();
     const reads: Array<ReadonlyArray<string>> = [];
     const departures: Array<ReadonlyArray<string>> = [];
+    const preparation: Array<ReadonlyArray<string>> = [];
     let rosterReads = 0;
 
     const readMembers = Effect.suspend(() => {
@@ -281,6 +304,7 @@ it.effect("retries the roster for a member link without loading Everyone’s pla
       yield* play.expect(chore("Chore for everyone")).toBeAbsent();
       expect(reads).toEqual([]);
       expect(departures).toEqual([]);
+      expect(preparation).toEqual([]);
       expect(history.entries()).toEqual([adaUrl]);
 
       yield* play.click(retry);
@@ -288,6 +312,7 @@ it.effect("retries the roster for a member link without loading Everyone’s pla
       expect(rosterReads).toBe(2);
       expect(reads).toEqual([]);
       expect(departures).toEqual([]);
+      expect(preparation).toEqual([]);
 
       yield* Deferred.succeed(roster, household);
       yield* play.expect(alert).toBeAbsent();
@@ -296,6 +321,7 @@ it.effect("retries the roster for a member link without loading Everyone’s pla
       yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
       expect(reads).toEqual([["ada"], ["ada"]]);
       expect(departures).toEqual([["ada"]]);
+      expect(preparation).toEqual([["ada"]]);
       expect(history.entries()).toEqual([adaUrl]);
     }).pipe(
       Effect.provide(
@@ -303,6 +329,7 @@ it.effect("retries the roster for a member link without loading Everyone’s pla
           Router.memory({ routes: AppRoute, history }),
           todayHttp(readMembers, (members) => reads.push(members), {
             readDepartures: (members) => departures.push(members),
+            readPreparation: (members) => preparation.push(members),
           }),
           TestHost.layer(),
         ),
