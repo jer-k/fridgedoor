@@ -1,0 +1,47 @@
+.fd-icon-button {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: max(44px, var(--fd-orchard-target-size, 44px));
+  min-block-size: max(44px, var(--fd-orchard-target-size, 44px));
+  padding: 0.5rem;
+  border: 1px solid var(--fd-orchard-line, var(--line));
+  border-radius: var(--fd-orchard-control-radius, 0.75rem);
+  background: var(--fd-orchard-surface, var(--surface));
+  color: var(--fd-orchard-accent, var(--accent));
+  font: inherit;
+  font-size: var(--fd-orchard-text-size, 1rem);
+  cursor: pointer;
+}
+
+.fd-icon-button__icon {
+  display: grid;
+  place-items: center;
+}
+
+.fd-icon-button:focus-visible {
+  outline: 3px solid var(--fd-orchard-accent, var(--accent));
+  outline-offset: -3px;
+}
+
+.fd-icon-button[aria-pressed="true"] {
+  border-color: currentColor;
+  background: var(--fd-orchard-accent-surface, var(--accent-bg));
+}
+
+@media (hover: hover) {
+  .fd-icon-button:not([data-disabled]):hover {
+    background: var(--fd-orchard-accent-surface, var(--accent-bg));
+  }
+}
+
+.fd-icon-button:not([data-disabled]):active {
+  border-color: currentColor;
+  background: var(--fd-orchard-accent-surface, var(--accent-bg));
+}
+
+.fd-icon-button[data-disabled] {
+  background: var(--fd-orchard-canvas, var(--canvas));
+  color: var(--fd-orchard-muted, var(--muted));
+  cursor: default;
+}
