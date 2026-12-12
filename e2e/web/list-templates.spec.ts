@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { Schema } from "effect";
 import { ListItem, ListTemplate, SharedListDetail } from "../../packages/domain/src/lists.ts";
 import { test } from "../support/isolated-household.ts";
@@ -271,7 +271,7 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   expect(response.ok()).toBe(true);
   expect(await response.json()).toMatchObject({ id: displayId, wallIdleReturn: true });
 
-  const pending = new Set<import("@playwright/test").Request>();
+  const pending = new Set<Request>();
   page.on("request", (req) => {
     if (/\/api\/(?:lists|list-templates|displays)(?:[/?]|$)/u.test(req.url())) pending.add(req);
   });
@@ -284,49 +284,81 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   };
 
   const lists = `${emptyHousehold}/lists${search}&list=${source.id}`;
-  await page.goto(lists);
+  const stale = { ...template, name: "Camping (earlier)", version: "earlier-version" };
+  const expectedVersions = [stale.version, template.version];
+  const catalogReads = new WeakMap<Request, number>();
+  let completedDeletes = 0;
 
-  let reads = 0;
   await page.route(templatesUrl, async (route) => {
-    if (reads++ === 0) {
-      await route.fulfill({ json: [{ ...template, version: "earlier-version" }] });
+    const req = route.request();
+    expect(req.method()).toBe("GET");
+    catalogReads.set(req, completedDeletes);
+
+    if (completedDeletes === 0) {
+      await route.fulfill({ json: [stale] });
     } else {
       await route.continue();
     }
   });
 
   const versions: Array<string | null> = [];
-  await page.route(`${templateUrl}?*`, async (route) => {
-    versions.push(new URL(route.request().url()).searchParams.get("version"));
-    const response = await route.fetch();
+  await page.route(
+    (url) => `${url.origin}${url.pathname}` === templateUrl,
+    async (route) => {
+      const req = route.request();
+      const url = new URL(req.url());
 
-    if (versions.length === 1) {
-      expect(response.status()).toBe(409);
-      await route.fulfill({ response });
-    } else {
-      await expect(response).toBeOK();
-      await route.abort("connectionreset");
-    }
-  });
+      if (req.method() === "GET" && url.search === "") {
+        await route.continue();
 
+        return;
+      }
+
+      expect(req.method()).toBe("DELETE");
+      const version = url.searchParams.get("version");
+      expect(version).toBe(expectedVersions[versions.length]);
+      const attempt = versions.push(version);
+      const response = await route.fetch();
+
+      if (attempt === 1) {
+        expect(response.status()).toBe(409);
+        completedDeletes = attempt;
+        await route.fulfill({ response });
+      } else {
+        expect(response.status()).toBe(204);
+        completedDeletes = attempt;
+        await route.abort("connectionreset");
+      }
+    },
+  );
+
+  const waitForCatalog = (afterDelete: number) =>
+    page.waitForResponse((response) => catalogReads.get(response.request()) === afterDelete);
+
+  await page.goto(lists);
   await launch(page).press("Enter");
   const dialog = chooser(page);
-  await dialog.getByRole("combobox", { name: "Template" }).selectOption({ label: "Camping" });
+  await dialog.getByRole("combobox", { name: "Template" }).selectOption({ label: stale.name });
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   const confirm = page.getByRole("dialog", { name: "Delete template?" });
   const remove = confirm.getByRole("button", { name: "Confirm delete" });
+  await expect(confirm).toContainText(`Delete “${stale.name}”?`);
   await expect(remove).toBeEnabled();
   await advanceIdle();
   await expect(page).toHaveURL(lists);
   await expect(remove).toBeEnabled();
-  const reloaded = page.waitForResponse(templatesUrl);
+  const reloaded = waitForCatalog(1);
   await remove.press("Enter");
   await expect(dialog.getByRole("alert")).toHaveText(/template changed/);
   expect(await (await reloaded).json()).toEqual([template]);
   await expect(await request.get(templateUrl)).toBeOK();
+  await expect(confirm).toBeHidden();
+  await expect(dialog.getByRole("option", { name: template.name, exact: true })).toHaveCount(1);
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   await expect(remove).toBeEnabled();
-  const refreshed = page.waitForResponse(templatesUrl);
+  await expect(confirm).toContainText(`Delete “${template.name}”?`);
+  expect(versions).toEqual([stale.version]);
+  const refreshed = waitForCatalog(2);
   await remove.press("Enter");
 
   const close = confirm.getByRole("button", { name: "Close without confirming" });
@@ -339,7 +371,7 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   await page.clock.runFor(500);
   await advanceIdle();
   await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
-  expect(versions).toEqual(["earlier-version", template.version]);
+  expect(versions).toEqual(expectedVersions);
   expect(readList(await (await request.get(listUrl)).json())).toEqual(householdList);
 });
 
