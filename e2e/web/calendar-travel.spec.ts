@@ -1,7 +1,12 @@
 import { expect, type APIRequestContext } from "@playwright/test";
 import { Schema } from "effect";
 import { DateValue, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
-import { EventTravel, StoredEvent, type Series } from "../../packages/domain/src/calendar.ts";
+import {
+  Departure,
+  EventTravel,
+  StoredEvent,
+  type Series,
+} from "../../packages/domain/src/calendar.ts";
 import { weatherAttribution, type HouseholdWeather } from "../../packages/domain/src/weather.ts";
 import { isolatedHousehold, test as base } from "../support/isolated-household.ts";
 
@@ -193,6 +198,24 @@ test("updates departures through DST, occurrence moves, member changes and wake"
   });
   await setTravel(request, `${other}/class/travel`, 15);
 
+  const reads = new Set<import("@playwright/test").Request>();
+
+  page.on("request", (read) => {
+    const { origin, pathname } = new URL(read.url());
+
+    if (
+      origin === emptyHousehold &&
+      read.method() === "GET" &&
+      pathname.startsWith("/api/") &&
+      pathname !== "/api/changes"
+    )
+      reads.add(read);
+  });
+  page.on("requestfinished", (read) => reads.delete(read));
+  page.on("requestfailed", (read) => reads.delete(read));
+
+  const settleReads = () => expect.poll(() => reads.size).toBe(0);
+
   const now = Date.parse("2026-03-08T08:55:00Z");
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1000);
@@ -204,6 +227,33 @@ test("updates departures through DST, occurrence moves, member changes and wake"
   await expect(departure).toHaveText("Leave by 3:45 AM");
   await page.getByRole("radio", { name: "Robin" }).tap();
   await expect(departure).toHaveText("Leave by 1:15 AM");
+
+  await settleReads();
+
+  const moved = page.waitForResponse(async (response) => {
+    const { origin, pathname, searchParams } = new URL(response.url());
+    const members = searchParams.getAll("members");
+
+    if (
+      origin !== emptyHousehold ||
+      pathname !== "/api/departures" ||
+      response.request().method() !== "GET" ||
+      !response.ok() ||
+      members.length !== 1 ||
+      members[0] !== "Robin"
+    )
+      return false;
+
+    const departures = Schema.decodeUnknownSync(Schema.Array(Departure))(await response.json());
+
+    return departures.some(
+      ({ occurrence, departureInstant }) =>
+        occurrence.event.calendarId === event.calendarId &&
+        occurrence.uid === event.uid &&
+        occurrence.event.title === "Moved music lesson" &&
+        departureInstant === "2026-03-09T06:20:00Z",
+    );
+  });
 
   await expect(
     await request.put(`${events}/lesson`, {
@@ -223,6 +273,8 @@ test("updates departures through DST, occurrence moves, member changes and wake"
     }),
   ).toBeOK();
 
+  await moved;
+  await settleReads();
   await page.clock.fastForward(60 * 60_000);
   await expect(departure).toHaveText("Leave by 11:20 PM");
   await expect(page.getByText("Moved music lesson", { exact: true })).toBeVisible();
@@ -233,6 +285,7 @@ test("updates departures through DST, occurrence moves, member changes and wake"
   });
   await expect(departure).toHaveCount(0);
   await setTravel(request, `${events}/lesson/travel`, 10);
+  await settleReads();
   await page.clock.fastForward((21 * 60 + 5) * 60_000);
   await page.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
