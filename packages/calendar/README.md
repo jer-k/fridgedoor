@@ -643,12 +643,18 @@ display dates appear in the all-day strip. Pass `selectedDay`,
 `labels` object accepts `grid`, `scroll`, `allDay`, `scrollToNow` and
 `overflow` (the word after the localized `+N` count).
 
-| Event               | Payload                                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------- |
-| `PressedDay`        | `{ day }` from the adjoining date header.                                                                |
-| `PressedSlot`       | `{ day, minutes, instant }`, where minutes is the slot's wall-clock row and instant is a UTC string.     |
-| `PressedOccurrence` | `{ day, calendarId, occurrenceId }`. A strip bar reports the first date it covers in the rendered range. |
-| `PressedOverflow`   | `{ day, hiddenCount }` from a date's overflow button.                                                    |
+| Event               | Payload                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `PressedDay`        | `{ day }` from the adjoining date header.                                                            |
+| `PressedSlot`       | `{ day, minutes, instant }`, where minutes is the slot's wall-clock row and instant is a UTC string. |
+| `PressedOccurrence` | `{ day, calendarId, occurrenceId, segment? }` from an event button.                                  |
+| `PressedOverflow`   | `{ day, hiddenCount }` from a date's overflow button.                                                |
+
+A strip bar reports the first date it covers in the rendered range. If
+one occurrence has multiple buttons on the same date, the first omits
+`segment` and the others report 1, 2 and so on. Use
+`timeGridOccurrenceKey(event)` to match the press to the button part's
+`key` when returning focus from a dialog.
 
 A repeated slot resolves to its earlier instant. A slot in a skipped local
 hour resolves to the first valid instant after the gap. For example, the
@@ -681,11 +687,12 @@ headers, strip controls, slots and events. Left and Right move between
 dates at the corresponding wall time, or to the adjoining date heading.
 Home and End move to the first and last control of the day.
 
-TimeGrid reads Effect's Clock on mount and when the displayed dates or
-zone change. While today is visible, a Model-gated subscription reads the
-clock on minute boundaries. It stops once today leaves the display. A
-long-lived future range can refresh through the scroll-to-now control or by
-changing its inputs. The first clock reading and explicit scroll requests
+While the page is visible, TimeGrid reads Effect's Clock on mount and when
+the displayed dates or zone change. A future grid wakes when its first
+local date arrives. The clock updates on minute boundaries while the grid
+includes today. Hiding the page pauses the timer, and showing it again
+refreshes the clock immediately. A pinned grid keeps its focus and scroll
+position at midnight. Only the first clock reading and explicit scroll requests
 run the ref-based scroll command. The timeline scrolls vertically to the
 current wall time when today is in the range or `scrollToHour` (default 7).
 Consumers with a horizontally scrolling `frame` can set `scrollToCurrentDay`
