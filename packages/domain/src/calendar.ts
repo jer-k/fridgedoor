@@ -4,6 +4,7 @@ import {
   OccurrencePatch,
   Override,
   SeriesPatch,
+  TimedOccurrence,
   TimeValue,
   TimeZone,
   type RRule,
@@ -229,6 +230,28 @@ export const OccurrenceQuery = Schema.Struct({
   timeZone: TimeZone,
   calendars: Schema.optionalKey(OccurrenceFilter),
   members: Schema.optionalKey(OccurrenceFilter),
+});
+
+/** Longest supported travel duration in elapsed minutes. */
+export const maxTravelMinutes = 1_440;
+
+/** Whole elapsed minutes before a timed event's actual start. */
+export const TravelMinutes = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: maxTravelMinutes }),
+);
+
+/** Household travel setting and conditional write for one calendar and event UID. A null duration clears travel. */
+export const EventTravel = Schema.Struct({
+  travelMinutes: Schema.NullOr(TravelMinutes),
+  version: Schema.NullOr(Version),
+  eventVersion: Version,
+});
+
+/** A timed occurrence and the resolved UTC instant when the household should leave. */
+export const Departure = Schema.Struct({
+  occurrence: TimedOccurrence,
+  travelMinutes: TravelMinutes,
+  departureInstant: Schema.String,
 });
 
 /** Feed signal indicating subscription readiness or a committed change that callers can refetch. */

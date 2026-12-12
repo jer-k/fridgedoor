@@ -14,7 +14,9 @@ import {
   CalendarUpdate,
   CalendarWrite,
   Change,
+  Departure,
   EditSeries,
+  EventTravel,
   Id,
   IcsFeedAlias,
   IcsFeedAliasId,
@@ -176,7 +178,7 @@ export class IcsFeedAliasesGroup extends HttpApiGroup.make("icsFeedAliases").add
   }),
 ) {}
 
-/** Series management, occurrence expansion and a streamed change feed. */
+/** Series management, household travel, occurrence expansion and a streamed change feed. */
 export class EventsGroup extends HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("list", "/api/calendars/:calendarId/events", {
     params: calendarParams,
@@ -218,9 +220,25 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
     success: Schema.Array(StoredEvent),
     error: CalendarMutationErrors,
   }),
+  HttpApiEndpoint.get("getTravel", "/api/calendars/:calendarId/events/:uid/travel", {
+    params: eventParams,
+    success: EventTravel,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.put("setTravel", "/api/calendars/:calendarId/events/:uid/travel", {
+    params: eventParams,
+    payload: EventTravel,
+    success: EventTravel,
+    error: CalendarErrors,
+  }),
   HttpApiEndpoint.get("occurrences", "/api/occurrences", {
     query: OccurrenceQuery,
     success: Schema.Array(Occurrence),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("departures", "/api/departures", {
+    query: OccurrenceQuery,
+    success: Schema.Array(Departure),
     error: CalendarErrors,
   }),
   HttpApiEndpoint.get("changes", "/api/changes", {

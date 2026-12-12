@@ -347,16 +347,19 @@ const occurrenceFields = {
   event: Event,
 };
 
-/** Expanded occurrence. Timed instances include the resolved UTC instants of their actual start and end. */
+/** Expanded timed occurrence with the resolved UTC instants of its actual start and end. */
+export const TimedOccurrence = Schema.Struct({
+  ...occurrenceFields,
+  start: TimedValue,
+  end: TimedValue,
+  startInstant: UtcDateTime,
+  endInstant: UtcDateTime,
+});
+
+/** Expanded all-day or timed occurrence. */
 export const Occurrence = Schema.Union([
   Schema.Struct({ ...occurrenceFields, start: DateValue, end: DateValue }),
-  Schema.Struct({
-    ...occurrenceFields,
-    start: TimedValue,
-    end: TimedValue,
-    startInstant: UtcDateTime,
-    endInstant: UtcDateTime,
-  }),
+  TimedOccurrence,
 ]);
 
 /** Decoded occurrence whose ID combines the master UID and canonical original recurrence key. */

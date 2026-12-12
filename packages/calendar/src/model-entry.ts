@@ -24,6 +24,7 @@ export {
   RecurrenceError,
   SeriesPatch,
   Status,
+  TimedOccurrence,
   TimeValue,
   TimeZone,
   Transparency,

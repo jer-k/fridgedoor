@@ -51,6 +51,15 @@ export type {
   Versioned,
 };
 
+/** Store configuration with an optional transactional hook for deleting dependent data. An omitted UID means the entire calendar was deleted. */
+export interface CalendarStoreOptions extends CalendarSqlOptions {
+  readonly onDelete?: (
+    sql: SqlClient.SqlClient,
+    calendarId: string,
+    uid?: string,
+  ) => Effect.Effect<void, SqlError.SqlError>;
+}
+
 interface DataRow {
   readonly data: string;
   readonly version: string;
@@ -130,7 +139,7 @@ function decodeSeries(rows: ReadonlyArray<SeriesRow>) {
   return [...result.values()];
 }
 
-const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
+const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();
   const names = yield* calendarTables(options);
   const calendars = sql(names.calendars);
@@ -214,6 +223,8 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     `;
 
     if (row === undefined) return yield* missingCalendarWrite(id);
+
+    yield* options.onDelete?.(sql, id) ?? Effect.void;
   }, write);
 
   /** Rotate the calendar version on child writes so an import or deletion using an older precondition conflicts even if another event was edited. */
@@ -358,10 +369,15 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     return yield* saveSeries(value, true, calendar.timeZone);
   }, write);
 
+  const deleteSeries = Effect.fn(function* (calendarId: string, uid: string) {
+    yield* sql`DELETE FROM ${events} WHERE calendar_id = ${calendarId} AND uid = ${uid}`;
+    yield* options.onDelete?.(sql, calendarId, uid) ?? Effect.void;
+  });
+
   const deleteEvent = Effect.fn(function* (calendarId: string, uid: string, expected: string) {
     yield* touchCalendar(calendarId);
     yield* checkEventVersion(calendarId, uid, expected);
-    yield* sql`DELETE FROM ${events} WHERE calendar_id = ${calendarId} AND uid = ${uid}`;
+    yield* deleteSeries(calendarId, uid);
   }, write);
 
   const editSeries = Effect.fn(function* (
@@ -427,10 +443,11 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     });
   };
 
-  /** Load every override for each candidate series so expansion can suppress an original slot even when its override moved outside the window. */
+  /** Load every override for each candidate series. Optional scopes select calendars by id and series by (calendar_id, uid). */
   const occurrences = Effect.fn(function* (
     input: ExpandRange,
     calendarScope?: ReadonlyArray<string> | Statement.Fragment,
+    seriesScope?: Statement.Fragment,
   ) {
     const range = yield* validateRange(input);
 
@@ -447,16 +464,19 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
     const filter =
       scope === undefined ? sql`1 = 1` : sql`calendar_id IN (SELECT id FROM selected_calendars)`;
 
+    const seriesFilter =
+      seriesScope === undefined ? sql`` : sql`AND (calendar_id, uid) IN (${seriesScope})`;
+
     const from = range.from.epochMilliseconds;
     const to = range.to.epochMilliseconds;
 
     const rows = yield* sql<SeriesRow>`
       WITH ${selected} candidates AS (
         SELECT calendar_id, uid FROM ${events}
-        WHERE ${filter} AND start_bound <= ${to} AND (end_bound IS NULL OR end_bound >= ${from})
+        WHERE ${filter} ${seriesFilter} AND start_bound <= ${to} AND (end_bound IS NULL OR end_bound >= ${from})
         UNION
         SELECT calendar_id, uid FROM ${overrides}
-        WHERE ${filter} AND start_bound <= ${to} AND end_bound >= ${from}
+        WHERE ${filter} ${seriesFilter} AND start_bound <= ${to} AND end_bound >= ${from}
       )
       ${seriesRows()}
       JOIN candidates c ON c.calendar_id = e.calendar_id AND c.uid = e.uid
@@ -733,7 +753,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
         }
 
         for (const uid of current.keys()) {
-          yield* sql`DELETE FROM ${events} WHERE calendar_id = ${calendarId} AND uid = ${uid}`;
+          yield* deleteSeries(calendarId, uid);
           changed = true;
         }
 
@@ -1020,7 +1040,7 @@ const makeStore = Effect.fn(function* (options: CalendarSqlOptions) {
         for (const uid of current.keys()) {
           if (kept.has(uid) || (!changes.replace && !previousUids.has(uid))) continue;
 
-          yield* sql`DELETE FROM ${events} WHERE calendar_id = ${calendarId} AND uid = ${uid}`;
+          yield* deleteSeries(calendarId, uid);
           changed = true;
         }
 
@@ -1099,12 +1119,12 @@ export class CalendarStore extends Context.Service<
    *   Layer.provide(Layer.effectDiscard(migrateCalendar(options))),
    * );
    */
-  static layer(options: CalendarSqlOptions = {}) {
+  static layer(options: CalendarStoreOptions = {}) {
     return Layer.effect(CalendarStore, makeStore(options));
   }
 
   /** Apply pending migrations for the namespace before opening the store. */
-  static layerMigrated(options: CalendarSqlOptions = {}) {
+  static layerMigrated(options: CalendarStoreOptions = {}) {
     return CalendarStore.layer(options).pipe(
       Layer.provide(Layer.effectDiscard(migrateCalendar(options))),
     );
