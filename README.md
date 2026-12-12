@@ -147,6 +147,10 @@ shows the current owner and keeps your selection. Choose **Keep my selection on
 this version**, then **Save owner** to apply it to the version you reviewed.
 If the server is unreachable, keep Settings open and retry when it reconnects.
 
+## Task recognition
+
+Household API clients can review done personal task slots and explicitly award one star per completion. See the [task recognition API guide](docs/task-recognition.md) for the endpoints and retry behavior.
+
 ## Code quality
 
 Run `pnpm check` from the repo root before submitting changes. It runs

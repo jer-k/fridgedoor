@@ -1,5 +1,6 @@
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
 
@@ -357,4 +358,30 @@ export const migrations = {
     )`;
   }),
   "14_list_templates": migrateListTemplates,
+  "15_task_recognition": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const completions = sql(taskCompletionsTable);
+
+    yield* sql`ALTER TABLE ${completions} ADD COLUMN completion_version TEXT`;
+    yield* sql`ALTER TABLE ${completions} ADD COLUMN starred_at TEXT CHECK (
+      starred_at IS NULL OR (
+        completion_version IS NOT NULL AND status = 'done' AND slot <> ''
+        AND completed_by IS NOT NULL AND completed_by = slot
+      )
+    )`;
+
+    const rows = yield* sql<{
+      readonly task_id: string;
+      readonly occurrence_key: string;
+      readonly part_of_day: string;
+      readonly slot: string;
+    }>`SELECT task_id, occurrence_key, part_of_day, slot FROM ${completions}
+      WHERE status = 'done' AND slot <> '' AND completed_by = slot`;
+
+    for (const row of rows) {
+      yield* sql`UPDATE ${completions} SET completion_version = ${SecureRandom.uuidV4Unsafe()}
+        WHERE task_id = ${row.task_id} AND occurrence_key = ${row.occurrence_key}
+          AND part_of_day = ${row.part_of_day} AND slot = ${row.slot}`;
+    }
+  }),
 };

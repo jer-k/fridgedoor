@@ -46,6 +46,7 @@ import {
 } from "./google.ts";
 import { DatabaseUnavailable, Health } from "./health.ts";
 import { ListsGroup, ListTemplatesGroup } from "./lists.ts";
+import { TaskRecognitionGroup } from "./task-recognition.ts";
 import {
   PartOfDay,
   Task,
@@ -402,6 +403,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   CalDavGroup,
   TasksGroup,
   TaskViewsGroup,
+  TaskRecognitionGroup,
   ListsGroup,
   ListTemplatesGroup,
   DinnersGroup,

@@ -30,7 +30,7 @@ import { ListsHandlers, ListTemplatesHandlers } from "./list-api.ts";
 import { ListStore } from "./lists/store.ts";
 import { NightScheduleStore } from "./night-schedules.ts";
 import type { SyncScheduler } from "./sync-scheduler.ts";
-import { TasksHandlers, TaskViewsHandlers } from "./task-api.ts";
+import { TaskRecognitionHandlers, TasksHandlers, TaskViewsHandlers } from "./task-api.ts";
 import { TaskStore } from "./tasks/store.ts";
 
 const SystemHandlers = HttpApiBuilder.group(
@@ -66,6 +66,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     CalDavHandlers,
     TasksHandlers,
     TaskViewsHandlers,
+    TaskRecognitionHandlers,
     ListsHandlers,
     ListTemplatesHandlers,
     DinnersHandlers,
