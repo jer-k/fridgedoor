@@ -1,0 +1,37 @@
+.fd-event-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-align: start;
+  vertical-align: middle;
+}
+
+.fd-event-chip-marker {
+  flex: none;
+  inline-size: 0.5em;
+  block-size: 0.5em;
+  border-radius: 50%;
+  background-color: var(--fd-event-chip-colour, var(--fd-orchard-accent));
+}
+
+.fd-event-chip-title,
+.fd-event-chip-time {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-event-chip-title {
+  font-weight: 650;
+}
+
+.fd-event-chip-time {
+  flex-shrink: 0;
+  max-inline-size: 45%;
+  color: var(--fd-orchard-muted);
+  font-size: 0.875em;
+  font-variant-numeric: tabular-nums;
+}
