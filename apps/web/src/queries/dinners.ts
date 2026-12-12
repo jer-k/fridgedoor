@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Api } from "../services/api.ts";
 
-class DinnerReadFailed extends Schema.TaggedError<
+export class DinnerReadFailed extends Schema.TaggedError<
   DinnerReadFailed,
   { readonly brand: unique symbol }
 >()("DinnerReadFailed", {}) {}

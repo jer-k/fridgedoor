@@ -93,15 +93,22 @@ const Message = UiSchema.TaggedEnum({
 });
 
 export class RefreshToday extends Command.Service<RefreshToday>()("today/RefreshToday", {
-  args: { area: Schema.Literals(["all", "calendar", "chores", "members"]) },
-  invalidates: ({ area }) =>
-    area === "members"
-      ? [ListMembers]
-      : [
-          ...(area === "chores" ? [] : [ListEventOccurrences, ListCalendars, ListMembers]),
-          ...(area === "calendar" ? [] : [ListTaskOccurrences]),
-          ...(area === "all" ? [GetDinnerDay] : []),
-        ],
+  args: { area: Schema.Literals(["all", "calendar", "chores", "members", "dinner"]) },
+  invalidates: ({ area }) => {
+    if (area === "members") return [ListMembers];
+
+    if (area === "chores") return [ListTaskOccurrences];
+
+    if (area === "dinner") return [GetDinnerDay];
+
+    return [
+      ListEventOccurrences,
+      ListCalendars,
+      ListMembers,
+      GetDinnerDay,
+      ...(area === "all" ? [ListTaskOccurrences] : []),
+    ];
+  },
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
@@ -304,12 +311,19 @@ export const TodayDashboardNoDeps = Html.component({
       const { timeZone } = $.props;
       const day = todayRange(now, timeZone).dates.from;
 
-      const next = $.evolve({
+      const sampled = $.evolve({
         now,
         day,
         selection: selection?.day === day ? selection : null,
         choreError: previousDay === day ? choreError : null,
       });
+
+      const { dinner } = $.queries;
+
+      const next =
+        previousDay === day && AsyncResult.isFailure(dinner) && !dinner.waiting
+          ? sampled.run(RefreshToday.make({ area: "dinner" }))
+          : sampled;
 
       const chores = AsyncResult.getOrElse($.queries.chores, () => []);
 
@@ -518,6 +532,8 @@ export const TodayDashboardNoDeps = Html.component({
             taskBoardHref,
           });
 
+    const knownDinner = Option.getOrUndefined(AsyncResult.value(dinner));
+
     const tonight =
       now !== null &&
       day !== null &&
@@ -532,12 +548,13 @@ export const TodayDashboardNoDeps = Html.component({
               .class("today-tonight-dinner")
               .attrs({ "aria-live": "polite", dir: "auto" })
               .children(
-                AsyncResult.match(dinner, {
-                  onInitial: () => "Loading dinner…",
-                  onFailure: () => "Couldn’t load dinner",
-                  onSuccess: ({ value }) => dinnerTitle(value.dinner),
-                }),
+                knownDinner
+                  ? dinnerTitle(knownDinner.dinner)
+                  : AsyncResult.isFailure(dinner)
+                    ? "Couldn’t load dinner"
+                    : "Loading dinner…",
               ),
+            knownDinner && AsyncResult.isFailure(dinner) && h.small("Couldn’t refresh dinner"),
           ),
           h.span.class("today-tonight-link").children("Meal planner"),
         );

@@ -1,5 +1,5 @@
 import { ListCalendars, ListEventOccurrences, CalendarReadFailed } from "#queries/calendar";
-import { GetDinnerDay } from "#queries/dinners";
+import { DinnerReadFailed, GetDinnerDay } from "#queries/dinners";
 import { ListMembers, MembersReadFailed } from "#queries/list-members";
 import { BoardReadFailed, ListTaskOccurrences } from "#queries/task-board";
 import { expect, it } from "@effect/vitest";
@@ -599,6 +599,61 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
       ),
     );
   }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect(
+  "keeps the last dinner through a failed refresh and retries on the next visible minute",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(midnight);
+      const changes = yield* Queue.unbounded<"changed">();
+      let reads = 0;
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(TodayDashboardNoDeps, {
+          timeZone: props.timeZone,
+          locale: props.locale,
+        });
+
+        yield* play.expect(tonightLink).toHaveAttribute("href", "/meals?date=2026-12-02");
+        yield* play.expect(tonightLink).toHaveText(/Soup/);
+        yield* Queue.offer(changes, "changed");
+        yield* TestHost.settle;
+        expect(reads).toBe(2);
+        yield* play.expect(tonightLink).toHaveText(/Soup.*Couldn’t refresh dinner/);
+        yield* TestClock.adjust("1 minute");
+        yield* TestHost.settle;
+        yield* play.expect(tonightLink).toHaveText(/Tacos/);
+        yield* play.expect(Locator.text("Couldn’t refresh dinner")).toBeAbsent();
+        yield* TestClock.adjust("1 minute");
+        expect(reads).toBe(3);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            RefreshToday.layer,
+            noChoreWrites,
+            GetDinnerDay.toLayer(({ date }) =>
+              Effect.suspend(() => {
+                reads++;
+
+                return reads === 2
+                  ? Effect.fail(new DinnerReadFailed())
+                  : Effect.succeed({
+                      date,
+                      version: dinnerVersion,
+                      dinner: { kind: "text" as const, text: reads === 1 ? "Soup" : "Tacos" },
+                    });
+              }),
+            ),
+            ListTaskOccurrences.toLayer(() => Effect.succeed([])),
+            Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
+            ListCalendars.toLayer(() => Effect.succeed([])),
+            ListMembers.toLayer(() => Effect.succeed([])),
+            ListEventOccurrences.toLayer(() => Effect.succeed([])),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(TestHost.layer())),
 );
 
 it.effect("shows the load failure and retries to an empty day", () =>
