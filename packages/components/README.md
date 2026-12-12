@@ -721,8 +721,9 @@ FlipClock(h, {
 | `hour12`      | Locale preference  | Set `true` for 12-hour time or `false` for 00–23 hours. |
 | `showSeconds` | `false`            | Include seconds and update at each second boundary.     |
 
-If `Intl.DateTimeFormat` rejects the locale or time zone, the clock uses the
-browser defaults for both. The first reading arrives when the browser mounts
+An invalid locale falls back to the browser locale without changing the
+time zone. An invalid time zone falls back to the device zone without
+changing the locale. The first reading arrives when the browser mounts
 the clock in a visible document. Use `clock.text` for a custom plain-text
 display. Place any visual copy inside an `aria-hidden` element, since the
 `root` already exposes the whole time as a timer with live announcements off.

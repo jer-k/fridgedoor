@@ -53,6 +53,26 @@ it.layer(TestHost.layer())("FlipClock time", (it) => {
     }),
   );
 
+  it.effect("falls back independently for an invalid locale or time zone", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(midnight);
+      const props = { locale: "en_US", timeZone: "Asia/Tokyo", hour12: false };
+      const play = yield* HtmlPlay.make(FlipClockCases.utc.component, props);
+
+      const expected = (locale: string | undefined, timeZone?: string) =>
+        new Intl.DateTimeFormat(locale, {
+          timeZone,
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).format(midnight);
+
+      yield* play.expect(root).toHaveText(expected(undefined, "Asia/Tokyo"));
+      play.root.setProps({ ...props, locale: "ar-EG", timeZone: "Invalid/Zone" });
+      yield* play.expect(root).toHaveText(expected("ar-EG"));
+    }),
+  );
+
   it.effect("resamples when the displayed precision changes", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(midnight - 3_250);

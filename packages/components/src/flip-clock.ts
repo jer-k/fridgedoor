@@ -7,20 +7,33 @@ import {
 
 export { FlipClockProps } from "./flip-clock-state.ts";
 
+function clockLocale(locale: string | undefined) {
+  try {
+    return Intl.getCanonicalLocales(locale);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+
+    return undefined;
+  }
+}
+
 function timeFormatter({ locale, timeZone, hour12, showSeconds }: FlipClockProps) {
+  const locales = clockLocale(locale);
+
   const options: Intl.DateTimeFormatOptions = {
     hour: "2-digit",
     minute: "2-digit",
     second: showSeconds ? "2-digit" : undefined,
-    hourCycle: hour12 === undefined ? undefined : hour12 ? "h12" : "h23",
+    hour12: hour12 ? true : undefined,
+    hourCycle: hour12 === false ? "h23" : undefined,
   };
 
   try {
-    return new Intl.DateTimeFormat(locale, { ...options, timeZone });
+    return new Intl.DateTimeFormat(locales, { ...options, timeZone });
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
 
-    return new Intl.DateTimeFormat(undefined, options);
+    return new Intl.DateTimeFormat(locales, options);
   }
 }
 

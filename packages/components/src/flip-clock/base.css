@@ -22,7 +22,7 @@
     inset: 0;
     display: grid;
     place-items: center;
-    content: attr(data-from) / "";
+    content: attr(data-from);
     animation: fd-flip-clock-out var(--fd-flip-clock-flip-duration, 360ms) ease-in-out both;
   }
 
