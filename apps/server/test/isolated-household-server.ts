@@ -4,8 +4,13 @@ import { HttpServer } from "effect/http";
 import { createServer } from "node:http";
 import { NodeApp } from "../src/node/app.ts";
 
+/** Keep Playwright's pooled API sockets open across browser interactions. */
+const keepAliveTimeout = 60_000;
+
 NodeApp.pipe(
-  Layer.provideMerge(NodeHttpServer.layer(createServer, { host: "127.0.0.1", port: 0 })),
+  Layer.provideMerge(
+    NodeHttpServer.layer(() => createServer({ keepAliveTimeout }), { host: "127.0.0.1", port: 0 }),
+  ),
   Layer.tap((context) =>
     Effect.sync(() => {
       const { address } = Context.get(context, HttpServer.HttpServer);
