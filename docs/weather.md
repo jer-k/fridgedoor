@@ -40,7 +40,9 @@ curl --fail-with-body -X PUT "$origin/api/weather/settings" \
 ```
 
 Send `location: null` with the current version and desired unit to clear the
-stored coordinates and invalidate the cache. A committed settings change
+stored coordinates and invalidate the cache. This is a full replacement even
+when the provider is off. Saving a unit with a null location in that state
+also clears any hidden coordinates. Leave the settings unchanged to keep them. A committed settings change
 advances the version and sends `changed` on `GET /api/changes`. An identical
 write with the current or immediately preceding version is safe to retry and
 returns the current settings without emitting another change.
@@ -82,7 +84,15 @@ and `client.weather.get()`. Schemas and attribution links are exported from
 `@fridgedoor/domain/weather`. Refetch settings and weather after a shared
 change signal, and use the version to discard weather from earlier settings.
 
+While displaying enabled weather, read again once a minute and on wake,
+including after an unavailable result or a failed request. The server reuses
+fresh readings. A forecast refresh does not publish a change event. Stop
+polling on `disabled` until a settings change or reconnection.
+
 ## Attribution for displays
+
+Fresh and stale responses include `attribution` with the provider's `name`,
+`url`, `licenseUrl`, and a `convertedToFahrenheit` flag.
 
 Place a linked **Weather data by Open-Meteo** credit adjacent to the displayed
 weather. Link the CC BY 4.0 licence and indicate changes such as conversion

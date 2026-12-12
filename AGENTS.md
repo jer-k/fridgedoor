@@ -194,6 +194,11 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   trusted household network. The base Worker and PR Previews are public,
   and anyone with a URL can read and change that deployment's data. Use only
   demo data in Previews. Authentication is planned. See `docs/cloudflare.md`.
+- **Weather**: `FRIDGEDOOR_WEATHER_PROVIDER=open-meteo` opts private Node
+  installs into weather. Keep it off for Workers, demo mode, CI and
+  `NODE_ENV=test`. Use synthetic coordinates and fake providers in tests.
+  The fixed provider has a four-second timeout, a 16 KiB response limit and
+  at most one request attempt per minute per process. See `docs/weather.md`.
 - **Calendar API**: `CALENDAR_ICS_MAX_BYTES` controls the ICS upload and external calendar response limit in
   bytes (default 10 MiB). Occurrence queries accept up to 200 IDs per
   `calendars` or `members` filter. ICS import atomically upserts masters and

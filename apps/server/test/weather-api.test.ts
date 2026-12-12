@@ -2,7 +2,11 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict } from "@fridgedoor/domain/calendar";
-import { WeatherConfigurationDisabled, type WeatherLocation } from "@fridgedoor/domain/weather";
+import {
+  weatherAttribution,
+  WeatherConfigurationDisabled,
+  type WeatherLocation,
+} from "@fridgedoor/domain/weather";
 import { Context, Deferred, Effect, Fiber, Layer, Ref, Result, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -125,6 +129,7 @@ for (const { dialect, database } of databases) {
 
           const expected = {
             status: "fresh",
+            attribution: { ...weatherAttribution, convertedToFahrenheit: false },
             version: 1,
             unit: "celsius",
             ...observation,
@@ -251,6 +256,7 @@ for (const { dialect, database } of databases) {
         assert.deepEqual(first, {
           ...observation,
           status: "fresh",
+          attribution: { ...weatherAttribution, convertedToFahrenheit: true },
           version: 1,
           unit: "fahrenheit",
           temperature: 59.7,
@@ -314,6 +320,7 @@ for (const { dialect, database } of databases) {
         assert.deepEqual(yield* weather.get(), {
           ...replacement,
           status: "fresh",
+          attribution: { ...weatherAttribution, convertedToFahrenheit: false },
           version: 3,
           unit: "celsius",
           fetchedAt: "1970-01-01T00:01:00Z",

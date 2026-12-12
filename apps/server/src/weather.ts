@@ -3,6 +3,7 @@ import { Conflict } from "@fridgedoor/domain/calendar";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import {
   type HouseholdWeather,
+  weatherAttribution,
   WeatherConfigurationDisabled,
   type WeatherSettings,
   type WeatherSettingsWrite,
@@ -147,6 +148,7 @@ const make = Effect.gen(function* () {
       status: now - receivedAt < freshFor ? "fresh" : "stale",
       version,
       unit,
+      attribution: { ...weatherAttribution, convertedToFahrenheit: unit === "fahrenheit" },
       fetchedAt: new Date(fetchedAt).toISOString().slice(0, 19) + "Z",
       temperature: temperature(weather.temperature, unit),
       daily:

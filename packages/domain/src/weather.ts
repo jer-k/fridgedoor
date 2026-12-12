@@ -40,6 +40,21 @@ export const WeatherCode = Schema.Literals([
   95, 96, 99,
 ]);
 
+/** Attribution links to display next to any Open-Meteo readings. */
+export const weatherAttribution = {
+  name: "Open-Meteo",
+  url: "https://open-meteo.com/",
+  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+} as const;
+
+/** Credit and unit-conversion information for non-TypeScript clients. */
+export const WeatherCredit = Schema.Struct({
+  name: Schema.Literal(weatherAttribution.name),
+  url: Schema.Literal(weatherAttribution.url),
+  licenseUrl: Schema.Literal(weatherAttribution.licenseUrl),
+  convertedToFahrenheit: Schema.Boolean,
+});
+
 /** Weather for the current settings revision, without the household's coordinates. */
 export const HouseholdWeather = Schema.Union([
   Schema.Struct({ status: Schema.Literals(["disabled", "unavailable"]), version }),
@@ -47,6 +62,7 @@ export const HouseholdWeather = Schema.Union([
     status: Schema.Literals(["fresh", "stale"]),
     version,
     unit: WeatherUnit,
+    attribution: WeatherCredit,
     temperature: Schema.Finite,
     weatherCode: WeatherCode,
     forecastDate: DateString,
@@ -55,13 +71,6 @@ export const HouseholdWeather = Schema.Union([
     fetchedAt: UtcDateTime,
   }),
 ]);
-
-/** Attribution links to display next to any Open-Meteo readings. */
-export const weatherAttribution = {
-  name: "Open-Meteo",
-  url: "https://open-meteo.com/",
-  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-} as const;
 
 /** This installation does not permit saving a weather location. */
 export class WeatherConfigurationDisabled extends Schema.TaggedError<
