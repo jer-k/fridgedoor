@@ -61,6 +61,8 @@ Subscribe to `GET /api/changes` using server-sent events or the typed `events.ch
 
 `/meals?date=2026-12-10` opens the Monday–Sunday week containing that date and highlights Thursday. Without `date`, the planner follows the local day using the same display time zone as Today. The typed route is `AppRoute.Meals.href({ search: { date, view, density } })`. Week controls preserve `view` and `density`.
 
-For Tonight on Today, use `GetDinnerDay` from `apps/web/src/queries/dinners.ts` with `{ date }` from Today’s live clock and time zone. Invalidate the query on `HouseholdChanges` and link to the typed Meals route with the same date and display preferences. A text dinner uses `dinner.text`, and a reusable meal uses `dinner.meal.name`.
-
 For ingredient review, add the action alongside Edit dinner in `DinnerWeek` in `apps/web/src/pages/meals.ts` when `day.dinner?.kind === "meal"` and there are ingredient lines. The action can pass `day.date` and the resolved `day.dinner.meal` to the review component. The meal supplies `id`, `version`, and the ordered `ingredients`. Carry the lines through review with their quantities, spacing and order. The date slot’s `version` belongs to dinner planning. Use stable list item IDs for retrying the eventual list write.
+
+## Tonight on Today
+
+Today shows the household dinner for the display’s local date, including when a person filter is active. It reads the date slot directly, updates after dinner or meal edits on another device, and advances at local midnight or when the display wakes. Select Tonight to open that date in Meals with the current task view and display density.

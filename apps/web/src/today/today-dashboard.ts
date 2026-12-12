@@ -10,6 +10,7 @@ import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
 import { UpNextCard } from "#components/up-next-card";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
+import { GetDinnerDay } from "#queries/dinners";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
@@ -24,6 +25,8 @@ import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
 } from "../calendar/calendar-clock.ts";
+import { dinnerTitle } from "../meals/meal-draft.ts";
+import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
@@ -97,6 +100,7 @@ export class RefreshToday extends Command.Service<RefreshToday>()("today/Refresh
       : [
           ...(area === "chores" ? [] : [ListEventOccurrences, ListCalendars, ListMembers]),
           ...(area === "calendar" ? [] : [ListTaskOccurrences]),
+          ...(area === "all" ? [GetDinnerDay] : []),
         ],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
@@ -251,6 +255,7 @@ export const TodayDashboardNoDeps = Html.component({
     locale: Schema.String,
     density: Schema.optional(Schema.Literal("wall")),
     memberId: Schema.optional(Id),
+    taskViewId: Schema.optional(Schema.String),
     taskBoardHref: Schema.optional(Schema.String),
   }),
   model: Schema.Struct({
@@ -267,6 +272,11 @@ export const TodayDashboardNoDeps = Html.component({
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
     members: { query: ListMembers, args: () => ({}) },
+    dinner: {
+      query: GetDinnerDay,
+      args: ({ model: { now, day } }) => (now === null || day === null ? undefined : { date: day }),
+      dropPrevious: true,
+    },
     chores: {
       query: ListTaskOccurrences,
       args: todayQuery,
@@ -425,10 +435,10 @@ export const TodayDashboardNoDeps = Html.component({
       ) === null &&
       Subscription.make("unavailable-details", Stream.succeed(Message.UnavailableDetails())),
   ],
-  view: (h, { now, selection: storedSelection, pendingChores, choreError }) => {
-    const { timeZone, locale, density, taskBoardHref } = h.props;
+  view: (h, { now, day, selection: storedSelection, pendingChores, choreError }) => {
+    const { timeZone, locale, density, taskViewId, taskBoardHref } = h.props;
     const memberId = h.props.memberId ?? null;
-    const { calendars, members, occurrences } = h.queries;
+    const { calendars, members, occurrences, dinner } = h.queries;
     const chores = h.queries.chores;
     const range = now === null ? null : todayRange(now, timeZone);
 
@@ -508,11 +518,41 @@ export const TodayDashboardNoDeps = Html.component({
             taskBoardHref,
           });
 
+    const tonight =
+      now !== null &&
+      day !== null &&
+      h.a
+        .key("tonight")
+        .class("today-tonight")
+        .attr("href", AppRoute.Meals.href({ search: { date: day, view: taskViewId, density } }))
+        .children(
+          h.div.children(
+            h.h2("Tonight"),
+            h.span
+              .class("today-tonight-dinner")
+              .attrs({ "aria-live": "polite", dir: "auto" })
+              .children(
+                AsyncResult.match(dinner, {
+                  onInitial: () => "Loading dinner…",
+                  onFailure: () => "Couldn’t load dinner",
+                  onSuccess: ({ value }) => dinnerTitle(value.dinner),
+                }),
+              ),
+          ),
+          h.span.class("today-tonight-link").children("Meal planner"),
+        );
+
+    const withTonight = (agenda: View.Content<typeof Message.Type>) =>
+      h.div.class("today-agenda-stack").children(tonight, agenda);
+
     const supportingCards = (agenda: View.Content<typeof Message.Type>) =>
       h.div
         .key("today-supporting")
         .class("today-supporting")
-        .children(agenda, h.div.key("today-chores").class("today-chores").children(choresCard));
+        .children(
+          withTonight(agenda),
+          h.div.key("today-chores").class("today-chores").children(choresCard),
+        );
 
     const calendarFeedback = (agenda: View.Content<typeof Message.Type>) =>
       h.div.class("today-calendar").children(supportingCards(agenda));
@@ -534,7 +574,7 @@ export const TodayDashboardNoDeps = Html.component({
         );
 
         return memberId !== null && (roster === undefined || !hasMember(roster, memberId))
-          ? retryMembers
+          ? withTonight(retryMembers)
           : calendarFeedback(retryMembers);
       }
 
@@ -717,6 +757,7 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
       ListCalendars.layer,
       ListEventOccurrences.layer,
       ListMembers.layer,
+      GetDinnerDay.layer,
       ListTaskOccurrences.layer,
       HouseholdChanges.layer,
       RefreshToday.layer,

@@ -1,4 +1,10 @@
+import { GetDinnerDay } from "#queries/dinners";
 import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calendar/model";
+import { Effect } from "effect";
+
+export const emptyDinner = GetDinnerDay.toLayer(({ date }) =>
+  Effect.succeed({ date, version: null, dinner: null }),
+);
 
 export function allDay(id: string, from: string, to: string): Occurrence {
   const start = DateValue.make({ value: from });

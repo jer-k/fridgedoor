@@ -40,6 +40,12 @@ function todayHttp(
 
       const respond = (response: Response) => HttpClientResponse.fromWeb(request, response);
 
+      if (url.pathname.startsWith("/api/dinners/")) {
+        const date = url.pathname.slice("/api/dinners/".length);
+
+        return respond(Response.json({ date, version: null, dinner: null }));
+      }
+
       switch (url.pathname) {
         case "/api/changes": {
           const body = yield* Stream.toReadableStreamEffect(changes);
