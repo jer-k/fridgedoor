@@ -105,6 +105,7 @@ interface MeasuredBox {
 }
 
 interface ScrollBox extends MeasuredBox {
+  matches?(selector: string): boolean;
   scrollTop: number;
   readonly clientHeight: number;
 }
@@ -114,14 +115,12 @@ interface HorizontalBox {
 }
 
 interface HorizontalFrame extends HorizontalBox {
+  matches?(selector: string): boolean;
   scrollLeft: number;
   readonly clientLeft: number;
   readonly clientWidth: number;
   readonly scrollWidth: number;
 }
-
-/** Ref for checking focus anywhere inside this grid before initial positioning. */
-export const TimeGridRootRef = Renderer.ref<{ matches(selector: string): boolean }>("TimeGridRoot");
 
 /** Ref for the nested scrolling element. */
 export const TimeGridScrollerRef = Renderer.ref<ScrollBox>("TimeGridScroller");
@@ -187,21 +186,22 @@ export const ScrollTimeGrid = Command.make(
         const column =
           day === undefined ? Option.none() : yield* refs.lookup(TimeGridColumnRef.at(day));
 
-        if (skipWhenFocused) {
-          const root = yield* refs.lookup(TimeGridRootRef);
-
-          if (Option.isSome(root) && "matches" in root.value && root.value.matches(":focus-within"))
-            return;
+        if (!skipWhenFocused || !scroller.matches?.(":focus-within")) {
+          const bounds = axis.value.getBoundingClientRect();
+          scroller.scrollTop +=
+            bounds.top -
+            scroller.getBoundingClientRect().top +
+            (bounds.height * minutes) / 1440 -
+            scroller.clientHeight / 4;
         }
 
-        const bounds = axis.value.getBoundingClientRect();
-        scroller.scrollTop +=
-          bounds.top -
-          scroller.getBoundingClientRect().top +
-          (bounds.height * minutes) / 1440 -
-          scroller.clientHeight / 4;
-
-        if (Option.isSome(frame) && Option.isSome(column)) revealColumn(frame.value, column.value);
+        if (
+          Option.isSome(frame) &&
+          Option.isSome(column) &&
+          (!skipWhenFocused || !frame.value.matches?.(":focus-within"))
+        ) {
+          revealColumn(frame.value, column.value);
+        }
       }),
     ),
 );
@@ -456,9 +456,7 @@ export const timeGridBehavior: TimeGridBehavior = {
 
       const next = $.evolve({ now, clockKey: key });
 
-      return $.model.now === null && $.model.tabStop === null
-        ? next.run(scroll($.props, now, true))
-        : next;
+      return $.model.now === null ? next.run(scroll($.props, now, true)) : next;
     },
     RequestedScrollToNow: ($) =>
       $.run(ReadTimeGridScrollTime.make({ clockKey: clockKey($.props) })),

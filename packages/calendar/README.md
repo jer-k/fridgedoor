@@ -695,8 +695,10 @@ the displayed dates or zone change. A future grid wakes when its first
 local date arrives. The clock updates on minute boundaries while the grid
 includes today. Hiding the page pauses the timer, and showing it again
 refreshes the clock immediately. A pinned grid keeps its focus and scroll
-position at midnight. The first clock reading positions the grid unless focus
-has entered it. The initial positioning and explicit scroll requests move the
+position at midnight. The first clock reading skips each scroll area that contains
+focus. A focused day header keeps its column in view while the timeline
+still moves to its starting hour. Skipped positioning does not run on later
+ticks. Initial positioning and explicit scroll requests move the
 timeline vertically to the current wall time when today is in the range or
 `scrollToHour` (default 7).
 Consumers with a horizontally scrolling `frame` can set `scrollToCurrentDay`

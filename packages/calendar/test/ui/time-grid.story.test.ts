@@ -11,7 +11,8 @@ import {
   TimeGridDef,
   TimeGridEvents,
   TimeGridMessage,
-  TimeGridRootRef,
+  TimeGridFrameRef,
+  TimeGridColumnRef,
   TimeGridScrollerRef,
   TimeGridTargetRef,
   slotKey,
@@ -127,18 +128,32 @@ describe("TimeGrid update", () => {
 
 it.effect("checks focus again when a queued initial scroll runs", () =>
   Effect.gen(function* () {
+    let focus = "slot";
+
     const scroller = {
+      matches: (selector: string) => selector === ":focus-within" && focus === "slot",
       scrollTop: 900,
       clientHeight: 400,
       getBoundingClientRect: () => ({ top: 0, height: 400 }),
     };
 
     const axis = { getBoundingClientRect: () => ({ top: -scroller.scrollTop, height: 1440 }) };
-    let focused = false;
-    const root = { matches: (selector: string) => selector === ":focus-within" && focused };
+
+    const frame = {
+      matches: (selector: string) => selector === ":focus-within" && focus !== "outside",
+      scrollLeft: 0,
+      clientLeft: 0,
+      clientWidth: 400,
+      scrollWidth: 800,
+      getBoundingClientRect: () => ({ left: 0, right: 400 }),
+    };
+
+    const column = { getBoundingClientRect: () => ({ left: 450, right: 550 }) };
+    const day = "2026-12-28";
 
     const elements = new Map<string, unknown>([
-      [TimeGridRootRef.key, root],
+      [TimeGridFrameRef.key, frame],
+      [TimeGridColumnRef.at(day).key, column],
       [TimeGridScrollerRef.key, scroller],
       [TimeGridAxisRef.key, axis],
     ]);
@@ -149,12 +164,24 @@ it.effect("checks focus again when a queued initial scroll runs", () =>
         Effect.succeed(Option.fromUndefinedOr(elements.get(ref.key) as Node | undefined)),
     };
 
-    const initial = ScrollTimeGrid.make({ minutes: 420, skipWhenFocused: true });
+    const initial = ScrollTimeGrid.make({ minutes: 420, day, skipWhenFocused: true });
 
-    focused = true;
     yield* initial.effect.pipe(Effect.provideService(Renderer.Refs, refs));
     expect(scroller.scrollTop).toBe(900);
 
+    expect(frame.scrollLeft).toBe(0);
+
+    focus = "header";
+    yield* initial.effect.pipe(Effect.provideService(Renderer.Refs, refs));
+    expect(scroller.scrollTop).toBe(320);
+    expect(frame.scrollLeft).toBe(0);
+
+    focus = "outside";
+    yield* initial.effect.pipe(Effect.provideService(Renderer.Refs, refs));
+    expect(frame.scrollLeft).toBe(150);
+
+    focus = "slot";
+    scroller.scrollTop = 900;
     yield* ScrollTimeGrid.make({ minutes: 420 }).effect.pipe(
       Effect.provideService(Renderer.Refs, refs),
     );

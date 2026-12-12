@@ -951,7 +951,7 @@ test.describe("Calendar time views", () => {
       await expect(page).toHaveURL(url);
     });
 
-    test(`keeps keyboard focus in view when the ${view} clock starts`, async ({
+    test(`keeps early focus in view when the ${view} clock starts`, async ({
       page,
       emptyHousehold,
     }) => {
