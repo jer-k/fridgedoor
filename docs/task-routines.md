@@ -29,11 +29,14 @@ HTTP client can follow the same flow with no browser state.
    current and next. Done and skipped slots count toward finished progress.
 4. Recheck the day and personal slot before writing. Use the occurrence's
    `taskId`, `occurrenceKey`, and `partOfDay`, and always send the selected
-   `memberId`. For an Anytime step send `null` as `partOfDay` in the PUT body
-   and omit that parameter on DELETE.
+   `memberId`. Set `expectedPersonalSlot` to the same member ID in the query
+   for both PUT and DELETE. The server checks the precondition inside the
+   write transaction and returns HTTP 409 if the task became shared, the
+   assignment or part of day was removed, or the member IDs differ. For an
+   Anytime step send `null` as `partOfDay` in the PUT body and omit it on DELETE.
 
    ```sh
-   curl -fsS -X PUT "$base/api/task-completions?timeZone=America%2FLos_Angeles" \
+   curl -fsS -X PUT "$base/api/task-completions?timeZone=America%2FLos_Angeles&expectedPersonalSlot=ada" \
      -H 'Content-Type: application/json' \
      --data '{"taskId":"brush-teeth","occurrenceKey":"once","partOfDay":"morning","memberId":"ada","status":"done"}'
 
@@ -42,6 +45,7 @@ HTTP client can follow the same flow with no browser state.
      --data-urlencode 'occurrenceKey=once' \
      --data-urlencode 'partOfDay=morning' \
      --data-urlencode 'memberId=ada' \
+     --data-urlencode 'expectedPersonalSlot=ada' \
      --data-urlencode 'timeZone=America/Los_Angeles'
    ```
 
@@ -50,7 +54,5 @@ HTTP client can follow the same flow with no browser state.
    range at midnight. A client can also follow `GET /api/changes` to refetch
    on household changes.
 
-The completion endpoint also accepts `memberId` as credit on a shared slot.
-A task definition can change between a client's recheck and the write. To
-guarantee that a routine write applies to a personal slot in that race, the
-API would need a personal-slot precondition enforced in the write transaction.
+For ordinary task-board writes, omit `expectedPersonalSlot`. A PUT can use
+`memberId` to credit a member on a shared slot.

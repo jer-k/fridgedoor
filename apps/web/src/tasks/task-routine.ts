@@ -164,6 +164,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
             status,
             target: { taskId, occurrenceKey, partOfDay, memberId },
             timeZone,
+            expectedPersonalSlot: memberId,
           });
         });
 

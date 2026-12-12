@@ -474,7 +474,11 @@ test("runs today's ordered personal steps with safe completion and live undo", a
 
   const letWriteFinish = Promise.withResolvers<void>();
   let writes = 0;
+  const preconditions: Array<string | null> = [];
+
   await page.route("**/api/task-completions?*", async (route) => {
+    preconditions.push(new URL(route.request().url()).searchParams.get("expectedPersonalSlot"));
+
     if (route.request().method() === "PUT") {
       writes++;
       await letWriteFinish.promise;
@@ -500,6 +504,7 @@ test("runs today's ordered personal steps with safe completion and live undo", a
 
   await routine.getByRole("button", { name: `Undo ${first.title} (Morning)` }).press("Enter");
   await expect(mark).toBeEnabled();
+  expect(preconditions).toEqual([ada.id, ada.id]);
 
   const remoteWrite = await request.put("/api/task-completions?timeZone=UTC", {
     data: {

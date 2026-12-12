@@ -640,6 +640,10 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           memberId: ada.id,
         } as const;
 
+        const writeQuery = { timeZone, expectedPersonalSlot: ada.id };
+        const wrongMember = { timeZone, expectedPersonalSlot: max.id };
+        const payload = { ...target, status: "done" } as const;
+
         assert.deepEqual(
           adaBefore.map(({ day, partOfDay, slots }) => [day, partOfDay, slots[0]?.memberId]),
           [
@@ -647,10 +651,12 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             ["1969-12-31", "evening", ada.id],
           ],
         );
-        yield* client.tasks.complete({
-          query: { timeZone },
-          payload: { ...target, status: "done" },
-        });
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.complete({ query: wrongMember, payload })),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots(ada.id), adaBefore);
+        yield* client.tasks.complete({ query: writeQuery, payload });
 
         const [morning, evening] = yield* readSlots(ada.id);
 
@@ -659,10 +665,81 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
         assert.deepEqual(evening, adaBefore[1]);
         assert.deepEqual(yield* readSlots(max.id), maxBefore);
 
-        yield* client.tasks.undo({ query: { ...target, timeZone } });
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.undo({ query: { ...target, ...wrongMember } })),
+          Conflict,
+        );
+        assert.deepEqual((yield* readSlots(ada.id))[0], morning);
+        yield* client.tasks.undo({ query: { ...target, ...writeQuery } });
 
         assert.deepEqual(yield* readSlots(ada.id), adaBefore);
         assert.deepEqual(yield* readSlots(max.id), maxBefore);
+      }),
+    );
+
+    it.effect("rejects stale personal completion and undo after the task becomes shared", () =>
+      Effect.gen(function* () {
+        const client = yield* HttpApiClient.make(FridgedoorApi);
+
+        const ada = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Ada", colour: "#367951" },
+        });
+
+        const max = yield* client.members.create({
+          payload: { id: SecureRandom.uuidV4Unsafe(), name: "Max", colour: "#6961bd" },
+        });
+
+        const details = taskDetails({ assignees: [ada.id, max.id] });
+
+        const { id, version } = yield* client.tasks.create({
+          payload: { ...details, id: SecureRandom.uuidV4Unsafe() },
+        });
+
+        const readSlots = client.tasks
+          .occurrences({ query: taskHistory })
+          .pipe(Effect.map((items) => items.find(({ taskId }) => taskId === id)?.slots));
+
+        const target = { taskId: id, occurrenceKey: "once", memberId: ada.id } as const;
+        const personalQuery = { ...utcZone, expectedPersonalSlot: ada.id };
+
+        assert.deepEqual(
+          (yield* readSlots)?.map(({ memberId }) => memberId),
+          [ada.id, max.id],
+        );
+        yield* client.tasks.update({
+          params: { taskId: id },
+          payload: { ...details, completion: "any", version },
+        });
+        yield* client.tasks.complete({
+          query: utcZone,
+          payload: { ...target, partOfDay: null, memberId: max.id, status: "skipped" },
+        });
+
+        const shared = yield* readSlots;
+
+        assert.deepInclude(shared?.[0], { memberId: null, status: "skipped", completedBy: max.id });
+        assert.instanceOf(
+          yield* Effect.flip(
+            client.tasks.complete({
+              query: personalQuery,
+              payload: { ...target, partOfDay: null, status: "done" },
+            }),
+          ),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots, shared);
+        assert.instanceOf(
+          yield* Effect.flip(client.tasks.undo({ query: { ...target, ...personalQuery } })),
+          Conflict,
+        );
+        assert.deepEqual(yield* readSlots, shared);
+
+        yield* client.tasks.undo({ query: { ...target, ...utcZone } });
+        assert.deepInclude((yield* readSlots)?.[0], {
+          memberId: null,
+          status: "pending",
+          completedBy: null,
+        });
       }),
     );
 

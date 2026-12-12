@@ -11,7 +11,7 @@ import {
   type TaskCompletionTarget,
   type TaskOrder,
 } from "@fridgedoor/domain/tasks";
-import { Clock, Context, Effect, Layer, Predicate, Schema, Struct } from "effect";
+import { Clock, Context, Effect, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
 import {
   membersTable,
@@ -312,10 +312,24 @@ const makeTaskStore = Effect.gen(function* () {
   );
 
   const writeCompletion = Effect.fn(
-    function* (target: TaskCompletionTarget, zone: string, status?: TaskCompletion["status"]) {
+    function* (
+      target: TaskCompletionTarget,
+      zone: string,
+      status: TaskCompletion["status"] | undefined,
+      expectedPersonalSlot: string | undefined,
+    ) {
       const { taskId, occurrenceKey, partOfDay, memberId } = target;
       const task = yield* lockTask(taskId);
-      const slot = yield* Effect.fromResult(completionSlot(task, target));
+      const resolvedSlot = completionSlot(task, target);
+
+      if (
+        expectedPersonalSlot !== undefined &&
+        (memberId !== expectedPersonalSlot ||
+          Result.getOrUndefined(resolvedSlot) !== expectedPersonalSlot)
+      )
+        return yield* new Conflict({ id: taskId });
+
+      const slot = yield* Effect.fromResult(resolvedSlot);
       const part = partOfDay ?? "";
 
       const targetRows = completionRows(
@@ -397,10 +411,11 @@ const makeTaskStore = Effect.gen(function* () {
     Effect.catchTag("SqlError", Effect.die),
   );
 
-  const complete = (payload: TaskCompletion, zone: string) =>
-    writeCompletion(payload, zone, payload.status).pipe(Effect.as(payload));
+  const complete = (payload: TaskCompletion, zone: string, expectedPersonalSlot?: string) =>
+    writeCompletion(payload, zone, payload.status, expectedPersonalSlot).pipe(Effect.as(payload));
 
-  const undo = (target: TaskCompletionTarget, zone: string) => writeCompletion(target, zone);
+  const undo = (target: TaskCompletionTarget, zone: string, expectedPersonalSlot?: string) =>
+    writeCompletion(target, zone, undefined, expectedPersonalSlot);
 
   const listViews = () =>
     sql<VersionedRow>`SELECT id, data, version FROM ${views} ORDER BY id`.pipe(

@@ -19,9 +19,11 @@ export const TasksHandlers = HttpApiBuilder.group(
       .handle("remove", ({ params, query }) => store.removeTask(params.taskId, query.version))
       .handle("reorder", ({ payload }) => store.reorder(payload))
       .handle("occurrences", ({ query }) => store.occurrences(query))
-      .handle("complete", ({ payload, query }) => store.complete(payload, query.timeZone))
-      .handle("undo", ({ query: { timeZone, partOfDay, ...target } }) =>
-        store.undo({ ...target, partOfDay: partOfDay ?? null }, timeZone),
+      .handle("complete", ({ payload, query: { timeZone, expectedPersonalSlot } }) =>
+        store.complete(payload, timeZone, expectedPersonalSlot),
+      )
+      .handle("undo", ({ query: { timeZone, expectedPersonalSlot, partOfDay, ...target } }) =>
+        store.undo({ ...target, partOfDay: partOfDay ?? null }, timeZone, expectedPersonalSlot),
       );
   }),
 );
