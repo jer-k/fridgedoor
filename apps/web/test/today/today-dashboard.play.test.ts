@@ -180,6 +180,18 @@ it.effect("distinguishes live owner metadata and drops details when a calendar d
       yield* refresh;
       yield* play.expect(row).toHaveAttribute("aria-expanded", "false");
       yield* play.expect(dialog).toBeAbsent();
+
+      const dayDialog = HtmlLocator.role("dialog", { name: /^Schedule for Wednesday/ });
+      yield* play.click(eventButton(/Wednesday, December 2/));
+      yield* play.expect(dayDialog).toExist();
+      calendars = [];
+      yield* refresh;
+      yield* play.expect(dayDialog).toBeAbsent();
+      calendars = [baseCalendar];
+      yield* refresh;
+      yield* play.expect(row).toExist();
+      yield* play.expect(dayDialog).toBeAbsent();
+
       yield* play.click(row);
       yield* play.expect(detail("Ada")).toExist();
     }).pipe(

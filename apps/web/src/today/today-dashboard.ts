@@ -228,7 +228,8 @@ function visibleSelection(
   )
     return null;
 
-  if (Predicate.isTagged(selection, "Day")) return { selection, occurrence: undefined };
+  if (Predicate.isTagged(selection, "Day"))
+    return calendar.agenda.length === 0 ? null : { selection, occurrence: undefined };
 
   const { hero, agenda } = calendar;
 
