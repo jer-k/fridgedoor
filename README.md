@@ -72,6 +72,7 @@ Share a specific day and person with a link such as
 **Today** clears the date and resumes following the display at midnight.
 The person filter travels between Today and Calendar. Omit `member` for Everyone or add
 `density=wall` for the wall layout.
+
 ## Calendar settings
 
 Open **Settings → Calendars** to create a local calendar. Give it a name and
