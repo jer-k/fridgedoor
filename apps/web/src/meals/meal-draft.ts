@@ -38,11 +38,15 @@ export const MealWriteAttempt = Schema.Struct({
   status: Schema.Union([Schema.Literal("saving"), MealWriteError]),
 });
 
+export const DinnerIngredientReview = Schema.Struct({ date: DateString, meal: Meal });
+
 export const MealsMessage = UiSchema.TaggedEnum({
   ...calendarClockMessageFields,
   ReceivedDinnerChange: {},
   PickedDinnerDate: { date: Schema.optional(CalendarDate) },
   OpenedDinnerEditor: { day: DinnerDay, triggerId: Schema.String },
+  OpenedIngredientReview: DinnerIngredientReview.fields,
+  ClosedIngredientReview: {},
   OpenedNewMeal: { mealId: MealId, triggerId: Schema.String },
   OpenedMealEditor: { meal: Meal, triggerId: Schema.String },
   ChangedDinnerText: { text: Schema.String },
