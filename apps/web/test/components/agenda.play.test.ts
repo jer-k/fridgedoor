@@ -5,7 +5,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { AgendaEvents } from "../../src/components/agenda.ts";
 import { AppAgendaCases, agendaProps } from "./agenda.cases.ts";
 
-const sunday = HtmlLocator.role("button", { name: "Sunday, October 18, 2026" });
+const sunday = HtmlLocator.role("button", { name: "Sunday, October 18, 2026, Today" });
 
 const monday = HtmlLocator.role("button", { name: "Monday, October 19, 2026" });
 
@@ -79,6 +79,7 @@ it.layer(TestHost.layer())("App Agenda", (it) => {
       const play = yield* HtmlPlay.fromCase(AppAgendaCases["custom-owner"]);
 
       yield* play.expect(pottery).toHaveCount(1);
+      yield* play.expect(Locator.tag("h3")).toHaveCount(1);
       yield* play.expect(Locator.tag("strong")).toHaveCount(2);
     }),
   );

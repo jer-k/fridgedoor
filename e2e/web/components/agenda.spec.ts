@@ -37,7 +37,10 @@ test("roves across wall Agenda days and activates a continuation with the keyboa
   await page.goto(`${workbenchURL}AppAgendaExample/wall?bare`);
 
   const agenda = page.getByRole("region", { name: "Agenda" });
-  const sunday = agenda.getByRole("button", { name: "Sunday, October 18, 2026" });
+  const sunday = agenda.getByRole("button", {
+    name: "Sunday, October 18, 2026, Today",
+    exact: true,
+  });
   const monday = agenda.getByRole("button", { name: "Monday, October 19, 2026" });
   const firstTrain = agenda.getByRole("button", { name: /^10:30 PM.*Overnight train/u });
   const secondTrain = agenda.getByRole("button", { name: /^Continues.*Overnight train/u });

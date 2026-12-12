@@ -79,6 +79,7 @@
 
 .fd-agenda[data-view="agenda"] :is([data-part="day-button"], [data-part="event"])[data-selected] {
   border-color: var(--fd-orchard-control-border);
+  box-shadow: inset 0 0 0 2px var(--fd-orchard-control-border);
   background: var(--fd-orchard-accent-surface);
 }
 

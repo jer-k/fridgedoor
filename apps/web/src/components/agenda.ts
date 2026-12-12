@@ -36,6 +36,8 @@ export { AgendaEvents };
 
 /** Render an Agenda and forward its day and occurrence presses to the parent. */
 export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> & {
+  /** Match day headings to their surrounding section. Defaults to h2. */
+  readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
   /** Optional decorative content for a known owner. Agenda includes the owner's name in the row label. */
   readonly renderOwner?: (owner: AgendaOwner) => View.Content<M>;
 };
@@ -48,7 +50,7 @@ const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
  */
 export function Agenda<M>(
   h: Html.H<M>,
-  { key, props, onEmit, onFailure, renderOwner }: AgendaOptions<M>,
+  { key, props, onEmit, onFailure, renderOwner, headingLevel = 2 }: AgendaOptions<M>,
 ) {
   const { occurrences, calendars, members, ...display } = props;
   const { labels } = display;
@@ -79,20 +81,19 @@ export function Agenda<M>(
                 const today = labels?.today ?? "Today";
 
                 return day.group(h.li.key(day.day)).children(
-                  day
-                    .heading(h.h2)
-                    .children(
-                      day
-                        .button(h.button)
-                        .children(
-                          h.time.attr("datetime", day.day).children(day.label),
-                          isToday &&
-                            h.span
-                              .class("fd-agenda-today")
-                              .attr("aria-hidden", "true")
-                              .children(today),
-                        ),
-                    ),
+                  day.heading(h[`h${headingLevel}`]).children(
+                    day
+                      .button(h.button)
+                      .attr("aria-label", isToday ? `${day.label}, ${today}` : day.label)
+                      .children(
+                        h.time.attr("datetime", day.day).children(day.label),
+                        isToday &&
+                          h.span
+                            .class("fd-agenda-today")
+                            .attr("aria-hidden", "true")
+                            .children(today),
+                      ),
+                  ),
                   day.list(h.ul).children(
                     day.items.map((item) => {
                       const { occurrence } = item;
