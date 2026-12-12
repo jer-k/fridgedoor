@@ -5,11 +5,15 @@ import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import { ConfigProvider, Effect, Layer, Result, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { Migrator, SqlClient } from "effect/sql";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apiLayer } from "../src/api.ts";
-import { layerUrl } from "../src/node/database.ts";
+import { migrations } from "../src/migrations/index.ts";
+import { listAislesTable, listItemAssignmentsTable } from "../src/migrations/list-aisles.ts";
+import { listItemsTable, listsTable } from "../src/migrations/lists.ts";
+import { clientLayer, layerUrl } from "../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
 import { isolatedPostgresUrl } from "./isolated-postgres.ts";
@@ -56,6 +60,365 @@ const databases = [
   ["sqlite", undefined],
   ...(pgUrl === undefined ? [] : [["pg", pgUrl] as const]),
 ] as const;
+
+const produce = { id: "produce", name: "Produce" };
+
+const pantry = { id: "pantry", name: "Pantry" };
+
+const migrateBeforeAisles = Migrator.make({})({
+  loader: Migrator.fromRecord(
+    Object.fromEntries(
+      Object.entries(migrations).filter(([key]) => Number(key.split("_")[0]) <= 16),
+    ),
+  ),
+  table: "fridgedoor_migrations",
+});
+
+describe.each(databases)("%s shopping by aisle HTTP API", (_, pg) => {
+  it.effect(
+    "upgrades a flat list, persists placements and preserves flat checks, undo and copying",
+    () =>
+      Effect.gen(function* () {
+        const url = yield* isolatedDatabase(pg);
+        const legacyList = { ...groceries, version: "original-list-version" };
+        const legacyItem = { ...limes, checked: true, version: "original-item-version" };
+        const itemParams = { ...params, itemId: limes.id };
+
+        yield* Effect.gen(function* () {
+          yield* migrateBeforeAisles;
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`
+          INSERT INTO ${sql(listsTable)} (id, name, original_name, version)
+          VALUES (${legacyList.id}, ${legacyList.name}, ${legacyList.name}, ${legacyList.version})
+        `;
+          yield* sql`
+          INSERT INTO ${sql(listItemsTable)} (list_id, id, text, original_text, checked, position, version)
+          VALUES (${legacyList.id}, ${limes.id}, ${limes.text}, ${limes.text}, 1, 0, ${legacyItem.version})
+        `;
+        }).pipe(Effect.provide(clientLayer(url)));
+
+        const saved = yield* Effect.gen(function* () {
+          const { lists, listTemplates } = yield* api;
+          const initial = yield* lists.getGrouped({ params });
+          const [unassigned] = initial.unassigned;
+          assert.isDefined(unassigned);
+          assert.deepEqual(initial.aisles, []);
+          assert.deepEqual(yield* lists.get({ params }), { ...legacyList, items: [legacyItem] });
+
+          const first = yield* lists.createAisle({ params, payload: produce });
+          const second = yield* lists.createAisle({ params, payload: pantry });
+
+          const placement = yield* lists.assignItemAisle({
+            params: itemParams,
+            payload: { aisleId: produce.id, assignmentVersion: unassigned.assignmentVersion },
+          });
+
+          const batch = {
+            requestId: "produce-paste",
+            items: [tortillas, { id: "apples", text: "Apples" }],
+          };
+
+          assert.deepEqual(yield* lists.addItems({ params, payload: batch }), {
+            added: [tortillas.id, "apples"],
+            skipped: [],
+          });
+          const grouped = yield* lists.getGrouped({ params });
+          const [tortilla, apples] = grouped.unassigned;
+          assert.isDefined(tortilla);
+          assert.isDefined(apples);
+          assert.equal(tortilla.aisleId, null);
+
+          const applesPlacement = yield* lists.assignItemAisle({
+            params: { ...params, itemId: apples.id },
+            payload: { aisleId: produce.id, assignmentVersion: apples.assignmentVersion },
+          });
+
+          assert.deepEqual(
+            grouped.aisles.map(({ items, ...aisle }) => [aisle, items]),
+            [
+              [first, [{ ...legacyItem, ...placement }]],
+              [second, []],
+            ],
+          );
+
+          const order = yield* lists.reorderAisles({
+            params,
+            payload: { aisleIds: [pantry.id, produce.id], version: grouped.aislesVersion },
+          });
+
+          assert.notEqual(order.version, grouped.aislesVersion);
+          assert.deepEqual(yield* lists.reorderAisles({ params, payload: order }), order);
+          const read = yield* lists.getGrouped({ params });
+          assert.deepEqual(read.aisles, [
+            { ...second, items: [] },
+            {
+              ...first,
+              items: [
+                { ...apples, ...applesPlacement },
+                { ...legacyItem, ...placement },
+              ],
+            },
+          ]);
+          assert.deepEqual(
+            (yield* lists.get({ params })).items.map(({ id }) => id),
+            [tortillas.id, apples.id, limes.id],
+          );
+
+          const undo = yield* lists.updateItem({
+            params: itemParams,
+            payload: { text: limes.text, checked: false, version: legacyItem.version },
+          });
+
+          const template = yield* listTemplates.create({
+            payload: { id: "weekly-store", name: "Weekly store", sourceListId: groceries.id },
+          });
+
+          assert.deepEqual(template.items, [limes.text, tortillas.text, apples.text]);
+
+          const copy = yield* listTemplates.instantiate({
+            params: { templateId: template.id },
+            payload: { id: "store-copy", name: "Store copy" },
+          });
+
+          const copied = yield* lists.getGrouped({ params: { listId: copy.id } });
+          assert.deepEqual(copied.aisles, []);
+          assert.deepEqual(
+            copied.unassigned.map(({ text, checked, aisleId }) => [text, checked, aisleId]),
+            [
+              [limes.text, false, null],
+              [tortillas.text, false, null],
+              [apples.text, false, null],
+            ],
+          );
+
+          return { first, second, order, placement, apples, applesPlacement, tortilla, undo };
+        }).pipe(Effect.provide(server(url)));
+
+        yield* Effect.gen(function* () {
+          const { lists } = yield* api;
+          const grouped = yield* lists.getGrouped({ params });
+          assert.deepEqual(grouped, {
+            ...legacyList,
+            aislesVersion: saved.order.version,
+            aisles: [
+              { ...saved.second, items: [] },
+              {
+                ...saved.first,
+                items: [
+                  { ...saved.undo, ...saved.placement },
+                  { ...saved.apples, ...saved.applesPlacement },
+                ],
+              },
+            ],
+            unassigned: [saved.tortilla],
+          });
+        }).pipe(Effect.provide(server(url)));
+      }),
+  );
+
+  it.effect("rejects stale and cross-list writes and cleans up without reusing IDs", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      const aisleParams = { ...params, aisleId: produce.id };
+      const itemParams = { ...params, itemId: limes.id };
+
+      yield* Effect.gen(function* () {
+        const { lists } = yield* api;
+        const list = yield* lists.create({ payload: groceries });
+        const other = yield* lists.create({ payload: { id: "other-store", name: "Other store" } });
+        yield* lists.createAisle({ params: { listId: other.id }, payload: produce });
+        const item = yield* lists.addItem({ params, payload: limes });
+        const initial = yield* lists.getGrouped({ params });
+        const [unassigned] = initial.unassigned;
+        assert.isDefined(unassigned);
+
+        const assign = (aisleId: string | null, assignmentVersion = unassigned.assignmentVersion) =>
+          lists.assignItemAisle({ params: itemParams, payload: { aisleId, assignmentVersion } });
+
+        assert.deepEqual(yield* Effect.flip(assign(produce.id)), new NotFound({ id: produce.id }));
+        assert.deepEqual(yield* assign(null), {
+          aisleId: null,
+          assignmentVersion: unassigned.assignmentVersion,
+        });
+
+        const create = lists.createAisle({ params, payload: produce });
+        const [aisle, replay] = yield* Effect.all([create, create], { concurrency: "unbounded" });
+        assert.deepEqual(aisle, replay);
+        yield* lists.createAisle({ params, payload: pantry });
+
+        const renamed = yield* lists.updateAisle({
+          params: aisleParams,
+          payload: { name: "Fruit and vegetables", version: aisle.version },
+        });
+
+        assert.deepEqual(yield* create, renamed);
+        assert.deepEqual(
+          yield* Effect.flip(
+            lists.createAisle({ params, payload: { id: produce.id, name: renamed.name } }),
+          ),
+          new Conflict({ id: produce.id }),
+        );
+        assert.deepEqual(
+          yield* Effect.flip(
+            lists.removeAisle({ params: aisleParams, query: { version: aisle.version } }),
+          ),
+          new Conflict({ id: produce.id }),
+        );
+
+        const reorder = (aisleIds: readonly string[], version: string) =>
+          Effect.flip(lists.reorderAisles({ params, payload: { aisleIds, version } }));
+
+        assert.deepEqual(
+          yield* reorder([pantry.id, produce.id], initial.aislesVersion),
+          new Conflict({ id: list.id }),
+        );
+        const catalog = yield* lists.getGrouped({ params });
+        assert.deepEqual(
+          yield* reorder([produce.id], catalog.aislesVersion),
+          new Conflict({ id: list.id }),
+        );
+        assert.deepEqual(
+          yield* reorder([produce.id, "absent"], catalog.aislesVersion),
+          new Conflict({ id: list.id }),
+        );
+
+        const results = yield* Effect.all(
+          [Effect.result(assign(produce.id)), Effect.result(assign(pantry.id))],
+          { concurrency: "unbounded" },
+        );
+
+        const failed = results.filter(Result.isFailure).map(({ failure }) => failure);
+        const [winner] = results.filter(Result.isSuccess);
+        assert.deepEqual(failed, [new Conflict({ id: item.id })]);
+        assert.isDefined(winner);
+
+        const moved = yield* assign(
+          winner.success.aisleId === produce.id ? pantry.id : produce.id,
+          winner.success.assignmentVersion,
+        );
+
+        const cleared = yield* assign(null, moved.assignmentVersion);
+        assert.notEqual(cleared.assignmentVersion, unassigned.assignmentVersion);
+        assert.deepEqual(yield* Effect.flip(assign(produce.id)), new Conflict({ id: item.id }));
+
+        const assigned = yield* assign(produce.id, cleared.assignmentVersion);
+        yield* lists.removeAisle({ params: aisleParams, query: { version: renamed.version } });
+        const [afterRemoval] = (yield* lists.getGrouped({ params })).unassigned;
+        assert.isDefined(afterRemoval);
+        assert.equal(afterRemoval.aisleId, null);
+        assert.equal(afterRemoval.version, item.version);
+        assert.notEqual(afterRemoval.assignmentVersion, assigned.assignmentVersion);
+        assert.deepEqual(
+          yield* Effect.flip(assign(pantry.id, assigned.assignmentVersion)),
+          new Conflict({ id: item.id }),
+        );
+        assert.deepEqual(
+          yield* Effect.flip(assign(produce.id, afterRemoval.assignmentVersion)),
+          new NotFound({ id: produce.id }),
+        );
+        assert.deepEqual(yield* Effect.flip(create), new Conflict({ id: produce.id }));
+        assert.deepEqual(
+          (yield* lists.getGrouped({ params: { listId: other.id } })).aisles.map(
+            ({ name }) => name,
+          ),
+          [produce.name],
+        );
+
+        yield* assign(pantry.id, afterRemoval.assignmentVersion);
+        yield* lists.removeItem({ params: itemParams, query: { version: item.version } });
+        assert.deepEqual(yield* Effect.flip(assign(pantry.id)), new NotFound({ id: item.id }));
+        assert.deepEqual(
+          yield* Effect.flip(lists.addItem({ params, payload: limes })),
+          new Conflict({ id: item.id }),
+        );
+        const sql = yield* SqlClient.SqlClient;
+        assert.deepEqual(
+          yield* sql`SELECT item_id FROM ${sql(listItemAssignmentsTable)} WHERE list_id = ${list.id}`,
+          [],
+        );
+        yield* lists.remove({ params, query: { version: list.version } });
+        assert.deepEqual(
+          yield* Effect.flip(lists.getGrouped({ params })),
+          new NotFound({ id: list.id }),
+        );
+        assert.deepEqual(
+          yield* sql`SELECT id FROM ${sql(listAislesTable)} WHERE list_id = ${list.id}`,
+          [],
+        );
+      }).pipe(Effect.provide([server(url), clientLayer(url)]));
+    }),
+  );
+
+  it.effect(
+    "validates aisle HTTP payloads and publishes committed aisle and placement changes",
+    () =>
+      Effect.gen(function* () {
+        const url = yield* isolatedDatabase(pg);
+
+        yield* Effect.gen(function* () {
+          const { lists, events } = yield* api;
+          const http = yield* HttpClient.HttpClient;
+          const listPath = `/api/lists/${groceries.id}`;
+          const itemParams = { ...params, itemId: limes.id };
+          yield* lists.create({ payload: groceries });
+          yield* lists.addItem({ params, payload: limes });
+          const [item] = (yield* lists.getGrouped({ params })).unassigned;
+          assert.isDefined(item);
+
+          const invalid = [
+            HttpClientRequest.post(`${listPath}/aisles`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ id: produce.id, name: " " }),
+            ),
+            HttpClientRequest.post(`${listPath}/aisles`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ id: "bad/id", name: produce.name }),
+            ),
+            HttpClientRequest.put(`${listPath}/aisle-order`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({
+                aisleIds: [produce.id, produce.id],
+                version: "initial",
+              }),
+            ),
+            HttpClientRequest.put(`${listPath}/items/${limes.id}/aisle`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({ assignmentVersion: item.assignmentVersion }),
+            ),
+          ];
+
+          for (const request of invalid) {
+            assert.equal((yield* http.execute(request)).status, 400);
+          }
+
+          const changes = yield* events.changes();
+
+          const received = yield* changes.pipe(
+            Stream.take(3),
+            Stream.zipWithIndex,
+            Stream.tap(([change, index]) =>
+              Effect.gen(function* () {
+                if (change === "ready") {
+                  yield* lists.createAisle({ params, payload: produce });
+                } else if (index === 1) {
+                  assert.equal((yield* lists.getGrouped({ params })).aisles[0]?.id, produce.id);
+                  yield* lists.assignItemAisle({
+                    params: itemParams,
+                    payload: { aisleId: produce.id, assignmentVersion: item.assignmentVersion },
+                  });
+                } else {
+                  assert.equal(
+                    (yield* lists.getGrouped({ params })).aisles[0]?.items[0]?.id,
+                    limes.id,
+                  );
+                }
+              }),
+            ),
+            Stream.map(([change]) => change),
+            Stream.runCollect,
+          );
+
+          assert.deepEqual(received, ["ready", "changed", "changed"]);
+        }).pipe(Effect.provide(server(url)));
+      }),
+  );
+});
 
 describe.each(databases)("%s lists HTTP API", (_, pg) => {
   it.effect("persists multiple lists, checked items and batch receipts across restarts", () =>

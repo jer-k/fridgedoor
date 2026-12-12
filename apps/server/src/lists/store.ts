@@ -3,7 +3,10 @@ import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import {
   AddListItemsResult,
   type AddListItems,
+  type GroupedListItem,
+  type ListAisle,
   type ListItem,
+  type ListItemAssignment,
   type ListTemplate,
   type NewListItem,
   type SharedList,
@@ -11,6 +14,7 @@ import {
 import { Array, Context, Effect, Layer, Order, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
+import { listAislesTable, listItemAssignmentsTable } from "../migrations/list-aisles.ts";
 import {
   listBatchesTable,
   listItemsTable,
@@ -47,7 +51,32 @@ type ListDetailRow = SharedList &
       }
   );
 
+type GroupedListRow = SharedList & { readonly aislesVersion: string } & (
+    | { readonly kind: null }
+    | {
+        readonly kind: "aisle";
+        readonly entryId: string;
+        readonly label: string;
+        readonly entryVersion: string;
+      }
+    | {
+        readonly kind: "item";
+        readonly entryId: string;
+        readonly label: string;
+        readonly entryVersion: string;
+        readonly checked: number;
+        readonly aisleId: string | null;
+        readonly assignmentVersion: string | null;
+      }
+  );
+
+interface AisleRow extends ListAisle {
+  readonly original_name: string;
+}
+
 const readList = ({ id, name, version }: SharedList): SharedList => ({ id, name, version });
+
+const readAisle = ({ id, name, version }: ListAisle): ListAisle => ({ id, name, version });
 
 const readItem = ({ id, text, checked, version }: ItemRow): ListItem => ({
   id,
@@ -64,6 +93,8 @@ const makeListStore = Effect.gen(function* () {
   const { notifyChange } = yield* CalendarStore;
   const lists = sql(listsTable);
   const items = sql(listItemsTable);
+  const aisles = sql(listAislesTable);
+  const assignments = sql(listItemAssignmentsTable);
   const batches = sql(listBatchesTable);
   const templates = sql(listTemplatesTable);
   const templateItems = sql(listTemplateItemsTable);
@@ -191,6 +222,7 @@ const makeListStore = Effect.gen(function* () {
     `;
     yield* sql`DELETE FROM ${items} WHERE list_id = ${id}`;
     yield* sql`DELETE FROM ${batches} WHERE list_id = ${id}`;
+    yield* sql`DELETE FROM ${aisles} WHERE list_id = ${id}`;
     yield* notifyChange;
   }, write);
 
@@ -344,7 +376,228 @@ const makeListStore = Effect.gen(function* () {
       UPDATE ${items} SET deleted = 1, text = '', original_text = ''
       WHERE list_id = ${listId} AND id = ${id}
     `;
+    yield* sql`DELETE FROM ${assignments} WHERE list_id = ${listId} AND item_id = ${id}`;
     yield* notifyChange;
+  }, write);
+
+  const getGrouped = Effect.fn(
+    function* (id: string) {
+      const rows = yield* sql<GroupedListRow>`
+        WITH entries AS (
+          SELECT list_id, 'aisle' AS kind, id, name AS label, version, position,
+            0 AS checked, NULL AS aisle_id, NULL AS assignment_version
+          FROM ${aisles} WHERE list_id = ${id} AND name IS NOT NULL
+          UNION ALL
+          SELECT i.list_id, 'item', i.id, i.text, i.version, i.position,
+            i.checked, a.aisle_id, a.version
+          FROM ${items} i LEFT JOIN ${assignments} a ON a.list_id = i.list_id AND a.item_id = i.id
+          WHERE i.list_id = ${id} AND i.deleted = 0
+        )
+        SELECT l.id, l.name, l.version, l.aisles_version AS "aislesVersion",
+          e.kind, e.id AS "entryId", e.label, e.version AS "entryVersion", e.checked,
+          e.aisle_id AS "aisleId", e.assignment_version AS "assignmentVersion"
+        FROM ${lists} l LEFT JOIN entries e ON e.list_id = l.id
+        WHERE l.id = ${id} AND l.deleted = 0
+        ORDER BY e.kind, e.checked, e.position
+      `;
+
+      const [first] = rows;
+
+      if (first === undefined) return yield* new NotFound({ id });
+
+      const grouped = new Map<string, ListAisle & { items: GroupedListItem[] }>();
+      const unassigned: GroupedListItem[] = [];
+
+      for (const row of rows) {
+        if (row.kind === "aisle") {
+          grouped.set(row.entryId, {
+            id: row.entryId,
+            name: row.label,
+            version: row.entryVersion,
+            items: [],
+          });
+        } else if (row.kind === "item") {
+          const item = {
+            id: row.entryId,
+            text: row.label,
+            version: row.entryVersion,
+            checked: row.checked === 1,
+            aisleId: row.aisleId,
+            assignmentVersion: row.assignmentVersion ?? "initial",
+          };
+
+          if (item.aisleId === null) {
+            unassigned.push(item);
+          } else {
+            grouped.get(item.aisleId)?.items.push(item);
+          }
+        }
+      }
+
+      return {
+        ...readList(first),
+        aislesVersion: first.aislesVersion,
+        aisles: [...grouped.values()],
+        unassigned,
+      };
+    },
+    Effect.catchTag("SqlError", Effect.die),
+  );
+
+  const changedAisles = Effect.fn(function* (listId: string) {
+    const version = SecureRandom.uuidV4Unsafe();
+    yield* sql`UPDATE ${lists} SET aisles_version = ${version} WHERE id = ${listId}`;
+    yield* notifyChange;
+
+    return version;
+  });
+
+  const findAisle = Effect.fn(function* (listId: string, id: string) {
+    const [row] = yield* sql<AisleRow>`
+      SELECT id, name, version, original_name FROM ${aisles}
+      WHERE list_id = ${listId} AND id = ${id} AND name IS NOT NULL
+    `;
+
+    return row;
+  });
+
+  const createAisle = Effect.fn(function* (listId: string, id: string, name: string) {
+    yield* lockList(listId);
+    const version = SecureRandom.uuidV4Unsafe();
+
+    const [created] = yield* sql<ListAisle>`
+      INSERT INTO ${aisles} (list_id, id, name, original_name, version, position)
+      SELECT ${listId}, ${id}, ${name}, ${name}, ${version}, COALESCE(MAX(position) + 1, 0)
+      FROM ${aisles} WHERE list_id = ${listId}
+      ON CONFLICT (list_id, id) DO NOTHING RETURNING id, name, version
+    `;
+
+    if (created !== undefined) {
+      yield* changedAisles(listId);
+
+      return created;
+    }
+
+    const existing = yield* findAisle(listId, id);
+
+    if (existing?.original_name !== name) return yield* new Conflict({ id });
+
+    return readAisle(existing);
+  }, write);
+
+  const currentAisle = Effect.fn(function* (listId: string, id: string, expected: string) {
+    yield* lockList(listId);
+    const aisle = yield* findAisle(listId, id);
+
+    if (aisle === undefined) return yield* new NotFound({ id });
+
+    if (aisle.version !== expected) return yield* new Conflict({ id });
+
+    return readAisle(aisle);
+  });
+
+  const updateAisle = Effect.fn(function* (
+    listId: string,
+    id: string,
+    name: string,
+    expected: string,
+  ) {
+    const current = yield* currentAisle(listId, id, expected);
+
+    if (current.name === name) return current;
+
+    const version = SecureRandom.uuidV4Unsafe();
+    yield* sql`
+      UPDATE ${aisles} SET name = ${name}, version = ${version} WHERE list_id = ${listId} AND id = ${id}
+    `;
+    yield* changedAisles(listId);
+
+    return { id, name, version };
+  }, write);
+
+  const removeAisle = Effect.fn(function* (listId: string, id: string, expected: string) {
+    yield* currentAisle(listId, id, expected);
+    const version = SecureRandom.uuidV4Unsafe();
+    yield* sql`
+      UPDATE ${assignments} SET aisle_id = NULL, version = ${version}
+      WHERE list_id = ${listId} AND aisle_id = ${id}
+    `;
+    yield* sql`
+      UPDATE ${aisles} SET name = NULL, original_name = NULL, position = NULL
+      WHERE list_id = ${listId} AND id = ${id}
+    `;
+    yield* changedAisles(listId);
+  }, write);
+
+  const reorderAisles = Effect.fn(function* (
+    listId: string,
+    aisleIds: readonly string[],
+    expected: string,
+  ) {
+    yield* lockList(listId);
+
+    const [catalog] = yield* sql<{ aisles_version: string }>`
+      SELECT aisles_version FROM ${lists} WHERE id = ${listId}
+    `;
+
+    if (catalog?.aisles_version !== expected) return yield* new Conflict({ id: listId });
+
+    const current = yield* sql<{ id: string; position: number }>`
+      SELECT id, position FROM ${aisles} WHERE list_id = ${listId} AND name IS NOT NULL ORDER BY position
+    `;
+
+    const positions = new Map(current.map(({ id, position }) => [id, position]));
+
+    if (aisleIds.length !== positions.size || !aisleIds.every((id) => positions.has(id))) {
+      return yield* new Conflict({ id: listId });
+    }
+
+    if (aisleIds.every((id, index) => current[index]?.id === id))
+      return { aisleIds, version: expected };
+
+    for (const [position, id] of aisleIds.entries()) {
+      if (positions.get(id) !== position) {
+        yield* sql`UPDATE ${aisles} SET position = ${position} WHERE list_id = ${listId} AND id = ${id}`;
+      }
+    }
+
+    return { aisleIds, version: yield* changedAisles(listId) };
+  }, write);
+
+  const assignItemAisle = Effect.fn(function* (
+    listId: string,
+    id: string,
+    { aisleId, assignmentVersion }: ListItemAssignment,
+  ) {
+    yield* lockList(listId);
+    const item = yield* findItem(listId, id);
+
+    if (item === undefined || item.deleted === 1) return yield* new NotFound({ id });
+
+    const [current] = yield* sql<ListItemAssignment>`
+      SELECT aisle_id AS "aisleId", version AS "assignmentVersion" FROM ${assignments}
+      WHERE list_id = ${listId} AND item_id = ${id}
+    `;
+
+    if ((current?.assignmentVersion ?? "initial") !== assignmentVersion) {
+      return yield* new Conflict({ id });
+    }
+
+    if ((current?.aisleId ?? null) === aisleId) return { aisleId, assignmentVersion };
+
+    if (aisleId !== null && (yield* findAisle(listId, aisleId)) === undefined) {
+      return yield* new NotFound({ id: aisleId });
+    }
+
+    const version = SecureRandom.uuidV4Unsafe();
+    yield* sql`
+      INSERT INTO ${assignments} (list_id, item_id, aisle_id, version)
+      VALUES (${listId}, ${id}, ${aisleId}, ${version})
+      ON CONFLICT (list_id, item_id) DO UPDATE SET aisle_id = excluded.aisle_id, version = excluded.version
+    `;
+    yield* notifyChange;
+
+    return { aisleId, assignmentVersion: version };
   }, write);
 
   const listTemplates = () =>
@@ -477,6 +730,12 @@ const makeListStore = Effect.gen(function* () {
     addItems,
     updateItem,
     removeItem,
+    getGrouped,
+    createAisle,
+    updateAisle,
+    removeAisle,
+    reorderAisles,
+    assignItemAisle,
     listTemplates,
     getTemplate,
     createTemplate,

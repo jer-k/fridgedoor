@@ -24,6 +24,22 @@ export const ListsHandlers = HttpApiBuilder.group(
       )
       .handle("removeItem", ({ params, query }) =>
         store.removeItem(params.listId, params.itemId, query.version),
+      )
+      .handle("getGrouped", ({ params }) => store.getGrouped(params.listId))
+      .handle("createAisle", ({ params, payload }) =>
+        store.createAisle(params.listId, payload.id, payload.name),
+      )
+      .handle("updateAisle", ({ params, payload }) =>
+        store.updateAisle(params.listId, params.aisleId, payload.name, payload.version),
+      )
+      .handle("removeAisle", ({ params, query }) =>
+        store.removeAisle(params.listId, params.aisleId, query.version),
+      )
+      .handle("reorderAisles", ({ params, payload }) =>
+        store.reorderAisles(params.listId, payload.aisleIds, payload.version),
+      )
+      .handle("assignItemAisle", ({ params, payload }) =>
+        store.assignItemAisle(params.listId, params.itemId, payload),
       );
   }),
 );

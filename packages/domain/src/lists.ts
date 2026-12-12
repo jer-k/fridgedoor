@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { Conflict, NotFound } from "./calendar.ts";
 
-/** Opaque identifier for a list, list item, list template or batch request. */
+/** Opaque identifier for a list, list item, aisle, list template or batch request. */
 export const ListId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,128}$/u));
 
 const singleLine = (maximum: number) =>
@@ -49,6 +49,50 @@ export type ListItem = typeof ListItem.Type;
 export const SharedListDetail = Schema.Struct({
   ...SharedList.fields,
   items: Schema.Array(ListItem),
+});
+
+/** A manually named aisle in one list, with its own revision for rename and removal. */
+export const ListAisle = Schema.Struct({ id: ListId, name: ListName, version });
+
+/** Decoded aisle metadata. */
+export type ListAisle = typeof ListAisle.Type;
+
+/** An item's independent placement revision and its aisle, if assigned. */
+export const ListItemAssignment = Schema.Struct({
+  aisleId: Schema.NullOr(ListId),
+  assignmentVersion: version,
+});
+
+/** Decoded aisle placement. */
+export type ListItemAssignment = typeof ListItemAssignment.Type;
+
+/** A flat list item with the additional fields required to edit its aisle placement. */
+export const GroupedListItem = Schema.Struct({ ...ListItem.fields, ...ListItemAssignment.fields });
+
+/** Decoded item in the grouped list. */
+export type GroupedListItem = typeof GroupedListItem.Type;
+
+/** Store view with ordered aisles and unassigned items, each with unchecked items first. */
+export const GroupedSharedList = Schema.Struct({
+  ...SharedList.fields,
+  aislesVersion: version,
+  aisles: Schema.Array(
+    Schema.Struct({ ...ListAisle.fields, items: Schema.Array(GroupedListItem) }),
+  ),
+  unassigned: Schema.Array(GroupedListItem),
+});
+
+/** Decoded store view for one shared list. */
+export type GroupedSharedList = typeof GroupedSharedList.Type;
+
+/** The exact new aisle order and its catalog revision. */
+export const ListAisleOrder = Schema.Struct({
+  aisleIds: Schema.Array(ListId).check(
+    Schema.makeFilter((ids) => new Set(ids).size === ids.length, {
+      expected: "distinct aisle IDs",
+    }),
+  ),
+  version,
 });
 
 /** A batch with a retry key, distinct item IDs and optional exact active-text skipping. */
@@ -105,6 +149,8 @@ const listParams = { listId: ListId };
 
 const itemParams = { ...listParams, itemId: ListId };
 
+const aisleParams = { ...listParams, aisleId: ListId };
+
 /** Shared list reads, metadata writes, and independent item mutations. */
 export class ListsGroup extends HttpApiGroup.make("lists").add(
   HttpApiEndpoint.get("list", "/api/lists", { success: Schema.Array(SharedList) }),
@@ -152,6 +198,41 @@ export class ListsGroup extends HttpApiGroup.make("lists").add(
     params: itemParams,
     query: precondition,
     success: HttpApiSchema.NoContent,
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.get("getGrouped", "/api/lists/:listId/grouped", {
+    params: listParams,
+    success: GroupedSharedList,
+    error: missing,
+  }),
+  HttpApiEndpoint.post("createAisle", "/api/lists/:listId/aisles", {
+    params: listParams,
+    payload: Schema.Struct({ id: ListId, name: ListName }),
+    success: ListAisle.pipe(HttpApiSchema.status(201)),
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.put("updateAisle", "/api/lists/:listId/aisles/:aisleId", {
+    params: aisleParams,
+    payload: Schema.Struct({ name: ListName, ...precondition }),
+    success: ListAisle,
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.delete("removeAisle", "/api/lists/:listId/aisles/:aisleId", {
+    params: aisleParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.put("reorderAisles", "/api/lists/:listId/aisle-order", {
+    params: listParams,
+    payload: ListAisleOrder,
+    success: ListAisleOrder,
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.put("assignItemAisle", "/api/lists/:listId/items/:itemId/aisle", {
+    params: itemParams,
+    payload: ListItemAssignment,
+    success: ListItemAssignment,
     error: writeErrors,
   }),
 ) {}
