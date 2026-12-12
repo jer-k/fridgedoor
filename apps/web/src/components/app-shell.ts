@@ -1,6 +1,8 @@
 import { Predicate, Schema } from "effect";
+import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AppRoute } from "../routes.ts";
+import { wallIdleReturnLayer, WallIdleReturnNoDeps } from "./wall-idle-return.ts";
 
 export const AppShellNoDeps = Html.component({
   name: "AppShell",
@@ -27,47 +29,53 @@ export const AppShellNoDeps = Html.component({
       member: today || calendar ? route.search.member : undefined,
     };
 
-    return h.div
-      .class("app")
-      .attr("data-wall", wall ? "" : undefined)
-      .children(
-        h.nav
-          .class("app-nav")
-          .attr("aria-label", "Main navigation")
-          .children(
-            h.img
-              .class("app-mark")
-              .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
-            h.a
-              .attrs({
-                href: AppRoute.Today.href({ search: calendarSearch }),
-                "aria-current": today ? "page" : undefined,
-              })
-              .children("Today"),
-            h.a
-              .attrs({
-                href: calendar
-                  ? AppRoute.print(route)
-                  : AppRoute.Calendar.href({ search: calendarSearch }),
-                "aria-current": calendar ? "page" : undefined,
-              })
-              .children("Calendar"),
-            h.a
-              .attrs({
-                href: AppRoute.Tasks.href({ search: taskSearch }),
-                "aria-current": tasks ? "page" : undefined,
-              })
-              .children("Tasks"),
-            h.a
-              .attrs({
-                href: AppRoute.Settings.href({ search: taskSearch }),
-                "aria-current": settings ? "page" : undefined,
-              })
-              .children("Settings"),
-          ),
-        h.main.class("app-main").children(h.slots.content),
-      );
+    const content = [
+      h.nav
+        .class("app-nav")
+        .attr("aria-label", "Main navigation")
+        .children(
+          h.img
+            .class("app-mark")
+            .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
+          h.a
+            .attrs({
+              href: AppRoute.Today.href({ search: calendarSearch }),
+              "aria-current": today ? "page" : undefined,
+            })
+            .children("Today"),
+          h.a
+            .attrs({
+              href: calendar
+                ? AppRoute.print(route)
+                : AppRoute.Calendar.href({ search: calendarSearch }),
+              "aria-current": calendar ? "page" : undefined,
+            })
+            .children("Calendar"),
+          h.a
+            .attrs({
+              href: AppRoute.Tasks.href({ search: taskSearch }),
+              "aria-current": tasks ? "page" : undefined,
+            })
+            .children("Tasks"),
+          h.a
+            .attrs({
+              href: AppRoute.Settings.href({ search: taskSearch }),
+              "aria-current": settings ? "page" : undefined,
+            })
+            .children("Settings"),
+        ),
+      h.main.class("app-main").children(h.slots.content),
+    ];
+
+    return WallIdleReturnNoDeps(h, {
+      props: { route },
+      view: (idle) => {
+        const app = h.div.class("app").attr("data-wall", wall ? "" : undefined);
+
+        return (idle.enabled ? idle.zone(app) : app).children(content);
+      },
+    });
   },
 });
 
-export const AppShell = AppShellNoDeps;
+export const AppShell = AppShellNoDeps.pipe(Component.provide(wallIdleReturnLayer));

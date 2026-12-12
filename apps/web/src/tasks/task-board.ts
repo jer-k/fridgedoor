@@ -1226,7 +1226,14 @@ export const TaskBoardNoDeps = Board.make({
       ...(view === undefined ? [] : [{ value: "edit", label: "Edit view" }]),
     ];
 
-    return h.section.attrs({ "data-task-board": "", "data-density": density }).children(
+    const boardAttrs = {
+      "data-task-board": "",
+      "data-density": density,
+      "aria-busy":
+        model.pendingWrites.length > 0 || model.pendingOrder !== null ? "true" : undefined,
+    };
+
+    return h.section.attrs(boardAttrs).children(
       h.header.attr("data-part", "task-header").children(
         h.h1("Tasks"),
         dateText === undefined
