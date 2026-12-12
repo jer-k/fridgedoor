@@ -30,8 +30,12 @@
 }
 
 .fd-view-switcher .fd-view-switcher-radio:focus-visible {
-  outline: 2px solid var(--fd-orchard-focus);
+  outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
+}
+
+.fd-view-switcher-radio:active {
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 
 @media (hover: hover) {
@@ -42,6 +46,7 @@
 
 @media (forced-colors: active) {
   .fd-view-switcher-radio[data-checked] {
-    border-color: Highlight;
+    border: 3px double Highlight;
+    text-decoration: underline;
   }
 }
