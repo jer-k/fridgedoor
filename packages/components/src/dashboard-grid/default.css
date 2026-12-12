@@ -1,0 +1,35 @@
+:where([data-density="standard"]) {
+  --fd-dashboard-target: 44px;
+}
+
+:where([data-density="wall"]) {
+  --fd-dashboard-target: 56px;
+}
+
+:where([data-dashboard-grid] > [data-dashboard-widget]) {
+  padding: var(--fd-dashboard-padding, 1rem);
+  border: 1px solid var(--fd-dashboard-border, color-mix(in srgb, CanvasText 24%, Canvas));
+  border-radius: var(--fd-dashboard-radius, 1rem);
+  background: var(--fd-dashboard-surface, Canvas);
+  color: var(--fd-dashboard-ink, CanvasText);
+}
+
+:where([data-dashboard-grid] button[data-dashboard-resize]) {
+  padding: 0.35em 0.65em;
+  border: 1px solid var(--fd-dashboard-border, color-mix(in srgb, CanvasText 24%, Canvas));
+  border-radius: var(--fd-dashboard-button-radius, 0.5rem);
+  background: var(--fd-dashboard-button, ButtonFace);
+  color: var(--fd-dashboard-ink, ButtonText);
+  font: inherit;
+  cursor: pointer;
+}
+
+:where([data-dashboard-grid] button[data-dashboard-resize]):focus-visible {
+  outline: 3px solid var(--fd-dashboard-focus, Highlight);
+  outline-offset: 2px;
+}
+
+:where([data-dashboard-grid] button[data-dashboard-resize][aria-disabled="true"]) {
+  opacity: 0.55;
+  cursor: default;
+}

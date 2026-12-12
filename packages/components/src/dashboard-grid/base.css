@@ -1,0 +1,17 @@
+:where([data-dashboard-grid]) {
+  display: grid;
+  grid-auto-flow: row;
+  grid-template-columns: repeat(var(--dashboard-grid-columns, 1), minmax(0, 1fr));
+  gap: var(--dashboard-grid-gap, 0px);
+  min-inline-size: 0;
+}
+
+:where([data-dashboard-grid] > [data-dashboard-widget]) {
+  grid-column-end: span var(--dashboard-grid-span, 1);
+  min-inline-size: 0;
+}
+
+:where([data-dashboard-grid] button[data-dashboard-resize]) {
+  min-inline-size: max(44px, var(--fd-dashboard-target, 44px));
+  min-block-size: max(44px, var(--fd-dashboard-target, 44px));
+}
