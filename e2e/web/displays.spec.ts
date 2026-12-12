@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contrast } from "../support/contrast.ts";
 
 function displaySettings(page: Page) {
   const panel = page.getByRole("region", { name: "Display" });
@@ -148,6 +149,7 @@ test.describe("scheduled dim clock", () => {
     page,
     request,
   }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     const now = Date.parse("2026-12-12T06:10:00Z");
     await page.clock.install({ time: now });
     await page.clock.pauseAt(now + 1_000);
@@ -195,6 +197,13 @@ test.describe("scheduled dim clock", () => {
     await expect(wake).toBeVisible();
     await expect(page.getByRole("timer", { name: /Local time, 10:12/u })).toBeVisible();
     await expect(page).toHaveURL(today);
+
+    const clock = page.locator(".wall-night-clock");
+    const light = await contrast(clock);
+    expect(light.lightInk).toBe(true);
+    expect(light.ratio).toBeGreaterThanOrEqual(4.5);
+    await page.emulateMedia({ colorScheme: "dark" });
+    expect(await contrast(clock)).toEqual(light);
 
     await page.keyboard.press("Tab");
     await expect(wake).toBeHidden();

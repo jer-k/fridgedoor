@@ -12,8 +12,8 @@ body:has(.wall-night-clock) {
   gap: 1rem;
   padding: 1rem;
   color-scheme: dark;
-  background: color-mix(in srgb, var(--fd-orchard-canvas) 55%, black);
-  color: color-mix(in srgb, var(--fd-orchard-muted) 80%, var(--fd-orchard-canvas));
+  background: #141311;
+  color: #a39c8e;
   font-family: var(--fd-orchard-font);
   text-align: center;
 }
