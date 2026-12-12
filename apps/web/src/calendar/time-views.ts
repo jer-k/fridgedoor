@@ -2,7 +2,11 @@ import { CalendarDetails, dayDetails, eventDetails } from "#components/calendar-
 import { CalendarPager } from "#components/calendar-pager";
 import { TimeGrid, TimeGridEvents, calendarOccurrenceId } from "#components/time-grid";
 import { ListEventOccurrences } from "#queries/calendar";
-import { Member, StoredCalendar, type OccurrenceQuery } from "@fridgedoor/domain/calendar";
+import {
+  Member,
+  StoredCalendar,
+  type OccurrenceQuery as QuerySchema,
+} from "@fridgedoor/domain/calendar";
 import { Match, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, Router, Subscription, UiSchema } from "effect/ui";
@@ -32,6 +36,7 @@ const TimeViewProps = Schema.Struct({
 });
 
 type TimeViewProps = typeof TimeViewProps.Type;
+type OccurrenceQuery = typeof QuerySchema.Type;
 
 function periodQuery(props: TimeViewProps, startDay: string, count: number): OccurrenceQuery {
   const { query } = calendarDateRange(Temporal.PlainDate.from(startDay), count, props.timeZone);
@@ -141,7 +146,9 @@ export const CalendarTimeViewsNoDeps = Html.component({
       $.model.selection === null
         ? $.model
         : $.evolve({ selection: { ...$.model.selection, occurrence } }).run(
-            HtmlCommand.Focus.make({ ref: DetailClose, preventScroll: true }).pipe(Command.asNoop),
+            HtmlCommand.Focus.make({ ref: DetailClose, options: { preventScroll: true } }).pipe(
+              Command.asNoop,
+            ),
           ),
     ClosedDetails: ($) => $.evolve({ selection: null }),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),

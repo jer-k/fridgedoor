@@ -390,7 +390,7 @@ export const CalendarPageNoDeps = Html.component({
         : CalendarTimeViewsNoDeps(h, {
             key: JSON.stringify([calendarView, dayCount, member]),
             props: { ...display, route, view: calendarView, dayCount },
-            onEmit: { ClickedRetry: PageMessage.ClickedRetry },
+            onEmit: { ClickedRetry: () => PageMessage.ClickedRetry() },
           });
     };
 
