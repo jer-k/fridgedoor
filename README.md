@@ -33,6 +33,14 @@ that range. Each redirect destination is checked independently.
 `CALENDAR_ICS_ALLOWED_HOSTS` is a legacy alias. Entries from both settings
 are combined. See [CalDAV setup](docs/caldav-setup.md) for connecting an account.
 
+## Today
+
+Open **Today** in the main navigation to see the calendar for the display’s local day.
+Use `/today?density=wall` on a wall display to feature the next timed event, or an ongoing
+event when there’s nothing coming up. The remaining agenda includes all-day plans and
+other events still in progress. Select an event to see its details. Calendar and household
+changes appear automatically as the display stays open.
+
 ## Code quality
 
 Run `pnpm check` from the repo root before submitting changes. It runs

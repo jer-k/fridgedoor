@@ -4,6 +4,7 @@ import { Schema } from "effect";
 import { AppShell } from "#components/app-shell";
 import { SettingsPage } from "./pages/settings.ts";
 import { TasksPage } from "./pages/tasks.ts";
+import { TodayPage } from "./pages/today.ts";
 import { AppRoute } from "./routes.ts";
 
 export const AppMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
@@ -21,6 +22,7 @@ export const AppNoDeps = Html.component({
   ],
   view: (h, { route }) => {
     const content = AppRoute.match(route, {
+      Today: (route) => TodayPage(h, { props: { route } }),
       Tasks: (route) => TasksPage(h, { props: { route } }),
       Settings: () => SettingsPage(h, { props: {} }),
       NotFound: () =>

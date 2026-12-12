@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { Story } from "effect/ui/testing";
 import { AppMessage, AppNoDeps } from "../src/app.ts";
 import { AppRoute } from "../src/routes.ts";
@@ -16,3 +16,14 @@ it.effect("uses the changed route for shell navigation without losing the task v
       .check(({ model }) => expect(model.route).toEqual(route));
   }),
 );
+
+it("parses wall Today links and keeps task preferences in the home redirect", () => {
+  const search = { view: "by-person", density: "wall" } as const;
+
+  expect(AppRoute.parse("/today?view=by-person&density=wall")).toEqual(
+    Option.some(AppRoute.Today({ search })),
+  );
+  expect(AppRoute.parse("/?view=by-person&density=wall")).toEqual(
+    Option.some(AppRoute.Tasks({ search })),
+  );
+});

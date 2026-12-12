@@ -1,9 +1,10 @@
 import { Effect, Predicate } from "effect";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
+import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
 
 async function withHouseholdServer(
   page: Page,
@@ -89,6 +90,168 @@ async function expectNoPageOverflow(page: Page) {
     ),
   ).toBeLessThanOrEqual(0);
 }
+
+test.describe("Today dashboard", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  async function expectOrchardBeside(panel: Locator, copy: Locator) {
+    const illustration = panel.locator('img[alt=""][aria-hidden="true"]');
+    await expect(illustration).toBeVisible();
+    await expect(illustration).toHaveJSProperty("complete", true);
+    await expect(illustration).toHaveJSProperty("naturalWidth", 480);
+    await expect(panel.getByRole("img")).toHaveCount(0);
+
+    const [picture, text] = await Promise.all([illustration.boundingBox(), copy.boundingBox()]);
+
+    expect(picture!.x).toBeGreaterThanOrEqual(text!.x + text!.width - 1);
+  }
+
+  test("shows today's real calendar, inspects events and reflects a remote write", async ({
+    page,
+    request,
+    emptyHousehold,
+  }, testInfo) => {
+    await page.clock.setFixedTime(new Date("2026-12-02T18:00:00Z"));
+
+    const member = await request.post(`${emptyHousehold}/api/members`, {
+      data: { id: "ada", name: "Ada", colour: "#27634c" },
+    });
+
+    expect(member.status()).toBe(201);
+
+    const calendar = await request.post(`${emptyHousehold}/api/calendars`, {
+      data: {
+        value: { id: "family", name: "Family", colour: "#27634c", timeZone: "America/Los_Angeles" },
+        source: "local",
+        ownerId: "ada",
+      },
+    });
+
+    expect(calendar.status()).toBe(201);
+
+    const events = `${emptyHousehold}/api/calendars/family/events`;
+
+    const pickup = await request.post(events, {
+      data: {
+        event: {
+          uid: "pickup",
+          calendarId: "family",
+          title: "Library pickup",
+          start: UtcValue.make({ value: "2026-12-02T18:15:00Z" }),
+          end: UtcValue.make({ value: "2026-12-02T18:30:00Z" }),
+          location: "Library entrance",
+          description: "Bring the signed form.",
+        },
+        overrides: [],
+      },
+    });
+
+    expect(pickup.status()).toBe(201);
+
+    const holiday = await request.post(events, {
+      data: {
+        event: {
+          uid: "training",
+          calendarId: "family",
+          title: "Teacher training day",
+          start: DateValue.make({ value: "2026-12-02" }),
+          end: DateValue.make({ value: "2026-12-03" }),
+        },
+        overrides: [],
+      },
+    });
+
+    expect(holiday.status()).toBe(201);
+
+    await page.goto(`${emptyHousehold}/?view=by-person`);
+    await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person`);
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    await navigation.getByRole("link", { name: "Today" }).tap();
+    await expect(page).toHaveURL(`${emptyHousehold}/today?view=by-person`);
+    await expect(navigation.getByRole("link", { name: "Today" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    const today = page.getByRole("heading", { name: "Today", level: 1 });
+    await expect(today).toBeVisible();
+    await expect(page.getByRole("button", { name: /Library pickup/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Teacher training day/ })).toBeVisible();
+
+    const overview = page.locator(".today-overview");
+    const calendarPanel = page.getByRole("region", { name: "On the calendar" });
+    const date = "Wednesday, December 2, 2026";
+
+    await expectOrchardBeside(overview, today);
+    await expect(overview.getByText(date, { exact: true })).toBeHidden();
+    await expect(calendarPanel.getByRole("heading", { level: 3, name: date })).toBeVisible();
+    await expect(calendarPanel.getByRole("button", { name: date })).toBeVisible();
+    await expect(calendarPanel).toHaveCSS("border-top-width", "1px");
+    await expect(calendarPanel.getByRole("region", { name: "Agenda" })).toHaveCSS(
+      "border-top-width",
+      "0px",
+    );
+
+    const pickupRow = calendarPanel.getByRole("button", { name: /Library pickup/ });
+    await expect(pickupRow.getByText("Ada", { exact: true })).toBeVisible();
+
+    const initials = pickupRow.locator(".fd-member-avatar");
+
+    if (testInfo.project.name.includes("phone portrait")) {
+      await expect(initials).toBeHidden();
+    } else {
+      await expect(initials).toBeVisible();
+    }
+
+    await expectNoPageOverflow(page);
+
+    await page.goto(`${emptyHousehold}/today?view=by-person&density=wall`);
+    const remaining = page.getByRole("region", { name: "Remaining today" });
+    const heroHeading = page.getByRole("heading", { name: "Library pickup" });
+    await expect(heroHeading).toBeVisible();
+    await expect(page.getByText("In 15 min", { exact: true })).toBeVisible();
+    const owner = page.getByRole("article").getByText("Ada", { exact: true });
+    await expect(owner).toBeVisible();
+    await expect(owner.locator("..").getByText("A", { exact: true })).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    await expect(remaining.getByRole("button", { name: /Library pickup/ })).toHaveCount(0);
+    await expect(remaining.getByRole("button", { name: /Teacher training day/ })).toBeVisible();
+    await expect(remaining.getByRole("heading", { name: "Remaining today" })).toBeInViewport();
+
+    const details = page.getByRole("button", { name: "View event details" });
+    const hero = page.locator(".today-hero");
+    await expectOrchardBeside(hero, heroHeading);
+    await expectOrchardBeside(hero, details);
+    await details.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Library pickup" });
+    await expect(dialog.getByText("Library entrance")).toBeVisible();
+    await expect(dialog.getByText("Bring the signed form.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(details).toBeFocused();
+
+    const update = await request.post(events, {
+      data: {
+        event: {
+          uid: "parcel",
+          calendarId: "family",
+          title: "Collect a parcel",
+          start: UtcValue.make({ value: "2026-12-02T19:30:00Z" }),
+        },
+        overrides: [],
+      },
+    });
+
+    expect(update.status()).toBe(201);
+    await expect(remaining.getByRole("button", { name: /Collect a parcel/ })).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Tasks" })).toHaveAttribute(
+      "href",
+      "/tasks?view=by-person&density=wall",
+    );
+    await expectNoPageOverflow(page);
+  });
+});
 
 test("sets up a household, assigns the first task, completes it and undoes it", async ({
   page,

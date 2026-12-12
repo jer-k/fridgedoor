@@ -1,0 +1,27 @@
+import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calendar/model";
+
+export function allDay(id: string, from: string, to: string): Occurrence {
+  const start = DateValue.make({ value: from });
+  const end = DateValue.make({ value: to });
+  const event = Event.make({ uid: id, calendarId: "family", title: id, start, end });
+
+  return { id, uid: id, recurrenceId: start, start, end, event, overridden: false };
+}
+
+export function timed(id: string, startInstant: string, endInstant: string, calendarId = "family") {
+  const start = UtcValue.make({ value: startInstant });
+  const end = UtcValue.make({ value: endInstant });
+  const event = Event.make({ uid: id, calendarId, title: id, start, end });
+
+  return {
+    id,
+    uid: id,
+    recurrenceId: start,
+    start,
+    end,
+    event,
+    overridden: false,
+    startInstant,
+    endInstant,
+  };
+}

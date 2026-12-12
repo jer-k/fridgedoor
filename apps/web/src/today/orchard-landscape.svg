@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="264" viewBox="0 0 480 264">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#f5d6a0"/>
+      <stop offset="1" stop-color="#faecd0"/>
+    </linearGradient>
+    <clipPath id="landscape">
+      <path d="M15 204C6 161 25 111 68 78c45-35 122-43 180-55 79-17 156 1 195 51 32 40 33 104 7 142-22 32-69 35-120 35H119c-50 0-94-6-104-47Z"/>
+    </clipPath>
+    <g id="fruit-tree">
+      <path d="M0 0v-39m0 17-12-11m12 6 14-14" fill="none" stroke="#644936" stroke-linecap="round" stroke-width="4"/>
+      <path d="M-18-30c-12-4-12-20-3-26-1-10 10-18 21-13 8-9 23-4 25 7 13 4 17 18 8 26-5 5-12 6-19 3-7 6-22 8-32 3Z" fill="currentColor"/>
+      <path d="M-18-46c4-10 11-14 22-15m13 19 7-6" fill="none" stroke="#d8e0aa" stroke-linecap="round" stroke-opacity=".46" stroke-width="2"/>
+      <g fill="#e9a65d">
+        <circle cx="-14" cy="-43" r="3.1"/>
+        <circle cx="7" cy="-52" r="3.4"/>
+        <circle cx="22" cy="-41" r="3.1"/>
+        <circle cx="1" cy="-38" r="2.7"/>
+      </g>
+    </g>
+  </defs>
+  <g clip-path="url(#landscape)">
+    <path fill="url(#sky)" d="M0 0h480v264H0z"/>
+    <circle cx="333" cy="88" r="47" fill="#f3c37f"/>
+    <circle cx="333" cy="88" r="35" fill="#eda96b"/>
+    <path d="M118 87c15-4 31-5 47-2m-36 10c10-2 22-3 34-1m205 35 35-2" fill="none" stroke="#fff2d6" stroke-linecap="round" stroke-width="3"/>
+    <path d="M0 139c48-33 91-46 143-33 46 11 78 44 136 42 66-3 129-53 201-29v145H0Z" fill="#c3ca9d"/>
+    <path d="M0 173c67-29 133-25 191-13 52 11 96 4 154-16 43-15 93-14 135 11v109H0Z" fill="#a5b88e"/>
+    <path d="M0 175c58-10 100 0 156 23 52 21 97 22 151-4 59-29 111-36 173-22v92H0Z" fill="#7d9a76"/>
+    <path d="M0 222c66-3 109 15 175 18 70 3 119-18 182-30 56-11 88-3 123 15v39H0Z" fill="#547c66"/>
+    <path d="M174 264c34-29 99-42 122-61 17-13 25-26 46-37-11 12-12 26-31 43-21 18-66 27-79 55Z" fill="#e7c997"/>
+    <path d="M29 198c33-5 62 1 89 11m233-25c25-7 51-8 76-4m-35 45c18-3 33-3 47 0" fill="none" stroke="#d8dfad" stroke-linecap="round" stroke-opacity=".55" stroke-width="2"/>
+    <use href="#fruit-tree" transform="translate(226 167) scale(.36)" color="#708958"/>
+    <use href="#fruit-tree" transform="translate(248 173) scale(.44)" color="#78965e"/>
+    <use href="#fruit-tree" transform="translate(162 211) scale(.63)" color="#537d5b"/>
+    <use href="#fruit-tree" transform="translate(104 207) scale(.83)" color="#628950"/>
+    <use href="#fruit-tree" transform="translate(59 221) scale(1.02)" color="#4e7956"/>
+    <use href="#fruit-tree" transform="translate(375 212) scale(.72)" color="#608954"/>
+    <use href="#fruit-tree" transform="translate(423 227) scale(1.04)" color="#4b7658"/>
+    <g fill="#ecbd75">
+      <circle cx="118" cy="233" r="2"/>
+      <circle cx="127" cy="230" r="1.6"/>
+      <circle cx="349" cy="219" r="1.8"/>
+      <circle cx="357" cy="224" r="1.7"/>
+      <circle cx="363" cy="217" r="1.5"/>
+    </g>
+  </g>
+</svg>

@@ -14,9 +14,10 @@ export const AppShellNoDeps = Html.component({
   view: (h) => {
     const { route } = h.props;
     const search = Predicate.isTagged("NotFound")(route) ? {} : route.search;
+    const today = Predicate.isTagged("Today")(route);
     const tasks = Predicate.isTagged("Tasks")(route);
     const settings = Predicate.isTagged("Settings")(route);
-    const wall = tasks && search.density === "wall";
+    const wall = (today || tasks) && search.density === "wall";
 
     return h.div
       .class("app")
@@ -29,6 +30,12 @@ export const AppShellNoDeps = Html.component({
             h.img
               .class("app-mark")
               .attrs({ src: "/icons/fridgedoor.svg", alt: "", width: "32", height: "32" }),
+            h.a
+              .attrs({
+                href: AppRoute.Today.href({ search }),
+                "aria-current": today ? "page" : undefined,
+              })
+              .children("Today"),
             h.a
               .attrs({
                 href: AppRoute.Tasks.href({ search }),
