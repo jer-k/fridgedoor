@@ -1,6 +1,5 @@
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
-import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
 
@@ -382,22 +381,5 @@ export const migrations = {
 
     yield* sql`CREATE INDEX ${sql("fridgedoor_task_recognition_member_idx")}
       ON ${recognition}(member_id)`;
-
-    const rows = yield* sql<{
-      readonly task_id: string;
-      readonly occurrence_key: string;
-      readonly part_of_day: string;
-      readonly slot: string;
-    }>`SELECT c.task_id, c.occurrence_key, c.part_of_day, c.slot FROM ${completions} c
-      JOIN ${members} m ON m.id = c.slot
-      WHERE c.status = 'done' AND c.slot <> '' AND c.completed_by = c.slot`;
-
-    for (const row of rows) {
-      yield* sql`INSERT INTO ${recognition} (
-        task_id, occurrence_key, part_of_day, member_id, completion_version, recognition_version
-      )
-      VALUES (${row.task_id}, ${row.occurrence_key}, ${row.part_of_day}, ${row.slot},
-        ${SecureRandom.uuidV4Unsafe()}, ${SecureRandom.uuidV4Unsafe()})`;
-    }
   }),
 };

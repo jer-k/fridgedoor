@@ -576,19 +576,56 @@ describe.each([
     );
   });
 
-  it.effect("upgrades existing completions without awarding stars and persists later awards", () =>
+  it.live("only recognizes new completions across an upgrade and member ID reuse", () =>
     Effect.gen(function* () {
       const database = yield* isolatedDatabase(url);
 
       yield* seedBeforeRecognition.pipe(Effect.provide(clientLayer(database)));
 
       const { candidate, credited } = yield* Effect.gen(function* () {
-        const { taskRecognition } = yield* client;
-        const candidates = yield* taskRecognition.list({ query: {} });
-        assert.lengthOf(candidates, 1);
-        const [candidate] = candidates;
+        const { tasks, taskRecognition } = yield* client;
+        const list = taskRecognition.list({ query: {} });
+
+        const history = tasks.occurrences({
+          query: { ...zone, from: `${firstDay}T00:00:00Z`, to: `${secondDay}T00:00:00Z` },
+        });
+
+        const done = {
+          memberId: member.id,
+          completedBy: member.id,
+          status: "done",
+          at: firstAt,
+        } as const;
+
+        const complete = tasks.complete({ query: zone, payload: { ...target, status: "done" } });
+
+        assert.deepEqual(yield* list, []);
+        assert.deepEqual((yield* history).find((item) => item.taskId === target.taskId)?.slots, [
+          done,
+        ]);
+        yield* Ref.set(yield* ServerTime, Date.parse(firstAt) + 60_000);
+        yield* complete;
+        assert.deepEqual((yield* history).find((item) => item.taskId === target.taskId)?.slots, [
+          done,
+        ]);
+        assert.deepEqual(yield* list, []);
+
+        yield* tasks.undo({
+          query: {
+            ...zone,
+            taskId: target.taskId,
+            occurrenceKey: target.occurrenceKey,
+            memberId: member.id,
+          },
+        });
+        yield* complete;
+        const [candidate] = yield* list;
         assert.isDefined(candidate);
-        assert.deepInclude(candidate, { ...target, completedAt: firstAt, starredAt: null });
+        assert.deepInclude(candidate, {
+          ...target,
+          completedAt: `${firstDay}T09:01:00Z`,
+          starredAt: null,
+        });
 
         const credited = yield* taskRecognition.set({ payload: { ...candidate, starred: true } });
 
@@ -604,6 +641,33 @@ describe.each([
           yield* taskRecognition.set({ payload: { ...candidate, starred: true } }),
           credited,
         );
+
+        yield* members.remove({
+          params: { memberId: member.id },
+          query: { version: "replacement" },
+        });
+        yield* members.create({ payload: { ...member, name: "Another Ada" } });
+        assert.deepEqual(yield* taskRecognition.list({ query: {} }), []);
+        assert.instanceOf(
+          yield* taskRecognition
+            .set({ payload: { ...candidate, starred: true } })
+            .pipe(Effect.flip),
+          Conflict,
+        );
+
+        const { tasks } = yield* client;
+        yield* tasks.create({ payload: { ...details, id: "new-task" } });
+        yield* tasks.complete({
+          query: zone,
+          payload: { ...target, taskId: "new-task", status: "done" },
+        });
+        const records = yield* taskRecognition.list({ query: {} });
+        assert.lengthOf(records, 1);
+        assert.deepInclude(records[0], {
+          taskId: "new-task",
+          memberId: member.id,
+          starredAt: null,
+        });
       }).pipe(Effect.provide(server(database)));
     }),
   );
@@ -638,4 +702,10 @@ const seedBeforeRecognition = Effect.gen(function* () {
       task_id, occurrence_key, part_of_day, slot, completed_by, status, at, at_ms, local_day
     ) VALUES (${id}, 'once', '', ${slot}, ${slot || member.id}, ${status}, ${firstAt}, ${Date.parse(firstAt)}, ${firstDay})`;
   }
+
+  yield* sql`DELETE FROM ${sql(membersTable)} WHERE id = ${member.id}`;
+  yield* sql`INSERT INTO ${sql(membersTable)} (id, name, colour, version)
+    VALUES (${member.id}, 'New Ada', ${member.colour}, 'replacement')`;
+  yield* sql`INSERT INTO ${sql(taskAssigneesTable)} (task_id, member_id, position)
+    VALUES (${target.taskId}, ${member.id}, 0)`;
 });

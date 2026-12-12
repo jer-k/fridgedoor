@@ -26,6 +26,6 @@ Successful undo removes the star in the same transaction as the completion. Repl
 
 Deleting a member removes their stars and makes their historical completions ineligible even if someone reuses the ID. Task completion history is preserved. Choose a fresh member ID for a different person. Task slots are still keyed by member ID. If a reused ID is assigned to the same slot, a new done request for the existing completion is a no-op and an explicit task undo can still remove that completion.
 
-On upgrade, personal done slots with an existing member gain review versions and start with zero stars. Legacy completion records identify members by ID, so the migration matches against the members present at upgrade time.
+Only new personal completions recorded after the recognition upgrade can receive stars. The upgrade leaves existing task history unchanged. Historical member IDs may have been reused, so earlier completions stay out of review, even when a client repeats an old done request. Undoing and completing a slot again creates a new, eligible completion.
 
 Subscribe to `GET /api/changes` and refetch review records after `ready` or `changed`. Star additions and removals signal a change after commit. Retries, unchanged requests and rejected writes leave the stream silent. Completion and undo continue to use the existing task endpoints and change notifications.
