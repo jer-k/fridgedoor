@@ -3,6 +3,7 @@ import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Effect } from "effect";
 import { ListCalendars, ListEventOccurrences } from "../../src/queries/calendar.ts";
 import { ListMembers } from "../../src/queries/list-members.ts";
+import { Component } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
@@ -60,7 +61,7 @@ it.effect(
       scene
         .click(button("Refresh calendars and owners"))
         .expectExact(RefreshCalendars.make({}))
-        .resolve(RefreshCalendars, undefined);
+        .resolve(RefreshCalendars, Component.noop);
       scene.loaded("calendars", []).loaded("members", [ada]);
 
       scene.expect(calendarName).toHaveValue("Holidays");
@@ -209,7 +210,7 @@ it.effect("refreshes the calendar, occurrence and owner queries on household cha
     scene
       .subscription("changes", Message.ReceivedHouseholdChange())
       .expectExact(RefreshCalendars.make({}))
-      .resolve(RefreshCalendars, undefined)
+      .resolve(RefreshCalendars, Component.noop)
       .loaded("calendars", [])
       .loaded("members", []);
     expect(RefreshCalendars.make({}).invalidates).toEqual([
