@@ -7,10 +7,10 @@ const maxDelay = 30000;
 
 const stableConnection = Duration.toNanosUnsafe("30 seconds");
 
-export class HouseholdChanges extends Context.Service<
-  HouseholdChanges,
-  Stream.Stream<"ready" | "changed">
->()("services/HouseholdChanges") {
+export class HouseholdConnection extends Context.Service<
+  HouseholdConnection,
+  Stream.Stream<"ready" | "changed" | "disconnected">
+>()("services/HouseholdConnection") {
   static readonly layer = Layer.effect(
     this,
     Effect.flatMap(Api, (api) =>
@@ -46,8 +46,25 @@ export class HouseholdChanges extends Context.Service<
           }),
         );
 
-        return connect.pipe(Stream.concat(backoff), Stream.forever);
+        return connect.pipe(
+          Stream.concat(Stream.succeed("disconnected" as const)),
+          Stream.concat(backoff),
+          Stream.forever,
+        );
       }).pipe(Stream.share({ capacity: 1, strategy: "sliding", replay: 1 })),
     ),
   );
+}
+
+export class HouseholdChanges extends Context.Service<
+  HouseholdChanges,
+  Stream.Stream<"ready" | "changed">
+>()("services/HouseholdChanges") {
+  static readonly layer = Layer.effect(
+    this,
+    Effect.map(
+      HouseholdConnection,
+      Stream.filter((event) => event !== "disconnected"),
+    ),
+  ).pipe(Layer.provide(HouseholdConnection.layer));
 }

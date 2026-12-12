@@ -2,6 +2,7 @@ import { Route } from "effect/ui";
 import { Schema } from "effect";
 import { Id } from "@fridgedoor/domain/calendar";
 import { DisplayDensity } from "@fridgedoor/domain/displays";
+import { ListId } from "@fridgedoor/domain/lists";
 import { CalendarDate } from "./calendar/day-range.ts";
 
 const tasksSearch = {
@@ -23,6 +24,7 @@ export const AppRoute = Route.union({
     },
   }),
   Tasks: Route.make("/tasks", { search: tasksSearch }),
+  Lists: Route.make("/lists", { search: { ...tasksSearch, list: Schema.optional(ListId) } }),
   Settings: Route.make("/settings", { search: tasksSearch }),
   NotFound: Route.make("/*"),
 });

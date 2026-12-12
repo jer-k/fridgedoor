@@ -51,3 +51,11 @@ The server stores the result IDs and a SHA-256 digest of the ordered request in 
 - A stale version, a nonempty list deletion or conflicting ID reuse returns `409` with `{"_tag":"Conflict","id":"…"}`. For a conflicting batch replay, `id` is the request ID. For a reused item ID, it is the item ID.
 
 Subscribe to the household stream at `GET /api/changes`. Fetch the desired lists after `ready` or `changed`. A committed list or item mutation sends `changed`. One batch sends one signal when it adds items. Retries, unchanged writes, skipped-only batches and failed writes leave the visible data and change stream as they were.
+
+## Lists in the app
+
+Open `/lists` for the household’s lists. Link to `/lists?list=<id>` to open a particular list. Links can also carry the existing `view` and `density` preferences.
+
+Type or paste up to 100 items, one per line. Blank lines are ignored and repeated lines are added as separate items. A retry after an interrupted add uses the original request and item IDs. Tap a checked item to return it to the remaining items.
+
+The page refreshes on household changes and after reconnecting. Item and rename drafts stay in the open Lists page when you switch lists or retry a save. If a list was renamed elsewhere, review its current name before resubmitting your draft.
