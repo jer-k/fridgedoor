@@ -203,7 +203,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
           })
           .ref(TimeGridScrollerRef),
       ),
-      frame: p.part((b) => {
+      frame: p.part("div", (b) => {
         const frame = b.attr("data-part", "frame");
 
         return props.scrollToCurrentDay === true ? frame.ref(TimeGridFrameRef) : frame;
