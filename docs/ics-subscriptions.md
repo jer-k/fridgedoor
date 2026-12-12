@@ -39,9 +39,14 @@ accepted or parsed. After `422`, `GET` returns the updated error status. The
 last successful timestamp, events and revision remain available. Healthy
 unchanged checks leave calendar and event revisions intact.
 
-The server removes complete feed address references from preserved ICS
-metadata, including redirect addresses. A snapshot that copies one into event
-data is rejected. Previously synced events remain available.
+The server removes copied feed and redirect addresses from preserved ICS
+metadata. A reference can appear inside another link or in escaped text. It
+matches the same scheme, host and complete path and includes every parameter
+from the original feed address. Parameter order and extra parameters are
+allowed. A bare origin with an empty query matches only that root address
+with an empty query, so links to other pages on a redirect host remain
+available. A snapshot that copies a matching address into event data is
+rejected and previously synced events remain available.
 
 Clients can listen to `GET /api/changes` and refetch after `changed`. Content
 updates, owner writes, manual checks and changes in sync health can all affect

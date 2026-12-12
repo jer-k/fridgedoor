@@ -59,9 +59,7 @@ interface FeedUrl {
   readonly href: string;
   readonly host: string;
   readonly pathname: string;
-  readonly searchParams: Iterable<readonly [string, string]> & {
-    readonly values: () => Iterable<string>;
-  };
+  readonly searchParams: Iterable<readonly [string, string]>;
   readonly protocol: string;
   readonly username: string;
   readonly password: string;
@@ -219,9 +217,12 @@ const decodedUrl = (value: string) =>
     () => value,
   );
 
-const plainReference = /(?<![\p{L}\p{N}_.+-])(?:https?|webcals?):\/\/[^\s<>"`]+/giu;
+const referenceToken = /[^\s<>"`]+/gu;
 
-const encodedReference = /(?<![\p{L}\p{N}_.+-])(?:https?|webcals?)%3a%2f%2f[^\s<>"`&]+/giu;
+const referenceStart =
+  /(?:(?<![\p{L}\p{N}_.+-])|(?<=%(?:09|0[ad]|20|22|23|27|28|2c|2f|3b|3c|3d|3e)))(?:https?|webcals?)(:\/\/|%3a%2f%2f)/giu;
+
+const listSeparator = /(?:[,;]|%(?:09|0[ad]|20|2c|3b))$/iu;
 
 function trimUrlSuffix(value: string, suffixCharacters: string) {
   let end = value.length;
@@ -239,40 +240,121 @@ function parseReference(candidate: string) {
   return url?.username === "" && url.password === "" ? url : undefined;
 }
 
-function referenceKey(url: FeedUrl) {
+function referencePath(url: FeedUrl) {
   return JSON.stringify([
     url.protocol,
     url.host,
     trimUrlSuffix(url.pathname, "/").split("/").map(decodedUrl),
-    Array.from(url.searchParams),
   ]);
 }
 
-/** Find complete references before decoding URL escapes so escaped path text cannot create a boundary. */
+function countParameters(params: FeedUrl["searchParams"]) {
+  const counts = new Map<string, number>();
+
+  for (const pair of params) {
+    const key = JSON.stringify(pair);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  return counts;
+}
+
+interface FeedReference {
+  readonly parameters: ReadonlyArray<readonly [string, number]>;
+  readonly bareOrigin: boolean;
+}
+
+/** Decode an escaped URL component. A raw slash after it can belong to the enclosing path. */
+function referenceText(token: string, start: RegExpExecArray) {
+  if (start[1] === "://") return token;
+
+  const [encoded = ""] = token.split("&", 1);
+  const [segment = ""] = encoded.split("/", 1);
+  const path = segment.slice(start[0].length);
+  const escapedComponent = /%(?:2f|3f)/iu.test(path) && !/[?#=]/u.test(path);
+  const [candidate = ""] = decodedUrl(escapedComponent ? segment : encoded).split(/\s/u, 1);
+
+  return candidate;
+}
+
+/** Scan the outer URL and disjoint inner references. Drop an unfinished query item before the next reference. */
+function tokenHasReference(
+  token: string,
+  matches: (candidate: string, partialQuery?: boolean) => boolean,
+) {
+  const starts = token.matchAll(referenceStart);
+  const first = starts.next().value;
+
+  if (first === undefined) return false;
+
+  if (matches(referenceText(token.slice(first.index), first))) return true;
+
+  let previous = first;
+
+  for (const start of starts) {
+    const segment = token.slice(previous.index, start.index);
+    const candidate = referenceText(segment, previous);
+
+    if (listSeparator.test(segment) || candidate.includes("#")) {
+      if (matches(candidate)) return true;
+    } else {
+      const query = candidate.indexOf("?");
+
+      if (
+        query !== -1 &&
+        matches(candidate.slice(0, Math.max(query, candidate.lastIndexOf("&"))), true)
+      ) {
+        return true;
+      }
+    }
+
+    previous = start;
+  }
+
+  return previous !== first && matches(referenceText(token.slice(previous.index), previous));
+}
+
+/** Match complete feed paths with their required query parameters in any order. */
 function feedReferences(urls: ReadonlyArray<string>) {
-  const addresses = new Set(
-    urls.map((url) => referenceKey(Result.getOrThrow(Url.fromString(url)))),
-  );
+  const addresses = new Map<string, FeedReference[]>();
 
-  const matchesAddress = (value: string) => {
-    if (!value.includes("://")) return false;
+  for (const address of urls) {
+    const url: FeedUrl = Result.getOrThrow(Url.fromString(address));
+    const path = referencePath(url);
+    const parameters = Array.from(countParameters(url.searchParams));
 
+    const reference = {
+      parameters,
+      bareOrigin: parameters.length === 0 && trimUrlSuffix(url.pathname, "/") === "",
+    };
+
+    const entries = addresses.get(path);
+
+    if (entries === undefined) addresses.set(path, [reference]);
+    else entries.push(reference);
+  }
+
+  const matchesAddress = (value: string, partialQuery: boolean) => {
     const url = parseReference(value);
+    const references = url === undefined ? undefined : addresses.get(referencePath(url));
 
-    return url !== undefined && addresses.has(referenceKey(url));
+    if (url === undefined || references === undefined) return false;
+
+    const parameters = countParameters(url.searchParams);
+
+    return references.some(
+      ({ bareOrigin, parameters: required }) =>
+        (!bareOrigin || (!partialQuery && parameters.size === 0)) &&
+        required.every(([pair, count]) => (parameters.get(pair) ?? 0) >= count),
+    );
   };
 
-  const matches = (candidate: string, decode: (reference: string) => string) => {
+  const matches = (candidate: string, partialQuery = false) => {
     const trimmed = trimUrlSuffix(candidate, ".,;!?')]}");
-    const value = decode(candidate);
-    const url = parseReference(value);
-
-    if (url === undefined) return trimmed !== candidate && matchesAddress(decode(trimmed));
 
     return (
-      addresses.has(referenceKey(url)) ||
-      (trimmed !== candidate && matchesAddress(decode(trimmed))) ||
-      Array.from(url.searchParams.values()).some(matchesAddress)
+      matchesAddress(candidate, partialQuery) ||
+      (trimmed !== candidate && matchesAddress(trimmed, partialQuery))
     );
   };
 
@@ -281,12 +363,8 @@ function feedReferences(urls: ReadonlyArray<string>) {
       escaped === "n" || escaped === "N" ? "\n" : escaped,
     );
 
-    for (const [candidate] of text.matchAll(encodedReference)) {
-      if (matches(candidate, decodedUrl)) return true;
-    }
-
-    for (const [candidate] of text.matchAll(plainReference)) {
-      if (matches(candidate, (reference) => reference)) return true;
+    for (const [token] of text.matchAll(referenceToken)) {
+      if (tokenHasReference(token, matches)) return true;
     }
 
     return false;

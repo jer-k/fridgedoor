@@ -10,6 +10,9 @@ const source = "https://school.example.test/cal";
 
 const intermediate = "https://redirect.example.test/";
 
+const handoff =
+  "https://redirect.example.test/private/feed?scope=school&channel=events&channel=events";
+
 const target = "https://cdn.example.test/export?key=music%2Cclub%3Bparents%26staff";
 
 const eventLines = (uid: string, ...properties: string[]) =>
@@ -28,7 +31,7 @@ const snapshot = (...entries: string[]) => ({
     "",
   ].join("\r\n"),
   configuredUrl: source,
-  redirectUrls: [intermediate],
+  redirectUrls: [intermediate, handoff],
   validators: { effectiveUrl: target, etag: null, lastModified: null },
 });
 
@@ -47,16 +50,23 @@ layer(storeLayer)((it) => {
         `${source}endar/event/5`,
         `${source}/event/5`,
         `${source}%20trip`,
-        `${source}?view=school`,
         "https://school.example.test/Cal",
         "https://school.example.test:444/cal",
+        "http://school.example.test/cal?view=school",
         `${intermediate}meetings`,
         `${intermediate}?view=school`,
+        `${intermediate}?next=https://public.example.test/event/5`,
         "https://redirect.example.test.attendees.test/",
         `${target}s`,
         target.replace("%26", "&"),
+        handoff.replace("&channel=events", ""),
+        handoff.replace("scope=school", "scope=club"),
         `${source}%2Fevent/5`,
         encodeURIComponent(`${source}/clubs`),
+        `label%20${encodeURIComponent(`${source}%20trip`)}%20details`,
+        `https://portal.example.test/archive/${source}endar/event/5`,
+        `https://portal.example.test/archive/${encodeURIComponent(`${source}endar`)}/details`,
+        `${source}/https://public.example.test/event/5`,
       ].join(" ");
 
       yield* applyIcsFeed(
@@ -86,11 +96,22 @@ layer(storeLayer)((it) => {
 
         for (const description of [
           `Open (${source}).`,
+          `Open ${source}?view=school`,
           "Open 'WEBCALS://SCHOOL.EXAMPLE.TEST:443/cal/#details'",
           `Open <${intermediate}>`,
+          "Open https://redirect.example.test/private/feed?channel=events&view=school&scope=school&channel=events",
+          `Open ${target}&view=school`,
           `Open ${encodeURIComponent(target)}`,
+          `Open label%20${encodeURIComponent(target)}%20details`,
           `Open https://bookmark.example.test/?url=${encodeURIComponent(target)}&folder=School`,
           `Open https://bookmark.example.test/?url=${source}`,
+          `Open https://portal.example.test/archive/${source}?view=school`,
+          `Open https://portal.example.test/archive/${encodeURIComponent(target)}/details`,
+          `Open https://portal.example.test/archive/${target}&next=https://public.example.test/event/5`,
+          `Open https://portal.example.test/reader#${encodeURIComponent(`${source}?view=school`)}`,
+          `Open ${source}\\,https://public.example.test/event/5`,
+          `Open https://public.example.test/event/5\\,${source}`,
+          `Open ${target}\\,https://public.example.test/event/5`,
           "Open https://cdn.example.test/export?key=music\\,club\\;parents%26staff",
         ]) {
           const rejected = yield* applyIcsFeed(
@@ -128,7 +149,7 @@ layer(storeLayer)((it) => {
             "TRIGGER:-PT10M",
             `X-SOURCE:${intermediate}\\nSee the calendar details`,
             `X-EVENT-PAGE:${intermediate}event/5`,
-            `X-REFERENCE:${encodeURIComponent(target)}`,
+            `X-REFERENCE:https://portal.example.test/reader#${encodeURIComponent(handoff + "&view=school")}`,
             "END:VALARM",
           ),
         ),
@@ -164,7 +185,11 @@ layer(storeLayer)((it) => {
 
         const unsafe = eventLines(uid, recurrenceId, `LOCATION:${intermediate}`);
 
-        for (const entries of [[unsafe], [master, unsafe], [eventLines(source, recurrenceId)]]) {
+        for (const entries of [
+          [unsafe],
+          [master, unsafe],
+          [eventLines(`${source}?view=school`, recurrenceId)],
+        ]) {
           const rejected = yield* applyIcsFeed(
             id,
             current.version,
