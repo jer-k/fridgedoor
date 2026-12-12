@@ -27,7 +27,7 @@ const offsetProperty = "--pull-to-refresh-offset";
 const slop = 8;
 
 const ignoredTargets =
-  "button, a[href], input, select, textarea, label, summary, [contenteditable], [role='button'], [role='link'], [data-pull-to-refresh-ignore]";
+  "button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable='false']), [role='button'], [role='link'], [data-pull-to-refresh-ignore]";
 
 interface Pull {
   readonly id: number;
@@ -38,6 +38,8 @@ interface Pull {
 
 /** Leave nested scrollers, selections and interactive descendants in charge of their input. */
 const canStart = (node: HTMLElement, view: Window, event: TouchEvent) => {
+  if (!/^(auto|scroll|overlay)$/.test(view.getComputedStyle(node).overflowY)) return false;
+
   for (const target of event.composedPath()) {
     if (target === node) break;
 

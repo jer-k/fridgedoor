@@ -19,21 +19,20 @@ const Host = Html.component({
       props: h.props,
       onEmit: { RequestedRefresh: PullToRefreshEvents.RequestedRefresh },
       view: (pullToRefresh) =>
-        pullToRefresh
-          .root(h.div)
-          .children(
-            pullToRefresh.refresh(h.button).children("Refresh"),
-            pullToRefresh
-              .viewport(h.div)
-              .children(
-                pullToRefresh.indicator(h.div).children("Pull"),
-                h.p("Inventory"),
-                h.button("Nested control"),
-                h.div.style({ overflowY: "auto" }).class("nested-scroll").children(h.p("Notes")),
-                h.div.attr("data-pull-to-refresh-ignore", "").children("Ignored"),
-              ),
-            pullToRefresh.announcer(h.p).children(pullToRefresh.refreshing ? "Refreshing" : ""),
-          ),
+        pullToRefresh.root(h.div).children(
+          pullToRefresh.refresh(h.button).children("Refresh"),
+          pullToRefresh
+            .viewport(h.div)
+            .style({ overflowY: "auto" })
+            .children(
+              pullToRefresh.indicator(h.div).children("Pull"),
+              h.p("Inventory"),
+              h.button("Nested control"),
+              h.div.style({ overflowY: "auto" }).class("nested-scroll").children(h.p("Notes")),
+              h.div.attr("data-pull-to-refresh-ignore", "").children("Ignored"),
+            ),
+          pullToRefresh.announcer(h.p).children(pullToRefresh.refreshing ? "Refreshing" : ""),
+        ),
     }),
 });
 
@@ -252,5 +251,18 @@ it.effect("follows controlled busy and disabled states and releases its DOM on c
     end(viewport, 154);
     yield* flush;
     expect(events).toEqual([clicked, clicked]);
+  }),
+);
+
+it.effect("keeps page scrolling available when the viewport is not a scroll container", () =>
+  Effect.gen(function* () {
+    const { viewport, events } = yield* mount;
+    viewport.style.overflowY = "visible";
+    start(viewport);
+    expect(move(viewport, 0, 154)).toBe(true);
+    end(viewport, 154);
+    yield* flush;
+    expect(events).toEqual([]);
+    expect(pullOffset(viewport)).toBe("");
   }),
 );

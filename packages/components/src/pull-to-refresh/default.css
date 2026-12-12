@@ -30,7 +30,7 @@
 }
 
 :where(
-  [data-pull-to-refresh] > button[data-part="refresh"],
+  [data-pull-to-refresh] button[data-part="refresh"],
   [data-pull-to-refresh-viewport] > [data-part="indicator"]
 ) {
   box-sizing: border-box;
@@ -47,18 +47,18 @@
   font-weight: 700;
 }
 
-:where([data-pull-to-refresh] > button[data-part="refresh"]) {
+:where([data-pull-to-refresh] button[data-part="refresh"]) {
   cursor: pointer;
 }
 
-:where([data-pull-to-refresh] > button[data-part="refresh"][aria-disabled="true"]) {
+:where([data-pull-to-refresh] button[data-part="refresh"][aria-disabled="true"]) {
   opacity: 0.55;
   cursor: default;
 }
 
 :where(
   [data-pull-to-refresh-viewport],
-  [data-pull-to-refresh] > button[data-part="refresh"]
+  [data-pull-to-refresh] button[data-part="refresh"]
 ):focus-visible {
   outline: 3px solid var(--fd-pull-to-refresh-accent, light-dark(#075abb, #a5cbff));
   outline-offset: 2px;

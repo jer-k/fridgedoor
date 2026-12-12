@@ -33,7 +33,7 @@
   translate: 0 var(--pull-to-refresh-hold, 48px);
 }
 
-[data-pull-to-refresh] > button[data-part="refresh"] {
+[data-pull-to-refresh] button[data-part="refresh"] {
   min-inline-size: max(44px, var(--fd-pull-to-refresh-target, 44px));
   min-block-size: max(44px, var(--fd-pull-to-refresh-target, 44px));
 }
