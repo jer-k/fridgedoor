@@ -559,8 +559,14 @@ test.describe("Meals planner", () => {
     await expect(save).toBeDisabled();
     await dialog.getByRole("button", { name: "Keep editing my draft" }).tap();
     await expect(text).toHaveValue("My dinner draft");
+    await expect(save).toBeEnabled();
+    expect(readDay(await (await request.get(dinnerUrl)).json()).dinner).toEqual({
+      kind: "text",
+      text: "Frittata",
+    });
+    await text.fill("Reviewed dinner");
     await save.tap();
-    await expect(slot.getByText("My dinner draft")).toBeVisible();
+    await expect(slot.getByText("Reviewed dinner")).toBeVisible();
   });
 });
 

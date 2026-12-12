@@ -78,32 +78,39 @@ function MealFields(h: Html.H<Message>, draft: typeof MealDraft.cases.Meal.Type)
 }
 
 function ConflictReview(h: Html.H<Message>, current: CurrentValue) {
-  return h.div.class("meals-conflict").children(
-    h.p.attr("role", "alert").children("This changed on another device. Your draft is still here."),
-    "value" in current
-      ? [
-          h.p(h.strong("Current version")),
-          "dinner" in current.value
-            ? h.p(dinnerTitle(current.value.dinner))
-            : h.div(
-                h.p(current.value.name),
-                current.value.ingredients.length > 0 &&
-                  h.ol(current.value.ingredients.map((line) => h.li(line))),
-              ),
-          h.button
-            .class("editor-button")
-            .attr("type", "button")
-            .on("click", Message.ReviewedDinnerConflict({ version: current.value.version }))
-            .children("Keep editing my draft"),
-        ]
-      : current.unavailable
-        ? h.button
-            .class("editor-button")
-            .attr("type", "button")
-            .on("click", Message.ClickedReloadMeals())
-            .children("Reload current version")
-        : h.p.attr("role", "status").children("Loading the current version…"),
-  );
+  return h.div
+    .key("conflict")
+    .class("meals-conflict")
+    .children(
+      h.p
+        .attr("role", "alert")
+        .children("This changed on another device. Your draft is still here."),
+      "value" in current
+        ? [
+            h.p(h.strong("Current version")),
+            "dinner" in current.value
+              ? h.p(dinnerTitle(current.value.dinner))
+              : h.div(
+                  h.p(current.value.name),
+                  current.value.ingredients.length > 0 &&
+                    h.ol(current.value.ingredients.map((line) => h.li(line))),
+                ),
+            h.button
+              .class("editor-button")
+              .attr("type", "button")
+              .on("click", Message.ReviewedDinnerConflict({ version: current.value.version }), {
+                preventDefault: true,
+              })
+              .children("Keep editing my draft"),
+          ]
+        : current.unavailable
+          ? h.button
+              .class("editor-button")
+              .attr("type", "button")
+              .on("click", Message.ClickedReloadMeals())
+              .children("Reload current version")
+          : h.p.attr("role", "status").children("Loading the current version…"),
+    );
 }
 
 export function MealEditor(
@@ -182,32 +189,37 @@ export function MealEditor(
                         .attr("role", "alert")
                         .children("That meal is unavailable. Check your meal selection."),
                     status === "conflict" && ConflictReview(h, current),
-                    h.div.class("editor-actions").children(
-                      MealDraft.guards.Dinner(draft) &&
-                        draft.hasDinner &&
-                        h.button
-                          .class("editor-button editor-danger")
-                          .attr("type", "button")
-                          .disabled(!canEdit)
-                          .on("click", Message.ClickedClearDinner())
-                          .children("Clear dinner"),
-                      dialog
-                        .close(
-                          h.button.class("editor-button").attr("type", "button").disabled(busy),
-                        )
-                        .children(status === "unconfirmed" ? "Close" : "Cancel"),
-                      status === "unconfirmed"
-                        ? h.button
-                            .class("editor-button editor-primary")
+                    h.div
+                      .key("actions")
+                      .class("editor-actions")
+                      .children(
+                        MealDraft.guards.Dinner(draft) &&
+                          draft.hasDinner &&
+                          h.button
+                            .class("editor-button editor-danger")
                             .attr("type", "button")
-                            .on("click", Message.RetriedDinnerWrite())
-                            .children("Retry save")
-                        : h.button
-                            .class("editor-button editor-primary")
-                            .attr("type", "submit")
                             .disabled(!canEdit)
-                            .children(MealDraft.guards.Dinner(draft) ? "Save dinner" : "Save meal"),
-                    ),
+                            .on("click", Message.ClickedClearDinner())
+                            .children("Clear dinner"),
+                        dialog
+                          .close(
+                            h.button.class("editor-button").attr("type", "button").disabled(busy),
+                          )
+                          .children(status === "unconfirmed" ? "Close" : "Cancel"),
+                        status === "unconfirmed"
+                          ? h.button
+                              .class("editor-button editor-primary")
+                              .attr("type", "button")
+                              .on("click", Message.RetriedDinnerWrite())
+                              .children("Retry save")
+                          : h.button
+                              .class("editor-button editor-primary")
+                              .attr("type", "submit")
+                              .disabled(!canEdit)
+                              .children(
+                                MealDraft.guards.Dinner(draft) ? "Save dinner" : "Save meal",
+                              ),
+                      ),
                   ),
                 ),
             ),
