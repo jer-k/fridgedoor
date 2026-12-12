@@ -182,15 +182,16 @@ test.describe("scheduled dim clock", () => {
         end: "06:30",
       });
 
-    const read = page.waitForResponse((response) => new URL(response.url()).pathname === endpoint);
     const today = "/today?view=by-person&density=wall";
     await page.goto(today);
-    await read;
+    await expect(page.locator("[data-idle-zone]")).toBeVisible();
 
     const heading = page.getByRole("heading", { name: "Today", level: 1 });
     const wake = page.getByRole("button", { name: "Wake display" });
     await expect(heading).toBeVisible();
-    await page.clock.runFor(121_000);
+    await page.clock.runFor(119_000);
+    await expect(wake).toBeHidden();
+    await page.clock.runFor(2_000);
     await expect(wake).toBeVisible();
     await expect(page.getByRole("timer", { name: /Local time, 10:12/u })).toBeVisible();
     await expect(page).toHaveURL(today);

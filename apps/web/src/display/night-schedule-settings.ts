@@ -137,6 +137,7 @@ export const NightScheduleSettingsNoDeps = Html.component({
     const invalid = draft !== null && !validSchedule(draft);
 
     const updated =
+      !saving &&
       draft !== null &&
       saved !== null &&
       (draft.id !== saved.id || draft.version !== saved.version);
@@ -182,7 +183,14 @@ export const NightScheduleSettingsNoDeps = Html.component({
                   .on("input", ({ value }) => Message.EditedSchedule({ end: value })),
               ),
             ),
-            invalid && h.p.attr("role", "alert").children("Enter different start and end times."),
+            invalid &&
+              h.p
+                .attr("role", "alert")
+                .children(
+                  schedule.start === "" || schedule.end === ""
+                    ? "Enter both a start time and an end time."
+                    : "Enter different start and end times.",
+                ),
             h.button
               .class("display-settings-switch")
               .attr("type", "submit")

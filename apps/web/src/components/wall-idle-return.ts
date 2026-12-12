@@ -70,12 +70,7 @@ const blockers = [
 ].join(", ");
 
 function hasBlocker() {
-  return (
-    document.querySelector(blockers) !== null ||
-    document.activeElement?.matches(
-      'input:not([type="button"], [type="checkbox"], [type="radio"], [type="submit"]), select, textarea, [contenteditable]:not([contenteditable="false"])',
-    ) === true
-  );
+  return document.querySelector(blockers) !== null;
 }
 
 /** The shell also renders in standalone workbench cases. */
@@ -154,8 +149,6 @@ const observePage = (href: string, sequence: number, canReturn: boolean) =>
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           document.addEventListener("visibilitychange", report);
-          document.addEventListener("focusin", report);
-          document.addEventListener("focusout", report);
           window.addEventListener("storage", storageChanged);
           readPreferences();
         }),
@@ -163,8 +156,6 @@ const observePage = (href: string, sequence: number, canReturn: boolean) =>
           Effect.sync(() => {
             observer.disconnect();
             document.removeEventListener("visibilitychange", report);
-            document.removeEventListener("focusin", report);
-            document.removeEventListener("focusout", report);
             window.removeEventListener("storage", storageChanged);
           }),
       );
