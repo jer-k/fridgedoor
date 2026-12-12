@@ -1,0 +1,52 @@
+:where([data-density="standard"]) {
+  --fd-status-badge-text-size: 1rem;
+}
+
+:where([data-density="wall"], .app[data-wall]) {
+  --fd-status-badge-text-size: 1.375rem;
+}
+
+.fd-status-badge {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 0.45em;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: 0.2em;
+  padding-inline: 0.65em;
+  border: 1px solid var(--fd-orchard-line, var(--line));
+  border-radius: 999px;
+  background: var(--fd-orchard-surface, var(--surface));
+  color: var(--fd-orchard-muted, var(--muted));
+  color-scheme: var(--fd-orchard-color-scheme, inherit);
+  font-family: var(--fd-orchard-font, system-ui, sans-serif);
+  font-size: var(--fd-orchard-text-size, var(--fd-status-badge-text-size, 1rem));
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.fd-status-badge[data-tone="positive"] {
+  background: var(--fd-orchard-accent-surface, var(--accent-bg));
+  color: var(--fd-orchard-accent, var(--accent));
+}
+
+.fd-status-badge[data-tone="warning"] {
+  background: color-mix(in srgb, currentColor 8%, var(--fd-orchard-surface, var(--surface)));
+  color: var(--fd-orchard-warning, var(--warning));
+}
+
+.fd-status-badge > bdi {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.fd-status-badge-marker {
+  flex: none;
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  margin-block-start: calc((1lh - 0.45em) / 2);
+  border-radius: 50%;
+  background: currentColor;
+}
