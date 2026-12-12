@@ -255,7 +255,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const details = event
       ? eventDetails(h, event, locale, timeZone, {
           calendarName: calendar?.value.name,
-          owner: calendar?.ownerId ? membersById.get(calendar.ownerId) : undefined,
+          owner: calendar?.ownerId == null ? calendar?.ownerId : membersById.get(calendar.ownerId),
         })
       : selection !== null && selection.occurrence === undefined
         ? dayDetails(
