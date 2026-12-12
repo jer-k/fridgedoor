@@ -6,7 +6,7 @@ export const listAislesTable = "fridgedoor_list_aisles";
 
 export const listItemAssignmentsTable = "fridgedoor_list_item_assignments";
 
-/** Migration 19, to be registered after migrations 17 and 18. */
+/** Migration 19 adds an independent aisle catalog and item placements to shared lists. */
 export const migrateListAisles = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const aisles = sql(listAislesTable);

@@ -1,6 +1,7 @@
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import { migrateListAisles } from "./list-aisles.ts";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
 
 export const membersTable = "fridgedoor_members";
@@ -467,4 +468,5 @@ export const migrations = {
     yield* sql`CREATE INDEX ${sql("fridgedoor_departure_preparation_links_member_idx")}
       ON ${links}(member_id)`;
   }),
+  "19_list_aisles": migrateListAisles,
 };
