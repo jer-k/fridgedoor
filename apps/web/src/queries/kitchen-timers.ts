@@ -15,9 +15,15 @@ const TimedKitchenTimerList = Schema.Struct({
 
 export type TimedKitchenTimerList = typeof TimedKitchenTimerList.Type;
 
+/** Discard unwatched results so a new dim session cannot replay timers dismissed while awake. */
 export class ListKitchenTimers extends Query.Service<ListKitchenTimers>()(
   "kitchen-timers/ListKitchenTimers",
-  { success: TimedKitchenTimerList, error: Schema.Literal("unavailable"), staleTime: 0 },
+  {
+    success: TimedKitchenTimerList,
+    error: Schema.Literal("unavailable"),
+    staleTime: 0,
+    idleTimeToLive: 0,
+  },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(

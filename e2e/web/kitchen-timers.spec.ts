@@ -167,12 +167,83 @@ test.describe("dim clock timers", () => {
       ).toBeOK();
       await expect(finished).toHaveCount(0);
       await expect(wake).toBeFocused();
+
+      if (path === "calendar") {
+        const second = await request.post(timers, {
+          data: { id: "toast", name: "Toast", durationMs: 1 },
+        });
+
+        await expect(second).toBeOK();
+        const { timer: toast } = readTimer(await second.json());
+        await expect(finished).toBeVisible();
+        const captured = Promise.withResolvers<void>();
+        const deliver = Promise.withResolvers<void>();
+        const delivered = Promise.withResolvers<void>();
+        await page.route(
+          timers,
+          async (route) => {
+            const response = await route.fetch();
+            const snapshot = readTimers(await response.json());
+            expect(snapshot.timers.map(({ id }) => id)).toEqual(["oven", "toast"]);
+            captured.resolve();
+            await deliver.promise;
+            await route.fulfill({ response });
+            delivered.resolve();
+          },
+          { times: 1 },
+        );
+
+        try {
+          await expect(
+            await request.post(timers, {
+              data: { id: "oven", name: "Oven", durationMs: 600_000 },
+            }),
+          ).toBeOK();
+          await captured.promise;
+          await page.keyboard.press("Tab");
+          await expect(wake).toBeHidden();
+          await waitForIdle(2);
+          await expect(
+            await request.post(`${timers}/${toast.id}/dismiss`, {
+              data: { version: toast.version },
+            }),
+          ).toBeOK();
+          deliver.resolve();
+          await delivered.promise;
+        } finally {
+          deliver.resolve();
+        }
+
+        const held = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        await page.route(timers, async (route) => {
+          held.resolve();
+          await release.promise;
+          await route.continue();
+        });
+
+        try {
+          await page.clock.fastForward(121_000);
+          await expect(wake).toBeFocused();
+          await held.promise;
+          expect(await finished.count()).toBe(0);
+          const refreshed = reads(({ timers }) => timers.length === 1 && timers[0]?.id === "oven");
+          release.resolve();
+          await refreshed;
+          await expect(finished).toHaveCount(0);
+        } finally {
+          release.resolve();
+        }
+      }
+
       await wake.tap();
       await expect(wake).toBeHidden();
       await expect(
         page.getByRole("heading", { name: path === "today" ? "Today" : "Calendar", level: 1 }),
       ).toBeVisible();
       await expect(page).toHaveURL(url);
+
+      if (path === "today") await expect(opener(page)).not.toContainText("1 finished");
     });
   }
 });
