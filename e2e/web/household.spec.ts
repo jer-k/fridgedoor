@@ -1181,6 +1181,7 @@ test.describe("Wall idle return", () => {
 
   test.beforeEach(async ({ page, request, emptyHousehold }) => {
     const day = Temporal.Now.plainDateISO(timezoneId);
+
     const time = day.toZonedDateTime({
       timeZone: timezoneId,
       plainTime: "10:00",
