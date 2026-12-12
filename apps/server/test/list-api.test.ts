@@ -122,6 +122,15 @@ describe.each(databases)("%s lists HTTP API", (_, pg) => {
         );
 
         assert.deepEqual(first, retry);
+        const initial = yield* lists.get({ params });
+        assert.sameDeepMembers(
+          [...initial.items],
+          [
+            { ...tortillas, checked: false, version: first.version },
+            { ...limes, checked: false, version: second.version },
+          ],
+        );
+
         const itemParams = { ...params, itemId: first.id };
         const secondParams = { ...params, itemId: second.id };
         const otherEdit = { text: "4 limes", checked: false, version: second.version };
@@ -140,6 +149,8 @@ describe.each(databases)("%s lists HTTP API", (_, pg) => {
         assert.notEqual(checked.version, first.version);
         assert.deepEqual(yield* lists.addItem({ params, payload: tortillas }), checked);
         assert.deepEqual(yield* lists.addItem({ params, payload: limes }), edited);
+        const afterCheck = yield* lists.get({ params });
+        assert.deepEqual(afterCheck.items, [edited, checked]);
 
         const undo = { text: checked.text, checked: false, version: checked.version };
 
@@ -165,12 +176,9 @@ describe.each(databases)("%s lists HTTP API", (_, pg) => {
         assert.equal(detail.version, list.version);
         assert.deepEqual(
           detail.items.map(({ id, checked }) => ({ id, checked })),
-          [
-            { id: first.id, checked: false },
-            { id: second.id, checked: false },
-          ],
+          initial.items.map(({ id, checked }) => ({ id, checked })),
         );
-        assert.notEqual(detail.items[0]?.version, checked.version);
+        assert.notEqual(detail.items.find(({ id }) => id === first.id)?.version, checked.version);
         assert.deepEqual(
           yield* Effect.flip(
             lists.removeItem({ params: itemParams, query: { version: checked.version } }),
