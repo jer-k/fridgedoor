@@ -150,7 +150,7 @@ it("uses an inclusive last day in the draft and an exclusive end date on the wir
   ).toEqual(Result.fail("The last day must be on or after the start date."));
 });
 
-it("preserves second precision, the original duration and unsupported fields on title-only edits", () => {
+it("preserves second precision, the original duration and other details on title-only edits", () => {
   const initial = existingEventDraft(stored(event), zone);
 
   expect(initial).toMatchObject({ startTime: "01:30:45", endTime: "04:30:45" });
@@ -173,6 +173,58 @@ it("preserves second precision, the original duration and unsupported fields on 
     end: UtcValue.make({ value: "2026-03-08T12:00:00Z" }),
   });
   expect(changed.duration).toBeUndefined();
+});
+
+it("adds optional location and multiline notes when creating an event", () => {
+  const initial = newEventDraft("2026-03-08", "family");
+
+  const draft = {
+    ...initial,
+    title: "Breakfast",
+    location: "Garden",
+    description: "Bring a picnic\n\nPack water",
+  };
+
+  expect(Result.getOrThrow(buildEvent(draft, "plan", undefined, initial, zone))).toMatchObject({
+    location: draft.location,
+    description: draft.description,
+  });
+
+  const blank = { ...draft, location: " ", description: "\n " };
+  const created = Result.getOrThrow(buildEvent(blank, "plan", undefined, initial, zone));
+
+  expect(created).not.toHaveProperty("location");
+  expect(created).not.toHaveProperty("description");
+});
+
+it("clears location while preserving untouched notes and the stored time representation", () => {
+  const original = {
+    ...event,
+    title: " Breakfast ",
+    location: "Garden\r\nRoom 4",
+    description: " Picnic\r\n\r\nPack water ",
+  };
+
+  const initial = existingEventDraft(stored(original), zone);
+  const { location: _location, ...withoutLocation } = original;
+
+  expect(initial).toMatchObject({
+    location: "Garden Room 4",
+    description: " Picnic\n\nPack water ",
+  });
+  expect(
+    Result.getOrThrow(buildEvent({ ...initial, location: "" }, "plan", original, initial, zone)),
+  ).toEqual(withoutLocation);
+
+  const rescheduled = { ...initial, description: "\n ", endTime: "05:00" };
+  const changed = Result.getOrThrow(buildEvent(rescheduled, "plan", original, initial, zone));
+
+  expect(changed).not.toHaveProperty("description");
+  expect(changed).toMatchObject({
+    location: original.location,
+    start,
+    categories: original.categories,
+  });
 });
 
 it("recognizes only UIDs in the app's UUID v4 namespace", () => {

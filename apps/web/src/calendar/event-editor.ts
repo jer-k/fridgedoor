@@ -363,7 +363,15 @@ export class SaveRepeatingEvent extends Command.Service<SaveRepeatingEvent>()(
   static readonly layer = this.layerNoDeps.pipe(Layer.provide(LoadSeriesValidator.layer));
 }
 
-const TextField = Schema.Literals(["title", "startDate", "startTime", "endDate", "endTime"]);
+const TextField = Schema.Literals([
+  "title",
+  "location",
+  "description",
+  "startDate",
+  "startTime",
+  "endDate",
+  "endTime",
+]);
 
 const Message = UiSchema.TaggedEnum({
   AllocatedEventId: { uid: Id },
@@ -442,7 +450,12 @@ function eventField(
   return h.label.class("event-editor-field").children(
     label,
     h.input
-      .attrs({ type, required: "", step: type === "time" ? "1" : undefined })
+      .attrs({
+        type,
+        required: field === "location" ? undefined : "",
+        step: type === "time" ? "1" : undefined,
+        dir: field === "location" ? "auto" : undefined,
+      })
       .value(draft[field])
       .on("input", ({ value }) => Message.ChangedField({ field, value })),
   );
@@ -653,13 +666,19 @@ export const LocalEventEditorNoDeps = Html.component({
   view: (h, { draft, scope, uid, saving, validation, failure }) => {
     const { calendars, original, recurrenceId, triggerId, zone, initial, addTriggerId } = h.props;
 
+    const seriesTarget = original !== null && recurrenceId !== undefined;
+
+    const focusAnchor =
+      saving && seriesTarget && scope !== null && scope !== "this"
+        ? (seriesScheduleAnchor(original, recurrenceId, scope, zone)?.draft ?? initial)
+        : initial;
+
     const replacesTrigger =
-      (scope === "following" &&
-        original !== null &&
-        recurrenceId !== undefined &&
+      (seriesTarget &&
+        scope === "following" &&
         splitsSeries(original.value.event.start, recurrenceId)) ||
-      draft.repeat !== initial.repeat ||
-      !sameTiming(draft, initial);
+      draft.repeat !== focusAnchor.repeat ||
+      !sameTiming(draft, focusAnchor);
 
     const editing = original !== null;
 
@@ -769,6 +788,16 @@ export const LocalEventEditorNoDeps = Html.component({
                           ),
                         (!editing || scope === "following" || scope === "all") &&
                           eventRepeatField(h, draft, !editing),
+                        eventField(h, draft, "location", "Location", "text"),
+                        h.label.class("event-editor-field").children(
+                          "Notes",
+                          h.textarea
+                            .attrs({ dir: "auto", rows: "3" })
+                            .value(draft.description)
+                            .on("input", ({ value }) =>
+                              Message.ChangedField({ field: "description", value }),
+                            ),
+                        ),
                       ],
                     ),
                     notice !== null &&

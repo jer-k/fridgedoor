@@ -81,10 +81,19 @@ export function prepareSeriesEdit(
 
   if (Result.isFailure(built)) return Result.fail(built.failure);
 
-  const { title, start, end } = built.success;
-  const patch: Types.Mutable<Pick<OccurrencePatch, "title" | "start" | "end">> = {};
+  const { title, location, description, start, end } = built.success;
+
+  const patch: Types.Mutable<
+    Pick<OccurrencePatch, "title" | "location" | "description" | "start" | "end">
+  > = {};
 
   if (title !== anchor.event.title) patch.title = title;
+
+  if ((location ?? "") !== (anchor.event.location ?? "")) patch.location = location ?? "";
+
+  if ((description ?? "") !== (anchor.event.description ?? "")) {
+    patch.description = description ?? "";
+  }
 
   if (!sameTimeValue(start, anchor.event.start)) patch.start = start;
 

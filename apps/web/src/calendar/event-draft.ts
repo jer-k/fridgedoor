@@ -46,6 +46,8 @@ export function isRepeatPresetRule(
 export const EventDraft = Schema.Struct({
   calendarId: Id,
   title: Schema.String,
+  location: Schema.String,
+  description: Schema.String,
   startDate: Schema.String,
   startTime: Schema.String,
   endDate: Schema.String,
@@ -117,6 +119,8 @@ export function newEventDraft(day: string, calendarId: string): EventDraft {
   return {
     calendarId,
     title: "",
+    location: "",
+    description: "",
     startDate: day,
     startTime: "09:00",
     endDate: day,
@@ -148,20 +152,25 @@ export function existingEventDraft(
 
 export function draftFromEvent(event: Event, zone: string): EventDraft {
   const end = endAt(event, event.start, zone);
-  const base = newEventDraft(event.start.value.slice(0, 10), event.calendarId);
+
+  const base = {
+    ...newEventDraft(event.start.value.slice(0, 10), event.calendarId),
+    title: event.title,
+    location: event.location?.replace(/\r\n?|\n/gu, " ") ?? "",
+    description: event.description?.replace(/\r\n?/gu, "\n") ?? "",
+  };
 
   if (!isDateValue(event.start)) {
     const [startDate, startTime] = localParts(instant(event.start, zone), zone);
     const [endDate, endTime] = localParts(instant(end, zone), zone);
 
-    return { ...base, title: event.title, startDate, startTime, endDate, endTime };
+    return { ...base, startDate, startTime, endDate, endTime };
   }
 
   const lastDay = Temporal.PlainDate.from(end.value).subtract({ days: 1 }).toString();
 
   return {
     ...base,
-    title: event.title,
     allDay: true,
     endDate: lastDay < base.startDate ? base.startDate : lastDay,
   };
@@ -213,6 +222,12 @@ function editedTime(
   return Result.succeed(ZonedValue.make({ value, timeZone: zone }));
 }
 
+function editedOptionalText(value: string, initial: string, original: string | undefined) {
+  if (original !== undefined && value === initial) return original;
+
+  return value.trim() === "" ? undefined : value;
+}
+
 export function buildEvent(
   draft: EventDraft,
   uid: string,
@@ -220,24 +235,37 @@ export function buildEvent(
   initial: EventDraft,
   zone: string,
 ): Result.Result<Event, string> {
-  const title = draft.title.trim();
+  const title =
+    original !== undefined && draft.title === initial.title ? original.title : draft.title.trim();
 
-  if (title === "") return Result.fail("Enter an event title.");
+  if (title.trim() === "") return Result.fail("Enter an event title.");
+
+  const { location, description, ...previous } = original ?? {};
+  const nextLocation = editedOptionalText(draft.location, initial.location, location);
+  const nextDescription = editedOptionalText(draft.description, initial.description, description);
+
+  const repeat =
+    original === undefined && draft.repeat !== null ? { rrule: { freq: draft.repeat } } : {};
+
+  const details = {
+    ...previous,
+    uid: original?.uid ?? uid,
+    calendarId: original?.calendarId ?? draft.calendarId,
+    title,
+    ...(nextLocation !== undefined && { location: nextLocation }),
+    ...(nextDescription !== undefined && { description: nextDescription }),
+    ...repeat,
+  };
 
   if (original !== undefined && sameTiming(draft, initial)) {
-    return Result.succeed({ ...original, title });
+    return Result.succeed({ ...details, start: original.start });
   }
 
   if (!isDate(draft.startDate) || !isDate(draft.endDate)) {
     return Result.fail("Enter valid start and end dates.");
   }
 
-  const { end: _end, duration: _duration, ...metadata } = original ?? {};
-
-  const repeat =
-    original === undefined && draft.repeat !== null ? { rrule: { freq: draft.repeat } } : {};
-
-  const details = { ...metadata, uid, calendarId: draft.calendarId, title, ...repeat };
+  const { end: _end, duration: _duration, ...rescheduled } = details;
 
   if (draft.allDay) {
     if (draft.endDate < draft.startDate)
@@ -248,7 +276,7 @@ export function buildEvent(
 
     if (!isDate(endDate)) return Result.fail("Choose an earlier last day.");
 
-    return Result.succeed({ ...details, start, end: DateValue.make({ value: endDate }) });
+    return Result.succeed({ ...rescheduled, start, end: DateValue.make({ value: endDate }) });
   }
 
   const keptStart =
@@ -279,7 +307,7 @@ export function buildEvent(
 
   if (Result.isFailure(end)) return Result.fail(end.failure);
 
-  const value = { ...details, start: start.success, end: end.success };
+  const value = { ...rescheduled, start: start.success, end: end.success };
 
   if (!isEvent(value)) return Result.fail("Enter valid start and end times.");
 

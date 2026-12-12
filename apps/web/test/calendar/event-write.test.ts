@@ -202,6 +202,8 @@ function seriesArgs(scope: (typeof scopes)[number]) {
     draft: {
       ...newEventDraft(startDates[scope], repeat.calendarId),
       title: "New supper",
+      location: repeat.location ?? "",
+      description: "Bring plates\n\nDinner at six",
       allDay: true,
       repeat: scope === "this" ? null : repeat.rrule.freq,
     },
@@ -222,7 +224,7 @@ for (const scope of scopes) {
         ? JSON.parse(new TextDecoder().decode(request.body.body))
         : null;
 
-      const patch = { title: "New supper" };
+      const patch = { title: "New supper", description: "Bring plates\n\nDinner at six" };
       const occurrenceEdit = { scope, recurrenceId: splitAt, patch };
 
       const expected = {

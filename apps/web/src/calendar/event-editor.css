@@ -47,7 +47,7 @@
   font-weight: 650;
 }
 
-.event-editor-field :is(input, select) {
+.event-editor-field :is(input, select, textarea) {
   box-sizing: border-box;
   min-block-size: var(--fd-orchard-target-size);
   inline-size: 100%;
@@ -59,6 +59,11 @@
   color: var(--fd-orchard-ink);
   font: inherit;
   font-weight: 400;
+}
+
+.event-editor-field textarea {
+  padding-block: 0.5em;
+  resize: vertical;
 }
 
 .event-editor-checkbox {
@@ -74,7 +79,7 @@
   accent-color: var(--fd-orchard-accent);
 }
 
-.event-editor :is(input, select):focus-visible {
+.event-editor :is(input, select, textarea):focus-visible {
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }
