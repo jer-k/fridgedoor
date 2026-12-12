@@ -1,4 +1,5 @@
 import { it } from "@effect/vitest";
+import { fromCase } from "@fridgedoor/storybook-effect-ui";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
@@ -11,7 +12,7 @@ const time = (datetime: string) =>
 
 it.effect("shows the occurrence in the display zone and renders imported details as text", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(EventCardExample, EventCardCases.timed.props);
+    const scene = yield* HtmlScene.make(EventCardExample, fromCase(EventCardCases.timed).args);
 
     scene
       .expect(HtmlLocator.role("heading", { name: "Library volunteer night", level: 2 }))
@@ -42,7 +43,7 @@ it.effect("shows the occurrence in the display zone and renders imported details
 it.effect("uses the selected locale in a second display zone", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(EventCardExample, {
-      ...EventCardCases.timed.props,
+      ...fromCase(EventCardCases.timed).args,
       locale: "en-GB",
       timeZone: "Asia/Tokyo",
     });
@@ -57,8 +58,12 @@ it.effect("uses the selected locale in a second display zone", () =>
 
 it.effect("keeps calendar dates and excludes the all-day end date", () =>
   Effect.gen(function* () {
-    const single = yield* HtmlScene.make(EventCardExample, EventCardCases["all-day-single"].props);
-    const range = yield* HtmlScene.make(EventCardExample, EventCardCases["all-day"].props);
+    const single = yield* HtmlScene.make(
+      EventCardExample,
+      fromCase(EventCardCases["all-day-single"]).args,
+    );
+
+    const range = yield* HtmlScene.make(EventCardExample, fromCase(EventCardCases["all-day"]).args);
 
     single.expect(Locator.text("Jun 12, 2026", { exact: true })).toExist();
     range
@@ -71,7 +76,7 @@ it.effect("keeps calendar dates and excludes the all-day end date", () =>
 
 it.effect("shows the full local date at both ends of an overnight event", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(EventCardExample, EventCardCases.overnight.props);
+    const scene = yield* HtmlScene.make(EventCardExample, fromCase(EventCardCases.overnight).args);
 
     scene
       .expect(time("2026-12-31T23:00:00Z"))
@@ -83,7 +88,10 @@ it.effect("shows the full local date at both ends of an overnight event", () =>
 
 it.effect("distinguishes identical clocks on either side of a fall-back transition", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(EventCardExample, EventCardCases["clock-change"].props);
+    const scene = yield* HtmlScene.make(
+      EventCardExample,
+      fromCase(EventCardCases["clock-change"]).args,
+    );
 
     scene
       .expect(time("2026-11-01T08:30:00Z"))
@@ -95,7 +103,11 @@ it.effect("distinguishes identical clocks on either side of a fall-back transiti
 
 it.effect("shows a zero-length event once and skips blank details", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(EventCardExample, EventCardCases["single-instant"].props);
+    const scene = yield* HtmlScene.make(
+      EventCardExample,
+      fromCase(EventCardCases["single-instant"]).args,
+    );
+
     const instant = time("2026-11-01T09:30:00Z");
 
     scene

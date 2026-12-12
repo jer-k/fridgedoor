@@ -136,4 +136,4 @@ export const EventCardCases = Case.make(EventCardExample, {
       owner: { name: "نور حداد", colour: "#3979a8" },
     },
   },
-});
+} as const);
