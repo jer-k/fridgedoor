@@ -8,6 +8,7 @@ import { TimeZone, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, Member } from "@fridgedoor/domain/calendar";
 import {
   PreparationChange,
+  PreparationChanged,
   PreparationChoice,
   PreparationLink,
   PreparationUnlink,
@@ -35,8 +36,11 @@ const Message = UiSchema.TaggedEnum({
   ClickedRetryLoad: {},
   ClickedRetryChange: {},
   ClickedReviewLatest: {},
-  FinishedChange: { issue: Schema.NullOr(Issue) },
+  SucceededChange: { version: PreparationChanged.fields.version },
+  FailedChange: { issue: Issue },
 });
+
+export { Message as EventPreparationEditorMessage };
 
 export class RefreshEventPreparation extends Command.Service<RefreshEventPreparation>()(
   "calendar/RefreshEventPreparation",
@@ -66,19 +70,19 @@ export class ChangeEventPreparation extends Command.Service<ChangeEventPreparati
         api.departurePreparation.change(request).pipe(
           Effect.timeout("6 seconds"),
           Effect.match({
-            onSuccess: () => Message.FinishedChange({ issue: null }),
+            onSuccess: ({ version }) => Message.SucceededChange({ version }),
             onFailure: (error) => {
               if (Predicate.isTagged(error, "Conflict"))
-                return Message.FinishedChange({ issue: "conflict" });
+                return Message.FailedChange({ issue: "conflict" });
 
               if (
                 Predicate.isTagged(error, "NotFound") ||
                 Predicate.isTagged(error, "InvalidPreparationRequest") ||
                 Predicate.isTagged(error, "InvalidCalendarRequest")
               )
-                return Message.FinishedChange({ issue: "unavailable" });
+                return Message.FailedChange({ issue: "unavailable" });
 
-              return Message.FinishedChange({ issue: "unconfirmed" });
+              return Message.FailedChange({ issue: "unconfirmed" });
             },
           }),
         ),
@@ -128,7 +132,7 @@ const submit = (
   payload: typeof PreparationChange.Type,
 ) => ChangeEventPreparation.make({ params, payload }).pipe(Command.afterRefetch("6 seconds"));
 
-const EventPreparationEditorNoDeps = Html.component({
+export const EventPreparationEditorNoDeps = Html.component({
   name: "EventPreparationEditor",
   props: Schema.Struct({
     params: GetDeparturePreparation.args,
@@ -254,9 +258,25 @@ const EventPreparationEditorNoDeps = Html.component({
         issue: null,
       });
     },
-    FinishedChange: ($, { issue }) =>
+    SucceededChange: ($, { version }) => {
+      const { draft, submitted } = $.model;
+
+      if (submitted === null) return $.model;
+
+      const remainingDraft = Predicate.isTagged(submitted.change, "Unlink") ? draft : null;
+
+      return $.evolve({
+        draft:
+          remainingDraft !== null && sameRevisions(remainingDraft.base, submitted)
+            ? { ...remainingDraft, base: { ...remainingDraft.base, version } }
+            : remainingDraft,
+        submitted: null,
+        issue: null,
+        saving: false,
+      });
+    },
+    FailedChange: ($, { issue }) =>
       $.evolve({
-        draft: issue === null && $.model.submitted?.change._tag === "Link" ? null : $.model.draft,
         submitted: issue === "unconfirmed" ? $.model.submitted : null,
         issue,
         saving: false,
