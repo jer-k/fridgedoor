@@ -33,6 +33,8 @@ export const dinnersTable = "fridgedoor_dinners";
 
 export const displaysTable = "fridgedoor_displays";
 
+export const countdownsTable = "fridgedoor_countdowns";
+
 const presetFilter = {
   members: null,
   includeUnassigned: true,
@@ -321,6 +323,23 @@ export const migrations = {
       launch TEXT NOT NULL CHECK (launch IN ('today', 'calendar', 'tasks')),
       density TEXT NOT NULL CHECK (density IN ('standard', 'wall')),
       wall_idle_return INTEGER NOT NULL CHECK (wall_idle_return IN (0, 1))
+    )`;
+  }),
+  "12_countdowns": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`CREATE TABLE ${sql(countdownsTable)} (
+      id TEXT NOT NULL PRIMARY KEY,
+      version TEXT NOT NULL,
+      name TEXT,
+      date TEXT,
+      original_name TEXT,
+      original_date TEXT,
+      previous_version TEXT,
+      CHECK (
+        (name IS NOT NULL AND date IS NOT NULL AND original_name IS NOT NULL AND original_date IS NOT NULL)
+        OR (name IS NULL AND date IS NULL AND original_name IS NULL AND original_date IS NULL AND previous_version IS NULL)
+      )
     )`;
   }),
 };
