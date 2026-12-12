@@ -10,7 +10,7 @@ import "./member-picker.css";
 export const MemberPickerProps = Schema.Struct({
   /** Member IDs are unique. Only the ID, name and colour are needed. */
   members: Schema.Array(Schema.Struct({ id: Id, ...MemberDetails.fields })),
-  /** Use null for Everyone. A missing ID leaves the choices unchecked until a new pick. */
+  /** Use null for Everyone. Reset to null after the roster loads if the selected ID has disappeared. */
   value: Schema.NullOr(Id),
   /** Accessible name of the group. Defaults to "Filter by person". */
   label: Schema.optional(Schema.String),

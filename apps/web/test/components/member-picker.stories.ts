@@ -15,7 +15,7 @@ const meta: Meta<MemberPickerExampleProps> = {
   args: everyone.args,
   parameters: {
     effect: {
-      key: ({ initialValue }) => initialValue,
+      key: ({ preset, initialValue }) => JSON.stringify([preset, initialValue]),
       presets: {
         Everyone: everyone.args,
         "One member": fromCase(MemberPickerCases.selected).args,

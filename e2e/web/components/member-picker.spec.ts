@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contrast } from "../../support/contrast.ts";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 async function openPicker(page: Page, caseName: string) {
@@ -83,4 +84,21 @@ test("inherits wall sizing and can clear a stale selection", async ({ page }) =>
   await expect(everyone).toHaveAttribute("tabindex", "0");
   await everyone.tap();
   await expect(everyone).toBeChecked();
+});
+
+test("keeps checked and unchecked labels readable in both household themes", async ({ page }) => {
+  const group = await openPicker(page, "selected");
+  const sam = group.getByRole("radio", { name: "Sam Okafor", exact: true });
+  const everyone = group.getByRole("radio", { name: "Everyone", exact: true });
+
+  await expect(sam).toBeChecked();
+
+  for (const theme of ["light", "dark"]) {
+    await page.locator("html").evaluate((root, value) => {
+      root.dataset.theme = value;
+    }, theme);
+
+    expect((await contrast(sam)).ratio).toBeGreaterThanOrEqual(4.5);
+    expect((await contrast(everyone)).ratio).toBeGreaterThanOrEqual(4.5);
+  }
 });
