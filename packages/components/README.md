@@ -130,6 +130,52 @@ clipping style.
   the same render as the request, as in the example. Later programmatic
   changes are silent. Reduced motion skips the settle transition.
 
+# IdleDetector
+
+`@fridgedoor/components/idle-detector` exports `IdleDetector`,
+`IdleDetectorNoDeps`, `IdleDetectorProps` and `IdleDetectorEvents`. It tracks
+inactivity across any number of zones in one instance. Each instance has
+its own timer and last activity.
+
+```ts
+import { IdleDetector } from "@fridgedoor/components/idle-detector";
+
+IdleDetector(h, {
+  props: { idleAfterMs: 60_000, enabled: true, resetKey: model.resetRevision },
+  onEmit: {
+    BecameIdle: () => BoardMessage.EnteredIdle(),
+    Woke: ({ reason }) => BoardMessage.Woke({ reason }),
+  },
+  view: (idleDetector) =>
+    h.div.children(
+      idleDetector.zone(h.main).children(board),
+      idleDetector.zone(h.aside).children(toolbar),
+      h.p.attr("role", "status").children(idleDetector.idle ? "Idle" : "Active"),
+    ),
+});
+```
+
+- `idleAfterMs` is a positive integer in milliseconds. While active, a
+  threshold change is measured from the last activity. An idle detector
+  stays idle until activity or a reset.
+- `enabled` defaults to `true`. Disabling detection cancels the timer and
+  detaches listeners. Enabling it again starts a fresh active period.
+- Change `resetKey` to restart the full interval while enabled. Resetting
+  an idle detector emits `Woke` with reason `"reset"`. Activity emits
+  `Woke` with reason `"activity"` and restarts detection. Both events fire
+  once per transition. Startup and disabling are silent.
+- `zone` decorates a consumer-owned container with `data-idle-zone` and
+  adds `data-idle` while idle. The part observes key presses, pointer
+  presses and movement, touch, wheel, click and input events through passive
+  listeners. Native focus, typing and gestures retain their behavior. The part
+  uses the element's Effect UI mount, so use a wrapper to observe a subtree
+  whose container already has a mount.
+
+The timer follows the component's lifetime. Each zone removes its listeners
+when removed, and the timer stops when the detector is idle or unmounted.
+Render the state and accessible feedback in the consumer's view using
+`idle` and `enabled`. The detector requires no styles.
+
 # Carousel
 
 `@fridgedoor/components/carousel` exports the headless `Carousel`
