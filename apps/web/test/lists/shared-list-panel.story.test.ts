@@ -13,7 +13,12 @@ it.effect("keeps a pending check per item and permits undo with the refreshed ve
     const pears = { id: "pears", text: "Pears", version: "1", checked: false };
     const oats = { ...pears, id: "oats", text: "Oats" };
     const list = { id: listId, name: "Groceries", version: "1", items: [pears, oats] };
-    const story = yield* Story.make(SharedListPanelNoDeps, { listId, availableIds: [listId] });
+
+    const story = yield* Story.make(SharedListPanelNoDeps, {
+      listId,
+      availableIds: [listId],
+      implicitSelection: false,
+    });
 
     story
       .loaded("list", list)

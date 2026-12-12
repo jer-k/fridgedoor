@@ -14,6 +14,15 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { Api } from "../services/api.ts";
 
+export function EmptyLists<M>(h: Html.H<M>) {
+  return h.div
+    .class("lists-panel lists-empty")
+    .children(
+      h.h2("No lists yet"),
+      h.p("Create a list for groceries, errands, or anything you share."),
+    );
+}
+
 const ItemSlot = Schema.Struct({ listId: ListId, itemId: ListId });
 
 const Message = UiSchema.TaggedEnum({
@@ -231,7 +240,11 @@ export class ToggleItem extends Command.Service<ToggleItem>()("lists/ToggleItem"
 
 export const SharedListPanelNoDeps = Html.component({
   name: "SharedListPanel",
-  props: Schema.Struct({ listId: ListId, availableIds: Schema.Array(ListId) }),
+  props: Schema.Struct({
+    listId: ListId,
+    availableIds: Schema.NullOr(Schema.Array(ListId)),
+    implicitSelection: Schema.Boolean,
+  }),
   model: Schema.Struct({ drafts: Schema.Array(ListDraft), pending: Schema.Array(ItemSlot) }),
   restore: false,
   message: Message,
@@ -350,7 +363,7 @@ export const SharedListPanelNoDeps = Html.component({
 
       if (
         $.props.listId === listId ||
-        $.props.availableIds.includes(listId) ||
+        $.props.availableIds?.includes(listId) !== false ||
         draft.adding ||
         draft.rename?.busy
       )
@@ -456,6 +469,16 @@ export const SharedListPanelNoDeps = Html.component({
     const { rename, text, adding, retry, addError, itemError } = draftFor(drafts, listId);
     const disableAdd = adding || list === undefined;
 
+    if (
+      missing &&
+      h.props.implicitSelection &&
+      h.props.availableIds?.length === 0 &&
+      pending.length === 0 &&
+      !drafts.some(hasDraft)
+    ) {
+      return EmptyLists(h);
+    }
+
     return h.section
       .class("lists-panel lists-detail")
       .attrs({
@@ -467,7 +490,7 @@ export const SharedListPanelNoDeps = Html.component({
           .filter(
             (draft) =>
               draft.listId !== listId &&
-              !h.props.availableIds.includes(draft.listId) &&
+              h.props.availableIds?.includes(draft.listId) === false &&
               hasDraft(draft),
           )
           .map((draft) =>

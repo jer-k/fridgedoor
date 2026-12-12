@@ -149,6 +149,14 @@ test.describe("Shared lists", () => {
     await page.getByRole("button", { name: "Discard removed list draft" }).click();
     await expect(recovered).toHaveCount(0);
     await expect(page.getByText("This list is empty.")).toBeVisible();
+    const last = Schema.decodeUnknownSync(SharedList)(await errands.json());
+
+    expect(
+      (
+        await request.delete(`${listsUrl}/a-errands`, { params: { version: last.version } })
+      ).status(),
+    ).toBe(204);
+    await expect(page.getByRole("heading", { name: "No lists yet" })).toBeVisible();
   });
 
   test("adds a batch once and checks and undoes items across a phone and a wall display", async ({

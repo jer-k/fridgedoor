@@ -4,7 +4,7 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
-import { SharedListPanel } from "../lists/shared-list-panel.ts";
+import { EmptyLists, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
@@ -271,15 +271,17 @@ export const ListsPageNoDeps = Html.component({
         : null,
       selected !== null
         ? SharedListPanel(h, {
-            props: { listId: selected, availableIds: lists.map(({ id }) => id) },
+            props: {
+              listId: selected,
+              implicitSelection: search.list === undefined,
+              availableIds:
+                AsyncResult.isSuccess(h.queries.lists) && !h.queries.lists.waiting
+                  ? lists.map(({ id }) => id)
+                  : null,
+            },
           })
         : Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
-          ? h.div
-              .class("lists-panel lists-empty")
-              .children(
-                h.h2("No lists yet"),
-                h.p("Create a list for groceries, errands, or anything you share."),
-              )
+          ? EmptyLists(h)
           : null,
     );
   },
