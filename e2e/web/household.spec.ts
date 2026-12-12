@@ -137,6 +137,18 @@ test.describe("Shared lists", () => {
     await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
     await expect(draft).toHaveValue("Pears");
     await expect(draft).toBeFocused();
+
+    const { version } = await groceries.json();
+    const removed = await request.delete(`${listsUrl}/z-groceries`, { params: { version } });
+    expect(removed.status()).toBe(204);
+    await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
+    const recovered = page.getByRole("textbox", { name: "Items from removed list" });
+    await expect(recovered).toHaveValue("Pears");
+    await expect(recovered).toHaveAttribute("readonly", "");
+    await expect(draft).toHaveValue("");
+    await page.getByRole("button", { name: "Discard removed list draft" }).click();
+    await expect(recovered).toHaveCount(0);
+    await expect(page.getByText("This list is empty.")).toBeVisible();
   });
 
   test("adds a batch once and checks and undoes items across a phone and a wall display", async ({

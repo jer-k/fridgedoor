@@ -13,7 +13,7 @@ import "../lists/lists.css";
 
 const Message = UiSchema.TaggedEnum({
   ChangedConnectivity: { online: Schema.Boolean },
-  LoadedFirstList: { listId: ListId },
+  LoadedLists: { ids: Schema.Array(ListId) },
   ReceivedChange: {},
   LostConnection: {},
   ClickedRefresh: {},
@@ -94,11 +94,10 @@ export const ListsPageNoDeps = Html.component({
     lists: {
       query: ListSharedLists,
       args: () => ({}),
-      onChange: (result) => {
-        const first = AsyncResult.isSuccess(result) ? result.value[0] : undefined;
-
-        return first && Message.LoadedFirstList({ listId: first.id });
-      },
+      onChange: (result) =>
+        AsyncResult.isSuccess(result) && !result.waiting
+          ? Message.LoadedLists({ ids: result.value.map(({ id }) => id) })
+          : undefined,
     },
   },
 }).make({
@@ -118,8 +117,10 @@ export const ListsPageNoDeps = Html.component({
   update: {
     ChangedConnectivity: ($, { online }) =>
       online === $.model.online ? $.model : $.evolve({ online, disconnected: true }),
-    LoadedFirstList: ($, { listId }) =>
-      $.model.initialListId === null ? $.evolve({ initialListId: listId }) : $.model,
+    LoadedLists: ($, { ids }) =>
+      ids[0] && ($.model.initialListId === null || !ids.includes($.model.initialListId))
+        ? $.evolve({ initialListId: ids[0] })
+        : $.model,
     ReceivedChange: ($) =>
       $.model.online ? $.evolve({ disconnected: false }).run(RefreshLists.make({})) : $.model,
     LostConnection: ($) => $.evolve({ disconnected: true }),
@@ -269,7 +270,9 @@ export const ListsPageNoDeps = Html.component({
             )
         : null,
       selected !== null
-        ? SharedListPanel(h, { props: { listId: selected } })
+        ? SharedListPanel(h, {
+            props: { listId: selected, availableIds: lists.map(({ id }) => id) },
+          })
         : Option.exists(AsyncResult.value(h.queries.lists), (value) => value.length === 0)
           ? h.div
               .class("lists-panel lists-empty")

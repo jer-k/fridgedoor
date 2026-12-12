@@ -59,3 +59,5 @@ Open `/lists` for the household’s lists. Link to `/lists?list=<id>` to open a 
 Type or paste up to 100 items, one per line. Blank lines are ignored and repeated lines are added as separate items. While the page stays open, retrying an interrupted add uses the original request and item IDs. Discarding a draft leaves any saved items on the server. Check the list before submitting the same lines again. Tap a checked item to return it to the remaining items.
 
 With idle return enabled, a wall display stays on Lists while a draft or write is pending, even on a different list. The page refreshes on household changes and after reconnecting. Item and rename drafts stay in the open Lists page when you switch lists or retry a save. If a list was renamed elsewhere, review its current name before resubmitting your draft.
+
+If another device removes a list, its draft remains available to copy or discard for the rest of the current page visit. A different list can become active, but it never receives the removed list’s draft automatically.

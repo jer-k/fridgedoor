@@ -26,6 +26,7 @@ const Message = UiSchema.TaggedEnum({
   FailedRename: { listId: ListId, conflict: Schema.Boolean, reason: Schema.String },
   UpdatedItems: { text: Schema.String },
   ClickedDiscardItems: {},
+  ClickedDiscardRemovedDraft: { listId: ListId },
   SubmittedItems: {},
   AddedItems: { listId: ListId },
   FailedAdd: { listId: ListId, retry: Schema.NullOr(AddListItems), reason: Schema.String },
@@ -230,7 +231,7 @@ export class ToggleItem extends Command.Service<ToggleItem>()("lists/ToggleItem"
 
 export const SharedListPanelNoDeps = Html.component({
   name: "SharedListPanel",
-  props: Schema.Struct({ listId: ListId }),
+  props: Schema.Struct({ listId: ListId, availableIds: Schema.Array(ListId) }),
   model: Schema.Struct({ drafts: Schema.Array(ListDraft), pending: Schema.Array(ItemSlot) }),
   restore: false,
   message: Message,
@@ -344,6 +345,19 @@ export const SharedListPanelNoDeps = Html.component({
         ? $.model
         : $.evolve({ drafts: withDraft(drafts, listId, { text, addError: null }) });
     },
+    ClickedDiscardRemovedDraft: ($, { listId }) => {
+      const draft = draftFor($.model.drafts, listId);
+
+      if (
+        $.props.listId === listId ||
+        $.props.availableIds.includes(listId) ||
+        draft.adding ||
+        draft.rename?.busy
+      )
+        return $.model;
+
+      return $.evolve({ drafts: $.model.drafts.filter((entry) => entry.listId !== listId) });
+    },
     ClickedDiscardItems: ($) => {
       const { listId } = $.props;
       const { drafts } = $.model;
@@ -449,6 +463,39 @@ export const SharedListPanelNoDeps = Html.component({
         "data-prevent-idle": pending.length > 0 || drafts.some(hasDraft) ? "" : undefined,
       })
       .children(
+        drafts
+          .filter(
+            (draft) =>
+              draft.listId !== listId &&
+              !h.props.availableIds.includes(draft.listId) &&
+              hasDraft(draft),
+          )
+          .map((draft) =>
+            h.div
+              .key(draft.listId)
+              .class("lists-form")
+              .children(
+                h.p
+                  .attr("role", "status")
+                  .children("A list with a draft was removed. Copy the text before discarding it."),
+                draft.rename &&
+                  h.label.children(
+                    "Draft list name",
+                    h.input.attr("readonly", "").value(draft.rename.name),
+                  ),
+                draft.text !== "" &&
+                  h.label.children(
+                    "Items from removed list",
+                    h.textarea.attrs({ readonly: "", rows: "2" }).value(draft.text),
+                  ),
+                h.button
+                  .class("lists-button")
+                  .attr("type", "button")
+                  .disabled(draft.adding || draft.rename?.busy === true)
+                  .on("click", Message.ClickedDiscardRemovedDraft({ listId: draft.listId }))
+                  .children("Discard removed list draft"),
+              ),
+          ),
         AsyncResult.isInitial(result) ? h.p.attr("role", "status").children("Loading list…") : null,
         AsyncResult.isFailure(result)
           ? h.div
