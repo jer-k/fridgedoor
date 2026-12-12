@@ -1,4 +1,4 @@
-import { CalendarStore, selectIds } from "@fridgedoor/calendar/sql";
+import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import type {
@@ -18,10 +18,12 @@ import {
   type TaskOrder,
   type TaskRoutineQuery,
 } from "@fridgedoor/domain/tasks";
-import { Clock, Context, Effect, Layer, Predicate, Result, Schema, Struct } from "effect";
+import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
+import { CalendarNamespace } from "../database.ts";
 import {
+  departurePreparationLinksTable,
   membersTable,
   taskAssigneesTable,
   taskCompletionsTable,
@@ -29,6 +31,7 @@ import {
   tasksTable,
   taskViewsTable,
 } from "../migrations/index.ts";
+import { preparationLinks } from "../preparation-links.ts";
 import {
   compareOccurrences,
   completionSlot,
@@ -118,12 +121,20 @@ function groupTasks(rows: ReadonlyArray<TaskRow>) {
 
 const isAfterCompletion = Predicate.isTagged("AfterCompletion");
 
+const isPreparationTask = (task: Task) =>
+  Predicate.isTagged(task.schedule, "Once") &&
+  task.completion === "each" &&
+  task.assignees.length > 0;
+
 const millisecondBound = (instant: Temporal.Instant) =>
   instant.round({ smallestUnit: "millisecond", roundingMode: "ceil" }).epochMilliseconds;
 
 const makeTaskStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const store = yield* CalendarStore;
+  const namespace = yield* CalendarNamespace;
+  const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
+  const links = preparationLinks(sql, names.events);
   const tasks = sql(tasksTable);
   const views = sql(taskViewsTable);
   const assignees = sql(taskAssigneesTable);
@@ -259,9 +270,23 @@ const makeTaskStore = Effect.gen(function* () {
           partsOfDay: partsOfDay ?? task.partsOfDay,
         });
 
-        yield* taskWrites.update(id, data, version);
+        const updated = yield* taskWrites.update(id, data, version);
 
         if (assignees !== undefined) yield* setAssignees(id, assignees);
+
+        if (
+          isPreparationTask(task) &&
+          (assignees === undefined || Equal.equals(assignees, task.assignees)) &&
+          (partsOfDay === undefined || Equal.equals(partsOfDay, task.partsOfDay))
+        ) {
+          yield* sql`
+            UPDATE ${sql(departurePreparationLinksTable)} SET task_version = ${updated.version}
+            WHERE id IN (
+              SELECT l.id ${links}
+              WHERE p.namespace = ${namespace} AND l.task_id = ${id} AND l.task_version = ${version}
+            )
+          `;
+        }
       }
     },
     write,
@@ -393,15 +418,9 @@ const makeTaskStore = Effect.gen(function* () {
   }, readOccurrenceSnapshot);
 
   const preparationOccurrences = (range: OccurrenceRange, taskId?: string) =>
-    readPositionedOccurrences(
-      range,
-      undefined,
-      (task) =>
-        Predicate.isTagged(task.schedule, "Once") &&
-        task.completion === "each" &&
-        task.assignees.length > 0,
-      taskId,
-    ).pipe(Effect.catchTag("InvalidTaskRequest", Effect.die));
+    readPositionedOccurrences(range, undefined, isPreparationTask, taskId).pipe(
+      Effect.catchTag("InvalidTaskRequest", Effect.die),
+    );
 
   const writeCompletion = Effect.fn(
     function* (

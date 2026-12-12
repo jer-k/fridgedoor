@@ -30,6 +30,7 @@ import {
   taskCompletionsTable,
   tasksTable,
 } from "./migrations/index.ts";
+import { preparationLinks } from "./preparation-links.ts";
 import { occurrenceRange } from "./tasks/occurrences.ts";
 import { TaskStore } from "./tasks/store.ts";
 
@@ -214,13 +215,8 @@ const makeDeparturePreparation = Effect.gen(function* () {
     sql`p.calendar_id = ${calendarId} AND p.uid = ${uid}`;
 
   const liveLinks = sql`
-    FROM ${plans} p
-    JOIN ${events} e ON e.calendar_id = p.calendar_id AND e.uid = p.uid AND e.version = p.event_version
-    JOIN ${travel} t ON t.namespace = p.namespace AND t.calendar_id = p.calendar_id AND t.uid = p.uid
-      AND t.version = p.travel_version AND t.travel_minutes IS NOT NULL
-    JOIN ${links} l ON l.namespace = p.namespace AND l.calendar_id = p.calendar_id AND l.uid = p.uid
+    ${preparationLinks(sql, names.events)}
     JOIN ${tasks} a ON a.id = l.task_id AND a.version = l.task_version
-    JOIN ${members} m ON m.id = l.member_id AND m.version = l.member_version
   `;
 
   const readChecklist = (filter: Statement.Fragment) => sql<ChecklistRow>`
@@ -491,7 +487,8 @@ const makeDeparturePreparation = Effect.gen(function* () {
 
       if (isLink(operation)) {
         const [live] = yield* sql`SELECT l.id ${liveLinks}
-          WHERE p.namespace = ${namespace} AND ${eventFilter(key)} AND l.id = ${row.last_link_id}`;
+          WHERE p.namespace = ${namespace} AND ${eventFilter(key)} AND l.id = ${row.last_link_id}
+            AND l.task_version = ${operation.target.taskVersion}`;
 
         if (live === undefined) return yield* stale;
       }

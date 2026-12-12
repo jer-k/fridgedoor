@@ -53,9 +53,15 @@ elsewhere returns 409. Invalid payloads and unsupported targets return 400.
 Refetch on a conflict. Clients can also refetch on `changed` events from
 `GET /api/changes`, including after a canonical task completion or undo.
 
-Links capture the event, travel, chore and member revisions. A revision
-change invalidates the corresponding links, even when an edit only changes
-display details. Clearing and then restoring travel, rescheduling, or
+Links capture the event, travel, chore and member revisions. A board reorder
+through `PUT /api/task-order` preserves current links for each task whose
+assignees and day parts stay the same, including tasks shifted by another
+task's move. The link ID stays the same and the target carries the new task
+version. Refetch before writing. A link request using the old task version
+returns 409, even if it replays the last link operation.
+
+Other revision changes invalidate the corresponding links, even when an
+edit only changes display details. Clearing and then restoring travel, rescheduling, or
 reusing an event UID, task ID or member ID cannot restore a link. An
 unchanged authoritative refresh preserves the links. Event and calendar
 deletion removes their links and leaves the chores intact.

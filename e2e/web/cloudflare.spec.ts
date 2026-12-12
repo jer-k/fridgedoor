@@ -267,6 +267,14 @@ test.describe("shared workerd roster", () => {
 
       expect(linked.ok()).toBe(true);
 
+      const reordered = await request.put("/api/task-order", {
+        data: [{ id: taskId, version: target.taskVersion, position: 1 }],
+      });
+
+      expect(reordered.status()).toBe(204);
+      const taskVersion = (await (await request.get(`/api/tasks/${taskId}`)).json()).version;
+      expect(taskVersion).not.toBe(target.taskVersion);
+
       const completed = await request.put("/api/task-completions", {
         params: { timeZone, expectedPersonalSlot: memberId },
         data: { taskId, occurrenceKey: "once", partOfDay: null, memberId, status: "done" },
@@ -287,7 +295,13 @@ test.describe("shared workerd roster", () => {
       expect(await today.json()).toMatchObject([
         {
           departure: { calendarId, departureInstant: "2099-03-01T08:40:00Z" },
-          items: [{ target: { taskId, memberId, partOfDay: null }, status: "done" }],
+          items: [
+            {
+              linkId: (await linked.json()).linkId,
+              target: { taskId, memberId, partOfDay: null, taskVersion },
+              status: "done",
+            },
+          ],
           progress: { pending: 0, done: 1, skipped: 0 },
         },
       ]);
@@ -308,9 +322,9 @@ test.describe("shared workerd roster", () => {
     } finally {
       const calendarVersion = (await (await request.get(calendarPath)).json()).version;
       await request.delete(calendarPath, { params: { version: calendarVersion } });
-      await request.delete(`/api/tasks/${taskId}`, {
-        params: { version: (await task.json()).version },
-      });
+      const taskPath = `/api/tasks/${taskId}`;
+      const version = (await (await request.get(taskPath)).json()).version;
+      await request.delete(taskPath, { params: { version } });
       await request.delete(`/api/members/${memberId}`, {
         params: { version: (await member.json()).version },
       });

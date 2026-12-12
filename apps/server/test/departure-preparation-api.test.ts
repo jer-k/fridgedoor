@@ -482,6 +482,189 @@ for (const database of databases) {
         }),
     );
 
+    it.effect("keeps live links on a board reorder and rejects stale task and link writes", () =>
+      Effect.gen(function* () {
+        const { tasks, departurePreparation } = yield* client;
+        const { task, choice, choices } = yield* seed();
+
+        const neighbor = yield* tasks.create({
+          payload: {
+            ...taskDetails,
+            id: "lunch",
+            title: "Pack lunch",
+            partsOfDay: [],
+            position: 1,
+          },
+        });
+
+        const dragged = yield* tasks.create({
+          payload: { ...taskDetails, id: "water", title: "Fill bottle", position: 2 },
+        });
+
+        const get = () => departurePreparation.get({ params }).pipe(Effect.map(available));
+
+        const eligible = () =>
+          departurePreparation.choices({ params, query: zone }).pipe(Effect.map(available));
+
+        const read = (taskId: string) => tasks.get({ params: { taskId } });
+        yield* departurePreparation.change({ params, payload: link(choices, choice.target) });
+        const remaining = yield* eligible();
+        const lunch = remaining.choices.find(({ target }) => target.taskId === neighbor.id);
+        assert.isDefined(lunch);
+        const replay = link(remaining, lunch.target);
+        yield* departurePreparation.change({ params, payload: replay });
+        yield* tasks.complete({
+          query: zone,
+          payload: {
+            taskId: task.id,
+            occurrenceKey: "once",
+            memberId: ada.id,
+            partOfDay: "morning",
+            status: "done",
+          },
+        });
+        const before = yield* get();
+
+        const entries = [
+          { id: dragged.id, version: dragged.version, position: 0 },
+          { id: task.id, version: task.version, position: 1 },
+          { id: neighbor.id, version: neighbor.version, position: 2 },
+        ];
+
+        yield* tasks.reorder({ payload: entries });
+        const bags = yield* read(task.id);
+        const moved = yield* read(neighbor.id);
+        assert.notEqual(bags.version, task.version);
+        assert.notEqual(moved.version, neighbor.version);
+        const after = yield* get();
+        assert.deepEqual(
+          after.items,
+          before.items.map((item) => ({
+            ...item,
+            target: {
+              ...item.target,
+              taskVersion: item.target.taskId === task.id ? bags.version : moved.version,
+            },
+          })),
+        );
+        assert.deepEqual(after.progress, { pending: 1, done: 1, skipped: 0 });
+        assert.deepEqual(
+          (yield* eligible()).choices.map(({ target }) => target.taskId),
+          [dragged.id],
+        );
+        assert.deepEqual(
+          (yield* departurePreparation.list({ query: range }))[0]?.items,
+          after.items,
+        );
+        assert.instanceOf(
+          yield* Effect.flip(departurePreparation.change({ params, payload: replay })),
+          Conflict,
+        );
+        assert.instanceOf(yield* Effect.flip(tasks.reorder({ payload: entries })), Conflict);
+
+        yield* tasks.reorder({
+          payload: [
+            {
+              id: moved.id,
+              version: moved.version,
+              position: 1,
+              assignees: moved.assignees,
+              partsOfDay: [],
+            },
+            { id: bags.id, version: bags.version, position: 2, partsOfDay: bags.partsOfDay },
+          ],
+        });
+        const current = yield* get();
+        assert.deepEqual(
+          current.items.map((item) => item.linkId),
+          before.items.map((item) => item.linkId),
+        );
+        const latest = yield* read(bags.id);
+        assert.instanceOf(
+          yield* Effect.flip(
+            tasks.reorder({
+              payload: [
+                { id: latest.id, version: latest.version, position: 0 },
+                { id: moved.id, version: moved.version, position: 2 },
+              ],
+            }),
+          ),
+          Conflict,
+        );
+        assert.deepEqual(yield* get(), current);
+        assert.deepEqual(yield* read(bags.id), latest);
+      }),
+    );
+
+    it.effect(
+      "never revives a link after changing a section or task definition and moving back",
+      () =>
+        Effect.gen(function* () {
+          const { tasks, departurePreparation } = yield* client;
+          const { task, choice, choices } = yield* seed();
+          const original = link(choices, choice.target);
+          const read = () => tasks.get({ params: { taskId: task.id } });
+          const details = () => departurePreparation.get({ params }).pipe(Effect.map(available));
+
+          const relink = Effect.fnUntraced(function* () {
+            const availableSlots = available(
+              yield* departurePreparation.choices({ params, query: zone }),
+            );
+
+            const [slot] = availableSlots.choices;
+            assert.isDefined(slot);
+            yield* departurePreparation.change({
+              params,
+              payload: link(availableSlots, slot.target),
+            });
+          });
+
+          yield* departurePreparation.change({ params, payload: original });
+
+          for (const move of [{ assignees: [sam.id] }, { partsOfDay: ["evening"] as const }]) {
+            const active = yield* read();
+            yield* tasks.reorder({
+              payload: [{ id: task.id, version: active.version, position: 1, ...move }],
+            });
+            assert.deepEqual((yield* details()).items, []);
+            const away = yield* read();
+            yield* tasks.reorder({
+              payload: [
+                {
+                  id: task.id,
+                  version: away.version,
+                  position: 0,
+                  assignees: task.assignees,
+                  partsOfDay: task.partsOfDay,
+                },
+              ],
+            });
+            const back = yield* read();
+            yield* tasks.reorder({
+              payload: [{ id: task.id, version: back.version, position: 2 }],
+            });
+            assert.deepEqual((yield* details()).items, []);
+            assert.instanceOf(
+              yield* Effect.flip(departurePreparation.change({ params, payload: original })),
+              Conflict,
+            );
+            yield* relink();
+          }
+
+          const current = yield* read();
+
+          const edited = yield* tasks.update({
+            params: { taskId: task.id },
+            payload: { ...taskDetails, version: current.version, title: "A different chore" },
+          });
+
+          yield* tasks.reorder({
+            payload: [{ id: task.id, version: edited.version, position: 3 }],
+          });
+          assert.deepEqual((yield* details()).items, []);
+        }),
+    );
+
     it.effect(
       "fences stale event, travel, task and member identities even when IDs are reused",
       () =>
