@@ -18,6 +18,14 @@ Backups made before clearing the location can still contain them. When
 refreshing weather, the server sends the coordinates to Open-Meteo, whose
 logs can retain them for up to 90 days. [Open-Meteo terms of service](https://open-meteo.com/en/terms)
 
+On a private install with the provider enabled, open **Settings → Weather**.
+Enter the latitude and longitude in decimal degrees with up to one decimal
+place, pick a temperature unit, and save. **Clear weather location** removes
+the saved coordinates and turns weather off on every display. Today shows
+the current conditions and, when available, the high and low for the current
+day at the forecast location. It labels older readings and omits weather
+when no usable reading is available.
+
 ## Read and update settings
 
 `GET /api/weather/settings` returns `version`, `unit`, `location`, and
@@ -42,7 +50,11 @@ curl --fail-with-body -X PUT "$origin/api/weather/settings" \
 Send `location: null` with the current version and desired unit to clear the
 stored coordinates and invalidate the cache. This is a full replacement even
 when the provider is off. Saving a unit with a null location in that state
-also clears any hidden coordinates. Leave the settings unchanged to keep them. A committed settings change
+also clears any hidden coordinates. To keep them while the provider is off,
+avoid sending a PUT. To remove them in the app, clear the location before
+turning off the provider. Once disabled, use the API to clear the location.
+
+A committed settings change
 advances the version and sends `changed` on `GET /api/changes`. An identical
 write with the current or immediately preceding version is safe to retry and
 returns the current settings without emitting another change.

@@ -14,6 +14,7 @@ import { ListCountdowns } from "#queries/countdowns";
 import { GetDinnerDay } from "#queries/dinners";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
+import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
 import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
@@ -33,6 +34,7 @@ import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
 import { CompletionWriteError, writeTaskCompletion } from "../tasks/task-completion.ts";
+import { TodayWeather } from "../weather/today-weather.ts";
 import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts";
 import orchardLandscape from "./orchard-landscape.svg?url";
 import "./today.css";
@@ -74,6 +76,7 @@ export const TodayFilterEvents = UiSchema.TaggedEnum({
 
 const Message = UiSchema.TaggedEnum({
   ...calendarClockMessageFields,
+  DetectedNewerWeather: {},
   ReceivedHouseholdChange: {},
   PickedMember: { memberId: MemberFilter },
   UnavailableMember: { memberId: Id },
@@ -95,7 +98,7 @@ const Message = UiSchema.TaggedEnum({
 });
 
 export class RefreshToday extends Command.Service<RefreshToday>()("today/RefreshToday", {
-  args: { area: Schema.Literals(["all", "calendar", "chores", "members", "dinner"]) },
+  args: { area: Schema.Literals(["all", "calendar", "chores", "members", "dinner", "weather"]) },
   invalidates: ({ area }) => {
     if (area === "members") return [ListMembers];
 
@@ -103,12 +106,14 @@ export class RefreshToday extends Command.Service<RefreshToday>()("today/Refresh
 
     if (area === "dinner") return [GetDinnerDay];
 
+    if (area === "weather") return [GetWeatherSettings];
+
     return [
       ListEventOccurrences,
       ListCalendars,
       ListMembers,
       GetDinnerDay,
-      ...(area === "all" ? [ListTaskOccurrences, ListCountdowns] : []),
+      ...(area === "all" ? [ListTaskOccurrences, ListCountdowns, GetWeatherSettings] : []),
     ];
   },
 }) {
@@ -282,6 +287,10 @@ export const TodayDashboardNoDeps = Html.component({
     calendars: { query: ListCalendars, args: () => ({}) },
     countdowns: { query: ListCountdowns, args: () => ({}) },
     members: { query: ListMembers, args: () => ({}) },
+    weatherSettings: {
+      query: GetWeatherSettings,
+      args: ({ model }) => (model.visible ? {} : undefined),
+    },
     dinner: {
       query: GetDinnerDay,
       args: ({ model: { now, day } }) => (now === null || day === null ? undefined : { date: day }),
@@ -337,6 +346,7 @@ export const TodayDashboardNoDeps = Html.component({
         : next;
     },
     ReceivedHouseholdChange: ($) => $.run(RefreshToday.make({ area: "all" })),
+    DetectedNewerWeather: ($) => $.run(RefreshToday.make({ area: "weather" })),
     PickedMember: ($, { memberId }) => {
       const roster = AsyncResult.value($.queries.members);
 
@@ -457,6 +467,7 @@ export const TodayDashboardNoDeps = Html.component({
     const memberId = h.props.memberId ?? null;
     const { calendars, members, occurrences, dinner } = h.queries;
     const chores = h.queries.chores;
+    const weatherSettings = AsyncResult.getOrElse(h.queries.weatherSettings, () => null);
     const range = now === null ? null : todayRange(now, timeZone);
 
     const wall = density === "wall";
@@ -753,21 +764,26 @@ export const TodayDashboardNoDeps = Html.component({
       .attr("data-prevent-idle", pendingChores.length > 0 ? "" : undefined)
       .children(
         h.header.class("today-overview").children(
-          h.div
-            .class("today-overview-copy")
-            .children(
-              h.h1("Today"),
-              range &&
-                h.time
-                  .class("today-overview-date")
-                  .attr("datetime", range.dates.from)
-                  .children(dateLabel),
-              now &&
-                h.time
-                  .class("today-clock")
-                  .attrs({ datetime: now, "aria-live": "off" })
-                  .children(clockLabel),
-            ),
+          h.div.class("today-overview-copy").children(
+            h.h1("Today"),
+            range &&
+              h.time
+                .class("today-overview-date")
+                .attr("datetime", range.dates.from)
+                .children(dateLabel),
+            now &&
+              h.time
+                .class("today-clock")
+                .attrs({ datetime: now, "aria-live": "off" })
+                .children(clockLabel),
+            now &&
+              weatherSettings?.canConfigure &&
+              weatherSettings.location !== null &&
+              TodayWeather(h, {
+                props: { now, locale, version: weatherSettings.version },
+                onEmit: { DetectedNewerWeather: () => Message.DetectedNewerWeather() },
+              }),
+          ),
           !wall && OrchardIllustration(h),
           roster &&
             roster.length > 0 &&
@@ -789,6 +805,8 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
       ListEventOccurrences.layer,
       ListMembers.layer,
       GetDinnerDay.layer,
+      GetWeather.layer,
+      GetWeatherSettings.layer,
       ListTaskOccurrences.layer,
       HouseholdChanges.layer,
       RefreshToday.layer,

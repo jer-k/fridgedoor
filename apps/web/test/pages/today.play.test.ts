@@ -1,6 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
+import {
+  weatherAttribution,
+  type HouseholdWeather,
+  type WeatherSettings,
+} from "@fridgedoor/domain/weather";
 import { Deferred, Effect, Layer, Queue, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -26,8 +31,14 @@ function todayHttp(
   {
     changes = Stream.never,
     schedule,
+    readSettings = () => ({ version: 0, unit: "celsius", location: null, canConfigure: false }),
+    readWeather,
+    openedChanges,
   }: {
     readonly changes?: Stream.Stream<Uint8Array>;
+    readonly readSettings?: () => typeof WeatherSettings.Type;
+    readonly readWeather?: () => typeof HouseholdWeather.Type;
+    readonly openedChanges?: () => void;
     readonly schedule?: {
       readonly calendar: typeof StoredCalendar.Type;
       readonly occurrences: ReadonlyArray<Occurrence>;
@@ -48,6 +59,7 @@ function todayHttp(
 
       switch (url.pathname) {
         case "/api/changes": {
+          openedChanges?.();
           const body = yield* Stream.toReadableStreamEffect(changes);
 
           return respond(new Response(body, { headers: { "content-type": "text/event-stream" } }));
@@ -58,6 +70,12 @@ function todayHttp(
             onFailure: () => respond(new Response(null, { status: 503 })),
             onSuccess: (members) => respond(Response.json(members)),
           });
+        case "/api/weather/settings":
+          return respond(Response.json(readSettings()));
+        case "/api/weather":
+          if (readWeather === undefined) return yield* Effect.die("Unexpected forecast request");
+
+          return respond(Response.json(readWeather()));
         case "/api/countdowns":
           return respond(Response.json([]));
         case "/api/calendars":
@@ -345,4 +363,123 @@ it.effect(
         ),
       );
     }),
+);
+
+it.effect("refreshes visible weather by revision and pauses forecast polling until wake", () =>
+  Effect.gen(function* () {
+    const fetchedAt = "2026-12-01T18:00:25Z";
+
+    yield* TestClock.setTime(Date.parse(fetchedAt) + 5000);
+
+    const changes = yield* Queue.unbounded<Uint8Array>();
+    const changed = Queue.offer(changes, new TextEncoder().encode('data: "changed"\n\n'));
+
+    const reading = {
+      version: 1,
+      status: "fresh",
+      attribution: { ...weatherAttribution, convertedToFahrenheit: true },
+      unit: "fahrenheit",
+      temperature: 64.51,
+      weatherCode: 2,
+      fetchedAt,
+      forecastDate: "2026-12-01",
+      timeZone: "UTC",
+      daily: { high: 69.8, low: 42.1 },
+    } as const;
+
+    let settings: typeof WeatherSettings.Type = {
+      version: 1,
+      unit: "fahrenheit",
+      location: { latitudeTenths: 0, longitudeTenths: -1401 },
+      canConfigure: true,
+    };
+
+    let forecast: typeof HouseholdWeather.Type = { status: "unavailable", version: 1 };
+    let reads = 0;
+    let opened = 0;
+
+    const http = todayHttp(Effect.succeed(household), () => undefined, {
+      changes: Stream.fromQueue(changes),
+      openedChanges: () => {
+        opened++;
+      },
+      readSettings: () => settings,
+      readWeather: () => {
+        reads++;
+
+        return forecast;
+      },
+    });
+
+    const weather = HtmlLocator.role("group", { name: "Weather" });
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
+      yield* play.expect(weather).toBeAbsent();
+      yield* play.expect(chore("Chore for everyone")).toExist();
+      expect(reads).toBe(1);
+
+      forecast = reading;
+      yield* TestClock.adjust("59 seconds");
+      expect(reads).toBe(1);
+      yield* TestClock.adjust("1 second");
+      yield* play
+        .expect(weather)
+        .toHaveText(/65°F.*Partly cloudy.*High 70°.*Low 42°.*Rounded and converted to °F/u);
+      yield* play
+        .expect(HtmlLocator.role("link", { name: "Weather data by Open-Meteo" }))
+        .toHaveAttribute("href", weatherAttribution.url);
+      yield* play
+        .expect(HtmlLocator.role("link", { name: "CC BY 4.0" }))
+        .toHaveAttribute("href", weatherAttribution.licenseUrl);
+
+      for (const name of ["Weather data by Open-Meteo", "CC BY 4.0"]) {
+        const credit = HtmlLocator.role("link", { name });
+        yield* play.expect(credit).toHaveAttribute("target", "_blank");
+        yield* play.expect(credit).toHaveAttribute("rel", "noopener noreferrer");
+      }
+
+      expect(reads).toBe(2);
+      expect(opened).toBe(1);
+
+      settings = { ...settings, version: 2 };
+      yield* changed;
+      yield* Effect.yieldNow;
+      yield* TestHost.settle;
+      yield* play.expect(weather).toBeAbsent();
+      expect(reads).toBe(3);
+
+      forecast = { ...reading, version: 2, temperature: -0.4 };
+      yield* TestHost.setVisible(false);
+      yield* TestClock.adjust("15 minutes");
+      expect(reads).toBe(3);
+      yield* TestHost.setVisible(true);
+      yield* play.expect(weather).toHaveText(/^0°F.*Stale reading/u);
+      expect(reads).toBe(4);
+
+      yield* TestClock.adjust("43 minutes");
+      yield* TestClock.adjust("54 seconds");
+      yield* play.expect(weather).toHaveText(/Stale reading/u);
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(weather).toBeAbsent();
+
+      settings = { ...settings, version: 3, location: null };
+      yield* changed;
+      yield* Effect.yieldNow;
+      yield* TestHost.settle;
+      const readsBeforeClear = reads;
+      yield* TestClock.adjust("2 minutes");
+      expect(reads).toBe(readsBeforeClear);
+      yield* play.expect(weather).toBeAbsent();
+      yield* play.expect(chore("Chore for everyone")).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          http,
+          Router.memory({ routes: AppRoute, history: Router.memoryHistory(today) }),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
 );
