@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Locator } from "@playwright/test";
 import { test } from "../support/isolated-household.ts";
 
-async function addHouseholdMember(request: APIRequestContext) {
+async function addHouseholdMember(request: APIRequestContext, origin = "") {
   const id = randomUUID();
 
-  const response = await request.post("/api/members", {
+  const response = await request.post(`${origin}/api/members`, {
     data: { id, name: `Housemate ${id.slice(0, 8)}`, colour: "#27634c" },
   });
 
@@ -249,6 +249,7 @@ test("saves the draft on retry after another device edits the task", async ({
     position: 0,
   };
 
+  await addHouseholdMember(request, emptyHousehold);
   const created = await request.post(tasksUrl, { data: { id, ...details } });
   expect(created.ok()).toBe(true);
   const { version } = await created.json();
