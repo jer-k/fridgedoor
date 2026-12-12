@@ -3,7 +3,7 @@ import {
   type TimeGridEvents,
   type TimeGridProps,
 } from "@fridgedoor/calendar/ui/time-grid";
-import type { Component, View } from "effect/ui";
+import type { Component, Renderer, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import "@fridgedoor/calendar/ui/base.css";
 import "./time-grid.css";
@@ -15,14 +15,44 @@ export {
 } from "@fridgedoor/calendar/ui/time-grid";
 
 /** Inputs and event handlers for a controlled calendar. Give sibling grids distinct stable keys. */
-export type TimeGridOptions<M> = View.Child.Options<TimeGridProps, typeof TimeGridEvents.Type, M>;
+export type TimeGridOptions<M> = View.Child.Options<
+  TimeGridProps,
+  typeof TimeGridEvents.Type,
+  M
+> & {
+  /** Fit all dates inside a swipe pager and show the slots as schedule controls. */
+  readonly pagedSchedule?: boolean;
+  /** Attach a ref to each date header or slot for focus after the owning pager moves. */
+  readonly focusRef?: (day: string, minutes?: number) => Renderer.Ref<HTMLButtonElement>;
+  /** Assign stable dialog opener IDs to day, overflow, slot and occurrence buttons. */
+  readonly detailTriggerId?: (key: string) => string;
+};
 
 type GridParts = Component.Headless.Parts<typeof CalendarTimeGrid>;
 
-function timeGridView<M>(h: Html.H<M>, grid: GridParts) {
+function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions<M>) {
+  const { pagedSchedule, focusRef, detailTriggerId } = options;
+  const openers = new Set<string>();
+
+  const opener = (key: string, target: string) => {
+    const duplicate = openers.has(target);
+    openers.add(target);
+
+    return h.button.key(key).attrs({
+      id: duplicate ? undefined : detailTriggerId?.(target),
+      "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
+    });
+  };
+
+  const dateButton = (key: string, day: string, minutes?: number) => {
+    const button = opener(key, JSON.stringify(minutes === undefined ? [day] : [day, minutes]));
+
+    return focusRef === undefined ? button : button.ref(focusRef(day, minutes));
+  };
+
   const eventButton = (event: GridParts["allDayEvents"][number]) =>
     event
-      .button(h.button.key(event.key))
+      .button(opener(event.key, `event/${event.occurrenceId}`))
       .children(
         event.titlePart(h.span).attr("dir", "auto").children(event.title),
         !event.allDay && event.timePart(h.span).children(event.time),
@@ -38,49 +68,55 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts) {
   const showAllDay =
     grid.allDayEvents.length > 0 || days.some(({ overflow }) => overflow !== undefined);
 
-  return grid.root(h.section.class("fd-time-grid")).children(
-    grid.scrollToNow(h.button).children(grid.scrollToNowLabel),
-    grid.frame(h.div).children(
-      grid
-        .schedule(h.div)
-        .style({ "--fd-calendar-columns": tracks.join(" ") })
-        .children(
-          grid.dayBand(h.div).children(
-            grid
-              .dayHeaders(h.div)
-              .children(
-                days.map(({ day, header, label }) => header(h.button.key(day)).children(label)),
-              ),
-            showAllDay &&
-              grid.allDayStrip(h.div).children(
-                grid.allDayLabelPart(h.span).children(grid.allDayLabel),
-                grid.allDayEvents.map(eventButton),
-                days.map(({ day, overflow }) =>
-                  overflow?.button(h.button.key(day)).children(overflow.label),
-                ),
-              ),
-          ),
-          grid.scroller(h.div).children(
-            grid.timeline(h.div).children(
+  return grid
+    .root(h.section.class("fd-time-grid", pagedSchedule && "fd-time-grid--paged"))
+    .children(
+      grid.scrollToNow(h.button).children(grid.scrollToNowLabel),
+      grid.frame(h.div).children(
+        grid
+          .schedule(h.div)
+          .style(pagedSchedule ? {} : { "--fd-calendar-columns": tracks.join(" ") })
+          .children(
+            grid.dayBand(h.div).children(
               grid
-                .timeAxis(h.div)
+                .dayHeaders(h.div)
                 .children(
-                  grid.hours.map(({ hour, label, labelPart }) =>
-                    labelPart(h.span.key(String(hour))).children(label),
+                  days.map(({ day, header, label }) =>
+                    header(dateButton(day, day)).children(label),
                   ),
                 ),
-              days.map(({ day, column, slots, events, nowLine }) =>
-                column(h.div.key(day)).children(
-                  slots.map(({ key, button }) => button(h.button.key(key))),
-                  events.map(eventButton),
-                  nowLine?.(h.div),
+              showAllDay &&
+                grid.allDayStrip(h.div).children(
+                  grid.allDayLabelPart(h.span).children(grid.allDayLabel),
+                  grid.allDayEvents.map(eventButton),
+                  days.map(({ day, overflow }) =>
+                    overflow
+                      ?.button(opener(day, JSON.stringify([day, "overflow"])))
+                      .children(overflow.label),
+                  ),
+                ),
+            ),
+            grid.scroller(h.div).children(
+              grid.timeline(h.div).children(
+                grid
+                  .timeAxis(h.div)
+                  .children(
+                    grid.hours.map(({ hour, label, labelPart }) =>
+                      labelPart(h.span.key(String(hour))).children(label),
+                    ),
+                  ),
+                days.map(({ day, column, slots, events, nowLine }) =>
+                  column(h.div.key(day)).children(
+                    slots.map(({ key, minutes, button }) => button(dateButton(key, day, minutes))),
+                    events.map(eventButton),
+                    nowLine?.(h.div),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-    ),
-  );
+      ),
+    );
 }
 
 /**
@@ -99,6 +135,6 @@ export function TimeGrid<M>(h: Html.H<M>, options: TimeGridOptions<M>) {
   return CalendarTimeGrid(h, {
     ...options,
     props: { scrollToCurrentDay: true, ...options.props },
-    view: (grid) => timeGridView(h, grid),
+    view: (grid) => timeGridView(h, grid, options),
   });
 }

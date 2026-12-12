@@ -6,6 +6,7 @@ import { createServer } from "node:net";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
 import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { drag } from "../support/browser-interactions.ts";
 
 async function withHouseholdServer(
   page: Page,
@@ -859,5 +860,144 @@ test.describe("Calendar Agenda route", () => {
     await expect(jump).toBeFocused();
     await page.goBack();
     await expect(page).toHaveURL(firstUrl);
+  });
+});
+
+test.describe("Calendar time views", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  test("pages three consecutive dates on touch phones and scrolls the schedule vertically", async ({
+    page,
+    browserName,
+    emptyHousehold,
+  }) => {
+    test.skip(browserName !== "chromium", "Touch drag uses the Chromium DevTools Protocol");
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(new Date("2026-12-01T18:00:00Z"));
+
+    const weekUrl = (date: string) =>
+      `${emptyHousehold}/calendar?view=by-person&density=wall&date=${date}&calendarView=week`;
+
+    await page.goto(weekUrl("2026-12-28"));
+    const week = page.getByRole("region", { name: "Week calendar" });
+    const schedule = week.getByRole("region", { name: "Calendar schedule" });
+
+    await expect(schedule.getByRole("group")).toHaveCount(3);
+    await expect(
+      week.getByRole("button", { name: "Monday, December 28, 2026", exact: true }),
+    ).toBeVisible();
+    await expect(
+      week.getByRole("button", { name: "Wednesday, December 30, 2026", exact: true }),
+    ).toBeVisible();
+    await expectNoPageOverflow(page);
+
+    await schedule.scrollIntoViewIfNeeded();
+    const initialScroll = await schedule.evaluate((element) => element.scrollTop);
+
+    await drag(page, schedule, "touch", -0.35, false, "vertical");
+    await expect
+      .poll(() => schedule.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(initialScroll);
+    await expect(page).toHaveURL(weekUrl("2026-12-28"));
+
+    await drag(page, schedule, "touch", -0.41);
+    await expect(page).toHaveURL(weekUrl("2026-12-31"));
+    await expect(schedule.getByRole("group")).toHaveCount(3);
+    await expect(
+      week.getByRole("button", { name: "Thursday, December 31, 2026", exact: true }),
+    ).toBeVisible();
+    await expect(
+      week.getByRole("button", { name: "Saturday, January 2, 2027", exact: true }),
+    ).toBeVisible();
+    await expectNoPageOverflow(page);
+
+    await page.goBack();
+    await expect(
+      week.getByRole("button", { name: "Monday, December 28, 2026", exact: true }),
+    ).toBeVisible();
+  });
+
+  test("pages a full week from a keyboard slot and opens read-only event details", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.clock.setFixedTime(new Date("2026-12-01T18:00:00Z"));
+    const api = `${emptyHousehold}/api`;
+    const member = { id: "ada", name: "Ada", colour: "#27634c" };
+    const timeZone = "America/Los_Angeles";
+
+    expect((await request.post(`${api}/members`, { data: member })).status()).toBe(201);
+    expect(
+      (
+        await request.post(`${api}/calendars`, {
+          data: {
+            value: { id: "family", name: "Family", colour: member.colour, timeZone },
+            ownerId: member.id,
+            source: "local",
+          },
+        })
+      ).status(),
+    ).toBe(201);
+    expect(
+      (
+        await request.post(`${api}/calendars/family/events`, {
+          data: {
+            event: {
+              uid: "swim",
+              calendarId: "family",
+              title: "Swim lesson",
+              start: UtcValue.make({ value: "2026-12-29T17:00:00Z" }),
+              end: UtcValue.make({ value: "2026-12-29T18:00:00Z" }),
+            },
+            overrides: [],
+          },
+        })
+      ).status(),
+    ).toBe(201);
+
+    const calendarUrl = (date: string, view: string) =>
+      `${emptyHousehold}/calendar?view=by-person&density=wall&date=${date}&calendarView=${view}&member=ada`;
+
+    await page.goto(calendarUrl("2026-12-28", "week"));
+    const week = page.getByRole("region", { name: "Week calendar" });
+    const schedule = week.getByRole("region", { name: "Calendar schedule" });
+    const event = week.getByRole("button", { name: /Swim lesson/ });
+
+    await expect(schedule.getByRole("group")).toHaveCount(7);
+    await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Month" })).toHaveCount(0);
+
+    await event.press("Enter");
+    const details = page.getByRole("dialog", { name: "Swim lesson" });
+    await expect(details.getByText("Ada", { exact: true })).toBeVisible();
+    await expect(details.getByText("Calendar: Family")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(event).toBeFocused();
+
+    await week
+      .getByRole("button", { name: "9:00 AM, Monday, December 28, 2026" })
+      .press("PageDown");
+    await expect(page).toHaveURL(calendarUrl("2027-01-04", "week"));
+    await expect(
+      week.getByRole("button", { name: "9:00 AM, Monday, January 4, 2027" }),
+    ).toBeFocused();
+
+    await page.getByRole("radio", { name: "Day" }).press("Space");
+    await expect(page).toHaveURL(calendarUrl("2027-01-04", "day"));
+    await expect(
+      page.getByRole("region", { name: "Calendar schedule" }).getByRole("group"),
+    ).toHaveCount(1);
+    const dayPager = page.getByRole("region", { name: "Browse days" });
+
+    await dayPager.press("PageDown");
+    await expect(page).toHaveURL(calendarUrl("2027-01-05", "day"));
+    await expect(dayPager).toBeFocused();
+    await page.goBack();
+    await page.goBack();
+    await expect(schedule.getByRole("group")).toHaveCount(7);
   });
 });
