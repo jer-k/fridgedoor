@@ -251,9 +251,38 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   await page.clock.install();
   await page.goto(`${emptyHousehold}/settings${search}`);
   const idle = page.getByRole("switch", { name: "Return to Today when idle" });
+  await expect(idle).toBeEnabled();
+
+  const displayId = await page
+    .getByRole("region", { name: "Display" })
+    .getByText(/^[0-9a-f-]{36}$/u)
+    .innerText();
+
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      response.url() === `${emptyHousehold}/api/displays/${displayId}`,
+  );
+
   await idle.press("Space");
   await expect(idle).toHaveAttribute("aria-checked", "true");
   await expect(idle).toBeEnabled();
+  const response = await saved;
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toMatchObject({ id: displayId, wallIdleReturn: true });
+
+  const pending = new Set<import("@playwright/test").Request>();
+  page.on("request", (req) => {
+    if (/\/api\/(?:lists|list-templates|displays)(?:[/?]|$)/u.test(req.url())) pending.add(req);
+  });
+  page.on("requestfinished", (req) => pending.delete(req));
+  page.on("requestfailed", (req) => pending.delete(req));
+
+  const advanceIdle = async () => {
+    await expect.poll(() => pending.size).toBe(0);
+    await page.clock.fastForward(121_000);
+  };
+
   const lists = `${emptyHousehold}/lists${search}&list=${source.id}`;
   await page.goto(lists);
 
@@ -285,25 +314,30 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   await dialog.getByRole("combobox", { name: "Template" }).selectOption({ label: "Camping" });
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   const confirm = page.getByRole("dialog", { name: "Delete template?" });
-  await page.clock.fastForward(121_000);
-  await expect(page).toHaveURL(lists);
   const remove = confirm.getByRole("button", { name: "Confirm delete" });
   await expect(remove).toBeEnabled();
+  await advanceIdle();
+  await expect(page).toHaveURL(lists);
+  await expect(remove).toBeEnabled();
+  const reloaded = page.waitForResponse(templatesUrl);
   await remove.press("Enter");
   await expect(dialog.getByRole("alert")).toHaveText(/template changed/);
+  expect(await (await reloaded).json()).toEqual([template]);
   await expect(await request.get(templateUrl)).toBeOK();
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   await expect(remove).toBeEnabled();
+  const refreshed = page.waitForResponse(templatesUrl);
   await remove.press("Enter");
 
   const close = confirm.getByRole("button", { name: "Close without confirming" });
   await expect(close).toHaveAccessibleDescription(/template may already have been deleted/);
-  await page.clock.fastForward(121_000);
+  expect(await (await refreshed).json()).toEqual([]);
+  await advanceIdle();
   await expect(page).toHaveURL(lists);
   await close.press("Enter");
   await expect(launch(page)).toBeFocused();
   await page.clock.runFor(500);
-  await page.clock.fastForward(121_000);
+  await advanceIdle();
   await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   expect(versions).toEqual(["earlier-version", template.version]);
   expect(readList(await (await request.get(listUrl)).json())).toEqual(householdList);
