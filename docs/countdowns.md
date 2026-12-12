@@ -12,23 +12,25 @@ The `countdowns` group in `FridgedoorApi` manages named, one-off dates such as a
 
 Countdowns have `id`, `name`, `date` and `version`. The date is a valid Gregorian `YYYY-MM-DD` value with no time or time zone. List reads include past dates, sorted by ascending date and then by ID in ASCII order. Use a nonblank, single-line name of at most 120 UTF-16 code units. Spaces, case and punctuation are preserved.
 
-Generate and retain an opaque ID for each new countdown. IDs contain 1–128 ASCII characters and start with a letter or digit. Later characters may also include `_` and `-`. Each countdown has its own opaque version. Keep the last-read version with any edit or delete request.
+Use the display’s time zone to find its local calendar date. Subtract that date from each target in calendar days, without converting elapsed hours to days. Zero means “Today” for the entire date, even across a daylight-saving change. Negative results are past dates. Keep them available for management and skip them when finding the next upcoming countdown.
+
+Generate and retain a fresh random ID such as a UUIDv4 for each new countdown. IDs contain 1–128 ASCII characters and start with a letter or digit. Later characters may also include `_` and `-`. Each countdown has its own opaque version. Keep the last-read version with any edit or delete request.
 
 ```http
 POST /api/countdowns
 Content-Type: application/json
 
-{"id":"spring-break-2032","name":"Spring break","date":"2032-04-02"}
+{"id":"b0c21dd4-31f2-4ddd-99bf-73d6e6a27013","name":"Spring break","date":"2032-04-02"}
 ```
 
 ```http
-PUT /api/countdowns/spring-break-2032
+PUT /api/countdowns/b0c21dd4-31f2-4ddd-99bf-73d6e6a27013
 Content-Type: application/json
 
 {"name":"Spring break","date":"2032-04-03","version":"24f9190e-1d31-47e9-85cd-333dc88291c2"}
 ```
 
-Use the returned version in `DELETE /api/countdowns/spring-break-2032?version=…`.
+Use the returned version in `DELETE /api/countdowns/b0c21dd4-31f2-4ddd-99bf-73d6e6a27013?version=…`.
 
 ## Retries and changes
 
