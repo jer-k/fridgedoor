@@ -27,6 +27,7 @@ const workbenchCases = [
 const workbenchBase = [
   "/src/styles.css",
   "@fridgedoor/calendar/ui/base.css",
+  "@fridgedoor/components/swipe-actions/base.css",
   "@fridgedoor/components/pager/base.css",
   "@fridgedoor/components/marquee/base.css",
   "@fridgedoor/components/lightbox/base.css",
@@ -42,6 +43,7 @@ const workbenchDefaults = [
   "@fridgedoor/components/marquee/default.css",
   "@fridgedoor/components/pager/default.css",
   "@fridgedoor/components/carousel/default.css",
+  "@fridgedoor/components/swipe-actions/default.css",
   "@fridgedoor/components/lightbox/default.css",
   "@fridgedoor/components/dashboard-grid/default.css",
   "@fridgedoor/components/overflow-group/default.css",

@@ -2,7 +2,7 @@
   "name": "@fridgedoor/components",
   "version": "0.0.0",
   "private": true,
-  "description": "Headless Pager, Carousel, Lightbox and drag and drop for Effect UI",
+  "description": "Reusable headless components for Effect UI",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -17,6 +17,9 @@
     "./marquee/base.css": "./src/marquee/base.css",
     "./marquee/default.css": "./src/marquee/default.css",
     "./idle-detector": "./src/idle-detector.ts",
+    "./swipe-actions": "./src/swipe-actions.ts",
+    "./swipe-actions/base.css": "./src/swipe-actions/base.css",
+    "./swipe-actions/default.css": "./src/swipe-actions/default.css",
     "./carousel": "./src/carousel.ts",
     "./carousel/base.css": "./src/carousel/base.css",
     "./carousel/default.css": "./src/carousel/default.css",

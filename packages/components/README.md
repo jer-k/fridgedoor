@@ -737,6 +737,67 @@ See the [WAI-ARIA carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/car
 for guidance on names, rotation and indicator controls. The slide loop uses
 the same slide-repositioning principle documented by [Embla](https://www.embla-carousel.com/docs/v8/api/options#loop).
 
+# SwipeActions
+
+`@fridgedoor/components/swipe-actions` reveals a row's actions at its logical
+inline end. The parent owns `open` and handles `RequestedOpenChange`. The row
+stays in place and the consumer supplies the row content, toggle label and
+actions.
+
+```ts
+import { SwipeActions } from "@fridgedoor/components/swipe-actions";
+import "@fridgedoor/components/swipe-actions/base.css";
+import "@fridgedoor/components/swipe-actions/default.css";
+
+// Inside the parent's view, with ToggleRequested and Pinned messages.
+SwipeActions(h, {
+  props: { open: model.open, revealWidth: 96 },
+  onEmit: { RequestedOpenChange: ({ open }) => Message.ToggleRequested({ open }) },
+  view: (swipeActions) =>
+    swipeActions
+      .root(h.li)
+      .children(
+        swipeActions.toggle(h.button).children("Reminder actions"),
+        swipeActions
+          .viewport(h.div)
+          .children(
+            swipeActions.content(h.div).children("Water the herbs"),
+            swipeActions
+              .actions(h.div)
+              .children(
+                h.button.attr("type", "button").on("click", Message.Pinned()).children("Pin"),
+              ),
+          ),
+      ),
+});
+```
+
+Keep `toggle` and `viewport` directly inside `root`, and keep `content` and
+`actions` directly inside `viewport` in that order. Size `revealWidth` in pixels
+to fit the action controls, including their padding. The base stylesheet wraps
+the toggle above the row when less than `--swipe-actions-row-size` (default
+`16rem`) fits beside it. The tray reserves up to 120px for the row content and
+scrolls when open if the controls overflow. The optional default stylesheet uses the
+`--fd-swipe-actions-*` custom properties for its colours and typography.
+
+A horizontal touch or pen drag past half the tray width requests the other snap.
+Set `mouse: true` to enable mouse dragging. Use `direction` to override the
+`DirectionProvider` or the surrounding CSS direction. A row lets vertical touch
+gestures scroll the page or can page an enclosing vertical Pager or Carousel.
+With nested horizontal viewports the innermost viewport owns horizontal swipes
+that start inside it. A cancelled gesture returns to the current snap.
+
+A touch drag can close an open tray from one of its buttons when the actions
+fit. Taps still activate the buttons. When the tray overflows, drags starting
+there scroll the controls. Swipe from the row content or use the toggle to
+close it. Use `data-swipe-ignore` on a control that handles its own gestures.
+
+The toggle is a native button with `aria-controls` and `aria-expanded`. Closed
+actions are inert. Escape requests closure from the row, and an accepted close
+returns focus to the toggle if focus was in the tray. The `reason` is `swipe`,
+`toggle`, or `escape`. Handle action clicks yourself and update `open` if the
+chosen action should close the row. The base stylesheet respects reduced motion.
+
 # Lightbox
 
 `@fridgedoor/components/lightbox` exports `Lightbox`, `LightboxNoDeps`,

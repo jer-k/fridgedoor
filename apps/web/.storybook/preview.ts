@@ -5,11 +5,13 @@ import "@fridgedoor/calendar/ui/default.css";
 import "../../../packages/calendar/test/ui/month-demo.cases.css";
 import marqueeBase from "@fridgedoor/components/marquee/base.css?inline";
 import pagerBase from "@fridgedoor/components/pager/base.css?inline";
+import swipeActionsBase from "@fridgedoor/components/swipe-actions/base.css?inline";
 import carouselBase from "@fridgedoor/components/carousel/base.css?inline";
 import tickerBase from "@fridgedoor/components/ticker/base.css?inline";
 import lightboxBase from "@fridgedoor/components/lightbox/base.css?inline";
 import marqueeDefault from "@fridgedoor/components/marquee/default.css?inline";
 import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
+import swipeActionsDefault from "@fridgedoor/components/swipe-actions/default.css?inline";
 import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
 import tickerDefault from "@fridgedoor/components/ticker/default.css?inline";
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
@@ -31,6 +33,7 @@ const componentStyles = styleLayers({
   bases: {
     marquee: marqueeBase,
     pager: pagerBase,
+    "swipe-actions": swipeActionsBase,
     carousel: carouselBase,
     ticker: tickerBase,
     lightbox: lightboxBase,
@@ -42,6 +45,7 @@ const componentStyles = styleLayers({
   themes: {
     marquee: marqueeDefault,
     pager: pagerDefault,
+    "swipe-actions": swipeActionsDefault,
     carousel: carouselDefault,
     ticker: tickerDefault,
     lightbox: lightboxDefault,

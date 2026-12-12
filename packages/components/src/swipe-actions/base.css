@@ -1,0 +1,66 @@
+[data-swipe-actions-root] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+
+[data-swipe-actions-root] > [data-part="toggle"] {
+  flex: none;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+[data-swipe-actions-viewport] {
+  display: flex;
+  flex: 1 1 var(--swipe-actions-row-size, 16rem);
+  min-inline-size: 0;
+  touch-action: pan-y pinch-zoom;
+}
+
+[data-swipe-actions-viewport] > [data-part="content"] {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-swipe-actions-viewport] > [data-part="actions"] {
+  --swipe-actions-closed-display: flex;
+  display: flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  justify-content: safe flex-end;
+  inline-size: min(
+    max(50%, 100% - var(--swipe-actions-content-reserve)),
+    var(--swipe-actions-reveal, var(--swipe-actions-rest, 0px))
+  );
+  overflow: clip;
+  transition: inline-size var(--swipe-actions-duration, 180ms) ease-out;
+}
+
+[data-swipe-actions-viewport] > [data-part="actions"][data-overflowing] {
+  overflow: auto;
+}
+
+[data-swipe-actions-viewport] > [data-part="actions"][data-overflowing]::after {
+  content: "";
+  flex: 0 0 1px;
+}
+
+[data-swipe-actions-viewport] > [data-part="actions"] > * {
+  flex-shrink: 0;
+}
+
+[data-swipe-actions-viewport][data-swiping] > [data-part="actions"],
+[data-swipe-actions-viewport] > [data-part="actions"]:focus-within {
+  transition-duration: 0s;
+}
+
+[data-swipe-actions-viewport][data-swiping] {
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-swipe-actions-viewport] > [data-part="actions"] {
+    transition-duration: 0s;
+  }
+}
