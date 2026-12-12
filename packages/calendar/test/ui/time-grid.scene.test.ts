@@ -3,7 +3,7 @@ import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { TimeGridMarkup, foldGrid, multiDayGrid } from "./time-grid.cases.ts";
+import { TimeGridMarkup, dense, emptyGrid, foldGrid, multiDayGrid } from "./time-grid.cases.ts";
 import { ReadTimeGridScrollTime, ScrollTimeGrid } from "../../src/ui/time-grid-state.ts";
 import { TimeGridEvents, TimeGridMessage, TimeGridNoDeps } from "../../src/ui/time-grid.ts";
 
@@ -20,6 +20,31 @@ const sunday = "Sunday, November 1, 2026";
 const monday = "Monday, November 2, 2026";
 
 describe("TimeGrid parts", () => {
+  it.effect("reports peak timed columns separately for each displayed day", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(
+        TimeGridNoDeps,
+        {
+          ...emptyGrid,
+          dayCount: 2,
+          occurrences: dense,
+        },
+        {
+          elements: Html.vocabulary,
+          view: (grid, h) =>
+            h.div.children(
+              grid.days.map(({ day, eventColumnCount }) =>
+                h.span.key(day).attr("data-day", day).children(String(eventColumnCount)),
+              ),
+            ),
+        },
+      );
+
+      scene.expect(Locator.attr("data-day", "2026-11-01")).toHaveText("3");
+      scene.expect(Locator.attr("data-day", "2026-11-02")).toHaveText("0");
+    }),
+  );
+
   it.effect(
     "labels fold-crossing events with both offsets and navigates between events and slots",
     () =>

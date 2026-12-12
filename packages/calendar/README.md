@@ -686,8 +686,11 @@ zone change. While today is visible, a Model-gated subscription reads the
 clock on minute boundaries. It stops once today leaves the display. A
 long-lived future range can refresh through the scroll-to-now control or by
 changing its inputs. The first clock reading and explicit scroll requests
-run the ref-based scroll command. It scrolls only the timeline, using the
-current wall time when today is visible or `scrollToHour` (default 7).
+run the ref-based scroll command. The timeline scrolls vertically to the
+current wall time when today is in the range or `scrollToHour` (default 7).
+Consumers with a horizontally scrolling `frame` can set `scrollToCurrentDay`
+to also reveal today's `column` in that frame. Render the `frame` and
+`column` parts alongside the `scroller` and `axis` for this adjustment.
 
 TimeGrid uses `@fridgedoor/calendar/ui/base.css` for its schedule layout. Add
 `@fridgedoor/calendar/ui/default.css` to apply the theme tokens above.
@@ -701,7 +704,11 @@ the rest of the column, so a slot stays tappable beside them. Event cards use
 `--fd-calendar-event-text`. Give the root a definite block size, including
 when composing it inside a horizontal Pager.
 
-The grid never scrolls horizontally. Day columns share the available width
+Each day exposes `eventColumnCount`, the largest number of simultaneous timed
+event columns on that day, or zero on a day with no timed events. A consumer
+can use this count to reserve space for touch targets in a custom layout.
+
+By default the grid never scrolls horizontally. Day columns share the available width
 equally, so horizontal gestures stay free for a Pager. A comfortable width
 is roughly `dayCount × 90px` plus the hour gutter, which is about 76px at
 the default font size. That leaves room for the slot rail and an event card

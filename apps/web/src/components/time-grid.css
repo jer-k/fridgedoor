@@ -1,0 +1,204 @@
+.fd-time-grid[data-calendar-root][data-view] {
+  --fd-calendar-min-target-size: var(--fd-orchard-target-size);
+  --fd-calendar-slot-height: calc(var(--fd-orchard-target-size) + 0.25rem);
+  --fd-time-grid-event-lane: max(var(--fd-calendar-target), 3.5em);
+
+  block-size: var(--fd-time-grid-height, min(75dvh, 48rem));
+  max-inline-size: 100%;
+  padding: 0;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  color-scheme: inherit;
+  font: var(--fd-orchard-text-size) / 1.25 var(--fd-orchard-font);
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="frame"] {
+  overflow: auto hidden;
+  overscroll-behavior-inline: contain;
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+  scroll-behavior: auto;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="schedule"] {
+  inline-size: min-content;
+  min-inline-size: 100%;
+}
+
+.fd-time-grid[data-calendar-root][data-view] :is([data-part="day-band"], [data-part="scroller"]) {
+  overscroll-behavior-x: auto;
+  touch-action: auto;
+  scroll-behavior: auto;
+}
+
+.fd-time-grid[data-calendar-root][data-view]
+  :is([data-part="day-headers"], [data-part="all-day-strip"]) {
+  background: var(--fd-orchard-canvas);
+  border-block-end: 1px solid var(--fd-orchard-line);
+}
+
+.fd-time-grid[data-calendar-root][data-view] button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="scroll-to-now"] {
+  margin: calc(var(--fd-orchard-gap) / 2) var(--fd-orchard-gap);
+  padding-inline: var(--fd-orchard-gap);
+  border-color: var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-accent);
+  font-weight: 650;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="day-header"] {
+  padding-inline: 0.25em;
+  border-inline-start-color: var(--fd-orchard-line);
+  font-family: var(--fd-orchard-heading-font);
+  font-weight: 700;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="day-header"][data-today] {
+  color: var(--fd-orchard-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="day-column"] {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    var(--fd-orchard-line) 0 1px,
+    transparent 1px calc(60 * var(--fd-calendar-minute-height))
+  );
+  border-inline-start: 1px solid var(--fd-orchard-line);
+  box-sizing: border-box;
+  box-shadow: none;
+}
+
+.fd-time-grid[data-calendar-root][data-view]
+  :is([data-part="day-column"], [data-part="day-header"])[data-today] {
+  background-color: var(--fd-orchard-accent-surface);
+}
+
+.fd-time-grid[data-calendar-root][data-view]
+  :is([data-part="hour-label"], [data-part="all-day-label"]) {
+  padding: 0.35em 0.45em;
+  color: var(--fd-orchard-muted);
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="hour-label"] {
+  inset-inline: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="all-day-label"] {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="time-slot"] {
+  border-block-start-color: var(--fd-orchard-line);
+  border-inline-end-color: var(--fd-orchard-line);
+  padding: 0;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="time-slot"]::before {
+  content: "+" / "";
+  color: var(--fd-orchard-muted);
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="event"] {
+  --fd-time-grid-event-accent: var(--fd-calendar-event-color, var(--fd-orchard-accent));
+
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  padding: 0.15em 0.35em;
+  border-color: var(--fd-orchard-line);
+  border-inline-start: 0.2rem solid var(--fd-time-grid-event-accent);
+  border-radius: calc(var(--fd-orchard-control-radius) * 0.75);
+  background: color-mix(in srgb, var(--fd-time-grid-event-accent) 13%, var(--fd-orchard-surface));
+  color: var(--fd-orchard-ink);
+  text-align: start;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="event-time"] {
+  min-inline-size: 0;
+  color: var(--fd-orchard-muted);
+  font-size: 0.75em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="event-title"] {
+  font-size: 0.9em;
+  font-weight: 700;
+}
+
+.fd-time-grid[data-calendar-root][data-view]
+  [data-part="event"][data-all-day][data-continues-before] {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.fd-time-grid[data-calendar-root][data-view]
+  [data-part="event"][data-all-day][data-continues-after] {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="overflow-trigger"] {
+  overflow: hidden;
+  padding-inline: 0.25em;
+  color: var(--fd-orchard-accent);
+  font-size: 0.875em;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-time-grid[data-calendar-root][data-view] button[data-selected] {
+  border-color: var(--fd-orchard-accent);
+  border-inline-start-color: var(--fd-time-grid-event-accent, var(--fd-orchard-accent));
+  background: var(--fd-orchard-accent-surface);
+  box-shadow: inset 0 0 0 1px var(--fd-orchard-accent);
+}
+
+@media (hover: hover) {
+  .fd-time-grid[data-calendar-root][data-view] button:hover {
+    background: var(--fd-orchard-accent-surface);
+  }
+}
+
+.fd-time-grid[data-calendar-root][data-view] :is(button, [data-part="scroller"]):focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: -3px;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="now-line"] {
+  background: var(--fd-orchard-warning);
+}
+
+@media (forced-colors: active) {
+  .fd-time-grid[data-calendar-root][data-view] button[data-selected] {
+    border-color: Highlight;
+  }
+
+  .fd-time-grid[data-calendar-root][data-view] :is(button, [data-part="scroller"]):focus-visible {
+    outline-color: Highlight;
+  }
+
+  .fd-time-grid[data-calendar-root][data-view] [data-part="now-line"] {
+    border-block-start: 2px solid Highlight;
+  }
+}
