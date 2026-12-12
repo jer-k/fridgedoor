@@ -33,6 +33,7 @@ const workbenchBase = [
   "@fridgedoor/components/dashboard-grid/base.css",
   "@fridgedoor/components/overflow-group/base.css",
   "@fridgedoor/components/flip-clock/base.css",
+  "@fridgedoor/components/ticker/base.css",
 ];
 
 const workbenchDefaults = [
@@ -44,6 +45,7 @@ const workbenchDefaults = [
   "@fridgedoor/components/dashboard-grid/default.css",
   "@fridgedoor/components/overflow-group/default.css",
   "@fridgedoor/components/flip-clock/default.css",
+  "@fridgedoor/components/ticker/default.css",
 ];
 
 const workbenchFixtures = [

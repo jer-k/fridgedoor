@@ -1,3 +1,50 @@
+# Ticker
+
+`@fridgedoor/components/ticker` is a headless Effect UI numeric readout for
+consumer-controlled dashboard values. It draws the initial value immediately
+and animates subsequent changes from the last displayed number.
+
+```ts
+import { Ticker } from "@fridgedoor/components/ticker";
+import "@fridgedoor/components/ticker/base.css";
+import "@fridgedoor/components/ticker/default.css";
+
+Ticker(h, {
+  props: {
+    value: model.balance,
+    locale: "de-DE",
+    format: { style: "currency", currency: "EUR" },
+    durationMs: 400,
+  },
+  view: (ticker) => ticker.root(h.p).children("Balance ", ticker.value(h.span)),
+});
+```
+
+- `value` is a finite number. `locale` and `format` are passed to
+  `Intl.NumberFormat` and default to the runtime's locale and decimal
+  formatting. An invalid locale uses the runtime locale. Invalid options
+  fall back to decimal formatting. Pass an explicit locale when server
+  and browser output must match. With no explicit format, transitions
+  between integers display whole numbers throughout.
+- `durationMs` defaults to 450. Pass 0 for an immediate update. `easing`
+  accepts `"ease-out"` (the default) or `"linear"`. `direction` accepts
+  `"both"` (the default), `"up"` or `"down"`. Changes outside the chosen
+  direction snap to the target. Duration and easing apply when a new animation
+  starts. Setting duration to zero or enabling reduced motion stops an
+  active animation immediately.
+- Place `value(h.span)` inside the `root` part and let it render the text.
+  The animated `[data-part="display"]` is hidden from assistive technology
+  and carries `data-direction="up"` or `"down"` while it animates. Its
+  visually hidden sibling, `[data-part="target"]`, always contains the
+  formatted target. Pass `announce: true` to make it a polite live region.
+  Announcements contain only the number. Supply nearby label text and
+  reserve announcements for infrequent changes. `ticker.text` gives the
+  same formatted target for custom markup.
+- Both stylesheets are optional. The base stylesheet keeps the number
+  together on one line. The default stylesheet adds tabular numerals and
+  uses `--fd-ticker-font-size`, `--fd-ticker-font-weight` and
+  `--fd-ticker-color`.
+
 # Countdown
 
 `@fridgedoor/components/countdown` is a browser-only, headless Effect UI
