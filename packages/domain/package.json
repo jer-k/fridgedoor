@@ -14,6 +14,7 @@
     "./google": "./src/google.ts",
     "./health": "./src/health.ts",
     "./lists": "./src/lists.ts",
+    "./task-recognition": "./src/task-recognition.ts",
     "./tasks": "./src/tasks.ts"
   },
   "dependencies": {

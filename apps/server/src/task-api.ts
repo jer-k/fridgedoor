@@ -44,3 +44,15 @@ export const TaskViewsHandlers = HttpApiBuilder.group(
       .handle("remove", ({ params, query }) => store.removeView(params.viewId, query.version));
   }),
 );
+
+export const TaskRecognitionHandlers = HttpApiBuilder.group(
+  FridgedoorApi,
+  "taskRecognition",
+  Effect.fn(function* (handlers) {
+    const store = yield* TaskStore;
+
+    return handlers
+      .handle("list", ({ query }) => store.listRecognition(query))
+      .handle("set", ({ payload }) => store.setRecognition(payload));
+  }),
+);
