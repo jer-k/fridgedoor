@@ -1,0 +1,104 @@
+.kitchen-timers {
+  position: relative;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-size: var(--fd-orchard-text-size);
+}
+
+.kitchen-timer-trigger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.55em;
+  max-inline-size: 100%;
+  min-block-size: max(44px, var(--fd-orchard-target-size));
+  align-content: center;
+  margin-block: 0.125rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: 0.65rem;
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.kitchen-timer-trigger:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.kitchen-timer-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.35em;
+  min-inline-size: 0;
+  color: var(--fd-orchard-muted);
+}
+
+.kitchen-timer-summary bdi {
+  overflow: hidden;
+  min-inline-size: 0;
+  max-inline-size: 12ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kitchen-timer-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.kitchen-timer-finished {
+  color: var(--fd-orchard-accent);
+}
+
+.kitchen-timer-announcement {
+  position: absolute;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kitchen-timer-heading,
+.kitchen-timer-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.kitchen-timer-list {
+  margin-block: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.kitchen-timer-row {
+  display: grid;
+  gap: 0.35rem;
+  padding-block: 0.65rem;
+  border-block-end: 1px solid var(--fd-orchard-line);
+}
+
+.kitchen-timer-form {
+  display: grid;
+  gap: 0.65rem;
+  margin-block-start: 0.75rem;
+}
+
+.kitchen-timer-form > button {
+  justify-self: start;
+}
+
+.kitchen-timer-duration {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}

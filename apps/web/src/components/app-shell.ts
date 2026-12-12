@@ -1,5 +1,6 @@
+import { ListKitchenTimers } from "#queries/kitchen-timers";
 import { Predicate, Schema } from "effect";
-import { Component } from "effect/ui";
+import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AppRoute } from "../routes.ts";
 import {
@@ -9,15 +10,26 @@ import {
   WallNightClock,
 } from "./wall-idle-return.ts";
 
+const Message = UiSchema.TaggedEnum({ WokeWallDisplay: {} });
+
+const RefreshTimersOnWake = Command.make("shell/RefreshTimersOnWake", {}, () =>
+  ListKitchenTimers.invalidate(),
+);
+
 export const AppShellNoDeps = Html.component({
   name: "AppShell",
   props: Schema.Struct({ route: AppRoute }),
   slots: ["content"],
   model: Schema.Struct({}),
-  message: Schema.Never,
+  message: Message,
 }).make({
   init: () => ({}),
-  update: {},
+  update: {
+    WokeWallDisplay: ($) =>
+      AppRoute.guards.Today($.props.route)
+        ? $.run(RefreshTimersOnWake.make().pipe(Command.asNoop))
+        : $.model,
+  },
   view: (h) => {
     const { route } = h.props;
 
@@ -93,6 +105,7 @@ export const AppShellNoDeps = Html.component({
 
     return WallIdleReturnNoDeps(h, {
       props: { route },
+      onEmit: { Woke: () => Message.WokeWallDisplay() },
       view: (idle) => {
         const app = h.div.class("app").attrs({
           "data-wall": wall ? "" : undefined,

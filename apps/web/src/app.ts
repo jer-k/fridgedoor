@@ -41,7 +41,7 @@ export const AppNoDeps = Html.component({
         ),
     });
 
-    return AppShell<typeof AppMessage.Type, never, { content: typeof content }>(h, {
+    return AppShell(h, {
       props: { route },
       slots: { content },
     });

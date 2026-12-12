@@ -231,7 +231,14 @@ test.describe("scheduled dim clock", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     expect(await contrast(clock)).toEqual(light);
 
+    const timersAfterWake = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/kitchen-timers" &&
+        response.request().method() === "GET",
+    );
+
     await page.keyboard.press("Tab");
+    expect((await timersAfterWake).ok()).toBe(true);
     await expect(wake).toBeHidden();
     await expect(heading).toBeVisible();
     await waitForIdleDeadline(2);
