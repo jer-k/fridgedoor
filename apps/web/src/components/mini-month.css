@@ -144,6 +144,10 @@
     cursor: default;
   }
 
+  & :is([data-part="previous"], [data-part="next"], [data-part="day-number"]):enabled:active {
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+
   @media (hover: hover) {
     &
       :is([data-part="previous"], [data-part="next"], [data-part="day-number"]):enabled:not(

@@ -25,7 +25,13 @@ export { MiniMonthEvents, MiniMonthProps } from "@fridgedoor/calendar/ui/mini-mo
  */
 export const MiniMonth = <M>(
   h: Html.H<M>,
-  options: View.Child.Options<MiniMonthProps, MiniMonthEvents, NoInfer<M>>,
+  {
+    headingLevel = 2,
+    ...options
+  }: View.Child.Options<MiniMonthProps, MiniMonthEvents, NoInfer<M>> & {
+    /** Nest the month title under the surrounding page or dialog heading. */
+    readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
+  },
 ) =>
   CalendarMiniMonth(h, {
     ...options,
@@ -37,7 +43,7 @@ export const MiniMonth = <M>(
         .class("fd-mini-month__header")
         .children(
           miniMonth.previous(h.button).children(chevron("‹")),
-          miniMonth.heading(h.h2).children(miniMonth.title),
+          miniMonth.heading(h[`h${headingLevel}`]).children(miniMonth.title),
           miniMonth.next(h.button).children(chevron("›")),
         );
 
