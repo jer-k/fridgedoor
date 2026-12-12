@@ -1,22 +1,11 @@
-:where(.app[data-wall], [data-density="wall"]) {
-  --section-header-fallback-text-size: 1.375rem;
-  --section-header-fallback-target-size: 56px;
-}
-
-:where([data-density="standard"]) {
-  --section-header-fallback-text-size: 1rem;
-  --section-header-fallback-target-size: 44px;
-}
-
 .section-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--fd-orchard-gap, 0.75em);
-  margin-block-end: var(--fd-orchard-gap, 0.75em);
-  color: var(--fd-orchard-ink, var(--ink, CanvasText));
-  font-family: var(--fd-orchard-font, system-ui, sans-serif);
-  font-size: var(--fd-orchard-text-size, var(--section-header-fallback-text-size, 1rem));
+  gap: var(--fd-orchard-gap);
+  color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-orchard-text-size);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -28,7 +17,7 @@
 
 .section-header__title {
   margin: 0;
-  font-family: var(--fd-orchard-heading-font, Georgia, "Times New Roman", serif);
+  font-family: var(--fd-orchard-heading-font);
   font-size: 1.625em;
   font-weight: 600;
   line-height: 1.15;
@@ -36,7 +25,7 @@
 
 .section-header__secondary {
   margin-block: 0.25em 0;
-  color: var(--fd-orchard-muted, var(--muted, CanvasText));
+  color: var(--fd-orchard-muted);
   line-height: 1.4;
 }
 
@@ -47,14 +36,14 @@
   margin-inline-start: auto;
 }
 
-.section-header__action > :is(button, a[href]) {
+:where(.section-header__action > :is(button, a[href])) {
   box-sizing: border-box;
-  min-block-size: var(--fd-orchard-target-size, var(--section-header-fallback-target-size, 44px));
-  min-inline-size: var(--fd-orchard-target-size, var(--section-header-fallback-target-size, 44px));
+  min-block-size: var(--fd-orchard-target-size);
+  min-inline-size: var(--fd-orchard-target-size);
   white-space: normal;
 }
 
-.section-header__action > :is(button, a[href]):focus-visible {
-  outline: 2px solid var(--fd-orchard-focus, var(--accent, Highlight));
+:where(.section-header__action > :is(button, a[href])):focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }

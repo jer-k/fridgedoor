@@ -10,7 +10,7 @@ export interface SectionHeaderOptions<Msg, ActionRequirements = never> {
   readonly headingId?: string;
   /** Localized supporting text or a formatted count such as “0 chores”. */
   readonly secondary?: string;
-  /** A caller-rendered control with its own accessible name and behavior. */
+  /** A direct button or link inherits the target size. Give wrapped controls their own sizing and accessible name. */
   readonly action?: View.Content<Msg, ActionRequirements> | undefined;
 }
 
@@ -19,7 +19,7 @@ export function SectionHeader<Msg, ActionRequirements = never>(
   h: Html.H<Msg>,
   { title, level, headingId, secondary, action }: SectionHeaderOptions<Msg, ActionRequirements>,
 ) {
-  return h.header
+  return h.div
     .class("section-header")
     .children(
       h.div
