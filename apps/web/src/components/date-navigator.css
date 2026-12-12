@@ -55,15 +55,21 @@
   transform: scaleX(-1);
 }
 
-.fd-date-navigator-controls
-  button:is(.fd-date-navigator-step, .fd-date-navigator-today)[data-disabled] {
+.fd-date-navigator-today[data-disabled] {
   border-color: var(--fd-orchard-line);
   background: var(--fd-orchard-canvas);
   color: var(--fd-orchard-muted);
   cursor: default;
 }
 
-.fd-date-navigator-today:not([data-disabled]):is(:hover, :active) {
+@media (hover: hover) {
+  .fd-date-navigator-today:not([data-disabled]):hover {
+    background: var(--fd-orchard-accent);
+    color: var(--fd-orchard-on-accent);
+  }
+}
+
+.fd-date-navigator-today:not([data-disabled]):active {
   background: var(--fd-orchard-accent);
   color: var(--fd-orchard-on-accent);
 }
@@ -71,4 +77,12 @@
 .fd-date-navigator button.fd-date-navigator-today:focus-visible {
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .fd-date-navigator-controls button[data-disabled] {
+    color: GrayText;
+    border-color: GrayText;
+    border-style: dashed;
+  }
 }

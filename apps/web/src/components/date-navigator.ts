@@ -41,14 +41,9 @@ function arrowButton<M>(
     })
     .children(h.path.attr("d", direction === "previous" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"));
 
-  const button = disabled
-    ? Button(h, { props: { disabled, focusableWhenDisabled: true } })
-        .class("fd-icon-button")
-        .attr("aria-label", label)
-        .children(icon)
-    : IconButton(h, { icon, label, onPress });
-
-  return button.class("fd-date-navigator-step");
+  return IconButton(h, { icon, label, disabled, focusableWhenDisabled: true, onPress }).class(
+    "fd-date-navigator-step",
+  );
 }
 
 /**

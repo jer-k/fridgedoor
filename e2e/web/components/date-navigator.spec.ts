@@ -30,6 +30,15 @@ test("retains keyboard focus as the parent changes the range and disables contro
   await expect(page.getByRole("heading", { name: "December 14–20, 2026" })).toBeVisible();
   await expect(next).toBeDisabled();
   await expect(next).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("heading", { name: "December 14–20, 2026" })).toBeVisible();
+
+  await page.emulateMedia({ forcedColors: "active" });
+
+  if (await page.evaluate(() => matchMedia("(forced-colors: active)").matches)) {
+    await expect(next).toHaveCSS("border-style", "dashed");
+    await expect(previous).toHaveCSS("border-style", "solid");
+  }
 
   await page.keyboard.press("Tab");
   await expect(today).toBeFocused();
