@@ -352,6 +352,7 @@ export const TodayDashboardNoDeps = Html.component({
             )
         : ChoreProgressCard(h, {
             occurrences: choreRows,
+            unfinishedFirst: wall,
             members: AsyncResult.getOrElse(members, () => []),
             onToggle: (target, checked) => Message.ToggledChore({ target, checked }),
             isPending: (target) => pendingChores.includes(choreSlotId(target)),

@@ -321,12 +321,17 @@ test.describe("Today dashboard", () => {
     await ada.tap();
     await expect(ada).toBeChecked();
     await expect(ada).toBeEnabled();
+    const rows = chores.getByRole("checkbox");
+    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Max · Morning");
+    await expect(rows.last()).toHaveAccessibleName("Pack lunches, Ada · Morning");
     await page.reload();
     await expect(ada).toBeChecked();
     await expect(max).not.toBeChecked();
+    await expect(rows.last()).toBeChecked();
     await ada.tap();
     await expect(ada).not.toBeChecked();
     await expect(ada).toBeEnabled();
+    await expect(rows.first()).toHaveAccessibleName("Pack lunches, Ada · Morning");
 
     await plants.tap();
     await expect(plants).toBeChecked();

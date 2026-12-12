@@ -124,6 +124,19 @@
   box-sizing: border-box;
 }
 
+@container today (min-width: 65rem) {
+  .today-dashboard[data-density="wall"] .chore-progress-chore {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125em 0.75em;
+  }
+
+  .today-dashboard[data-density="wall"] .chore-progress-chore .chore-progress-detail {
+    margin-inline-start: auto;
+  }
+}
+
 .today-chore-message {
   display: flex;
   flex-wrap: wrap;
