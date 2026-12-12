@@ -188,7 +188,7 @@ test("native buttons page and disable at the bounds", async ({ page }) => {
 
 test("two quick Next presses keep the viewport covered throughout the second settle", async ({
   page,
-}) => {
+}, testInfo) => {
   const { root, viewport } = await openPager(page, "bounded");
   const next = root.getByRole("button", { name: "Next day" });
 
@@ -202,46 +202,149 @@ test("two quick Next presses keep the viewport covered throughout the second set
     }
 
     const frame = () => new Promise(requestAnimationFrame);
+    const startedAt = performance.now();
+    const elapsed = () => performance.now() - startedAt;
+    const settlingChanges: { elapsedMs: number; previous: boolean[]; settling: boolean }[] = [];
+    const initialSettling = root.hasAttribute("data-settling");
 
+    const recordSettlingChanges = (records: MutationRecord[]) => {
+      if (records.length === 0) return;
+
+      settlingChanges.push({
+        elapsedMs: elapsed(),
+        previous: records.map(({ oldValue }) => oldValue !== null),
+        settling: root.hasAttribute("data-settling"),
+      });
+    };
+
+    const observer = new MutationObserver(recordSettlingChanges);
+    observer.observe(root, { attributeFilter: ["data-settling"], attributeOldValue: true });
+
+    type FrameSample = { frame: number; elapsedMs: number; gap: number; settling: boolean };
+
+    const firstWaitFrames: number[] = [];
+    const frames: FrameSample[] = [];
+
+    const readTrack = () => ({
+      rect: track.getBoundingClientRect().toJSON(),
+      transform: getComputedStyle(track).transform,
+      style: track.getAttribute("style"),
+      animations: track.getAnimations().map((animation) => ({
+        currentTime: animation.currentTime,
+        playState: animation.playState,
+      })),
+    });
+
+    const readUncoveredFrame = (
+      sample: FrameSample,
+      left: number,
+      right: number,
+      pages: { page: Element; rect: DOMRect }[],
+    ) => ({
+      ...sample,
+      viewport: { left, right },
+      track: readTrack(),
+      pages: pages.map(({ page, rect }) => ({
+        heading: page.querySelector("h2")?.textContent,
+        offset: page.getAttribute("data-offset"),
+        translate: getComputedStyle(page).translate,
+        rect: rect.toJSON(),
+        reread: page.getBoundingClientRect().toJSON(),
+      })),
+    });
+
+    const uncoveredFrames: ReturnType<typeof readUncoveredFrame>[] = [];
+    let largestGap = 0;
+    let firstSettlingObservedMs: number | null = null;
+    let secondClickMs: number | null = null;
+
+    const finish = (timeout: string | null) => {
+      recordSettlingChanges(observer.takeRecords());
+      observer.disconnect();
+
+      return {
+        timeout,
+        largestGap,
+        timing: { firstClickMs, firstSettlingObservedMs, secondClickMs },
+        initialSettling,
+        settlingChanges,
+        firstWaitFrames,
+        frames,
+        uncoveredFrames,
+        timeoutState: timeout && {
+          elapsedMs: elapsed(),
+          settling: root.hasAttribute("data-settling"),
+          currentHeading: track.querySelector("[data-current] h2")?.textContent,
+          announcement: root.querySelector('[role="status"]')?.textContent,
+          nextDisabled: button.disabled,
+          track: readTrack(),
+        },
+      };
+    };
+
+    const firstClickMs = elapsed();
     button.click();
 
     for (let count = 0; !root.hasAttribute("data-settling"); count++) {
-      if (count === 60) throw new Error("Pager did not start settling after the first press");
+      if (count === 60) return finish("Pager did not start settling after the first press");
       await frame();
+      firstWaitFrames.push(elapsed());
     }
 
+    firstSettlingObservedMs = elapsed();
+    secondClickMs = elapsed();
     button.click();
     await frame();
-    let largestGap = 0;
 
     for (let count = 0; ; count++) {
-      if (count === 60) throw new Error("Pager did not finish settling within 60 frames");
+      if (count === 60) return finish("Pager did not finish settling within 60 frames");
+
       const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
       const right = left + viewport.clientWidth;
       let edge = left;
+      let gap = 0;
 
-      const pages = Array.from(track.children, (page) => page.getBoundingClientRect()).sort(
-        (a, b) => a.left - b.left,
-      );
+      const pages = Array.from(track.children, (page) => ({
+        page,
+        rect: page.getBoundingClientRect(),
+      }));
 
-      for (const page of pages) {
-        if (page.right <= edge) continue;
+      const ordered = pages.slice().sort((a, b) => a.rect.left - b.rect.left);
 
-        if (page.left >= right) break;
-        largestGap = Math.max(largestGap, page.left - edge);
-        edge = page.right;
+      for (const { rect } of ordered) {
+        if (rect.right <= edge) continue;
+
+        if (rect.left >= right) break;
+        gap = Math.max(gap, rect.left - edge);
+        edge = rect.right;
       }
 
-      largestGap = Math.max(largestGap, right - edge);
+      gap = Math.max(gap, right - edge);
+      largestGap = Math.max(largestGap, gap);
+      const settling = root.hasAttribute("data-settling");
+      const sample = { frame: count, elapsedMs: elapsed(), gap, settling };
+      frames.push(sample);
 
-      if (!root.hasAttribute("data-settling")) break;
+      if (gap >= 1) uncoveredFrames.push(readUncoveredFrame(sample, left, right, pages));
+
+      if (!settling) break;
       await frame();
     }
 
-    return largestGap;
+    return finish(null);
   });
 
-  expect(coverage).toBeLessThan(1);
+  if (coverage.timeout || coverage.uncoveredFrames.length > 0) {
+    await testInfo.attach("pager-coverage.json", {
+      body: JSON.stringify(coverage, null, 2),
+      contentType: "application/json",
+    });
+  }
+
+  expect(coverage.largestGap).toBeLessThan(1);
+
+  if (coverage.timeout) throw new Error(coverage.timeout);
+
   await expect(viewport.getByRole("heading", { name: wednesday })).toBeVisible();
 });
 
