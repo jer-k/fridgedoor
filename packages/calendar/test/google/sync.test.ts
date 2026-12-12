@@ -9,7 +9,8 @@ import { GoogleCalendarError, isRetryableGoogleError } from "../../src/google-ap
 import { GoogleAccessToken } from "../../src/google-auth.ts";
 import { syncGoogleCalendar } from "../../src/google-sync.ts";
 import { CalendarStore, calendarTables } from "../../src/sql/index.ts";
-import { calendar, zoned } from "../../src/testing.ts";
+import { RemoteInstance } from "../../src/sql/model.ts";
+import { calendar, event, utc, zoned } from "../../src/testing.ts";
 import { allDay, fakeClientId, fakeClientSecret, makeFakeGoogle, timed } from "./fake-google.ts";
 import type { FakeGoogle } from "./fake-google.ts";
 
@@ -313,6 +314,114 @@ describe.each(databases)("Google sync ($dialect)", ({ client }) => {
         fake.expireSyncTokens();
         assert.isFalse((yield* sync).changed);
         assert.deepEqual(yield* store.getCalendar(id), calendarBefore);
+      }),
+    );
+
+    it.effect("repairs a legacy spring-gap instance when Google returns it again", () =>
+      Effect.gen(function* () {
+        const { store, id, fake, sync } = yield* setup();
+        const uid = "spring@google.com";
+        const instanceId = "spring_20260308T100000Z";
+        const originalKey = "instant:2026-03-08T10:00:00Z";
+        const slotId = JSON.stringify([uid, `${originalKey}:gap:2026-03-08T02:00:00`]);
+
+        const occurrences = Effect.map(store.occurrences(range, [id]), (slots) =>
+          slots.filter((slot) => slot.uid === uid),
+        );
+
+        const placement = Effect.map(store.listRemoteItems(id), (items) =>
+          items.find((item) => item.id === instanceId),
+        );
+
+        fake.putEvent(googleId, {
+          id: "spring",
+          iCalUID: uid,
+          start: timed("2026-03-07T02:00:00-08:00", la),
+          end: timed("2026-03-07T03:00:00-08:00", la),
+          recurrence: ["RRULE:FREQ=DAILY;COUNT=3"],
+        });
+        fake.putEvent(googleId, {
+          id: instanceId,
+          recurringEventId: "spring",
+          originalStartTime: timed("2026-03-08T03:00:00-07:00"),
+          summary: "Moved",
+          start: timed("2026-03-08T03:30:00-07:00", la),
+          end: timed("2026-03-08T04:30:00-07:00", la),
+        });
+
+        assert.isTrue((yield* sync).full);
+        const fresh = yield* occurrences;
+        const freshPlacement = yield* placement;
+        const state = yield* store.getSyncState(id);
+
+        assert.lengthOf(fresh, 3);
+        assert.deepInclude(fresh[1], {
+          id: slotId,
+          startInstant: "2026-03-08T10:30:00Z",
+          endInstant: "2026-03-08T11:30:00Z",
+          overridden: true,
+        });
+        assert.isDefined(freshPlacement);
+        assert.equal(freshPlacement.recurrenceKey, originalKey);
+        assert.isNotNull(state);
+
+        const patch = {
+          title: "Moved",
+          start: zoned("2026-03-08T03:30:00", la),
+          end: zoned("2026-03-08T04:30:00", la),
+        };
+
+        const legacyId = zoned("2026-03-08T03:00:00", la);
+
+        yield* store.applyRemoteChanges(
+          id,
+          (yield* store.getCalendar(id)).version,
+          state.version,
+          state.value,
+          {
+            replace: false,
+            removals: [],
+            upserts: [
+              {
+                id: instanceId,
+                seriesId: "spring",
+                etag: freshPlacement.etag,
+                entry: RemoteInstance.make({
+                  override: { recurrenceId: legacyId, cancelled: false, patch },
+                  standalone: event({ ...patch, uid: instanceId, calendarId: id }),
+                }),
+              },
+            ],
+          },
+        );
+
+        assert.lengthOf(yield* occurrences, 4);
+        assert.deepEqual(yield* placement, freshPlacement);
+        assert.isFalse((yield* sync).changed);
+        assert.deepEqual(
+          (yield* store.getEvent(id, uid)).value.overrides.map(({ recurrenceId }) => recurrenceId),
+          [legacyId],
+        );
+
+        fake.expireSyncTokens();
+        const resynced = yield* sync;
+
+        assert.isTrue(resynced.full);
+        assert.isTrue(resynced.changed);
+        assert.deepEqual(yield* occurrences, fresh);
+        assert.deepEqual(yield* placement, freshPlacement);
+        assert.deepEqual(
+          (yield* store.getEvent(id, uid)).value.overrides.map(({ recurrenceId }) => recurrenceId),
+          [utc("2026-03-08T10:00:00Z")],
+        );
+
+        fake.cancelEvent(googleId, instanceId);
+        const cancelled = yield* sync;
+
+        assert.isFalse(cancelled.full);
+        assert.isTrue(cancelled.changed);
+        assert.deepEqual(yield* occurrences, fresh.toSpliced(1, 1));
+        assert.equal((yield* placement)?.recurrenceKey, originalKey);
       }),
     );
 
