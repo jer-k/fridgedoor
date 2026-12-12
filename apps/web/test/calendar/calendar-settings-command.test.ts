@@ -1,5 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import { Conflict, NotFound, type StoredCalendar } from "@fridgedoor/domain/calendar";
+import {
+  Conflict,
+  InvalidCalendarRequest,
+  NotFound,
+  type StoredCalendar,
+} from "@fridgedoor/domain/calendar";
 import { Effect, Layer, Schema } from "effect";
 import { HttpBody, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import {
@@ -107,5 +112,19 @@ it.effect(
       expect(yield* save.effect).toEqual(Message.FailedSaveCalendar({ issue: "changed" }));
       expect(yield* save.effect).toEqual(Message.FailedSaveCalendar({ issue: "owner" }));
     }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "distinguishes rejected calendar details from transport failures without relaying server text",
+  () => {
+    const rejected = Schema.encodeSync(Schema.toCodecJson(InvalidCalendarRequest))(
+      new InvalidCalendarRequest({ message: "Private validation detail" }),
+    );
+
+    return Effect.gen(function* () {
+      const save = SaveCalendar.make({ value, ownerId: "ada", version: null });
+      expect(yield* save.effect).toEqual(Message.FailedSaveCalendar({ issue: "invalid" }));
+    }).pipe(Effect.provide(writeLayer(() => Response.json(rejected, { status: 400 }))));
   },
 );

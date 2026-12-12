@@ -15,7 +15,7 @@ import "./calendar-settings.css";
 
 const owner = Schema.NullOr(Id);
 
-const zoneChoices = ["UTC", ...Intl.supportedValuesOf("timeZone")];
+const zoneChoices = [...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])];
 
 const isTimeZone = Schema.is(TimeZone);
 
@@ -32,13 +32,21 @@ const Draft = UiSchema.TaggedEnum({
   ChangeOwner: { id: Id, name: Schema.String, version: Version, ownerId: owner },
 });
 
-const CalendarSaveIssue = Schema.Literals(["changed", "created", "owner", "unconfirmed"]);
+const CalendarSaveIssue = Schema.Literals([
+  "changed",
+  "created",
+  "owner",
+  "invalid",
+  "unconfirmed",
+]);
 
 const saveMessages = {
   changed: "This calendar changed on another device. Refresh to review the latest details.",
   created:
     "A calendar already exists for this draft. Check the calendar list or start another calendar with these details.",
   owner: "The selected owner is unavailable. Choose a household member or No owner.",
+  invalid:
+    "The server rejected these calendar details. Check the name, time zone and owner before trying again.",
   unconfirmed: "Couldn’t confirm the save. Your changes are still here. Try again when connected.",
 } satisfies Record<typeof CalendarSaveIssue.Type, string>;
 
@@ -111,6 +119,9 @@ export class SaveCalendar extends Command.Service<SaveCalendar>()("calendar/Save
                 }),
               );
             }
+
+            if (Predicate.isTagged("InvalidCalendarRequest")(error))
+              return Effect.succeed(Message.FailedSaveCalendar({ issue: "invalid" }));
 
             if (Predicate.isTagged("NotFound")(error)) {
               const missingOwner =
@@ -253,7 +264,10 @@ export const CalendarSettingsNoDeps = Html.component({
       const { draft } = $.model;
 
       return Draft.guards.Create(draft)
-        ? $.evolve({ draft: { ...draft, [field]: value } })
+        ? $.evolve({
+            draft: { ...draft, [field]: value },
+            issue: $.model.issue === "invalid" ? null : $.model.issue,
+          })
         : $.model;
     },
     SelectedOwner: ($, { ownerId }) => {
@@ -261,7 +275,10 @@ export const CalendarSettingsNoDeps = Html.component({
 
       return draft === null
         ? $.model
-        : $.evolve({ draft: { ...draft, ownerId }, issue: issue === "owner" ? null : issue });
+        : $.evolve({
+            draft: { ...draft, ownerId },
+            issue: issue === "owner" || issue === "invalid" ? null : issue,
+          });
     },
     ClickedCancel: ($) => {
       const ref = editorTrigger($.model.draft, $.queries.calendars);
@@ -371,6 +388,7 @@ export const CalendarSettingsNoDeps = Html.component({
       editing && AsyncResult.isSuccess(calendars) && !calendars.waiting && current === undefined;
 
     const newer = editing && current !== undefined && current.version !== draft.version;
+    const alreadyAssigned = newer && current.ownerId === draft.ownerId;
     const missingOwner = draft?.ownerId != null && !members.some(({ id }) => id === draft.ownerId);
     const loadingMembers = AsyncResult.isInitial(membersResult);
     const failedMembers = AsyncResult.isFailure(membersResult);
@@ -388,7 +406,10 @@ export const CalendarSettingsNoDeps = Html.component({
 
     let alert = draftIssue === null ? feedback : saveMessages[draftIssue];
 
-    if (newer) {
+    if (alreadyAssigned) {
+      alert =
+        "This calendar already has your selected owner. Close the form or choose another owner.";
+    } else if (newer) {
       alert = `This calendar changed on another device. Current owner: ${ownerName(current.ownerId, members)}. Review this version to keep your selection and save it.`;
     }
 
@@ -489,6 +510,7 @@ export const CalendarSettingsNoDeps = Html.component({
                   alert !== null &&
                   h.p.attr("role", "alert").class("editor-error").children(alert),
                 newer &&
+                  !alreadyAssigned &&
                   !busy &&
                   h.button
                     .class("editor-button")
@@ -574,11 +596,12 @@ export const CalendarSettingsNoDeps = Html.component({
                     .attr("type", "button")
                     .disabled(busy)
                     .on("click", Message.ClickedCancel())
-                    .children("Cancel"),
+                    .children(alreadyAssigned ? "Close" : "Cancel"),
                   h.button
                     .class("editor-button editor-primary")
                     .attr("type", "submit")
-                    .disabled(unableToSave)
+                    .disabled(!busy && unableToSave)
+                    .attr("aria-disabled", busy ? "true" : undefined)
                     .children(busy ? "Saving…" : editing ? "Save owner" : "Create calendar"),
                 ),
               ),

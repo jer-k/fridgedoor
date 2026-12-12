@@ -233,3 +233,18 @@ it.effect("refreshes the calendar, occurrence and owner queries on household cha
     ]);
   }),
 );
+
+it.effect("offers to close when another device already selected the same owner", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+    scene.loaded("calendars", [family]).loaded("members", [ada, kit]);
+    scene.click(button("Change owner for Family")).resolve(HtmlCommand.Focus, { found: true });
+    scene.change(owner, { value: ada.id });
+    scene.loaded("calendars", [{ ...family, ownerId: ada.id, version: "updated" }]);
+    scene.expect(Locator.text("already has your selected owner")).toExist();
+    scene.expect(button("Save owner")).toBeDisabled();
+    scene.expect(button("Keep my selection on this version")).toBeAbsent();
+    scene.click(button("Close")).resolve(HtmlCommand.Focus, { found: true });
+    scene.expect(button("Save owner")).toBeAbsent();
+  }),
+);
