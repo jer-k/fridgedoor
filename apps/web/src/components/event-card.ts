@@ -12,13 +12,15 @@ export interface EventCardOptions {
   readonly timeZone: string;
   /** Defaults to the runtime locale. */
   readonly locale?: string | undefined;
-  /** The calendar's resolved owner, when available. */
-  readonly owner?: MemberDetails | undefined;
+  /** The calendar's resolved owner. Pass null to show the unowned label. */
+  readonly owner?: MemberDetails | null | undefined;
+  readonly calendarName?: string | undefined;
   /** A document-unique ID if the caller uses the heading to label a container. */
   readonly headingId?: string | undefined;
   readonly labels?: {
     readonly allDay?: string;
     readonly untitled?: string;
+    readonly unknownOwner?: string;
   };
 }
 
@@ -102,6 +104,8 @@ export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
   const location = event.location?.trim();
   const description = event.description?.trim();
   const ownerName = owner?.name.trim();
+  const calendarName = options.calendarName?.trim();
+  const ownerFallback = owner === null ? "Unowned" : labels?.unknownOwner;
 
   return h.article.class("fd-event-card").children(
     h.h2
@@ -110,14 +114,15 @@ export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
       .children(event.title.trim() || (labels?.untitled ?? "Untitled event")),
     EventTiming(h, options),
     location && h.p.attr("dir", "auto").children(location),
-    owner &&
-      ownerName &&
-      h.p
-        .class("fd-event-card-owner")
-        .children(
-          MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
-          h.bdi.children(ownerName),
-        ),
+    owner && ownerName
+      ? h.p
+          .class("fd-event-card-owner")
+          .children(
+            MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+            h.bdi.children(ownerName),
+          )
+      : ownerFallback && h.p.class("fd-event-card-owner").children(ownerFallback),
+    calendarName && h.p.children("Calendar: ", h.bdi.children(calendarName)),
     description && h.p.class("fd-event-card-description").attr("dir", "auto").children(description),
   );
 }
