@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, type APIRequestContext, type Locator } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { test } from "../support/isolated-household.ts";
 
 async function addHouseholdMember(request: APIRequestContext, origin = "") {
@@ -174,6 +174,144 @@ test("refetches tasks created while the SSE connection was down", async ({ page,
     await expect(page.getByText(title, { exact: true })).toBeVisible();
   } finally {
     reconnect.resolve();
+  }
+});
+
+async function failTaskOccurrenceReads(page: Page, api: string) {
+  const occurrences = `${api}/task-occurrences?*`;
+  await page.route(occurrences, (route) => route.fulfill({ status: 500 }));
+
+  return () => page.unroute(occurrences);
+}
+
+test.describe("task board read recovery", () => {
+  const task = {
+    id: "pack-lunches",
+    title: "Pack lunches",
+    assignees: ["ada"],
+    completion: "each",
+    // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- Send the public API wire format.
+    schedule: { _tag: "Once" },
+    partsOfDay: [],
+    position: 0,
+  };
+
+  test.beforeEach(async ({ page, request, emptyHousehold }) => {
+    const api = `${emptyHousehold}/api`;
+    const member = { id: "ada", name: "Ada", colour: "#27634c" };
+    await expect(await request.post(`${api}/members`, { data: member })).toBeOK();
+    await expect(await request.post(`${api}/tasks`, { data: task })).toBeOK();
+    await Promise.all([
+      page.waitForResponse((response) => response.url() === `${api}/changes` && response.ok()),
+      page.goto(`${emptyHousehold}/tasks?view=by-person`),
+    ]);
+    await expect(page.getByRole("button", { name: task.title, exact: true })).toBeVisible();
+  });
+
+  for (const recovery of ["manual Retry", "an SSE update"]) {
+    test(`keeps a stale task menu closed after ${recovery}`, async ({
+      page,
+      request,
+      emptyHousehold,
+    }) => {
+      const api = `${emptyHousehold}/api`;
+      const writes: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().startsWith(`${api}/`) && !["GET", "HEAD"].includes(request.method()))
+          writes.push(request.url());
+      });
+
+      const actions = page.getByRole("button", { name: `Actions for ${task.title} for Ada` });
+      const menu = page.getByRole("menu");
+      const skip = menu.getByRole("menuitem", { name: "Skip", exact: true });
+      await actions.tap();
+      await expect(skip).toBeVisible();
+
+      const allowReads = await failTaskOccurrenceReads(page, api);
+      await addHouseholdMember(request, emptyHousehold);
+      const retry = page.getByRole("button", { name: "Retry", exact: true });
+      await expect(retry).toBeVisible();
+      await expect(menu).toHaveCount(0);
+
+      const [completed] = await Promise.all([
+        request.put(`${api}/task-completions?timeZone=UTC`, {
+          data: {
+            taskId: task.id,
+            occurrenceKey: "once",
+            partOfDay: null,
+            memberId: "ada",
+            status: "done",
+          },
+        }),
+        page.waitForResponse(
+          (response) =>
+            response.url().startsWith(`${api}/task-occurrences?`) && response.status() === 500,
+        ),
+      ]);
+
+      await expect(completed).toBeOK();
+      await allowReads();
+
+      if (recovery === "manual Retry") await retry.tap();
+      else await addHouseholdMember(request, emptyHousehold);
+
+      const undo = page.getByRole("button", {
+        name: `Undo ${task.title} for Ada`,
+        exact: true,
+        includeHidden: true,
+      });
+
+      await expect(undo).toHaveAttribute("aria-pressed", "true");
+      await expect(menu).toHaveCount(0);
+      await expect(page.getByRole("button", { name: task.title, exact: true })).toBeVisible();
+      await expect(actions).toHaveAttribute("aria-expanded", "false");
+
+      await actions.press("Enter");
+      await expect(menu.getByRole("menuitem", { name: "Undo", exact: true })).toBeVisible();
+      await expect(skip).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(actions).toBeFocused();
+      expect(writes).toEqual([]);
+    });
+  }
+
+  for (const editor of ["task", "view"]) {
+    test(`keeps the ${editor} editor draft through a failed read and SSE recovery`, async ({
+      page,
+      request,
+      emptyHousehold,
+    }) => {
+      if (editor === "task") {
+        await page.getByRole("button", { name: task.title, exact: true }).tap();
+      } else {
+        await page.getByRole("button", { name: "Views", exact: true }).tap();
+        await page.getByRole("menuitem", { name: "Edit view", exact: true }).tap();
+      }
+
+      const dialog = page.getByRole("dialog", { name: `Edit ${editor}` });
+
+      const input = dialog.getByRole("textbox", {
+        name: editor === "task" ? "Title" : "View name",
+      });
+
+      await input.fill("Unsaved draft");
+
+      const allowReads = await failTaskOccurrenceReads(page, `${emptyHousehold}/api`);
+
+      await addHouseholdMember(request, emptyHousehold);
+      const error = page.getByText("The task board couldn’t load.", { exact: true });
+      await expect(error).toBeAttached();
+      await expect(input).toHaveValue("Unsaved draft");
+
+      await allowReads();
+      await addHouseholdMember(request, emptyHousehold);
+      await expect(
+        page.getByRole("button", { name: task.title, exact: true, includeHidden: true }),
+      ).toBeVisible();
+      await expect(error).toHaveCount(0);
+      await expect(input).toHaveValue("Unsaved draft");
+    });
   }
 });
 
