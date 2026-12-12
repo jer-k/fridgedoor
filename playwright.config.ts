@@ -31,6 +31,7 @@ const appSpecs = [
   "tasks-onboarding.spec.ts",
   "household.spec.ts",
   "list-templates.spec.ts",
+  "task-recognition.spec.ts",
   "displays.spec.ts",
   "calendar-removal.spec.ts",
   "calendar-metadata.spec.ts",

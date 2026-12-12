@@ -33,7 +33,7 @@ export const AppNoDeps = Html.component({
       Tasks: (route) => TasksPage(h, { props: { route } }),
       Lists: (route) => ListsPage(h, { props: { route } }),
       Meals: (route) => MealsPage(h, { props: { route } }),
-      Settings: () => SettingsPage(h, { props: {} }),
+      Settings: (route) => SettingsPage(h, { props: { wall: route.search.density === "wall" } }),
       NotFound: () =>
         h.section(
           h.h1("Page not found"),

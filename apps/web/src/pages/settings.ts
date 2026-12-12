@@ -8,11 +8,12 @@ import { DisplaySettings } from "../display/display-settings.ts";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { CountdownSettings } from "../countdowns/countdown-settings.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
+import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { Api } from "../services/api.ts";
 
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
-  props: Schema.Struct({}),
+  props: Schema.Struct({ wall: Schema.optionalKey(Schema.Boolean) }),
   model: Schema.Struct({ locale: Schema.String }),
   message: Schema.Never,
   queries: { health: { query: GetHealth, args: () => ({}) } },
@@ -24,6 +25,7 @@ export const SettingsPageNoDeps = Html.component({
     h.div.class("settings-page").children(
       h.h1("Settings"),
       HouseholdSettings(h, { props: { live: false } }),
+      RecognitionSettings(h, { props: { wall: h.props.wall === true } }),
       CalendarSettings(h, { props: { live: true } }),
       CountdownSettings(h, { props: { locale } }),
       DisplaySettings(h, {}),
