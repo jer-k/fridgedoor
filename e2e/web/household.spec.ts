@@ -1,5 +1,11 @@
 import { Effect, Predicate } from "effect";
-import { expect, test as base, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  test as base,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
@@ -866,6 +872,80 @@ test.describe("Calendar Agenda route", () => {
 test.describe("Calendar time views", () => {
   test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
 
+  async function addOvernightEvent(
+    request: APIRequestContext,
+    origin: string,
+    timeZone: string,
+    start: string,
+    end: string,
+  ) {
+    const api = `${origin}/api`;
+    const member = { id: "ada", name: "Ada", colour: "#27634c" };
+
+    expect((await request.post(`${api}/members`, { data: member })).status()).toBe(201);
+    expect(
+      (
+        await request.post(`${api}/calendars`, {
+          data: {
+            value: { id: "family", name: "Family", colour: member.colour, timeZone },
+            ownerId: member.id,
+            source: "local",
+          },
+        })
+      ).status(),
+    ).toBe(201);
+    expect(
+      (
+        await request.post(`${api}/calendars/family/events`, {
+          data: {
+            event: {
+              uid: "train",
+              calendarId: "family",
+              title: "Overnight train",
+              start: UtcValue.make({ value: start }),
+              end: UtcValue.make({ value: end }),
+            },
+            overrides: [],
+          },
+        })
+      ).status(),
+    ).toBe(201);
+  }
+
+  for (const view of ["Day", "Week"]) {
+    test(`keeps a pinned ${view} slot and scroll position through local midnight`, async ({
+      page,
+      emptyHousehold,
+    }) => {
+      await page.setViewportSize({ width: 1000, height: 900 });
+      const midnight = Date.parse("2026-12-28T08:00:00Z");
+      await page.clock.install({ time: midnight - 5_000 });
+      await page.clock.pauseAt(midnight - 1_000);
+      const url = `${emptyHousehold}/calendar?date=2026-12-28&calendarView=${view.toLowerCase()}`;
+      await page.goto(url);
+
+      const grid = page.getByRole("region", { name: `${view} calendar` });
+      const schedule = grid.getByRole("region", { name: "Calendar schedule" });
+      const header = grid.getByRole("button", { name: "Monday, December 28, 2026", exact: true });
+      const slot = schedule.getByRole("button", { name: "3:00 PM, Monday, December 28, 2026" });
+      const line = schedule.locator('[data-part="now-line"]');
+
+      await expect(header).not.toHaveAttribute("aria-current", "date");
+      await slot.focus();
+      await expect(slot).toHaveAttribute("tabindex", "0");
+      const scroll = await schedule.evaluate((element) => element.scrollTop);
+      expect(scroll).toBeGreaterThan(0);
+
+      await page.clock.runFor(1_000);
+      await expect(header).toHaveAttribute("aria-current", "date");
+      await expect(line).toHaveCSS("--fd-calendar-minute", "0");
+      await expect(slot).toBeFocused();
+      await expect(slot).toHaveAttribute("tabindex", "0");
+      await expect(schedule).toHaveJSProperty("scrollTop", scroll);
+      await expect(page).toHaveURL(url);
+    });
+  }
+
   test("pages three consecutive dates on touch phones and scrolls the schedule vertically", async ({
     page,
     browserName,
@@ -919,89 +999,115 @@ test.describe("Calendar time views", () => {
     ).toBeVisible();
   });
 
-  test("pages a full week from a keyboard slot and opens read-only event details", async ({
-    page,
-    request,
-    emptyHousehold,
-  }) => {
-    await page.setViewportSize({ width: 1000, height: 900 });
-    await page.clock.setFixedTime(new Date("2026-12-01T18:00:00Z"));
-    const api = `${emptyHousehold}/api`;
-    const member = { id: "ada", name: "Ada", colour: "#27634c" };
-    const timeZone = "America/Los_Angeles";
+  test.describe("a skipped date", () => {
+    test.use({ timezoneId: "Pacific/Apia" });
 
-    expect((await request.post(`${api}/members`, { data: member })).status()).toBe(201);
-    expect(
-      (
-        await request.post(`${api}/calendars`, {
-          data: {
-            value: { id: "family", name: "Family", colour: member.colour, timeZone },
-            ownerId: member.id,
-            source: "local",
-          },
-        })
-      ).status(),
-    ).toBe(201);
-    expect(
-      (
-        await request.post(`${api}/calendars/family/events`, {
-          data: {
-            event: {
-              uid: "swim",
-              calendarId: "family",
-              title: "Swim lesson",
-              start: UtcValue.make({ value: "2026-12-29T17:00:00Z" }),
-              end: UtcValue.make({ value: "2026-12-29T18:00:00Z" }),
-            },
-            overrides: [],
-          },
-        })
-      ).status(),
-    ).toBe(201);
+    test("returns keyboard focus to the later bar and pages from a week slot", async ({
+      page,
+      request,
+      emptyHousehold,
+    }) => {
+      await page.setViewportSize({ width: 1000, height: 900 });
+      await page.clock.setFixedTime(new Date("2011-12-01T18:00:00Z"));
+      await addOvernightEvent(
+        request,
+        emptyHousehold,
+        "Pacific/Apia",
+        "2011-12-29T20:00:00Z",
+        "2011-12-31T00:00:00Z",
+      );
 
-    const calendarUrl = (date: string, view: string) =>
-      `${emptyHousehold}/calendar?view=by-person&density=wall&date=${date}&calendarView=${view}&member=ada`;
+      const calendarUrl = (date: string, view: string) =>
+        `${emptyHousehold}/calendar?view=by-person&density=wall&date=${date}&calendarView=${view}&member=ada`;
 
-    await page.goto(calendarUrl("2026-12-28", "week"));
-    const week = page.getByRole("region", { name: "Week calendar" });
-    const schedule = week.getByRole("region", { name: "Calendar schedule" });
-    const event = week.getByRole("button", { name: /Swim lesson/ });
+      await page.goto(calendarUrl("2011-12-26", "week"));
+      const week = page.getByRole("region", { name: "Week calendar" });
+      const schedule = week.getByRole("region", { name: "Calendar schedule" });
+      const segments = week.getByRole("button", { name: /Overnight train/ });
+      const earlier = segments.first();
+      const later = segments.last();
 
-    await expect(schedule.getByRole("group")).toHaveCount(7);
-    await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
-    await expect(page.getByRole("radio", { name: "Month" })).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
+      await expect(schedule.getByRole("group")).toHaveCount(7);
+      await expect(page.getByRole("radio", { name: "Week" })).toBeChecked();
+      await expect(page.getByRole("radio", { name: "Month" })).toHaveAttribute(
+        "aria-checked",
+        "false",
+      );
 
-    await event.press("Enter");
-    const details = page.getByRole("dialog", { name: "Swim lesson" });
-    await expect(details.getByText("Ada", { exact: true })).toBeVisible();
-    await expect(details.getByText("Calendar: Family")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(event).toBeFocused();
+      await expect(segments).toHaveCount(2);
+      await expect(earlier).toHaveAttribute("data-continues-after", "");
+      await expect(later).toHaveAttribute("data-continues-before", "");
+      await expect(earlier).toHaveAttribute("id", /\S/u);
+      await expect(later).toHaveAttribute("id", /\S/u);
+      expect(await later.getAttribute("id")).not.toBe(await earlier.getAttribute("id"));
+      await later.press("Enter");
+      const details = page.getByRole("dialog", { name: "Overnight train" });
+      await expect(details.getByText("Ada", { exact: true })).toBeVisible();
+      await expect(details.getByText("Calendar: Family")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(later).toBeFocused();
+      await expect(later).toHaveAttribute("tabindex", "0");
 
-    await week
-      .getByRole("button", { name: "9:00 AM, Monday, December 28, 2026" })
-      .press("PageDown");
-    await expect(page).toHaveURL(calendarUrl("2027-01-04", "week"));
-    await expect(
-      week.getByRole("button", { name: "9:00 AM, Monday, January 4, 2027" }),
-    ).toBeFocused();
+      await week
+        .getByRole("button", { name: "9:00 AM, Monday, December 26, 2011" })
+        .press("PageDown");
+      await expect(page).toHaveURL(calendarUrl("2012-01-02", "week"));
+      await expect(
+        week.getByRole("button", { name: "9:00 AM, Monday, January 2, 2012" }),
+      ).toBeFocused();
 
-    await page.getByRole("radio", { name: "Day" }).press("Space");
-    await expect(page).toHaveURL(calendarUrl("2027-01-04", "day"));
-    await expect(
-      page.getByRole("region", { name: "Calendar schedule" }).getByRole("group"),
-    ).toHaveCount(1);
-    const dayPager = page.getByRole("region", { name: "Browse days" });
+      await page.getByRole("radio", { name: "Day" }).press("Space");
+      await expect(page).toHaveURL(calendarUrl("2012-01-02", "day"));
+      await expect(
+        page.getByRole("region", { name: "Calendar schedule" }).getByRole("group"),
+      ).toHaveCount(1);
+      const dayPager = page.getByRole("region", { name: "Browse days" });
 
-    await dayPager.press("PageDown");
-    await expect(page).toHaveURL(calendarUrl("2027-01-05", "day"));
-    await expect(dayPager).toBeFocused();
-    await page.goBack();
-    await page.goBack();
-    await expect(schedule.getByRole("group")).toHaveCount(7);
+      await dayPager.press("PageDown");
+      await expect(page).toHaveURL(calendarUrl("2012-01-03", "day"));
+      await expect(dayPager).toBeFocused();
+      await page.goBack();
+      await page.goBack();
+      await expect(schedule.getByRole("group")).toHaveCount(7);
+    });
+  });
+
+  test.describe("a midnight fold", () => {
+    test.use({ timezoneId: "America/St_Johns" });
+
+    test("returns focus to the tapped later segment on the same day", async ({
+      page,
+      request,
+      emptyHousehold,
+    }) => {
+      await page.clock.setFixedTime(new Date("2009-10-30T12:00:00Z"));
+      await addOvernightEvent(
+        request,
+        emptyHousehold,
+        "America/St_Johns",
+        "2009-11-01T02:30:00Z",
+        "2009-11-01T03:31:00Z",
+      );
+      await page.goto(`${emptyHousehold}/calendar?date=2009-11-01&calendarView=day`);
+
+      const day = page.getByRole("region", { name: "Day calendar" });
+      const segments = day.getByRole("button", { name: /Overnight train/ });
+      const earlier = segments.first();
+      const later = segments.last();
+
+      await expect(segments).toHaveCount(2);
+      await expect(earlier).toHaveAttribute("data-continues-after", "");
+      await expect(later).not.toHaveAttribute("data-continues-after");
+      await expect(earlier).toHaveAttribute("id", /\S/u);
+      await expect(later).toHaveAttribute("id", /\S/u);
+      expect(await later.getAttribute("id")).not.toBe(await earlier.getAttribute("id"));
+
+      await later.tap();
+      const details = page.getByRole("dialog", { name: "Overnight train" });
+      await details.getByRole("button", { name: "Close" }).tap();
+      await expect(details).toBeHidden();
+      await expect(later).toBeFocused();
+    });
   });
 });
 

@@ -13,6 +13,7 @@ import {
   gridOf,
   isNavigationKey,
   slotKey,
+  timeGridOccurrenceKey,
   timeGridBehavior,
 } from "./time-grid-state.ts";
 
@@ -21,6 +22,7 @@ export {
   TimeGridMessage,
   TimeGridModel,
   TimeGridProps,
+  timeGridOccurrenceKey,
 } from "./time-grid-state.ts";
 
 export { identity as calendarOccurrenceId } from "./agenda-state.ts";
@@ -131,7 +133,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
         item,
         key,
         target,
-      }: { item: LayoutItem; key: string; target: Parameters<typeof occurrenceKey>[0] },
+      }: { item: LayoutItem; key: string; target: Parameters<typeof timeGridOccurrenceKey>[0] },
       style: Record<string, string>,
     ) => {
       const { occurrence } = item;

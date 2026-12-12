@@ -432,7 +432,6 @@ export const CalendarPageNoDeps = Html.component({
               route,
               view: calendarView,
               dayCount,
-              today,
               calendars: visibleCalendars,
             },
             onEmit: { ClickedRetry: () => PageMessage.ClickedRetry() },

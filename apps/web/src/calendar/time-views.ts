@@ -1,6 +1,11 @@
 import { CalendarDetails, dayDetails, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
-import { TimeGrid, TimeGridEvents, calendarOccurrenceId } from "#components/time-grid";
+import {
+  TimeGrid,
+  TimeGridEvents,
+  calendarOccurrenceId,
+  timeGridOccurrenceKey,
+} from "#components/time-grid";
 import { ListEventOccurrences } from "#queries/calendar";
 import {
   Member,
@@ -27,7 +32,6 @@ export const compactCalendarMedia = "(width < 720px)";
 const TimeViewProps = Schema.Struct({
   route: CalendarRoute,
   date: CalendarDate,
-  today: CalendarDate,
   view: Schema.Literals(["day", "week"]),
   dayCount: Schema.Literals([1, 3, 7]),
   timeZone: Schema.String,
@@ -88,10 +92,11 @@ const targetRef = (day: string, minutes?: number) => ActiveTarget.at(targetKey(d
 function selectDetails(event: typeof TimeGridEvents.Type) {
   return Match.valueTags(event, {
     RequestedWeek: (request) => Message.RequestedWeek({ request }),
-    PressedOccurrence: ({ day, calendarId, occurrenceId }) => {
+    PressedOccurrence: (event) => {
+      const { day, calendarId, occurrenceId } = event;
       const occurrence = JSON.stringify([calendarId, occurrenceId]);
 
-      return Message.SelectedDetails({ day, occurrence, trigger: `event/${occurrence}` });
+      return Message.SelectedDetails({ day, occurrence, trigger: timeGridOccurrenceKey(event) });
     },
     PressedDay: ({ day }) => Message.SelectedDetails({ day, trigger: targetKey(day) }),
     PressedSlot: ({ day, minutes }) =>
@@ -286,7 +291,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
       const occurrences = active ? activeItems : itemsAt(resultAt(index));
 
       return TimeGrid(h, {
-        key: JSON.stringify([startDay, h.props.today < startDay]),
+        key: startDay,
         props: {
           view,
           startDay,
