@@ -80,8 +80,17 @@ if (suite !== "components") {
   });
 }
 
+/**
+ * Linux WebKit (#107) and Chromium (#109) lost the Vite host to a Node
+ * 26.13.1 V8 fast API deoptimization abort in Buffer.byteLength while
+ * sending the optimized Effect module. Only disable fast API calls for this
+ * process. NODE_OPTIONS rejects the flag. Restore the root pnpm dev:web
+ * command and remove cwd after a Node upgrade fixes the abort and both
+ * affected Linux shards pass without this workaround.
+ */
 const workbenchServer = {
-  command: `pnpm dev:web --host 127.0.0.1 --port ${workbenchPort} --strictPort --mode workbench-test`,
+  command: `node --no-turbo-fast-api-calls node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${workbenchPort} --strictPort --mode workbench-test`,
+  cwd: "apps/web",
   url: workbenchURL,
 };
 
