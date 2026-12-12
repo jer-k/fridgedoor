@@ -1,6 +1,7 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button, Toggle } from "effect/ui/kit";
+import "./icon-button.css";
 
 /**
  * Draws an Orchard button with an accessible label and a decorative, non-interactive icon.

@@ -1,20 +1,16 @@
 .fd-icon-button {
-  --fd-icon-button-accent: var(--fd-orchard-accent, var(--accent));
-  --fd-icon-button-on-accent: var(--fd-orchard-on-accent, var(--canvas));
-  --fd-icon-button-surface: var(--fd-orchard-surface, var(--surface));
-
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
-  min-inline-size: max(44px, var(--fd-orchard-target-size, 44px));
-  min-block-size: max(44px, var(--fd-orchard-target-size, 44px));
+  min-inline-size: max(44px, var(--fd-orchard-target-size));
+  min-block-size: max(44px, var(--fd-orchard-target-size));
   padding: 0.5rem;
-  border: 1px solid var(--fd-orchard-control-border, var(--muted));
-  border-radius: var(--fd-orchard-control-radius, 0.75rem);
-  background: var(--fd-icon-button-surface);
-  color: var(--fd-icon-button-accent);
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-accent);
   font: inherit;
-  font-size: var(--fd-orchard-text-size, 1rem);
+  font-size: var(--fd-orchard-text-size);
   cursor: pointer;
 }
 
@@ -24,42 +20,38 @@
 }
 
 button.fd-icon-button:enabled:focus-visible {
-  outline: 3px solid var(--fd-orchard-focus, var(--accent));
+  outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }
 
 .fd-icon-button:enabled[data-pressed] {
-  border-color: var(--fd-icon-button-accent);
-  background: var(--fd-icon-button-accent);
-  color: var(--fd-icon-button-on-accent);
+  border-color: var(--fd-orchard-accent);
+  background: var(--fd-orchard-accent);
+  color: var(--fd-orchard-on-accent);
 }
 
 @media (hover: hover) {
   .fd-icon-button:enabled:hover {
-    background: var(--fd-orchard-accent-surface, var(--accent-bg));
+    background: var(--fd-orchard-accent-surface);
   }
 
   .fd-icon-button:enabled[data-pressed]:hover {
-    background: color-mix(
-      in srgb,
-      var(--fd-icon-button-accent) 90%,
-      var(--fd-icon-button-on-accent)
-    );
+    background: color-mix(in srgb, var(--fd-orchard-accent) 90%, var(--fd-orchard-on-accent));
   }
 }
 
 .fd-icon-button:enabled:active {
-  border-color: var(--fd-icon-button-accent);
-  background: color-mix(in srgb, var(--fd-icon-button-accent) 24%, var(--fd-icon-button-surface));
+  border-color: var(--fd-orchard-accent);
+  background: color-mix(in srgb, var(--fd-orchard-accent) 24%, var(--fd-orchard-surface));
 }
 
 .fd-icon-button:enabled[data-pressed]:active {
-  background: color-mix(in srgb, var(--fd-icon-button-accent) 80%, var(--fd-icon-button-on-accent));
+  background: color-mix(in srgb, var(--fd-orchard-accent) 80%, var(--fd-orchard-on-accent));
 }
 
 .fd-icon-button:disabled {
-  background: var(--fd-orchard-canvas, var(--canvas));
-  color: var(--fd-orchard-muted, var(--muted));
+  background: var(--fd-orchard-canvas);
+  color: var(--fd-orchard-muted);
   cursor: default;
 }
 
