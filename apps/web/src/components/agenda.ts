@@ -8,6 +8,7 @@ import {
 import type { Member, StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import { DialogTrigger, type DialogTriggerElement } from "effect/ui/kit";
 import "./agenda.css";
 
 /** The calendar display and ownership fields used by Agenda, as returned by the API. */
@@ -42,6 +43,8 @@ export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> 
   readonly renderOwner?: (owner: AgendaOwner) => View.Content<M>;
   /** Assign IDs to the buttons that open a details dialog so it can return focus to them. */
   readonly detailTriggerId?: (event: AgendaEvents) => string;
+  /** Link identified buttons to the popup, marking the currently expanded trigger. */
+  readonly detailsPopup?: { readonly id: string; readonly triggerId?: string | undefined };
 };
 
 const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
@@ -52,7 +55,16 @@ const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
  */
 export function Agenda<M>(
   h: Html.H<M>,
-  { key, props, onEmit, onFailure, renderOwner, detailTriggerId, headingLevel = 2 }: AgendaOptions<M>,
+  {
+    key,
+    props,
+    onEmit,
+    onFailure,
+    renderOwner,
+    detailTriggerId,
+    detailsPopup,
+    headingLevel = 2,
+  }: AgendaOptions<M>,
 ) {
   const { occurrences, calendars, members, ...display } = props;
   const { labels } = display;
@@ -61,10 +73,18 @@ export function Agenda<M>(
   const membersById = new Map(members?.map((member) => [member.id, member]));
   const now = Date.parse(display.now);
 
-  const triggerAttrs = (event: AgendaEvents) => ({
-    id: detailTriggerId?.(event),
-    "aria-haspopup": detailTriggerId === undefined ? undefined : ("dialog" as const),
-  });
+  const detailButton = (button: DialogTriggerElement<M>, event: AgendaEvents) => {
+    const id = detailTriggerId?.(event);
+
+    if (id === undefined) return button;
+
+    return detailsPopup === undefined
+      ? button.id(id).attr("aria-haspopup", "dialog")
+      : DialogTrigger(h, {
+          element: button.id(id),
+          props: { popupId: detailsPopup.id, open: detailsPopup.triggerId === id },
+        });
+  };
 
   return CalendarAgenda(h, {
     key,
@@ -88,12 +108,15 @@ export function Agenda<M>(
                 const today = labels?.today ?? "Today";
 
                 return day.group(h.li.key(day.day)).children(
-                  day.heading(h[`h${headingLevel}`]).children(
-                    day
-                      .button(h.button)
-                      .attr("aria-label", isToday ? `${day.label}, ${today}` : day.label)
-                      .attrs(triggerAttrs(AgendaEvents.PressedDay({ day: day.day })))
-                      .children(
+                  day
+                    .heading(h[`h${headingLevel}`])
+                    .children(
+                      detailButton(
+                        day
+                          .button(h.button)
+                          .attr("aria-label", isToday ? `${day.label}, ${today}` : day.label),
+                        AgendaEvents.PressedDay({ day: day.day }),
+                      ).children(
                         h.time.attr("datetime", day.day).children(day.label),
                         isToday &&
                           h.span
@@ -101,7 +124,7 @@ export function Agenda<M>(
                             .attr("aria-hidden", "true")
                             .children(today),
                       ),
-                  ),
+                    ),
                   day.list(h.ul).children(
                     day.items.map((item) => {
                       const { occurrence } = item;
@@ -131,16 +154,15 @@ export function Agenda<M>(
                           : undefined;
 
                       return item.row(h.li.key(item.key)).children(
-                        item
-                          .button(h.button)
+                        detailButton(
+                          item.button(h.button),
+                          AgendaEvents.PressedOccurrence({
+                            day: day.day,
+                            calendarId: occurrence.event.calendarId,
+                            occurrenceId: occurrence.id,
+                          }),
+                        )
                           .attrs({
-                            ...triggerAttrs(
-                              AgendaEvents.PressedOccurrence({
-                                day: day.day,
-                                calendarId: occurrence.event.calendarId,
-                                occurrenceId: occurrence.id,
-                              }),
-                            ),
                             "aria-label": [time, title, location, sourceName, nowLabel]
                               .filter(Boolean)
                               .join(", "),

@@ -1,5 +1,10 @@
 import { Agenda, AgendaEvents } from "#components/agenda";
-import { CalendarDetails, dayDetails, eventDetails } from "#components/calendar-details";
+import {
+  CalendarDetails,
+  calendarDetailsId,
+  dayDetails,
+  eventDetails,
+} from "#components/calendar-details";
 import { ChoreProgressCard } from "#components/chore-progress-card";
 import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
@@ -8,12 +13,13 @@ import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
-import { Id, type Member } from "@fridgedoor/domain/calendar";
+import { Id, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
 import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { DialogTrigger } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
@@ -39,13 +45,12 @@ const OccurrenceFields = AgendaEvents.cases.PressedOccurrence.fields;
 const MemberFilter = MemberPickerEvents.cases.PickedMember.fields.memberId;
 
 const Selection = UiSchema.TaggedEnum({
-  Day: { day: DayFields.day, memberId: MemberFilter, triggerId: Schema.String },
+  Day: { day: DayFields.day, memberId: MemberFilter },
   Occurrence: {
     day: OccurrenceFields.day,
     calendarId: OccurrenceFields.calendarId,
     occurrenceId: OccurrenceFields.occurrenceId,
     memberId: MemberFilter,
-    triggerId: Schema.String,
   },
 });
 
@@ -64,7 +69,7 @@ const Message = UiSchema.TaggedEnum({
   ReceivedHouseholdChange: {},
   PickedMember: { memberId: MemberFilter },
   UnavailableMember: { memberId: Id },
-  ChangedDetailFilter: {},
+  UnavailableDetails: {},
   ClickedRetry: {},
   ClickedMembersRetry: {},
   ClickedChoresRetry: {},
@@ -72,13 +77,11 @@ const Message = UiSchema.TaggedEnum({
   SavedChore: { slotId: Schema.String },
   FailedChoreWrite: { day: DayFields.day, ...ChoreWriteFailure.fields },
   DismissedChoreError: {},
-  ReceivedOccurrences: {},
-  PressedAgendaDay: { day: DayFields.day, triggerId: Schema.String },
+  PressedAgendaDay: { day: DayFields.day },
   PressedEvent: {
     day: OccurrenceFields.day,
     calendarId: OccurrenceFields.calendarId,
     occurrenceId: OccurrenceFields.occurrenceId,
-    triggerId: Schema.String,
   },
   ClosedDetails: {},
 });
@@ -155,6 +158,88 @@ function showsChoreSlot(slotMemberId: string | null, memberId: string | null, ro
 const sameOccurrence = (event: Occurrence, selection: typeof Selection.cases.Occurrence.Type) =>
   event.event.calendarId === selection.calendarId && event.id === selection.occurrenceId;
 
+function todayCalendar(
+  now: string | null,
+  props: {
+    readonly timeZone: string;
+    readonly density?: "wall" | undefined;
+    readonly memberId?: string | undefined;
+  },
+  {
+    calendars,
+    members,
+    occurrences,
+  }: {
+    readonly calendars: AsyncResult.AsyncResult<ReadonlyArray<typeof StoredCalendar.Type>, unknown>;
+    readonly members: AsyncResult.AsyncResult<Roster, unknown>;
+    readonly occurrences: AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown>;
+  },
+) {
+  if (
+    now === null ||
+    !AsyncResult.isSuccess(calendars) ||
+    !AsyncResult.isSuccess(members) ||
+    !AsyncResult.isSuccess(occurrences)
+  )
+    return null;
+
+  const { timeZone, density, memberId } = props;
+  const range = todayRange(now, timeZone);
+  const rosterById = new Map(members.value.map((member) => [member.id, member]));
+  const calendarsById = new Map(calendars.value.map((calendar) => [calendar.value.id, calendar]));
+
+  const visible = occurrences.value.filter(({ event }) => {
+    const ownerId = calendarsById.get(event.calendarId)?.ownerId;
+
+    return memberId === undefined
+      ? ownerId !== undefined && (ownerId === null || rosterById.has(ownerId))
+      : ownerId === memberId;
+  });
+
+  const all = occurrencesOnDay(visible, range);
+  const schedule = density === "wall" ? projectToday(all, now, range) : null;
+
+  return {
+    now,
+    range,
+    rosterById,
+    calendarsById,
+    calendars: calendars.value,
+    members: members.value,
+    all,
+    hero: schedule?.hero ?? null,
+    agenda: schedule?.remaining ?? all,
+    finished: schedule?.status === "finished",
+  };
+}
+
+type TodayCalendar = NonNullable<ReturnType<typeof todayCalendar>>;
+
+function visibleSelection(
+  selection: typeof Selection.Type | null,
+  calendar: TodayCalendar | null,
+  memberId: string | null,
+) {
+  if (
+    selection === null ||
+    calendar === null ||
+    selection.memberId !== memberId ||
+    selection.day !== calendar.range.dates.from
+  )
+    return null;
+
+  if (Predicate.isTagged(selection, "Day")) return { selection, occurrence: undefined };
+
+  const { hero, agenda } = calendar;
+
+  const occurrence =
+    hero !== null && sameOccurrence(hero, selection)
+      ? hero
+      : agenda.find((item) => sameOccurrence(item, selection));
+
+  return occurrence === undefined ? null : { selection, occurrence };
+}
+
 export const TodayDashboardNoDeps = Html.component({
   name: "TodayDashboard",
   props: Schema.Struct({
@@ -187,10 +272,6 @@ export const TodayDashboardNoDeps = Html.component({
       query: ListEventOccurrences,
       args: todayQuery,
       dropPrevious: true,
-      onChange: (result) =>
-        AsyncResult.isSuccess(result) && !result.waiting
-          ? Message.ReceivedOccurrences()
-          : undefined,
     },
   },
 }).make({
@@ -239,13 +320,15 @@ export const TodayDashboardNoDeps = Html.component({
       memberId === $.props.memberId && isUnavailableMember($.queries.members, memberId)
         ? $.emit(TodayFilterEvents.UnavailableMember({ memberId }))
         : $.model,
-    ChangedDetailFilter: ($) => {
-      const { selection } = $.model;
-
-      return selection === null || selection.memberId === ($.props.memberId ?? null)
-        ? $.model
-        : $.evolve({ selection: null });
-    },
+    UnavailableDetails: ($) =>
+      $.model.selection !== null &&
+      visibleSelection(
+        $.model.selection,
+        todayCalendar($.model.now, $.props, $.queries),
+        $.props.memberId ?? null,
+      ) === null
+        ? $.evolve({ selection: null })
+        : $.model,
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
     ClickedMembersRetry: ($) => $.run(RefreshToday.make({ area: "members" })),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
@@ -302,33 +385,22 @@ export const TodayDashboardNoDeps = Html.component({
         choreError: $.model.day === day ? { slotId, reason } : $.model.choreError,
       }),
     DismissedChoreError: ($) => $.evolve({ choreError: null }),
-    ReceivedOccurrences: ($) => {
-      const { selection } = $.model;
-      const result = $.queries.occurrences;
-
-      return selection?._tag === "Occurrence" &&
-        AsyncResult.isSuccess(result) &&
-        !result.value.some((occurrence) => sameOccurrence(occurrence, selection))
-        ? $.evolve({ selection: null })
-        : $.model;
-    },
-    PressedAgendaDay: ($, { day, triggerId }) =>
+    PressedAgendaDay: ($, { day }) =>
       $.evolve({
-        selection: Selection.Day({ day, triggerId, memberId: $.props.memberId ?? null }),
+        selection: Selection.Day({ day, memberId: $.props.memberId ?? null }),
       }),
-    PressedEvent: ($, { day, calendarId, occurrenceId, triggerId }) =>
+    PressedEvent: ($, { day, calendarId, occurrenceId }) =>
       $.evolve({
         selection: Selection.Occurrence({
           day,
           calendarId,
           occurrenceId,
-          triggerId,
           memberId: $.props.memberId ?? null,
         }),
       }),
     ClosedDetails: ($) => $.evolve({ selection: null }),
   },
-  subscriptions: ({ model, props, queries: { members } }) => [
+  subscriptions: ({ model, props, queries }) => [
     ...todayClockSubscriptions(model.visible),
     model.visible &&
       model.now !== null &&
@@ -337,13 +409,17 @@ export const TodayDashboardNoDeps = Html.component({
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedHouseholdChange())),
       ),
     props.memberId !== undefined &&
-      isUnavailableMember(members, props.memberId) &&
+      isUnavailableMember(queries.members, props.memberId) &&
       Subscription.make("unavailable-member", props.memberId, (memberId) =>
         Stream.succeed(Message.UnavailableMember({ memberId })),
       ),
     model.selection !== null &&
-      model.selection.memberId !== (props.memberId ?? null) &&
-      Subscription.make("changed-detail-filter", Stream.succeed(Message.ChangedDetailFilter())),
+      visibleSelection(
+        model.selection,
+        todayCalendar(model.now, props, queries),
+        props.memberId ?? null,
+      ) === null &&
+      Subscription.make("unavailable-details", Stream.succeed(Message.UnavailableDetails())),
   ],
   view: (h, { now, selection: storedSelection, pendingChores, choreError }) => {
     const { timeZone, locale, density, taskBoardHref } = h.props;
@@ -351,11 +427,6 @@ export const TodayDashboardNoDeps = Html.component({
     const { calendars, members, occurrences } = h.queries;
     const chores = h.queries.chores;
     const range = now === null ? null : todayRange(now, timeZone);
-
-    const selection =
-      storedSelection?.memberId === memberId && storedSelection.day === range?.dates.from
-        ? storedSelection
-        : null;
 
     const wall = density === "wall";
     const date = now === null ? null : new Date(now);
@@ -477,52 +548,29 @@ export const TodayDashboardNoDeps = Html.component({
         );
       }
 
-      if (
-        now === null ||
-        range === null ||
-        !AsyncResult.isSuccess(occurrences) ||
-        !AsyncResult.isSuccess(calendars) ||
-        !AsyncResult.isSuccess(members)
-      ) {
+      const data = todayCalendar(now, h.props, h.queries);
+
+      if (data === null) {
         return calendarFeedback(
           h.p.class("today-feedback").attr("role", "status").children("Loading today’s calendar…"),
         );
       }
 
-      const day = range.dates.from;
-      const rosterById = new Map(members.value.map((member) => [member.id, member]));
+      const { all, hero, rosterById, calendarsById } = data;
+      const day = data.range.dates.from;
+      const active = visibleSelection(storedSelection, data, memberId);
+      const selection = active?.selection;
+      const occurrence = active?.occurrence;
+      const selectedCalendar = occurrence && calendarsById.get(occurrence.event.calendarId);
+      const ownerId = selectedCalendar?.ownerId;
 
-      const calendarsById = new Map(
-        calendars.value.map((calendar) => [calendar.value.id, calendar]),
-      );
-
-      const visibleOccurrences = occurrences.value.filter(({ event }) => {
-        const ownerId = calendarsById.get(event.calendarId)?.ownerId;
-
-        return memberId === null
-          ? ownerId !== undefined && (ownerId === null || rosterById.has(ownerId))
-          : ownerId === memberId;
-      });
-
-      const all = occurrencesOnDay(visibleOccurrences, range);
-      const schedule = wall ? projectToday(all, now, range) : null;
-      const hero = schedule?.hero ?? null;
-
-      const ownerOf = (calendarId: string) => {
-        const ownerId = calendarsById.get(calendarId)?.ownerId;
-
-        return ownerId == null ? undefined : rosterById.get(ownerId);
-      };
-
-      const selected = selection?._tag === "Occurrence" ? selection : undefined;
-
-      const occurrence =
-        selected === undefined ? undefined : all.find((item) => sameOccurrence(item, selected));
+      const heroOwnerId =
+        hero === null ? undefined : calendarsById.get(hero.event.calendarId)?.ownerId;
 
       const details = occurrence
         ? eventDetails(h, occurrence, locale, timeZone, {
-            owner: ownerOf(occurrence.event.calendarId),
-            calendarName: calendarsById.get(occurrence.event.calendarId)?.value.name,
+            owner: ownerId == null ? ownerId : rosterById.get(ownerId),
+            calendarName: selectedCalendar?.value.name,
           })
         : selection?._tag === "Day" && dateLabel !== null
           ? dayDetails(h, dateLabel, all)
@@ -536,36 +584,57 @@ export const TodayDashboardNoDeps = Html.component({
               JSON.stringify([event.day, event.calendarId, event.occurrenceId]),
             );
 
-      const heroTriggerId = h.id("hero-event-details");
-      const owner = hero === null ? undefined : ownerOf(hero.event.calendarId);
-      const agendaOccurrences = schedule?.remaining ?? all;
+      const heroTriggerId =
+        hero === null
+          ? undefined
+          : h.id("hero-event-details", JSON.stringify([day, hero.event.calendarId, hero.id]));
+
+      const daySelected = selection?._tag === "Day";
+      const agendaSelected = selection?._tag === "Occurrence" && occurrence !== hero;
+      const popupId = calendarDetailsId(h);
+
+      const triggerId = daySelected
+        ? detailTriggerId(AgendaEvents.PressedDay({ day }))
+        : agendaSelected
+          ? detailTriggerId(
+              AgendaEvents.PressedOccurrence({
+                day,
+                calendarId: selection.calendarId,
+                occurrenceId: selection.occurrenceId,
+              }),
+            )
+          : occurrence === hero
+            ? heroTriggerId
+            : undefined;
 
       const empty =
         all.length === 0
           ? "Nothing is scheduled today."
-          : schedule?.status === "finished"
+          : data.finished
             ? "Today’s events have finished."
             : "No other events today.";
 
       return h.div.class("today-calendar").children(
         hero !== null &&
+          heroTriggerId !== undefined &&
           h.div.class("today-hero").children(
             h.div.class("today-hero-copy").children(
-              UpNextCard(h, { occurrence: hero, now: Date.parse(now), timeZone, locale, owner }),
-              h.button
-                .id(heroTriggerId)
-                .class("today-action")
-                .attrs({ type: "button", "aria-haspopup": "dialog" })
-                .on(
-                  "click",
-                  Message.PressedEvent({
-                    day,
-                    calendarId: hero.event.calendarId,
-                    occurrenceId: hero.id,
-                    triggerId: heroTriggerId,
-                  }),
-                )
-                .children("View event details"),
+              UpNextCard(h, {
+                occurrence: hero,
+                now: Date.parse(data.now),
+                timeZone,
+                locale,
+                owner: heroOwnerId == null ? undefined : rosterById.get(heroOwnerId),
+              }),
+              DialogTrigger(h, {
+                element: h.button.key(heroTriggerId).id(heroTriggerId).class("today-action"),
+                props: { popupId, open: triggerId === heroTriggerId },
+                onPress: Message.PressedEvent({
+                  day,
+                  calendarId: hero.event.calendarId,
+                  occurrenceId: hero.id,
+                }),
+              }).children("View event details"),
             ),
             OrchardIllustration(h),
           ),
@@ -580,23 +649,23 @@ export const TodayDashboardNoDeps = Html.component({
               Agenda(h, {
                 headingLevel: 3,
                 props: {
-                  occurrences: agendaOccurrences,
-                  calendars: calendars.value,
-                  members: members.value,
-                  range: range.dates,
-                  now,
+                  occurrences: data.agenda,
+                  calendars: data.calendars,
+                  members: data.members,
+                  range: data.range.dates,
+                  now: data.now,
                   zone: timeZone,
                   locale,
                   labels: { empty },
-                  ...(selected && { selectedOccurrence: selected }),
+                  ...(daySelected && { selectedDay: day }),
+                  ...(agendaSelected && { selectedOccurrence: selection }),
                 },
                 onEmit: {
-                  PressedDay: (event) =>
-                    Message.PressedAgendaDay({ day: event.day, triggerId: detailTriggerId(event) }),
-                  PressedOccurrence: (event) =>
-                    Message.PressedEvent({ ...event, triggerId: detailTriggerId(event) }),
+                  PressedDay: Message.PressedAgendaDay,
+                  PressedOccurrence: Message.PressedEvent,
                 },
                 detailTriggerId,
+                detailsPopup: { id: popupId, triggerId },
                 renderOwner: (member) =>
                   h.span
                     .class("today-agenda-member")
@@ -607,7 +676,7 @@ export const TodayDashboardNoDeps = Html.component({
               }),
             ),
         ),
-        CalendarDetails(h, details, Message.ClosedDetails(), selection?.triggerId),
+        CalendarDetails(h, details, Message.ClosedDetails(), triggerId),
       );
     };
 

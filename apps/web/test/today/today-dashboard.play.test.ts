@@ -141,6 +141,63 @@ it.effect("refreshes occurrences, calendar ownership and members on ready and ch
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
+it.effect("distinguishes live owner metadata and drops details when a calendar disappears", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(midnight);
+    const changes = yield* Queue.unbounded<"changed">();
+    const plan = allDay("Library visit", "2026-12-02", "2026-12-03");
+    let calendars: ReadonlyArray<typeof StoredCalendar.Type> = [baseCalendar];
+    let roster = household;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+      const row = eventButton(/Library visit/);
+      const dialog = HtmlLocator.role("dialog", { name: "Library visit" });
+      const detail = (text: string) => Locator.inside(dialog, Locator.text(text, { exact: true }));
+      const refresh = Queue.offer(changes, "changed").pipe(Effect.andThen(TestHost.settle));
+
+      yield* play.click(row);
+      yield* play.expect(detail("Ada")).toExist();
+
+      calendars = [{ ...baseCalendar, ownerId: null }];
+      yield* refresh;
+      yield* play.expect(detail("Unowned")).toExist();
+      yield* play.expect(detail("Owner unknown")).toBeAbsent();
+
+      calendars = [baseCalendar];
+      roster = household.map((member) => (member.id === "ada" ? { ...member, name: " " } : member));
+      yield* refresh;
+      yield* play.expect(detail("Owner unknown")).toExist();
+      yield* play.expect(detail("Unowned")).toBeAbsent();
+
+      calendars = [];
+      yield* refresh;
+      yield* play.expect(row).toBeAbsent();
+      yield* play.expect(dialog).toBeAbsent();
+
+      calendars = [baseCalendar];
+      roster = household;
+      yield* refresh;
+      yield* play.expect(row).toHaveAttribute("aria-expanded", "false");
+      yield* play.expect(dialog).toBeAbsent();
+      yield* play.click(row);
+      yield* play.expect(detail("Ada")).toExist();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          RefreshToday.layer,
+          noChoreWrites,
+          Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
+          ListCalendars.toLayer(() => Effect.sync(() => calendars)),
+          ListMembers.toLayer(() => Effect.sync(() => roster)),
+          ListEventOccurrences.toLayer(() => Effect.succeed([plan])),
+          ListTaskOccurrences.toLayer(() => Effect.succeed([])),
+        ),
+      ),
+    );
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
 it.effect("keeps the latest person's plans and slots when earlier filter reads arrive last", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(midnight);

@@ -31,7 +31,8 @@ export function eventDetails<M>(
       locale,
       timeZone,
       calendarName: metadata.calendarName,
-      owner: metadata.owner?.name.trim() ? metadata.owner : null,
+      owner: metadata.owner,
+      labels: { unknownOwner: "Owner unknown" },
       headingId,
     }),
   };
@@ -51,7 +52,12 @@ export function dayDetails<M>(
   };
 }
 
-/** A read-only event or day summary. Pass the opener's ID for focus return after a tap. */
+/** The stable popup ID shared by this dialog and its triggers. */
+export function calendarDetailsId<M>(h: Html.H<M>) {
+  return h.id("calendar-details");
+}
+
+/** A read-only event or day summary. Pass the current trigger's ID to return focus there. */
 export function CalendarDetails<M>(
   h: Html.H<M>,
   details: Details<M> | null,
@@ -59,7 +65,11 @@ export function CalendarDetails<M>(
   triggerId?: string,
 ) {
   return Dialog(h, {
-    props: { open: details !== null, ...(triggerId !== undefined && { triggerId }) },
+    props: {
+      id: calendarDetailsId(h),
+      open: details !== null,
+      ...(triggerId !== undefined && { triggerId }),
+    },
     onEmit: {
       RequestedOpen: () => undefined,
       RequestedClose: () => onClose,

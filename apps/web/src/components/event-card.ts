@@ -20,6 +20,7 @@ export interface EventCardOptions {
   readonly labels?: {
     readonly allDay?: string;
     readonly untitled?: string;
+    readonly unknownOwner?: string;
   };
 }
 
@@ -104,6 +105,7 @@ export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
   const description = event.description?.trim();
   const ownerName = owner?.name.trim();
   const calendarName = options.calendarName?.trim();
+  const ownerFallback = owner === null ? "Unowned" : labels?.unknownOwner;
 
   return h.article.class("fd-event-card").children(
     h.h2
@@ -112,16 +114,14 @@ export function EventCard<M>(h: Html.H<M>, options: EventCardOptions) {
       .children(event.title.trim() || (labels?.untitled ?? "Untitled event")),
     EventTiming(h, options),
     location && h.p.attr("dir", "auto").children(location),
-    owner === null
-      ? h.p.class("fd-event-card-owner").children("Unowned")
-      : owner &&
-          ownerName &&
-          h.p
-            .class("fd-event-card-owner")
-            .children(
-              MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
-              h.bdi.children(ownerName),
-            ),
+    owner && ownerName
+      ? h.p
+          .class("fd-event-card-owner")
+          .children(
+            MemberAvatar(h, { member: owner, size: "compact", decorative: true }),
+            h.bdi.children(ownerName),
+          )
+      : ownerFallback && h.p.class("fd-event-card-owner").children(ownerFallback),
     calendarName && h.p.children("Calendar: ", h.bdi.children(calendarName)),
     description && h.p.class("fd-event-card-description").attr("dir", "auto").children(description),
   );
