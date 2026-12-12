@@ -568,15 +568,18 @@ existing local calendar. Supply `GoogleAccessToken`, an `HttpClient` and
 - An instance with `recurringEventId` becomes an override keyed by
   `originalStartTime`. It also carries a standalone copy, used while its
   master is missing, as for an invitation to one occurrence.
+- A timed instance whose original start falls in the interval projected from
+  a spring-forward gap uses a UTC recurrence ID. Expansion prefers an exact
+  slot at that instant. Otherwise it matches the gap slot and keeps the
+  slot's original identity. Older mirror entries are updated when Google
+  returns the instance again in an incremental or full sync.
 - A cancelled instance becomes a cancelled override. A cancelled master or
   single event is removed with its instances.
 - Unmappable events are skipped and reported in the sync result.
 
 The Google event `id` and `etag` of every master and instance are kept in
-`<prefix>remote_events`, so later writes can use `If-Match`. Known gaps:
-attendees, reminders, colours, conference data and attachments are not
-mapped, and an override of a slot that falls in a spring-forward gap does
-not match its original slot.
+`<prefix>remote_events`, so later writes can use `If-Match`. Mapping omits
+attendees, reminders, colours, conference data and attachments.
 
 ### Testing
 

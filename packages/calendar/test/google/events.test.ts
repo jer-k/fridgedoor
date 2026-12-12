@@ -290,6 +290,160 @@ describe("Google event mapping", () => {
     assert.equal(map({ id: "no-start", summary: "Missing" })._tag, "Skip");
   });
 
+  it("moves and cancels the weekly slot whose original wall time falls in the March gap", () => {
+    const series = master(
+      map({
+        id: "series",
+        summary: "Weekly",
+        start: timed("2026-01-18T02:00:00-08:00", la),
+        end: timed("2026-01-18T03:00:00-08:00", la),
+        recurrence: ["RRULE:FREQ=WEEKLY;COUNT=10"],
+      }),
+    );
+
+    const range = { from: "2026-01-18T09:00:00Z", to: "2026-04-05T09:00:00Z", timeZone: la };
+    const slots = Result.getOrThrow(expand(series, [], range));
+    const slot = slots[7];
+    const original = "2026-03-08T03:00:00-07:00";
+
+    const moved = instance(
+      map({
+        id: "series_7",
+        recurringEventId: "series",
+        originalStartTime: timed(original, la),
+        summary: "Moved",
+        start: timed("2026-03-08T03:30:00-07:00", la),
+        end: timed("2026-03-08T04:30:00-07:00", la),
+      }),
+    );
+
+    const cancelled = instance(
+      map({
+        id: "series_7",
+        recurringEventId: "series",
+        originalStartTime: timed(original),
+        status: "cancelled",
+      }),
+    );
+
+    const gapKey = "instant:2026-03-08T10:00:00Z:gap:2026-03-08T02:00:00";
+    const slotId = JSON.stringify(["series", gapKey]);
+    const recurrenceId = zoned("2026-03-08T02:00:00", la);
+
+    assert.lengthOf(slots, 10);
+    assert.deepInclude(slot, {
+      id: slotId,
+      recurrenceId,
+      startInstant: "2026-03-08T10:00:00Z",
+      overridden: false,
+    });
+    assert.deepEqual(moved.override.recurrenceId, utc("2026-03-08T10:00:00Z"));
+    assert.deepEqual(cancelled.override, {
+      recurrenceId: utc("2026-03-08T10:00:00Z"),
+      cancelled: true,
+    });
+
+    const expanded = Result.getOrThrow(expand(series, [moved.override], range));
+    const unaffected = slots.toSpliced(7, 1);
+
+    assert.deepInclude(expanded[7], {
+      id: slotId,
+      recurrenceId,
+      startInstant: "2026-03-08T10:30:00Z",
+      endInstant: "2026-03-08T11:30:00Z",
+      overridden: true,
+    });
+    assert.equal(expanded[7]?.event.title, "Moved");
+    assert.deepEqual(expanded.toSpliced(7, 1), unaffected);
+    assert.deepEqual(Result.getOrThrow(expand(series, [cancelled.override], range)), unaffected);
+  });
+
+  it("prefers the exact post-gap slot when two starts resolve to the same instant", () => {
+    const series = master(
+      map({
+        id: "hourly",
+        start: timed("2026-03-08T01:30:00-08:00", la),
+        end: timed("2026-03-08T01:40:00-08:00", la),
+        recurrence: ["RRULE:FREQ=HOURLY;COUNT=4"],
+      }),
+    );
+
+    const moved = instance(
+      map({
+        id: "hourly_3",
+        recurringEventId: "hourly",
+        originalStartTime: timed("2026-03-08T03:30:00-07:00", la),
+        start: timed("2026-03-08T03:45:00-07:00", la),
+        end: timed("2026-03-08T03:55:00-07:00", la),
+      }),
+    );
+
+    const range = { from: "2026-03-08T09:00:00Z", to: "2026-03-08T12:00:00Z", timeZone: la };
+    const slots = Result.getOrThrow(expand(series, [], range));
+    const expanded = Result.getOrThrow(expand(series, [moved.override], range));
+    const exactId = JSON.stringify(["hourly", "instant:2026-03-08T10:30:00Z"]);
+
+    const gapId = JSON.stringify([
+      "hourly",
+      "instant:2026-03-08T10:30:00Z:gap:2026-03-08T02:30:00",
+    ]);
+
+    assert.deepInclude(
+      slots.find(({ id }) => id === exactId),
+      {
+        recurrenceId: zoned("2026-03-08T03:30:00", la),
+        startInstant: "2026-03-08T10:30:00Z",
+      },
+    );
+    assert.deepInclude(
+      slots.find(({ id }) => id === gapId),
+      {
+        recurrenceId: zoned("2026-03-08T02:30:00", la),
+        startInstant: "2026-03-08T10:30:00Z",
+      },
+    );
+    assert.deepInclude(
+      expanded.find(({ id }) => id === exactId),
+      {
+        recurrenceId: zoned("2026-03-08T03:30:00", la),
+        startInstant: "2026-03-08T10:45:00Z",
+        overridden: true,
+      },
+    );
+    assert.deepEqual(
+      expanded.filter(({ id }) => id !== exactId),
+      slots.filter(({ id }) => id !== exactId),
+    );
+    assert.lengthOf(expanded, 4);
+  });
+
+  it.for([
+    {
+      time: timed("2026-03-08T04:00:00-07:00", la),
+      expected: zoned("2026-03-08T04:00:00", la),
+    },
+    {
+      time: timed("2026-11-01T01:30:00-07:00", la),
+      expected: zoned("2026-11-01T01:30:00", la),
+    },
+    { time: timed("2026-11-01T01:30:00-08:00", la), expected: utc("2026-11-01T09:30:00Z") },
+    { time: allDay("2026-03-08"), expected: date("2026-03-08") },
+  ])(
+    "preserves the original start representation outside the gap projection ($expected.value)",
+    ({ time, expected }) => {
+      const cancelled = instance(
+        map({
+          id: "series_instance",
+          recurringEventId: "series",
+          originalStartTime: time,
+          status: "cancelled",
+        }),
+      );
+
+      assert.deepEqual(cancelled.override.recurrenceId, expected);
+    },
+  );
+
   it("lines up instance overrides with expanded slots in any zone", () => {
     const zones = ["America/Los_Angeles", "Europe/Berlin", "Pacific/Auckland", "UTC"];
 
@@ -327,9 +481,15 @@ describe("Google event mapping", () => {
           const slots = Result.getOrThrow(expand(series, [], range));
           const slot = slots[index];
 
-          if (slot === undefined || !("startInstant" in slot)) return false;
+          assert.lengthOf(slots, 10);
+
+          if (slot === undefined || !("startInstant" in slot)) {
+            throw new Error(`Expected a timed occurrence at index ${index}`);
+          }
 
           const original = Temporal.Instant.from(slot.startInstant).toZonedDateTimeISO(zone);
+          const startMoved = original.add({ minutes: 30 });
+          const endMoved = original.add({ minutes: 90 });
 
           const moved = instance(
             mapGoogleEvent(
@@ -338,11 +498,8 @@ describe("Google event mapping", () => {
                 recurringEventId: "series",
                 originalStartTime: timed(original.toString({ timeZoneName: "never" }), zone),
                 summary: "Moved",
-                start: timed(
-                  original.add({ minutes: 30 }).toString({ timeZoneName: "never" }),
-                  zone,
-                ),
-                end: timed(original.add({ minutes: 90 }).toString({ timeZoneName: "never" }), zone),
+                start: timed(startMoved.toString({ timeZoneName: "never" }), zone),
+                end: timed(endMoved.toString({ timeZoneName: "never" }), zone),
               }),
               { calendarId: "family", timeZone: zone },
             ),
@@ -350,11 +507,16 @@ describe("Google event mapping", () => {
 
           const expanded = Result.getOrThrow(expand(series, [moved.override], range));
 
-          return (
-            recurrenceKey(moved.override.recurrenceId) === recurrenceKey(slot.recurrenceId) &&
-            expanded.filter(({ overridden }) => overridden).length === 1 &&
-            expanded.length === slots.length
-          );
+          assert.equal(recurrenceKey(moved.override.recurrenceId), recurrenceKey(slot.start));
+          assert.deepInclude(expanded[index], {
+            id: slot.id,
+            recurrenceId: slot.recurrenceId,
+            startInstant: startMoved.toInstant().toString(),
+            endInstant: endMoved.toInstant().toString(),
+            overridden: true,
+          });
+          assert.equal(expanded[index]?.event.title, "Moved");
+          assert.deepEqual(expanded.toSpliced(index, 1), slots.toSpliced(index, 1));
         },
       ),
     );

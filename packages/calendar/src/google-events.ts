@@ -18,7 +18,7 @@ import type { TimeValue } from "./model.ts";
 import { compact } from "./rrule.ts";
 import { RemoteInstance, RemoteMaster } from "./sql/model.ts";
 import type { RemoteItem } from "./sql/model.ts";
-import { fromInstant } from "./time.ts";
+import { fromInstant, instant, isGapProjection } from "./time.ts";
 
 /** The local calendar receiving the events, and the zone for timed values without one. */
 export interface GoogleMappingContext {
@@ -66,6 +66,21 @@ export function googleTime(time: GoogleTime, fallbackZone: string): TimeValue {
     instant,
     zone,
   );
+}
+
+/** Let expansion resolve projected gap instants while giving exact recurrence keys priority. */
+function originalStart(time: GoogleTime, fallbackZone: string): TimeValue {
+  const original = googleTime(time, fallbackZone);
+
+  if (!isZonedValue(original)) return original;
+
+  const at = instant(original, original.timeZone);
+
+  if (isGapProjection(at, original.timeZone)) {
+    return UtcValue.make({ value: at.toString({ smallestUnit: "second" }) });
+  }
+
+  return original;
 }
 
 const recurrenceLine = /^(?:RRULE|RDATE|EXDATE)[;:][^\r\n]*$/i;
@@ -161,7 +176,7 @@ function mapEvent(event: GoogleEvent, context: GoogleMappingContext): GoogleChan
 
   if (event.originalStartTime === undefined) return GoogleChange.Skip({ id: event.id });
 
-  const recurrenceId = googleTime(event.originalStartTime, timeZone);
+  const recurrenceId = originalStart(event.originalStartTime, timeZone);
   const item = { id: event.id, seriesId: event.recurringEventId, etag };
 
   if (cancelled) {
