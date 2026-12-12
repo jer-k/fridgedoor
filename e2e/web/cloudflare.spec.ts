@@ -174,3 +174,31 @@ test("replaces a dated dinner with a reusable meal and replays the change on wor
   expect(saved).toMatchObject({ date: "2026-12-10", dinner: { kind: "meal", meal } });
   expect(await (await request.put(slot, { data })).json()).toEqual(saved);
 });
+
+test("guards countdown edits and replays deletes on workerd", async ({ request }) => {
+  const collection = "/api/countdowns";
+  const original = { id: crypto.randomUUID(), name: "School break", date: "2032-03-19" };
+  const path = `${collection}/${original.id}`;
+  const created = await request.post(collection, { data: original });
+
+  expect(created.status()).toBe(201);
+
+  const { version } = await created.json();
+  const data = { name: original.name, date: "2032-03-20", version };
+  const updated = await request.put(path, { data });
+
+  expect(updated.status()).toBe(200);
+
+  const saved = await updated.json();
+  expect(saved).toMatchObject({ ...original, date: data.date });
+  expect(saved.version).not.toBe(version);
+  expect(await (await request.put(path, { data })).json()).toEqual(saved);
+  expect(await (await request.post(collection, { data: original })).json()).toEqual(saved);
+  expect((await request.delete(path, { params: { version } })).status()).toBe(409);
+
+  const remove = () => request.delete(path, { params: { version: saved.version } });
+  expect((await remove()).status()).toBe(204);
+  expect((await remove()).status()).toBe(204);
+  expect((await request.get(path)).status()).toBe(404);
+  expect((await request.post(collection, { data: original })).status()).toBe(409);
+});
