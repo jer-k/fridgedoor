@@ -162,7 +162,7 @@ export const DisplaySettingsNoDeps = Html.component({
         h.p
           .attr("id", description)
           .children(
-            `On this device, wall mode returns from Calendar, Tasks or Lists to Today after ${wallIdleMinutes} minutes of inactivity.`,
+            `On this device, wall mode returns from Calendar, Tasks, Lists or Meals to Today after ${wallIdleMinutes} minutes of inactivity.`,
           ),
         display !== null &&
           h.p.class("display-settings-id").children("Display ID ", h.code(display.id)),

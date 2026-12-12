@@ -99,7 +99,7 @@ export function writeDraft(draft: typeof MealDraft.Type) {
   const details: MealDetails = {
     name: draft.name,
     ingredients: draft.ingredientText
-      .split(/\r\n|[\r\n\u2028\u2029]/)
+      .split(/\r\n|[\r\n\u0085\u2028\u2029]/)
       .filter((line) => line.trim()),
   };
 

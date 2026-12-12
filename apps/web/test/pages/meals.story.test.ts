@@ -41,7 +41,7 @@ it.effect(
         .send(Message.ChangedMealName({ name: "Bean tacos" }))
         .send(
           Message.ChangedIngredients({
-            ingredientText: "  1 can beans\r\n\n6 tortillas\n6 tortillas",
+            ingredientText: "  1 can beans\r\n\n6 tortillas\u00856 tortillas",
           }),
         )
         .send(Message.SubmittedDinnerEditor())

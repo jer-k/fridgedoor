@@ -170,7 +170,7 @@ test.describe("Shared lists", () => {
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const links = navigation.getByRole("link");
 
-    await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Settings"]);
+    await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]);
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
@@ -1178,7 +1178,7 @@ test.describe("Calendar Agenda route", () => {
     await expect(navigation).toHaveCSS("bottom", "0px");
     const calendarTop = await calendarLink.evaluate((link) => link.getBoundingClientRect().top);
 
-    for (const name of ["Today", "Calendar", "Tasks", "Lists", "Settings"]) {
+    for (const name of ["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]) {
       const link = navigation.getByRole("link", { name, exact: true });
 
       await expect(link).toBeInViewport({ ratio: 1 });
@@ -1938,6 +1938,29 @@ test.describe("Wall idle return", () => {
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
     await expect(page.getByRole("radio", { name: "Everyone" })).toBeChecked();
+  });
+
+  test("holds Meals drafts and restarts the wall idle interval after dismissal", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await enable(page, emptyHousehold);
+    const url = `${emptyHousehold}/meals${search}&date=2026-12-10`;
+    await page.goto(url);
+    const add = page.getByRole("button", { name: "Add dinner for Thursday, December 10, 2026" });
+    await add.press("Enter");
+    const draft = page.getByRole("textbox", { name: "Dinner name" });
+    await draft.fill("Leftovers");
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(url);
+    await expect(draft).toHaveValue("Leftovers");
+    await draft.press("Escape");
+    await page.clock.runFor(500);
+    await expect(add).toBeFocused();
+    await page.clock.fastForward(idleMs - 1_000);
+    await expect(page).toHaveURL(url);
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
   test("holds Lists drafts and restarts the wall idle interval after discarding an uncertain add", async ({

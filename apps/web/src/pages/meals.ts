@@ -305,7 +305,11 @@ export const MealsPageNoDeps = Html.component({
       const { draft, attempt } = $.model;
 
       return draft?._tag === "Dinner" && canChangeDraft(attempt)
-        ? $.evolve({ draft: { ...draft, mealId }, invalid: false })
+        ? $.evolve({
+            draft: { ...draft, mealId },
+            invalid: false,
+            attempt: attempt?.status === "missing" ? null : attempt,
+          })
         : $.model;
     },
     ChangedMealName: ($, { name }) => {

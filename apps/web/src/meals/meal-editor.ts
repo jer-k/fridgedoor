@@ -187,7 +187,11 @@ export function MealEditor(
                       h.p
                         .class("editor-error")
                         .attr("role", "alert")
-                        .children("That meal is unavailable. Check your meal selection."),
+                        .children(
+                          MealDraft.guards.Dinner(draft)
+                            ? "That meal is unavailable. Check your meal selection."
+                            : "This saved meal is no longer available.",
+                        ),
                     status === "conflict" && ConflictReview(h, current),
                     h.div
                       .key("actions")

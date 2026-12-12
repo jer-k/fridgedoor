@@ -58,6 +58,22 @@ it.effect("keeps the list deep link and wall navigation when Lists is active", (
   }),
 );
 
+it.effect("keeps the dinner date deep link and wall navigation when Meals is active", () =>
+  Effect.gen(function* () {
+    const search = { view: "by-person", density: "wall" } as const;
+    const route = AppRoute.Meals({ search: { ...search, date: "2026-12-10" } });
+    const scene = yield* HtmlScene.make(AppShellNoDeps, { route });
+
+    scene.expect(Locator.attr("data-wall")).toExist();
+    scene.expect(Locator.attr("aria-current", "page")).toHaveText("Meals");
+    scene.expect(Locator.text("Meals")).toHaveAttributes({ href: AppRoute.print(route) });
+    scene.expect(Locator.text("Lists")).toHaveAttributes({ href: AppRoute.Lists.href({ search }) });
+    scene
+      .expect(Locator.text("Settings"))
+      .toHaveAttributes({ href: AppRoute.Settings.href({ search }) });
+  }),
+);
+
 it.effect(
   "shows Calendar as active and carries the task preferences into the other destinations",
   () =>

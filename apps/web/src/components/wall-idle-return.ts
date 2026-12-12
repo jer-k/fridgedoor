@@ -29,7 +29,8 @@ const Message = UiSchema.TaggedEnum({
 const idleOrigin = (route: typeof AppRoute.Type) =>
   (AppRoute.guards.Calendar(route) ||
     AppRoute.guards.Tasks(route) ||
-    AppRoute.guards.Lists(route)) &&
+    AppRoute.guards.Lists(route) ||
+    AppRoute.guards.Meals(route)) &&
   route.search.density === "wall"
     ? AppRoute.print(route)
     : null;
