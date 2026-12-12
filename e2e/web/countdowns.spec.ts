@@ -1,0 +1,244 @@
+import { expect, test as base } from "@playwright/test";
+import { Countdown } from "../../packages/domain/src/countdowns.ts";
+import { StoredEvent } from "../../packages/domain/src/calendar.ts";
+import { Schema } from "effect";
+import { isolatedHousehold } from "../support/isolated-household.ts";
+
+const timeZone = "America/Los_Angeles";
+
+const readCountdown = Schema.decodeUnknownSync(Countdown);
+
+const readEvent = Schema.decodeUnknownSync(StoredEvent);
+
+const test = base.extend<{ countdownHousehold: string; demoHousehold: string }>({
+  countdownHousehold: ({ page }, use) => isolatedHousehold(page, use),
+  demoHousehold: ({ page }, use) => isolatedHousehold(page, use, { demoData: true }),
+});
+
+test.use({ timezoneId: timeZone, locale: "en-US" });
+
+test("manages past countdowns, reviews the row version, and resends unconfirmed writes", async ({
+  page,
+  request,
+  countdownHousehold,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const collection = `${countdownHousehold}/api/countdowns`;
+  const postBodies: Array<string | null> = [];
+
+  await page.route(collection, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.continue();
+
+      return;
+    }
+
+    postBodies.push(route.request().postData());
+
+    if (postBodies.length === 1) {
+      const response = await route.fetch();
+      await expect(response).toBeOK();
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+
+  await page.goto(`${countdownHousehold}/settings`);
+  const settings = page.getByRole("region", { name: "Countdowns" });
+  await expect(settings).toContainText("No countdowns yet.");
+  await settings.getByRole("button", { name: "Add countdown" }).tap();
+  const create = page.getByRole("dialog", { name: "New countdown" });
+  await create.getByRole("button", { name: "Save countdown" }).tap();
+  await expect(create.getByRole("alert")).toContainText("Enter a single-line name");
+  await create.getByLabel("Name").fill("Museum day");
+  await create.getByLabel("Date").fill("2020-03-08");
+  await create.getByRole("button", { name: "Save countdown" }).tap();
+  await expect(create.getByRole("alert")).toContainText("didn’t confirm");
+  await expect(create.getByLabel("Name")).toBeDisabled();
+  await create.getByRole("button", { name: "Retry save" }).tap();
+  await expect(create).toBeHidden();
+  expect(postBodies).toHaveLength(2);
+  expect(postBodies[1]).toBe(postBodies[0]);
+  await expect(settings.getByRole("listitem")).toHaveCount(1);
+
+  const list = await request.get(collection);
+  await expect(list).toBeOK();
+  const [row] = Schema.decodeUnknownSync(Schema.Array(Countdown))(await list.json());
+
+  if (row === undefined) throw new Error("Expected the countdown saved in Settings");
+
+  const item = `${collection}/${row.id}`;
+
+  await settings.getByRole("button", { name: "Edit Museum day" }).tap();
+  const editor = page.getByRole("dialog", { name: "Edit countdown" });
+  await editor.getByLabel("Name").fill("Our museum day");
+
+  const remote = await request.put(item, {
+    data: { name: "Family museum day", date: "2020-03-09", version: row.version },
+  });
+
+  await expect(remote).toBeOK();
+  await editor.getByRole("button", { name: "Save countdown" }).tap();
+  await expect(editor.getByRole("alert")).toContainText("changed on another device");
+  await expect(editor.getByText("Family museum day", { exact: true })).toBeVisible();
+  await expect(editor.getByText("Monday, March 9, 2020")).toBeVisible();
+  await expect(editor.getByLabel("Name")).toHaveValue("Our museum day");
+  await editor.getByRole("button", { name: "Keep editing my draft" }).tap();
+
+  const reviewed = await request.get(item);
+  await expect(reviewed).toBeOK();
+  expect(readCountdown(await reviewed.json()).name).toBe("Family museum day");
+
+  const putBodies: Array<string | null> = [];
+  const deleteUrls: Array<string> = [];
+
+  await page.route(`${item}**`, async (route) => {
+    const method = route.request().method();
+
+    if (method === "PUT") putBodies.push(route.request().postData());
+
+    if (method === "DELETE") deleteUrls.push(route.request().url());
+
+    if (
+      (method === "PUT" && putBodies.length === 1) ||
+      (method === "DELETE" && deleteUrls.length === 2)
+    ) {
+      const response = await route.fetch();
+      await expect(response).toBeOK();
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+
+  await editor.getByRole("button", { name: "Save countdown" }).tap();
+  await editor.getByRole("button", { name: "Retry save" }).tap();
+  await expect(editor).toBeHidden();
+  expect(putBodies).toHaveLength(2);
+  expect(putBodies[1]).toBe(putBodies[0]);
+
+  const remove = settings.getByRole("button", { name: "Delete Our museum day" });
+  await remove.tap();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete countdown?" });
+  await expect(confirmation).toContainText("Permanently delete Our museum day");
+  await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await confirmation.getByRole("button", { name: "Cancel" }).tap();
+  await expect(confirmation).toBeHidden();
+  expect(deleteUrls).toEqual([]);
+  await remove.tap();
+
+  const beforeDelete = await request.get(item);
+  await expect(beforeDelete).toBeOK();
+  const current = readCountdown(await beforeDelete.json());
+
+  const changed = await request.put(item, {
+    data: { name: "Updated museum day", date: current.date, version: current.version },
+  });
+
+  await expect(changed).toBeOK();
+
+  await confirmation.getByRole("button", { name: "Delete countdown", exact: true }).tap();
+  await expect(confirmation.getByRole("alert")).toContainText("changed on another device");
+  await expect(confirmation.getByText("Updated museum day", { exact: true })).toBeVisible();
+  await confirmation.getByRole("button", { name: "Review this countdown" }).tap();
+  await expect(confirmation).toContainText("Permanently delete Updated museum day");
+  await expect(await request.get(item)).toBeOK();
+
+  await confirmation.getByRole("button", { name: "Delete countdown", exact: true }).tap();
+  await confirmation.getByRole("button", { name: "Retry delete" }).tap();
+  await expect(confirmation).toBeHidden();
+  await expect(settings.getByRole("button", { name: "Add countdown" })).toBeFocused();
+  expect(deleteUrls).toHaveLength(3);
+  expect(deleteUrls[2]).toBe(deleteUrls[1]);
+  expect(deleteUrls[1]).not.toBe(deleteUrls[0]);
+  await expect(settings).toContainText("No countdowns yet.");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+});
+
+test("shows the nearest live countdown alongside the wall agenda and adapts to a phone", async ({
+  page,
+  request,
+  demoHousehold,
+}) => {
+  const familyDinner = await request.get(
+    `${demoHousehold}/api/calendars/demo-family-calendar/events/demo-family-dinner`,
+  );
+
+  await expect(familyDinner).toBeOK();
+
+  const date = Temporal.PlainDate.from(
+    readEvent(await familyDinner.json()).value.event.start.value.slice(0, 10),
+  );
+
+  const evening = date.toZonedDateTime({ timeZone, plainTime: "18:00" });
+  const collection = `${demoHousehold}/api/countdowns`;
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(evening.epochMilliseconds);
+  await page.goto(`${demoHousehold}/today?view=by-person&density=wall`);
+
+  const card = page.getByRole("region", { name: "Countdown", exact: true });
+  const tonight = page.getByRole("link", { name: /^Tonight .* Meal planner$/ });
+  await expect(tonight).toBeVisible();
+  await expect(card).toHaveCount(0);
+
+  await expect(
+    await request.post(collection, {
+      data: { id: "past", name: "Last fair", date: date.subtract({ days: 1 }).toString() },
+    }),
+  ).toBeOK();
+  await expect(
+    await request.post(collection, {
+      data: { id: "later", name: "Family trip", date: date.add({ days: 4 }).toString() },
+    }),
+  ).toBeOK();
+  await expect(card).toContainText("Family trip");
+  await expect(card).toContainText("4 days");
+
+  const nearest = await request.post(collection, {
+    data: { id: "nearest", name: "Family picnic", date: date.toString() },
+  });
+
+  await expect(nearest).toBeOK();
+  await expect(card).toContainText("Family picnic");
+  await expect(card).toContainText("Today");
+  await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(tonight).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { name: "Family dinner", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  const illustration = page.locator('img[alt=""][aria-hidden="true"]');
+  await expect(illustration).toHaveJSProperty("naturalWidth", 480);
+  await expect(illustration).toBeInViewport({ ratio: 1 });
+
+  const pending = page
+    .getByRole("region", { name: "Chores" })
+    .getByRole("checkbox", { checked: false });
+
+  await expect(pending).toHaveCount(5);
+
+  for (const chore of await pending.all()) await expect(chore).toBeInViewport({ ratio: 1 });
+
+  const renamed = await request.put(`${collection}/nearest`, {
+    data: {
+      version: readCountdown(await nearest.json()).version,
+      date: date.add({ days: 1 }).toString(),
+      name: "P".repeat(120),
+    },
+  });
+
+  await expect(renamed).toBeOK();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(card).toContainText("1 day");
+  await expect(tonight).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBe(0);
+});

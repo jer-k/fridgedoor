@@ -40,3 +40,15 @@ Use the returned version in `DELETE /api/countdowns/b0c21dd4-31f2-4ddd-99bf-73d6
 - A missing countdown returns `404 NotFound` on read or edit. Deleting an ID that never existed also returns `404`. These errors and `409 Conflict` include the `id` and `_tag`. Malformed requests return `400`, and database failures return `503 DatabaseUnavailable`.
 
 Subscribe to `GET /api/changes` and refetch countdowns after `ready` or `changed`. Each committed creation, edit or deletion signals a change. Retries, unchanged edits and rejected writes leave the stream unchanged.
+
+## In the app
+
+Open **Settings → Countdowns** to add a name and date, edit a countdown, or
+confirm its deletion. Past dates stay in this list. If someone changes a
+countdown while you edit it, review the current version before saving your
+draft. If a request loses its response, **Retry** resends the same change.
+
+**Today** shows the nearest countdown whose date is today or later. The
+number of days follows the display's local calendar, including when a day is
+shorter or longer around daylight saving. The card reads **Today** until the
+target date ends. Countdown changes refresh open displays automatically.
