@@ -56,6 +56,6 @@ Subscribe to the household stream at `GET /api/changes`. Fetch the desired lists
 
 Open `/lists` for the household’s lists. Link to `/lists?list=<id>` to open a particular list. Links can also carry the existing `view` and `density` preferences.
 
-Type or paste up to 100 items, one per line. Blank lines are ignored and repeated lines are added as separate items. A retry after an interrupted add uses the original request and item IDs. Tap a checked item to return it to the remaining items.
+Type or paste up to 100 items, one per line. Blank lines are ignored and repeated lines are added as separate items. While the page stays open, retrying an interrupted add uses the original request and item IDs. Discarding a draft leaves any saved items on the server. Check the list before submitting the same lines again. Tap a checked item to return it to the remaining items.
 
-The page refreshes on household changes and after reconnecting. Item and rename drafts stay in the open Lists page when you switch lists or retry a save. If a list was renamed elsewhere, review its current name before resubmitting your draft.
+With idle return enabled, a wall display stays on Lists while a draft or write is pending, even on a different list. The page refreshes on household changes and after reconnecting. Item and rename drafts stay in the open Lists page when you switch lists or retry a save. If a list was renamed elsewhere, review its current name before resubmitting your draft.

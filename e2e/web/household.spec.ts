@@ -913,7 +913,7 @@ test.describe("Calendar Agenda route", () => {
     await expect(navigation).toHaveCSS("bottom", "0px");
     const calendarTop = await calendarLink.evaluate((link) => link.getBoundingClientRect().top);
 
-    for (const name of ["Today", "Calendar", "Tasks", "Settings"]) {
+    for (const name of ["Today", "Calendar", "Tasks", "Lists", "Settings"]) {
       const link = navigation.getByRole("link", { name, exact: true });
 
       await expect(link).toBeInViewport({ ratio: 1 });
