@@ -149,7 +149,7 @@ If the server is unreachable, keep Settings open and retry when it reconnects.
 
 ## Task recognition
 
-Household API clients can review done personal task slots and explicitly award one star per completion. See the [task recognition API guide](docs/task-recognition.md) for the endpoints and retry behavior.
+Household API clients can review done personal task slots and explicitly award or remove a star for each completion. See the [task recognition API guide](docs/task-recognition.md) for the endpoints and retry behavior.
 
 ## Code quality
 

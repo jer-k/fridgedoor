@@ -53,6 +53,6 @@ export const TaskRecognitionHandlers = HttpApiBuilder.group(
 
     return handlers
       .handle("list", ({ query }) => store.listRecognition(query))
-      .handle("award", ({ payload }) => store.awardStar(payload));
+      .handle("set", ({ payload }) => store.setRecognition(payload));
   }),
 );

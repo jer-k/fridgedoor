@@ -3,7 +3,12 @@ import { assert, describe, it, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict, NotFound, type Change } from "@fridgedoor/domain/calendar";
 import type { TaskRecognitionQuery } from "@fridgedoor/domain/task-recognition";
-import { AfterCompletionSchedule, OnceSchedule, type TaskDetails } from "@fridgedoor/domain/tasks";
+import {
+  AfterCompletionSchedule,
+  OnceSchedule,
+  UnknownTaskMember,
+  type TaskDetails,
+} from "@fridgedoor/domain/tasks";
 import { Clock, Context, Effect, Layer, Option, Queue, Ref, Result, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -157,7 +162,13 @@ describe.each([
           assert.lengthOf(ada, 2);
           const candidate = ada.find((item) => item.partOfDay === personal.partOfDay);
           assert.isDefined(candidate);
-          const approval = { ...personal, completionVersion: candidate.completionVersion };
+
+          const approval = {
+            ...personal,
+            completionVersion: candidate.completionVersion,
+            recognitionVersion: candidate.recognitionVersion,
+            starred: true,
+          };
 
           const award = HttpClientRequest.put("/api/task-recognition");
 
@@ -165,6 +176,9 @@ describe.each([
             personal,
             { ...approval, memberId: null },
             { ...approval, completionVersion: "bogus" },
+            { ...approval, recognitionVersion: undefined },
+            { ...approval, starred: "true" },
+            { ...approval, starred: undefined },
           ]) {
             assert.equal(
               (yield* http.execute(award.pipe(HttpClientRequest.bodyJsonUnsafe(payload)))).status,
@@ -181,7 +195,7 @@ describe.each([
             { taskId: "unassigned", partOfDay: null },
           ] as const) {
             const payload = { ...approval, ...changes };
-            const error = yield* taskRecognition.award({ payload }).pipe(Effect.flip);
+            const error = yield* taskRecognition.set({ payload }).pipe(Effect.flip);
             assert.deepEqual(error, new Conflict({ id: payload.taskId }));
           }
 
@@ -193,7 +207,11 @@ describe.each([
           const updated = yield* list();
           const credited = updated.filter((item) => item.starredAt !== null);
           assert.lengthOf(credited, 1);
-          assert.deepInclude(credited[0], approval);
+          assert.deepInclude(credited[0], {
+            ...personal,
+            completionVersion: candidate.completionVersion,
+          });
+          assert.notEqual(credited[0]?.recognitionVersion, candidate.recognitionVersion);
           assert.deepEqual(yield* response.json, credited[0]);
         }),
     );
@@ -224,7 +242,7 @@ describe.each([
         assert.isDefined(first);
         assert.equal(first.completedAt, firstAt);
         assert.isNull(first.starredAt);
-        const initialAward = taskRecognition.award({ payload: first });
+        const initialAward = taskRecognition.set({ payload: { ...first, starred: true } });
         const credited = yield* initialAward;
 
         yield* Ref.update(now, (value) => value + 1000);
@@ -243,9 +261,10 @@ describe.each([
         assert.isNull(second.starredAt);
         assert.equal(second.completedAt, first.completedAt);
         assert.notEqual(second.completionVersion, first.completionVersion);
+        assert.notEqual(second.recognitionVersion, first.recognitionVersion);
         assert.instanceOf(yield* initialAward.pipe(Effect.flip), Conflict);
 
-        const secondAward = taskRecognition.award({ payload: second });
+        const secondAward = taskRecognition.set({ payload: { ...second, starred: true } });
         yield* secondAward;
         yield* tasks.complete({ query: zone, payload: { ...target, status: "skipped" } });
         assert.deepEqual(yield* list, []);
@@ -259,7 +278,7 @@ describe.each([
     );
 
     it.effect(
-      "serializes concurrent awards and undo and invalidates review clients once per award",
+      "serializes star updates and undo, and rejects stale updates through recognition revisions",
       () =>
         Effect.gen(function* () {
           const { events, members, tasks, taskRecognition } = yield* client;
@@ -290,7 +309,11 @@ describe.each([
           assert.equal(yield* next, "changed");
           const [first] = yield* list;
           assert.isDefined(first);
-          const award = taskRecognition.award({ payload: first });
+          const keepUnstarred = taskRecognition.set({ payload: { ...first, starred: false } });
+          assert.deepEqual(yield* keepUnstarred, first);
+          assert.isTrue(Option.isNone(yield* next.pipe(Effect.timeoutOption("150 millis"))));
+
+          const award = taskRecognition.set({ payload: { ...first, starred: true } });
 
           const [granted, retried] = yield* Effect.all([award, award], {
             concurrency: "unbounded",
@@ -298,16 +321,41 @@ describe.each([
 
           assert.deepEqual(granted, retried);
           assert.isNotNull(granted.starredAt);
+          assert.equal(granted.completionVersion, first.completionVersion);
+          assert.notEqual(granted.recognitionVersion, first.recognitionVersion);
           assert.equal(yield* next, "changed");
           assert.deepEqual(yield* list, [granted]);
 
           assert.deepEqual(yield* award, granted);
-          assert.instanceOf(
-            yield* taskRecognition
-              .award({ payload: { ...first, occurrenceKey: "unknown" } })
-              .pipe(Effect.flip),
-            Conflict,
-          );
+          assert.instanceOf(yield* keepUnstarred.pipe(Effect.flip), Conflict);
+          assert.isTrue(Option.isNone(yield* next.pipe(Effect.timeoutOption("150 millis"))));
+
+          const remove = taskRecognition.set({ payload: { ...granted, starred: false } });
+
+          const [removed, removalRetry] = yield* Effect.all([remove, remove], {
+            concurrency: "unbounded",
+          });
+
+          assert.deepEqual(removed, removalRetry);
+          assert.isNull(removed.starredAt);
+          assert.equal(removed.completionVersion, first.completionVersion);
+          assert.notEqual(removed.recognitionVersion, granted.recognitionVersion);
+          assert.equal(yield* next, "changed");
+          assert.deepEqual(yield* list, [removed]);
+          assert.deepEqual(yield* remove, removed);
+          assert.instanceOf(yield* award.pipe(Effect.flip), Conflict);
+          assert.isTrue(Option.isNone(yield* next.pipe(Effect.timeoutOption("150 millis"))));
+
+          const reAward = taskRecognition.set({ payload: { ...removed, starred: true } });
+          const reGranted = yield* reAward;
+          assert.isNotNull(reGranted.starredAt);
+          assert.equal(reGranted.completionVersion, first.completionVersion);
+          assert.notEqual(reGranted.recognitionVersion, removed.recognitionVersion);
+          assert.equal(yield* next, "changed");
+          assert.deepEqual(yield* reAward, reGranted);
+          assert.instanceOf(yield* remove.pipe(Effect.flip), Conflict);
+          assert.instanceOf(yield* award.pipe(Effect.flip), Conflict);
+          assert.deepEqual(yield* list, [reGranted]);
           assert.isTrue(Option.isNone(yield* next.pipe(Effect.timeoutOption("150 millis"))));
 
           yield* undo;
@@ -319,7 +367,10 @@ describe.each([
           assert.isDefined(second);
 
           const [racingAward] = yield* Effect.all(
-            [taskRecognition.award({ payload: second }).pipe(Effect.result), undo],
+            [
+              taskRecognition.set({ payload: { ...second, starred: true } }).pipe(Effect.result),
+              undo,
+            ],
             { concurrency: "unbounded" },
           );
 
@@ -328,13 +379,14 @@ describe.each([
           assert.deepEqual(yield* list, []);
           yield* complete;
           assert.instanceOf(
-            yield* taskRecognition.award({ payload: second }).pipe(Effect.flip),
+            yield* taskRecognition.set({ payload: { ...second, starred: true } }).pipe(Effect.flip),
             Conflict,
           );
+          assert.instanceOf(yield* remove.pipe(Effect.flip), Conflict);
 
           const [third] = yield* list;
           assert.isDefined(third);
-          const finalAward = taskRecognition.award({ payload: third });
+          const finalAward = taskRecognition.set({ payload: { ...third, starred: true } });
           yield* finalAward;
           yield* tasks.remove({ params: { taskId: task.id }, query: { version: task.version } });
           assert.deepEqual(yield* list, []);
@@ -363,7 +415,7 @@ describe.each([
         const list = taskRecognition.list({ query: {} });
         const [first] = yield* list;
         assert.isDefined(first);
-        const credit = yield* taskRecognition.award({ payload: first });
+        const credit = yield* taskRecognition.set({ payload: { ...first, starred: true } });
 
         yield* Ref.set(now, Date.parse(`${secondDay}T09:00:00Z`));
         yield* tasks.complete({
@@ -397,6 +449,131 @@ describe.each([
         assert.isTrue(Option.isNone(yield* next.pipe(Effect.timeoutOption("150 millis"))));
       }),
     );
+
+    it.effect("keeps credit with the recorded member and allows removal after reassignment", () =>
+      Effect.gen(function* () {
+        const { members, tasks, taskRecognition } = yield* client;
+        const ada = yield* members.create({ payload: member });
+        const sam = yield* members.create({ payload: { id: "sam", name: "Sam", colour: "green" } });
+        const task = yield* tasks.create({ payload: { ...details, id: target.taskId } });
+        yield* tasks.complete({ query: zone, payload: { ...target, status: "done" } });
+
+        const list = taskRecognition.list({ query: { memberId: ada.id } });
+        const [candidate] = yield* list;
+        assert.isDefined(candidate);
+        const starred = yield* taskRecognition.set({ payload: { ...candidate, starred: true } });
+
+        yield* tasks.update({
+          params: { taskId: task.id },
+          payload: { ...details, version: task.version, assignees: [sam.id] },
+        });
+
+        assert.deepEqual(yield* list, [starred]);
+        assert.deepEqual(yield* taskRecognition.list({ query: { memberId: sam.id } }), []);
+        const removed = yield* taskRecognition.set({ payload: { ...starred, starred: false } });
+        assert.isNull(removed.starredAt);
+        assert.equal(removed.memberId, ada.id);
+        assert.equal(removed.completionVersion, starred.completionVersion);
+        assert.deepEqual(yield* list, [removed]);
+      }),
+    );
+
+    it.effect(
+      "invalidates recognition on member deletion, including racing writes and ID reuse",
+      () =>
+        Effect.gen(function* () {
+          const { members, tasks, taskRecognition } = yield* client;
+          const ada = yield* members.create({ payload: member });
+          const task = yield* tasks.create({ payload: { ...details, id: target.taskId } });
+          const secondTask = yield* tasks.create({ payload: { ...details, id: "review-waiting" } });
+
+          const thirdTask = yield* tasks.create({
+            payload: { ...details, id: "completion-waiting" },
+          });
+
+          const complete = tasks.complete({ query: zone, payload: { ...target, status: "done" } });
+          yield* complete;
+          yield* tasks.complete({
+            query: zone,
+            payload: { ...target, status: "done", taskId: secondTask.id },
+          });
+
+          const list = taskRecognition.list({ query: {} });
+          const [candidate, waiting] = yield* list;
+          assert.isDefined(candidate);
+          assert.isDefined(waiting);
+          assert.equal(candidate.taskId, task.id);
+          const award = taskRecognition.set({ payload: { ...candidate, starred: true } });
+          const starred = yield* award;
+          const remove = taskRecognition.set({ payload: { ...starred, starred: false } });
+          const deletion = { params: { memberId: ada.id }, query: { version: ada.version } };
+
+          const failedDeletion = yield* members
+            .remove({ ...deletion, query: { version: "stale" } })
+            .pipe(Effect.flip);
+
+          assert.instanceOf(failedDeletion, Conflict);
+          assert.deepEqual(yield* list, [starred, waiting]);
+
+          const [racingAward, racingCompletion] = yield* Effect.all(
+            [
+              taskRecognition.set({ payload: { ...waiting, starred: true } }).pipe(Effect.result),
+              tasks
+                .complete({
+                  query: zone,
+                  payload: { ...target, status: "done", taskId: thirdTask.id },
+                })
+                .pipe(Effect.result),
+              members.remove(deletion),
+            ],
+            { concurrency: "unbounded" },
+          );
+
+          if (Result.isFailure(racingAward)) assert.instanceOf(racingAward.failure, Conflict);
+          else assert.isNotNull(racingAward.success.starredAt);
+
+          if (Result.isFailure(racingCompletion))
+            assert.instanceOf(racingCompletion.failure, UnknownTaskMember);
+
+          assert.deepEqual(yield* list, []);
+          assert.instanceOf(yield* award.pipe(Effect.flip), Conflict);
+          const replacement = yield* members.create({ payload: { ...member, name: "New Ada" } });
+          yield* tasks.update({
+            params: { taskId: task.id },
+            payload: { ...details, version: task.version, assignees: [replacement.id] },
+          });
+
+          const history = yield* tasks.occurrences({
+            query: { ...zone, from: `${firstDay}T00:00:00Z`, to: `${secondDay}T00:00:00Z` },
+          });
+
+          assert.deepEqual(history.find((item) => item.taskId === task.id)?.slots, [
+            { memberId: ada.id, completedBy: ada.id, status: "done", at: firstAt },
+          ]);
+
+          yield* complete;
+          assert.deepEqual(yield* list, []);
+          assert.instanceOf(yield* award.pipe(Effect.flip), Conflict);
+          assert.instanceOf(yield* remove.pipe(Effect.flip), Conflict);
+
+          yield* tasks.undo({
+            query: {
+              ...zone,
+              taskId: task.id,
+              occurrenceKey: target.occurrenceKey,
+              memberId: replacement.id,
+            },
+          });
+          yield* complete;
+          const [fresh] = yield* list;
+          assert.isDefined(fresh);
+          assert.equal(fresh.completedAt, candidate.completedAt);
+          assert.notEqual(fresh.completionVersion, candidate.completionVersion);
+          assert.notEqual(fresh.recognitionVersion, candidate.recognitionVersion);
+          assert.isNull(fresh.starredAt);
+          assert.instanceOf(yield* award.pipe(Effect.flip), Conflict);
+        }),
+    );
   });
 
   it.effect("upgrades existing completions without awarding stars and persists later awards", () =>
@@ -405,7 +582,7 @@ describe.each([
 
       yield* seedBeforeRecognition.pipe(Effect.provide(clientLayer(database)));
 
-      const credited = yield* Effect.gen(function* () {
+      const { candidate, credited } = yield* Effect.gen(function* () {
         const { taskRecognition } = yield* client;
         const candidates = yield* taskRecognition.list({ query: {} });
         assert.lengthOf(candidates, 1);
@@ -413,14 +590,20 @@ describe.each([
         assert.isDefined(candidate);
         assert.deepInclude(candidate, { ...target, completedAt: firstAt, starredAt: null });
 
-        return yield* taskRecognition.award({ payload: candidate });
+        const credited = yield* taskRecognition.set({ payload: { ...candidate, starred: true } });
+
+        return { candidate, credited };
       }).pipe(Effect.provide(server(database)));
 
       yield* Effect.gen(function* () {
-        const { taskRecognition } = yield* client;
+        const { members, taskRecognition } = yield* client;
         assert.isNotNull(credited.starredAt);
+        yield* members.create({ payload: { ...member, id: "orphan" } });
         assert.deepEqual(yield* taskRecognition.list({ query: {} }), [credited]);
-        assert.deepEqual(yield* taskRecognition.award({ payload: credited }), credited);
+        assert.deepEqual(
+          yield* taskRecognition.set({ payload: { ...candidate, starred: true } }),
+          credited,
+        );
       }).pipe(Effect.provide(server(database)));
     }),
   );
@@ -443,6 +626,7 @@ const seedBeforeRecognition = Effect.gen(function* () {
     { id: target.taskId, slot: assignees[0], status: "done", completion: "each" },
     { id: "old-shared", slot: "", status: "done", completion: "any" },
     { id: "old-skipped", slot: assignees[0], status: "skipped", completion: "each" },
+    { id: "old-orphan", slot: "orphan", status: "done", completion: "each" },
   ] as const;
 
   for (const { id, slot, status, completion } of cases) {
@@ -452,6 +636,6 @@ const seedBeforeRecognition = Effect.gen(function* () {
       VALUES (${id}, ${member.id}, 0)`;
     yield* sql`INSERT INTO ${sql(taskCompletionsTable)} (
       task_id, occurrence_key, part_of_day, slot, completed_by, status, at, at_ms, local_day
-    ) VALUES (${id}, 'once', '', ${slot}, ${member.id}, ${status}, ${firstAt}, ${Date.parse(firstAt)}, ${firstDay})`;
+    ) VALUES (${id}, 'once', '', ${slot}, ${slot || member.id}, ${status}, ${firstAt}, ${Date.parse(firstAt)}, ${firstDay})`;
   }
 });

@@ -4,7 +4,7 @@ import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import type {
   TaskRecognition,
   TaskRecognitionQuery,
-  TaskRecognitionTarget,
+  TaskRecognitionWrite,
 } from "@fridgedoor/domain/task-recognition";
 import {
   InvalidTaskRequest,
@@ -25,6 +25,7 @@ import {
   membersTable,
   taskAssigneesTable,
   taskCompletionsTable,
+  taskRecognitionTable,
   tasksTable,
   taskViewsTable,
 } from "../migrations/index.ts";
@@ -63,12 +64,12 @@ interface TaskRead {
   readonly assignees: string[];
 }
 
-interface RecognitionRow extends Pick<
-  CompletionRow,
-  "occurrence_key" | "part_of_day" | "slot" | "at"
-> {
+interface RecognitionRow extends Pick<CompletionRow, "occurrence_key" | "part_of_day" | "at"> {
   readonly task_id: string;
+  readonly member_id: string;
   readonly completion_version: string;
+  readonly recognition_version: string;
+  readonly previous_recognition_version: string | null;
   readonly starred_at: string | null;
 }
 
@@ -76,8 +77,9 @@ const readRecognition = (row: RecognitionRow): TaskRecognition => ({
   taskId: row.task_id,
   occurrenceKey: row.occurrence_key,
   partOfDay: row.part_of_day === "" ? null : row.part_of_day,
-  memberId: row.slot,
+  memberId: row.member_id,
   completionVersion: row.completion_version,
+  recognitionVersion: row.recognition_version,
   completedAt: row.at,
   starredAt: row.starred_at,
 });
@@ -126,7 +128,14 @@ const makeTaskStore = Effect.gen(function* () {
   const views = sql(taskViewsTable);
   const assignees = sql(taskAssigneesTable);
   const completions = sql(taskCompletionsTable);
+  const recognition = sql(taskRecognitionTable);
   const members = sql(membersTable);
+
+  const memberKeyShare = sql.onDialectOrElse({
+    pg: () => sql`FOR KEY SHARE OF m`,
+    orElse: () => sql``,
+  });
+
   const taskWrites = versionedTable(sql, tasksTable);
   const viewWrites = versionedTable(sql, taskViewsTable);
 
@@ -448,8 +457,17 @@ const makeTaskStore = Effect.gen(function* () {
 
       if (repeated) return;
 
+      const reviewable = status === "done" && slot !== "";
+
       if (actor !== null) {
-        const [member] = yield* sql`SELECT id FROM ${members} WHERE id = ${actor}`;
+        const lock = reviewable ? memberKeyShare : sql``;
+
+        const assignment = reviewable
+          ? sql`JOIN ${assignees} a ON a.member_id = m.id AND a.task_id = ${taskId}`
+          : sql``;
+
+        const [member] =
+          yield* sql`SELECT m.id FROM ${members} m ${assignment} WHERE m.id = ${actor} ${lock}`;
 
         if (member === undefined) return yield* new UnknownTaskMember({ memberId: actor });
       }
@@ -458,22 +476,25 @@ const makeTaskStore = Effect.gen(function* () {
       const at = Temporal.Instant.fromEpochMilliseconds(atMs);
       const localDay = at.toZonedDateTimeISO(zone).toPlainDate().toString();
 
-      const completionVersion =
-        status === "done" && slot !== "" ? SecureRandom.uuidV4Unsafe() : null;
-
       yield* preserveCycleFinish(task);
 
       yield* sql`
-        INSERT INTO ${completions} (
-          task_id, occurrence_key, part_of_day, slot, completed_by, status, at, at_ms, local_day, completion_version
-        )
-        VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot}, ${actor}, ${status},
-          ${at.toString()}, ${atMs}, ${localDay}, ${completionVersion})
+        INSERT INTO ${completions} (task_id, occurrence_key, part_of_day, slot, completed_by, status, at, at_ms, local_day)
+        VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot}, ${actor}, ${status}, ${at.toString()}, ${atMs}, ${localDay})
         ON CONFLICT (task_id, occurrence_key, part_of_day, slot) DO UPDATE
         SET completed_by = excluded.completed_by, status = excluded.status,
-            at = excluded.at, at_ms = excluded.at_ms, local_day = excluded.local_day,
-            completion_version = excluded.completion_version, starred_at = NULL
+            at = excluded.at, at_ms = excluded.at_ms, local_day = excluded.local_day
       `;
+
+      if (reviewable) {
+        yield* sql`INSERT INTO ${recognition} (
+          task_id, occurrence_key, part_of_day, member_id, completion_version, recognition_version
+        ) VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot},
+          ${SecureRandom.uuidV4Unsafe()}, ${SecureRandom.uuidV4Unsafe()})`;
+      } else if (slot !== "" && existing?.status === "done") {
+        yield* sql`DELETE FROM ${recognition} WHERE task_id = ${taskId}
+          AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND member_id = ${slot}`;
+      }
 
       yield* preserveCycleFinish(task);
     },
@@ -487,51 +508,70 @@ const makeTaskStore = Effect.gen(function* () {
   const undo = (target: TaskCompletionTarget, zone: string, expectedPersonalSlot?: string) =>
     writeCompletion(target, zone, undefined, expectedPersonalSlot);
 
-  const reviewable = sql`status = 'done' AND slot <> '' AND completed_by = slot
-    AND completion_version IS NOT NULL`;
-
   const recognitionRows = (filter: Statement.Fragment) => sql<RecognitionRow>`
-    SELECT task_id, occurrence_key, part_of_day, slot, completion_version, at, starred_at
-    FROM ${completions} WHERE ${reviewable} ${filter}
+    SELECT r.task_id, r.occurrence_key, r.part_of_day, r.member_id, r.completion_version,
+      r.recognition_version, r.previous_recognition_version, r.starred_at, c.at
+    FROM ${recognition} r JOIN ${completions} c ON c.task_id = r.task_id
+      AND c.occurrence_key = r.occurrence_key AND c.part_of_day = r.part_of_day AND c.slot = r.member_id
+    WHERE c.status = 'done' AND c.completed_by = r.member_id ${filter}
   `;
 
   const listRecognition = ({ taskId, memberId }: TaskRecognitionQuery) =>
     recognitionRows(sql`
-      ${taskId === undefined ? sql`` : sql`AND task_id = ${taskId}`}
-      ${memberId === undefined ? sql`` : sql`AND slot = ${memberId}`}
-      ORDER BY at_ms DESC, task_id, occurrence_key, part_of_day, slot
+      ${taskId === undefined ? sql`` : sql`AND r.task_id = ${taskId}`}
+      ${memberId === undefined ? sql`` : sql`AND r.member_id = ${memberId}`}
+      ORDER BY c.at_ms DESC, r.task_id, r.occurrence_key, r.part_of_day, r.member_id
     `).pipe(
       Effect.map((rows) => rows.map(readRecognition)),
       Effect.mapError(() => new DatabaseUnavailable()),
     );
 
-  const awardStar = Effect.fn(
+  const setRecognition = Effect.fn(
     function* ({
       taskId,
       occurrenceKey,
       partOfDay,
       memberId,
       completionVersion,
-    }: TaskRecognitionTarget) {
+      recognitionVersion,
+      starred,
+    }: TaskRecognitionWrite) {
       yield* lockTask(taskId);
 
-      const target = sql`task_id = ${taskId} AND occurrence_key = ${occurrenceKey}
-        AND part_of_day = ${partOfDay ?? ""} AND slot = ${memberId}
-        AND completion_version = ${completionVersion}`;
+      const [member] =
+        yield* sql`SELECT m.id FROM ${members} m WHERE m.id = ${memberId} ${memberKeyShare}`;
+
+      if (member === undefined) return yield* new Conflict({ id: taskId });
+
+      const target = sql`r.task_id = ${taskId} AND r.occurrence_key = ${occurrenceKey}
+        AND r.part_of_day = ${partOfDay ?? ""} AND r.member_id = ${memberId}
+        AND r.completion_version = ${completionVersion}`;
 
       const [row] = yield* recognitionRows(sql`AND ${target}`);
 
       if (row === undefined) return yield* new Conflict({ id: taskId });
 
-      if (row.starred_at !== null) return readRecognition(row);
+      const unchanged = (row.starred_at !== null) === starred;
+      const replay = unchanged && row.previous_recognition_version === recognitionVersion;
 
-      const now = yield* Clock.currentTimeMillis;
-      const starredAt = Temporal.Instant.fromEpochMilliseconds(now).toString();
+      if (row.recognition_version !== recognitionVersion && !replay) {
+        return yield* new Conflict({ id: taskId });
+      }
 
-      yield* sql`UPDATE ${completions} SET starred_at = ${starredAt} WHERE ${target}`;
+      if (unchanged) return readRecognition(row);
+
+      const starredAt = starred
+        ? Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis).toString()
+        : null;
+
+      const version = SecureRandom.uuidV4Unsafe();
+
+      yield* sql`UPDATE ${recognition} AS r SET starred_at = ${starredAt},
+        previous_recognition_version = recognition_version, recognition_version = ${version}
+        WHERE ${target}`;
       yield* store.notifyChange;
 
-      return readRecognition({ ...row, starred_at: starredAt });
+      return readRecognition({ ...row, recognition_version: version, starred_at: starredAt });
     },
     sql.withTransaction,
     Effect.catchTag("SqlError", () => new DatabaseUnavailable()),
@@ -575,7 +615,7 @@ const makeTaskStore = Effect.gen(function* () {
     complete,
     undo,
     listRecognition,
-    awardStar,
+    setRecognition,
     listViews,
     createView,
     updateView,

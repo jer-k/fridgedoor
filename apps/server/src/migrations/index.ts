@@ -24,6 +24,8 @@ export const taskAssigneesTable = "fridgedoor_task_assignees";
 
 export const taskCompletionsTable = "fridgedoor_task_completions";
 
+export const taskRecognitionTable = "fridgedoor_task_recognition";
+
 export const taskViewsTable = "fridgedoor_task_views";
 
 export const demoInitializationTable = "fridgedoor_demo_initialization";
@@ -361,27 +363,41 @@ export const migrations = {
   "15_task_recognition": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const completions = sql(taskCompletionsTable);
+    const members = sql(membersTable);
+    const recognition = sql(taskRecognitionTable);
 
-    yield* sql`ALTER TABLE ${completions} ADD COLUMN completion_version TEXT`;
-    yield* sql`ALTER TABLE ${completions} ADD COLUMN starred_at TEXT CHECK (
-      starred_at IS NULL OR (
-        completion_version IS NOT NULL AND status = 'done' AND slot <> ''
-        AND completed_by IS NOT NULL AND completed_by = slot
-      )
+    yield* sql`CREATE TABLE ${recognition} (
+      task_id TEXT NOT NULL,
+      occurrence_key TEXT NOT NULL,
+      part_of_day TEXT NOT NULL,
+      member_id TEXT NOT NULL REFERENCES ${members}(id) ON DELETE CASCADE CHECK (member_id <> ''),
+      completion_version TEXT NOT NULL,
+      recognition_version TEXT NOT NULL,
+      previous_recognition_version TEXT,
+      starred_at TEXT,
+      PRIMARY KEY (task_id, occurrence_key, part_of_day, member_id),
+      FOREIGN KEY (task_id, occurrence_key, part_of_day, member_id)
+        REFERENCES ${completions}(task_id, occurrence_key, part_of_day, slot) ON DELETE CASCADE
     )`;
+
+    yield* sql`CREATE INDEX ${sql("fridgedoor_task_recognition_member_idx")}
+      ON ${recognition}(member_id)`;
 
     const rows = yield* sql<{
       readonly task_id: string;
       readonly occurrence_key: string;
       readonly part_of_day: string;
       readonly slot: string;
-    }>`SELECT task_id, occurrence_key, part_of_day, slot FROM ${completions}
-      WHERE status = 'done' AND slot <> '' AND completed_by = slot`;
+    }>`SELECT c.task_id, c.occurrence_key, c.part_of_day, c.slot FROM ${completions} c
+      JOIN ${members} m ON m.id = c.slot
+      WHERE c.status = 'done' AND c.slot <> '' AND c.completed_by = c.slot`;
 
     for (const row of rows) {
-      yield* sql`UPDATE ${completions} SET completion_version = ${SecureRandom.uuidV4Unsafe()}
-        WHERE task_id = ${row.task_id} AND occurrence_key = ${row.occurrence_key}
-          AND part_of_day = ${row.part_of_day} AND slot = ${row.slot}`;
+      yield* sql`INSERT INTO ${recognition} (
+        task_id, occurrence_key, part_of_day, member_id, completion_version, recognition_version
+      )
+      VALUES (${row.task_id}, ${row.occurrence_key}, ${row.part_of_day}, ${row.slot},
+        ${SecureRandom.uuidV4Unsafe()}, ${SecureRandom.uuidV4Unsafe()})`;
     }
   }),
 };
