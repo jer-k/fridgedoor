@@ -1932,7 +1932,28 @@ test.describe("Wall idle return", () => {
   }) => {
     await enable(page, emptyHousehold);
     const calendar = `${emptyHousehold}/calendar${search}&date=2026-12-04&calendarView=week&member=ada`;
+    await page.addInitScript(() => {
+      document.addEventListener(
+        "scroll",
+        ({ target }) => {
+          if (target instanceof Element && target.matches('[data-part="scroller"]')) {
+            target.setAttribute("data-e2e-initial-scroll", "");
+          }
+        },
+        { capture: true },
+      );
+    });
     await page.goto(calendar);
+
+    await test.step("Wait for the browser to deliver the initial Week scrolls", async () => {
+      const schedules = page.getByRole("region", {
+        name: "Calendar schedule",
+        includeHidden: true,
+      });
+
+      await expect(schedules.and(page.locator("[data-e2e-initial-scroll]"))).toHaveCount(3);
+    });
+
     const jump = page.getByRole("button", { name: "Jump to date" });
     await expect(jump).toBeVisible();
     await jump.press("Enter");
