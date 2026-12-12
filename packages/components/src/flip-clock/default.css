@@ -1,0 +1,32 @@
+:where([data-flip-clock-root]) {
+  color-scheme: light dark;
+  color: var(--fd-flip-clock-ink, light-dark(#212126, #f6f6f8));
+  font-family: var(--fd-flip-clock-font, system-ui, sans-serif);
+  font-weight: 650;
+  line-height: 1;
+}
+
+:where([data-theme="light"] [data-flip-clock-root]) {
+  color-scheme: light;
+}
+
+:where([data-theme="dark"] [data-flip-clock-root]) {
+  color-scheme: dark;
+}
+
+:where([data-flip-clock-root] > [data-part="digit"]) {
+  min-inline-size: 0.8em;
+  margin-inline: 0.025em;
+  text-align: center;
+}
+
+:where([data-flip-clock-root] > [data-part="digit"])::before,
+:where([data-flip-clock-root] > [data-part="digit"] > [data-part="value"]) {
+  min-block-size: 1.2em;
+  border-radius: var(--fd-flip-clock-radius, 0.14em);
+  background: var(--fd-flip-clock-card, light-dark(#ebebef, #303035));
+}
+
+:where([data-flip-clock-root] > [data-part="day-period"]) {
+  font-size: 0.4em;
+}

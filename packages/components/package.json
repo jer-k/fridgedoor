@@ -15,7 +15,10 @@
     "./lightbox": "./src/lightbox.ts",
     "./lightbox/base.css": "./src/lightbox/base.css",
     "./lightbox/default.css": "./src/lightbox/default.css",
-    "./dnd": "./src/dnd/index.ts"
+    "./dnd": "./src/dnd/index.ts",
+    "./flip-clock": "./src/flip-clock.ts",
+    "./flip-clock/base.css": "./src/flip-clock/base.css",
+    "./flip-clock/default.css": "./src/flip-clock/default.css"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

@@ -1,0 +1,57 @@
+:where([data-flip-clock-root]) {
+  display: inline-flex;
+  align-items: center;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+
+:where([data-flip-clock-root] > [data-part="digit"]) {
+  position: relative;
+  display: inline-grid;
+  perspective: 6em;
+}
+
+:where([data-flip-clock-root] > [data-part="digit"] > [data-part="value"]) {
+  display: grid;
+  place-items: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-flip-clock-root] > [data-part="digit"][data-from])::before {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    content: attr(data-from) / "";
+    animation: fd-flip-clock-out var(--fd-flip-clock-flip-duration, 360ms) ease-in-out both;
+  }
+
+  :where([data-flip-clock-root] > [data-part="digit"][data-from] > [data-part="value"]) {
+    animation: fd-flip-clock-in var(--fd-flip-clock-flip-duration, 360ms) ease-in-out both;
+  }
+}
+
+@keyframes fd-flip-clock-out {
+  0% {
+    transform: rotateX(0turn);
+  }
+
+  50%,
+  100% {
+    transform: rotateX(-0.25turn);
+    visibility: hidden;
+  }
+}
+
+@keyframes fd-flip-clock-in {
+  0%,
+  50% {
+    transform: rotateX(0.25turn);
+    visibility: hidden;
+  }
+
+  100% {
+    transform: rotateX(0turn);
+    visibility: visible;
+  }
+}

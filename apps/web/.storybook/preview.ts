@@ -6,17 +6,29 @@ import "../../../packages/calendar/test/ui/month-demo.cases.css";
 import pagerBase from "@fridgedoor/components/pager/base.css?inline";
 import carouselBase from "@fridgedoor/components/carousel/base.css?inline";
 import lightboxBase from "@fridgedoor/components/lightbox/base.css?inline";
+import flipClockBase from "@fridgedoor/components/flip-clock/base.css?inline";
 import pagerDefault from "@fridgedoor/components/pager/default.css?inline";
 import carouselDefault from "@fridgedoor/components/carousel/default.css?inline";
 import lightboxDefault from "@fridgedoor/components/lightbox/default.css?inline";
+import flipClockDefault from "@fridgedoor/components/flip-clock/default.css?inline";
 import photoDemos from "../test/workbench/photo-demos.css?inline";
 import carouselCases from "../../../packages/components/test/carousel.cases.css?inline";
 import "./preview.css";
 import { styleLayers } from "./style-layers.ts";
 
 const carouselStyles = styleLayers({
-  bases: { pager: pagerBase, carousel: carouselBase, lightbox: lightboxBase },
-  themes: { pager: pagerDefault, carousel: carouselDefault, lightbox: lightboxDefault },
+  bases: {
+    pager: pagerBase,
+    carousel: carouselBase,
+    lightbox: lightboxBase,
+    "flip-clock": flipClockBase,
+  },
+  themes: {
+    pager: pagerDefault,
+    carousel: carouselDefault,
+    lightbox: lightboxDefault,
+    "flip-clock": flipClockDefault,
+  },
   fixtures: [photoDemos, carouselCases],
 });
 
