@@ -180,6 +180,34 @@ it.effect("replaces an unknown or deleted Today member after the roster settles"
   }),
 );
 
+it.effect("can clear a member link when the roster stays unavailable", () =>
+  Effect.gen(function* () {
+    const adaUrl = `${today}&member=ada${extras}`;
+    const history = Router.memoryHistory(adaUrl);
+    const everyone = HtmlLocator.role("button", { name: "Show everyone" });
+    const reads: Array<ReadonlyArray<string>> = [];
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
+      yield* play.expect(everyone).toExist();
+      expect(reads).toEqual([]);
+      yield* play.click(everyone);
+      yield* play.expect(everyone).toBeAbsent();
+      yield* play.expect(chore("Chore for everyone")).toExist();
+      expect(history.current().url).toBe(`${today}${extras}`);
+      expect(reads).toEqual([[], []]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          todayHttp(Effect.fail("unavailable"), (members) => reads.push(members)),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
+);
+
 it.effect("retries the roster for a member link without loading Everyone’s plans or chores", () =>
   Effect.gen(function* () {
     const adaUrl = `${today}&member=ada${extras}`;

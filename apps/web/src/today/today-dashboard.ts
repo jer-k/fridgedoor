@@ -493,16 +493,19 @@ export const TodayDashboardNoDeps = Html.component({
 
     const calendar = () => {
       if (AsyncResult.isFailure(members)) {
-        const retryMembers = h.div
-          .class("today-feedback")
-          .children(
-            h.p.attr("role", "alert").children("Couldn’t load household members."),
+        const retryMembers = h.div.class("today-feedback").children(
+          h.p.attr("role", "alert").children("Couldn’t load household members."),
+          h.button
+            .class("today-action")
+            .disabled(members.waiting)
+            .on("click", Message.ClickedMembersRetry())
+            .children("Retry members"),
+          memberId !== null &&
             h.button
               .class("today-action")
-              .disabled(members.waiting)
-              .on("click", Message.ClickedMembersRetry())
-              .children("Retry members"),
-          );
+              .on("click", Message.PickedMember({ memberId: null }))
+              .children("Show everyone"),
+        );
 
         return memberId !== null && (roster === undefined || !hasMember(roster, memberId))
           ? retryMembers
