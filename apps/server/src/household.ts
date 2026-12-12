@@ -7,6 +7,12 @@ import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import {
+  IcsFeedAliases,
+  icsAliasCalendarId,
+  icsAliasReferencePrefix,
+  icsAliasUnavailable,
+} from "./ics-feed-aliases.ts";
+import {
   caldavCalendarsTable,
   googleCalendarsTable,
   membersTable,
@@ -24,6 +30,7 @@ interface CalendarRow {
   readonly version: string;
   readonly member_id: string | null;
   readonly source: CalendarSource | null;
+  readonly private_ics: number;
   readonly poll_interval_seconds: number | null;
   readonly enabled: number | null;
   readonly next_attempt_at: string | null;
@@ -43,7 +50,7 @@ interface CalendarRow {
 
 const decodeCalendar = Schema.decodeEffect(Schema.fromJsonString(Calendar));
 
-const readCalendar = (row: CalendarRow) =>
+const readCalendar = (row: CalendarRow, configuredAliasIds: ReadonlySet<string>) =>
   Effect.map(decodeCalendar(row.data), (value): typeof StoredCalendar.Type => {
     const calendar = {
       value,
@@ -53,14 +60,16 @@ const readCalendar = (row: CalendarRow) =>
     };
 
     if (calendar.source === "ics") {
+      const unavailable = row.private_ics === 1 && !configuredAliasIds.has(value.id);
+
       return {
         ...calendar,
         sync: {
           enabled: row.enabled === 1,
           pollIntervalSeconds: row.poll_interval_seconds ?? 900,
           lastSyncAt: row.last_sync_at,
-          lastError: row.last_error,
-          nextAttemptAt: row.next_attempt_at,
+          lastError: unavailable ? icsAliasUnavailable : row.last_error,
+          nextAttemptAt: unavailable ? null : row.next_attempt_at,
         },
       };
     }
@@ -108,6 +117,8 @@ const makeHousehold = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
+  const aliases = yield* IcsFeedAliases;
+  const configuredAliasIds = new Set(Array.from(aliases.keys(), icsAliasCalendarId));
   const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
   const calendars = sql(names.calendars);
   const members = sql(membersTable);
@@ -200,6 +211,7 @@ const makeHousehold = Effect.gen(function* () {
 
   const calendarRows = () => sql`
     SELECT c.data, c.version, o.member_id, o.source,
+      CASE WHEN s.url LIKE ${icsAliasReferencePrefix + "%"} THEN 1 ELSE 0 END AS private_ics,
       s.poll_interval_seconds, s.enabled, s.next_attempt_at, f.last_sync_at, f.last_error,
       g.account_id AS google_account_id, g.google_calendar_id,
       g.poll_interval_seconds AS google_poll_interval_seconds, g.enabled AS google_enabled,
@@ -217,7 +229,9 @@ const makeHousehold = Effect.gen(function* () {
 
   const listCalendars = () =>
     sql<CalendarRow>`${calendarRows()} ORDER BY c.id`.pipe(
-      Effect.flatMap((rows) => Effect.forEach(rows, readCalendar)),
+      Effect.flatMap((rows) =>
+        Effect.forEach(rows, (row) => readCalendar(row, configuredAliasIds)),
+      ),
       Effect.orDie,
     );
 
@@ -226,7 +240,7 @@ const makeHousehold = Effect.gen(function* () {
 
     if (row === undefined) return yield* new StoreNotFound({ id });
 
-    return yield* readCalendar(row);
+    return yield* readCalendar(row, configuredAliasIds);
   });
 
   const writeEvents = <A, E, R>(calendarId: string, operation: Effect.Effect<A, E, R>) =>

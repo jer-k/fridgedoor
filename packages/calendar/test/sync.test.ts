@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { assert, layer } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Redacted } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { CalendarStore } from "../src/sql/index.ts";
 import { applyIcsFeed, IcsFeedError } from "../src/sync.ts";
@@ -62,6 +62,134 @@ const storeLayer = CalendarStore.layerMigrated().pipe(
 );
 
 layer(storeLayer)((it) => {
+  it.effect(
+    "protects complete alias references and credential tokens while retaining common path words",
+    () =>
+      Effect.gen(function* () {
+        const googleToken = "synthetic-g7b81k9";
+        const declaredToken = "synthetic+custom.k4f";
+        const signature = "synthetic-signature-v69";
+        const configuredUrl = `https://calendar.google.test/calendar/ical/synthetic%40example.test/private-${googleToken}/basic.ics`;
+        const relative = "/published/archive/basic.ics?view=calendar&channel=family&channel=family";
+
+        const extraQuery =
+          "/published/archive/basic.ics?channel=family&view=calendar&extra=notes&channel=family";
+
+        const incomplete = "/published/archive/basic.ics?view=calendar&channel=family&extra=notes";
+        const redirect = `https://redirect.example.test${relative}`;
+        const effectiveUrl = `https://provider.example.test/published/2/synthetic-cloud-n6b45?sig=${signature}`;
+
+        const customPath =
+          "/vendor/opaque-alias-ref/download.ics?token=1&key=family&view=left+right";
+
+        const custom = `https://custom.example.test:8443${customPath}`;
+        const schemeLess = `custom.example.test:8443${customPath.replace("+", "%2B")}&extra=notes`;
+        const otherLink = `https://other.example.test${extraQuery}`;
+        const otherSchemeLess = `other.example.test:8443${customPath}`;
+        const title = "Review 1 family calendar and the published basic.ics notes";
+
+        const description = [
+          otherLink,
+          incomplete,
+          incomplete.replaceAll("&", "&amp;"),
+          otherSchemeLess,
+          custom.replace("+", "%2D"),
+        ].join(" ");
+
+        const options = { privateAddress: { tokens: [Redacted.make(declaredToken)] } };
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const { version } = yield* store.createCalendar(calendar({ id }));
+
+        const privateSnapshot = (...entries: string[]) => ({
+          ...snapshot(...entries),
+          configuredUrl,
+          redirectUrls: [redirect, custom],
+          validators: { effectiveUrl, etag: null, lastModified: null },
+        });
+
+        yield* applyIcsFeed(
+          id,
+          version,
+          null,
+          privateSnapshot(
+            "X-REFERENCE:calendar published basic.ics",
+            `X-UNRELATED:${otherLink}`,
+            `X-UNRELATED-ENCODED:${encodeURIComponent(otherLink)}`,
+            `X-PRIVATE-PATH:${extraQuery}`,
+            `X-PRIVATE-CUSTOM:${schemeLess}`,
+            `X-PRIVATE-URL:${effectiveUrl}`,
+            `X-PRIVATE-TOKEN:${googleToken}`,
+            eventLines("alias", `SUMMARY:${title}`, `DESCRIPTION:${description}`),
+          ),
+          options,
+        );
+
+        const original = yield* store.getEvent(id, "alias");
+        const current = yield* store.getCalendar(id);
+        const state = yield* store.getSyncState(id);
+        const exported = (yield* store.exportIcs(id)).replace(/\r?\n[ \t]/g, "");
+
+        assert.equal(original.value.event.title, title);
+        assert.isTrue(original.value.event.description === description);
+        assert.include(exported, "X-REFERENCE:calendar published basic.ics");
+        assert.isTrue(exported.includes(`X-UNRELATED:${otherLink}`));
+        assert.isTrue(exported.includes(`X-UNRELATED-ENCODED:${encodeURIComponent(otherLink)}`));
+        assert.notMatch(exported, /X-PRIVATE-/);
+
+        for (const value of [
+          configuredUrl,
+          redirect,
+          relative,
+          encodeURIComponent(relative),
+          relative.replaceAll("&", "&amp;"),
+          schemeLess.replaceAll("&", "&amp;"),
+          encodeURIComponent(relative.replaceAll("&", "&amp;")),
+          encodeURIComponent(relative.replaceAll("&", "\\u0026")),
+          relative.slice(1),
+          encodeURIComponent(relative.slice(1)),
+          extraQuery,
+          encodeURIComponent(extraQuery),
+          `https://redirect.example.test${extraQuery}`,
+          `https://bookmark.example.test/view#${encodeURIComponent(`https://redirect.example.test${extraQuery}`)}`,
+          "//redirect.example.test" + relative,
+          "//redirect.example.test" + extraQuery,
+          schemeLess,
+          `${schemeLess}&next=https://other.example.test/details`,
+          `custom.example.test:8443${customPath}`,
+          custom.replace("https:", "http:"),
+          customPath.replace("+", "%2B"),
+          custom.replace("+", "%20"),
+          customPath.replace("+", "%20"),
+          `<br>${relative}`,
+          `Link:${relative}`,
+          `Item,${relative}`,
+          `https://portal.example.test/?next=${encodeURIComponent(relative)}&page=2`,
+          `?next=${relative}`,
+          `https://portal.example.test/?next=${relative}`,
+          encodeURIComponent(schemeLess),
+          effectiveUrl,
+          googleToken,
+          `private-${googleToken}`,
+          signature,
+          "synthetic-cloud-n6b45",
+          declaredToken,
+        ]) {
+          const rejected = yield* applyIcsFeed(
+            id,
+            current.version,
+            state,
+            privateSnapshot(eventLines("alias", `DESCRIPTION:Open (${value}).`)),
+            options,
+          ).pipe(Effect.flip);
+
+          assert.instanceOf(rejected, IcsFeedError);
+          assert.equal(rejected.message, "Feed events contain the subscription address");
+          assert.deepEqual(yield* store.getEvent(id, "alias"), original);
+        }
+      }),
+  );
+
   it.effect("preserves complete URLs that only share a prefix with a feed or redirect", () =>
     Effect.gen(function* () {
       const store = yield* CalendarStore;
@@ -69,6 +197,8 @@ layer(storeLayer)((it) => {
       const { version } = yield* store.createCalendar(calendar({ id }));
 
       const description = [
+        "/private/feed?scope=school&channel=events&channel=events",
+        "synthetic-test",
         `${source}endar/event/5`,
         `${source}/event/5`,
         `${source}%20trip`,

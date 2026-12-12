@@ -68,6 +68,27 @@ export type CalendarWrite = typeof CalendarWrite.Type;
 /** Calendar metadata and subscription edits with a revision precondition. */
 export const CalendarUpdate = Schema.Struct({ ...CalendarWrite.fields, version: Version });
 
+/** Random, lowercase UUID v4 assigned when an operator provisions an ICS feed alias. */
+export const IcsFeedAliasId = Schema.String.check(
+  Schema.isUUID(4),
+  Schema.isPattern(/^[a-f0-9-]+$/u),
+);
+
+/** The only public fields of a provisioned ICS feed alias. */
+export const IcsFeedAlias = Schema.Struct({
+  id: IcsFeedAliasId,
+  label: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,58}[A-Za-z0-9])?$/u)),
+});
+
+/** Initial alias subscription ownership and optional time zone for floating event times. */
+export const IcsFeedAliasSubscription = Schema.Struct({
+  ownerId: Schema.NullOr(Id),
+  timeZone: Schema.optionalKey(TimeZone),
+});
+
+/** Decoded alias subscription creation input. */
+export type IcsFeedAliasSubscription = typeof IcsFeedAliasSubscription.Type;
+
 /** Public external calendar sync settings and status. Feed URLs may contain private tokens and are never returned. */
 export const SubscriptionStatus = Schema.Struct({
   enabled: Schema.Boolean,

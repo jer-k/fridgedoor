@@ -16,6 +16,9 @@ import {
   Change,
   EditSeries,
   Id,
+  IcsFeedAlias,
+  IcsFeedAliasId,
+  IcsFeedAliasSubscription,
   IcsUploadTooLarge,
   LocalEventRemoval,
   Member,
@@ -149,6 +152,23 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
     params: calendarParams,
     success: ics,
     error: [...CalendarErrors, CalendarFeedUnavailable.pipe(HttpApiSchema.status(500))],
+  }),
+) {}
+
+/** Browse provisioned private ICS aliases and create their subscriptions using stable alias IDs. */
+export class IcsFeedAliasesGroup extends HttpApiGroup.make("icsFeedAliases").add(
+  HttpApiEndpoint.get("list", "/api/ics-feed-aliases", {
+    success: Schema.Array(IcsFeedAlias),
+  }),
+  HttpApiEndpoint.put("subscribe", "/api/ics-feed-aliases/:aliasId/subscription", {
+    params: { aliasId: IcsFeedAliasId },
+    payload: IcsFeedAliasSubscription,
+    success: StoredCalendar,
+    error: [
+      ...CalendarErrors,
+      SubscriptionFeedError.pipe(HttpApiSchema.status(422)),
+      CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
+    ],
   }),
 ) {}
 
@@ -362,6 +382,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   MembersGroup,
   CalendarsGroup,
+  IcsFeedAliasesGroup,
   EventsGroup,
   GoogleGroup,
   CalDavGroup,
