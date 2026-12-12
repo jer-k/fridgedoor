@@ -4,16 +4,29 @@ import {
   AddListItemsResult,
   type AddListItems,
   type ListItem,
+  type ListTemplate,
   type NewListItem,
   type SharedList,
 } from "@fridgedoor/domain/lists";
 import { Array, Context, Effect, Layer, Order, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
-import { listBatchesTable, listItemsTable, listsTable } from "../migrations/lists.ts";
+import {
+  listBatchesTable,
+  listItemsTable,
+  listsTable,
+  listTemplateItemsTable,
+  listTemplatesTable,
+} from "../migrations/lists.ts";
 
 interface ListRow extends SharedList {
   readonly original_name: string;
+  readonly template_fingerprint: string | null;
+}
+
+interface TemplateRevision {
+  readonly version: string;
+  readonly fingerprint: string;
 }
 
 interface ItemRow extends NewListItem {
@@ -52,9 +65,14 @@ const makeListStore = Effect.gen(function* () {
   const lists = sql(listsTable);
   const items = sql(listItemsTable);
   const batches = sql(listBatchesTable);
+  const templates = sql(listTemplatesTable);
+  const templateItems = sql(listTemplateItemsTable);
 
   const write = <A, E>(operation: Effect.Effect<A, E>) =>
     sql.withTransaction(operation).pipe(Effect.catchTag("SqlError", Effect.die));
+
+  const fingerprintOf = (canonical: string) =>
+    digest.digestHex(Digest.sha256, new TextEncoder().encode(canonical));
 
   const list = () =>
     sql<SharedList>`SELECT id, name, version FROM ${lists} WHERE deleted = 0`.pipe(
@@ -105,13 +123,33 @@ const makeListStore = Effect.gen(function* () {
     return row;
   });
 
-  const create = Effect.fn(function* (id: string, name: string) {
+  const insertList = Effect.fn(function* (id: string, name: string, fingerprint: string | null) {
     const version = SecureRandom.uuidV4Unsafe();
 
     const [row] = yield* sql<SharedList>`
-      INSERT INTO ${lists} (id, name, original_name, version) VALUES (${id}, ${name}, ${name}, ${version})
+      INSERT INTO ${lists} (id, name, original_name, version, template_fingerprint)
+      VALUES (${id}, ${name}, ${name}, ${version}, ${fingerprint})
       ON CONFLICT (id) DO NOTHING RETURNING id, name, version
     `;
+
+    return row;
+  });
+
+  const replayList = Effect.fn(function* (id: string, name: string, fingerprint: string | null) {
+    const [existing] = yield* sql<ListRow>`
+      SELECT id, name, original_name, version, template_fingerprint
+      FROM ${lists} WHERE id = ${id} AND deleted = 0
+    `;
+
+    if (existing?.original_name !== name || existing.template_fingerprint !== fingerprint) {
+      return yield* new Conflict({ id });
+    }
+
+    return readList(existing);
+  });
+
+  const create = Effect.fn(function* (id: string, name: string) {
+    const row = yield* insertList(id, name, null);
 
     if (row !== undefined) {
       yield* notifyChange;
@@ -119,13 +157,7 @@ const makeListStore = Effect.gen(function* () {
       return row;
     }
 
-    const [existing] = yield* sql<ListRow>`
-      SELECT id, name, original_name, version FROM ${lists} WHERE id = ${id} AND deleted = 0
-    `;
-
-    if (existing?.original_name !== name) return yield* new Conflict({ id });
-
-    return readList(existing);
+    return yield* replayList(id, name, null);
   }, write);
 
   const update = Effect.fn(function* (id: string, name: string, expected: string) {
@@ -153,7 +185,10 @@ const makeListStore = Effect.gen(function* () {
 
     if (item !== undefined) return yield* new Conflict({ id });
 
-    yield* sql`UPDATE ${lists} SET deleted = 1, name = '', original_name = '' WHERE id = ${id}`;
+    yield* sql`
+      UPDATE ${lists} SET deleted = 1, name = '', original_name = '', template_fingerprint = NULL
+      WHERE id = ${id}
+    `;
     yield* sql`DELETE FROM ${items} WHERE list_id = ${id}`;
     yield* sql`DELETE FROM ${batches} WHERE list_id = ${id}`;
     yield* notifyChange;
@@ -266,7 +301,7 @@ const makeListStore = Effect.gen(function* () {
       request.items.map(({ id, text }) => [id, text]),
     ]);
 
-    const fingerprint = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(canonical));
+    const fingerprint = yield* fingerprintOf(canonical);
 
     return yield* commitBatch(listId, request, fingerprint);
   });
@@ -312,7 +347,142 @@ const makeListStore = Effect.gen(function* () {
     yield* notifyChange;
   }, write);
 
-  return { list, get, create, update, remove, addItem, addItems, updateItem, removeItem };
+  const listTemplates = () =>
+    sql<ListTemplate>`SELECT id, name, version FROM ${templates} WHERE name IS NOT NULL`.pipe(
+      Effect.map(Array.sortWith((template: ListTemplate) => template.id, Order.String)),
+      Effect.catchTag("SqlError", Effect.die),
+    );
+
+  const getTemplate = Effect.fn(
+    function* (id: string) {
+      const rows = yield* sql<ListTemplate & { text: string | null }>`
+        SELECT t.id, t.name, t.version, i.text
+        FROM ${templates} t LEFT JOIN ${templateItems} i ON i.template_id = t.id
+        WHERE t.id = ${id} AND t.name IS NOT NULL
+        ORDER BY i.position
+      `;
+
+      const [first] = rows;
+
+      if (first === undefined) return yield* new NotFound({ id });
+
+      return {
+        ...readList(first),
+        items: rows.flatMap(({ text }) => (text === null ? [] : [text])),
+      };
+    },
+    Effect.catchTag("SqlError", Effect.die),
+  );
+
+  /** Serialize deletion with copying or replaying a template. */
+  const lockTemplate = Effect.fn(function* (id: string) {
+    const [row] = yield* sql<TemplateRevision>`
+      UPDATE ${templates} SET version = version WHERE id = ${id} AND name IS NOT NULL
+      RETURNING version, fingerprint
+    `;
+
+    return row;
+  });
+
+  const saveTemplate = Effect.fn(function* (
+    id: string,
+    sourceListId: string,
+    name: string,
+    fingerprint: string,
+  ) {
+    const version = SecureRandom.uuidV4Unsafe();
+
+    const [created] = yield* sql<{ id: string }>`
+      INSERT INTO ${templates} (id, name, version, fingerprint)
+      VALUES (${id}, ${name}, ${version}, ${fingerprint})
+      ON CONFLICT (id) DO NOTHING RETURNING id
+    `;
+
+    if (created === undefined) {
+      const existing = yield* lockTemplate(id);
+
+      if (existing?.fingerprint !== fingerprint) return yield* new Conflict({ id });
+
+      return yield* getTemplate(id);
+    }
+
+    yield* lockList(sourceListId);
+    yield* sql`
+      INSERT INTO ${templateItems} (template_id, position, text)
+      SELECT ${id}, position, text FROM ${items} WHERE list_id = ${sourceListId} AND deleted = 0
+    `;
+    yield* notifyChange;
+
+    return yield* getTemplate(id);
+  }, write);
+
+  const createTemplate = Effect.fn(function* (id: string, sourceListId: string, name: string) {
+    const fingerprint = yield* fingerprintOf(JSON.stringify([sourceListId, name]));
+
+    return yield* saveTemplate(id, sourceListId, name, fingerprint);
+  });
+
+  const copyTemplate = Effect.fn(function* (
+    templateId: string,
+    id: string,
+    name: string,
+    fingerprint: string,
+  ) {
+    const created = yield* insertList(id, name, fingerprint);
+
+    if (created === undefined) return yield* replayList(id, name, fingerprint);
+
+    const template = yield* lockTemplate(templateId);
+
+    if (template === undefined) return yield* new NotFound({ id: templateId });
+
+    const itemIdSeed = SecureRandom.uuidV4Unsafe();
+    const itemVersionSeed = SecureRandom.uuidV4Unsafe();
+    yield* sql`
+      INSERT INTO ${items} (list_id, id, text, original_text, position, version)
+      SELECT ${id}, ${itemIdSeed} || '-' || CAST(position AS TEXT), text, text, position,
+        ${itemVersionSeed} || '-' || CAST(position AS TEXT)
+      FROM ${templateItems} WHERE template_id = ${templateId}
+    `;
+    yield* notifyChange;
+
+    return created;
+  }, write);
+
+  const instantiateTemplate = Effect.fn(function* (templateId: string, id: string, name: string) {
+    const fingerprint = yield* fingerprintOf(JSON.stringify([templateId, name]));
+
+    return yield* copyTemplate(templateId, id, name, fingerprint);
+  });
+
+  const removeTemplate = Effect.fn(function* (id: string, expected: string) {
+    const template = yield* lockTemplate(id);
+
+    if (template === undefined) return yield* new NotFound({ id });
+
+    if (template.version !== expected) return yield* new Conflict({ id });
+
+    yield* sql`UPDATE ${templates} SET name = NULL, fingerprint = NULL WHERE id = ${id}`;
+    yield* sql`DELETE FROM ${templateItems} WHERE template_id = ${id}`;
+    yield* notifyChange;
+  }, write);
+
+  return {
+    list,
+    get,
+    create,
+    update,
+    remove,
+    addItem,
+    addItems,
+    updateItem,
+    removeItem,
+    listTemplates,
+    getTemplate,
+    createTemplate,
+    instantiateTemplate,
+    removeTemplate,
+  };
 });
 
 export class ListStore extends Context.Service<ListStore, Effect.Success<typeof makeListStore>>()(

@@ -1,7 +1,7 @@
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import { migrateLists } from "./lists.ts";
+import { migrateLists, migrateListTemplates } from "./lists.ts";
 
 export const membersTable = "fridgedoor_members";
 
@@ -356,4 +356,5 @@ export const migrations = {
       CHECK (start_time <> end_time)
     )`;
   }),
+  "14_list_templates": migrateListTemplates,
 };

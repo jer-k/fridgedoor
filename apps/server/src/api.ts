@@ -25,7 +25,7 @@ import { DisplayStore } from "./displays.ts";
 import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsSubscriptions } from "./ics-subscriptions.ts";
-import { ListsHandlers } from "./list-api.ts";
+import { ListsHandlers, ListTemplatesHandlers } from "./list-api.ts";
 import { ListStore } from "./lists/store.ts";
 import { NightScheduleStore } from "./night-schedules.ts";
 import type { SyncScheduler } from "./sync-scheduler.ts";
@@ -65,6 +65,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     TasksHandlers,
     TaskViewsHandlers,
     ListsHandlers,
+    ListTemplatesHandlers,
     DinnersHandlers,
     MealsHandlers,
     DisplaysHandlers,

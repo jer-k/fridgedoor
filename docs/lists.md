@@ -44,6 +44,40 @@ If `3 limes` is already unchecked, the server returns the submitted IDs as `{"ad
 
 The server stores the result IDs and a SHA-256 digest of the ordered request in the same transaction as the added items. Batch receipts retain no item text. Retrying with the same `requestId`, ordered entries and skip setting returns that stored result, even if items have since been checked, edited or removed. An omitted skip setting is equivalent to `false`. Reusing the request ID with different entries, order or skip setting returns `409 Conflict`. Keep the original payload until the request has a confirmed result.
 
+## Reusable list templates
+
+Use the `listTemplates` group in `FridgedoorApi`. Its schemas are also exported from `@fridgedoor/domain/lists`.
+
+| Client method | HTTP request                                       | Body fields or query         | Success                                    |
+| ------------- | -------------------------------------------------- | ---------------------------- | ------------------------------------------ |
+| `list`        | `GET /api/list-templates`                          |                              | `200` with summaries ordered by ID         |
+| `create`      | `POST /api/list-templates`                         | `id`, `sourceListId`, `name` | `201` with the template and its lines      |
+| `get`         | `GET /api/list-templates/:templateId`              |                              | `200` with the template and its lines      |
+| `instantiate` | `POST /api/list-templates/:templateId/instantiate` | `id`, `name`                 | `201` with the current shared list summary |
+| `remove`      | `DELETE /api/list-templates/:templateId`           | `?version=…`                 | `204`                                      |
+
+A template summary has `id`, `name` and `version`. Template detail adds `items`, an array of strings in the source items' original creation order. Saving a template captures the current text of each checked and unchecked item, including repeated lines. Empty lists are valid sources. Later changes to the source have no effect on the saved template.
+
+```http
+POST /api/list-templates
+Content-Type: application/json
+
+{"id":"weekly-shopping","sourceListId":"groceries-1","name":"Weekly shopping"}
+```
+
+```http
+POST /api/list-templates/weekly-shopping/instantiate
+Content-Type: application/json
+
+{"id":"shopping-2026-12-12","name":"Saturday shopping"}
+```
+
+Instantiation creates a standalone shared list with fresh item IDs and every item unchecked. The whole copy is committed together, including when the template has more than 100 lines. Use `GET /api/lists/:listId` to read or refresh the copy's items, then use the regular list endpoints to edit it.
+
+Keep the same client-generated `id` and original payload when retrying either POST. A repeat template creation returns the original snapshot even if its source has since been deleted. A repeat instantiation returns the current list summary for the same copy, including after a rename or template deletion. All list edits and checks persist. Use a new ID for each additional copy. Instantiation IDs share the household-wide list ID space with ordinary list creation. Changing the source or name for a used template ID, or changing the template or name for a used copy ID, returns `409 Conflict` with the reused ID.
+
+Delete a template using its current `version`. Its copies remain available. The server removes the saved name, lines and request digest, and reserves the template ID. Deleting a copy clears its own request digest and reserves its list ID. Replaying either POST against its deleted result returns `409 Conflict`. A missing source list or a fresh instantiation from a missing template returns `404 Not Found` with the missing resource ID. The household change stream emits `changed` for each committed template creation, deletion or first instantiation.
+
 ## Errors and change events
 
 - Invalid path parameters, bodies or query parameters return `400`.

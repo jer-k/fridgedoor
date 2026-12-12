@@ -27,3 +27,24 @@ export const ListsHandlers = HttpApiBuilder.group(
       );
   }),
 );
+
+export const ListTemplatesHandlers = HttpApiBuilder.group(
+  FridgedoorApi,
+  "listTemplates",
+  Effect.fn(function* (handlers) {
+    const store = yield* ListStore;
+
+    return handlers
+      .handle("list", store.listTemplates)
+      .handle("get", ({ params }) => store.getTemplate(params.templateId))
+      .handle("create", ({ payload: { id, sourceListId, name } }) =>
+        store.createTemplate(id, sourceListId, name),
+      )
+      .handle("instantiate", ({ params, payload: { id, name } }) =>
+        store.instantiateTemplate(params.templateId, id, name),
+      )
+      .handle("remove", ({ params, query }) =>
+        store.removeTemplate(params.templateId, query.version),
+      );
+  }),
+);

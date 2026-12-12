@@ -430,3 +430,334 @@ describe.each(databases)("%s lists HTTP API", (_, pg) => {
     }),
   );
 });
+
+describe.each(databases)("%s list templates HTTP API", (_, pg) => {
+  it.effect(
+    "snapshots current lines in creation order and survives source edits and deletion",
+    () =>
+      Effect.gen(function* () {
+        const url = yield* isolatedDatabase(pg);
+        const templateParams = { templateId: "weekly-shopping" };
+
+        const payload = {
+          id: templateParams.templateId,
+          sourceListId: groceries.id,
+          name: "Weekly",
+        };
+
+        const template = yield* Effect.gen(function* () {
+          const { lists, listTemplates } = yield* api;
+          const source = yield* lists.create({ payload: groceries });
+          const first = yield* lists.addItem({ params, payload: tortillas });
+          const lime = yield* lists.addItem({ params, payload: limes });
+          yield* lists.addItem({ params, payload: { ...limes, id: "more-limes" } });
+          const removed = yield* lists.addItem({ params, payload: { id: "removed", text: "Oil" } });
+          yield* lists.removeItem({
+            params: { ...params, itemId: removed.id },
+            query: { version: removed.version },
+          });
+
+          const checkedText = "1 pack of tortillas";
+          yield* lists.updateItem({
+            params: { ...params, itemId: first.id },
+            payload: { text: checkedText, checked: true, version: first.version },
+          });
+          assert.equal((yield* lists.get({ params })).items[0]?.id, limes.id);
+
+          const saved = yield* listTemplates.create({ payload });
+          const { items, ...summary } = saved;
+          assert.deepEqual(items, [checkedText, limes.text, limes.text]);
+          assert.deepEqual(yield* listTemplates.list(), [summary]);
+
+          yield* lists.addItem({ params, payload: { id: "rice", text: "Rice" } });
+          yield* lists.updateItem({
+            params: { ...params, itemId: lime.id },
+            payload: { ...lime, text: "4 limes" },
+          });
+          assert.deepEqual(yield* listTemplates.get({ params: templateParams }), saved);
+
+          for (const item of (yield* lists.get({ params })).items) {
+            yield* lists.removeItem({
+              params: { ...params, itemId: item.id },
+              query: { version: item.version },
+            });
+          }
+
+          yield* lists.remove({ params, query: { version: source.version } });
+
+          return saved;
+        }).pipe(Effect.provide(server(url)));
+
+        yield* Effect.gen(function* () {
+          const { lists, listTemplates } = yield* api;
+          assert.deepEqual(yield* listTemplates.get({ params: templateParams }), template);
+          assert.deepEqual(yield* listTemplates.create({ payload }), template);
+          assert.deepEqual(
+            yield* Effect.flip(
+              listTemplates.create({ payload: { ...payload, name: "Different" } }),
+            ),
+            new Conflict({ id: payload.id }),
+          );
+          assert.deepEqual(
+            yield* Effect.flip(
+              listTemplates.create({ payload: { ...payload, sourceListId: "different-source" } }),
+            ),
+            new Conflict({ id: payload.id }),
+          );
+
+          const first = yield* listTemplates.instantiate({
+            params: templateParams,
+            payload: { id: "week-one", name: "This week" },
+          });
+
+          const second = yield* listTemplates.instantiate({
+            params: templateParams,
+            payload: { id: "week-two", name: "Next week" },
+          });
+
+          const readCopy = (listId: string) => lists.get({ params: { listId } });
+          const firstCopy = yield* readCopy(first.id);
+          const secondCopy = yield* readCopy(second.id);
+
+          assert.deepEqual(
+            firstCopy.items.map(({ text, checked }) => ({ text, checked })),
+            template.items.map((text) => ({ text, checked: false })),
+          );
+          assert.deepEqual(
+            secondCopy.items.map(({ text, checked }) => ({ text, checked })),
+            template.items.map((text) => ({ text, checked: false })),
+          );
+          assert.notEqual(firstCopy.items[0]?.id, secondCopy.items[0]?.id);
+          assert.deepEqual(yield* lists.list(), [first, second]);
+        }).pipe(Effect.provide(server(url)));
+      }),
+  );
+
+  it.effect("replays a lost response without resetting edits and reserves deleted IDs", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+      const templateParams = { templateId: "packing" };
+
+      const templatePayload = {
+        id: templateParams.templateId,
+        name: "Packing",
+        sourceListId: groceries.id,
+      };
+
+      const payload = { id: "weekend-trip", name: "Weekend trip" };
+      const copyParams = { listId: payload.id };
+
+      const saved = yield* Effect.gen(function* () {
+        const { lists, listTemplates } = yield* api;
+        const http = yield* HttpClient.HttpClient;
+        yield* lists.create({ payload: groceries });
+        yield* lists.addItem({ params, payload: limes });
+        const template = yield* listTemplates.create({ payload: templatePayload });
+
+        const request = HttpClientRequest.post("/api/list-templates/packing/instantiate").pipe(
+          HttpClientRequest.bodyText(JSON.stringify(payload), "application/json"),
+        );
+
+        const response = yield* http.execute(request);
+        yield* response.text.pipe(Effect.asVoid);
+        assert.equal(response.status, 201);
+
+        const copy = yield* lists.get({ params: copyParams });
+        const [item] = copy.items;
+        assert.isDefined(item);
+
+        const checked = yield* lists.updateItem({
+          params: { ...copyParams, itemId: item.id },
+          payload: { ...item, checked: true },
+        });
+
+        const renamed = yield* lists.update({
+          params: copyParams,
+          payload: { version: copy.version, name: "Cabin weekend" },
+        });
+
+        assert.deepEqual(
+          yield* Effect.flip(
+            listTemplates.remove({ params: templateParams, query: { version: "stale" } }),
+          ),
+          new Conflict({ id: template.id }),
+        );
+        yield* listTemplates.remove({
+          params: templateParams,
+          query: { version: template.version },
+        });
+
+        return { renamed, checked };
+      }).pipe(Effect.provide(server(url)));
+
+      yield* Effect.gen(function* () {
+        const { lists, listTemplates } = yield* api;
+        const replay = listTemplates.instantiate({ params: templateParams, payload });
+        assert.deepEqual(yield* replay, saved.renamed);
+        assert.deepEqual(yield* lists.get({ params: copyParams }), {
+          ...saved.renamed,
+          items: [saved.checked],
+        });
+
+        for (const request of [
+          listTemplates.instantiate({
+            params: templateParams,
+            payload: { ...payload, name: "Different name" },
+          }),
+          listTemplates.instantiate({ params: { templateId: "other-template" }, payload }),
+          lists.create({ payload }),
+        ]) {
+          assert.deepEqual(yield* Effect.flip(request), new Conflict({ id: payload.id }));
+        }
+
+        const future = { ...payload, id: "new-copy" };
+        assert.deepEqual(yield* listTemplates.list(), []);
+        assert.deepEqual(
+          yield* Effect.flip(listTemplates.get({ params: templateParams })),
+          new NotFound({ id: templatePayload.id }),
+        );
+        assert.deepEqual(
+          yield* Effect.flip(
+            listTemplates.instantiate({ params: templateParams, payload: future }),
+          ),
+          new NotFound({ id: templatePayload.id }),
+        );
+        yield* lists.create({ payload: future });
+        assert.deepEqual(
+          yield* Effect.flip(
+            listTemplates.instantiate({ params: templateParams, payload: future }),
+          ),
+          new Conflict({ id: future.id }),
+        );
+        assert.deepEqual(
+          yield* Effect.flip(listTemplates.create({ payload: templatePayload })),
+          new Conflict({ id: templatePayload.id }),
+        );
+
+        yield* lists.removeItem({
+          params: { ...copyParams, itemId: saved.checked.id },
+          query: { version: saved.checked.version },
+        });
+        yield* lists.remove({ params: copyParams, query: { version: saved.renamed.version } });
+        assert.deepEqual(yield* Effect.flip(replay), new Conflict({ id: payload.id }));
+      }).pipe(Effect.provide(server(url)));
+    }),
+  );
+
+  it.effect("captures a concurrent batch whole and copies more than 100 lines exactly once", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+
+      yield* Effect.gen(function* () {
+        const { lists, listTemplates } = yield* api;
+        const payload = { id: "large-template", sourceListId: groceries.id, name: "Large list" };
+        const create = listTemplates.create({ payload });
+
+        const entries = Array.from({ length: 100 }, (_, i) => ({
+          id: `line-${i}`,
+          text: `Line ${i}`,
+        }));
+
+        assert.deepEqual(yield* Effect.flip(create), new NotFound({ id: groceries.id }));
+        yield* lists.create({ payload: groceries });
+        const empty = yield* listTemplates.create({ payload: { ...payload, id: "empty" } });
+        assert.deepEqual(empty.items, []);
+
+        const emptyCopy = yield* listTemplates.instantiate({
+          params: { templateId: empty.id },
+          payload: { id: "empty-copy", name: "Empty copy" },
+        });
+
+        assert.deepEqual((yield* lists.get({ params: { listId: emptyCopy.id } })).items, []);
+
+        yield* lists.addItems({ params, payload: { requestId: "first", items: entries } });
+        yield* lists.addItem({ params, payload: tortillas });
+        const initial = [...entries.map(({ text }) => text), tortillas.text];
+
+        const [template, replay] = yield* Effect.all(
+          [
+            create,
+            create,
+            lists.addItems({
+              params,
+              payload: { requestId: "second", items: [limes, { ...limes, id: "also-limes" }] },
+            }),
+          ],
+          { concurrency: "unbounded" },
+        );
+
+        assert.deepEqual(replay, template);
+        assert.includeDeepMembers(
+          [initial, [...initial, limes.text, limes.text]],
+          [template.items],
+        );
+
+        const copy = listTemplates.instantiate({
+          params: { templateId: template.id },
+          payload: { id: "large-copy", name: "Big shopping trip" },
+        });
+
+        const [first, second] = yield* Effect.all([copy, copy], { concurrency: "unbounded" });
+        assert.deepEqual(first, second);
+        const stored = yield* lists.get({ params: { listId: first.id } });
+        assert.deepEqual(
+          stored.items.map(({ text, checked }) => ({ text, checked })),
+          template.items.map((text) => ({ text, checked: false })),
+        );
+      }).pipe(Effect.provide(server(url)));
+    }),
+  );
+
+  it.effect("publishes snapshots and copies through the household HTTP change stream", () =>
+    Effect.gen(function* () {
+      const url = yield* isolatedDatabase(pg);
+
+      yield* Effect.gen(function* () {
+        const { lists, listTemplates, events } = yield* api;
+        const templateParams = { templateId: "shopping-template" };
+        const copyParams = { listId: "shopping-copy" };
+
+        const create = listTemplates.create({
+          payload: { id: templateParams.templateId, name: "Shopping", sourceListId: groceries.id },
+        });
+
+        const copy = listTemplates.instantiate({
+          params: templateParams,
+          payload: { id: copyParams.listId, name: "Saturday" },
+        });
+
+        yield* lists.create({ payload: groceries });
+        yield* lists.addItem({ params, payload: limes });
+
+        const changes = yield* events.changes();
+
+        const received = yield* changes.pipe(
+          Stream.take(3),
+          Stream.zipWithIndex,
+          Stream.tap(([change, index]) =>
+            Effect.gen(function* () {
+              if (change === "ready") {
+                yield* create;
+              } else if (index === 1) {
+                assert.deepEqual((yield* listTemplates.get({ params: templateParams })).items, [
+                  limes.text,
+                ]);
+                yield* create;
+                yield* copy;
+              } else {
+                assert.deepEqual(
+                  (yield* lists.get({ params: copyParams })).items.map(({ text }) => text),
+                  [limes.text],
+                );
+              }
+            }),
+          ),
+          Stream.map(([change]) => change),
+          Stream.runCollect,
+        );
+
+        assert.deepEqual(received, ["ready", "changed", "changed"]);
+      }).pipe(Effect.provide(server(url)));
+    }),
+  );
+});

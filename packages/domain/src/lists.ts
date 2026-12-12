@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { Conflict, NotFound } from "./calendar.ts";
 
-/** Opaque client-assigned identifier for a list, an item or a batch request. */
+/** Opaque identifier for a list, list item, list template or batch request. */
 export const ListId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,128}$/u));
 
 const singleLine = (maximum: number) =>
@@ -73,6 +73,28 @@ export const AddListItemsResult = Schema.Struct({
   skipped: Schema.Array(ListId),
 });
 
+/** Metadata for an immutable list template. */
+export const ListTemplate = Schema.Struct(SharedList.fields);
+
+/** Decoded metadata for an immutable list template. */
+export type ListTemplate = typeof ListTemplate.Type;
+
+/** A template and its captured item text in creation order, including repeated lines. */
+export const ListTemplateDetail = Schema.Struct({
+  ...ListTemplate.fields,
+  items: Schema.Array(ListItemText),
+});
+
+/** Create a named template by snapshotting an existing list. The ID doubles as the retry key. */
+export const CreateListTemplate = Schema.Struct({
+  id: ListId,
+  sourceListId: ListId,
+  name: ListName,
+});
+
+/** The new list's independently chosen name and ID. The ID doubles as the retry key. */
+export const InstantiateListTemplate = Schema.Struct({ id: ListId, name: ListName });
+
 const missing = NotFound.pipe(HttpApiSchema.status(404));
 
 const conflict = Conflict.pipe(HttpApiSchema.status(409));
@@ -128,6 +150,35 @@ export class ListsGroup extends HttpApiGroup.make("lists").add(
   }),
   HttpApiEndpoint.delete("removeItem", "/api/lists/:listId/items/:itemId", {
     params: itemParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: writeErrors,
+  }),
+) {}
+
+const templateParams = { templateId: ListId };
+
+/** Snapshot shared lists and create independent lists from the saved templates. */
+export class ListTemplatesGroup extends HttpApiGroup.make("listTemplates").add(
+  HttpApiEndpoint.get("list", "/api/list-templates", { success: Schema.Array(ListTemplate) }),
+  HttpApiEndpoint.post("create", "/api/list-templates", {
+    payload: CreateListTemplate,
+    success: ListTemplateDetail.pipe(HttpApiSchema.status(201)),
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.get("get", "/api/list-templates/:templateId", {
+    params: templateParams,
+    success: ListTemplateDetail,
+    error: missing,
+  }),
+  HttpApiEndpoint.post("instantiate", "/api/list-templates/:templateId/instantiate", {
+    params: templateParams,
+    payload: InstantiateListTemplate,
+    success: SharedList.pipe(HttpApiSchema.status(201)),
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/list-templates/:templateId", {
+    params: templateParams,
     query: precondition,
     success: HttpApiSchema.NoContent,
     error: writeErrors,
