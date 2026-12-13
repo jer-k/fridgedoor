@@ -39,6 +39,9 @@ apps/web          Effect UI app (Vite)
 
 - `@fridgedoor/domain` has no build step. Import it by subpath, as in
   `@fridgedoor/domain/api`. It uses Effect and the pure calendar model. Keep it free of Node, DOM and UI code.
+- [Domain map](docs/domain-map.md) maps each household area to its contract,
+  server code, tables and screens, and lists known structural issues. Update it
+  when you add, move or split an area.
 - In `apps/web`, follow Effect UI's "Organizing an Effect UI app" guide: `queries/`,
   `components/`, `pages/` mirroring URLs, and feature folders holding their
   own services and components. Commands live in the file of the component
