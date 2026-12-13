@@ -52,12 +52,22 @@ if (!suites.some((name) => name === suite)) {
   throw new Error(`E2E_SUITE must be one of ${suites.join(", ")}, got "${suite}"`);
 }
 
+const matrix = process.env["E2E_MATRIX"] ?? "full";
+
+if (matrix !== "quick" && matrix !== "full") {
+  throw new Error(`Unknown E2E_MATRIX "${matrix}"`);
+}
+
+if (matrix === "quick" && suite !== "app" && suite !== "components") {
+  throw new Error("The quick matrix requires E2E_SUITE=app or components");
+}
+
 const browsers: ReadonlyArray<"chromium" | "webkit"> =
   !process.env["CI"] && process.env["PLAYWRIGHT_SKIP_WEBKIT"] === "1"
     ? ["chromium"]
     : ["chromium", "webkit"];
 
-const projects: Project[] =
+const browserProjects: Project[] =
   suite === "cloudflare"
     ? []
     : browsers.flatMap((browserName) =>
@@ -73,6 +83,50 @@ const projects: Project[] =
             use: { browserName, viewport: { width, height }, hasTouch: true },
           })),
       );
+
+/**
+ * Playwright matches grep against the project, file, suites, title and tags.
+ * New specs run in both engines by default. Native task touches require a
+ * portrait Chromium tablet. Keep the landscape-only theme assertions as well.
+ */
+const quickComponents = {
+  "chromium / tablet portrait": /.*/,
+  "webkit / wall display": /.*/,
+  "chromium / tablet landscape": /component-theme\.spec\.ts/,
+  "webkit / tablet landscape": /component-theme\.spec\.ts/,
+};
+
+const quickSqlite = {
+  "chromium / phone portrait": /.*/,
+  "chromium / tablet portrait": /tasks\.spec\.ts/,
+  "webkit / wall display": /.*/,
+  "webkit / phone portrait": /@phone\b/,
+  "webkit / tablet portrait": /@tablet\b/,
+  "webkit / tablet landscape": /@landscape\b/,
+};
+
+const quickPostgres = {
+  "chromium / phone portrait": /@pg(?:\s|$)/,
+  "chromium / tablet portrait": /tasks\.spec\.ts|@pg-tablet\b/,
+  "chromium / tablet landscape": /@pg-landscape\b|@landscape\b/,
+  "webkit / tablet portrait": /@pg-webkit\b/,
+};
+
+const filters: Readonly<Record<string, RegExp>> =
+  suite === "components"
+    ? quickComponents
+    : process.env["TEST_DATABASE_URL"]
+      ? quickPostgres
+      : quickSqlite;
+
+const projects: Project[] =
+  matrix === "full"
+    ? browserProjects
+    : browserProjects.flatMap((project) => {
+        const grep = filters[project.name ?? ""];
+
+        return grep === undefined ? [] : [{ ...project, grep }];
+      });
 
 if (suite === "all" || suite === "components") {
   projects.push({

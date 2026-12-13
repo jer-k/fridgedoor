@@ -85,7 +85,7 @@ test.describe("Shared lists", () => {
     await expect(page.getByRole("heading", { name: "No lists yet" })).toBeVisible();
   });
 
-  test("adds a batch once and checks and undoes items across a phone and a wall display", async ({
+  test("adds a batch once and checks and undoes items across a phone and a wall display @pg", async ({
     page,
     browser,
     emptyHousehold,
@@ -393,7 +393,7 @@ test.describe("Meals planner", () => {
     expect(search.get("view")).toBe("by-person");
   });
 
-  test("retries a committed meal create once and reflects live plan and meal edits", async ({
+  test("retries a committed meal create once and reflects live plan and meal edits @pg", async ({
     page,
     request,
     emptyHousehold,
@@ -724,7 +724,7 @@ test.describe("Today dashboard", () => {
     await expectNoPageOverflow(page);
   });
 
-  test("checks and undoes chores on Today and follows shared household updates", async ({
+  test("checks and undoes chores on Today and follows shared household updates @pg", async ({
     page,
     request,
     emptyHousehold,
@@ -1160,7 +1160,7 @@ test.describe("Today dashboard", () => {
   });
 });
 
-test("sets up a household, assigns the first task, completes it and undoes it", async ({
+test("sets up a household, assigns the first task, completes it and undoes it @pg", async ({
   page,
   emptyHousehold,
 }, testInfo) => {
@@ -1554,7 +1554,7 @@ test.describe("Calendar time views", () => {
   }
 
   for (const view of ["Day", "Week"]) {
-    test(`keeps a pinned ${view} slot and scroll position through local midnight`, async ({
+    test(`keeps a pinned ${view} slot and scroll position through local midnight @pg-webkit`, async ({
       page,
       emptyHousehold,
     }) => {
@@ -2121,7 +2121,7 @@ test.describe("Wall idle return", () => {
     await expect(page).toHaveURL(tasks);
   });
 
-  test("waits for the Calendar date picker and gives subsequent activity a full interval", async ({
+  test("waits for the Calendar date picker and gives subsequent activity a full interval @landscape", async ({
     page,
     emptyHousehold,
   }) => {
@@ -2307,7 +2307,7 @@ test.describe("Wall idle return", () => {
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
-  test("waits while a Tasks menu, draft, confirmation or save is open", async ({
+  test("waits while a Tasks menu, draft, confirmation or save is open @pg-webkit", async ({
     page,
     emptyHousehold,
   }) => {
@@ -2370,7 +2370,7 @@ test.describe("Wall idle return", () => {
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
-  test("waits for a completion write after the task menu closes", async ({
+  test("waits for a completion write after the task menu closes @tablet", async ({
     page,
     emptyHousehold,
   }) => {
@@ -3333,7 +3333,7 @@ test.describe("Local event editor", () => {
     await expect(earlier.getByRole("button", { name: "Edit event" })).toHaveCount(0);
   });
 
-  test("splits at the original slot and keeps earlier, moved and cancelled exceptions", async ({
+  test("splits at the original slot and keeps earlier, moved and cancelled exceptions @pg", async ({
     page,
     request,
     emptyHousehold,

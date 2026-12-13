@@ -4,24 +4,30 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 9 * * *"
+  workflow_dispatch:
+
+env:
+  E2E_MATRIX: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'quick' }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   components:
-    name: Components (${{ matrix.browser }}, ${{ matrix.shard }}/4)
+    name: Components (${{ matrix.browser }}, ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["1/4","2/4","3/4","4/4"]' || '["1/2","2/2"]') }}
     env:
       E2E_SUITE: components
     steps:
@@ -29,22 +35,27 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           browsers: ${{ matrix.browser }}
-      - run: pnpm test:e2e --project "${{ matrix.browser }} / *" --shard ${{ matrix.shard }}/4
+      - run: pnpm test:e2e --workers=2 --project "${{ matrix.browser }} / *" --shard "${{ matrix.shard }}"
 
       - uses: actions/upload-artifact@v6
         if: failure() && hashFiles('playwright-report/index.html') != ''
         with:
-          name: playwright-report-components-${{ matrix.browser }}-${{ matrix.shard }}
+          name: playwright-report-components-${{ matrix.browser }}-${{ strategy.job-index }}
           path: playwright-report/
 
   app:
-    name: App (${{ matrix.database }})
+    name: App (${{ matrix.database }}, ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        database: [sqlite, pg]
+        database: [sqlite]
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+        include: >-
+          ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+            && '[{"database":"pg","shard":"1/4"},{"database":"pg","shard":"2/4"},{"database":"pg","shard":"3/4"},{"database":"pg","shard":"4/4"}]'
+            || '[{"database":"pg","shard":"1/1"}]') }}
     services:
       postgres:
         image: ${{ matrix.database == 'pg' && 'postgres:18' || '' }}
@@ -82,10 +93,10 @@ jobs:
             echo "FRIDGEDOOR_PG_PASSWORD=fridgedoor"
           } >> "$GITHUB_ENV"
       - run: pnpm build
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --workers=2 --shard "${{ matrix.shard }}"
 
       - uses: actions/upload-artifact@v6
         if: failure() && hashFiles('playwright-report/index.html') != ''
         with:
-          name: playwright-report-app-${{ matrix.database }}
+          name: playwright-report-app-${{ matrix.database }}-${{ strategy.job-index }}
           path: playwright-report/

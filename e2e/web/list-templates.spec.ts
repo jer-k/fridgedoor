@@ -128,7 +128,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await expect(page.getByRole("textbox", { name: "Add items" })).toHaveValue("Draft oats");
 });
 
-test("retries identical saves and copies after the source and template disappear", async ({
+test("retries identical saves and copies after the source and template disappear @pg", async ({
   page,
   request,
   emptyHousehold,

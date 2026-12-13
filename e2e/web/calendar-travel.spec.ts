@@ -167,7 +167,7 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   expect((await getTravel(request, travelUrl)).travelMinutes).toBeNull();
 });
 
-test("updates departures through DST, occurrence moves, member changes and wake", async ({
+test("updates departures through DST, occurrence moves, member changes and wake @pg-landscape", async ({
   page,
   request,
   emptyHousehold,

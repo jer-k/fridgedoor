@@ -248,7 +248,7 @@ test.describe("dim clock timers", () => {
   }
 });
 
-test("keeps skewed displays in sync after reconnect and leaves finished timers visible", async ({
+test("keeps skewed displays in sync after reconnect and leaves finished timers visible @pg", async ({
   browser,
   page,
   emptyHousehold,
@@ -412,7 +412,7 @@ test("refetches after a cancel reaches the server at expiry and waits for an exp
   expect(writes).toEqual([`${endpoint}/cancel`, `${endpoint}/dismiss`]);
 });
 
-test("retries lost start and action replies and refreshes a version conflict without losing a draft", async ({
+test("retries lost start and action replies and refreshes a version conflict without losing a draft @pg", async ({
   page,
   request,
   emptyHousehold,

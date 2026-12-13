@@ -26,7 +26,7 @@ async function addHouseholdMember(request: APIRequestContext, origin = "") {
   expect(response.ok()).toBe(true);
 }
 
-test("finishes, undoes and skips tasks, switches views and receives live changes", async ({
+test("finishes, undoes and skips tasks, switches views and receives live changes @landscape", async ({
   page,
   request,
   emptyHousehold,
@@ -519,7 +519,7 @@ async function expectMenuWithoutNativeChrome(menu: Locator) {
   await expect(positioner).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 }
 
-test("toggles settled ordering, keeps completion feedback and restores order on undo on a phone", async ({
+test("toggles settled ordering, keeps completion feedback and restores order on undo on a phone @phone", async ({
   page,
   request,
 }, testInfo) => {
