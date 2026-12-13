@@ -8,6 +8,10 @@ an opaque `taskVersion` for its definition and assignments. Each entry in
 and slot. Capture these versions when the user chooses the action. A task
 editor's `version` serves a different endpoint.
 
+For a [personal routine](task-routines.md), read `GET /api/task-routine` and
+use the equivalent `step.occurrence.taskVersion` and `step.slot.slotVersion`
+from `steps`, `current`, or `next`.
+
 Use the slot with the selected member ID for a personal task. Use the slot
 with `memberId: null` for a shared task, including when the write names a
 member for credit. Copy the named member's `version` from `GET /api/members`

@@ -9,6 +9,7 @@ import {
   type TaskCompletionGuard,
   type TaskDetails,
   type VersionedTaskOccurrence,
+  type VersionedTaskRoutineStep,
 } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Option, Queue, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -85,6 +86,16 @@ const observe = (
   };
 };
 
+const observeRoutineStep = (
+  { occurrence, slot }: VersionedTaskRoutineStep,
+  actorVersion: string,
+): TaskCompletionGuard => ({
+  taskVersion: occurrence.taskVersion,
+  slotVersion: slot.slotVersion,
+  actorVersion,
+  operationId: SecureRandom.uuidV4Unsafe(),
+});
+
 const pg = process.env["TEST_DATABASE_URL"];
 
 describe.each([
@@ -94,6 +105,132 @@ describe.each([
     : [{ dialect: "Postgres", layer: Layer.unwrap(Effect.map(isolatedPostgresUrl(pg), server)) }]),
 ])("Guarded completion HTTP on $dialect", ({ layer: testServer }) => {
   layer(testServer, { buildPerTest: true, excludeTestServices: true })((it) => {
+    it.effect("guards a routine step that returns to pending after Done and Undo", () =>
+      Effect.gen(function* () {
+        const { members, tasks } = yield* client;
+        const ada = yield* members.create({ payload: adaDetails });
+        const sam = yield* members.create({ payload: samDetails });
+        const personal = { ...shared, completion: "each", assignees: [sam.id, ada.id] } as const;
+        yield* tasks.create({ payload: { id: once.taskId, ...personal, partsOfDay: ["evening"] } });
+        yield* tasks.create({ payload: { id: "mail", ...personal, position: 1 } });
+
+        const read = tasks.routine({
+          query: { ...zone, day: today.toString(), memberId: ada.id },
+        });
+
+        const assertMatchesBoard = Effect.fnUntraced(function* (step: VersionedTaskRoutineStep) {
+          const onBoard = yield* readOccurrence(
+            step.occurrence.taskId,
+            step.occurrence.occurrenceKey,
+          );
+
+          assert.equal(step.occurrence.id, onBoard.id);
+          assert.equal(step.occurrence.taskVersion, onBoard.taskVersion);
+          assert.deepEqual(
+            step.slot,
+            onBoard.slots.find(({ memberId }) => memberId === ada.id),
+          );
+        });
+
+        const initial = yield* read;
+        const { current, next } = initial;
+        assert.isNotNull(current);
+        assert.isNotNull(next);
+        assert.deepEqual(initial.steps, [current, next]);
+        assert.equal(current.occurrence.taskId, once.taskId);
+        assert.deepInclude(current.slot, { memberId: ada.id, status: "pending", at: null });
+        yield* assertMatchesBoard(current);
+        yield* assertMatchesBoard(next);
+
+        const stale = observeRoutineStep(current, ada.version);
+        const writeQuery = { ...zone, expectedPersonalSlot: ada.id };
+        const target = { ...once, memberId: ada.id, partOfDay: "evening" } as const;
+
+        const finish = (guard: TaskCompletionGuard) =>
+          tasks.complete({
+            query: { ...writeQuery, guard },
+            payload: { ...target, status: "done" },
+            responseMode: "response-only",
+          });
+
+        assert.equal((yield* finish(observeRoutineStep(current, ada.version))).status, 200);
+
+        const completed = yield* read;
+        const [done] = completed.steps;
+        assert.isDefined(done);
+        assert.equal(done.occurrence.id, current.occurrence.id);
+        assert.deepInclude(done.slot, { status: "done", completedBy: ada.id });
+        assert.isNotNull(done.slot.at);
+        assert.notEqual(done.slot.slotVersion, stale.slotVersion);
+        assert.deepEqual(completed.current, next);
+        assert.isNull(completed.next);
+        yield* assertMatchesBoard(done);
+
+        const undone = yield* tasks.undo({
+          query: { ...writeQuery, ...target, guard: observeRoutineStep(done, ada.version) },
+          responseMode: "response-only",
+        });
+
+        assert.equal(undone.status, 204);
+
+        const restored = yield* read;
+        const pending = restored.current;
+        assert.isNotNull(pending);
+        assert.deepEqual(restored.steps, [pending, next]);
+        assert.deepEqual(pending.occurrence, current.occurrence);
+        assert.deepInclude(pending.slot, { memberId: ada.id, status: "pending", at: null });
+        assert.notEqual(pending.slot.slotVersion, stale.slotVersion);
+        assert.notEqual(pending.slot.slotVersion, done.slot.slotVersion);
+        yield* assertMatchesBoard(pending);
+
+        assert.equal((yield* finish(stale)).status, 409);
+        assert.deepEqual(yield* read, restored);
+        assert.equal((yield* finish(observeRoutineStep(pending, ada.version))).status, 200);
+        assert.equal((yield* read).steps[0]?.slot.status, "done");
+      }),
+    );
+
+    it.effect("rejects a routine guard after the task definition changes", () =>
+      Effect.gen(function* () {
+        const { members, tasks } = yield* client;
+        const ada = yield* members.create({ payload: adaDetails });
+        const details = { ...shared, completion: "each" } as const;
+        const task = yield* tasks.create({ payload: { id: once.taskId, ...details } });
+
+        const read = tasks.routine({
+          query: { ...zone, day: today.toString(), memberId: ada.id },
+        });
+
+        const { current: displayed } = yield* read;
+        assert.isNotNull(displayed);
+        const stale = observeRoutineStep(displayed, ada.version);
+        const title = "Water the herbs";
+        yield* tasks.update({
+          params: { taskId: task.id },
+          payload: { ...details, title, version: task.version },
+        });
+
+        const { current: fresh } = yield* read;
+        assert.isNotNull(fresh);
+        assert.deepInclude(fresh.occurrence, { id: displayed.occurrence.id, title });
+        assert.notEqual(fresh.occurrence.taskVersion, stale.taskVersion);
+        assert.deepEqual(fresh.slot, displayed.slot);
+        assert.equal(fresh.occurrence.taskVersion, (yield* readOccurrence(task.id)).taskVersion);
+
+        const skip = (guard: TaskCompletionGuard) =>
+          tasks.complete({
+            query: { ...zone, expectedPersonalSlot: ada.id, guard },
+            payload: { ...once, memberId: ada.id, partOfDay: null, status: "skipped" },
+            responseMode: "response-only",
+          });
+
+        assert.equal((yield* skip(stale)).status, 409);
+        assert.deepEqual((yield* read).current, fresh);
+        assert.equal((yield* skip(observeRoutineStep(fresh, ada.version))).status, 200);
+        assert.equal((yield* read).steps[0]?.slot.status, "skipped");
+      }),
+    );
+
     it.effect("blocks delayed shared Skip and Undo while the board holds an old snapshot", () =>
       Effect.gen(function* () {
         const { members, tasks } = yield* client;

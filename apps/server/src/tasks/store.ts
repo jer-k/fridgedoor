@@ -434,14 +434,12 @@ const makeTaskStore = Effect.gen(function* () {
     );
   });
 
-  const occurrences = Effect.fn(function* ({
-    from,
-    to,
-    timeZone,
-    members,
-  }: typeof TaskOccurrenceQuery.Type) {
-    const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
-    const groups = yield* readOccurrenceGroups(range, members);
+  const readVersionedOccurrences = Effect.fnUntraced(function* (
+    range: OccurrenceRange,
+    memberIds: ReadonlyArray<string> | undefined,
+    acceptsTask?: (task: Task) => boolean,
+  ) {
+    const groups = yield* readOccurrenceGroups(range, memberIds, acceptsTask);
 
     const entries = yield* Effect.forEach(
       groups,
@@ -471,10 +469,19 @@ const makeTaskStore = Effect.gen(function* () {
       }),
     );
 
-    return entries
-      .flat()
-      .sort(compareOccurrences)
-      .map(({ occurrence }) => occurrence);
+    return entries.flat();
+  });
+
+  const occurrences = Effect.fn(function* ({
+    from,
+    to,
+    timeZone,
+    members,
+  }: typeof TaskOccurrenceQuery.Type) {
+    const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
+    const entries = yield* readVersionedOccurrences(range, members);
+
+    return entries.sort(compareOccurrences).map(({ occurrence }) => occurrence);
   }, readOccurrenceSnapshot);
 
   const routine = Effect.fn(function* (query: typeof TaskRoutineQuery.Type) {
@@ -483,7 +490,7 @@ const makeTaskStore = Effect.gen(function* () {
 
     if (member === undefined) return yield* new NotFound({ id: memberId });
 
-    const entries = yield* readPositionedOccurrences(
+    const entries = yield* readVersionedOccurrences(
       occurrenceDayRange(day, timeZone),
       [memberId],
       (task) => task.completion === "each" && task.assignees.includes(memberId),

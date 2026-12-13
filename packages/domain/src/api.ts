@@ -60,11 +60,11 @@ import {
   TaskErrors,
   TaskOccurrenceQuery,
   TaskOrder,
-  TaskRoutine,
   TaskRoutineQuery,
-  VersionedTaskOccurrence,
   TaskView,
   TaskViewDetails,
+  VersionedTaskOccurrence,
+  VersionedTaskRoutine,
 } from "./tasks.ts";
 import { WeatherGroup } from "./weather.ts";
 
@@ -375,7 +375,7 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
   }),
   HttpApiEndpoint.get("routine", "/api/task-routine", {
     query: TaskRoutineQuery,
-    success: TaskRoutine,
+    success: VersionedTaskRoutine,
     error: TaskErrors,
   }),
   HttpApiEndpoint.put("complete", "/api/task-completions", {
