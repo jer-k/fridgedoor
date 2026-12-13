@@ -11,7 +11,7 @@ import {
   type VersionedTaskOccurrence,
   type VersionedTaskRoutineStep,
 } from "@fridgedoor/domain/tasks";
-import { Effect, Layer, Option, Queue, Schema, Stream } from "effect";
+import { Clock, Effect, Layer, Option, Queue, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -23,17 +23,37 @@ import { isolatedPostgresUrl } from "./isolated-postgres.ts";
 
 const scheduler = SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void });
 
+const zone = { timeZone: "UTC" };
+
+const now = Temporal.Instant.from("2026-12-12T10:00:00Z");
+
+const today = now.toZonedDateTimeISO(zone.timeZone).toPlainDate();
+
 const server = (url: string) =>
-  HttpRouter.serve(apiLayer(scheduler), { disableListenLog: true, disableLogger: true }).pipe(
-    Layer.provide([FetchHttpClient.layer, IcsFeedPolicyLive, layerUrl(url)]),
-    Layer.provideMerge(NodeHttpServer.layerTest),
+  Layer.unwrap(
+    Effect.map(Clock.Clock, (live) => {
+      const clock: Clock.Clock = {
+        currentTimeMillisUnsafe: () => now.epochMilliseconds,
+        currentTimeMillis: Effect.succeed(now.epochMilliseconds),
+        currentTimeNanosUnsafe: () => now.epochNanoseconds,
+        currentTimeNanos: Effect.succeed(now.epochNanoseconds),
+        monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
+        monotonicTimeNanos: live.monotonicTimeNanos,
+        sleep: (duration) => live.sleep(duration),
+      };
+
+      return HttpRouter.serve(apiLayer(scheduler), {
+        disableListenLog: true,
+        disableLogger: true,
+        middleware: Effect.provideService(Clock.Clock, clock),
+      }).pipe(
+        Layer.provide([FetchHttpClient.layer, IcsFeedPolicyLive, layerUrl(url)]),
+        Layer.provideMerge(NodeHttpServer.layerTest),
+      );
+    }),
   );
 
 const client = HttpApiClient.make(FridgedoorApi);
-
-const zone = { timeZone: "UTC" };
-
-const today = Temporal.Now.plainDateISO("UTC");
 
 const occurrenceRange = {
   ...zone,
