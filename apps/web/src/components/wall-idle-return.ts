@@ -46,6 +46,8 @@ const Message = UiSchema.TaggedEnum({
   WokeDisplay: {},
 });
 
+const WallDisplayEvents = UiSchema.TaggedEnum({ Woke: {} });
+
 export function isWallIdleView(route: typeof AppRoute.Type) {
   return (
     !AppRoute.guards.NotFound(route) &&
@@ -325,6 +327,7 @@ export const WallIdleReturnNoDeps = Html.component({
   props: Schema.Struct({ route: AppRoute }),
   model: Model,
   message: Message,
+  events: WallDisplayEvents,
   restore: false,
 }).make({
   init: () => ({ availability: null, window: null, generation: 0, dimmed: false }),
@@ -392,7 +395,11 @@ export const WallIdleReturnNoDeps = Html.component({
 
       return $.evolve({ dimmed: dim, generation: $.model.generation + 1 });
     },
-    WokeDisplay: ($) => $.evolve({ dimmed: false, generation: $.model.generation + 1 }),
+    WokeDisplay: ($) => {
+      const next = $.evolve({ dimmed: false, generation: $.model.generation + 1 });
+
+      return $.model.dimmed ? next.emit(WallDisplayEvents.Woke()) : next;
+    },
   },
   parts: (p, model) => {
     const session = idleSession(model, p.props.route);

@@ -73,7 +73,15 @@ request and response readings as its approximate anchor. Clamp the
 display to zero and mark the timer expired locally when it reaches its
 deadline. Use the latest version for dismissal and refetch if the server
 returns a conflict. Leave paused timers at the supplied `remainingMs`.
-Announce state changes such as expiry once to assistive technology.
+On an active display, announce state changes such as expiry once to
+assistive technology.
+
+The dim clock quietly shows the number of finished timers. Expiry does
+not wake the display or trigger a spoken announcement. A clock that
+stays dim can count down offline from its last successful read and
+refreshes when the household stream reconnects. When no view is watching
+timers, the app discards the snapshot. The next dim session then waits
+for a fresh read so a timer dismissed elsewhere cannot reappear.
 
 The database stores the deadline or the paused remainder, so timers
 survive server restarts. The server derives expiry on demand without

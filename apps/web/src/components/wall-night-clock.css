@@ -25,6 +25,11 @@ body:has(.wall-night-clock) {
   line-height: 1.05;
 }
 
+.wall-night-finished-timers {
+  color: var(--fd-orchard-accent-dark);
+  font-size: clamp(1rem, 2vw, 1.5rem);
+}
+
 .wall-night-wake {
   position: absolute;
   inset: 0;

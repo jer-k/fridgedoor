@@ -25,7 +25,8 @@
   --fd-orchard-ink: light-dark(#292921, #f4efe4);
   --fd-orchard-muted: light-dark(#5d5a4b, #c3baaa);
   --fd-orchard-line: light-dark(#e9e6d8, #474239);
-  --fd-orchard-accent: light-dark(#265640, #a7d7b8);
+  --fd-orchard-accent-dark: #a7d7b8;
+  --fd-orchard-accent: light-dark(#265640, var(--fd-orchard-accent-dark));
   --fd-orchard-accent-surface: light-dark(#e7eee2, #304136);
   --fd-orchard-on-accent: var(--fd-orchard-canvas);
   --fd-orchard-control-border: light-dark(#898171, #938878);

@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
+import type { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
 import type { VersionedTaskOccurrence } from "@fridgedoor/domain/tasks";
 import {
   weatherAttribution,
@@ -35,6 +36,7 @@ function todayHttp(
     readSettings = () => ({ version: 0, unit: "celsius", location: null, canConfigure: false }),
     readWeather,
     readDepartures,
+    readTimers,
     readPreparation,
     openedChanges,
   }: {
@@ -42,6 +44,7 @@ function todayHttp(
     readonly readSettings?: () => typeof WeatherSettings.Type;
     readonly readWeather?: () => typeof HouseholdWeather.Type;
     readonly readDepartures?: (members: ReadonlyArray<string>) => void;
+    readonly readTimers?: () => Effect.Effect<typeof KitchenTimerList.Type> | void;
     readonly readPreparation?: (members: ReadonlyArray<string>) => void;
     readonly openedChanges?: () => void;
     readonly schedule?: {
@@ -66,6 +69,12 @@ function todayHttp(
         readDepartures?.(members);
 
         return respond(Response.json([]));
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/kitchen-timers" && url.search === "") {
+        const result = yield* readTimers?.() ?? Effect.succeed({ serverNowMs: 0, timers: [] });
+
+        return respond(Response.json(result));
       }
 
       if (request.method === "GET" && url.pathname === "/api/departure-preparation") {
@@ -139,6 +148,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
     const history = Router.memoryHistory(adaUrl);
     const reads: Array<ReadonlyArray<string>> = [];
     const departures: Array<ReadonlyArray<string>> = [];
+    let timerReads = 0;
     const preparation: Array<ReadonlyArray<string>> = [];
 
     yield* Effect.gen(function* () {
@@ -146,6 +156,10 @@ it.effect("starts from a Today member link and follows browser back and forward"
       yield* play.expect(person("Ada")).toHaveAttribute("aria-checked", "true");
       yield* play.expect(chore("Chore for ada")).toExist();
       yield* play.expect(chore("Chore for everyone")).toBeAbsent();
+      yield* play
+        .expect(HtmlLocator.role("button", { name: "Kitchen timers" }))
+        .toHaveText("Kitchen timersNo timers");
+      expect(timerReads).toBe(1);
       expect(reads).toEqual([["ada"], ["ada"]]);
       expect(departures).toEqual([["ada"]]);
       expect(preparation).toEqual([["ada"]]);
@@ -156,6 +170,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
       yield* play.expect(chore("Chore for ada")).toBeAbsent();
       yield* play.click(person("Everyone"));
       yield* play.expect(chore("Chore for everyone")).toExist();
+      expect(timerReads).toBe(1);
       expect(history.entries()).toEqual([adaUrl, maxUrl, allUrl]);
       expect(departures).toEqual([["ada"], ["max"], []]);
       expect(preparation).toEqual([["ada"], ["max"], []]);
@@ -177,6 +192,9 @@ it.effect("starts from a Today member link and follows browser back and forward"
           Router.memory({ routes: AppRoute, history }),
           todayHttp(Effect.succeed(household), (members) => reads.push(members), {
             readDepartures: (members) => departures.push(members),
+            readTimers: () => {
+              timerReads++;
+            },
             readPreparation: (members) => preparation.push(members),
           }),
           TestHost.layer(),
@@ -540,6 +558,71 @@ it.effect("refreshes visible weather by revision and pauses forecast polling unt
         Layer.mergeAll(
           http,
           Router.memory({ routes: AppRoute, history: Router.memoryHistory(today) }),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
+);
+
+it.effect("replaces a superseded timer read on household changes", () =>
+  Effect.gen(function* () {
+    const changes = yield* Queue.unbounded<Uint8Array>();
+    const staleList = yield* Deferred.make<typeof KitchenTimerList.Type>();
+    const changed = Queue.offer(changes, new TextEncoder().encode('data: "changed"\n\n'));
+
+    const pasta = {
+      id: "pasta",
+      name: "Pasta",
+      version: "30000000-0000-4000-a000-000000000001",
+      durationMs: 60000,
+      remainingMs: 60000,
+      deadlineMs: 60000,
+      state: "running",
+    } as const;
+
+    const running = { serverNowMs: 0, timers: [pasta] };
+
+    const paused = {
+      serverNowMs: 1,
+      timers: [{ ...pasta, state: "paused", deadlineMs: null }],
+    } as const;
+
+    let reads = 0;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
+      const timer = HtmlLocator.role("button", { name: "Kitchen timers" });
+
+      yield* play.expect(chore("Chore for everyone")).toExist();
+      yield* play.expect(timer).toHaveText("Kitchen timersPasta1:00");
+      yield* changed;
+      yield* Effect.yieldNow;
+      yield* TestHost.settle;
+      expect(reads).toBe(2);
+
+      yield* changed;
+      yield* Effect.yieldNow;
+      yield* TestHost.settle;
+      yield* play.expect(timer).toHaveText("Kitchen timers1 paused");
+      yield* Deferred.succeed(staleList, running);
+      yield* TestHost.settle;
+      yield* play.expect(timer).toHaveText("Kitchen timers1 paused");
+      expect(reads).toBe(3);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history: Router.memoryHistory(today) }),
+          todayHttp(Effect.succeed(household), () => undefined, {
+            changes: Stream.fromQueue(changes),
+            readTimers: () => {
+              reads++;
+
+              if (reads === 2) return Deferred.await(staleList);
+
+              return Effect.succeed(reads === 1 ? running : paused);
+            },
+          }),
           TestHost.layer(),
         ),
       ),

@@ -14,6 +14,7 @@ import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListCountdowns } from "#queries/countdowns";
 import { ListDeparturePreparation } from "#queries/departure-preparation";
 import { GetDinnerDay } from "#queries/dinners";
+import { ListKitchenTimers } from "#queries/kitchen-timers";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences } from "#queries/task-board";
 import { ListDepartures } from "#queries/travel";
@@ -120,7 +121,9 @@ export class RefreshToday extends Command.Service<RefreshToday>()("today/Refresh
       ListCalendars,
       ListMembers,
       GetDinnerDay,
-      ...(area === "all" ? [ListTaskOccurrences, ListCountdowns, GetWeatherSettings] : []),
+      ...(area === "all"
+        ? [ListTaskOccurrences, ListCountdowns, GetWeatherSettings, ListKitchenTimers]
+        : []),
     ];
   },
 }) {
@@ -337,6 +340,7 @@ export const TodayDashboardNoDeps = Html.component({
     memberId: Schema.optional(Id),
     taskViewId: Schema.optional(Schema.String),
     taskBoardHref: Schema.optional(Schema.String),
+    showKitchenTimers: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({
     visible: Schema.Boolean,
@@ -349,6 +353,7 @@ export const TodayDashboardNoDeps = Html.component({
   }),
   message: Message,
   events: TodayFilterEvents,
+  slots: ["kitchenTimers"],
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
@@ -915,6 +920,7 @@ export const TodayDashboardNoDeps = Html.component({
                 props: { now, locale, version: weatherSettings.version },
                 onEmit: { DetectedNewerWeather: () => Message.DetectedNewerWeather() },
               }),
+            h.props.showKitchenTimers && h.slots.kitchenTimers,
           ),
           !wall && OrchardIllustration(h),
           roster &&

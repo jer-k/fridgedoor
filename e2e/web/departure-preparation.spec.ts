@@ -268,6 +268,11 @@ test("shows live preparation and keeps the wall layout through countdown rollove
       data: { id: "trip", name: "Family trip", date: day.add({ days: 3 }).toString() },
     }),
   ).toBeOK();
+  await expect(
+    await request.post(`${emptyHousehold}/api/kitchen-timers`, {
+      data: { id: "dinner-timer", name: "Warm tortillas for family dinner", durationMs: 600_000 },
+    }),
+  ).toBeOK();
   await page.route(`${emptyHousehold}/api/weather/settings`, (route) =>
     route.fulfill({
       json: {
@@ -310,6 +315,8 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   const countdown = page.getByRole("region", { name: "Countdown", exact: true });
   const chores = page.getByRole("region", { name: "Chores" });
 
+  const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
+  await expect(timers).toContainText("Warm tortillas for family dinner");
   await expect(leave).toHaveText("Leave by 6:15 PM");
   await expect(countdown).toContainText("Family trip");
   await expect(dinner).toContainText("Vegetable tacos");
@@ -319,7 +326,16 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   const pending = chores.getByRole("checkbox", { checked: false });
   await expect(pending).toHaveCount(5);
 
-  for (const item of [weather, leave, relative, prep, dinner, countdown, ...(await pending.all())])
+  for (const item of [
+    weather,
+    leave,
+    relative,
+    prep,
+    dinner,
+    countdown,
+    timers,
+    ...(await pending.all()),
+  ])
     await expect(item).toBeInViewport({ ratio: 1 });
 
   await page.setViewportSize({ width: 320, height: 700 });
@@ -328,6 +344,7 @@ test("shows live preparation and keeps the wall layout through countdown rollove
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBe(0);
+  expect((await timers.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   expect((await prep.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await prep.tap();
   await page.clock.runFor(34);

@@ -2,6 +2,7 @@ import { Id } from "@fridgedoor/domain/calendar";
 import { Effect, Schema } from "effect";
 import { Command, Component, Head, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { KitchenTimers } from "../kitchen-timers/kitchen-timers.ts";
 import { AppRoute } from "../routes.ts";
 import { TodayDashboard, TodayFilterEvents } from "../today/today-dashboard.ts";
 
@@ -58,11 +59,13 @@ export const TodayPage = Html.component({
       const { view, density, member } = h.props.route.search;
 
       return TodayDashboard(h, {
+        slots: { kitchenTimers: KitchenTimers(h, { key: "kitchen-timers" }) },
         props: {
           timeZone,
           locale,
           density,
           memberId: member,
+          showKitchenTimers: true,
           taskViewId: view,
           taskBoardHref: AppRoute.Tasks.href({ search: { view, density } }),
         },
