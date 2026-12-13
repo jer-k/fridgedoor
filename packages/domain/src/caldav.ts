@@ -1,4 +1,6 @@
 import { Schema } from "effect";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { CalendarErrors } from "./calendar.ts";
 import { Id } from "./shared.ts";
 
 /** A built-in iCloud account or a user-supplied CalDAV endpoint. */
@@ -48,3 +50,32 @@ export class CalDavRequestFailed extends Schema.TaggedError<
   CalDavRequestFailed,
   { readonly brand: unique symbol }
 >()("CalDavRequestFailed", { message: Schema.String }) {}
+
+const accountParams = { accountId: Id };
+
+const caldavErrors = [
+  ...CalendarErrors,
+  CalDavRequestFailed.pipe(HttpApiSchema.status(422)),
+] as const;
+
+/** CalDAV account connection and discovery. Passwords are write-only. */
+export class CalDavGroup extends HttpApiGroup.make("caldav").add(
+  HttpApiEndpoint.get("listAccounts", "/api/caldav/accounts", {
+    success: Schema.Array(CalDavAccount),
+  }),
+  HttpApiEndpoint.post("connect", "/api/caldav/accounts", {
+    payload: ConnectCalDavAccount,
+    success: CalDavAccount.pipe(HttpApiSchema.status(201)),
+    error: caldavErrors,
+  }),
+  HttpApiEndpoint.delete("disconnect", "/api/caldav/accounts/:accountId", {
+    params: accountParams,
+    success: HttpApiSchema.NoContent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("listCalendars", "/api/caldav/accounts/:accountId/calendars", {
+    params: accountParams,
+    success: Schema.Array(CalDavCalendar),
+    error: caldavErrors,
+  }),
+) {}

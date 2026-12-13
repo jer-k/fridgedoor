@@ -2,7 +2,7 @@ import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListIcsFeedAliases } from "#queries/list-ics-feed-aliases";
 import { ListMembers } from "#queries/list-members";
 import { TimeZone } from "@fridgedoor/calendar/model";
-import { IcsFeedAliasId, IcsFeedAliasSubscription } from "@fridgedoor/domain/calendar";
+import { IcsFeedAliasId, IcsFeedAliasSubscription } from "@fridgedoor/domain/ics-feed-aliases";
 import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";

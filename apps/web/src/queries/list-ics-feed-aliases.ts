@@ -1,4 +1,4 @@
-import { IcsFeedAlias } from "@fridgedoor/domain/calendar";
+import { IcsFeedAlias } from "@fridgedoor/domain/ics-feed-aliases";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Api } from "../services/api.ts";

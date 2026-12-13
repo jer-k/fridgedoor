@@ -8,7 +8,7 @@ import {
   ZonedValue,
 } from "@fridgedoor/calendar/model";
 import { Effect, Schema, Struct } from "effect";
-import { HttpApiSchema } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { OccurrenceQuery } from "./calendar.ts";
 import { Conflict, Id, NotFound, Version } from "./shared.ts";
 
@@ -272,3 +272,104 @@ export const TaskErrors = [
   InvalidTaskRequest.pipe(HttpApiSchema.status(400)),
   UnknownTaskMember.pipe(HttpApiSchema.status(400)),
 ] as const;
+
+const precondition = { version: Version };
+
+const taskParams = { taskId: Id };
+
+const viewParams = { viewId: Id };
+
+const completionQuery = {
+  timeZone: TimeZone,
+  guard: Schema.optionalKey(
+    Schema.fromJsonString(TaskCompletionGuard).annotate({
+      description: "JSON object with observed task, slot, and actor versions and a retry ID.",
+    }),
+  ),
+  expectedPersonalSlot: Schema.optionalKey(
+    Id.annotate({
+      description: "Require memberId to match this member's current personal completion slot.",
+    }),
+  ),
+};
+
+/** Task definitions, expanded occurrences, and completion writes. */
+export class TasksGroup extends HttpApiGroup.make("tasks").add(
+  HttpApiEndpoint.get("list", "/api/tasks", { success: Schema.Array(Task) }),
+  HttpApiEndpoint.get("get", "/api/tasks/:taskId", {
+    params: taskParams,
+    success: Task,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.post("create", "/api/tasks", {
+    payload: Schema.Struct({ id: Id, ...TaskDetails.fields }),
+    success: Task.pipe(HttpApiSchema.status(201)),
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/tasks/:taskId", {
+    params: taskParams,
+    payload: Schema.Struct({ ...TaskDetails.fields, ...precondition }),
+    success: Task,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/tasks/:taskId", {
+    params: taskParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("reorder", "/api/task-order", {
+    payload: TaskOrder,
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.get("occurrences", "/api/task-occurrences", {
+    query: TaskOccurrenceQuery,
+    success: Schema.Array(VersionedTaskOccurrence),
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.get("routine", "/api/task-routine", {
+    query: TaskRoutineQuery,
+    success: VersionedTaskRoutine,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("complete", "/api/task-completions", {
+    query: completionQuery,
+    payload: TaskCompletion,
+    success: TaskCompletion,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.delete("undo", "/api/task-completions", {
+    query: {
+      taskId: Id,
+      occurrenceKey: Id,
+      partOfDay: Schema.optionalKey(PartOfDay),
+      memberId: Schema.optionalKey(Id),
+      ...completionQuery,
+    },
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+) {}
+
+/** Saved household task board views, including the two editable presets. */
+export class TaskViewsGroup extends HttpApiGroup.make("taskViews").add(
+  HttpApiEndpoint.get("list", "/api/task-views", { success: Schema.Array(TaskView) }),
+  HttpApiEndpoint.post("create", "/api/task-views", {
+    payload: Schema.Struct({ id: Id, ...TaskViewDetails.fields }),
+    success: TaskView.pipe(HttpApiSchema.status(201)),
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/task-views/:viewId", {
+    params: viewParams,
+    payload: Schema.Struct({ ...TaskViewDetails.fields, ...precondition }),
+    success: TaskView,
+    error: TaskErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/task-views/:viewId", {
+    params: viewParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: TaskErrors,
+  }),
+) {}
