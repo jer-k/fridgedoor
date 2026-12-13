@@ -1,4 +1,4 @@
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect } from "effect";
 import { SecureRandom } from "effect/crypto";
 import type { SqlClient } from "effect/sql";

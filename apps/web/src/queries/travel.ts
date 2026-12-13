@@ -1,4 +1,5 @@
-import { Departure, EventTravel, Id, OccurrenceQuery } from "@fridgedoor/domain/calendar";
+import { Departure, EventTravel, OccurrenceQuery } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Api } from "../services/api.ts";

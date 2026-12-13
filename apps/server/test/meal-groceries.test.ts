@@ -1,7 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer } from "effect";
 import {
   FetchHttpClient,

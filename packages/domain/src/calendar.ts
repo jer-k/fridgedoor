@@ -13,24 +13,7 @@ import {
 import { Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpApiSchema } from "effect/http-api";
-
-/** Nonempty string identifying a member, calendar or event UID. */
-export const Id = Schema.String.check(Schema.isNonEmpty());
-
-/** Opaque nonempty revision token supplied with conditional writes. */
-export const Version = Schema.String.check(Schema.isNonEmpty());
-
-/** Editable member display name and colour. The display name must be nonempty. */
-export const MemberDetails = Schema.Struct({
-  name: Schema.String.check(Schema.isNonEmpty()),
-  colour: Schema.String,
-});
-
-/** Decoded member details for creating or updating a household member. */
-export type MemberDetails = typeof MemberDetails.Type;
-
-/** Household member response with identity, display details and current revision token. */
-export const Member = Schema.Struct({ id: Id, ...MemberDetails.fields, version: Version });
+import { Conflict, Id, NotFound, Version } from "./shared.ts";
 
 /** Supported calendar origins in the API, including local data, ICS, Google and CalDAV. */
 export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav"]);
@@ -256,18 +239,6 @@ export const Departure = Schema.Struct({
   travelMinutes: TravelMinutes,
   departureInstant: UtcDateTime,
 });
-
-/** HTTP 404 for an unknown resource, identified by its ID or UID. */
-export class NotFound extends Schema.TaggedError<NotFound, { readonly brand: unique symbol }>()(
-  "NotFound",
-  { id: Id },
-) {}
-
-/** HTTP 409 when a write conflicts with the resource's current state. */
-export class Conflict extends Schema.TaggedError<Conflict, { readonly brand: unique symbol }>()(
-  "Conflict",
-  { id: Id },
-) {}
 
 /** HTTP 400 with a diagnostic for invalid calendar data or an unsupported operation. */
 export class InvalidCalendarRequest extends Schema.TaggedError<

@@ -1,7 +1,8 @@
 import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { it } from "@effect/vitest";
-import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
+import { Health } from "@fridgedoor/domain/health";
+import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect } from "effect";
 import { SettingsPageNoDeps } from "../../src/pages/settings.ts";
 

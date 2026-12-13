@@ -1,5 +1,4 @@
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
+import { Conflict, DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
 import type { KitchenTimer, StartKitchenTimer } from "@fridgedoor/domain/kitchen-timers";
 import { Array, Clock, Context, Effect, Layer, Order } from "effect";
 import { SecureRandom } from "effect/crypto";

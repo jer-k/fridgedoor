@@ -1,12 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { DateValue } from "@fridgedoor/calendar/model";
-import {
-  Conflict,
-  isAppEventUid,
-  NotFound,
-  StoredCalendar,
-  StoredEvent,
-} from "@fridgedoor/domain/calendar";
+import { isAppEventUid, StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Predicate, Result, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { newEventDraft } from "../../src/calendar/event-draft.ts";

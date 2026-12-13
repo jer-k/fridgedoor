@@ -1,4 +1,4 @@
-import type { Member } from "@fridgedoor/domain/calendar";
+import type { Member } from "@fridgedoor/domain/members";
 import type { TaskCompletionTarget, TaskOccurrence } from "@fridgedoor/domain/tasks";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";

@@ -1,6 +1,6 @@
 import { Event, instant, recurrenceKey } from "@fridgedoor/calendar/model";
 import { calendarTables, selectIds } from "@fridgedoor/calendar/sql";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import {
   InvalidPreparationRequest,
   PreparationAvailable,

@@ -17,6 +17,8 @@
     "./health": "./src/health.ts",
     "./kitchen-timers": "./src/kitchen-timers.ts",
     "./lists": "./src/lists.ts",
+    "./members": "./src/members.ts",
+    "./shared": "./src/shared.ts",
     "./task-recognition": "./src/task-recognition.ts",
     "./tasks": "./src/tasks.ts",
     "./weather": "./src/weather.ts"

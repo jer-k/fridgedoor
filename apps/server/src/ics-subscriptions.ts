@@ -8,7 +8,8 @@ import {
   syncIcsFeed,
 } from "@fridgedoor/calendar/sync";
 import type { CalendarWrite, IcsFeedAliasSubscription } from "@fridgedoor/domain/calendar";
-import { InvalidCalendarRequest, NotFound, PollIntervalSeconds } from "@fridgedoor/domain/calendar";
+import { InvalidCalendarRequest, PollIntervalSeconds } from "@fridgedoor/domain/calendar";
+import { NotFound } from "@fridgedoor/domain/shared";
 import { Config, Context, Effect, Layer, Predicate, Redacted, Result, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { HttpClient } from "effect/http";

@@ -2,7 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateValue } from "@fridgedoor/calendar/model";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
 import type { Change } from "@fridgedoor/domain/changes";
 import {
   AfterCompletionSchedule,

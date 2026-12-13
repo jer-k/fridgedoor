@@ -1,5 +1,6 @@
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
+import { Health } from "@fridgedoor/domain/health";
+import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect, Layer } from "effect";
 import { HttpServer, type HttpClient } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";

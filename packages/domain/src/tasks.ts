@@ -9,7 +9,8 @@ import {
 } from "@fridgedoor/calendar/model";
 import { Effect, Schema, Struct } from "effect";
 import { HttpApiSchema } from "effect/http-api";
-import { Conflict, Id, NotFound, OccurrenceQuery, Version } from "./calendar.ts";
+import { OccurrenceQuery } from "./calendar.ts";
+import { Conflict, Id, NotFound, Version } from "./shared.ts";
 
 /** Named times of day used by routines and task views. */
 export const PartOfDay = Schema.Literals(["morning", "afternoon", "evening"]);

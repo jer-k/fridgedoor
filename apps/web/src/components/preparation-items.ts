@@ -5,7 +5,7 @@ import {
 } from "#queries/departure-preparation";
 import { GetRecognitionReview } from "#queries/recognition-review";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
-import { Member } from "@fridgedoor/domain/calendar";
+import { Member } from "@fridgedoor/domain/members";
 import {
   PreparationChange,
   PreparationChecklist,

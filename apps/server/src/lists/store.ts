@@ -1,4 +1,4 @@
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import {
   AddListItemsResult,
   type AddListItems,

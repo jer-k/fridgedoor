@@ -2,12 +2,8 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { calendar, date, event, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import {
-  Conflict,
-  InvalidCalendarRequest,
-  NotFound,
-  ReadOnlyCalendar,
-} from "@fridgedoor/domain/calendar";
+import { InvalidCalendarRequest, ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Result, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";

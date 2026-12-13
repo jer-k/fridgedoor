@@ -1,5 +1,6 @@
 import { assert, expect, it } from "@effect/vitest";
-import { Conflict, Member } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
+import { Member } from "@fridgedoor/domain/members";
 import type { TaskRecognition } from "@fridgedoor/domain/task-recognition";
 import { OnceSchedule, type Task } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Predicate, Queue, Schema, Stream } from "effect";

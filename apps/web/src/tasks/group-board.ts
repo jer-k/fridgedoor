@@ -1,4 +1,4 @@
-import type { Member } from "@fridgedoor/domain/calendar";
+import type { Member } from "@fridgedoor/domain/members";
 import type { PartOfDay, TaskOccurrence, TaskSlot, TaskView } from "@fridgedoor/domain/tasks";
 import { dayLabel } from "./board-time.ts";
 

@@ -1,10 +1,9 @@
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import {
   defaultNightSchedule,
   type NightSchedule,
   type NightScheduleWrite,
 } from "@fridgedoor/domain/displays";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import { Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { nightSchedulesTable } from "./migrations/index.ts";

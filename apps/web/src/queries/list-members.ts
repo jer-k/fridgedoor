@@ -1,4 +1,4 @@
-import { Member } from "@fridgedoor/domain/calendar";
+import { Member } from "@fridgedoor/domain/members";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Api } from "../services/api.ts";

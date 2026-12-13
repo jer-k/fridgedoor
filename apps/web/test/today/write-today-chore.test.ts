@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
 import { TaskCompletionGuard, type TaskCompletionTarget } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";

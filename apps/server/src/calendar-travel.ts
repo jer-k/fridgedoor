@@ -1,6 +1,7 @@
 import { Event } from "@fridgedoor/calendar/model";
 import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
-import { Conflict, InvalidCalendarRequest, NotFound } from "@fridgedoor/domain/calendar";
+import { InvalidCalendarRequest } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import type { Departure, EventTravel, OccurrenceQuery } from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Predicate, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";

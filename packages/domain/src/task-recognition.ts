@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { Conflict, Id, NotFound } from "./calendar.ts";
-import { DatabaseUnavailable } from "./health.ts";
+import { Conflict, DatabaseUnavailable, Id, NotFound } from "./shared.ts";
 import { TaskCompletionTarget } from "./tasks.ts";
 
 const revision = Schema.String.check(Schema.isUUID());

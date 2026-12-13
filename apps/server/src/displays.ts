@@ -1,11 +1,10 @@
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import {
   defaultDisplayDetails,
   type DisplayDetails,
   type DisplayPreferences,
   type DisplayWrite,
 } from "@fridgedoor/domain/displays";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import { Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { displaysTable } from "./migrations/index.ts";

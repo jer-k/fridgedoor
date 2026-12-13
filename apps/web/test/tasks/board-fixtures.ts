@@ -2,7 +2,7 @@ import { EditorWriteError } from "../../src/tasks/editor-controls.ts";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
 import { UtcValue } from "@fridgedoor/calendar/model";
-import type { Member } from "@fridgedoor/domain/calendar";
+import type { Member } from "@fridgedoor/domain/members";
 import {
   OnceSchedule,
   type Task,

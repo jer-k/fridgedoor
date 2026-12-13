@@ -1,7 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
 import { defaultDisplayDetails, defaultNightSchedule } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Result, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";

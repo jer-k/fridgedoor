@@ -1,6 +1,6 @@
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
-import { Member, MemberDetails } from "@fridgedoor/domain/calendar";
+import { Member, MemberDetails } from "@fridgedoor/domain/members";
 import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";

@@ -3,7 +3,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Drawer } from "effect/ui/kit";
 import { TimeZone, Weekday } from "@fridgedoor/calendar/model";
-import { Member } from "@fridgedoor/domain/calendar";
+import { Member } from "@fridgedoor/domain/members";
 import { PartOfDay, Task, TaskDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Match, Result, Schema } from "effect";
 import { Api } from "../services/api.ts";

@@ -1,5 +1,4 @@
-import { Conflict } from "@fridgedoor/domain/calendar";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
+import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import {
   type HouseholdWeather,
   weatherAttribution,

@@ -3,7 +3,8 @@ import { assert, layer } from "@effect/vitest";
 import { CalendarStore, RemoteInstance, RemoteMaster } from "@fridgedoor/calendar/sql";
 import { calendar, date, event, floating, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict, NotFound, allocateAppEventUid } from "@fridgedoor/domain/calendar";
+import { allocateAppEventUid } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import {
   PreparationLink,
   PreparationUnavailable,

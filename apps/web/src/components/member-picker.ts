@@ -1,4 +1,5 @@
-import { Id, MemberDetails } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
+import { MemberDetails } from "@fridgedoor/domain/members";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";

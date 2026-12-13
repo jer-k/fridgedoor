@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Id } from "./calendar.ts";
+import { Id } from "./shared.ts";
 
 /** Whether Google Calendar is configured on the server, and whether the web redirect flow is available. */
 export const GoogleStatus = Schema.Struct({

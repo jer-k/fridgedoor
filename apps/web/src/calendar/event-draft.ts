@@ -12,7 +12,8 @@ import {
   ZonedValue,
   type Occurrence,
 } from "@fridgedoor/calendar/model";
-import { Id, isEditableEvent, RepeatFrequency, StoredEvent } from "@fridgedoor/domain/calendar";
+import { isEditableEvent, RepeatFrequency, StoredEvent } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
 import { Predicate, Result, Schema } from "effect";
 
 const isDateValue = Predicate.isTagged("Date");

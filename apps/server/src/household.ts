@@ -1,7 +1,9 @@
 import { Calendar } from "@fridgedoor/calendar/model";
 import { NotFound as StoreNotFound, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
-import { Conflict, NotFound, ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
-import type { CalendarSource, MemberDetails, StoredCalendar } from "@fridgedoor/domain/calendar";
+import { ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
+import type { CalendarSource, StoredCalendar } from "@fridgedoor/domain/calendar";
+import type { MemberDetails } from "@fridgedoor/domain/members";
 import { Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";

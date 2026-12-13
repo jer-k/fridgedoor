@@ -9,16 +9,15 @@ import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
   CalendarFeedUnavailable,
-  Conflict,
   IcsUploadTooLarge,
   InvalidCalendarRequest,
   isEditableEvent,
   isEditableSeries,
   isLocalEditCalendar,
-  NotFound,
   ReadOnlyCalendar,
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import type { GoogleNotConfigured } from "@fridgedoor/domain/google";
 import { ByteSize, Effect, Predicate, type Schema } from "effect";
 import { HttpIncomingMessage, HttpServerResponse } from "effect/http";

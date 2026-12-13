@@ -1,6 +1,5 @@
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
 import type { Countdown, CountdownWrite, NewCountdown } from "@fridgedoor/domain/countdowns";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import { Array, Context, Effect, Layer, Order } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";

@@ -1,5 +1,5 @@
 import { ListMembers } from "#queries/list-members";
-import type { Member } from "@fridgedoor/domain/calendar";
+import type { Member } from "@fridgedoor/domain/members";
 import { Effect, Layer, Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";

@@ -1,5 +1,5 @@
 import { DateString } from "@fridgedoor/calendar/model";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import type { DinnerDay, Meal } from "@fridgedoor/domain/dinners";
 import { GetDinnerDay, GetMeal, ListDinnerDays, ListMeals } from "#queries/dinners";
 import { DateNavigator } from "#components/date-navigator";

@@ -1,8 +1,7 @@
 import { DateString } from "@fridgedoor/calendar/model";
 import { calendarTables, selectIds } from "@fridgedoor/calendar/sql";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
 import type { PreparationCompletion } from "@fridgedoor/domain/departure-preparation";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import type {
   TaskRecognition,
   TaskRecognitionQuery,

@@ -16,21 +16,19 @@ import {
   Departure,
   EditSeries,
   EventTravel,
-  Id,
   IcsFeedAlias,
   IcsFeedAliasId,
   IcsFeedAliasSubscription,
   IcsUploadTooLarge,
   LocalEventRemoval,
-  Member,
-  MemberDetails,
   OccurrenceQuery,
   Series,
   StoredCalendar,
   StoredEvent,
   SubscriptionFeedError,
-  Version,
 } from "./calendar.ts";
+import { DatabaseUnavailable, Id, Version } from "./shared.ts";
+import { Member, MemberDetails } from "./members.ts";
 import { ChangesGroup } from "./changes.ts";
 import { CountdownsGroup } from "./countdowns.ts";
 import { DeparturePreparationGroup } from "./departure-preparation.ts";
@@ -47,7 +45,7 @@ import {
   GoogleStatus,
   StartGoogleAuthorization,
 } from "./google.ts";
-import { DatabaseUnavailable, Health } from "./health.ts";
+import { Health } from "./health.ts";
 import { KitchenTimersGroup } from "./kitchen-timers.ts";
 import { ListsGroup, ListTemplatesGroup } from "./lists.ts";
 import { TaskRecognitionGroup } from "./task-recognition.ts";

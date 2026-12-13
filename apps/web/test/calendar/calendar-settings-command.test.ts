@@ -1,11 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import {
-  Conflict,
   InvalidCalendarRequest,
-  NotFound,
   SubscriptionFeedError,
   type StoredCalendar,
 } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Schema } from "effect";
 import { HttpBody, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Query } from "effect/ui";

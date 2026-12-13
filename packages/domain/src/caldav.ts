@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Id } from "./calendar.ts";
+import { Id } from "./shared.ts";
 
 /** A built-in iCloud account or a user-supplied CalDAV endpoint. */
 export const CalDavKind = Schema.Literals(["icloud", "generic"]);

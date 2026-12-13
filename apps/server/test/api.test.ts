@@ -9,13 +9,12 @@ import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
   allocateAppEventUid,
   CalendarFeedUnavailable,
-  Conflict,
   IcsUploadTooLarge,
   InvalidCalendarRequest,
-  NotFound,
   ReadOnlyCalendar,
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import type { DatabaseDialect } from "@fridgedoor/domain/health";
 import {
   AfterCompletionSchedule,

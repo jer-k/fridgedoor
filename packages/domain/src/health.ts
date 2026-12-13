@@ -11,9 +11,3 @@ export class Health extends Schema.Class<Health, { readonly brand: unique symbol
   status: Schema.Literal("ok"),
   database: DatabaseDialect,
 }) {}
-
-/** Failure of the health probe, mapped to HTTP 503 by the system group. */
-export class DatabaseUnavailable extends Schema.TaggedError<
-  DatabaseUnavailable,
-  { readonly brand: unique symbol }
->()("DatabaseUnavailable", {}) {}
