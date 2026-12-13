@@ -1,8 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+  type Request,
+} from "@playwright/test";
 import { Schema } from "effect";
 import { Member } from "../../packages/domain/src/calendar.ts";
-import { TaskCompletionGuard, VersionedTaskOccurrence } from "../../packages/domain/src/tasks.ts";
+import {
+  OnceSchedule,
+  TaskCompletionGuard,
+  VersionedTaskOccurrence,
+  VersionedTaskRoutine,
+} from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
 
 async function addHouseholdMember(request: APIRequestContext, origin = "") {
@@ -759,6 +770,198 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-time-of-day${density}`);
+});
+
+async function holdNextRoutineRequest(page: Page, url: string) {
+  const held = Promise.withResolvers<Request>();
+  const release = Promise.withResolvers<void>();
+
+  await page.route(
+    url,
+    async (route) => {
+      held.resolve(route.request());
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+
+  return { request: held.promise, release: () => release.resolve() };
+}
+
+test("requires a fresh routine action when the displayed revisions change", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  const memberId = "ada";
+  const taskId = "brush-teeth";
+  const title = "Brush teeth";
+  const memberUrl = `${origin}/api/members/${memberId}`;
+  const recognitionUrl = `${origin}/api/task-recognition?taskId=${taskId}&memberId=${memberId}`;
+  const target = { taskId, occurrenceKey: "once", partOfDay: "morning", memberId };
+  const readRoutine = Schema.decodeUnknownSync(VersionedTaskRoutine);
+  const readMember = Schema.decodeUnknownSync(Member);
+  const readGuard = Schema.decodeUnknownSync(Schema.fromJsonString(TaskCompletionGuard));
+
+  const memberResponse = await request.post(`${origin}/api/members`, {
+    data: { id: memberId, name: "Ada", colour: "#367951" },
+  });
+
+  await expect(memberResponse).toBeOK();
+  const member = readMember(await memberResponse.json());
+
+  await expect(
+    await request.post(`${origin}/api/tasks`, {
+      data: {
+        id: taskId,
+        title,
+        assignees: [memberId],
+        completion: "each",
+        schedule: OnceSchedule.make({}),
+        partsOfDay: [target.partOfDay],
+        position: 0,
+      },
+    }),
+  ).toBeOK();
+
+  await page.goto(`${origin}/tasks?view=by-time-of-day`);
+  await page.getByRole("button", { name: "My routine", exact: true }).tap();
+  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  const mark = routine.getByRole("button", { name: `Mark ${title} done` });
+  const undo = routine.getByRole("button", { name: `Undo ${title} (Morning)`, exact: true });
+  const changed = routine.getByRole("alert").filter({ hasText: "Your steps changed." });
+  const firstRead = page.waitForResponse(`${origin}/api/task-routine?*`);
+  await routine.getByRole("button", { name: "Ada", exact: true }).tap();
+  const displayed = await firstRead;
+  const routineUrl = displayed.url();
+  const initial = readRoutine(await displayed.json());
+  expect(initial.current?.slot.at).toBeNull();
+  await expect(mark).toBeEnabled();
+
+  const writePattern = `${origin}/api/task-completions?*`;
+  const writeUrl = `${origin}/api/task-completions?${new URLSearchParams({ timeZone: initial.timeZone })}`;
+  const undoUrl = `${writeUrl}&${new URLSearchParams(target)}`;
+  const writes: Request[] = [];
+
+  page.on("request", (sent) => {
+    if (sent.url().startsWith(`${origin}/api/task-completions?`)) writes.push(sent);
+  });
+
+  const beforePreflight = await holdNextRoutineRequest(page, routineUrl);
+
+  const preflightRead = beforePreflight.request.then((sent) =>
+    page.waitForResponse((response) => response.request() === sent),
+  );
+
+  try {
+    await mark.tap();
+    await beforePreflight.request;
+    await expect(await request.put(writeUrl, { data: { ...target, status: "done" } })).toBeOK();
+    expect((await request.delete(undoUrl)).status()).toBe(204);
+  } finally {
+    beforePreflight.release();
+  }
+
+  await expect(changed).toBeVisible();
+  await expect(mark).toBeEnabled();
+  expect(writes).toHaveLength(0);
+  const restored = readRoutine(await (await preflightRead).json()).current;
+  expect(restored?.occurrence.id).toBe(initial.current?.occurrence.id);
+  expect(restored?.slot.at).toBeNull();
+  expect(restored?.slot.slotVersion).not.toBe(initial.current?.slot.slotVersion);
+  expect(await (await request.get(recognitionUrl)).json()).toEqual([]);
+
+  await mark.tap();
+  await expect(undo).toBeEnabled();
+  const completed = readRoutine(await (await request.get(routineUrl)).json()).steps[0];
+  expect(completed?.slot.status).toBe("done");
+  expect(writes).toHaveLength(1);
+
+  const beforeUndo = await holdNextRoutineRequest(page, writePattern);
+
+  const undoConflict = page.waitForResponse(
+    (response) => response.request().method() === "DELETE" && response.status() === 409,
+  );
+
+  try {
+    await undo.tap();
+    const sent = await beforeUndo.request;
+    const query = new URL(sent.url()).searchParams;
+    expect(sent.method()).toBe("DELETE");
+    expect(query.get("expectedPersonalSlot")).toBe(memberId);
+    expect(readGuard(query.get("guard"))).toMatchObject({
+      taskVersion: completed?.occurrence.taskVersion,
+      slotVersion: completed?.slot.slotVersion,
+      actorVersion: member.version,
+    });
+
+    expect((await request.delete(undoUrl)).status()).toBe(204);
+    await expect(await request.put(writeUrl, { data: { ...target, status: "done" } })).toBeOK();
+  } finally {
+    beforeUndo.release();
+  }
+
+  await undoConflict;
+  await expect(changed).toBeVisible();
+  await expect(undo).toBeEnabled();
+  expect(await (await request.get(recognitionUrl)).json()).toHaveLength(1);
+
+  await undo.tap();
+  await expect(mark).toBeEnabled();
+  const pending = readRoutine(await (await request.get(routineUrl)).json()).current;
+  expect(pending?.slot.at).toBeNull();
+
+  const beforeDone = await holdNextRoutineRequest(page, writePattern);
+
+  const doneConflict = page.waitForResponse(
+    (response) => response.request().method() === "PUT" && response.status() === 409,
+  );
+
+  try {
+    await mark.tap();
+    const sent = await beforeDone.request;
+    const query = new URL(sent.url()).searchParams;
+    expect(sent.method()).toBe("PUT");
+    expect(query.get("expectedPersonalSlot")).toBe(memberId);
+    expect(readGuard(query.get("guard"))).toMatchObject({
+      taskVersion: pending?.occurrence.taskVersion,
+      slotVersion: pending?.slot.slotVersion,
+      actorVersion: member.version,
+    });
+
+    await expect(
+      await request.put(memberUrl, {
+        data: { name: "Ada Updated", colour: member.colour, version: member.version },
+      }),
+    ).toBeOK();
+  } finally {
+    beforeDone.release();
+  }
+
+  await doneConflict;
+  await expect(changed).toBeVisible();
+  await expect(mark).toBeEnabled();
+  expect(await (await request.get(recognitionUrl)).json()).toEqual([]);
+
+  await page.route(
+    writePattern,
+    async (route) => {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await mark.tap();
+  await expect(routine.getByRole("alert")).toHaveText(/Couldn’t confirm that change/);
+  await expect(undo).toBeEnabled();
+  expect(await (await request.get(recognitionUrl)).json()).toHaveLength(1);
+  expect(writes.map((sent) => sent.method())).toEqual(["PUT", "DELETE", "DELETE", "PUT", "PUT"]);
+  expect(
+    new Set(
+      writes.map((sent) => readGuard(new URL(sent.url()).searchParams.get("guard")).operationId),
+    ).size,
+  ).toBe(writes.length);
 });
 
 for (const change of ["roster reflow", "action change", "task removal", "cancellation"] as const) {

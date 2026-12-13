@@ -1,12 +1,13 @@
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
-import { Id } from "@fridgedoor/domain/calendar";
+import { Id, Member } from "@fridgedoor/domain/calendar";
 import {
+  TaskCompletionGuard,
   TaskRoutineQuery,
   TaskSlot,
-  type TaskRoutine as RoutineData,
-  type TaskRoutineStep,
+  type VersionedTaskRoutine as RoutineData,
+  type VersionedTaskRoutineStep as RoutineStep,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -15,7 +16,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { Api } from "../services/api.ts";
 import { dayLabel, localDay } from "./board-time.ts";
-import { writeTaskCompletion } from "./task-completion.ts";
+import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
 import "./task-routine.css";
 
 const Scope = Schema.Struct({
@@ -28,6 +29,11 @@ const StepAction = Schema.Struct({
   occurrenceId: Id,
   status: Schema.Literals(["done", "undo"]),
   finishedAt: TaskSlot.fields.at,
+  observed: Schema.Struct({
+    taskVersion: TaskCompletionGuard.fields.taskVersion,
+    slotVersion: TaskCompletionGuard.fields.slotVersion,
+    actorVersion: Member.fields.version,
+  }),
 });
 
 const WriteIssue = Schema.Literals(["changed", "unavailable"]);
@@ -46,7 +52,7 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
   IgnoredRepeat: {},
 });
 
-const finished = ({ slot }: TaskRoutineStep) => slot.status === "done" || slot.status === "skipped";
+const finished = ({ slot }: RoutineStep) => slot.status === "done" || slot.status === "skipped";
 
 function targetStep(routine: RoutineData, action: typeof StepAction.Type) {
   if (routine.day !== action.day || routine.memberId !== action.memberId) return undefined;
@@ -56,7 +62,11 @@ function targetStep(routine: RoutineData, action: typeof StepAction.Type) {
       ? routine.current
       : routine.steps.find((step) => finished(step) && step.occurrence.id === action.occurrenceId);
 
-  return step?.occurrence.id === action.occurrenceId && step.slot.at === action.finishedAt
+  return step?.occurrence.id === action.occurrenceId &&
+    step.slot.memberId === action.memberId &&
+    step.slot.at === action.finishedAt &&
+    step.occurrence.taskVersion === action.observed.taskVersion &&
+    step.slot.slotVersion === action.observed.slotVersion
     ? step
     : undefined;
 }
@@ -83,7 +93,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
   static readonly layer = this.toLayer(
     Effect.map(Api, (api) =>
       Effect.fnUntraced(function* ({ timeZone, ...action }) {
-        const { memberId, day, status } = action;
+        const { memberId, day, status, observed } = action;
 
         const write = Effect.gen(function* () {
           const today = yield* Clock.currentTimeMillis;
@@ -107,6 +117,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
             target: { taskId, occurrenceKey, partOfDay, memberId },
             timeZone,
             expectedPersonalSlot: memberId,
+            guard: taskCompletionGuard(observed),
           });
         });
 
@@ -139,7 +150,7 @@ const partNames = {
   evening: "Evening",
 } as const;
 
-const partName = ({ partOfDay }: TaskRoutineStep["occurrence"]) =>
+const partName = ({ partOfDay }: RoutineStep["occurrence"]) =>
   partOfDay === null ? "Anytime" : partNames[partOfDay];
 
 const Routine = Html.component({
@@ -219,11 +230,11 @@ export const TaskRoutineNoDeps = Routine.make({
       )
         return $.model;
 
-      const members = currentResult($.queries.members);
+      const member = currentResult($.queries.members)?.find(({ id }) => id === memberId);
       const routine = currentResult($.queries.routine);
 
       if (
-        !members?.some(({ id }) => id === memberId) ||
+        member?.version !== action.observed.actorVersion ||
         routine === undefined ||
         targetStep(routine, action) === undefined
       )
@@ -236,6 +247,7 @@ export const TaskRoutineNoDeps = Routine.make({
           occurrenceId: action.occurrenceId,
           finishedAt: action.finishedAt,
           status: action.status,
+          observed: action.observed,
           timeZone,
         }).pipe(Command.afterRefetch("5 seconds")),
       );
@@ -289,7 +301,7 @@ export const TaskRoutineNoDeps = Routine.make({
         : undefined;
 
     const stepButton = (
-      { occurrence, slot }: TaskRoutineStep,
+      { occurrence, slot }: RoutineStep,
       status: (typeof StepAction.Type)["status"],
     ) =>
       h.button
@@ -318,6 +330,11 @@ export const TaskRoutineNoDeps = Routine.make({
                 occurrenceId: occurrence.id,
                 status,
                 finishedAt: slot.at,
+                observed: {
+                  taskVersion: occurrence.taskVersion,
+                  slotVersion: slot.slotVersion,
+                  actorVersion: selected.version,
+                },
               })
             : undefined,
         )
