@@ -70,14 +70,28 @@ curl --request DELETE --get "$base/api/task-completions" \
   change. A later transition on the same slot, including one made by a legacy
   client, a routine, or linked departure preparation, expires the retry. The
   task and named actor versions must also remain current.
-- Malformed or incomplete guards return HTTP 400. Omitting the guard retains
-  legacy behavior, including existing timing and cycle rules. Legacy writes
+- Malformed or incomplete guards return HTTP 400. A missing task or a stale
+  task revision returns 409 before the server resolves its slots. With a
+  current task revision, an invalid part of day, missing or unassigned
+  personal member, or invalid occurrence key returns 400. Correct the
+  target before sending another request. A valid date that no longer
+  identifies the current after-completion cycle returns 409 for a new
+  completion. An earlier cycle cannot be undone while a later one has
+  activity. The routine's separate `expectedPersonalSlot` check still
+  returns 409 on a mismatch.
+- Omitting the guard retains legacy behavior, including existing timing
+  and cycle rules. Legacy writes
   can still replace an earlier completion. Conditional writes protect actions
   from clients that send an observed guard.
 
 Migration 22 stores the latest revision and, for guarded writes, its retry
 receipt. It allocates at most one row when a slot is written. Undone slots
 retain their revision so an old pending snapshot cannot become valid again.
-A long-running recurring task can therefore
-accumulate rows in proportion to the keys it touches. Removing the task removes
-its revision rows. The endpoint retains the latest receipt for each slot.
+A long-running recurring task can therefore accumulate rows in proportion
+to the keys it touches. Removing the task removes its revision rows.
+
+A new guarded operation records its own receipt and advances the slot
+revision even if the requested status and credit already match. An exact
+retry does neither. Use the revision returned by the API for the action
+you are taking. A linked preparation checklist has its own revision for
+checking off a chore and undoing that change.

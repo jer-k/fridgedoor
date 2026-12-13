@@ -4,6 +4,7 @@ import { DateValue } from "@fridgedoor/calendar/model";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict, type Change } from "@fridgedoor/domain/calendar";
 import {
+  AfterCompletionSchedule,
   OnceSchedule,
   RepeatingSchedule,
   type TaskCompletionGuard,
@@ -543,6 +544,142 @@ describe.each([
         });
         yield* assertStale(beforeDelete);
         assert.deepInclude((yield* readOccurrence(once.taskId)).slots[0], { status: "pending" });
+      }),
+    );
+
+    it.effect("rejects malformed targets only after checking the task revision", () =>
+      Effect.gen(function* () {
+        const { tasks, members } = yield* client;
+        const ada = yield* members.create({ payload: adaDetails });
+        const sam = yield* members.create({ payload: samDetails });
+        const personal = { ...shared, completion: "each" } as const;
+        const task = yield* tasks.create({ payload: { id: once.taskId, ...personal } });
+        const before = yield* readOccurrence(task.id);
+        const guard = observe(before, ada.version, ada.id);
+        const target = { ...once, memberId: ada.id, partOfDay: null } as const;
+
+        for (const invalid of [
+          { ...once, memberId: ada.id, partOfDay: "morning" },
+          { ...once, memberId: sam.id },
+          once,
+          { ...once, memberId: ada.id, occurrenceKey: "never" },
+        ] as const) {
+          const put = yield* tasks.complete({
+            query: { ...zone, guard },
+            payload: { memberId: null, partOfDay: null, ...invalid, status: "done" },
+            responseMode: "response-only",
+          });
+
+          const del = yield* tasks.undo({
+            query: { ...zone, guard, ...invalid },
+            responseMode: "response-only",
+          });
+
+          assert.equal(put.status, 400);
+          assert.equal(del.status, 400);
+        }
+
+        assert.deepEqual(yield* readOccurrence(task.id), before);
+        yield* tasks.update({
+          params: { taskId: task.id },
+          payload: {
+            ...personal,
+            version: task.version,
+            partsOfDay: ["morning"],
+            assignees: [sam.id],
+          },
+        });
+        const current = yield* readOccurrence(task.id);
+
+        const stale = yield* tasks.complete({
+          query: { ...zone, guard },
+          payload: { ...target, status: "done" },
+          responseMode: "response-only",
+        });
+
+        const undo = yield* tasks.undo({
+          query: { ...zone, ...once, guard, memberId: ada.id },
+          responseMode: "response-only",
+        });
+
+        assert.equal(stale.status, 409);
+        assert.equal(undo.status, 409);
+        assert.deepEqual(yield* readOccurrence(task.id), current);
+      }),
+    );
+
+    it.effect("replays the final slot across cycle advancement and guards reverse-order undo", () =>
+      Effect.gen(function* () {
+        const { tasks, members } = yield* client;
+        const ada = yield* members.create({ payload: adaDetails });
+        const sam = yield* members.create({ payload: samDetails });
+        const taskId = "cycle";
+        const first = today.toString();
+        const second = today.add({ days: 1 }).toString();
+        yield* tasks.create({
+          payload: {
+            ...shared,
+            id: taskId,
+            completion: "each",
+            assignees: [ada.id, sam.id],
+            schedule: AfterCompletionSchedule.make({ start: first, everyDays: 1 }),
+          },
+        });
+        const read = tasks.occurrences({ query: occurrenceRange });
+
+        const action = (row: VersionedTaskOccurrence, member: typeof ada) => {
+          const guard = observe(row, member.version, member.id);
+          const target = { taskId, occurrenceKey: row.occurrenceKey, memberId: member.id };
+
+          return {
+            complete: tasks.complete({
+              query: { ...zone, guard },
+              payload: { ...target, partOfDay: null, status: "done" },
+              responseMode: "response-only",
+            }),
+            undo: tasks.undo({
+              query: { ...zone, ...target, guard },
+              responseMode: "response-only",
+            }),
+          };
+        };
+
+        const initial = yield* readOccurrence(taskId, first);
+        const malformed = action({ ...initial, occurrenceKey: "2026-02-30" }, ada);
+
+        assert.equal((yield* malformed.complete).status, 400);
+        assert.equal((yield* malformed.undo).status, 400);
+
+        const finish = action(initial, sam).complete;
+        assert.equal((yield* action(initial, ada).complete).status, 200);
+        assert.equal((yield* finish).status, 200);
+        const advanced = yield* read;
+        assert.deepEqual(
+          advanced.map((row) => row.occurrenceKey),
+          [first, second],
+        );
+        assert.equal((yield* finish).status, 200);
+        assert.deepEqual(yield* read, advanced);
+
+        const undoFirst = action(yield* readOccurrence(taskId, first), sam).undo;
+        const next = yield* readOccurrence(taskId, second);
+        const staleNext = action(next, sam).complete;
+        assert.equal((yield* action(next, ada).complete).status, 200);
+        const later = yield* read;
+        assert.equal((yield* undoFirst).status, 409);
+        assert.equal((yield* finish).status, 200);
+        assert.deepEqual(yield* read, later);
+
+        assert.equal((yield* action(yield* readOccurrence(taskId, second), ada).undo).status, 204);
+        assert.equal((yield* undoFirst).status, 204);
+        const restored = yield* read;
+        assert.deepEqual(
+          restored.map((row) => row.occurrenceKey),
+          [first],
+        );
+        assert.equal((yield* finish).status, 409);
+        assert.equal((yield* staleNext).status, 409);
+        assert.deepEqual(yield* read, restored);
       }),
     );
 

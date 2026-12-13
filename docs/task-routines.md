@@ -48,12 +48,14 @@ HTTP client can follow the same flow with no browser state.
    the same member ID in the query for both PUT and DELETE. The server checks
    `guard` and `expectedPersonalSlot` independently inside the write transaction
    and returns HTTP 409 if either fails. `expectedPersonalSlot` requires the
-   task to still have that member's personal slot for the specified part of day.
+   supplied `memberId` to match the expected member and the task to still
+   have that member's personal slot for the specified part of day.
    For an Anytime step send `null` as `partOfDay` in the PUT body and omit it on
    DELETE.
 
    Set `done_guard` and `undo_guard` to the JSON guard for each separate action.
-   Build the Undo guard from the finished step returned after Done.
+   The Done response contains the completion. Refetch the routine and
+   build the Undo guard from the finished step in that new snapshot.
 
    ```sh
    curl -fsS -X PUT "$base/api/task-completions" \
@@ -72,8 +74,10 @@ HTTP client can follow the same flow with no browser state.
      --data-urlencode "guard=$undo_guard"
    ```
 
-4. Refetch the routine after either write, including after an uncertain
-   response. Update the date at local midnight. A client can also follow
+4. Refetch the routine after either write. If the reply was lost, you can
+   first [retry the identical request](task-completions.md#conflicts-and-retries)
+   with its original guard and operation ID. Update the date at local
+   midnight. A client can also follow
    `GET /api/changes` to refetch on household changes.
 
 For ordinary task-board writes, omit `expectedPersonalSlot`. A PUT can use

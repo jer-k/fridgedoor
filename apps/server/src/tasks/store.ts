@@ -1,3 +1,4 @@
+import { DateString } from "@fridgedoor/calendar/model";
 import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import type { PreparationCompletion } from "@fridgedoor/domain/departure-preparation";
@@ -143,6 +144,11 @@ function groupTasks(rows: ReadonlyArray<TaskRow>) {
 }
 
 const isAfterCompletion = Predicate.isTagged("AfterCompletion");
+
+const isCycleDate = Schema.is(DateString);
+
+const invalidCycle = () =>
+  new InvalidTaskRequest({ message: "The occurrence key does not identify a valid task cycle" });
 
 const isPreparationTask = (task: Task) =>
   Predicate.isTagged(task.schedule, "Once") &&
@@ -532,8 +538,6 @@ const makeTaskStore = Effect.gen(function* () {
   ): Effect.fn.Return<CompletionOperation | undefined, Conflict | SqlError.SqlError> {
     const stale = new Conflict({ id: task.id });
 
-    if ((yield* observedTaskVersion(task)) !== guard.taskVersion) return yield* stale;
-
     const actor = memberId ?? null;
     const memberIds = new Set(task.assignees);
 
@@ -588,6 +592,10 @@ const makeTaskStore = Effect.gen(function* () {
       { expectedPersonalSlot, preparation, guard }: CompletionOptions,
     ) {
       const { taskId, occurrenceKey, partOfDay, memberId } = target;
+
+      if (guard !== undefined && (yield* observedTaskVersion(task)) !== guard.taskVersion)
+        return yield* new Conflict({ id: taskId });
+
       const resolvedSlot = completionSlot(task, target);
 
       if (
@@ -601,6 +609,12 @@ const makeTaskStore = Effect.gen(function* () {
       const part = partOfDay ?? "";
       const actor = slot === "" ? (memberId ?? null) : slot;
       const key: SlotKey = { occurrence_key: occurrenceKey, part_of_day: part, slot };
+
+      if (isAfterCompletion(task.schedule)) {
+        if (!isCycleDate(occurrenceKey)) return yield* invalidCycle();
+      } else if (!(yield* Effect.fromResult(validCompletionKey(task, occurrenceKey, [], zone)))) {
+        return yield* invalidCycle();
+      }
 
       const operation =
         guard === undefined
@@ -646,16 +660,13 @@ const makeTaskStore = Effect.gen(function* () {
         existing !== undefined && existing.status === status && existing.completed_by === actor;
 
       if (
-        !isAfterCompletion(task.schedule) ||
-        existing === undefined ||
-        (status !== undefined && !repeated)
+        isAfterCompletion(task.schedule) &&
+        (existing === undefined || (status !== undefined && !repeated))
       ) {
         const valid = yield* Effect.fromResult(validCompletionKey(task, occurrenceKey, rows, zone));
 
         if (!valid)
-          return yield* new InvalidTaskRequest({
-            message: "The occurrence key does not identify a valid task cycle",
-          });
+          return yield* guard === undefined ? invalidCycle() : new Conflict({ id: taskId });
       }
 
       if (status === undefined) {
@@ -746,17 +757,9 @@ const makeTaskStore = Effect.gen(function* () {
         if (shouldNotify) yield* store.notifyChange;
       });
 
-      const stale = () => new Conflict({ id: target.taskId });
-
       return yield* guard === undefined
         ? apply
-        : apply.pipe(
-            Effect.catchTags({
-              InvalidTaskRequest: stale,
-              UnknownTaskMember: stale,
-              NotFound: stale,
-            }),
-          );
+        : apply.pipe(Effect.catchTag("NotFound", () => new Conflict({ id: target.taskId })));
     },
     sql.withTransaction,
     Effect.catchTag("SqlError", Effect.die),
