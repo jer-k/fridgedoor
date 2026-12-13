@@ -33,6 +33,7 @@ import {
   Version,
 } from "./calendar.ts";
 import { CountdownsGroup } from "./countdowns.ts";
+import { DeparturePreparationGroup } from "./departure-preparation.ts";
 import { DinnersGroup, MealsGroup } from "./dinners.ts";
 import { DisplaysGroup } from "./displays.ts";
 import {
@@ -418,6 +419,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   CalendarsGroup,
   IcsFeedAliasesGroup,
   EventsGroup,
+  DeparturePreparationGroup,
   GoogleGroup,
   CalDavGroup,
   TasksGroup,

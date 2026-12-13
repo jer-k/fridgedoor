@@ -9,6 +9,7 @@
     "./calendar": "./src/calendar.ts",
     "./caldav": "./src/caldav.ts",
     "./countdowns": "./src/countdowns.ts",
+    "./departure-preparation": "./src/departure-preparation.ts",
     "./dinners": "./src/dinners.ts",
     "./displays": "./src/displays.ts",
     "./google": "./src/google.ts",

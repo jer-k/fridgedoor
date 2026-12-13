@@ -1,4 +1,5 @@
 import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
+import { PreparationLink } from "../../packages/domain/src/departure-preparation.ts";
 import {
   OnceSchedule,
   RepeatingSchedule,
@@ -118,59 +119,234 @@ test("serves the SPA and allows task completion, undo and reordering without sig
   }
 });
 
-test("matches the 200th member in task occurrences and rejects a 201st filter ID", async ({
-  request,
-}) => {
-  expect(await (await request.get("/api/members")).json()).toEqual([]);
+test.describe("shared workerd roster", () => {
+  test.describe.configure({ mode: "default" });
 
-  const memberId = crypto.randomUUID();
-  const taskId = crypto.randomUUID();
-  const memberPath = `/api/members/${memberId}`;
-  const taskPath = `/api/tasks/${taskId}`;
+  test("matches the 200th member in task occurrences and rejects a 201st filter ID", async ({
+    request,
+  }) => {
+    expect(await (await request.get("/api/members")).json()).toEqual([]);
 
-  const member = await request.post("/api/members", {
-    data: { id: memberId, name: "Ada", colour: "blue" },
-  });
+    const memberId = crypto.randomUUID();
+    const taskId = crypto.randomUUID();
+    const memberPath = `/api/members/${memberId}`;
+    const taskPath = `/api/tasks/${taskId}`;
 
-  expect(member.status()).toBe(201);
-  const { version: memberVersion } = await member.json();
-
-  const task = await request.post("/api/tasks", {
-    data: {
-      id: taskId,
-      title: "Water plants",
-      assignees: [memberId],
-      partsOfDay: [],
-      schedule: OnceSchedule.make({}),
-      completion: "each",
-      position: 0,
-    },
-  });
-
-  expect(task.status()).toBe(201);
-  const { version } = await task.json();
-
-  try {
-    const params = new URLSearchParams({
-      from: "2026-01-01T00:00:00Z",
-      to: "2026-01-02T00:00:00Z",
-      timeZone: "UTC",
+    const member = await request.post("/api/members", {
+      data: { id: memberId, name: "Ada", colour: "blue" },
     });
 
-    for (let i = 0; i < 199; i++) params.append("members", `member-${i}`);
-    params.append("members", memberId);
+    expect(member.status()).toBe(201);
+    const { version: memberVersion } = await member.json();
 
-    const filtered = await request.get("/api/task-occurrences", { params });
-    expect(filtered.status()).toBe(200);
-    const occurrences: ReadonlyArray<TaskOccurrence> = await filtered.json();
-    expect(occurrences.find((item) => item.taskId === taskId)?.slots).toMatchObject([{ memberId }]);
+    const task = await request.post("/api/tasks", {
+      data: {
+        id: taskId,
+        title: "Water plants",
+        assignees: [memberId],
+        partsOfDay: [],
+        schedule: OnceSchedule.make({}),
+        completion: "each",
+        position: 0,
+      },
+    });
 
-    const over = new URLSearchParams([["members", "overflow"], ...params]);
-    expect((await request.get("/api/task-occurrences", { params: over })).status()).toBe(400);
-  } finally {
-    await request.delete(taskPath, { params: { version } });
-    await request.delete(memberPath, { params: { version: memberVersion } });
-  }
+    expect(task.status()).toBe(201);
+    const { version } = await task.json();
+
+    try {
+      const params = new URLSearchParams({
+        from: "2026-01-01T00:00:00Z",
+        to: "2026-01-02T00:00:00Z",
+        timeZone: "UTC",
+      });
+
+      for (let i = 0; i < 199; i++) params.append("members", `member-${i}`);
+      params.append("members", memberId);
+
+      const filtered = await request.get("/api/task-occurrences", { params });
+      expect(filtered.status()).toBe(200);
+      const occurrences: ReadonlyArray<TaskOccurrence> = await filtered.json();
+      expect(occurrences.find((item) => item.taskId === taskId)?.slots).toMatchObject([
+        { memberId },
+      ]);
+
+      const over = new URLSearchParams([["members", "overflow"], ...params]);
+      expect((await request.get("/api/task-occurrences", { params: over })).status()).toBe(400);
+    } finally {
+      await request.delete(taskPath, { params: { version } });
+      await request.delete(memberPath, { params: { version: memberVersion } });
+    }
+  });
+
+  test("reads canonical departure preparation over HTTP on workerd", async ({ request }) => {
+    const health = await request.get("/api/health");
+    const dialect = process.env["FRIDGEDOOR_STORE"] === "hyperdrive" ? "pg" : "sqlite";
+
+    expect(await health.json()).toEqual({ status: "ok", database: dialect });
+
+    const calendarId = crypto.randomUUID();
+    const taskId = crypto.randomUUID();
+    const memberId = crypto.randomUUID();
+    const calendarPath = `/api/calendars/${calendarId}`;
+    const eventPath = `${calendarPath}/events/departure`;
+    const preparationPath = `${eventPath}/preparation`;
+    const timeZone = "UTC";
+
+    const member = await request.post("/api/members", {
+      data: { id: memberId, name: "Test member", colour: "blue" },
+    });
+
+    expect(member.status()).toBe(201);
+
+    const calendar = await request.post("/api/calendars", {
+      data: {
+        value: { id: calendarId, name: "Test calendar", colour: "#808080", timeZone },
+        source: "local",
+        ownerId: memberId,
+      },
+    });
+
+    expect(calendar.status()).toBe(201);
+
+    const task = await request.post("/api/tasks", {
+      data: {
+        id: taskId,
+        title: "Pack the bags",
+        assignees: [memberId],
+        partsOfDay: [],
+        schedule: OnceSchedule.make({}),
+        completion: "each",
+        position: 0,
+      },
+    });
+
+    expect(task.status()).toBe(201);
+
+    try {
+      const event = await request.post(`${calendarPath}/events`, {
+        data: {
+          event: {
+            calendarId,
+            uid: "departure",
+            title: "Test departure",
+            start: UtcValue.make({ value: "2099-03-01T09:00:00Z" }),
+          },
+          overrides: [],
+        },
+      });
+
+      expect(event.status()).toBe(201);
+
+      const travel = await request.put(`${eventPath}/travel`, {
+        data: { travelMinutes: 20, version: null, eventVersion: (await event.json()).version },
+      });
+
+      expect(travel.ok()).toBe(true);
+
+      const choices = await request.get(`${preparationPath}/choices`, {
+        params: { timeZone, members: memberId },
+      });
+
+      expect(choices.ok()).toBe(true);
+
+      const { eventVersion, travelVersion, version, choices: items } = await choices.json();
+
+      const target = items.find(
+        (item: { target: { taskId: string } }) => item.target.taskId === taskId,
+      ).target;
+
+      const linked = await request.put(preparationPath, {
+        data: {
+          eventVersion,
+          travelVersion,
+          version,
+          change: PreparationLink.make({ target, timeZone }),
+        },
+      });
+
+      expect(linked.ok()).toBe(true);
+
+      const reordered = await request.put("/api/task-order", {
+        data: [{ id: taskId, version: target.taskVersion, position: 1 }],
+      });
+
+      expect(reordered.status()).toBe(204);
+      const taskVersion = (await (await request.get(`/api/tasks/${taskId}`)).json()).version;
+      expect(taskVersion).not.toBe(target.taskVersion);
+
+      const completed = await request.put("/api/task-completions", {
+        params: { timeZone, expectedPersonalSlot: memberId },
+        data: { taskId, occurrenceKey: "once", partOfDay: null, memberId, status: "done" },
+      });
+
+      expect(completed.ok()).toBe(true);
+
+      const departures = await request.get("/api/departures", {
+        params: {
+          from: "2099-03-01T08:40:00Z",
+          to: "2099-03-01T09:00:00Z",
+          timeZone,
+          calendars: calendarId,
+        },
+      });
+
+      expect(departures.ok()).toBe(true);
+      expect(await departures.json()).toMatchObject([{ eventVersion, travelVersion }]);
+
+      const today = await request.get("/api/departure-preparation", {
+        params: {
+          from: "2099-03-01T08:40:00Z",
+          to: "2099-03-01T09:00:00Z",
+          timeZone,
+          assignees: memberId,
+        },
+      });
+
+      expect(today.ok()).toBe(true);
+      expect(await today.json()).toMatchObject([
+        {
+          eventVersion,
+          travelVersion,
+          departure: {
+            calendarId,
+            departureInstant: "2099-03-01T08:40:00Z",
+          },
+          items: [
+            {
+              linkId: (await linked.json()).linkId,
+              target: { taskId, memberId, partOfDay: null, taskVersion },
+              status: "done",
+            },
+          ],
+          progress: { pending: 0, done: 1, skipped: 0 },
+        },
+      ]);
+
+      const cleared = await request.put(`${eventPath}/travel`, {
+        data: { ...(await travel.json()), travelMinutes: null },
+      });
+
+      expect(cleared.ok()).toBe(true);
+      expect(
+        (
+          await request.put(`${eventPath}/travel`, {
+            data: { ...(await cleared.json()), travelMinutes: 20 },
+          })
+        ).ok(),
+      ).toBe(true);
+      expect(await (await request.get(preparationPath)).json()).toMatchObject({ items: [] });
+    } finally {
+      const calendarVersion = (await (await request.get(calendarPath)).json()).version;
+      await request.delete(calendarPath, { params: { version: calendarVersion } });
+      const taskPath = `/api/tasks/${taskId}`;
+      const version = (await (await request.get(taskPath)).json()).version;
+      await request.delete(taskPath, { params: { version } });
+      await request.delete(`/api/members/${memberId}`, {
+        params: { version: (await member.json()).version },
+      });
+    }
+  });
 });
 
 test("reads 120 days of daily task occurrences with a completion after the range on workerd", async ({

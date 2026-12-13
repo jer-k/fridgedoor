@@ -68,7 +68,8 @@ zone and the instants of that day’s midnight and the next local midnight. The
 optional filters intersect and match the same calendar IDs and owners as the
 occurrence query.
 
-Each result contains `departureInstant`, `travelMinutes`, and the corresponding
+Each result contains `eventVersion`, `travelVersion`, `departureInstant`,
+`travelMinutes`, and the corresponding
 timed `occurrence`, with its existing ID and recurrence identity. Results are
 sorted by departure instant and include departures in `[from, to)`. They can
 include an early event whose actual start falls after the end of the queried

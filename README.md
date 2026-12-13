@@ -85,6 +85,8 @@ Select an event to read its details. Open pages refresh when the household calen
 
 Direct clients can set travel minutes for timed events and query when to leave.
 See the [calendar travel API](docs/calendar-travel.md).
+The [departure preparation API](docs/departure-preparation.md) links existing
+chore slots to an individual departure and reports their progress.
 
 Choose **Add event** on Calendar to save an event to a local calendar. **Repeat**
 defaults to **Does not repeat**. Choose daily, weekly on the start weekday, monthly

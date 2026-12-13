@@ -1,0 +1,1122 @@
+import { NodeHttpServer } from "@effect/platform-node";
+import { assert, layer } from "@effect/vitest";
+import { CalendarStore, RemoteInstance, RemoteMaster } from "@fridgedoor/calendar/sql";
+import { calendar, date, event, floating, utc, zoned } from "@fridgedoor/calendar/testing";
+import { FridgedoorApi } from "@fridgedoor/domain/api";
+import { Conflict, NotFound, allocateAppEventUid } from "@fridgedoor/domain/calendar";
+import {
+  PreparationLink,
+  PreparationUnavailable,
+  PreparationUnlink,
+  type DeparturePreparation,
+  type PreparationChange,
+  type PreparationTarget,
+} from "@fridgedoor/domain/departure-preparation";
+import { OnceSchedule, RepeatingSchedule, type TaskDetails } from "@fridgedoor/domain/tasks";
+import { Clock, Effect, Layer, Predicate, Result, Stream } from "effect";
+import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
+import { apiLayer } from "../src/api.ts";
+import { layerUrl } from "../src/node/database.ts";
+import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
+import { SyncScheduler } from "../src/sync-scheduler.ts";
+import { googleUrl, ics, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
+import { isolatedPostgresUrl } from "./isolated-postgres.ts";
+
+const scheduler = SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void });
+
+const client = HttpApiClient.make(FridgedoorApi);
+
+const prefix = "preparation_test_";
+
+const pg = process.env["TEST_DATABASE_URL"];
+
+const databases = [
+  { name: "SQLite", layer: layerUrl(":memory:", prefix) },
+  ...(pg === undefined
+    ? []
+    : [
+        {
+          name: "Postgres",
+          layer: Layer.unwrap(Effect.map(isolatedPostgresUrl(pg), (url) => layerUrl(url, prefix))),
+        },
+      ]),
+];
+
+const zone = { timeZone: "UTC" };
+
+const range = { ...zone, from: "2026-01-01T00:00:00Z", to: "2026-01-02T00:00:00Z" };
+
+const now = Date.parse("2026-01-01T07:00:00Z");
+
+const ada = { id: "ada", name: "Ada", colour: "blue" };
+
+const sam = { id: "sam", name: "Sam", colour: "green" };
+
+const taskDetails = {
+  title: "Pack the bags",
+  assignees: [ada.id],
+  partsOfDay: ["morning"],
+  completion: "each",
+  schedule: OnceSchedule.make({}),
+  position: 0,
+} satisfies TaskDetails;
+
+const params = { calendarId: "home", uid: "appointment" };
+
+const calendarPayload = {
+  value: calendar({ id: params.calendarId }),
+  ownerId: null,
+  source: "local",
+} as const;
+
+const appointment = event({ ...params, title: "Appointment", start: utc("2026-01-01T09:00:00Z") });
+
+function available<A extends { readonly _tag: string }>(value: A) {
+  if (!Predicate.isTagged(value, "Available"))
+    throw new Error(`Expected available preparation: ${JSON.stringify(value)}`);
+
+  // SAFETY: the tag check proves the available branch for either read schema.
+  return value as Extract<A, { readonly _tag: "Available" }>;
+}
+
+const link = (
+  {
+    eventVersion,
+    travelVersion,
+    version,
+  }: Pick<
+    Extract<typeof DeparturePreparation.Type, { _tag: "Available" }>,
+    "eventVersion" | "travelVersion" | "version"
+  >,
+  target: typeof PreparationTarget.Type,
+): typeof PreparationChange.Type => ({
+  eventVersion,
+  travelVersion,
+  version,
+  change: PreparationLink.make({ target, ...zone }),
+});
+
+const seed = Effect.fnUntraced(function* (details: TaskDetails = taskDetails) {
+  const { calendars, events, members, tasks, departurePreparation } = yield* client;
+
+  yield* members.create({ payload: ada });
+  yield* members.create({ payload: sam });
+  yield* calendars.create({ payload: { ...calendarPayload, ownerId: sam.id } });
+
+  const created = yield* events.create({ params, payload: { event: appointment, overrides: [] } });
+  yield* events.setTravel({
+    params,
+    payload: { eventVersion: created.version, version: null, travelMinutes: 20 },
+  });
+
+  const task = yield* tasks.create({ payload: { id: "bags", ...details } });
+  const choices = available(yield* departurePreparation.choices({ params, query: zone }));
+  const [choice] = choices.choices;
+
+  if (choice === undefined) return yield* Effect.die("Expected a preparation choice");
+
+  return { created, task, choice, choices };
+});
+
+for (const database of databases) {
+  const fake = makeFakeFeed();
+
+  const server = Layer.unwrap(
+    Effect.gen(function* () {
+      const live = yield* Clock.Clock;
+
+      const clock: Clock.Clock = {
+        currentTimeMillis: Effect.succeed(now),
+        currentTimeMillisUnsafe: () => now,
+        currentTimeNanos: Effect.succeed(BigInt(now) * 1_000_000n),
+        currentTimeNanosUnsafe: () => BigInt(now) * 1_000_000n,
+        monotonicTimeNanos: live.monotonicTimeNanos,
+        monotonicTimeNanosUnsafe: () => live.monotonicTimeNanosUnsafe(),
+        sleep: (duration) => live.sleep(duration),
+      };
+
+      return HttpRouter.serve(apiLayer(scheduler), {
+        disableListenLog: true,
+        disableLogger: true,
+        middleware: Effect.provideService(Clock.Clock, clock),
+      }).pipe(
+        Layer.provide([IcsFeedPolicyLive, fake.layer]),
+        Layer.provideMerge(database.layer),
+        Layer.provideMerge(NodeHttpServer.layerTest),
+      );
+    }),
+  );
+
+  layer(server, { buildPerTest: true, excludeTestServices: true })(database.name, (it) => {
+    it.effect(
+      "links exactly one slot, exposes range filters, and follows canonical completion and undo",
+      () =>
+        Effect.gen(function* () {
+          const { events, tasks, departurePreparation } = yield* client;
+
+          const { choice, choices } = yield* seed({
+            ...taskDetails,
+            assignees: [ada.id, sam.id],
+            partsOfDay: ["morning", "afternoon"],
+          });
+
+          const { target } = choice;
+
+          yield* tasks.create({
+            payload: {
+              id: "split",
+              ...taskDetails,
+              assignees: [ada.id, sam.id],
+              partsOfDay: ["morning", "afternoon"],
+            },
+          });
+          yield* tasks.create({ payload: { id: "shared", ...taskDetails, completion: "any" } });
+          yield* tasks.create({ payload: { id: "unassigned", ...taskDetails, assignees: [] } });
+          yield* tasks.create({
+            payload: {
+              id: "later",
+              ...taskDetails,
+              schedule: OnceSchedule.make({ due: utc("2026-01-01T12:00:00Z") }),
+            },
+          });
+          yield* tasks.create({
+            payload: {
+              id: "repeats",
+              ...taskDetails,
+              schedule: RepeatingSchedule.make({
+                start: utc("2026-01-01T07:00:00Z"),
+                rrule: { freq: "DAILY" },
+              }),
+            },
+          });
+
+          const samChoices = available(
+            yield* departurePreparation.choices({ params, query: { ...zone, members: [sam.id] } }),
+          );
+
+          assert.sameDeepMembers(
+            samChoices.choices.map(({ target }) => [
+              target.taskId,
+              target.partOfDay,
+              target.memberId,
+            ]),
+            [
+              ["bags", "morning", "sam"],
+              ["split", "morning", "sam"],
+            ],
+          );
+          const all = available(yield* departurePreparation.choices({ params, query: zone }));
+          assert.sameDeepMembers(
+            all.choices.map(({ target }) => [target.taskId, target.partOfDay, target.memberId]),
+            [
+              ["bags", "morning", "ada"],
+              ["bags", "morning", "sam"],
+              ["split", "morning", "ada"],
+              ["split", "morning", "sam"],
+            ],
+          );
+
+          const payload = link(choices, target);
+          const changes = yield* events.changes();
+
+          const observed = yield* changes.pipe(
+            Stream.tap((signal) =>
+              signal === "ready"
+                ? Effect.gen(function* () {
+                    const [saved, replay] = yield* Effect.all(
+                      [
+                        departurePreparation.change({ params, payload }),
+                        departurePreparation.change({ params, payload }),
+                      ],
+                      { concurrency: "unbounded" },
+                    );
+
+                    assert.deepEqual(saved, replay);
+                  })
+                : Effect.void,
+            ),
+            Stream.take(2),
+            Stream.runCollect,
+          );
+
+          assert.deepEqual(observed, ["ready", "changed"]);
+
+          const details = available(yield* departurePreparation.get({ params }));
+          const [item] = details.items;
+
+          assert.deepEqual(item?.target, target);
+          assert.deepEqual(details.progress, { pending: 1, done: 0, skipped: 0 });
+          assert.deepEqual(details.departure, {
+            ...params,
+            title: "Appointment",
+            recurrenceKey: "instant:2026-01-01T09:00:00Z",
+            startInstant: "2026-01-01T09:00:00Z",
+            departureInstant: "2026-01-01T08:40:00Z",
+            travelMinutes: 20,
+          });
+          assert.deepEqual(
+            yield* departurePreparation.list({
+              query: {
+                ...range,
+                from: details.departure.departureInstant,
+                to: "2026-01-01T08:40:00.000000001Z",
+                members: [sam.id],
+                assignees: [ada.id],
+              },
+            }),
+            [
+              {
+                departure: details.departure,
+                eventVersion: details.eventVersion,
+                travelVersion: details.travelVersion,
+                items: details.items,
+                progress: details.progress,
+              },
+            ],
+          );
+
+          for (const query of [
+            { ...range, to: details.departure.departureInstant },
+            { ...range, calendars: ["other"] },
+            { ...range, members: [ada.id] },
+            { ...range, assignees: [sam.id] },
+          ]) {
+            assert.deepEqual(yield* departurePreparation.list({ query }), []);
+          }
+
+          const completed = {
+            taskId: target.taskId,
+            occurrenceKey: target.occurrenceKey,
+            memberId: target.memberId,
+            partOfDay: "morning",
+          } as const;
+
+          for (const other of [
+            { ...completed, memberId: sam.id },
+            { ...completed, partOfDay: "afternoon" as const },
+          ]) {
+            yield* tasks.complete({ query: zone, payload: { ...other, status: "done" } });
+          }
+
+          assert.equal(
+            available(yield* departurePreparation.get({ params })).items[0]?.status,
+            "pending",
+          );
+
+          yield* tasks.complete({
+            query: { ...zone, expectedPersonalSlot: ada.id },
+            payload: { ...completed, status: "done" },
+          });
+          assert.equal(
+            available(yield* departurePreparation.get({ params })).items[0]?.status,
+            "done",
+          );
+
+          yield* tasks.undo({ query: { ...zone, ...completed, expectedPersonalSlot: ada.id } });
+          assert.equal(
+            available(yield* departurePreparation.get({ params })).items[0]?.status,
+            "pending",
+          );
+
+          yield* tasks.complete({ query: zone, payload: { ...completed, status: "skipped" } });
+          const [skipped] = yield* departurePreparation.list({ query: range });
+          assert.deepEqual(skipped?.progress, { pending: 0, done: 0, skipped: 1 });
+
+          assert.isDefined(item);
+
+          const unlink = {
+            ...details,
+            change: PreparationUnlink.make({ linkId: item!.linkId }),
+          } as const;
+
+          const removed = yield* departurePreparation.change({ params, payload: unlink });
+          assert.deepEqual(
+            yield* departurePreparation.change({ params, payload: unlink }),
+            removed,
+          );
+          assert.deepEqual(available(yield* departurePreparation.get({ params })).items, []);
+          assert.instanceOf(
+            yield* departurePreparation.change({ params, payload }).pipe(Effect.flip),
+            Conflict,
+          );
+
+          assert.instanceOf(
+            yield* departurePreparation
+              .change({ params, payload: link({ ...details, version: removed.version }, target) })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+
+          const taskRange = yield* tasks.occurrences({ query: range });
+          assert.equal(
+            taskRange.find(({ taskId }) => taskId === target.taskId)?.slots[0]?.status,
+            "skipped",
+          );
+          assert.isFalse(
+            available(yield* departurePreparation.choices({ params, query: zone })).choices.some(
+              ({ target }) => target.taskId === "bags",
+            ),
+          );
+        }),
+    );
+
+    it.effect(
+      "rejects ambiguous events and protects an exact slot across concurrent departures",
+      () =>
+        Effect.gen(function* () {
+          const { choice, choices } = yield* seed();
+          const { events, departurePreparation } = yield* client;
+          const zonedParams = { ...params, uid: "zoned" };
+
+          const fixed = yield* events.create({
+            params: zonedParams,
+            payload: {
+              event: {
+                ...appointment,
+                ...zonedParams,
+                start: zoned("2026-01-01T05:00:00", "America/New_York"),
+              },
+              overrides: [],
+            },
+          });
+
+          yield* events.setTravel({
+            params: zonedParams,
+            payload: { eventVersion: fixed.version, version: null, travelMinutes: 20 },
+          });
+
+          const zonedChoices = available(
+            yield* departurePreparation.choices({ params: zonedParams, query: zone }),
+          );
+
+          assert.equal(
+            available(yield* departurePreparation.get({ params: zonedParams })).departure
+              .startInstant,
+            "2026-01-01T10:00:00Z",
+          );
+
+          const proposed = link(choices, choice.target);
+
+          const wrongKey = yield* HttpClient.execute(
+            HttpClientRequest.put("/api/calendars/home/events/appointment/preparation").pipe(
+              HttpClientRequest.bodyJsonUnsafe({
+                ...proposed,
+                change: {
+                  ...PreparationLink.make({ target: choice.target, ...zone }),
+                  target: { ...choice.target, occurrenceKey: "yesterday" },
+                },
+              }),
+            ),
+          );
+
+          assert.equal(wrongKey.status, 400);
+
+          const attempts = yield* Effect.all(
+            [
+              departurePreparation
+                .change({ params, payload: link(choices, choice.target) })
+                .pipe(Effect.result),
+              departurePreparation
+                .change({ params: zonedParams, payload: link(zonedChoices, choice.target) })
+                .pipe(Effect.result),
+            ],
+            { concurrency: "unbounded" },
+          );
+
+          assert.equal(attempts.filter(Result.isSuccess).length, 1);
+          assert.instanceOf(attempts.find(Result.isFailure)?.failure, Conflict);
+
+          for (const scenario of [
+            { uid: "all-day", start: date("2026-01-01"), reason: "allDay" },
+            { uid: "floating", start: floating("2026-01-01T09:00:00"), reason: "floatingTime" },
+            {
+              uid: "ambiguous",
+              start: zoned("2026-11-01T01:30:00", "America/New_York"),
+              reason: "ambiguousTime",
+            },
+            {
+              uid: "recurring",
+              start: appointment.start,
+              reason: "recurring",
+              rrule: { freq: "DAILY" },
+            },
+            { uid: "no-travel", start: appointment.start, reason: "noTravel" },
+          ] as const) {
+            const { reason, ...fields } = scenario;
+            const key = { ...params, uid: fields.uid };
+
+            const saved = yield* events.create({
+              params: key,
+              payload: { event: { ...appointment, ...fields }, overrides: [] },
+            });
+
+            if (reason === "recurring" || reason === "ambiguousTime" || reason === "floatingTime")
+              yield* events.setTravel({
+                params: key,
+                payload: { eventVersion: saved.version, version: null, travelMinutes: 20 },
+              });
+
+            assert.deepEqual(
+              yield* departurePreparation.get({ params: key }),
+              PreparationUnavailable.make({ reason }),
+            );
+          }
+
+          assert.include(
+            (yield* events.departures({ query: range })).map(({ occurrence }) => occurrence.uid),
+            "recurring",
+          );
+
+          const past = { ...params, uid: "past" };
+
+          const saved = yield* events.create({
+            params: past,
+            payload: {
+              event: { ...appointment, ...past, start: utc("2026-01-01T06:00:00Z") },
+              overrides: [],
+            },
+          });
+
+          yield* events.setTravel({
+            params: past,
+            payload: { eventVersion: saved.version, version: null, travelMinutes: 20 },
+          });
+          assert.isFalse(available(yield* departurePreparation.get({ params: past })).canLink);
+          assert.deepEqual(
+            available(yield* departurePreparation.choices({ params: past, query: zone })).choices,
+            [],
+          );
+        }),
+    );
+
+    it.effect("keeps live links on a board reorder and rejects stale task and link writes", () =>
+      Effect.gen(function* () {
+        const { tasks, departurePreparation } = yield* client;
+        const { task, choice, choices } = yield* seed();
+
+        const neighbor = yield* tasks.create({
+          payload: {
+            ...taskDetails,
+            id: "lunch",
+            title: "Pack lunch",
+            partsOfDay: [],
+            position: 1,
+          },
+        });
+
+        const dragged = yield* tasks.create({
+          payload: { ...taskDetails, id: "water", title: "Fill bottle", position: 2 },
+        });
+
+        const get = () => departurePreparation.get({ params }).pipe(Effect.map(available));
+
+        const eligible = () =>
+          departurePreparation.choices({ params, query: zone }).pipe(Effect.map(available));
+
+        const read = (taskId: string) => tasks.get({ params: { taskId } });
+        yield* departurePreparation.change({ params, payload: link(choices, choice.target) });
+        const remaining = yield* eligible();
+        const lunch = remaining.choices.find(({ target }) => target.taskId === neighbor.id);
+        assert.isDefined(lunch);
+        const replay = link(remaining, lunch.target);
+        yield* departurePreparation.change({ params, payload: replay });
+        yield* tasks.complete({
+          query: zone,
+          payload: {
+            taskId: task.id,
+            occurrenceKey: "once",
+            memberId: ada.id,
+            partOfDay: "morning",
+            status: "done",
+          },
+        });
+        const before = yield* get();
+
+        const entries = [
+          { id: dragged.id, version: dragged.version, position: 0 },
+          { id: task.id, version: task.version, position: 1 },
+          { id: neighbor.id, version: neighbor.version, position: 2 },
+        ];
+
+        yield* tasks.reorder({ payload: entries });
+        const bags = yield* read(task.id);
+        const moved = yield* read(neighbor.id);
+        assert.notEqual(bags.version, task.version);
+        assert.notEqual(moved.version, neighbor.version);
+        const after = yield* get();
+        assert.deepEqual(
+          after.items,
+          before.items.map((item) => ({
+            ...item,
+            target: {
+              ...item.target,
+              taskVersion: item.target.taskId === task.id ? bags.version : moved.version,
+            },
+          })),
+        );
+        assert.deepEqual(after.progress, { pending: 1, done: 1, skipped: 0 });
+        assert.deepEqual(
+          (yield* eligible()).choices.map(({ target }) => target.taskId),
+          [dragged.id],
+        );
+        assert.deepEqual(
+          (yield* departurePreparation.list({ query: range }))[0]?.items,
+          after.items,
+        );
+        assert.instanceOf(
+          yield* Effect.flip(departurePreparation.change({ params, payload: replay })),
+          Conflict,
+        );
+        assert.instanceOf(yield* Effect.flip(tasks.reorder({ payload: entries })), Conflict);
+
+        yield* tasks.reorder({
+          payload: [
+            {
+              id: moved.id,
+              version: moved.version,
+              position: 1,
+              assignees: moved.assignees,
+              partsOfDay: [],
+            },
+            { id: bags.id, version: bags.version, position: 2, partsOfDay: bags.partsOfDay },
+          ],
+        });
+        const current = yield* get();
+        assert.deepEqual(
+          current.items.map((item) => item.linkId),
+          before.items.map((item) => item.linkId),
+        );
+        const latest = yield* read(bags.id);
+        assert.instanceOf(
+          yield* Effect.flip(
+            tasks.reorder({
+              payload: [
+                { id: latest.id, version: latest.version, position: 0 },
+                { id: moved.id, version: moved.version, position: 2 },
+              ],
+            }),
+          ),
+          Conflict,
+        );
+        assert.deepEqual(yield* get(), current);
+        assert.deepEqual(yield* read(bags.id), latest);
+      }),
+    );
+
+    it.effect(
+      "never revives a link after changing a section or task definition and moving back",
+      () =>
+        Effect.gen(function* () {
+          const { tasks, departurePreparation } = yield* client;
+          const { task, choice, choices } = yield* seed();
+          const original = link(choices, choice.target);
+          const read = () => tasks.get({ params: { taskId: task.id } });
+          const details = () => departurePreparation.get({ params }).pipe(Effect.map(available));
+
+          const relink = Effect.fnUntraced(function* () {
+            const availableSlots = available(
+              yield* departurePreparation.choices({ params, query: zone }),
+            );
+
+            const [slot] = availableSlots.choices;
+            assert.isDefined(slot);
+            yield* departurePreparation.change({
+              params,
+              payload: link(availableSlots, slot.target),
+            });
+          });
+
+          yield* departurePreparation.change({ params, payload: original });
+
+          for (const move of [{ assignees: [sam.id] }, { partsOfDay: ["evening"] as const }]) {
+            const active = yield* read();
+            yield* tasks.reorder({
+              payload: [{ id: task.id, version: active.version, position: 1, ...move }],
+            });
+            assert.deepEqual((yield* details()).items, []);
+            const away = yield* read();
+            yield* tasks.reorder({
+              payload: [
+                {
+                  id: task.id,
+                  version: away.version,
+                  position: 0,
+                  assignees: task.assignees,
+                  partsOfDay: task.partsOfDay,
+                },
+              ],
+            });
+            const back = yield* read();
+            yield* tasks.reorder({
+              payload: [{ id: task.id, version: back.version, position: 2 }],
+            });
+            assert.deepEqual((yield* details()).items, []);
+            assert.instanceOf(
+              yield* Effect.flip(departurePreparation.change({ params, payload: original })),
+              Conflict,
+            );
+            yield* relink();
+          }
+
+          const current = yield* read();
+
+          const edited = yield* tasks.update({
+            params: { taskId: task.id },
+            payload: { ...taskDetails, version: current.version, title: "A different chore" },
+          });
+
+          yield* tasks.reorder({
+            payload: [{ id: task.id, version: edited.version, position: 3 }],
+          });
+          assert.deepEqual((yield* details()).items, []);
+        }),
+    );
+
+    it.effect("distinguishes delayed checklists after restoring a title or travel time", () =>
+      Effect.gen(function* () {
+        const { events, departurePreparation } = yield* client;
+        const { choices, choice, created } = yield* seed();
+        yield* departurePreparation.change({ params, payload: link(choices, choice.target) });
+        const [linked] = yield* departurePreparation.list({ query: range });
+        const [original] = yield* events.departures({ query: range });
+        assert.isDefined(linked);
+        assert.isDefined(original);
+        assert.equal(original.eventVersion, created.version);
+        assert.equal(original.travelVersion, choices.travelVersion);
+        assert.equal(linked.eventVersion, original.eventVersion);
+        assert.equal(linked.travelVersion, original.travelVersion);
+
+        const renamed = yield* events.update({
+          params,
+          payload: {
+            version: created.version,
+            value: { event: { ...appointment, title: "Soccer" }, overrides: [] },
+          },
+        });
+
+        const restored = yield* events.update({
+          params,
+          payload: { version: renamed.version, value: created.value },
+        });
+
+        const [sameTitle] = yield* events.departures({ query: range });
+        assert.deepEqual(sameTitle, { ...original, eventVersion: restored.version });
+        assert.notEqual(restored.version, linked.eventVersion);
+        assert.deepEqual(yield* departurePreparation.list({ query: range }), []);
+
+        const travel = yield* events.getTravel({ params });
+
+        const cleared = yield* events.setTravel({
+          params,
+          payload: { ...travel, travelMinutes: null },
+        });
+
+        const reset = yield* events.setTravel({
+          params,
+          payload: { ...cleared, travelMinutes: 20 },
+        });
+
+        const [sameTime] = yield* events.departures({ query: range });
+        assert.deepEqual(sameTime, { ...sameTitle, travelVersion: reset.version });
+        assert.notEqual(reset.version, linked.travelVersion);
+      }),
+    );
+
+    it.effect(
+      "fences stale event, travel, task and member identities even when IDs are reused",
+      () =>
+        Effect.gen(function* () {
+          const { calendars, events, tasks, members, departurePreparation } = yield* client;
+          const { task, created, choices, choice } = yield* seed();
+          const pending = link(choices, choice.target);
+          yield* departurePreparation.change({ params, payload: pending });
+
+          const travel = yield* events.getTravel({ params });
+
+          const cleared = yield* events.setTravel({
+            params,
+            payload: { ...travel, travelMinutes: null },
+          });
+
+          assert.deepEqual(
+            yield* departurePreparation.get({ params }),
+            PreparationUnavailable.make({ reason: "noTravel" }),
+          );
+          yield* events.setTravel({
+            params,
+            payload: { ...cleared, travelMinutes: travel.travelMinutes },
+          });
+
+          const fresh = available(yield* departurePreparation.get({ params }));
+          assert.deepEqual(fresh.items, []);
+          assert.isNull(fresh.version);
+          assert.instanceOf(
+            yield* departurePreparation.change({ params, payload: pending }).pipe(Effect.flip),
+            Conflict,
+          );
+
+          const moved = yield* events.update({
+            params,
+            payload: {
+              ...created,
+              value: {
+                overrides: [],
+                event: { ...appointment, start: utc("2026-01-01T10:00:00Z") },
+              },
+            },
+          });
+
+          assert.instanceOf(
+            yield* departurePreparation
+              .change({ params, payload: link(fresh, choice.target) })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+          const afterMove = available(yield* departurePreparation.get({ params }));
+          assert.equal(afterMove.departure.departureInstant, "2026-01-01T09:40:00Z");
+          yield* departurePreparation.change({ params, payload: link(afterMove, choice.target) });
+
+          const changed = yield* tasks.update({
+            params: { taskId: task.id },
+            payload: { ...taskDetails, version: task.version, partsOfDay: ["evening"] },
+          });
+
+          assert.deepEqual(yield* departurePreparation.list({ query: range }), []);
+          yield* tasks.remove({ params: { taskId: task.id }, query: { version: changed.version } });
+
+          const afterTaskRemoval = available(yield* departurePreparation.get({ params }));
+
+          assert.instanceOf(
+            yield* departurePreparation
+              .change({ params, payload: link(afterTaskRemoval, choice.target) })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+          yield* tasks.create({ payload: { ...taskDetails, id: task.id } });
+
+          const afterTaskReuse = available(
+            yield* departurePreparation.choices({ params, query: zone }),
+          );
+
+          assert.instanceOf(
+            yield* departurePreparation
+              .change({ params, payload: link(afterTaskReuse, choice.target) })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+          const [replacement] = afterTaskReuse.choices;
+          assert.isDefined(replacement);
+          yield* departurePreparation.change({
+            params,
+            payload: link(afterTaskReuse, replacement!.target),
+          });
+
+          yield* members.remove({
+            params: { memberId: ada.id },
+            query: { version: choice.target.memberVersion },
+          });
+          yield* members.create({ payload: ada });
+          const currentTask = yield* tasks.get({ params: { taskId: task.id } });
+          assert.deepEqual(currentTask.assignees, []);
+          assert.deepEqual(available(yield* departurePreparation.get({ params })).items, []);
+          yield* tasks.update({
+            params: { taskId: task.id },
+            payload: { ...taskDetails, version: currentTask.version },
+          });
+
+          const afterReuse = available(
+            yield* departurePreparation.choices({ params, query: zone }),
+          );
+
+          const [newChoice] = afterReuse.choices;
+          assert.isDefined(newChoice);
+          assert.instanceOf(
+            yield* departurePreparation
+              .change({
+                params,
+                payload: link(afterReuse, {
+                  ...newChoice!.target,
+                  memberVersion: choice.target.memberVersion,
+                }),
+              })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+          yield* departurePreparation.change({
+            params,
+            payload: link(afterReuse, newChoice!.target),
+          });
+
+          const cancelled = yield* events.update({
+            params,
+            payload: {
+              ...moved,
+              value: { overrides: [], event: { ...moved.value.event, status: "cancelled" } },
+            },
+          });
+
+          assert.deepEqual(
+            yield* departurePreparation.get({ params }),
+            PreparationUnavailable.make({ reason: "cancelled" }),
+          );
+          yield* events.remove({ params, query: { version: cancelled.version } });
+          assert.instanceOf(
+            yield* departurePreparation.get({ params }).pipe(Effect.flip),
+            NotFound,
+          );
+
+          const reused = yield* events.create({
+            params,
+            payload: { event: appointment, overrides: [] },
+          });
+
+          yield* events.setTravel({
+            params,
+            payload: { eventVersion: reused.version, version: null, travelMinutes: 20 },
+          });
+          assert.deepEqual(available(yield* departurePreparation.get({ params })).items, []);
+          assert.instanceOf(
+            yield* departurePreparation.change({ params, payload: pending }).pipe(Effect.flip),
+            Conflict,
+          );
+
+          const newPlan = available(yield* departurePreparation.choices({ params, query: zone }));
+          yield* departurePreparation.change({
+            params,
+            payload: link(newPlan, newPlan.choices[0]!.target),
+          });
+          const home = yield* calendars.get({ params });
+          yield* calendars.remove({ params, query: { version: home.version } });
+          yield* calendars.create({ payload: calendarPayload });
+
+          const readded = yield* events.create({
+            params,
+            payload: { event: appointment, overrides: [] },
+          });
+
+          yield* events.setTravel({
+            params,
+            payload: { eventVersion: readded.version, version: null, travelMinutes: 20 },
+          });
+          assert.deepEqual(available(yield* departurePreparation.get({ params })).items, []);
+          assert.equal(
+            (yield* tasks.get({ params: { taskId: task.id } })).title,
+            taskDetails.title,
+          );
+        }),
+    );
+
+    it.effect(
+      "keeps recurrence splits independent and drops prep on authoritative snapshot deletion",
+      () =>
+        Effect.gen(function* () {
+          const { calendars, events, tasks, members, departurePreparation } = yield* client;
+          const { choices, choice } = yield* seed();
+          const series = { ...params, uid: allocateAppEventUid() };
+
+          const initial = yield* events.create({
+            params: series,
+            payload: { event: { ...appointment, ...series }, overrides: [] },
+          });
+
+          yield* events.setTravel({
+            params: series,
+            payload: { eventVersion: initial.version, version: null, travelMinutes: 20 },
+          });
+          const oneOff = available(yield* departurePreparation.get({ params: series }));
+          yield* departurePreparation.change({
+            params: series,
+            payload: link(oneOff, choice.target),
+          });
+
+          const recurring = yield* events.update({
+            params: series,
+            payload: {
+              ...initial,
+              value: { event: { ...initial.value.event, rrule: { freq: "DAILY" } }, overrides: [] },
+            },
+          });
+
+          yield* events.edit({
+            params: series,
+            payload: {
+              version: recurring.version,
+              ...zone,
+              edit: {
+                scope: "following",
+                recurrenceId: utc("2026-01-02T09:00:00Z"),
+                patch: { title: "Split" },
+                newUid: allocateAppEventUid(),
+              },
+            },
+          });
+          assert.deepEqual(yield* departurePreparation.list({ query: range }), []);
+          assert.deepEqual(
+            yield* departurePreparation.get({ params: series }),
+            PreparationUnavailable.make({ reason: "recurring" }),
+          );
+
+          const remote = { calendarId: "feed", uid: "remote" };
+
+          const snapshot = (revision: number, ...entries: ReadonlyArray<string>) =>
+            fake.replies.set(googleUrl, {
+              kind: "snapshot",
+              body: ics(...entries),
+              etag: `"${revision}"`,
+            });
+
+          snapshot(1, vevent(remote.uid, "Synthetic appointment"));
+          yield* calendars.create({
+            payload: {
+              ...calendarPayload,
+              value: calendar({ id: remote.calendarId }),
+              source: "ics",
+              url: googleUrl,
+            },
+          });
+          const imported = yield* events.get({ params: remote });
+          yield* events.setTravel({
+            params: remote,
+            payload: { eventVersion: imported.version, version: null, travelMinutes: 20 },
+          });
+
+          const before = fake.requests.length;
+          const icsBefore = yield* calendars.exportIcs({ params: remote });
+
+          const plan = available(
+            yield* departurePreparation.choices({ params: remote, query: zone }),
+          );
+
+          yield* departurePreparation.change({
+            params: remote,
+            payload: link(plan, plan.choices[0]!.target),
+          });
+          assert.equal(fake.requests.length, before);
+          assert.equal(yield* calendars.exportIcs({ params: remote }), icsBefore);
+
+          snapshot(2, vevent(remote.uid, "Synthetic appointment"));
+          yield* calendars.refresh({ params: remote });
+          assert.lengthOf(available(yield* departurePreparation.get({ params: remote })).items, 1);
+
+          snapshot(3);
+          yield* calendars.refresh({ params: remote });
+          assert.instanceOf(
+            yield* departurePreparation.get({ params: remote }).pipe(Effect.flip),
+            NotFound,
+          );
+
+          snapshot(4, vevent(remote.uid, "Synthetic appointment"));
+          yield* calendars.refresh({ params: remote });
+          const reappeared = yield* events.get({ params: remote });
+          yield* events.setTravel({
+            params: remote,
+            payload: { eventVersion: reappeared.version, version: null, travelMinutes: 20 },
+          });
+          assert.deepEqual(
+            available(yield* departurePreparation.get({ params: remote })).items,
+            [],
+          );
+          assert.instanceOf(
+            yield* departurePreparation
+              .change({ params: remote, payload: link(plan, plan.choices[0]!.target) })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+          assert.equal(
+            (yield* members.get({ params: { memberId: ada.id } })).version,
+            choice.target.memberVersion,
+          );
+          assert.equal(
+            (yield* tasks.get({ params: { taskId: "bags" } })).version,
+            choice.target.taskVersion,
+          );
+          assert.lengthOf(choices.choices, 1);
+        }),
+    );
+
+    it.effect(
+      "invalidates identical calendar data when the authoritative remote resource is replaced",
+      () =>
+        Effect.gen(function* () {
+          const { events, departurePreparation } = yield* client;
+          const store = yield* CalendarStore;
+          const { choice } = yield* seed();
+          const synthetic = { calendarId: "mirror", uid: "same-uid" };
+          yield* store.createCalendar(calendar({ id: synthetic.calendarId }));
+          const remoteEvent = { ...appointment, ...synthetic };
+
+          const apply = Effect.fnUntraced(function* (
+            id: string,
+            seriesId: string,
+            entry: typeof RemoteMaster.Type | typeof RemoteInstance.Type,
+          ) {
+            const current = yield* store.getCalendar(synthetic.calendarId);
+            const sync = yield* store.getSyncState(synthetic.calendarId);
+
+            return yield* store.applyRemoteChanges(
+              synthetic.calendarId,
+              current.version,
+              sync?.version ?? null,
+              {
+                cursor: null,
+                etag: null,
+                lastModified: null,
+                lastSyncAt: null,
+                lastError: null,
+                failureCount: 0,
+                effectiveUrl: null,
+              },
+              { replace: true, upserts: [{ id, seriesId, entry, etag: null }], removals: [] },
+            );
+          });
+
+          yield* apply("first-master", "first-master", RemoteMaster.make({ event: remoteEvent }));
+          const original = yield* events.get({ params: synthetic });
+          yield* events.setTravel({
+            params: synthetic,
+            payload: { eventVersion: original.version, version: null, travelMinutes: 20 },
+          });
+          const plan = available(yield* departurePreparation.get({ params: synthetic }));
+          yield* departurePreparation.change({
+            params: synthetic,
+            payload: link(plan, choice.target),
+          });
+
+          yield* apply("replacement", "replacement", RemoteMaster.make({ event: remoteEvent }));
+          const replacement = yield* events.get({ params: synthetic });
+          assert.deepEqual(replacement.value, original.value);
+          assert.notEqual(replacement.version, original.version);
+          assert.deepEqual(
+            available(yield* departurePreparation.get({ params: synthetic })).items,
+            [],
+          );
+          assert.instanceOf(
+            yield* departurePreparation
+              .change({ params: synthetic, payload: link(plan, choice.target) })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+
+          yield* apply(
+            synthetic.uid,
+            "missing-master",
+            RemoteInstance.make({
+              standalone: remoteEvent,
+              override: { cancelled: false, recurrenceId: appointment.start },
+            }),
+          );
+          assert.deepEqual(
+            yield* departurePreparation.get({ params: synthetic }),
+            PreparationUnavailable.make({ reason: "recurring" }),
+          );
+
+          yield* apply("first-master", "first-master", RemoteMaster.make({ event: remoteEvent }));
+          assert.deepEqual(
+            available(yield* departurePreparation.get({ params: synthetic })).items,
+            [],
+          );
+        }),
+    );
+  });
+}

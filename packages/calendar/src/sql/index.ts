@@ -841,9 +841,19 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
           return { changed: false, skipped: noneSkipped, state: stored.value };
         }
 
-        const mirrored = yield* sql<Pick<RemoteRow, "remote_id" | "series_id" | "uid">>`
-          SELECT remote_id, series_id, uid FROM ${remote} WHERE calendar_id = ${calendarId}
+        const mirrored = yield* sql<
+          Pick<RemoteRow, "remote_id" | "series_id" | "uid" | "recurrence_key">
+        >`
+          SELECT remote_id, series_id, uid, recurrence_key FROM ${remote} WHERE calendar_id = ${calendarId}
         `;
+
+        const previousOwners = new Map(
+          mirrored.flatMap(({ uid, recurrence_key, remote_id, series_id }) =>
+            uid !== null && recurrence_key === null
+              ? [[uid, { remote_id, series_id }] as const]
+              : [],
+          ),
+        );
 
         const seriesOf = new Map(mirrored.map((entry) => [entry.remote_id, entry.series_id]));
         const affected = new Set<string>();
@@ -1026,12 +1036,27 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
           }
         }
 
+        const nextOwners = new Map(
+          [...placements].flatMap(([remoteId, { uid, key }]) =>
+            uid !== null && key === null ? [[uid, remoteId] as const] : [],
+          ),
+        );
+
         let changed = false;
 
         for (const [uid, value] of produced) {
           const prior = current.get(uid);
+          const owner = previousOwners.get(uid);
+          const next = nextOwners.get(uid);
 
-          if (prior !== undefined && sameSeries(prior, value)) continue;
+          if (
+            prior !== undefined &&
+            next !== undefined &&
+            owner?.remote_id === next &&
+            owner.series_id === seriesOf.get(next) &&
+            sameSeries(prior, value)
+          )
+            continue;
 
           yield* saveSeries(value, prior !== undefined, calendar.timeZone);
           changed = true;

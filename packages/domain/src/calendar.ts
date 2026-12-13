@@ -248,8 +248,10 @@ export const EventTravel = Schema.Struct({
   eventVersion: Version,
 });
 
-/** A timed occurrence and the resolved UTC instant when the household should leave. */
+/** A timed occurrence, its departure instant and both revisions from the same read snapshot. */
 export const Departure = Schema.Struct({
+  eventVersion: Version,
+  travelVersion: Version,
   occurrence: TimedOccurrence,
   travelMinutes: TravelMinutes,
   departureInstant: UtcDateTime,
