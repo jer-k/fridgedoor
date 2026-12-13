@@ -86,6 +86,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedMembersRetry: {},
   ClickedChoresRetry: {},
   ToggledChore: { day: DayFields.day, target: TaskCompletionTarget, checked: Schema.Boolean },
+  SettledChoreRead: {},
   SavedChore: { slotId: Schema.String },
   FailedChoreWrite: { day: DayFields.day, ...ChoreWriteFailure.fields },
   DismissedChoreError: {},
@@ -353,6 +354,7 @@ export const TodayDashboardNoDeps = Html.component({
     day: Schema.NullOr(DayFields.day),
     selection: Schema.NullOr(Selection),
     pendingChores: Schema.Array(Schema.String),
+    overdueChoreRefresh: Schema.Boolean,
     choreError: Schema.NullOr(ChoreWriteFailure),
   }),
   message: Message,
@@ -374,6 +376,7 @@ export const TodayDashboardNoDeps = Html.component({
     chores: {
       query: ListTaskOccurrences,
       args: todayQuery,
+      onChange: (result) => (result.waiting ? undefined : Message.SettledChoreRead()),
       dropPrevious: true,
     },
     occurrences: {
@@ -394,6 +397,7 @@ export const TodayDashboardNoDeps = Html.component({
     day: null,
     selection: null,
     pendingChores: [],
+    overdueChoreRefresh: false,
     choreError: null,
   }),
   update: {
@@ -462,6 +466,7 @@ export const TodayDashboardNoDeps = Html.component({
 
       if (
         !AsyncResult.isSuccess(result) ||
+        ($.model.overdueChoreRefresh && result.waiting) ||
         $.model.day !== day ||
         pendingChores.includes(slotId) ||
         !showsChoreSlot(memberId, $.props.memberId ?? null, roster)
@@ -494,12 +499,17 @@ export const TodayDashboardNoDeps = Html.component({
             onSuccess: () => Message.SavedChore({ slotId }),
             onFailure: (reason) => Message.FailedChoreWrite({ day, slotId, reason }),
           }),
-          Command.afterRefetch("Infinity"),
+          Command.afterRefetch("8 seconds"),
         ),
       );
     },
+    SettledChoreRead: ($) =>
+      $.model.overdueChoreRefresh ? $.evolve({ overdueChoreRefresh: false }) : $.model,
     SavedChore: ($, { slotId }) =>
-      $.evolve({ pendingChores: $.model.pendingChores.filter((id) => id !== slotId) }),
+      $.evolve({
+        pendingChores: $.model.pendingChores.filter((id) => id !== slotId),
+        overdueChoreRefresh: AsyncResult.isSuccess($.queries.chores) && $.queries.chores.waiting,
+      }),
     FailedChoreWrite: ($, { day, slotId, reason }) =>
       $.evolve({
         pendingChores: $.model.pendingChores.filter((id) => id !== slotId),
@@ -550,7 +560,10 @@ export const TodayDashboardNoDeps = Html.component({
         Subscription.make("unavailable-details", Stream.succeed(Message.UnavailableDetails())),
     ];
   },
-  view: (h, { now, day, selection: storedSelection, pendingChores, choreError }) => {
+  view: (
+    h,
+    { now, day, selection: storedSelection, pendingChores, overdueChoreRefresh, choreError },
+  ) => {
     const { timeZone, locale, density, taskViewId, taskBoardHref } = h.props;
     const memberId = h.props.memberId ?? null;
     const { calendars, members, occurrences, dinner } = h.queries;
@@ -579,19 +592,28 @@ export const TodayDashboardNoDeps = Html.component({
       slots: occurrence.slots.filter((slot) => showsChoreSlot(slot.memberId, memberId, roster)),
     }));
 
-    const choreLoadError = AsyncResult.isFailure(chores)
-      ? h.div
-          .key("chore-load-error")
-          .class("today-chore-message")
-          .children(
-            h.p.attr("role", "alert").children("Couldn’t load today’s chores."),
-            h.button
-              .class("today-action")
-              .disabled(chores.waiting)
-              .on("click", Message.ClickedChoresRetry())
-              .children("Retry chores"),
-          )
-      : null;
+    const overdue = overdueChoreRefresh && chores.waiting;
+
+    const choreLoadError =
+      AsyncResult.isFailure(chores) || overdue
+        ? h.div
+            .key("chore-load-error")
+            .class("today-chore-message")
+            .children(
+              h.p
+                .attr("role", "alert")
+                .children(
+                  overdue
+                    ? "Chore saved. The list hasn’t refreshed yet."
+                    : "Couldn’t load today’s chores.",
+                ),
+              h.button
+                .class("today-action")
+                .disabled(chores.waiting && !overdue)
+                .on("click", Message.ClickedChoresRetry())
+                .children("Retry chores"),
+            )
+        : null;
 
     const choreWriteError =
       choreError === null || range === null
@@ -630,7 +652,7 @@ export const TodayDashboardNoDeps = Html.component({
             onToggle: (target, checked) =>
               Message.ToggledChore({ day: range.dates.from, target, checked }),
             isPending: (target) => pendingChores.includes(choreSlotId(target)),
-            readOnly: !AsyncResult.isSuccess(chores),
+            readOnly: !AsyncResult.isSuccess(chores) || overdue,
             feedback: [choreLoadError, choreWriteError],
             taskBoardHref,
           });

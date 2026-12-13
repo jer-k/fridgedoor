@@ -830,6 +830,201 @@ test.describe("Today dashboard", () => {
     await expect(chores.getByRole("status")).toHaveText("0 of 3 done");
   });
 
+  for (const recovery of ["Retry chores", "a later household change", "repeated live updates"]) {
+    test(`recovers Today chores with ${recovery} when the read after a check stalls`, async ({
+      page,
+      request,
+      emptyHousehold,
+    }) => {
+      const api = `${emptyHousehold}/api`;
+      const displayId = "1499ce7c-7cb1-4b80-b43c-563eec7fa54d";
+      const now = Date.parse("2026-12-12T06:10:00Z");
+      await page.clock.install({ time: now });
+      await page.clock.pauseAt(now + 1_000);
+
+      await page.addInitScript(
+        (id) => localStorage.setItem("fridgedoor.display-id", id),
+        displayId,
+      );
+
+      const schedule = await request.put(`${api}/displays/${displayId}/night-schedule`, {
+        data: { version: 0, enabled: true, start: "22:00", end: "07:00" },
+      });
+
+      await expect(schedule).toBeOK();
+
+      const task = {
+        id: "lunches",
+        title: "Pack lunches",
+        assignees: ["ada", "max"],
+        completion: "each",
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: "2020-01-01" }) }),
+        partsOfDay: ["morning"],
+        position: 0,
+      };
+
+      for (const [id, name] of [
+        ["ada", "Ada"],
+        ["max", "Max"],
+      ]) {
+        expect(
+          (
+            await request.post(`${api}/members`, { data: { id, name, colour: "#27634c" } })
+          ).status(),
+        ).toBe(201);
+      }
+
+      expect((await request.post(`${api}/tasks`, { data: task })).status()).toBe(201);
+
+      let holdReads = false;
+      let writes = 0;
+      const held = Promise.withResolvers<string>();
+      const release = Promise.withResolvers<void>();
+      const heldResponses: Array<Promise<void>> = [];
+
+      await page.route("**/api/task-completions?*", (route) => {
+        writes++;
+        holdReads = true;
+
+        return route.continue();
+      });
+      await page.route("**/api/task-occurrences?*", (route) => {
+        if (!holdReads) return route.continue();
+
+        const url = route.request().url();
+
+        const send = request.get(url).then(async (response) => {
+          held.resolve(url);
+          await release.promise;
+          await route.fulfill({ response });
+        });
+
+        heldResponses.push(send);
+
+        return send;
+      });
+
+      try {
+        const [changes] = await Promise.all([
+          page.waitForResponse((response) => response.url() === `${api}/changes` && response.ok()),
+          page.goto(`${emptyHousehold}/today?density=wall`),
+        ]);
+
+        expect(changes.headers()["content-type"]).toContain("text/event-stream");
+
+        const chores = page.getByRole("region", { name: "Chores", exact: true });
+        const check = chores.getByRole("checkbox", { name: "Pack lunches, Ada · Morning" });
+
+        await expect(check).toBeEnabled();
+        await expect(page.locator("[data-idle-zone]")).toBeVisible();
+
+        const [saved] = await Promise.all([
+          page.waitForResponse(
+            (response) => response.url().startsWith(`${api}/task-completions?`) && response.ok(),
+          ),
+          check.press("Space"),
+        ]);
+
+        expect(saved.request().method()).toBe("PUT");
+        expect(new URL(saved.url()).searchParams.get("timeZone")).toBe("America/Los_Angeles");
+        expect(await saved.json()).toEqual({
+          taskId: task.id,
+          occurrenceKey: "once",
+          partOfDay: "morning",
+          memberId: "ada",
+          status: "done",
+        });
+
+        const read = await request.get(await held.promise);
+
+        expect(await read.json()).toContainEqual(
+          expect.objectContaining({
+            taskId: task.id,
+            slots: expect.arrayContaining([
+              expect.objectContaining({ memberId: "ada", completedBy: "ada", status: "done" }),
+            ]),
+          }),
+        );
+
+        const idleBlocker = page.locator(".today-dashboard[data-prevent-idle]");
+        await expect(idleBlocker).toHaveCount(1);
+        await expect(check).toHaveAttribute("aria-description", "Saving…");
+
+        if (recovery === "repeated live updates") {
+          for (const id of ["bea", "pat"]) {
+            await page.clock.runFor(6_000);
+
+            const refreshed = page.waitForRequest(`${api}/task-occurrences?*`);
+
+            const member = await request.post(`${api}/members`, {
+              data: { id, name: id, colour: "#27634c" },
+            });
+
+            expect(member.status()).toBe(201);
+            await refreshed;
+          }
+
+          await expect(idleBlocker).toHaveCount(0);
+          await expect(check).toBeDisabled();
+          await expect(check).not.toHaveAttribute("aria-description", "Saving…");
+          await expect(chores.getByRole("alert")).toContainText("Chore saved");
+          await check.press("Space");
+          expect(writes).toBe(1);
+        }
+
+        await page.clock.runFor(9_000);
+
+        await expect(chores.getByRole("alert")).toHaveText("Couldn’t load today’s chores.");
+        await expect(idleBlocker).toHaveCount(0);
+        await expect(check).toBeDisabled();
+        await expect(check).not.toBeChecked();
+        const otherSlot = chores.getByRole("checkbox", { name: "Pack lunches, Max · Morning" });
+        await expect(otherSlot).toBeDisabled();
+        await check.press("Space");
+        await otherSlot.press("Space");
+        expect(writes).toBe(1);
+
+        const wake = page.getByRole("button", { name: "Wake display" });
+        await expect(page.locator("[data-idle-zone]")).toBeVisible();
+        await page.clock.runFor(121_000);
+        await expect(wake).toBeVisible();
+        await wake.press("Enter");
+        await expect(chores.getByRole("alert")).toBeVisible();
+
+        holdReads = false;
+
+        if (recovery === "Retry chores") {
+          await chores.getByRole("button", { name: recovery }).press("Enter");
+          await expect(check).toBeChecked();
+          await expect(check).toBeEnabled();
+        }
+
+        const added = await request.post(`${api}/tasks`, {
+          data: { ...task, id: "bags", title: "Pack bags", position: 1 },
+        });
+
+        expect(added.status()).toBe(201);
+
+        const newChore = chores.getByRole("checkbox", { name: "Pack bags, Ada · Morning" });
+
+        await expect(newChore).toBeEnabled();
+        await expect(chores.getByRole("alert")).toHaveCount(0);
+
+        release.resolve();
+        await Promise.all(heldResponses);
+        await page.clock.runFor(100);
+
+        await expect(newChore).toBeEnabled();
+        await expect(check).toBeChecked();
+        await expect(check).toBeEnabled();
+        expect(writes).toBe(1);
+      } finally {
+        release.resolve();
+        await Promise.all(heldResponses);
+      }
+    });
+  }
+
   test("filters the wall dashboard by person and returns to Everyone after removal", async ({
     page,
     request,
