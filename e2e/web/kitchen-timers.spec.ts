@@ -271,9 +271,24 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
     await opener(page).tap();
     const timers = manager(page);
     await expect(timers).toBeVisible();
+
+    const posted = (display: Page, endpoint: string) =>
+      display.waitForResponse(
+        (response) => response.url() === endpoint && response.request().method() === "POST",
+      );
+
+    const startTimer = async () => {
+      const started = posted(page, timerUrl);
+      await timers.getByRole("button", { name: "Start timer" }).tap();
+      const response = await started;
+      expect(response.ok()).toBe(true);
+
+      return readTimer(await response.json()).timer;
+    };
+
     await timers.getByRole("textbox", { name: "Timer name" }).fill("Pasta");
     await timers.getByRole("spinbutton", { name: "Minutes" }).fill("2");
-    await timers.getByRole("button", { name: "Start timer" }).tap();
+    const pastaTimer = await startTimer();
 
     await opener(peer).press("Enter");
     const peerTimers = manager(peer);
@@ -301,12 +316,7 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
     await timers.getByRole("spinbutton", { name: "Minutes" }).fill("0");
     await timers.getByRole("spinbutton", { name: "Seconds" }).fill("3");
 
-    const teaStarted = page.waitForResponse(
-      (response) => response.url() === timerUrl && response.request().method() === "POST",
-    );
-
-    await timers.getByRole("button", { name: "Start timer" }).tap();
-    expect((await teaStarted).ok()).toBe(true);
+    const teaTimer = await startTimer();
     await expect(timers.getByRole("button", { name: "Cancel Tea" })).toBeVisible();
     await expect(peerPasta).toHaveText(paused);
     await expect(peerTimers.getByRole("button", { name: "Cancel Tea" })).toHaveCount(0);
@@ -325,10 +335,20 @@ test("keeps skewed displays in sync after reconnect and leaves finished timers v
       )
       .toBeLessThanOrEqual(1);
 
+    const dismissed = posted(peer, `${timerUrl}/${teaTimer.id}/dismiss`);
     await peerTimers.getByRole("button", { name: "Dismiss Tea" }).press("Enter");
+    expect((await dismissed).status()).toBe(204);
     await expect(timers.getByRole("button", { name: "Dismiss Tea" })).toHaveCount(0);
-    await peerTimers.getByRole("button", { name: "Cancel Pasta" }).press("Enter");
+    await expect(peerTimers.getByRole("button", { name: "Dismiss Tea" })).toHaveCount(0);
+    await expect(peerTimers.getByRole("status")).toHaveText("1 running");
+
+    const cancel = peerTimers.getByRole("button", { name: "Cancel Pasta", exact: true });
+    await expect(cancel).toBeEnabled();
+    const cancelled = posted(peer, `${timerUrl}/${pastaTimer.id}/cancel`);
+    await cancel.press("Enter");
+    expect((await cancelled).status()).toBe(204);
     await expect(pasta).toHaveCount(0);
+    await expect(peerPasta).toHaveCount(0);
     await peer.keyboard.press("Escape");
     await expect(opener(peer)).toBeFocused();
     await expect(opener(peer)).toContainText("No timers");
