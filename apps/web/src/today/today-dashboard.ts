@@ -1,3 +1,4 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
 import {
   CalendarDetails,
@@ -699,9 +700,12 @@ export const TodayDashboardNoDeps = Html.component({
           now !== null &&
           TodayDeparture(h, {
             departure,
-            checklist: AsyncResult.isSuccess(preparation)
-              ? preparationForDeparture(departure, preparation.value)
-              : undefined,
+            checklist: preparationForDeparture(
+              departure,
+              AsyncResult.getOrElse(preparation, () => []),
+            ),
+            preparationFailed: AsyncResult.isFailure(preparation),
+            preparationWaiting: preparation.waiting || h.queries.departures.waiting,
             now,
             locale,
             timeZone,
@@ -941,6 +945,7 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
       HouseholdChanges.layer,
       RefreshToday.layer,
       WriteTodayChore.layer,
+      SetPreparationCompletion.layer,
     ).pipe(Layer.provide(Api.layer)),
   ),
 );

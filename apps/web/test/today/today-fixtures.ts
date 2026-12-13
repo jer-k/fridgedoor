@@ -1,3 +1,4 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
 import { ListCountdowns } from "#queries/countdowns";
 import { ListDeparturePreparation } from "#queries/departure-preparation";
 import { GetDinnerDay } from "#queries/dinners";
@@ -8,9 +9,10 @@ import { Effect, Layer } from "effect";
 
 export const emptyCountdowns = ListCountdowns.toLayer(() => Effect.succeed([]));
 
-export const emptyDepartures = Layer.merge(
+export const emptyDepartures = Layer.mergeAll(
   ListDepartures.toLayer(() => Effect.succeed([])),
   ListDeparturePreparation.toLayer(() => Effect.succeed([])),
+  SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation completion")),
 );
 
 export const emptyDinner = GetDinnerDay.toLayer(({ date }) =>

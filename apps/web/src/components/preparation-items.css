@@ -1,3 +1,21 @@
+.preparation-checklist,
+.preparation-retry {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.preparation-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.preparation-checklist .calendar-action[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .preparation-items {
   display: grid;
   gap: 0.5rem;

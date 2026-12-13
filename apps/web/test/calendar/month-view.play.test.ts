@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { SetPreparationCompletion } from "#components/preparation-items";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { CalendarReadFailed, GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { GetEventTravel } from "#queries/travel";
@@ -34,6 +35,7 @@ const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
       ),
       ListPreparationChoices.toLayer(() => Effect.die("Unexpected preparation choices read")),
       ChangeEventPreparation.toLayer(() => Effect.die("Unexpected preparation change")),
+      SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation completion")),
       RefreshEventPreparation.layer,
       GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
       SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),

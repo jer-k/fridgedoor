@@ -1,12 +1,8 @@
-import { CalendarDetails, calendarDetailsId } from "#components/calendar-details";
-import { PreparationItems } from "#components/preparation-items";
+import { PreparationItemsNoDeps } from "#components/preparation-items";
 import { recurrenceKey } from "@fridgedoor/calendar/model";
 import { Departure, Member } from "@fridgedoor/domain/calendar";
 import { PreparationChecklist } from "@fridgedoor/domain/departure-preparation";
-import { Schema } from "effect";
-import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { DialogTrigger } from "effect/ui/kit";
 import { AppRoute } from "../routes.ts";
 import "./today-departure.css";
 
@@ -77,64 +73,13 @@ export function departureDuration(instant: string, now: string, locale: string) 
   return `in ${wholeHours}${remaining === 0 ? "" : ` ${format.format(remaining)}`}`;
 }
 
-const Message = UiSchema.TaggedEnum({ OpenedPreparation: {}, ClosedPreparation: {} });
-
-const PreparationDetails = Html.component({
-  name: "TodayDeparturePreparation",
-  props: Schema.Struct({
-    checklist: PreparationChecklist,
-    members: Schema.Array(Member),
-    taskBoardHref: Schema.String,
-  }),
-  model: Schema.Boolean,
-  message: Message,
-  restore: false,
-}).make({
-  init: () => false,
-  update: { OpenedPreparation: () => true, ClosedPreparation: () => false },
-  view: (h, open) => {
-    const {
-      checklist: { departure, items, progress },
-      members,
-      taskBoardHref,
-    } = h.props;
-
-    const triggerId = h.id("today-preparation-trigger");
-    const total = progress.pending + progress.done + progress.skipped;
-    const skipped = progress.skipped === 0 ? "" : ` · ${progress.skipped} skipped`;
-
-    return h.div.class("today-preparation").children(
-      DialogTrigger(h, {
-        element: h.button.id(triggerId).class("today-action today-preparation-trigger"),
-        props: { popupId: calendarDetailsId(h), open },
-        onPress: Message.OpenedPreparation(),
-      }).children(`Prep: ${progress.done}/${total} done${skipped}`),
-      CalendarDetails(
-        h,
-        open
-          ? {
-              title: "Departure preparation",
-              content: h.div
-                .class("today-preparation-details")
-                .children(
-                  h.p.children(h.bdi(departure.title || "Untitled event")),
-                  PreparationItems(h, items, members),
-                  h.a.class("today-action").attr("href", taskBoardHref).children("Open Tasks"),
-                ),
-            }
-          : null,
-        Message.ClosedPreparation(),
-        triggerId,
-      ),
-    );
-  },
-});
-
 export function TodayDeparture<M>(
   h: Html.H<M>,
   {
     departure,
     checklist,
+    preparationWaiting,
+    preparationFailed,
     locale,
     timeZone,
     now,
@@ -143,6 +88,8 @@ export function TodayDeparture<M>(
   }: {
     readonly departure: typeof Departure.Type;
     readonly checklist: typeof PreparationChecklist.Type | undefined;
+    readonly preparationWaiting: boolean;
+    readonly preparationFailed: boolean;
     readonly locale: string;
     readonly timeZone: string;
     readonly now: string;
@@ -170,13 +117,20 @@ export function TodayDeparture<M>(
         ),
       h.bdi(departure.occurrence.event.title || "Untitled event"),
       checklist !== undefined &&
-        PreparationDetails(h, {
+        PreparationItemsNoDeps(h, {
           key: JSON.stringify([
             checklist.departure.calendarId,
             checklist.departure.uid,
             checklist.departure.recurrenceKey,
           ]),
-          props: { checklist, members, taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href() },
+          props: {
+            checklist: preparationFailed ? null : checklist,
+            members,
+            taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href(),
+            timeZone,
+            canComplete: true,
+            waiting: preparationWaiting,
+          },
         }),
     );
 }

@@ -1,3 +1,4 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
 import {
   CalendarDetails,
@@ -599,6 +600,7 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
       GetDeparturePreparation.layer,
       ListPreparationChoices.layer,
       ChangeEventPreparation.layer,
+      SetPreparationCompletion.layer,
       RefreshEventPreparation.layer,
       SaveLocalEvent.layer,
       SaveRepeatingEvent.layer,
