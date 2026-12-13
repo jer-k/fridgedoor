@@ -1560,6 +1560,8 @@ for (const surface of ["Today", "Tasks"] as const) {
     ]);
 
     expect(saved.status()).toBe(204);
+    await expect(done).toHaveAttribute(today ? "aria-checked" : "aria-pressed", "false");
+    expect(await chore.persisted()).toMatchObject({ status: "pending", completedBy: null });
     expect(writes).toEqual(["DELETE"]);
   });
 }
