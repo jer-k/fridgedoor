@@ -126,6 +126,11 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         yield* play.expect(complete).toExist();
         assert.lengthOf(calls, 0);
 
+        play.root.setProps({ ...props, checklist: null });
+        play.root.send(PreparationItemsMessage.ClickedCompletion({ selection }));
+        yield* play.expect(complete).toBeAbsent();
+        assert.lengthOf(calls, 0);
+
         play.root.setProps(props);
         yield* play.click(complete);
         play.root.send(PreparationItemsMessage.ClickedCompletion({ selection }));

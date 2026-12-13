@@ -79,6 +79,7 @@ export function TodayDeparture<M>(
     departure,
     checklist,
     preparationWaiting,
+    preparationFailed,
     locale,
     timeZone,
     now,
@@ -88,6 +89,7 @@ export function TodayDeparture<M>(
     readonly departure: typeof Departure.Type;
     readonly checklist: typeof PreparationChecklist.Type | undefined;
     readonly preparationWaiting: boolean;
+    readonly preparationFailed: boolean;
     readonly locale: string;
     readonly timeZone: string;
     readonly now: string;
@@ -122,7 +124,7 @@ export function TodayDeparture<M>(
             checklist.departure.recurrenceKey,
           ]),
           props: {
-            checklist,
+            checklist: preparationFailed ? null : checklist,
             members,
             taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href(),
             timeZone,

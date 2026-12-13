@@ -700,9 +700,11 @@ export const TodayDashboardNoDeps = Html.component({
           now !== null &&
           TodayDeparture(h, {
             departure,
-            checklist: AsyncResult.isSuccess(preparation)
-              ? preparationForDeparture(departure, preparation.value)
-              : undefined,
+            checklist: preparationForDeparture(
+              departure,
+              AsyncResult.getOrElse(preparation, () => []),
+            ),
+            preparationFailed: AsyncResult.isFailure(preparation),
             preparationWaiting: preparation.waiting || h.queries.departures.waiting,
             now,
             locale,

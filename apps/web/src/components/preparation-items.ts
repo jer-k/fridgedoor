@@ -70,6 +70,7 @@ export const PreparationItemsMessage = UiSchema.TaggedEnum({
   ClickedCompletion: { selection: Selection },
   ClickedRetryCompletion: {},
   ClickedReviewChecklist: {},
+  ClickedRefreshPreparation: {},
   ClickedUnlink: Unlink,
   FinishedCompletion: { outcome: Outcome },
 });
@@ -149,10 +150,22 @@ function selectionFor(
 const submit = (attempt: typeof Attempt.Type) =>
   SetPreparationCompletion.make(attempt).pipe(Command.afterRefetch("6 seconds"));
 
+const RefreshPreparation = Command.make("today/RefreshPreparation", {}, () =>
+  ListDeparturePreparation.invalidate(),
+);
+
+function preparationLabel({ progress }: typeof PreparationChecklist.Type) {
+  const total = progress.pending + progress.done + progress.skipped;
+  const skipped = progress.skipped === 0 ? "" : ` · ${progress.skipped} skipped`;
+
+  return `Prep: ${progress.done}/${total} done${skipped}`;
+}
+
 export const PreparationItemsNoDeps = Html.component({
   name: "PreparationItems",
   props: Schema.Struct({
-    checklist: PreparationChecklist,
+    /** A failed refresh keeps the original operation mounted without exposing stale rows. */
+    checklist: Schema.NullOr(PreparationChecklist),
     members: Schema.Array(Member),
     timeZone: PreparationCompletion.fields.timeZone,
     canComplete: Schema.Boolean,
@@ -175,7 +188,14 @@ export const PreparationItemsNoDeps = Html.component({
       const { checklist, timeZone, canComplete, waiting } = $.props;
       const { saving, outcome } = $.model;
 
-      if (!canComplete || waiting || saving || Outcome.guards.Unconfirmed(outcome)) return $.model;
+      if (
+        checklist === null ||
+        !canComplete ||
+        waiting ||
+        saving ||
+        Outcome.guards.Unconfirmed(outcome)
+      )
+        return $.model;
 
       const item = checklist.items.find(({ linkId }) => linkId === selection.params.linkId);
       const current = item && selectionFor(checklist, item, timeZone);
@@ -191,13 +211,22 @@ export const PreparationItemsNoDeps = Html.component({
 
       return $.evolve({ saving: true }).run(submit(outcome.attempt));
     },
+    ClickedRefreshPreparation: ($) => $.run(RefreshPreparation.make({}).pipe(Command.asNoop)),
     ClickedReviewChecklist: ($) =>
-      $.model.saving || $.props.waiting || !Outcome.guards.Unconfirmed($.model.outcome)
+      $.model.saving ||
+      $.props.checklist === null ||
+      $.props.waiting ||
+      !Outcome.guards.Unconfirmed($.model.outcome)
         ? $.model
         : $.evolve({ outcome: Outcome.Confirmed() }),
     FinishedCompletion: ($, { outcome }) => $.evolve({ saving: false, outcome }),
     ClickedUnlink: ($, { linkId, base }) => {
-      if (!$.props.unlink?.enabled || $.model.saving || Outcome.guards.Unconfirmed($.model.outcome))
+      if (
+        $.props.checklist === null ||
+        !$.props.unlink?.enabled ||
+        $.model.saving ||
+        Outcome.guards.Unconfirmed($.model.outcome)
+      )
         return $.model;
 
       return $.emit(Events.RequestedUnlink({ linkId, base }));
@@ -205,7 +234,6 @@ export const PreparationItemsNoDeps = Html.component({
   },
   view: (h, { open, saving, outcome }) => {
     const { checklist, timeZone, members, canComplete, waiting, unlink, taskBoardHref } = h.props;
-    const { eventVersion, travelVersion, departure, progress } = checklist;
     const uncertain = Outcome.guards.Unconfirmed(outcome);
 
     const action = (
@@ -219,46 +247,65 @@ export const PreparationItemsNoDeps = Html.component({
         onPress,
       }).children(label);
 
+    const rows = () => {
+      if (checklist === null)
+        return (
+          taskBoardHref !== undefined &&
+          h.div.children(
+            h.p.attr("role", "status").children("Couldn’t refresh preparation."),
+            action(
+              "Reload checklist",
+              PreparationItemsMessage.ClickedRefreshPreparation(),
+              saving || waiting,
+            ),
+          )
+        );
+
+      if (checklist.items.length === 0) return h.p("No preparation chores linked.");
+
+      const { eventVersion, travelVersion } = checklist;
+
+      return h.ul
+        .class("preparation-items")
+        .attr("aria-busy", waiting ? "true" : "false")
+        .children(
+          checklist.items.map((item) => {
+            const details = preparationSlotDetails(item, members);
+            const selection = selectionFor(checklist, item, timeZone);
+            const label = item.status === "done" ? "Undo" : "Check off";
+
+            return h.li.key(item.linkId).children(
+              h.div.children(h.bdi(item.title), h.small(details, " · ", statuses[item.status])),
+              ((selection !== undefined && canComplete) || unlink !== undefined) &&
+                h.div.class("preparation-item-actions").children(
+                  selection !== undefined &&
+                    canComplete &&
+                    action(
+                      label,
+                      PreparationItemsMessage.ClickedCompletion({ selection }),
+                      saving || waiting || uncertain,
+                    ).attr("aria-label", `${label} ${item.title} · ${details}`),
+                  unlink !== undefined &&
+                    action(
+                      "Unlink",
+                      PreparationItemsMessage.ClickedUnlink({
+                        linkId: item.linkId,
+                        base: { eventVersion, travelVersion, version: unlink.version },
+                      }),
+                      !unlink.enabled || saving || uncertain,
+                    ).attr("aria-label", `Unlink ${item.title} · ${details}`),
+                ),
+            );
+          }),
+        );
+    };
+
     const list = () =>
       h.div
         .class("preparation-checklist")
         .attr("data-prevent-idle", saving ? "" : undefined)
         .children(
-          checklist.items.length === 0
-            ? h.p("No preparation chores linked.")
-            : h.ul.class("preparation-items").children(
-                checklist.items.map((item) => {
-                  const details = preparationSlotDetails(item, members);
-                  const selection = selectionFor(checklist, item, timeZone);
-                  const label = item.status === "done" ? "Undo" : "Check off";
-
-                  return h.li.key(item.linkId).children(
-                    h.div.children(
-                      h.bdi(item.title),
-                      h.small(details, " · ", statuses[item.status]),
-                    ),
-                    ((selection !== undefined && canComplete) || unlink !== undefined) &&
-                      h.div.class("preparation-item-actions").children(
-                        selection !== undefined &&
-                          canComplete &&
-                          action(
-                            label,
-                            PreparationItemsMessage.ClickedCompletion({ selection }),
-                            saving || waiting || uncertain,
-                          ).attr("aria-label", `${label} ${item.title} · ${details}`),
-                        unlink !== undefined &&
-                          action(
-                            "Unlink",
-                            PreparationItemsMessage.ClickedUnlink({
-                              linkId: item.linkId,
-                              base: { eventVersion, travelVersion, version: unlink.version },
-                            }),
-                            !unlink.enabled || saving || uncertain,
-                          ).attr("aria-label", `Unlink ${item.title} · ${details}`),
-                      ),
-                  );
-                }),
-              ),
+          rows(),
           saving && h.p.attr("role", "status").children("Saving chore status…"),
           Outcome.guards.Conflict(outcome) &&
             h.p
@@ -286,7 +333,7 @@ export const PreparationItemsNoDeps = Html.component({
                     action(
                       "Review current checklist",
                       PreparationItemsMessage.ClickedReviewChecklist(),
-                      waiting,
+                      waiting || checklist === null,
                     ),
                   ),
               ),
@@ -295,8 +342,6 @@ export const PreparationItemsNoDeps = Html.component({
     if (taskBoardHref === undefined) return list();
 
     const triggerId = h.id("today-preparation-trigger");
-    const total = progress.pending + progress.done + progress.skipped;
-    const skipped = progress.skipped === 0 ? "" : ` · ${progress.skipped} skipped`;
 
     return h.div
       .class("today-preparation")
@@ -306,7 +351,7 @@ export const PreparationItemsNoDeps = Html.component({
           element: h.button.id(triggerId).class("today-action today-preparation-trigger"),
           props: { popupId: calendarDetailsId(h), open },
           onPress: PreparationItemsMessage.OpenedPreparation(),
-        }).children(`Prep: ${progress.done}/${total} done${skipped}`),
+        }).children(checklist === null ? "Prep unavailable" : preparationLabel(checklist)),
         CalendarDetails(
           h,
           open
@@ -315,7 +360,8 @@ export const PreparationItemsNoDeps = Html.component({
                 content: h.div
                   .class("today-preparation-details")
                   .children(
-                    h.p.children(h.bdi(departure.title || "Untitled event")),
+                    checklist !== null &&
+                      h.p.children(h.bdi(checklist.departure.title || "Untitled event")),
                     list(),
                     h.a.class("today-action").attr("href", taskBoardHref).children("Open Tasks"),
                   ),

@@ -285,6 +285,7 @@ export const EventPreparationEditorNoDeps = Html.component({
   view: (h, { draft, submitted, issue, saving }) => {
     const { preparation, choices } = h.queries;
     const current = available(preparation);
+    const lastKnown = AsyncResult.getOrElse(preparation, () => null);
     const eligible = available(choices);
     const { members } = h.props;
     const heading = h.id("preparation-heading");
@@ -337,18 +338,21 @@ export const EventPreparationEditorNoDeps = Html.component({
               .on("click", Message.ClickedRetryLoad())
               .children("Retry preparation"),
           ),
-        current !== null &&
+        lastKnown?._tag === "Available" &&
           PreparationItemsNoDeps(h, {
             props: {
               checklist: current,
               members,
               timeZone: h.props.timeZone,
-              canComplete: current.canLink,
+              canComplete: current?.canLink ?? false,
               waiting: saving || preparation.waiting || issue !== null,
-              unlink: {
-                version: current.version,
-                enabled: !saving && !preparation.waiting && issue === null,
-              },
+              unlink:
+                current === null
+                  ? undefined
+                  : {
+                      version: current.version,
+                      enabled: !saving && !preparation.waiting && issue === null,
+                    },
             },
             onEmit: { RequestedUnlink: Message.ClickedUnlink },
           }),

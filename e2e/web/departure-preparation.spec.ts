@@ -634,6 +634,14 @@ for (const result of ["lost", "confirmed"] as const) {
     });
 
     try {
+      const refreshed = page.waitForResponse(
+        (response) =>
+          writes === 1 &&
+          response.request().method() === "GET" &&
+          response.url().startsWith(`${emptyHousehold}/api/departure-preparation?`) &&
+          response.ok(),
+      );
+
       const reply = result === "confirmed" ? page.waitForResponse(completion) : undefined;
       const undo = dialog.getByRole("button", { name: "Undo Pack swim bag · Robin" });
       const saving = dialog.getByText("Saving chore status…", { exact: true });
@@ -652,6 +660,10 @@ for (const result of ["lost", "confirmed"] as const) {
         await expect(complete).toBeDisabled();
       }
 
+      expect(await (await refreshed).json()).toMatchObject([
+        { items: [{ status: result === "confirmed" ? "done" : "pending" }] },
+      ]);
+      await expect(dialog.getByRole("list")).toHaveAttribute("aria-busy", "false");
       await page.clock.runFor(7_000);
       await expect(saving).toHaveCount(0);
 
@@ -666,6 +678,89 @@ for (const result of ["lost", "confirmed"] as const) {
       }
 
       expect(writes).toBe(1);
+    } finally {
+      release.resolve();
+    }
+  });
+}
+
+for (const surface of ["Today", "Calendar"] as const) {
+  test(`${surface} keeps the exact completion retry when the preparation refresh times out`, async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const url = await seed(request, emptyHousehold, 1);
+    const prepUrl = `${url}/preparation`;
+    await link(request, prepUrl, task.id);
+    await page.clock.install({ time: evening.epochMilliseconds - 1000 });
+    await page.clock.pauseAt(evening.epochMilliseconds);
+    const ready = page.waitForResponse(`${emptyHousehold}/api/changes`);
+    const today = surface === "Today";
+    const path = today ? "/today" : `/calendar?date=${date}&calendarView=agenda`;
+    await page.goto(emptyHousehold + path);
+    await ready;
+    await page.getByRole("button", { name: today ? "Prep: 0/1 done" : /Swim lesson/u }).tap();
+    await page.clock.runFor(34);
+    const panel = page.getByRole(today ? "dialog" : "region", { name: "Departure preparation" });
+    const complete = panel.getByRole("button", { name: "Check off Pack swim bag · Robin" });
+    await expect(complete).toBeEnabled();
+
+    const held = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const writes: Array<string | null> = [];
+    const completion = `${prepUrl}/*/completion`;
+    const read = today ? `${emptyHousehold}/api/departure-preparation?*` : prepUrl;
+
+    await page.route(read, async (route) => {
+      if (writes.length === 1) {
+        held.resolve();
+        await release.promise;
+      }
+
+      await route.continue();
+    });
+    await page.route(completion, async (route) => {
+      writes.push(route.request().postData());
+
+      if (writes.length === 1) {
+        await expect(await route.fetch()).toBeOK();
+        await route.abort();
+      } else await route.continue();
+    });
+
+    try {
+      const departures = today
+        ? page.waitForResponse(`${emptyHousehold}/api/departures?*`)
+        : undefined;
+
+      const lost = page.waitForEvent("requestfailed", (request) =>
+        request.url().endsWith("/completion"),
+      );
+
+      await complete.tap();
+      await lost;
+      await held.promise;
+
+      if (departures)
+        expect(await (await departures).json()).toMatchObject([
+          { occurrence: { uid: appointment.uid } },
+        ]);
+
+      await expect(panel.getByText("Saving chore status…")).toBeVisible();
+      await page.clock.runFor(7_000);
+      await expect(panel.getByText("The chore status change couldn’t be confirmed.")).toBeVisible();
+      await expect(complete).toHaveCount(0);
+      await expect(panel.getByRole("button", { name: "Review current checklist" })).toBeDisabled();
+      const retry = panel.getByRole("button", { name: "Retry completion change" });
+      await expect(retry).toBeEnabled();
+      expect(writes).toHaveLength(1);
+      const replay = page.waitForResponse(completion);
+      await retry.tap();
+      expect((await replay).status()).toBe(200);
+      await expect(panel.getByRole("button", { name: "Undo Pack swim bag · Robin" })).toBeEnabled();
+      await expect(panel.getByRole("alert")).toHaveCount(0);
+      expect(writes).toEqual([writes[0], writes[0]]);
     } finally {
       release.resolve();
     }
