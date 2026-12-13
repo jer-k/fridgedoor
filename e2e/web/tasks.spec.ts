@@ -58,7 +58,7 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await expect(undo).toHaveAttribute("aria-pressed", "true");
   await expect(undo).toBeEnabled();
 
-  const [occurrences] = await Promise.all([
+  await Promise.all([
     page.waitForRequest((request) => request.url().startsWith(`${api}/task-occurrences?`)),
     page.waitForResponse((response) => response.url() === `${api}/changes` && response.ok()),
     page.reload(),
@@ -72,6 +72,8 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: `Actions for ${title} for ${member}` }).tap();
 
+  const skipStartedAt = Temporal.Instant.fromEpochMilliseconds(Date.now());
+
   const [skipped] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -80,6 +82,8 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
     ),
     page.getByRole("menuitem", { name: "Skip", exact: true }).tap(),
   ]);
+
+  const skipFinishedAt = Temporal.Instant.fromEpochMilliseconds(Date.now());
 
   expect(skipped.status()).toBe(200);
   expect(await skipped.json()).toEqual({
@@ -92,7 +96,24 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
   await expect(toggle).toBeDisabled();
   await expect(row.getByText("Skipped")).toBeVisible();
 
-  const saved = await request.get(occurrences.url());
+  const timeZone = new URL(skipped.url()).searchParams.get("timeZone");
+
+  if (timeZone === null)
+    throw new Error("Expected the Skip request to include the board time zone");
+
+  const from = skipStartedAt.toZonedDateTimeISO(timeZone).startOfDay().toInstant();
+
+  const to = skipFinishedAt
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDate()
+    .add({ days: 1 })
+    .toZonedDateTime(timeZone)
+    .toInstant();
+
+  const saved = await request.get(`${api}/task-occurrences`, {
+    params: { timeZone, from: from.toString(), to: to.toString() },
+  });
+
   expect(saved.ok()).toBe(true);
   expect(await saved.json()).toContainEqual(
     expect.objectContaining({
