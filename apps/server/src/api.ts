@@ -29,6 +29,8 @@ import { DisplayStore } from "./displays.ts";
 import { GoogleCalendars } from "./google-calendars.ts";
 import { Household } from "./household.ts";
 import { IcsSubscriptions } from "./ics-subscriptions.ts";
+import { KitchenTimersHandlers } from "./kitchen-timer-api.ts";
+import { KitchenTimerStore } from "./kitchen-timer-store.ts";
 import { ListsHandlers, ListTemplatesHandlers } from "./list-api.ts";
 import { ListStore } from "./lists/store.ts";
 import { NightScheduleStore } from "./night-schedules.ts";
@@ -81,6 +83,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     DisplaysHandlers,
     CountdownsHandlers,
     WeatherHandlers,
+    KitchenTimersHandlers,
     HttpServer.layerServices,
   ]),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
@@ -93,6 +96,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide([DisplayStore.layer, NightScheduleStore.layer]),
   Layer.provide(CountdownStore.layer),
   Layer.provide(Weather.layer),
+  Layer.provide(KitchenTimerStore.layer),
 );
 
 type ApiPlatform =

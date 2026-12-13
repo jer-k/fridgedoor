@@ -48,6 +48,7 @@ import {
   StartGoogleAuthorization,
 } from "./google.ts";
 import { DatabaseUnavailable, Health } from "./health.ts";
+import { KitchenTimersGroup } from "./kitchen-timers.ts";
 import { ListsGroup, ListTemplatesGroup } from "./lists.ts";
 import { TaskRecognitionGroup } from "./task-recognition.ts";
 import {
@@ -432,4 +433,5 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   DisplaysGroup,
   CountdownsGroup,
   WeatherGroup,
+  KitchenTimersGroup,
 ) {}

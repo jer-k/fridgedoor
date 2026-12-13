@@ -14,6 +14,7 @@
     "./displays": "./src/displays.ts",
     "./google": "./src/google.ts",
     "./health": "./src/health.ts",
+    "./kitchen-timers": "./src/kitchen-timers.ts",
     "./lists": "./src/lists.ts",
     "./task-recognition": "./src/task-recognition.ts",
     "./tasks": "./src/tasks.ts",

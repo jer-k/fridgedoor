@@ -1,6 +1,7 @@
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
 
@@ -469,4 +470,5 @@ export const migrations = {
       ON ${links}(member_id)`;
   }),
   "19_list_aisles": migrateListAisles,
+  "20_kitchen_timers": migrateKitchenTimers,
 };
