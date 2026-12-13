@@ -1,4 +1,5 @@
 import { ListCountdowns } from "#queries/countdowns";
+import { ListDeparturePreparation } from "#queries/departure-preparation";
 import { GetDinnerDay } from "#queries/dinners";
 import { ListDepartures } from "#queries/travel";
 import { GetWeather, GetWeatherSettings } from "#queries/weather";
@@ -7,7 +8,10 @@ import { Effect, Layer } from "effect";
 
 export const emptyCountdowns = ListCountdowns.toLayer(() => Effect.succeed([]));
 
-export const emptyDepartures = ListDepartures.toLayer(() => Effect.succeed([]));
+export const emptyDepartures = Layer.merge(
+  ListDepartures.toLayer(() => Effect.succeed([])),
+  ListDeparturePreparation.toLayer(() => Effect.succeed([])),
+);
 
 export const emptyDinner = GetDinnerDay.toLayer(({ date }) =>
   Effect.succeed({ date, version: null, dinner: null }),

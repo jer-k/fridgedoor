@@ -10,6 +10,7 @@ import { MemberPicker } from "#components/member-picker";
 import { ViewSwitcher } from "#components/view-switcher";
 import { GetStoredEvent, ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
+import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { GetEventTravel } from "#queries/travel";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, Member, StoredCalendar } from "@fridgedoor/domain/calendar";
@@ -35,6 +36,11 @@ import {
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../calendar/event-editor.ts";
+import {
+  ChangeEventPreparation,
+  eventPreparationEditor,
+  RefreshEventPreparation,
+} from "../calendar/event-preparation-editor.ts";
 import { eventTravelEditor, SaveEventTravel } from "../calendar/event-travel-editor.ts";
 import { JumpToDate } from "../calendar/jump-to-date.ts";
 import {
@@ -105,6 +111,8 @@ export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
       ListEventOccurrences,
       GetStoredEvent,
       GetEventTravel,
+      GetDeparturePreparation,
+      ListPreparationChoices,
     ],
   },
 ) {
@@ -251,6 +259,7 @@ const DayAgenda = Html.component({
     const ownerId = calendar?.ownerId;
     const owner = ownerId == null ? ownerId : membersById.get(ownerId);
     const travel = eventTravelEditor(h, occurrence);
+    const preparation = eventPreparationEditor(h, occurrence, timeZone, members);
 
     const details = occurrence
       ? eventDetails(h, occurrence, locale, timeZone, { calendarName: calendar?.value.name, owner })
@@ -303,6 +312,7 @@ const DayAgenda = Html.component({
               onEmit: { ClickedEditEvent: AgendaMessage.ClickedEditEvent },
             }),
           travel,
+          preparation,
         ],
         travel !== undefined,
       ),
@@ -586,6 +596,10 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
       GetStoredEvent.layer,
       GetEventTravel.layer,
       SaveEventTravel.layer,
+      GetDeparturePreparation.layer,
+      ListPreparationChoices.layer,
+      ChangeEventPreparation.layer,
+      RefreshEventPreparation.layer,
       SaveLocalEvent.layer,
       SaveRepeatingEvent.layer,
       RemoveLocalEvent.layer,

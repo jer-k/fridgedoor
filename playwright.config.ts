@@ -36,6 +36,7 @@ const appSpecs = [
   "calendar-removal.spec.ts",
   "calendar-metadata.spec.ts",
   "calendar-travel.spec.ts",
+  "departure-preparation.spec.ts",
   "countdowns.spec.ts",
   "tonight.spec.ts",
   "meal-groceries.spec.ts",

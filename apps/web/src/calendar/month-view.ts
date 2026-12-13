@@ -2,6 +2,7 @@ import { CalendarDetails, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
 import { MonthGridEvents, calendarOccurrenceId, renderMonthGrid } from "#components/month-grid";
 import { GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
+import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { GetEventTravel } from "#queries/travel";
 import { monthWeeks } from "@fridgedoor/calendar/layout";
 import { TimeZone, UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
@@ -15,6 +16,11 @@ import { Api } from "../services/api.ts";
 import { CalendarDate, firstCalendarDate, lastCalendarDate } from "./day-range.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
+import {
+  ChangeEventPreparation,
+  eventPreparationEditor,
+  RefreshEventPreparation,
+} from "./event-preparation-editor.ts";
 import { eventTravelEditor, SaveEventTravel } from "./event-travel-editor.ts";
 import "./month-view.css";
 
@@ -252,6 +258,10 @@ export const MonthViewNoDeps = Html.component({
 
     const travel = h.props.editable ? eventTravelEditor(h, occurrence) : undefined;
 
+    const preparation = h.props.editable
+      ? eventPreparationEditor(h, occurrence, timeZone, members)
+      : undefined;
+
     const detailTriggerId = (day: string, occurrenceId: string) =>
       h.id("month-event", JSON.stringify([day, occurrenceId]));
 
@@ -344,6 +354,7 @@ export const MonthViewNoDeps = Html.component({
               onEmit: { ClickedEditEvent: MonthViewMessage.ClickedEditEvent },
             }),
           travel,
+          preparation,
         ],
         travel !== undefined,
       ),
@@ -359,6 +370,10 @@ export const MonthView = MonthViewNoDeps.pipe(
       GetStoredEvent.layer,
       GetEventTravel.layer,
       SaveEventTravel.layer,
+      GetDeparturePreparation.layer,
+      ListPreparationChoices.layer,
+      ChangeEventPreparation.layer,
+      RefreshEventPreparation.layer,
     ).pipe(Layer.provide(Api.layer)),
   ),
 );
