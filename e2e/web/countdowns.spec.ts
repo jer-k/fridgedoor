@@ -178,6 +178,13 @@ test("shows the nearest live countdown alongside the wall agenda and adapts to a
   const evening = date.toZonedDateTime({ timeZone, plainTime: "18:00" });
   const collection = `${demoHousehold}/api/countdowns`;
 
+  await expect(
+    await request.post(collection, {
+      data: { id: "past", name: "Last fair", date: date.subtract({ days: 1 }).toString() },
+    }),
+  ).toBeOK();
+
+  const initial = page.waitForResponse(collection);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(evening.epochMilliseconds);
   await page.goto(`${demoHousehold}/today?view=by-person&density=wall`);
@@ -185,13 +192,9 @@ test("shows the nearest live countdown alongside the wall agenda and adapts to a
   const card = page.getByRole("region", { name: "Countdown", exact: true });
   const tonight = page.getByRole("link", { name: /^Tonight .* Meal planner$/ });
   await expect(tonight).toBeVisible();
+  expect(await (await initial).json()).toMatchObject([{ id: "past" }]);
   await expect(card).toHaveCount(0);
 
-  await expect(
-    await request.post(collection, {
-      data: { id: "past", name: "Last fair", date: date.subtract({ days: 1 }).toString() },
-    }),
-  ).toBeOK();
   await expect(
     await request.post(collection, {
       data: { id: "later", name: "Family trip", date: date.add({ days: 4 }).toString() },

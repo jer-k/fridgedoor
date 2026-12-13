@@ -69,7 +69,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await templateName.fill("Weekly shopping");
   await templateName.press("Enter");
   const dialog = chooser(page);
-  await expect(dialog.getByRole("status")).toHaveText("Saved “Weekly shopping”.");
+  await expect(dialog.getByRole("status")).toHaveText(["Saved “Weekly shopping”."]);
   const templates = dialog.getByRole("combobox", { name: "Template" });
 
   await expect(templates.getByRole("option", { name: "Weekly shopping" })).toHaveCount(1);
@@ -116,7 +116,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(await request.get(`${templatesUrl}/${selected}`)).toBeOK();
   await confirm.getByRole("button", { name: "Confirm delete" }).press("Enter");
-  await expect(dialog.getByRole("status")).toHaveText("Template removed.");
+  await expect(dialog.getByRole("status")).toHaveText(["Template removed."]);
   expect((await request.get(`${templatesUrl}/${selected}`)).status()).toBe(404);
   expect(readList(await (await request.get(listUrl)).json())).toEqual(before);
   expect(readList(await (await request.get(copyUrl)).json())).toEqual(copy);
@@ -177,7 +177,7 @@ test("retries identical saves and copies after the source and template disappear
   const renamed = readList(await (await request.get(listUrl)).json());
   await expect(await request.delete(listUrl, { params: { version: renamed.version } })).toBeOK();
   await saving.getByRole("button", { name: "Retry", exact: true }).tap();
-  await expect(chooser(page).getByRole("status")).toHaveText("Saved “Camping”.");
+  await expect(chooser(page).getByRole("status")).toHaveText(["Saved “Camping”."]);
   expect(saves).toHaveLength(2);
   expect(saves[1]).toBe(saves[0]);
 
@@ -407,7 +407,7 @@ test("shows the selected snapshot when template names match", async ({
 
   await expect(confirm.getByRole("listitem")).toHaveText(["Coats"]);
   await confirm.getByRole("button", { name: "Confirm delete" }).press("Enter");
-  await expect(dialog.getByRole("status")).toHaveText("Template removed.");
+  await expect(dialog.getByRole("status")).toHaveText(["Template removed."]);
   await expect(await request.get(`${templatesUrl}/Boots`)).toBeOK();
   expect((await request.get(`${templatesUrl}/Coats`)).status()).toBe(404);
 });
