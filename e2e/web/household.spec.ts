@@ -2374,6 +2374,26 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    await page.addInitScript((idleMs) => {
+      document.addEventListener(
+        "readystatechange",
+        () => {
+          const browser: Window = window;
+          const schedule = browser.setTimeout.bind(browser);
+          let idleDeadlines = 0;
+
+          browser.setTimeout = (callback, delay, ...args) => {
+            const timer = schedule(callback, delay, ...args);
+
+            if (delay === idleMs)
+              document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
+
+            return timer;
+          };
+        },
+        { once: true },
+      );
+    }, idleMs);
     await enable(page, emptyHousehold);
     const tasks = `${emptyHousehold}/tasks${search}`;
     await openPage(page, "Tasks");
@@ -2386,6 +2406,12 @@ test.describe("Wall idle return", () => {
     });
 
     const actions = page.getByRole("button", { name: "Actions for Water the plants for Ada" });
+    const idleZone = page.locator("[data-idle-zone]");
+
+    const readIdleDeadlines = async () =>
+      Number(await page.locator("html").getAttribute("data-e2e-idle-deadlines"));
+
+    let deadlinesWhileHeld: number;
 
     try {
       await actions.press("Enter");
@@ -2396,12 +2422,18 @@ test.describe("Wall idle return", () => {
       await expect(page.getByRole("menuitem", { name: "Skip" })).toHaveCount(0);
       await page.clock.fastForward(idleMs + 1_000);
       await expect(page).toHaveURL(tasks);
+      await expect(idleZone).toHaveCount(0);
+      deadlinesWhileHeld = await readIdleDeadlines();
     } finally {
       heldCompletion.resolve();
     }
 
     await expect(actions).toBeEnabled();
     await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
+    await test.step("Wait for the restarted idle deadline", async () => {
+      await expect(idleZone).toBeVisible();
+      await expect.poll(readIdleDeadlines).toBeGreaterThan(deadlinesWhileHeld);
+    });
     await page.clock.fastForward(idleMs - 1_000);
     await expect(page).toHaveURL(tasks);
     await page.clock.runFor(2_000);
