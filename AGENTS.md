@@ -75,11 +75,13 @@ pnpm storybook:destroy --stage pr-42
 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
 
-CI runs the same steps as separate workflows. `check.yml` runs the static
-checks once, runs Vitest on SQLite and Postgres, and builds and smoke-tests
-the Docker image. `e2e.yml` shards the workbench specs by browser and runs
-the app specs against Node SQLite and Node Postgres. The same jobs run the
-local workerd smoke test against Durable Object SQLite and Hyperdrive Postgres.
+CI runs static checks, one Vitest job with both SQLite and Postgres, the
+Storybook package test and the Docker smoke test in `check.yml`. On PRs
+and pushes to main, `e2e.yml` runs the quick matrix. It runs every browser
+scenario on representative devices, repeats selected workflows on Postgres
+and tests both workerd stores. Nightly and manual E2E runs exercise every
+combination. Local Playwright defaults to the full matrix. See
+[CI coverage](docs/ci.md) for project selection and local commands.
 `deploy-main.yml` deploys the app and Storybook base Workers from `main`.
 `preview.yml` deploys and cleans up both named Previews for same-repository
 PRs and links them in one PR comment. Both workflows publish public URLs.

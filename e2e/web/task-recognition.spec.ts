@@ -156,7 +156,7 @@ test("opens on demand, reviews on a 320px display and retries the same explicit 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test("keeps review stale through a server conflict, re-completion and member ID reuse", async ({
+test("keeps review stale through a server conflict, re-completion and member ID reuse @pg", async ({
   page,
   request,
   emptyHousehold: origin,

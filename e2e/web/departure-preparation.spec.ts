@@ -421,7 +421,7 @@ test("shows live preparation and keeps the wall layout through countdown rollove
   await expect(page.getByText("in 10 min", { exact: true })).toBeVisible();
 });
 
-test("checks off and undoes a linked slot after a stale change and an exact retry", async ({
+test("checks off and undoes a linked slot after a stale change and an exact retry @pg-tablet", async ({
   page,
   request,
   emptyHousehold,
@@ -611,7 +611,7 @@ test("hides the old checklist during a delayed refresh after a same-time rename"
 });
 
 for (const result of ["lost", "confirmed"] as const) {
-  test(`a stalled task refresh does not hide a ${result} preparation reply`, async ({
+  test(`a stalled task refresh does not hide a ${result} preparation reply @pg-tablet`, async ({
     page,
     request,
     emptyHousehold,
@@ -702,7 +702,7 @@ for (const result of ["lost", "confirmed"] as const) {
 }
 
 for (const surface of ["Today", "Calendar"] as const) {
-  test(`${surface} keeps the exact completion retry when the preparation refresh times out`, async ({
+  test(`${surface} keeps the exact completion retry when the preparation refresh times out @pg-tablet`, async ({
     page,
     request,
     emptyHousehold,

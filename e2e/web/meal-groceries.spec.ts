@@ -159,7 +159,7 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
   expect(readList(await (await request.get(marketUrl)).json()).items).toEqual([]);
 });
 
-test("replays a committed wall-display send while another device changes the list and plan", async ({
+test("replays a committed wall-display send while another device changes the list and plan @pg", async ({
   page,
   browser,
   request,

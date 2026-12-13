@@ -1,0 +1,59 @@
+# Continuous integration
+
+The PR goal is five minutes from push to the final required result, including
+queue time. Job timeouts are separate safeguards. A slow run should leave
+enough time for a failure report.
+
+## Which tests run
+
+- Check runs formatting, lint, type checks, Effect diagnostics, the Storybook
+  package test and a Docker smoke test. The Vitest job always supplies
+  `TEST_DATABASE_URL`. Database suites register SQLite unconditionally and
+  add Postgres when that variable is set. Keep testing each API over HTTP.
+- On pull requests and pushes to main, E2E runs the quick matrix. Chromium
+  covers the phone app and portrait tablet workbench. WebKit covers the wall.
+  Both also run the landscape theme checks. Chromium exercises the task spec
+  on a portrait tablet for native touch on both databases. The static
+  workbench runs once. The workerd suite runs on Durable Object SQLite and
+  Hyperdrive Postgres, including the ordered roster cases.
+- The full E2E matrix runs nightly at 09:23 UTC and from **Actions → E2E →
+  Run workflow**. It includes every supported project on both Node stores,
+  all workbench sizes and both workerd stores. Use it before releases and
+  for broad changes to storage, input handling or responsive layout.
+
+## Adding coverage
+
+Register new Node app files in `appSpecs` in [the Playwright config](../playwright.config.ts).
+New cases in these files and the workbench run automatically in both engines.
+Keep native input skips explicit. If a case only executes in a particular
+project, ensure that project runs it in the quick matrix.
+
+Use a tag at the end of a test title to repeat a regression on a specific
+profile. Prefer a targeted repeat when an expanded run finds a real bug.
+
+| Tag             | Additional quick coverage                                       |
+| --------------- | --------------------------------------------------------------- |
+| `@pg`           | Postgres, Chromium phone                                        |
+| `@pg-tablet`    | Postgres, Chromium tablet portrait                              |
+| `@pg-webkit`    | Postgres, WebKit tablet portrait                                |
+| `@pg-landscape` | Postgres, Chromium tablet landscape                             |
+| `@landscape`    | Both SQLite engines and Postgres Chromium on a landscape tablet |
+| `@tablet`       | SQLite, WebKit tablet portrait                                  |
+| `@phone`        | SQLite, WebKit phone                                            |
+
+## Local runs
+
+`pnpm verify` uses the full matrix by default with the configured store.
+To reproduce the quick browser jobs, start without `TEST_DATABASE_URL` for
+SQLite. For Postgres, use disposable databases and the [Hyperdrive test
+settings](cloudflare.md). The smoke tests write data.
+
+```sh
+pnpm build
+E2E_MATRIX=quick E2E_SUITE=app pnpm test:e2e --workers=2
+E2E_MATRIX=quick E2E_SUITE=components pnpm test:e2e --workers=2
+```
+
+Append `--list --reporter=list` to check selection without launching browsers.
+For a single shard, use the same project and shard arguments as
+[the workflow](../.github/workflows/e2e.yml).

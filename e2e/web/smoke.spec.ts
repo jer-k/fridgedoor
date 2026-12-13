@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("loads the app and reports a healthy database", async ({ page }) => {
+test("loads the app and reports a healthy database @pg", async ({ page }) => {
   const database = process.env["TEST_DATABASE_URL"] === undefined ? "sqlite" : "pg";
 
   await page.goto("/?view=by-person");
