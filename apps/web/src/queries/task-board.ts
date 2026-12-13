@@ -1,11 +1,11 @@
 import { Query } from "effect/ui";
 import {
   Task,
-  TaskOccurrence,
   TaskOccurrenceQuery,
-  TaskRoutine,
   TaskRoutineQuery,
   TaskView,
+  VersionedTaskOccurrence,
+  VersionedTaskRoutine,
 } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { Api } from "../services/api.ts";
@@ -45,7 +45,7 @@ export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
   "tasks/ListTaskOccurrences",
   {
     args: TaskOccurrenceQuery.fields,
-    success: Schema.Array(TaskOccurrence),
+    success: Schema.Array(VersionedTaskOccurrence),
     error: BoardReadFailed,
     staleTime: "30 seconds",
   },
@@ -64,7 +64,7 @@ export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
 
 export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTaskRoutine", {
   args: TaskRoutineQuery.fields,
-  success: TaskRoutine,
+  success: VersionedTaskRoutine,
   error: BoardReadFailed,
   staleTime: "30 seconds",
 }) {

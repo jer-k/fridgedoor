@@ -119,7 +119,13 @@ it("projects a personal move without transferring credit to the replacement memb
       "UTC",
     )[0]?.slots,
   ).toEqual([
-    { memberId: "max", status: "done", at: null, completedBy: "max" },
+    {
+      memberId: "max",
+      status: "done",
+      at: null,
+      completedBy: "max",
+      slotVersion: item.slots[1]!.slotVersion,
+    },
     { memberId: "sam", status: "pending", at: null, completedBy: null },
   ]);
 });

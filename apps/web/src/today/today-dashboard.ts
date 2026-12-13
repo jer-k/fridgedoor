@@ -21,7 +21,11 @@ import { ListDepartures } from "#queries/travel";
 import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, type Departure, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
-import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
+import {
+  type VersionedTaskOccurrence,
+  TaskCompletionTarget,
+  TaskOccurrenceQuery,
+} from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
@@ -37,7 +41,13 @@ import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
-import { CompletionWriteError, writeTaskCompletion } from "../tasks/task-completion.ts";
+import {
+  CompletionWriteError,
+  observeTaskCompletion,
+  taskCompletionGuard,
+  TaskCompletionObservation,
+  writeTaskCompletion,
+} from "../tasks/task-completion.ts";
 import { TodayWeather } from "../weather/today-weather.ts";
 import { occurrencesOnDay, projectToday, todayRange } from "./day-projection.ts";
 import { TodayDeparture, preparationForDeparture } from "./today-departure.ts";
@@ -89,7 +99,12 @@ const Message = UiSchema.TaggedEnum({
   ClickedRetry: {},
   ClickedMembersRetry: {},
   ClickedChoresRetry: {},
-  ToggledChore: { day: DayFields.day, target: TaskCompletionTarget, checked: Schema.Boolean },
+  ToggledChore: {
+    day: DayFields.day,
+    target: TaskCompletionTarget,
+    checked: Schema.Boolean,
+    observed: TaskCompletionObservation,
+  },
   SettledChoreRead: {},
   SavedChore: { slotId: Schema.String },
   FailedChoreWrite: { day: DayFields.day, ...ChoreWriteFailure.fields },
@@ -136,6 +151,7 @@ export class WriteTodayChore extends Command.Service<WriteTodayChore>()("today/W
     target: TaskCompletionTarget,
     status: Schema.Literals(["done", "undo"]),
     timeZone: TaskOccurrenceQuery.fields.timeZone,
+    observed: TaskCompletionObservation,
   },
   success: Schema.Void,
   error: CompletionWriteError,
@@ -144,7 +160,12 @@ export class WriteTodayChore extends Command.Service<WriteTodayChore>()("today/W
   invalidates: () => [ListTaskOccurrences, ListDeparturePreparation],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => (args) => writeTaskCompletion(api, args)),
+    Effect.map(
+      Api,
+      (api) =>
+        ({ observed, ...args }) =>
+          writeTaskCompletion(api, { ...args, guard: taskCompletionGuard(observed) }),
+    ),
   );
 }
 
@@ -463,7 +484,7 @@ export const TodayDashboardNoDeps = Html.component({
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
     ClickedMembersRetry: ($) => $.run(RefreshToday.make({ area: "members" })),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
-    ToggledChore: ($, { day, target, checked }) => {
+    ToggledChore: ($, { day, target, checked, observed }) => {
       const result = $.queries.chores;
       const { pendingChores, choreError } = $.model;
       const slotId = choreSlotId(target);
@@ -500,6 +521,7 @@ export const TodayDashboardNoDeps = Html.component({
           target,
           status: checked ? "done" : "undo",
           timeZone: $.props.timeZone,
+          observed,
         }).pipe(
           Command.match({
             onSuccess: () => Message.SavedChore({ slotId }),
@@ -516,11 +538,14 @@ export const TodayDashboardNoDeps = Html.component({
         pendingChores: $.model.pendingChores.filter((id) => id !== slotId),
         overdueChoreRefresh: AsyncResult.isSuccess($.queries.chores) && $.queries.chores.waiting,
       }),
-    FailedChoreWrite: ($, { day, slotId, reason }) =>
-      $.evolve({
+    FailedChoreWrite: ($, { day, slotId, reason }) => {
+      const failed = $.evolve({
         pendingChores: $.model.pendingChores.filter((id) => id !== slotId),
         choreError: $.model.day === day ? { slotId, reason } : $.model.choreError,
-      }),
+      });
+
+      return reason === "conflict" ? failed.run(RefreshToday.make({ area: "members" })) : failed;
+    },
     DismissedChoreError: ($) => $.evolve({ choreError: null }),
     PressedAgendaDay: ($, { day }) =>
       $.evolve({
@@ -593,6 +618,12 @@ export const TodayDashboardNoDeps = Html.component({
 
     const roster = Option.getOrUndefined(AsyncResult.value(members));
 
+    const actorVersion = (memberId: string | null | undefined) =>
+      memberId == null ? null : roster?.find(({ id }) => id === memberId)?.version;
+
+    const observeChore = (target: TaskCompletionTarget, occurrence: VersionedTaskOccurrence) =>
+      observeTaskCompletion(occurrence, target.memberId ?? null, actorVersion(target.memberId));
+
     const choreRows = Option.getOrUndefined(AsyncResult.value(chores))?.map((occurrence) => ({
       ...occurrence,
       slots: occurrence.slots.filter((slot) => showsChoreSlot(slot.memberId, memberId, roster)),
@@ -632,8 +663,8 @@ export const TodayDashboardNoDeps = Html.component({
                 .attr("role", "alert")
                 .children(
                   choreError.reason === "conflict"
-                    ? "This chore changed on another device. Check its current status before trying again."
-                    : "Couldn’t save the chore change. Try its checkbox again.",
+                    ? "The current chore state conflicts with this change. Check its status before trying again."
+                    : "Couldn’t confirm the chore change. Check its status before trying again.",
                 ),
               h.button
                 .class("today-action")
@@ -655,10 +686,20 @@ export const TodayDashboardNoDeps = Html.component({
             occurrences: choreRows,
             unfinishedFirst: wall,
             members: roster ?? [],
-            onToggle: (target, checked) =>
-              Message.ToggledChore({ day: range.dates.from, target, checked }),
+            completionAction: (target, occurrence) =>
+              JSON.stringify([range.dates.from, target, observeChore(target, occurrence)]),
+            onToggle: (target, checked, occurrence) => {
+              const observed = observeChore(target, occurrence);
+
+              return observed === undefined
+                ? undefined
+                : Message.ToggledChore({ day: range.dates.from, target, checked, observed });
+            },
             isPending: (target) => pendingChores.includes(choreSlotId(target)),
-            readOnly: !AsyncResult.isSuccess(chores) || overdue,
+            readOnly: (target) =>
+              !AsyncResult.isSuccess(chores) ||
+              overdue ||
+              actorVersion(target.memberId) === undefined,
             feedback: [choreLoadError, choreWriteError],
             taskBoardHref,
           });

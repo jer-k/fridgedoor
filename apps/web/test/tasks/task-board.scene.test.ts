@@ -24,6 +24,7 @@ import {
   routinesView,
   savedViews,
   sharedDone,
+  withTaskRevisions,
 } from "./board-fixtures.ts";
 
 const pending = exampleOccurrence("Wash dishes");
@@ -45,7 +46,7 @@ const alert = HtmlLocator.role("alert");
 
 const key = JSON.stringify(["unassigned", JSON.stringify([pending.id, null])]);
 
-const scene = (occurrence: typeof pending, viewId?: string) =>
+const scene = (occurrence: Parameters<typeof withTaskRevisions>[0], viewId?: string) =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TaskBoardNoDeps, { ...boardProps, viewId });
 
@@ -54,7 +55,7 @@ const scene = (occurrence: typeof pending, viewId?: string) =>
       .loaded("members", household)
       .loaded("tasks", definitions([occurrence]))
       .loaded("views", savedViews)
-      .loaded("occurrences", [occurrence]);
+      .loaded("occurrences", [withTaskRevisions(occurrence)]);
   });
 
 it.effect("credits Max for a shared completion in each assignee’s column", () =>
@@ -129,24 +130,28 @@ it.effect("shows the original toggle and a dismissible error after a failed writ
       .expect(Locator.attr("aria-pressed", "false"))
       .toExist()
       .expect(alert)
-      .toHaveText("Couldn’t save this change. Try again.")
+      .toHaveText("Couldn’t confirm the change. Check its status before trying again.")
       .click(button("Dismiss error"))
       .expect(alert)
       .toBeAbsent();
   }),
 );
 
-it.effect("shows a conflict when undoing a cycle with later activity", () =>
+it.effect("refreshes the board and asks for a fresh choice after a completion conflict", () =>
   Effect.gen(function* () {
     const board = yield* scene(finished);
     board
       .click(undo)
       .expectExact(WriteCompletion)
       .fail(WriteCompletion, "conflict")
+      .expectExact(RefreshBoard.make({ all: true }))
+      .resolve(RefreshBoard, Component.noop)
       .expect(Locator.attr("aria-pressed", "true"))
       .toExist()
       .expect(alert)
-      .toHaveText("Can’t undo this task because a later cycle already has activity.");
+      .toHaveText(
+        "The current task state conflicts with this change. Check its status before trying again.",
+      );
   }),
 );
 
@@ -163,10 +168,10 @@ it.effect("offers skip and unskip through the task menu", () =>
       .toBeDisabled()
       .resolve(WriteCompletion, undefined)
       .loaded("occurrences", [
-        {
+        withTaskRevisions({
           ...pending,
           slots: [{ memberId: null, status: "skipped", at: null, completedBy: null }],
-        },
+        }),
       ])
       .childEmit(Menu, key, MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null }))
       .expect(HtmlLocator.role("menuitem", { name: "Unskip" }))
@@ -248,7 +253,7 @@ for (const action of ["menu", "drop"] as const) {
         .toBeAbsent()
         .resolve(WriteTaskOrder, undefined)
         .loaded("tasks", definitions([unassigned]))
-        .loaded("occurrences", [unassigned])
+        .loaded("occurrences", [withTaskRevisions(unassigned)])
         .expect(teethIn("unassigned"))
         .toExist()
         .expect(Locator.attr("data-part", "task-announcement"))

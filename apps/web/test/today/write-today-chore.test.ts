@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Conflict } from "@fridgedoor/domain/calendar";
-import type { TaskCompletionTarget } from "@fridgedoor/domain/tasks";
+import { TaskCompletionGuard, type TaskCompletionTarget } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Api } from "../../src/services/api.ts";
@@ -8,10 +8,13 @@ import { WriteTodayChore } from "../../src/today/today-dashboard.ts";
 
 const timeZone = "America/Los_Angeles";
 
+const observed = { taskVersion: "task-1", slotVersion: "slot-1", actorVersion: null };
+
 it.effect(
   "writes to the typed completion API with the display zone and exact slot identity",
   () => {
     const calls: Array<{ method: string; query: Record<string, string>; body: unknown }> = [];
+    const guards: Array<TaskCompletionGuard> = [];
 
     const http = HttpClient.make((request, url) =>
       Effect.sync(() => {
@@ -21,7 +24,9 @@ it.effect(
           ? JSON.parse(new TextDecoder().decode(request.body.body))
           : null;
 
-        calls.push({ method: request.method, query: Object.fromEntries(url.searchParams), body });
+        const { guard, ...query } = Object.fromEntries(url.searchParams);
+        guards.push(Schema.decodeUnknownSync(Schema.fromJsonString(TaskCompletionGuard))(guard));
+        calls.push({ method: request.method, query, body });
 
         const response =
           request.method === "PUT" ? Response.json(body) : new Response(null, { status: 204 });
@@ -48,8 +53,20 @@ it.effect(
       };
 
       for (const target of [shared, personal]) {
+        const snapshot = {
+          ...observed,
+          slotVersion: target.memberId === null ? "shared-slot" : "personal-slot",
+          actorVersion: target.memberId === null ? null : "ada-1",
+        };
+
         for (const status of ["done", "undo"] as const) {
-          yield* WriteTodayChore.make({ slotId: target.taskId, target, status, timeZone }).effect;
+          yield* WriteTodayChore.make({
+            slotId: target.taskId,
+            target,
+            status,
+            timeZone,
+            observed: snapshot,
+          }).effect;
         }
       }
 
@@ -63,11 +80,24 @@ it.effect(
         { method: "PUT", query: { timeZone }, body: { ...personal, status: "done" } },
         { method: "DELETE", query: { timeZone, ...personal }, body: null },
       ]);
+      expect(new Set(guards.map(({ operationId }) => operationId)).size).toBe(4);
+      expect(
+        guards.map(({ taskVersion, slotVersion, actorVersion }) => ({
+          taskVersion,
+          slotVersion,
+          actorVersion,
+        })),
+      ).toEqual([
+        { ...observed, slotVersion: "shared-slot" },
+        { ...observed, slotVersion: "shared-slot" },
+        { ...observed, slotVersion: "personal-slot", actorVersion: "ada-1" },
+        { ...observed, slotVersion: "personal-slot", actorVersion: "ada-1" },
+      ]);
     }).pipe(Effect.provide(WriteTodayChore.layer.pipe(Layer.provide(api))));
   },
 );
 
-it.effect("reports a cycle conflict separately from an unavailable write", () => {
+it.effect("reports a conflict separately from an unavailable write", () => {
   const conflict = Schema.encodeSync(Schema.toCodecJson(Conflict))(new Conflict({ id: "bins" }));
 
   const http = HttpClient.make((request) =>
@@ -87,6 +117,7 @@ it.effect("reports a cycle conflict separately from an unavailable write", () =>
     slotId: "bins",
     target: { taskId: "bins", occurrenceKey: "2026-11-29", partOfDay: null },
     timeZone,
+    observed,
   } as const;
 
   return Effect.gen(function* () {

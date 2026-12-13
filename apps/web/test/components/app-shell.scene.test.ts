@@ -4,12 +4,14 @@ import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { AppShellNoDeps } from "../../src/components/app-shell.ts";
 import { AppRoute } from "../../src/routes.ts";
+import { GuardCompletionPress } from "../../src/tasks/completion-press.ts";
 
 it.effect("shows the active destination and carries the board preferences into Settings", () =>
   Effect.gen(function* () {
     const search = { view: "by-person", density: "wall" } as const;
     const scene = yield* HtmlScene.make(AppShellNoDeps, { route: AppRoute.Tasks({ search }) });
 
+    scene.expectMount(GuardCompletionPress({}));
     scene.expect(Locator.attr("aria-current", "page")).toHaveText("Tasks");
     scene.expect(Locator.text("Settings")).toHaveAttributes({
       href: AppRoute.Settings.href({ search }),
@@ -27,6 +29,7 @@ it.effect("keeps the task view and wall density available when navigating from T
       route: AppRoute.Today({ search: today }),
     });
 
+    scene.expectMount(GuardCompletionPress({}));
     scene.expect(Locator.attr("aria-current", "page")).toHaveText("Today");
     scene.expect(Locator.attr("data-wall")).toExist();
     scene

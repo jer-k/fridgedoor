@@ -13,7 +13,7 @@ import {
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import { boardFake, boardProps, chores, day, household } from "./board-fixtures.ts";
 
-it.effect("keeps the chosen person at midnight and drops clicks from the old day or person", () => {
+it.effect("keeps the chosen person at midnight and drops clicks from an older routine", () => {
   const nextDay = "2026-12-02";
   const midnight = Date.parse(`${nextDay}T00:00:00Z`);
   const props = { now: midnight - 1, timeZone: "UTC", disabled: false };
@@ -26,9 +26,18 @@ it.effect("keeps the chosen person at midnight and drops clicks from the old day
     partOfDay: "morning",
     due: null,
     dueInstant: null,
+    taskVersion: "teeth-revision",
   } as const;
 
-  const writes: Array<{ readonly memberId: string; readonly day: string }> = [];
+  const observed = {
+    taskVersion: step.taskVersion,
+    slotVersion: "pending-revision",
+    actorVersion: "1",
+  };
+
+  const writes: Array<
+    Pick<Parameters<typeof WriteRoutineStep.make>[0], "memberId" | "day" | "observed">
+  > = [];
 
   const layers = Layer.mergeAll(
     ListMembers.toLayer(() => Effect.succeed(household)),
@@ -38,6 +47,7 @@ it.effect("keeps the chosen person at midnight and drops clicks from the old day
         status: "pending",
         at: null,
         completedBy: null,
+        slotVersion: observed.slotVersion,
       } as const;
 
       const current = { occurrence: { ...step, day: query.day }, slot };
@@ -56,9 +66,9 @@ it.effect("keeps the chosen person at midnight and drops clicks from the old day
       });
     }),
     RefreshRoutine.layer,
-    WriteRoutineStep.toLayer(({ day, memberId }) =>
+    WriteRoutineStep.toLayer(({ day, memberId, observed }) =>
       Effect.sync(() => {
-        writes.push({ day, memberId });
+        writes.push({ day, memberId, observed });
 
         return TaskRoutineMessage.FinishedWrite({ day, memberId, issue: null });
       }),
@@ -76,6 +86,7 @@ it.effect("keeps the chosen person at midnight and drops clicks from the old day
       occurrenceId: step.id,
       status: "done",
       finishedAt: null,
+      observed,
     } as const;
 
     yield* play.click(HtmlLocator.role("button", { name: "My routine" }));
@@ -86,17 +97,29 @@ it.effect("keeps the chosen person at midnight and drops clicks from the old day
 
     play.root.setProps({ ...props, now: midnight });
     yield* play.expect(Locator.text("Dec 2")).toExist();
+    yield* TestHost.settle;
     yield* play.expect(mark).toExist();
     play.root.send(TaskRoutineMessage.ClickedStepAction(renderedClick));
     play.root.send(
       TaskRoutineMessage.ClickedStepAction({ ...renderedClick, day: nextDay, memberId: "max" }),
     );
+
+    for (const revision of ["taskVersion", "slotVersion", "actorVersion"] as const) {
+      play.root.send(
+        TaskRoutineMessage.ClickedStepAction({
+          ...renderedClick,
+          day: nextDay,
+          observed: { ...observed, [revision]: "older" },
+        }),
+      );
+    }
+
     yield* TestHost.settle;
     expect(writes).toEqual([]);
 
     yield* play.click(mark);
     yield* TestHost.settle;
-    expect(writes).toEqual([{ day: nextDay, memberId: "ada" }]);
+    expect(writes).toEqual([{ day: nextDay, memberId: "ada", observed }]);
   }).pipe(Effect.provide(layers));
 });
 

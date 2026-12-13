@@ -8,6 +8,7 @@ import {
   type Task,
   type TaskOccurrence,
   type TaskView,
+  type VersionedTaskOccurrence,
 } from "@fridgedoor/domain/tasks";
 import { Deferred, Effect, Layer, Stream, Struct } from "effect";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
@@ -73,8 +74,8 @@ export const savedViews = [personView, routinesView];
 export function exampleOccurrence(
   id: string,
   fields: Partial<TaskOccurrence> = {},
-): TaskOccurrence {
-  return {
+): VersionedTaskOccurrence {
+  return withTaskRevisions({
     id,
     taskId: id,
     title: id,
@@ -87,6 +88,17 @@ export function exampleOccurrence(
     assignees: [],
     slots: [{ memberId: null, status: "pending", at: null, completedBy: null }],
     ...fields,
+  });
+}
+
+export function withTaskRevisions(item: TaskOccurrence): VersionedTaskOccurrence {
+  return {
+    ...item,
+    taskVersion: `task-${item.taskId}`,
+    slots: item.slots.map((slot) => ({
+      ...slot,
+      slotVersion: JSON.stringify([item.id, slot.memberId, slot.status]),
+    })),
   };
 }
 
@@ -199,7 +211,7 @@ export const boardFake = (
         ListMembers.toLayer(() => Effect.succeed(members)),
         ListTaskViews.toLayer(() => Effect.sync(() => currentViews)),
         ListTasks.toLayer(() => Effect.sync(() => tasks)),
-        ListTaskOccurrences.toLayer(() => Effect.sync(() => occurrences)),
+        ListTaskOccurrences.toLayer(() => Effect.sync(() => occurrences.map(withTaskRevisions))),
         GetTaskRoutine.toLayer((query) =>
           Effect.succeed({
             ...query,

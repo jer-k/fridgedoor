@@ -24,34 +24,41 @@ const partLabels = { morning: "Morning", afternoon: "Afternoon", evening: "Eveni
  * Set `unfinishedFirst` on the wall to list pending and late slots first,
  * keeping the caller's order within each group and completed slots available for undo.
  *
- * `onToggle` receives a completion target and the requested checked state.
+ * `onToggle` receives a completion target, the requested checked state and
+ * the occurrence used to render the checkbox.
  * A null member identifies a shared slot. Pass updated occurrences to reflect
  * the result and use `isPending` to block another toggle while a write is active.
  */
-export function ChoreProgressCard<M>(
+export function ChoreProgressCard<M, O extends TaskOccurrence>(
   h: Html.H<M>,
   {
     occurrences,
     unfinishedFirst = false,
     members,
     onToggle,
+    completionAction,
     isPending,
     readOnly,
     feedback,
     taskBoardHref,
   }: {
-    readonly occurrences: ReadonlyArray<TaskOccurrence>;
+    readonly occurrences: ReadonlyArray<O>;
     readonly unfinishedFirst?: boolean;
     readonly members: ReadonlyArray<Assignee>;
-    readonly onToggle: (target: TaskCompletionTarget, checked: boolean) => M;
+    readonly onToggle: (
+      target: TaskCompletionTarget,
+      checked: boolean,
+      occurrence: O,
+    ) => M | undefined;
+    readonly completionAction?: (target: TaskCompletionTarget, occurrence: O) => string;
     readonly isPending?: (target: TaskCompletionTarget) => boolean;
-    readonly readOnly?: boolean;
+    readonly readOnly?: (target: TaskCompletionTarget) => boolean;
     readonly feedback?: View.Children<M, never>;
     readonly taskBoardHref?: string | undefined;
   },
 ) {
   const names = new Map(members.map(({ id, name }) => [id, name]));
-  const slots = new Map<string, { occurrence: TaskOccurrence; slot: Slot }>();
+  const slots = new Map<string, { occurrence: O; slot: Slot }>();
 
   for (const occurrence of occurrences) {
     for (const slot of occurrence.slots) {
@@ -86,7 +93,7 @@ export function ChoreProgressCard<M>(
     const shared = memberId === null && assignees.length === 1 ? "Shared" : undefined;
     const metadata = [assigned, shared, part].filter(Boolean).join(" · ");
     const pending = isPending?.(target) ?? false;
-    const locked = pending || readOnly === true;
+    const locked = pending || (readOnly?.(target) ?? false);
     const disabled = status === "skipped" || status === "missed";
     const description = pending ? "Saving…" : slotLabels[status];
 
@@ -94,7 +101,7 @@ export function ChoreProgressCard<M>(
       Checkbox(h, {
         key: `chore-${key}`,
         props: { checked: status === "done", disabled, readOnly: locked },
-        onEmit: { Toggled: ({ checked }) => onToggle(target, checked) },
+        onEmit: { Toggled: ({ checked }) => onToggle(target, checked, occurrence) },
         view: (checkbox) =>
           checkbox
             .root(h.button.class("chore-progress-toggle"))
@@ -103,6 +110,7 @@ export function ChoreProgressCard<M>(
               "aria-description": description,
               "aria-disabled": locked ? "true" : undefined,
               "data-state": status,
+              "data-completion-action": completionAction?.(target, occurrence),
             })
             .children(
               checkbox.indicator(h.span.class("chore-progress-check")),
