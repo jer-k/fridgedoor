@@ -1,4 +1,3 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import {
   AddListItemsResult,
@@ -22,6 +21,7 @@ import {
   listTemplateItemsTable,
   listTemplatesTable,
 } from "../migrations/lists.ts";
+import { HouseholdChanges } from "../household-changes.ts";
 
 interface ListRow extends SharedList {
   readonly original_name: string;
@@ -90,7 +90,7 @@ const decodeBatchResult = Schema.decodeEffect(Schema.fromJsonString(AddListItems
 const makeListStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const digest = yield* Digest.Digest;
-  const { notifyChange } = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const lists = sql(listsTable);
   const items = sql(listItemsTable);
   const aisles = sql(listAislesTable);
@@ -183,7 +183,7 @@ const makeListStore = Effect.gen(function* () {
     const row = yield* insertList(id, name, null);
 
     if (row !== undefined) {
-      yield* notifyChange;
+      yield* notify;
 
       return row;
     }
@@ -200,7 +200,7 @@ const makeListStore = Effect.gen(function* () {
 
     const version = SecureRandom.uuidV4Unsafe();
     yield* sql`UPDATE ${lists} SET name = ${name}, version = ${version} WHERE id = ${id}`;
-    yield* notifyChange;
+    yield* notify;
 
     return { id, name, version };
   }, write);
@@ -230,7 +230,7 @@ const makeListStore = Effect.gen(function* () {
     yield* sql`DELETE FROM ${items} WHERE list_id = ${id}`;
     yield* sql`DELETE FROM ${batches} WHERE list_id = ${id}`;
     yield* sql`DELETE FROM ${aisles} WHERE list_id = ${id}`;
-    yield* notifyChange;
+    yield* notify;
   }, write);
 
   const findItem = Effect.fn(function* (listId: string, id: string) {
@@ -274,7 +274,7 @@ const makeListStore = Effect.gen(function* () {
     }
 
     const created = yield* insertItem(listId, item, yield* nextPosition(listId));
-    yield* notifyChange;
+    yield* notify;
 
     return created;
   }, write);
@@ -329,7 +329,7 @@ const makeListStore = Effect.gen(function* () {
       VALUES (${listId}, ${requestId}, ${fingerprint}, ${JSON.stringify(result)})
     `;
 
-    if (added.length > 0) yield* notifyChange;
+    if (added.length > 0) yield* notify;
 
     return result;
   }, write);
@@ -372,7 +372,7 @@ const makeListStore = Effect.gen(function* () {
       UPDATE ${items} SET text = ${text}, checked = ${checked ? 1 : 0}, version = ${version}
       WHERE list_id = ${listId} AND id = ${id}
     `;
-    yield* notifyChange;
+    yield* notify;
 
     return { id, text, checked, version };
   }, write);
@@ -384,7 +384,7 @@ const makeListStore = Effect.gen(function* () {
       WHERE list_id = ${listId} AND id = ${id}
     `;
     yield* sql`DELETE FROM ${assignments} WHERE list_id = ${listId} AND item_id = ${id}`;
-    yield* notifyChange;
+    yield* notify;
   }, write);
 
   const getGrouped = Effect.fn(
@@ -454,7 +454,7 @@ const makeListStore = Effect.gen(function* () {
   const changedAisles = Effect.fn(function* (listId: string) {
     const version = SecureRandom.uuidV4Unsafe();
     yield* sql`UPDATE ${lists} SET aisles_version = ${version} WHERE id = ${listId}`;
-    yield* notifyChange;
+    yield* notify;
 
     return version;
   });
@@ -602,7 +602,7 @@ const makeListStore = Effect.gen(function* () {
       VALUES (${listId}, ${id}, ${aisleId}, ${version})
       ON CONFLICT (list_id, item_id) DO UPDATE SET aisle_id = excluded.aisle_id, version = excluded.version
     `;
-    yield* notifyChange;
+    yield* notify;
 
     return { aisleId, assignmentVersion: version };
   }, write);
@@ -671,7 +671,7 @@ const makeListStore = Effect.gen(function* () {
       INSERT INTO ${templateItems} (template_id, position, text)
       SELECT ${id}, position, text FROM ${items} WHERE list_id = ${sourceListId} AND deleted = 0
     `;
-    yield* notifyChange;
+    yield* notify;
 
     return yield* getTemplate(id);
   }, write);
@@ -704,7 +704,7 @@ const makeListStore = Effect.gen(function* () {
         ${itemVersionSeed} || '-' || CAST(position AS TEXT)
       FROM ${templateItems} WHERE template_id = ${templateId}
     `;
-    yield* notifyChange;
+    yield* notify;
 
     return created;
   }, write);
@@ -724,7 +724,7 @@ const makeListStore = Effect.gen(function* () {
 
     yield* sql`UPDATE ${templates} SET name = NULL, fingerprint = NULL WHERE id = ${id}`;
     yield* sql`DELETE FROM ${templateItems} WHERE template_id = ${id}`;
-    yield* notifyChange;
+    yield* notify;
   }, write);
 
   return {

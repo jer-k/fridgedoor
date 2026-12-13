@@ -13,7 +13,6 @@ import {
   CalendarMutationErrors,
   CalendarUpdate,
   CalendarWrite,
-  Change,
   Departure,
   EditSeries,
   EventTravel,
@@ -32,6 +31,7 @@ import {
   SubscriptionFeedError,
   Version,
 } from "./calendar.ts";
+import { ChangesGroup } from "./changes.ts";
 import { CountdownsGroup } from "./countdowns.ts";
 import { DeparturePreparationGroup } from "./departure-preparation.ts";
 import { DinnersGroup, MealsGroup } from "./dinners.ts";
@@ -181,7 +181,7 @@ export class IcsFeedAliasesGroup extends HttpApiGroup.make("icsFeedAliases").add
   }),
 ) {}
 
-/** Series management, household travel, occurrence expansion and a streamed change feed. */
+/** Series management, household travel and occurrence expansion. */
 export class EventsGroup extends HttpApiGroup.make("events").add(
   HttpApiEndpoint.get("list", "/api/calendars/:calendarId/events", {
     params: calendarParams,
@@ -243,9 +243,6 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
     query: OccurrenceQuery,
     success: Schema.Array(Departure),
     error: CalendarErrors,
-  }),
-  HttpApiEndpoint.get("changes", "/api/changes", {
-    success: HttpApiSchema.StreamSse({ data: Change, keepAlive: "15 seconds" }),
   }),
 ) {}
 
@@ -422,6 +419,7 @@ export class TaskViewsGroup extends HttpApiGroup.make("taskViews").add(
 /** Shared HTTP contract for the household server and its clients. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
+  ChangesGroup,
   MembersGroup,
   CalendarsGroup,
   IcsFeedAliasesGroup,

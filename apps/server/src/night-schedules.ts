@@ -1,4 +1,3 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict } from "@fridgedoor/domain/calendar";
 import {
   defaultNightSchedule,
@@ -9,6 +8,7 @@ import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import { Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { nightSchedulesTable } from "./migrations/index.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 interface ScheduleRow {
   readonly id: string;
@@ -30,7 +30,7 @@ function schedule(row: ScheduleRow): typeof NightSchedule.Type {
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const calendar = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const table = sql(nightSchedulesTable);
 
   const get = Effect.fnUntraced(
@@ -65,7 +65,7 @@ const make = Effect.gen(function* () {
             `;
 
       if (row !== undefined) {
-        yield* calendar.notifyChange;
+        yield* notify;
 
         return schedule(row);
       }

@@ -26,6 +26,7 @@ import {
 } from "./ics-feed-aliases.ts";
 import { subscriptionsTable } from "./migrations/index.ts";
 import { SyncScheduler } from "./sync-scheduler.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 export const IcsByteLimit = Config.schema(
   Schema.Int.check(Schema.isGreaterThan(0)),
@@ -58,6 +59,7 @@ const makeSubscriptions = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const household = yield* Household;
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* RequestTimeout;
@@ -314,7 +316,7 @@ const makeSubscriptions = Effect.gen(function* () {
       previous?.lastError !== state?.lastError ||
       (previous?.lastSyncAt == null && state?.lastSyncAt != null);
 
-    if (!contentChanged && (manual || statusChanged)) yield* store.notifyChange;
+    if (!contentChanged && (manual || statusChanged)) yield* notify;
 
     yield* Effect.fromResult(result);
   });

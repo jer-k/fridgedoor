@@ -142,7 +142,7 @@ for (const { dialect, database } of databases) {
         Effect.gen(function* () {
           const client = yield* HttpApiClient.make(FridgedoorApi);
           const params = { id: SecureRandom.uuidV4Unsafe() };
-          const stream = yield* client.events.changes();
+          const stream = yield* client.changes.stream();
 
           const received = yield* stream.pipe(
             Stream.tap((signal) =>
@@ -255,7 +255,7 @@ for (const { dialect, database } of databases) {
         Effect.gen(function* () {
           const client = yield* HttpApiClient.make(FridgedoorApi);
           const params = { id: SecureRandom.uuidV4Unsafe() };
-          const stream = yield* client.events.changes();
+          const stream = yield* client.changes.stream();
 
           const received = yield* stream.pipe(
             Stream.tap((signal) =>

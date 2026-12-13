@@ -1,7 +1,8 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, expect, it, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict, NotFound, type Change } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import type { Change } from "@fridgedoor/domain/changes";
 import type { TaskRecognitionQuery } from "@fridgedoor/domain/task-recognition";
 import {
   AfterCompletionSchedule,
@@ -281,7 +282,7 @@ describe.each([
       "serializes star updates and undo, and rejects stale updates through recognition revisions",
       () =>
         Effect.gen(function* () {
-          const { events, members, tasks, taskRecognition } = yield* client;
+          const { changes: feed, members, tasks, taskRecognition } = yield* client;
           yield* members.create({ payload: member });
           const task = yield* tasks.create({ payload: { ...details, id: target.taskId } });
           const complete = tasks.complete({ query: zone, payload: { ...target, status: "done" } });
@@ -297,7 +298,7 @@ describe.each([
 
           const list = taskRecognition.list({ query: {} });
 
-          const stream = yield* events.changes();
+          const stream = yield* feed.stream();
           const queue = yield* Queue.unbounded<typeof Change.Type>();
           const next = Queue.take(queue);
           yield* Stream.runForEach(stream, (change) => Queue.offer(queue, change)).pipe(
@@ -396,7 +397,7 @@ describe.each([
 
     it.effect("keeps credit and stays silent when undo conflicts with a later cycle", () =>
       Effect.gen(function* () {
-        const { events, members, tasks, taskRecognition } = yield* client;
+        const { changes: feed, members, tasks, taskRecognition } = yield* client;
         const now = yield* ServerTime;
 
         yield* members.create({ payload: member });
@@ -425,7 +426,7 @@ describe.each([
         const before = yield* list;
         assert.deepEqual(before[1], credit);
 
-        const stream = yield* events.changes();
+        const stream = yield* feed.stream();
         const queue = yield* Queue.unbounded<typeof Change.Type>();
         const next = Queue.take(queue);
         yield* Stream.runForEach(stream, (change) => Queue.offer(queue, change)).pipe(

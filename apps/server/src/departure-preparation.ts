@@ -1,5 +1,5 @@
 import { Event, instant, recurrenceKey } from "@fridgedoor/calendar/model";
-import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
+import { calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import {
   InvalidPreparationRequest,
@@ -35,6 +35,7 @@ import {
 import { preparationLinks } from "./preparation-links.ts";
 import { occurrenceRange } from "./tasks/occurrences.ts";
 import { TaskStore } from "./tasks/store.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 type EventKey = { readonly calendarId: string; readonly uid: string };
 
@@ -232,7 +233,7 @@ function checklist(
 const makeDeparturePreparation = Effect.gen(function* () {
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();
   const namespace = yield* CalendarNamespace;
-  const calendarStore = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const taskStore = yield* TaskStore;
   const household = yield* Household;
   const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
@@ -610,7 +611,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
       `;
     }
 
-    yield* calendarStore.notifyChange;
+    yield* notify;
 
     return { version, linkId };
   }, sql.withTransaction);

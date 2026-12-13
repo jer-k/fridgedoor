@@ -457,7 +457,7 @@ describe.each(databases)("%s shopping by aisle HTTP API", (_, pg) => {
         const url = yield* isolatedDatabase(pg);
 
         yield* Effect.gen(function* () {
-          const { lists, events } = yield* api;
+          const { lists, changes: feed } = yield* api;
           const http = yield* HttpClient.HttpClient;
           const listPath = `/api/lists/${groceries.id}`;
           const itemParams = { ...params, itemId: limes.id };
@@ -488,7 +488,7 @@ describe.each(databases)("%s shopping by aisle HTTP API", (_, pg) => {
             assert.equal((yield* http.execute(request)).status, 400);
           }
 
-          const changes = yield* events.changes();
+          const changes = yield* feed.stream();
 
           const received = yield* changes.pipe(
             Stream.take(3),
@@ -875,9 +875,9 @@ describe.each(databases)("%s lists HTTP API", (_, pg) => {
       const url = yield* isolatedDatabase(pg);
 
       yield* Effect.gen(function* () {
-        const { lists, events } = yield* api;
+        const { lists, changes: feed } = yield* api;
         yield* lists.create({ payload: groceries });
-        const changes = yield* events.changes();
+        const changes = yield* feed.stream();
         const payload = { requestId: "paste", items: [tortillas, limes] };
 
         const received = yield* changes.pipe(
@@ -1185,7 +1185,7 @@ describe.each(databases)("%s list templates HTTP API", (_, pg) => {
       const url = yield* isolatedDatabase(pg);
 
       yield* Effect.gen(function* () {
-        const { lists, listTemplates, events } = yield* api;
+        const { lists, listTemplates, changes: feed } = yield* api;
         const templateParams = { templateId: "shopping-template" };
         const copyParams = { listId: "shopping-copy" };
 
@@ -1201,7 +1201,7 @@ describe.each(databases)("%s list templates HTTP API", (_, pg) => {
         yield* lists.create({ payload: groceries });
         yield* lists.addItem({ params, payload: limes });
 
-        const changes = yield* events.changes();
+        const changes = yield* feed.stream();
 
         const received = yield* changes.pipe(
           Stream.take(3),

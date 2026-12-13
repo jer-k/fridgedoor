@@ -329,7 +329,7 @@ describe.each([
       () =>
         Effect.gen(function* () {
           const api = yield* HttpApiClient.make(FridgedoorApi);
-          const stream = yield* api.events.changes();
+          const stream = yield* api.changes.stream();
           const pull = yield* Stream.toPull(stream);
 
           assert.deepEqual(yield* pull, ["ready"]);

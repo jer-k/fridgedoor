@@ -257,9 +257,6 @@ export const Departure = Schema.Struct({
   departureInstant: UtcDateTime,
 });
 
-/** Feed signal indicating subscription readiness or a committed change that callers can refetch. */
-export const Change = Schema.Literals(["ready", "changed"]);
-
 /** HTTP 404 for an unknown resource, identified by its ID or UID. */
 export class NotFound extends Schema.TaggedError<NotFound, { readonly brand: unique symbol }>()(
   "NotFound",

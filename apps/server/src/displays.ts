@@ -1,4 +1,3 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict } from "@fridgedoor/domain/calendar";
 import {
   defaultDisplayDetails,
@@ -10,6 +9,7 @@ import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import { Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { displaysTable } from "./migrations/index.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 interface DisplayRow extends Omit<typeof DisplayPreferences.Type, "wallIdleReturn"> {
   readonly wall_idle_return: number;
@@ -21,7 +21,7 @@ function preferences({ wall_idle_return, ...row }: DisplayRow): typeof DisplayPr
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const calendar = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const table = sql(displaysTable);
 
   const get = Effect.fnUntraced(
@@ -61,7 +61,7 @@ const make = Effect.gen(function* () {
 
       const [row] = rows;
 
-      if (row !== undefined) yield* calendar.notifyChange;
+      if (row !== undefined) yield* notify;
 
       return row;
     },

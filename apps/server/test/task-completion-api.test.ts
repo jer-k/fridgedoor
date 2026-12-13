@@ -2,7 +2,8 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateValue } from "@fridgedoor/calendar/model";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict, type Change } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/calendar";
+import type { Change } from "@fridgedoor/domain/changes";
 import {
   AfterCompletionSchedule,
   OnceSchedule,
@@ -344,11 +345,11 @@ describe.each([
       "serializes competing writers, preserves stars and emits no changes for stale writes or replays",
       () =>
         Effect.gen(function* () {
-          const { events, members, tasks, taskRecognition } = yield* client;
+          const { changes: feed, members, tasks, taskRecognition } = yield* client;
           const ada = yield* members.create({ payload: adaDetails });
           yield* tasks.create({ payload: { id: once.taskId, ...shared, completion: "each" } });
 
-          const progression = yield* events.changes();
+          const progression = yield* feed.stream();
           const queue = yield* Queue.unbounded<typeof Change.Type>();
           const next = Queue.take(queue);
           yield* Stream.runForEach(progression, (change) => Queue.offer(queue, change)).pipe(

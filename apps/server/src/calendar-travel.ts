@@ -7,6 +7,7 @@ import { SecureRandom } from "effect/crypto";
 import { SqlClient, Statement } from "effect/sql";
 import { CalendarNamespace } from "./database.ts";
 import { eventTravelTable } from "./migrations/index.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 interface TravelRow {
   readonly data: string;
@@ -45,6 +46,7 @@ const makeCalendarTravel = Effect.gen(function* () {
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
   const events = sql(names.events);
   const travel = sql(eventTravelTable);
@@ -108,7 +110,7 @@ const makeCalendarTravel = Effect.gen(function* () {
         travel_minutes = excluded.travel_minutes, version = excluded.version,
         previous_version = excluded.previous_version
     `;
-    yield* store.notifyChange;
+    yield* notify;
 
     return { travelMinutes, version, eventVersion: current.eventVersion };
   }, sql.withTransaction);

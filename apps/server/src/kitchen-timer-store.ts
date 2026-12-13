@@ -1,4 +1,3 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import type { KitchenTimer, StartKitchenTimer } from "@fridgedoor/domain/kitchen-timers";
@@ -6,6 +5,7 @@ import { Array, Clock, Context, Effect, Layer, Order } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { kitchenTimersTable } from "./migrations/kitchen-timers.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 interface RevisionRow {
   readonly id: string;
@@ -58,7 +58,7 @@ const readTimer = (row: VisibleRow, serverNowMs: number): KitchenTimer => {
 
 const makeKitchenTimerStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const { notifyChange } = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const { currentTimeMillis } = yield* Clock.Clock;
   const table = sql(kitchenTimersTable);
   const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
@@ -118,7 +118,7 @@ const makeKitchenTimerStore = Effect.gen(function* () {
       `;
 
       if (created !== undefined) {
-        yield* notifyChange;
+        yield* notify;
 
         return created;
       }
@@ -173,7 +173,7 @@ const makeKitchenTimerStore = Effect.gen(function* () {
 
     if (updated === undefined) return yield* new Conflict({ id });
 
-    yield* notifyChange;
+    yield* notify;
 
     return updated;
   }, write);

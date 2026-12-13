@@ -397,7 +397,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             { id: secondId, version: second.version, position: 0 },
           ];
 
-          const stream = yield* client.events.changes();
+          const stream = yield* client.changes.stream();
 
           const events = yield* stream.pipe(
             Stream.tap((event) =>
@@ -1323,7 +1323,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
         const payload = { id: SecureRandom.uuidV4Unsafe(), ...taskDetails() };
-        const stream = yield* client.events.changes();
+        const stream = yield* client.changes.stream();
 
         const changes = yield* stream.pipe(
           Stream.tap((change) =>
@@ -1346,7 +1346,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         const expectChange = <A, E>(write: Effect.Effect<A, E>) =>
           Effect.gen(function* () {
-            const events = yield* client.events.changes();
+            const events = yield* client.changes.stream();
 
             const received = yield* events.pipe(
               Stream.tap((event) => (event === "ready" ? write : Effect.void)),
@@ -1587,7 +1587,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         const expectChange = <A, E>(write: Effect.Effect<A, E>) =>
           Effect.gen(function* () {
-            const stream = yield* client.events.changes();
+            const stream = yield* client.changes.stream();
 
             const changes = yield* stream.pipe(
               Stream.tap((change) => (change === "ready" ? write : Effect.void)),
@@ -2708,7 +2708,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           "",
         ].join("\r\n");
 
-        const stream = yield* client.events.changes();
+        const stream = yield* client.changes.stream();
 
         const changes = yield* stream.pipe(
           Stream.tap((change) =>

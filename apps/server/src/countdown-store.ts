@@ -1,4 +1,3 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import type { Countdown, CountdownWrite, NewCountdown } from "@fridgedoor/domain/countdowns";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
@@ -6,6 +5,7 @@ import { Array, Context, Effect, Layer, Order } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { countdownsTable } from "./migrations/index.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 interface CountdownRow extends Countdown {
   readonly original_name: string;
@@ -26,7 +26,7 @@ const byId = Order.mapInput(Order.String, (countdown: Countdown) => countdown.id
 
 const makeCountdownStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const { notifyChange } = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const table = sql(countdownsTable);
 
   const write = <A, E>(operation: Effect.Effect<A, E>) =>
@@ -67,7 +67,7 @@ const makeCountdownStore = Effect.gen(function* () {
     `;
 
     if (created !== undefined) {
-      yield* notifyChange;
+      yield* notify;
 
       return created;
     }
@@ -95,7 +95,7 @@ const makeCountdownStore = Effect.gen(function* () {
     `;
 
     if (updated !== undefined) {
-      yield* notifyChange;
+      yield* notify;
 
       return updated;
     }
@@ -121,7 +121,7 @@ const makeCountdownStore = Effect.gen(function* () {
       RETURNING id
     `;
 
-    if (removed !== undefined) return yield* notifyChange;
+    if (removed !== undefined) return yield* notify;
 
     const [current] = yield* sql<{ name: string | null; version: string }>`
       SELECT name, version FROM ${table} WHERE id = ${id}

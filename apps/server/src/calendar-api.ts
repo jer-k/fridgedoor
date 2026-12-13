@@ -418,8 +418,7 @@ export const EventsHandlers = HttpApiBuilder.group(
           members === undefined ? calendars : household.calendarsFor(members, calendars);
 
         return travel.departures(query, scope).pipe(mapStoreErrors);
-      })
-      .handle("changes", () => Effect.succeed(store.changes));
+      });
   }),
 );
 

@@ -1,10 +1,5 @@
 import { Calendar } from "@fridgedoor/calendar/model";
-import {
-  CalendarStore,
-  NotFound as StoreNotFound,
-  calendarTables,
-  selectIds,
-} from "@fridgedoor/calendar/sql";
+import { NotFound as StoreNotFound, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound, ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
 import type { CalendarSource, MemberDetails, StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Schema } from "effect";
@@ -24,6 +19,7 @@ import {
   ownersTable,
   subscriptionsTable,
 } from "./migrations/index.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 interface MemberRow extends MemberDetails {
   readonly id: string;
@@ -121,7 +117,7 @@ const readCalendar = (row: CalendarRow, configuredAliasIds: ReadonlySet<string>)
 const makeHousehold = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const namespace = yield* CalendarNamespace;
-  const store = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const aliases = yield* IcsFeedAliases;
   const configuredAliasIds = new Set(Array.from(aliases.keys(), icsAliasCalendarId));
   const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
@@ -149,7 +145,7 @@ const makeHousehold = Effect.gen(function* () {
   );
 
   const writeMember = <A, E>(effect: Effect.Effect<A, E>) =>
-    sql.withTransaction(Effect.tap(effect, () => store.notifyChange));
+    sql.withTransaction(Effect.tap(effect, () => notify));
 
   const createMember = Effect.fn(
     function* (id: string, details: MemberDetails) {

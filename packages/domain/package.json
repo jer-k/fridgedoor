@@ -8,6 +8,7 @@
     "./api": "./src/api.ts",
     "./calendar": "./src/calendar.ts",
     "./caldav": "./src/caldav.ts",
+    "./changes": "./src/changes.ts",
     "./countdowns": "./src/countdowns.ts",
     "./departure-preparation": "./src/departure-preparation.ts",
     "./dinners": "./src/dinners.ts",

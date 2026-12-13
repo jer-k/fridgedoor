@@ -1,4 +1,3 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict } from "@fridgedoor/domain/calendar";
 import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import {
@@ -12,6 +11,7 @@ import { Clock, Context, Effect, Layer, Option, Semaphore } from "effect";
 import { SqlClient } from "effect/sql";
 import { weatherSettingsTable } from "./migrations/index.ts";
 import { WeatherProvider, type WeatherObservation } from "./weather-provider.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 const freshFor = 15 * 60_000;
 
@@ -45,7 +45,7 @@ function temperature(value: number, unit: typeof WeatherSettings.Type.unit): num
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const calendar = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const provider = yield* WeatherProvider;
   const reads = yield* Semaphore.make(1);
   const table = sql(weatherSettingsTable);
@@ -103,7 +103,7 @@ const make = Effect.gen(function* () {
             if (cached !== undefined && cached.version < row.version) cached = undefined;
           }),
         );
-        yield* calendar.notifyChange;
+        yield* notify;
 
         return settings(row);
       }

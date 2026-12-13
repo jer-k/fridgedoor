@@ -15,7 +15,9 @@ import {
 } from "./calendar-api.ts";
 import type { CalendarStore } from "@fridgedoor/calendar/sql";
 import type { CalendarNamespace } from "./database.ts";
+import { ChangesHandlers } from "./changes-api.ts";
 import type { IcsFeedPolicy } from "./feed-policy.ts";
+import type { HouseholdChanges } from "./household-changes.ts";
 import { CalDavCalendars } from "./caldav-calendars.ts";
 import { CalendarTravel } from "./calendar-travel.ts";
 import { CountdownsHandlers } from "./countdown-api.ts";
@@ -66,6 +68,7 @@ const SystemHandlers = HttpApiBuilder.group(
 const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide([
     SystemHandlers,
+    ChangesHandlers,
     CalendarsHandlers,
     IcsFeedAliasesHandlers,
     EventsHandlers,
@@ -102,6 +105,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
 type ApiPlatform =
   | SqlClient.SqlClient
   | CalendarStore
+  | HouseholdChanges
   | CalendarNamespace
   | HttpClient.HttpClient
   | IcsFeedPolicy
