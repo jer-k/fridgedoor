@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { Schema } from "effect";
+import { Member } from "../../packages/domain/src/calendar.ts";
+import { TaskCompletionGuard, VersionedTaskOccurrence } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
 
 async function addHouseholdMember(request: APIRequestContext, origin = "") {
@@ -940,3 +943,344 @@ for (const change of ["roster reflow", "action change", "task removal", "cancell
     }
   });
 }
+
+const decodeOccurrences = Schema.decodeUnknownSync(Schema.Array(VersionedTaskOccurrence));
+
+const decodeGuard = Schema.decodeUnknownSync(Schema.fromJsonString(TaskCompletionGuard));
+
+async function sharedChore(
+  page: Page,
+  request: APIRequestContext,
+  origin: string,
+  done: boolean,
+  path = "tasks?view=by-person",
+) {
+  const api = `${origin}/api`;
+  const title = "Refill water bottle";
+
+  const members = await Promise.all(
+    ["Ada", "Sam"].map(async (name) => {
+      const id = name.toLowerCase();
+
+      const response = await request.post(`${api}/members`, {
+        data: { id, name, colour: "#27634c" },
+      });
+
+      expect(response.status()).toBe(201);
+
+      return Schema.decodeUnknownSync(Member)(await response.json());
+    }),
+  );
+
+  const taskId = "water-bottle";
+
+  const created = await request.post(`${api}/tasks`, {
+    data: {
+      id: taskId,
+      title,
+      assignees: ["ada", "sam"],
+      completion: "any",
+      // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- Public wire format.
+      schedule: { _tag: "Once" },
+      partsOfDay: [],
+      position: 0,
+    },
+  });
+
+  expect(created.status()).toBe(201);
+
+  const completions = `${api}/task-completions`;
+  const params = { timeZone: "UTC", taskId, occurrenceKey: "once", memberId: "ada" };
+
+  const markDone = async (memberId: string) => {
+    const response = await request.put(completions, {
+      params: { timeZone: params.timeZone },
+      data: {
+        taskId,
+        occurrenceKey: params.occurrenceKey,
+        partOfDay: null,
+        memberId,
+        status: "done",
+      },
+    });
+
+    expect(response.status()).toBe(200);
+  };
+
+  const undoDone = async () => {
+    const response = await request.delete(completions, { params });
+    expect(response.status()).toBe(204);
+  };
+
+  if (done) await markDone("ada");
+
+  const occurrenceUrl = `${api}/task-occurrences?*`;
+
+  const [read] = await Promise.all([
+    page.waitForRequest((request) => request.url().startsWith(`${api}/task-occurrences?`)),
+    page.waitForResponse((response) => response.url() === `${api}/changes` && response.ok()),
+    page.goto(`${origin}/${path}`),
+  ]);
+
+  const persisted = async (url = read.url()) => {
+    const response = await request.get(url);
+    await expect(response).toBeOK();
+
+    const occurrence = decodeOccurrences(await response.json()).find(
+      (item) => item.taskId === taskId,
+    );
+
+    const slot = occurrence?.slots[0];
+
+    if (occurrence === undefined || slot === undefined)
+      throw new Error("Expected the shared chore slot");
+
+    expect(occurrence.slots).toHaveLength(1);
+    expect(slot.memberId).toBeNull();
+
+    return { taskVersion: occurrence.taskVersion, ...slot };
+  };
+
+  return {
+    title,
+    members,
+    occurrenceUrl,
+    completions,
+    initial: await persisted(),
+    persisted,
+    markDone,
+    undoDone,
+  };
+}
+
+async function holdOccurrenceReads(page: Page, url: string) {
+  const held = Promise.withResolvers<string>();
+  const gate = Promise.withResolvers<void>();
+
+  await page.route(url, async (route) => {
+    held.resolve(route.request().url());
+    await gate.promise;
+    await route.continue();
+  });
+
+  return {
+    started: held.promise,
+    release: () => gate.resolve(),
+    restore: async () => {
+      gate.resolve();
+      await page.unrouteAll({ behavior: "wait" });
+    },
+  };
+}
+
+for (const scenario of [
+  "stale Skip",
+  "stale Undo after Sam finishes",
+  "stale Undo after Ada finishes again",
+] as const) {
+  test(`rejects ${scenario} while the board occurrence read is held`, async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const undo = scenario !== "stale Skip";
+    const actor = scenario === "stale Undo after Ada finishes again" ? "ada" : "sam";
+    const chore = await sharedChore(page, request, emptyHousehold, undo);
+
+    const trigger = page.getByRole("button", {
+      name: `Actions for ${chore.title} for Ada`,
+      exact: true,
+    });
+
+    const item = page.getByRole("menuitem", { name: undo ? "Undo" : "Skip", exact: true });
+    await trigger.tap();
+    await expect(item).toBeVisible();
+
+    const reads = await holdOccurrenceReads(page, chore.occurrenceUrl);
+
+    try {
+      if (undo) await chore.undoDone();
+      await chore.markDone(actor);
+      const url = await reads.started;
+      const intervening = await chore.persisted(url);
+      expect(intervening).toMatchObject({ status: "done", completedBy: actor });
+      expect(intervening.slotVersion).not.toBe(chore.initial.slotVersion);
+
+      const [rejected] = await Promise.all([
+        page.waitForResponse((response) => response.url().startsWith(`${chore.completions}?`), {
+          timeout: 5_000,
+        }),
+        item.tap(),
+      ]);
+
+      expect(rejected.status()).toBe(409);
+      const guard = decodeGuard(new URL(rejected.url()).searchParams.get("guard"));
+      expect(guard).toMatchObject({
+        taskVersion: chore.initial.taskVersion,
+        slotVersion: chore.initial.slotVersion,
+        actorVersion: chore.members.find(({ id }) => id === "ada")?.version,
+      });
+      await expect(page.getByRole("alert")).toContainText("Check its status");
+      expect(await chore.persisted(url)).toEqual(intervening);
+
+      reads.release();
+      await expect(
+        page.getByText(`Done by ${actor === "ada" ? "Ada" : "Sam"}`, { exact: true }).first(),
+      ).toBeVisible();
+      await trigger.press("Enter");
+
+      const freshUndo = page.getByRole("menuitem", { name: "Undo", exact: true });
+
+      await expect
+        .poll(() => freshUndo.getAttribute("data-task-menu-touch"))
+        .toContain(intervening.slotVersion);
+
+      const [saved] = await Promise.all([
+        page.waitForResponse((response) => response.url().startsWith(`${chore.completions}?`)),
+        freshUndo.press("Enter"),
+      ]);
+
+      expect(saved.status()).toBe(204);
+      expect(decodeGuard(new URL(saved.url()).searchParams.get("guard")).operationId).not.toBe(
+        guard.operationId,
+      );
+      expect((await chore.persisted()).completedBy).toBeNull();
+    } finally {
+      await reads.restore();
+    }
+  });
+}
+
+for (const actor of ["sam", "ada"] as const) {
+  test(`cancels a native touch on Undo when ${actor} replaces its completion`, async ({
+    page,
+    request,
+    emptyHousehold,
+    browserName,
+  }, testInfo) => {
+    test.skip(
+      browserName !== "chromium" || !testInfo.project.name.endsWith("tablet portrait"),
+      "Uses Chromium CDP to hold a native touch while SSE refreshes the menu",
+    );
+
+    const chore = await sharedChore(page, request, emptyHousehold, true);
+
+    const trigger = page.getByRole("button", {
+      name: `Actions for ${chore.title} for Ada`,
+      exact: true,
+    });
+
+    const menu = page.getByRole("menu");
+    const undo = menu.getByRole("menuitem", { name: "Undo", exact: true });
+    await trigger.tap();
+    await undo.tap({ trial: true });
+    const box = await undo.boundingBox();
+    const original = await undo.getAttribute("data-task-menu-touch");
+
+    if (box === null || original === null) throw new Error("Expected a touch-enabled Undo action");
+
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().startsWith(`${chore.completions}?`)) writes.push(request.method());
+    });
+    const reads = await holdOccurrenceReads(page, chore.occurrenceUrl);
+
+    const input = await page.context().newCDPSession(page);
+
+    try {
+      await input.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      });
+      await chore.undoDone();
+      await reads.started;
+      await chore.markDone(actor);
+      reads.release();
+      await expect(undo).not.toHaveAttribute("data-task-menu-touch", original);
+      await expect(undo).toBeVisible();
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      expect(await chore.persisted()).toMatchObject({ status: "done", completedBy: actor });
+      expect(writes).toEqual([]);
+    } finally {
+      await reads.restore();
+      await input.detach();
+    }
+  });
+}
+
+test("rejects a stale anonymous Today Undo while the chore occurrence read is held", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const chore = await sharedChore(page, request, emptyHousehold, true, "today");
+  const checkbox = page.getByRole("checkbox", { name: `${chore.title}, Ada, Sam`, exact: true });
+  await expect(checkbox).toBeChecked();
+
+  const reads = await holdOccurrenceReads(page, chore.occurrenceUrl);
+
+  try {
+    await chore.undoDone();
+    await chore.markDone("sam");
+    const url = await reads.started;
+    const intervening = await chore.persisted(url);
+
+    const [rejected] = await Promise.all([
+      page.waitForResponse((response) => response.url().startsWith(`${chore.completions}?`), {
+        timeout: 5_000,
+      }),
+      checkbox.tap(),
+    ]);
+
+    expect(rejected.status()).toBe(409);
+    const query = new URL(rejected.url()).searchParams;
+    expect(query.get("memberId")).toBeNull();
+    expect(decodeGuard(query.get("guard"))).toMatchObject({
+      taskVersion: chore.initial.taskVersion,
+      slotVersion: chore.initial.slotVersion,
+      actorVersion: null,
+    });
+    await expect(page.getByRole("alert").filter({ hasText: "Check its status" })).toBeVisible();
+    expect(await chore.persisted(url)).toEqual(intervening);
+  } finally {
+    await reads.restore();
+  }
+});
+
+test("refreshes Today after a lost completion reply without replaying the write", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const chore = await sharedChore(page, request, emptyHousehold, false, "today");
+  const checkbox = page.getByRole("checkbox", { name: `${chore.title}, Ada, Sam`, exact: true });
+  const writes: TaskCompletionGuard[] = [];
+
+  await expect(checkbox).toBeEnabled();
+  await page.route(`${chore.completions}?*`, async (route) => {
+    const guard = decodeGuard(new URL(route.request().url()).searchParams.get("guard"));
+
+    writes.push(guard);
+
+    const response = await route.fetch();
+
+    expect(response.status()).toBe(200);
+
+    await chore.markDone("sam");
+    await route.abort("failed");
+  });
+
+  await checkbox.press("Space");
+  await expect(page.getByRole("alert")).toContainText("Couldn’t confirm the chore change");
+  await expect(checkbox).toBeChecked();
+  await expect(checkbox).toBeEnabled();
+  expect(await chore.persisted()).toMatchObject({ status: "done", completedBy: "sam" });
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    taskVersion: chore.initial.taskVersion,
+    slotVersion: chore.initial.slotVersion,
+    actorVersion: null,
+  });
+});

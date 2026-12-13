@@ -10,6 +10,7 @@ const tapSlop = 16;
  * Release on the original menu item even when a live update moves it. Listen
  * on the original target in case it detaches and on the document in case the
  * browser retargets the release. Cancelling touchend suppresses the native click.
+ * The stored choice includes the observed revisions for a completion action.
  */
 export const TrackTaskMenuTouch = Mount.makeStream("TrackTaskMenuTouch", {}, (board: HTMLElement) =>
   Stream.callback<string>((queue) =>

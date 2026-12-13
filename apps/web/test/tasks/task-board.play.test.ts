@@ -19,6 +19,7 @@ import {
   personView,
   routinesView,
   savedViews,
+  withTaskRevisions,
 } from "./board-fixtures.ts";
 
 it.effect("starts live work only for the mounted live board and rolls over at local midnight", () =>
@@ -93,7 +94,7 @@ it.effect("renders a pending optimistic write immediately and restores the row o
     yield* play.expect(Locator.and(mark, Locator.attr("aria-pressed", "false"))).toExist();
     yield* play
       .expect(HtmlLocator.role("alert"))
-      .toHaveText("Couldn’t save this change. Try again.");
+      .toHaveText("Couldn’t confirm the change. Check its status before trying again.");
   }).pipe(
     Effect.provide(
       Layer.merge(
@@ -171,7 +172,7 @@ it.effect(
           shared,
           {
             ...other,
-            slots: [{ memberId: null, status: "done", at: null, completedBy: "rosa" }],
+            slots: other.slots.map((slot) => ({ ...slot, status: "done", completedBy: "rosa" })),
           },
         ];
         yield* Queue.offer(changes, "changed");
@@ -187,7 +188,7 @@ it.effect(
         yield* Deferred.fail(write, "unavailable");
         yield* play
           .expect(HtmlLocator.role("alert"))
-          .toHaveText("Couldn’t save this change. Try again.");
+          .toHaveText("Couldn’t confirm the change. Check its status before trying again.");
 
         for (const mark of [markAda, markMax]) {
           yield* play.expect(Locator.and(mark, Locator.attr("aria-pressed", "false"))).toExist();
@@ -292,32 +293,32 @@ it.effect(
       yield* play.click(HtmlLocator.role("button", { name: "Brush teeth" }));
       yield* play.type(title, "Brush and floss");
       yield* play.submit(save);
-      expect(read()).toEqual([{ ...initial, title: "Brush and floss" }]);
+      expect(read()).toEqual([withTaskRevisions({ ...initial, title: "Brush and floss" })]);
 
       yield* play.click(renamed);
       yield* play.click(HtmlLocator.role("button", { name: "Max" }));
       yield* play.click(HtmlLocator.role("button", { name: "Sam" }));
       yield* play.submit(save);
       expect(read()).toEqual([
-        {
+        withTaskRevisions({
           ...initial,
           title: "Brush and floss",
           assignees: ["ada", "sam"],
           slots: [done, pending("sam")],
-        },
+        }),
       ]);
 
       yield* play.click(renamed);
       yield* play.change(HtmlLocator.role("combobox", { name: "Who completes it" }), "any");
       yield* play.submit(save);
       expect(read()).toEqual([
-        {
+        withTaskRevisions({
           ...initial,
           title: "Brush and floss",
           assignees: ["ada", "sam"],
           completion: "any",
           slots: [pending(null)],
-        },
+        }),
       ]);
     }).pipe(
       Effect.provide(

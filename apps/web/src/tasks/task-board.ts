@@ -15,6 +15,7 @@ import {
   TaskSlotStatus,
   type TaskOccurrence,
   TaskView,
+  type VersionedTaskOccurrence,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -38,7 +39,13 @@ import {
   sectionMove,
 } from "./board-order.ts";
 import { groupBoard, type BoardRow, type Section, type Slot } from "./group-board.ts";
-import { CompletionWriteError, writeTaskCompletion } from "./task-completion.ts";
+import {
+  CompletionWriteError,
+  observeTaskCompletion,
+  taskCompletionGuard,
+  TaskCompletionObservation,
+  writeTaskCompletion,
+} from "./task-completion.ts";
 import { DeleteTask, SaveTask, TaskEditorNoDeps } from "./task-editor.ts";
 import { taskMenuTouchAttribute, TrackTaskMenuTouch } from "./task-menu-touch.ts";
 import { TaskRoutineNoDeps, taskRoutineLayer } from "./task-routine.ts";
@@ -70,6 +77,7 @@ const TaskMenuTouch = Schema.Struct({
     Schema.Struct({
       status: Schema.Literals(["skipped", "undo"]),
       label: Schema.String,
+      observed: TaskCompletionObservation,
     }),
     Schema.Struct({ source: DragSource, sectionId: Schema.String }),
   ]),
@@ -112,9 +120,17 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   SelectedViewTabs: { viewId: Schema.String },
   RequestedOpenTaskMenu: { menuId: Schema.String },
   RequestedCloseTaskMenu: { menuId: Schema.String },
-  PickedTaskMenuAction: { slot: SlotAction, status: WriteStatus },
+  PickedTaskMenuAction: {
+    slot: SlotAction,
+    status: WriteStatus,
+    observed: TaskCompletionObservation,
+  },
   ReleasedTaskMenuTouch: { choice: Schema.String },
-  ClickedDoneToggle: { slot: SlotAction, pressed: Schema.Boolean },
+  ClickedDoneToggle: {
+    slot: SlotAction,
+    pressed: Schema.Boolean,
+    observed: TaskCompletionObservation,
+  },
   SucceededWriteCompletion: { slotId: Schema.String },
   FailedWriteCompletion: { slotId: Schema.String, reason: CompletionWriteError },
   DismissedError: {},
@@ -162,6 +178,7 @@ export class WriteCompletion extends Command.Service<WriteCompletion>()("tasks/W
     ...CompletionPatch.fields,
     status: WriteStatus,
     timeZone: TaskOccurrenceQuery.fields.timeZone,
+    observed: TaskCompletionObservation,
   },
   success: Schema.Void,
   error: CompletionWriteError,
@@ -170,7 +187,12 @@ export class WriteCompletion extends Command.Service<WriteCompletion>()("tasks/W
   invalidates: () => [ListTaskOccurrences],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => (args) => writeTaskCompletion(api, args)),
+    Effect.map(
+      Api,
+      (api) =>
+        ({ observed, ...args }) =>
+          writeTaskCompletion(api, { ...args, guard: taskCompletionGuard(observed) }),
+    ),
   );
 }
 
@@ -287,7 +309,7 @@ const Board = Html.component({
   },
 });
 
-const writeSlot = Board.update("PickedTaskMenuAction", ($, { slot, status }) => {
+const writeSlot = Board.update("PickedTaskMenuAction", ($, { slot, status, observed }) => {
   const { timeZone } = $.props;
   const { slotId } = slot;
   const { now, pendingWrites } = $.model;
@@ -326,7 +348,7 @@ const writeSlot = Board.update("PickedTaskMenuAction", ($, { slot, status }) => 
     heldStatuses: held,
     settleRevision: settleRevision + Number(settling),
   }).run(
-    WriteCompletion.make({ ...patch, status, timeZone }).pipe(
+    WriteCompletion.make({ ...patch, status, timeZone, observed }).pipe(
       Command.match({
         onSuccess: () => TaskBoardMessage.SucceededWriteCompletion({ slotId }),
         onFailure: (reason) => TaskBoardMessage.FailedWriteCompletion({ slotId, reason }),
@@ -405,6 +427,7 @@ function readBoard(
     view,
     tasks,
     members,
+    observedOccurrences: new Map(items.map((occurrence) => [occurrence.id, occurrence])),
     occurrences,
     today,
     days,
@@ -567,9 +590,27 @@ const pickTouchedItem = Board.update("ReleasedTaskMenuTouch", ($, { choice }) =>
   }
 
   const item = completionMenuItem(current.status);
+  const actorId = current.memberId ?? row.credit?.id ?? null;
 
-  return item?.value === action.status && item.label === action.label
-    ? writeSlot($, TaskBoardMessage.PickedTaskMenuAction({ slot, status: action.status }))
+  const observed = observeTaskCompletion(
+    board.observedOccurrences.get(row.occurrence.id),
+    current.memberId,
+    actorId === null ? null : board.members.find(({ id }) => id === actorId)?.version,
+  );
+
+  return item?.value === action.status &&
+    item.label === action.label &&
+    observed?.taskVersion === action.observed.taskVersion &&
+    observed.slotVersion === action.observed.slotVersion &&
+    observed.actorVersion === action.observed.actorVersion
+    ? writeSlot(
+        $,
+        TaskBoardMessage.PickedTaskMenuAction({
+          slot,
+          status: action.status,
+          observed: action.observed,
+        }),
+      )
     : $.model;
 });
 
@@ -596,6 +637,7 @@ interface RowContext {
   readonly sectionId: string;
   readonly layout: TaskView["layout"];
   readonly byId: ReadonlyMap<string, typeof Member.Type>;
+  readonly observedOccurrence: VersionedTaskOccurrence | undefined;
   readonly openMenu: string | null;
   readonly day: string | null;
   readonly busySlots: ReadonlySet<string>;
@@ -678,12 +720,21 @@ const SlotControls = (
     },
   };
 
+  const observed = observeTaskCompletion(
+    context.observedOccurrence,
+    current.memberId,
+    slot.target.memberId === null ? null : byId.get(slot.target.memberId)?.version,
+  );
+
   const isDone = current.status === "done";
   const isSkipped = current.status === "skipped";
   const isMissed = current.status === "missed";
   const busy = busySlots.has(slotId) || context.orderBusy;
 
-  const completion = completionMenuItem(current.status);
+  const item = completionMenuItem(current.status);
+
+  const completion =
+    observed === undefined || item === undefined ? undefined : { ...item, observed };
 
   const moveItems = context.destinations.map(({ id, title }) => ({
     value: id,
@@ -711,8 +762,12 @@ const SlotControls = (
               : `Mark ${title} done${memberSuffix}${daySuffix}`,
             "aria-pressed": isDone ? "true" : "false",
           })
-          .disabled(isSkipped || isMissed || busy)
-          .on("click", TaskBoardMessage.ClickedDoneToggle({ slot, pressed: isDone }))
+          .disabled(isSkipped || isMissed || busy || observed === undefined)
+          .on("click", () =>
+            observed === undefined
+              ? undefined
+              : TaskBoardMessage.ClickedDoneToggle({ slot, pressed: isDone, observed }),
+          )
           .children(
             h.span
               .attrs({ "data-part": "task-check", "aria-hidden": "true" })
@@ -730,12 +785,21 @@ const SlotControls = (
               onEmit: {
                 RequestedOpen: () => TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
                 RequestedClose: () => TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
-                Picked: ({ value }) =>
-                  value === "undo" || value === "skipped"
-                    ? TaskBoardMessage.PickedTaskMenuAction({ slot, status: value })
-                    : source === null
-                      ? undefined
-                      : TaskBoardMessage.PickedMove({ source, sectionId: value }),
+                Picked: ({ value }) => {
+                  if (value === "undo" || value === "skipped") {
+                    return completion?.value === value
+                      ? TaskBoardMessage.PickedTaskMenuAction({
+                          slot,
+                          status: value,
+                          observed: completion.observed,
+                        })
+                      : undefined;
+                  }
+
+                  return source === null
+                    ? undefined
+                    : TaskBoardMessage.PickedMove({ source, sectionId: value });
+                },
                 Highlighted: () => undefined,
                 RequestedQuery: () => undefined,
                 Settled: () => undefined,
@@ -756,8 +820,8 @@ const SlotControls = (
                       .children(
                         menuItems.map(({ value, label }) => {
                           const action =
-                            value === "undo" || value === "skipped"
-                              ? { status: value, label }
+                            value === completion?.value
+                              ? { status: completion.value, label, observed: completion.observed }
                               : source === null
                                 ? undefined
                                 : { source, sectionId: value };
@@ -971,22 +1035,26 @@ export const TaskBoardNoDeps = Board.make({
       $.model.openMenu === menuId ? $.evolve({ openMenu: null }) : $.model,
     PickedTaskMenuAction: writeSlot,
     ReleasedTaskMenuTouch: pickTouchedItem,
-    ClickedDoneToggle: ($, { slot, pressed }) =>
+    ClickedDoneToggle: ($, { slot, pressed, observed }) =>
       writeSlot(
         $,
         TaskBoardMessage.PickedTaskMenuAction({
           slot,
           status: pressed ? "undo" : "done",
+          observed,
         }),
       ),
     SucceededWriteCompletion: ($, { slotId }) =>
       $.evolve({ pendingWrites: $.model.pendingWrites.filter((write) => write.slotId !== slotId) }),
-    FailedWriteCompletion: ($, { slotId, reason }) =>
-      $.evolve({
+    FailedWriteCompletion: ($, { slotId, reason }) => {
+      const failed = $.evolve({
         pendingWrites: $.model.pendingWrites.filter((write) => write.slotId !== slotId),
         error: reason,
         heldStatuses: $.model.heldStatuses.filter((write) => write.slotId !== slotId),
-      }),
+      });
+
+      return reason === "conflict" ? failed.run(RefreshBoard.make({ all: true })) : failed;
+    },
     DismissedError: ($) => $.evolve({ error: null, moveError: null }),
     FailedBoardRead: ($) => ($.model.openMenu === null ? $.model : $.evolve({ openMenu: null })),
     ClickedRetry: ($) => $.run(RefreshBoard.make({ all: true })),
@@ -1180,6 +1248,9 @@ export const TaskBoardNoDeps = Board.make({
                                 sectionId: section.id,
                                 layout: view.layout,
                                 byId,
+                                observedOccurrence: board.observedOccurrences.get(
+                                  row.occurrence.id,
+                                ),
                                 busySlots,
                                 dragArea,
                                 landing,
@@ -1448,8 +1519,8 @@ export const TaskBoardNoDeps = Board.make({
                 .children(
                   model.moveError ??
                     (model.error === "conflict"
-                      ? "Can’t undo this task because a later cycle already has activity."
-                      : "Couldn’t save this change. Try again."),
+                      ? "The current task state conflicts with this change. Check its status before trying again."
+                      : "Couldn’t confirm the change. Check its status before trying again."),
                 ),
               h.button
                 .attrs({ type: "button", "aria-label": "Dismiss error" })

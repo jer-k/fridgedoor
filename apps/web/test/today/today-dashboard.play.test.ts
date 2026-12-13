@@ -1,12 +1,12 @@
 import { ListCalendars, ListEventOccurrences, CalendarReadFailed } from "#queries/calendar";
 import { DinnerReadFailed, GetDinnerDay } from "#queries/dinners";
-import { ListMembers, MembersReadFailed } from "#queries/list-members";
+import { ListMembers } from "#queries/list-members";
 import { BoardReadFailed, ListTaskOccurrences } from "#queries/task-board";
 import { expect, it } from "@effect/vitest";
 import { type Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { DinnerDay } from "@fridgedoor/domain/dinners";
-import type { TaskOccurrence } from "@fridgedoor/domain/tasks";
+import type { VersionedTaskOccurrence } from "@fridgedoor/domain/tasks";
 import { Deferred, Effect, Layer, Queue, Schema, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { Html } from "effect/ui/html";
@@ -256,8 +256,8 @@ it.effect("keeps the latest person's plans and slots when earlier filter reads a
     yield* TestClock.setTime(midnight);
     const adaPlans = yield* Deferred.make<ReadonlyArray<Occurrence>>();
     const maxPlans = yield* Deferred.make<ReadonlyArray<Occurrence>>();
-    const adaChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
-    const maxChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+    const adaChores = yield* Deferred.make<ReadonlyArray<VersionedTaskOccurrence>>();
+    const maxChores = yield* Deferred.make<ReadonlyArray<VersionedTaskOccurrence>>();
     const adaPlan = timed("Library visit", "2026-12-02T18:10:00Z", "2026-12-02T18:30:00Z");
     const maxPlan = timed("Swim lesson", "2026-12-02T18:30:00Z", "2026-12-02T19:00:00Z", "pool");
 
@@ -376,7 +376,7 @@ it.effect("falls back to Everyone when the selected member disappears on refresh
     yield* TestClock.setTime(midnight);
     const changes = yield* Queue.unbounded<"changed">();
     const everyonePlans = yield* Deferred.make<ReadonlyArray<Occurrence>>();
-    const everyoneChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+    const everyoneChores = yield* Deferred.make<ReadonlyArray<VersionedTaskOccurrence>>();
     const adaPlan = timed("Library visit", "2026-12-02T18:10:00Z", "2026-12-02T18:30:00Z");
 
     const adaChore = exampleOccurrence("Pack lunch", {
@@ -458,8 +458,8 @@ it.effect("drops the old day at midnight and ignores its late in-flight refresh"
     const changes = yield* Queue.unbounded<"changed">();
     const older = yield* Deferred.make<ReadonlyArray<Occurrence>>();
     const newer = yield* Deferred.make<ReadonlyArray<Occurrence>>();
-    const oldChoresRefresh = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
-    const newChores = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+    const oldChoresRefresh = yield* Deferred.make<ReadonlyArray<VersionedTaskOccurrence>>();
+    const newChores = yield* Deferred.make<ReadonlyArray<VersionedTaskOccurrence>>();
     const oldDinnerRefresh = yield* Deferred.make<DinnerDay>();
     const newDinner = yield* Deferred.make<DinnerDay>();
     const continued = allDay("Old calendar entry", "2026-12-01", "2026-12-03");
@@ -726,7 +726,7 @@ it.effect(
     Effect.gen(function* () {
       yield* TestClock.setTime(midnight);
       const failedWrite = yield* Deferred.make<void, "unavailable">();
-      const savedRead = yield* Deferred.make<ReadonlyArray<TaskOccurrence>>();
+      const savedRead = yield* Deferred.make<ReadonlyArray<VersionedTaskOccurrence>>();
 
       const initial = exampleOccurrence("Pack lunches", {
         day: "2026-12-02",
@@ -782,7 +782,7 @@ it.effect(
         yield* Deferred.fail(failedWrite, "unavailable");
         yield* play
           .expect(HtmlLocator.role("alert"))
-          .toHaveText("Couldn’t save the chore change. Try its checkbox again.");
+          .toHaveText("Couldn’t confirm the chore change. Check its status before trying again.");
         yield* play.expect(checked(false)).toExist();
         yield* play.expect(ada).toBeFocused();
 
@@ -1012,8 +1012,8 @@ it.effect("accepts a second slot while the first write's refresh is still pendin
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
-      const first = checkbox("Pack lunches, Assignee 1 · Morning");
-      const second = checkbox("Pack lunches, Assignee 2 · Morning");
+      const first = checkbox("Pack lunches, Ada · Morning");
+      const second = checkbox("Pack lunches, Max · Morning");
       const saving = Locator.attr("aria-description", "Saving…");
 
       yield* play.click(first);
@@ -1058,7 +1058,7 @@ it.effect("accepts a second slot while the first write's refresh is still pendin
           ),
           Layer.succeed(HouseholdChanges, Stream.never),
           ListCalendars.toLayer(() => Effect.succeed([])),
-          ListMembers.toLayer(() => Effect.fail(new MembersReadFailed())),
+          ListMembers.toLayer(() => Effect.succeed(household)),
           ListEventOccurrences.toLayer(() => Effect.succeed([])),
           ListTaskOccurrences.toLayer(() =>
             Effect.suspend(() => {
@@ -1098,7 +1098,7 @@ it.effect(
       const error = HtmlLocator.role("alert");
       const carryToggle = checkbox("Water the plants");
       const saving = Locator.and(carryToggle, Locator.attr("aria-description", "Saving…"));
-      const failure = "Couldn’t save the chore change. Try its checkbox again.";
+      const failure = "Couldn’t confirm the chore change. Check its status before trying again.";
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
