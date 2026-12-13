@@ -16,7 +16,9 @@ export const ListsHandlers = HttpApiBuilder.group(
       .handle("update", ({ params, payload: { name, version } }) =>
         store.update(params.listId, name, version),
       )
-      .handle("remove", ({ params, query }) => store.remove(params.listId, query.version))
+      .handle("remove", ({ params, query }) =>
+        store.remove(params.listId, query.version, query.aislesVersion),
+      )
       .handle("addItem", ({ params, payload }) => store.addItem(params.listId, payload))
       .handle("addItems", ({ params, payload }) => store.addItems(params.listId, payload))
       .handle("updateItem", ({ params, payload: { text, checked, version } }) =>
@@ -24,6 +26,22 @@ export const ListsHandlers = HttpApiBuilder.group(
       )
       .handle("removeItem", ({ params, query }) =>
         store.removeItem(params.listId, params.itemId, query.version),
+      )
+      .handle("getGrouped", ({ params }) => store.getGrouped(params.listId))
+      .handle("createAisle", ({ params, payload }) =>
+        store.createAisle(params.listId, payload.id, payload.name),
+      )
+      .handle("updateAisle", ({ params, payload }) =>
+        store.updateAisle(params.listId, params.aisleId, payload.name, payload.version),
+      )
+      .handle("removeAisle", ({ params, query }) =>
+        store.removeAisle(params.listId, params.aisleId, query.version),
+      )
+      .handle("reorderAisles", ({ params, payload }) =>
+        store.reorderAisles(params.listId, payload.aisleIds, payload.version),
+      )
+      .handle("assignItemAisle", ({ params, payload }) =>
+        store.assignItemAisle(params.listId, params.itemId, payload),
       );
   }),
 );

@@ -8,7 +8,7 @@ The `lists` group in `FridgedoorApi` exposes named household lists with free-tex
 | `create`      | `POST /api/lists`                         | `id`, `name`                                          | `201` with a list summary                  |
 | `get`         | `GET /api/lists/:listId`                  |                                                       | `200` with a list summary and `items`      |
 | `update`      | `PUT /api/lists/:listId`                  | `name`, `version`                                     | `200` with the current summary             |
-| `remove`      | `DELETE /api/lists/:listId`               | `?version=…`                                          | `204`                                      |
+| `remove`      | `DELETE /api/lists/:listId`               | `?version=…` and optional `aislesVersion`             | `204`                                      |
 | `addItem`     | `POST /api/lists/:listId/items`           | `id`, `text`                                          | `201` with the current item                |
 | `addItems`    | `POST /api/lists/:listId/items/batch`     | `requestId`, `items`, optional `skipActiveDuplicates` | `200` with `added` and `skipped` ID arrays |
 | `updateItem`  | `PUT /api/lists/:listId/items/:itemId`    | `text`, `checked`, `version`                          | `200` with the current item                |
@@ -20,7 +20,9 @@ Generate an opaque ID on the client and keep it across retries. IDs and version 
 
 Each item has an independent version. Renaming a list changes its summary version. Adds, checks, edits and item deletes leave that version available for a later rename or list delete. Sending an unchanged value with its current version succeeds with the same version. After a conditional write times out, read the list to recover the current state and version.
 
-The server replays a list creation or single-item add with the same ID and original name or text by returning the current record. This preserves any later rename, edit or check. Reusing the ID with different original content, or after deleting its record, returns a conflict. Only empty lists can be deleted. A list containing any item, including a checked item, returns `409 Conflict` even if the list version matches. Remove each item using its current version first. Deleting an empty list removes its batch receipts and reserves the list ID.
+The server replays a list creation or single-item add with the same ID and original name or text by returning the current record. This preserves any later rename, edit or check. Reusing the ID with different original content, or after deleting its record, returns a conflict. Only empty lists can be deleted. A list containing any item, including a checked item, returns `409 Conflict` even if the list version matches. Remove each item using its current version first. Deleting an empty list removes its batch receipts and aisles and reserves the list ID.
+
+Empty aisles are saved even after the last item is removed. If the list has any active aisles, deletion requires the current `aislesVersion` from `getGrouped` alongside the list `version`. Show the household which aisles will be deleted before sending that revision. An omitted required revision or any stale supplied revision returns `409 Conflict`. Reload the catalog for review before asking again. Clients that send only the list version can still delete an empty list with no active aisles.
 
 ## Atomic batch add
 
@@ -43,6 +45,29 @@ Content-Type: application/json
 If `3 limes` is already unchecked, the server returns the submitted IDs as `{"added":["tortillas-for-tacos"],"skipped":["limes-for-tacos"]}`. Each array preserves input order. A skipped entry does not reserve its item ID. An item ID already used in that list causes the batch to fail and roll back, including in skip mode.
 
 The server stores the result IDs and a SHA-256 digest of the ordered request in the same transaction as the added items. Batch receipts retain no item text. Retrying with the same `requestId`, ordered entries and skip setting returns that stored result, even if items have since been checked, edited or removed. An omitted skip setting is equivalent to `false`. Reusing the request ID with different entries, order or skip setting returns `409 Conflict`. Keep the original payload until the request has a confirmed result.
+
+## Shopping by aisle
+
+Use these additional methods on the typed `lists` client. Each list has its own manually named aisles. An item can belong to one aisle in its list or be unassigned.
+
+| Client method     | HTTP request                                 | Body fields or query           | Success                                                      |
+| ----------------- | -------------------------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| `getGrouped`      | `GET /api/lists/:listId/grouped`             |                                | `200` with `GroupedSharedList`                               |
+| `createAisle`     | `POST /api/lists/:listId/aisles`             | `id`, `name`                   | `201` with `ListAisle`                                       |
+| `updateAisle`     | `PUT /api/lists/:listId/aisles/:aisleId`     | `name`, `version`              | `200` with `ListAisle`                                       |
+| `removeAisle`     | `DELETE /api/lists/:listId/aisles/:aisleId`  | `?version=…`                   | `204`                                                        |
+| `reorderAisles`   | `PUT /api/lists/:listId/aisle-order`         | `aisleIds`, `version`          | `200` with the order and its current `version`               |
+| `assignItemAisle` | `PUT /api/lists/:listId/items/:itemId/aisle` | `aisleId`, `assignmentVersion` | `200` with the current placement and its `assignmentVersion` |
+
+The grouped read includes the list summary, `aislesVersion`, an ordered `aisles` array (including empty aisles), and an `unassigned` item array. Each aisle has `id`, `name`, `version` and `items`. Each item has its usual fields plus `aisleId` and `assignmentVersion`. Within each aisle and within Unassigned, unchecked items precede checked items, with creation order within each check state. Use `aisleId: null` to clear a placement.
+
+Use the aisle's `version` to rename or remove it. Use the grouped read's `aislesVersion` as `version` when reordering. Send all current aisle IDs exactly once, in the desired order. New aisles append at the end. A reorder with a stale version or a set of IDs that differs from the current catalog returns a conflict with the list ID. The catalog version changes on create, rename, delete and reorder.
+
+Use the item's `assignmentVersion` for placement writes. Checking, editing and deleting items use their regular `version`, including when undoing a check from the grouped view. Aisle operations preserve flat list and item versions and creation order. Placement only changes when explicitly assigned, cleared or when its aisle is removed. Existing items and items added by paste, templates and meal grocery transfer start unassigned. Templates capture item text.
+
+Aisle IDs are scoped to a list. Retrying a create with the same ID and original name returns the current aisle, including after a rename or reorder. A different original name or a deleted ID returns a conflict. Assigning an item to a missing aisle, including an ID that exists only in another list, returns `404` with the aisle ID. Deleting an aisle moves its items to Unassigned and revises their placements atomically. Removing an item clears its saved placement. Deleted aisle and item IDs remain reserved in that list.
+
+A stale aisle or placement version returns a conflict with the aisle or item ID. Sending the current value with its current version succeeds without a new revision or change event. After losing a conditional write response, use `getGrouped` to recover the current state before retrying. Each committed aisle or placement mutation publishes one household change event. Refetch the grouped read on `ready` or `changed`.
 
 ## Reusable list templates
 
@@ -81,7 +106,7 @@ Delete a template using its current `version`. Its copies remain available. The 
 ## Errors and change events
 
 - Invalid path parameters, bodies or query parameters return `400`.
-- A missing list or item returns `404` with `{"_tag":"NotFound","id":"…"}`.
+- A missing list, item or aisle returns `404` with `{"_tag":"NotFound","id":"…"}`.
 - A stale version, a nonempty list deletion or conflicting ID reuse returns `409` with `{"_tag":"Conflict","id":"…"}`. For a conflicting batch replay, `id` is the request ID. For a reused item ID, it is the item ID.
 
 Subscribe to the household stream at `GET /api/changes`. Fetch the desired lists after `ready` or `changed`. A committed list or item mutation sends `changed`. One batch sends one signal when it adds items. Retries, unchanged writes, skipped-only batches and failed writes leave the visible data and change stream as they were.
