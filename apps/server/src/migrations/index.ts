@@ -25,6 +25,8 @@ export const taskAssigneesTable = "fridgedoor_task_assignees";
 
 export const taskCompletionsTable = "fridgedoor_task_completions";
 
+export const taskOnceSlotRevisionsTable = "fridgedoor_task_once_slot_revisions";
+
 export const taskRecognitionTable = "fridgedoor_task_recognition";
 
 export const taskViewsTable = "fridgedoor_task_views";
@@ -471,4 +473,17 @@ export const migrations = {
   }),
   "19_list_aisles": migrateListAisles,
   "20_kitchen_timers": migrateKitchenTimers,
+  "21_task_once_slot_revisions": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`CREATE TABLE ${sql(taskOnceSlotRevisionsTable)} (
+      task_id TEXT NOT NULL REFERENCES ${sql(tasksTable)}(id) ON DELETE CASCADE,
+      part_of_day TEXT NOT NULL CHECK (part_of_day IN ('', 'morning', 'afternoon', 'evening')),
+      member_id TEXT NOT NULL CHECK (member_id <> ''),
+      version TEXT NOT NULL,
+      operation_id TEXT,
+      operation_request TEXT,
+      PRIMARY KEY (task_id, part_of_day, member_id)
+    )`;
+  }),
 };

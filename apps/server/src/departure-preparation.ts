@@ -10,6 +10,7 @@ import {
   type PreparationChecklist,
   type PreparationChoice,
   type PreparationChoicesQuery,
+  type PreparationCompletion,
   type PreparationDeparture,
   type PreparationItem,
   type PreparationListQuery,
@@ -28,6 +29,7 @@ import {
   eventTravelTable,
   membersTable,
   taskCompletionsTable,
+  taskOnceSlotRevisionsTable,
   tasksTable,
 } from "./migrations/index.ts";
 import { preparationLinks } from "./preparation-links.ts";
@@ -42,9 +44,9 @@ type Target = typeof PreparationTarget.Type;
 
 type Checklist = typeof PreparationChecklist.Type;
 
-type Departure = typeof PreparationDeparture.Type;
-
 type DepartureDetails = Pick<Checklist, "departure" | "eventVersion" | "travelVersion">;
+
+type Departure = typeof PreparationDeparture.Type;
 
 type Item = typeof PreparationItem.Type;
 
@@ -71,13 +73,17 @@ interface LinkRow {
   readonly part_of_day: PartOfDay | "";
 }
 
-interface ChecklistRow extends LinkRow {
+interface CompletionRow {
+  readonly status: Item["status"] | null;
+  readonly slot_version: string | null;
+}
+
+interface ChecklistRow extends LinkRow, CompletionRow {
   readonly event_data: string;
   readonly event_version: string;
   readonly travel_version: string;
   readonly travel_minutes: number;
   readonly task_data: string;
-  readonly status: Item["status"] | null;
 }
 
 const readEvent = Schema.decodeSync(Schema.fromJsonString(Event));
@@ -113,6 +119,33 @@ const changeKey = (change: Change) => {
     change.timeZone,
   ]);
 };
+
+const completionRequestKey = (
+  linkId: string,
+  {
+    eventVersion,
+    travelVersion,
+    target,
+    observed,
+    status,
+    timeZone,
+  }: typeof PreparationCompletion.Type,
+) =>
+  JSON.stringify([
+    linkId,
+    eventVersion,
+    travelVersion,
+    target.taskId,
+    target.taskVersion,
+    target.occurrenceKey,
+    target.partOfDay,
+    target.memberId,
+    target.memberVersion,
+    observed.status,
+    observed.slotVersion,
+    status,
+    timeZone,
+  ]);
 
 function asDeparture(event: Event, travelMinutes: number): Departure {
   const start = instant(event.start, "UTC");
@@ -163,6 +196,12 @@ function unsupportedEvent(
   return undefined;
 }
 
+const slotState = (row: CompletionRow) =>
+  ({
+    status: row.status ?? "pending",
+    slotVersion: row.slot_version,
+  }) as const;
+
 function toItem(row: ChecklistRow): Item {
   return {
     target: {
@@ -175,7 +214,7 @@ function toItem(row: ChecklistRow): Item {
     },
     ...readTitle(row.task_data),
     linkId: row.id,
-    status: row.status ?? "pending",
+    ...slotState(row),
   };
 }
 
@@ -206,6 +245,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
   const tasks = sql(tasksTable);
   const members = sql(membersTable);
   const completions = sql(taskCompletionsTable);
+  const onceSlotRevisions = sql(taskOnceSlotRevisionsTable);
 
   const readSnapshot = <A, E>(effect: Effect.Effect<A, E>) =>
     sql.withTransaction(effect).pipe(
@@ -226,13 +266,19 @@ const makeDeparturePreparation = Effect.gen(function* () {
     JOIN ${tasks} a ON a.id = l.task_id AND a.version = l.task_version
   `;
 
-  const readChecklist = (filter: Statement.Fragment) => sql<ChecklistRow>`
-    SELECT l.id, l.task_id, l.task_version, l.member_id, l.member_version, l.part_of_day,
-      e.data AS event_data, p.event_version, p.travel_version, t.travel_minutes,
-      a.data AS task_data, c.status
+  const checklistSlots = sql`
     ${liveLinks}
     LEFT JOIN ${completions} c ON c.task_id = l.task_id AND c.occurrence_key = 'once'
       AND c.part_of_day = l.part_of_day AND c.slot = l.member_id
+    LEFT JOIN ${onceSlotRevisions} s ON s.task_id = l.task_id AND s.part_of_day = l.part_of_day
+      AND s.member_id = l.member_id
+  `;
+
+  const readChecklist = (filter: Statement.Fragment) => sql<ChecklistRow>`
+    SELECT l.id, l.task_id, l.task_version, l.member_id, l.member_version, l.part_of_day,
+      e.data AS event_data, p.event_version, p.travel_version, t.travel_minutes,
+      a.data AS task_data, c.status, s.version AS slot_version
+    ${checklistSlots}
     WHERE p.namespace = ${namespace} AND ${filter}
     ORDER BY p.departure_ms, p.calendar_id, p.uid, l.task_id, l.part_of_day, l.member_id
   `;
@@ -407,13 +453,19 @@ const makeDeparturePreparation = Effect.gen(function* () {
     return Array.from(groups.values(), (entry) => checklist(entry, entry.items));
   });
 
-  /** The task lock serializes slot claims across departures and keeps eligibility stable against task edits and completion writes. */
-  const validateSlot = Effect.fn(function* (
-    target: Target,
-    departure: Departure,
-    timeZone: string,
-  ) {
-    const { taskId, taskVersion, memberId, memberVersion, partOfDay } = target;
+  /** Match travel writes by locking the event before reading departure or link revisions. */
+  const lockEvent = Effect.fn(function* ({ calendarId, uid }: EventKey) {
+    const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
+
+    const [event] = yield* sql`SELECT uid FROM ${events}
+      WHERE calendar_id = ${calendarId} AND uid = ${uid} ${lock}`;
+
+    if (event === undefined) return yield* new NotFound({ id: uid });
+  });
+
+  /** Serialize writes to this task and keep the selected member revision stable until commit. */
+  const lockTargetTask = Effect.fn(function* (target: Target) {
+    const { taskId, taskVersion, memberId, memberVersion } = target;
     const stale = new Conflict({ id: taskId });
 
     const task = yield* taskStore
@@ -428,6 +480,18 @@ const makeDeparturePreparation = Effect.gen(function* () {
       WHERE id = ${memberId} AND version = ${memberVersion} ${lock}`;
 
     if (member === undefined) return yield* stale;
+
+    return task;
+  });
+
+  const validateSlot = Effect.fn(function* (
+    target: Target,
+    departure: Departure,
+    timeZone: string,
+  ) {
+    const { taskId, memberId, partOfDay } = target;
+    const stale = new Conflict({ id: taskId });
+    const task = yield* lockTargetTask(target);
 
     const now = yield* instantNow;
     const to = Temporal.Instant.from(departure.departureInstant);
@@ -463,15 +527,9 @@ const makeDeparturePreparation = Effect.gen(function* () {
     if (!actionable) return yield* stale;
   });
 
-  /** Use the same event lock as travel writes before checking either departure revision. */
   const change = Effect.fn(function* (key: EventKey, request: typeof PreparationChange.Type) {
     const { calendarId, uid } = key;
-    const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
-
-    const [event] = yield* sql`SELECT uid FROM ${events}
-      WHERE calendar_id = ${calendarId} AND uid = ${uid} ${lock}`;
-
-    if (event === undefined) return yield* new NotFound({ id: uid });
+    yield* lockEvent(key);
 
     const row = yield* readEventRow(key);
     const stale = new Conflict({ id: uid });
@@ -557,7 +615,79 @@ const makeDeparturePreparation = Effect.gen(function* () {
     return { version, linkId };
   }, sql.withTransaction);
 
-  return { get, choices, list, change };
+  const setCompletion = Effect.fn(function* (
+    key: EventKey & { readonly linkId: string },
+    request: typeof PreparationCompletion.Type,
+  ) {
+    const { linkId } = key;
+    const { target, observed, status, operationId } = request;
+    const stale = new Conflict({ id: linkId });
+    yield* lockEvent(key);
+    const event = yield* readEventRow(key);
+
+    if (
+      event.event_version !== request.eventVersion ||
+      event.travel_version !== request.travelVersion
+    )
+      return yield* stale;
+
+    const task = yield* lockTargetTask(target);
+
+    if (
+      !Predicate.isTagged(task.schedule, "Once") ||
+      task.completion !== "each" ||
+      !task.assignees.includes(target.memberId)
+    )
+      return yield* stale;
+
+    const [slot] = yield* sql<
+      CompletionRow & {
+        readonly operation_id: string | null;
+        readonly operation_request: string | null;
+      }
+    >`
+      SELECT c.status, s.version AS slot_version, s.operation_id, s.operation_request
+      ${checklistSlots}
+      WHERE p.namespace = ${namespace} AND ${eventFilter(key)} AND l.id = ${linkId}
+        AND ${slotFilter(target)} AND l.task_version = ${target.taskVersion}
+        AND l.member_version = ${target.memberVersion}
+    `;
+
+    if (slot === undefined) return yield* stale;
+
+    const atMs = yield* Clock.currentTimeMillis;
+    const departure = scope(event, Temporal.Instant.fromEpochMilliseconds(atMs));
+
+    if (isUnavailable(departure)) return yield* stale;
+
+    const current = slotState(slot);
+    const signature = completionRequestKey(linkId, request);
+
+    if (slot.operation_id === operationId) {
+      if (slot.operation_request !== signature || current.status !== status) return yield* stale;
+
+      return { linkId, ...current };
+    }
+
+    const previous = status === "done" ? "pending" : "done";
+
+    if (
+      !departure.canLink ||
+      observed.status !== previous ||
+      current.status !== previous ||
+      observed.slotVersion !== current.slotVersion
+    )
+      return yield* stale;
+
+    const version = SecureRandom.uuidV4Unsafe();
+    yield* taskStore
+      .applyPreparationCompletion(task, request, { version, operationId, request: signature, atMs })
+      .pipe(Effect.catchTags({ InvalidTaskRequest: () => stale, UnknownTaskMember: () => stale }));
+
+    return { linkId, status, slotVersion: version };
+  }, sql.withTransaction);
+
+  return { get, choices, list, change, setCompletion };
 });
 
 export class DeparturePreparationStore extends Context.Service<
