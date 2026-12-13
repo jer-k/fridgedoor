@@ -118,6 +118,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   SucceededWriteCompletion: { slotId: Schema.String },
   FailedWriteCompletion: { slotId: Schema.String, reason: CompletionWriteError },
   DismissedError: {},
+  FailedBoardRead: {},
   ClickedRetry: {},
   ReceivedChange: {},
   ResumedBoard: {},
@@ -225,6 +226,9 @@ const selectedView = (views: ReadonlyArray<TaskView>, viewId: string | undefined
 const getValue = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isSuccess(result) ? result.value : undefined;
 
+const onBoardReadChange = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
+  AsyncResult.isFailure(result) ? TaskBoardMessage.FailedBoardRead() : undefined;
+
 const editorItem = <A extends { readonly id: string }, E>(
   result: AsyncResult.AsyncResult<ReadonlyArray<A>, E>,
   id: string,
@@ -264,12 +268,13 @@ const Board = Html.component({
   message: TaskBoardMessage,
   events: TaskBoardEvents,
   queries: {
-    members: { query: ListMembers, args: () => ({}) },
-    views: { query: ListTaskViews, args: () => ({}) },
-    tasks: { query: ListTasks, args: () => ({}) },
+    members: { query: ListMembers, args: () => ({}), onChange: onBoardReadChange },
+    views: { query: ListTaskViews, args: () => ({}), onChange: onBoardReadChange },
+    tasks: { query: ListTasks, args: () => ({}), onChange: onBoardReadChange },
     occurrences: {
       query: ListTaskOccurrences,
       dropPrevious: true,
+      onChange: onBoardReadChange,
       args: ({ model, props, queries }) => {
         const view = selectedView(getValue(queries.views) ?? [], props.viewId);
 
@@ -983,6 +988,7 @@ export const TaskBoardNoDeps = Board.make({
         heldStatuses: $.model.heldStatuses.filter((write) => write.slotId !== slotId),
       }),
     DismissedError: ($) => $.evolve({ error: null, moveError: null }),
+    FailedBoardRead: ($) => ($.model.openMenu === null ? $.model : $.evolve({ openMenu: null })),
     ClickedRetry: ($) => $.run(RefreshBoard.make({ all: true })),
     ReceivedChange: ($) => $.run(RefreshBoard.make({ all: true })),
     ResumedBoard: ($) => $.run(SampleBoardClock.make()),
