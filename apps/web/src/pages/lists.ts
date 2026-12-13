@@ -7,7 +7,7 @@ import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
 import { EmptyLists, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { ListTemplates } from "../queries/list-templates.ts";
-import { GetSharedList, ListSharedLists } from "../queries/lists.ts";
+import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { AppRoute } from "../routes.ts";
 import { Api } from "../services/api.ts";
 import { HouseholdConnection } from "../services/household-changes.ts";
@@ -42,7 +42,7 @@ const NewListDraft = Schema.Struct({
 const isListName = Schema.is(ListName);
 
 class RefreshLists extends Command.Service<RefreshLists>()("lists/RefreshLists", {
-  invalidates: () => [ListSharedLists, GetSharedList, ListTemplates],
+  invalidates: () => [ListSharedLists, GetSharedList, GetGroupedList, ListTemplates],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }

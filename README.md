@@ -56,6 +56,8 @@ assignment changes, or skip and undo-skip actions.
 On Tasks, open **My routine** and choose a household member to see their personal
 steps for today in order. See [Personal routines over HTTP](docs/task-routines.md)
 for the API flow.
+See [Conditional task completions over HTTP](docs/task-completions.md) for
+version guards on Done, Skip, and Undo.
 
 ### Wall display
 

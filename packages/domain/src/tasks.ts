@@ -131,6 +131,18 @@ export const TaskOccurrence = Schema.Struct({
 /** Expanded task occurrence with one slot per assignee or one shared slot. */
 export type TaskOccurrence = typeof TaskOccurrence.Type;
 
+const versionedTaskSlot = Schema.Struct({ ...TaskSlot.fields, slotVersion: Version });
+
+/** Occurrence snapshot used to make conditional completion writes. */
+export const VersionedTaskOccurrence = Schema.Struct({
+  ...TaskOccurrence.fields,
+  taskVersion: Version,
+  slots: Schema.Array(versionedTaskSlot),
+});
+
+/** Decoded occurrence with the observed task and canonical slot revisions. */
+export type VersionedTaskOccurrence = typeof VersionedTaskOccurrence.Type;
+
 /** Half-open instant range and read zone. The optional member filter accepts up to 200 IDs. */
 export const TaskOccurrenceQuery = OccurrenceQuery.mapFields(Struct.omit(["calendars"]));
 
@@ -162,6 +174,26 @@ export const TaskRoutine = Schema.Struct({
 /** A decoded personal routine for a single day. */
 export type TaskRoutine = typeof TaskRoutine.Type;
 
+/** Personal routine step with the same task and slot revisions as the task-occurrences API. */
+export const VersionedTaskRoutineStep = Schema.Struct({
+  occurrence: Schema.Struct({ ...TaskRoutineStep.fields.occurrence.fields, taskVersion: Version }),
+  slot: versionedTaskSlot.mapFields((fields) => ({ ...fields, memberId: Id })),
+});
+
+/** Decoded routine step with the observed revisions for conditional completion writes. */
+export type VersionedTaskRoutineStep = typeof VersionedTaskRoutineStep.Type;
+
+/** A routine snapshot with revisions on every step, including current and next. */
+export const VersionedTaskRoutine = Schema.Struct({
+  ...TaskRoutine.fields,
+  steps: Schema.Array(VersionedTaskRoutineStep),
+  current: Schema.NullOr(VersionedTaskRoutineStep),
+  next: Schema.NullOr(VersionedTaskRoutineStep),
+});
+
+/** Decoded personal routine with observed task and personal slot revisions. */
+export type VersionedTaskRoutine = typeof VersionedTaskRoutine.Type;
+
 /** Identity of a completion. The optional member identifies a personal slot or credits a shared completion. */
 export const TaskCompletionTarget = Schema.Struct({
   taskId: Id,
@@ -172,6 +204,17 @@ export const TaskCompletionTarget = Schema.Struct({
 
 /** Decoded completion target used by writes and undo. */
 export type TaskCompletionTarget = typeof TaskCompletionTarget.Type;
+
+/** Observed task, slot, and actor revisions and the retry identity of one logical write. */
+export const TaskCompletionGuard = Schema.Struct({
+  taskVersion: Version,
+  slotVersion: Version,
+  actorVersion: Schema.NullOr(Version),
+  operationId: Schema.String.check(Schema.isUUID(4)),
+});
+
+/** Decoded precondition shared by conditional complete, skip, and undo requests. */
+export type TaskCompletionGuard = typeof TaskCompletionGuard.Type;
 
 /** A write to mark an occurrence slot done or skipped. */
 export const TaskCompletion = Schema.Struct({

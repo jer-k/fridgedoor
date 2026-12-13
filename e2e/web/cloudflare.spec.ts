@@ -1,5 +1,8 @@
 import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
-import { PreparationLink } from "../../packages/domain/src/departure-preparation.ts";
+import {
+  PreparationCompletion,
+  PreparationLink,
+} from "../../packages/domain/src/departure-preparation.ts";
 import {
   OnceSchedule,
   RepeatingSchedule,
@@ -179,7 +182,9 @@ test.describe("shared workerd roster", () => {
     }
   });
 
-  test("reads canonical departure preparation over HTTP on workerd", async ({ request }) => {
+  test("checks off and undoes canonical departure preparation over HTTP on workerd", async ({
+    request,
+  }) => {
     const health = await request.get("/api/health");
     const dialect = process.env["FRIDGEDOOR_STORE"] === "hyperdrive" ? "pg" : "sqlite";
 
@@ -266,6 +271,18 @@ test.describe("shared workerd roster", () => {
       });
 
       expect(linked.ok()).toBe(true);
+      const { linkId } = await linked.json();
+      const completionPath = `${preparationPath}/${linkId}/completion`;
+
+      const pending = PreparationCompletion.make({
+        eventVersion,
+        travelVersion,
+        target,
+        observed: { status: "pending", slotVersion: null },
+        status: "done",
+        timeZone,
+        operationId: crypto.randomUUID(),
+      });
 
       const reordered = await request.put("/api/task-order", {
         data: [{ id: taskId, version: target.taskVersion, position: 1 }],
@@ -274,13 +291,20 @@ test.describe("shared workerd roster", () => {
       expect(reordered.status()).toBe(204);
       const taskVersion = (await (await request.get(`/api/tasks/${taskId}`)).json()).version;
       expect(taskVersion).not.toBe(target.taskVersion);
+      expect((await request.put(completionPath, { data: pending })).status()).toBe(409);
 
-      const completed = await request.put("/api/task-completions", {
-        params: { timeZone, expectedPersonalSlot: memberId },
-        data: { taskId, occurrenceKey: "once", partOfDay: null, memberId, status: "done" },
+      const complete = PreparationCompletion.make({
+        ...pending,
+        target: { ...target, taskVersion },
+        operationId: crypto.randomUUID(),
       });
 
+      const completed = await request.put(completionPath, { data: complete });
       expect(completed.ok()).toBe(true);
+      const done = await completed.json();
+      expect(done).toEqual({ linkId, status: "done", slotVersion: expect.any(String) });
+      const replay = await request.put(completionPath, { data: complete });
+      expect(await replay.json()).toEqual(done);
 
       const departures = await request.get("/api/departures", {
         params: {
@@ -314,14 +338,31 @@ test.describe("shared workerd roster", () => {
           },
           items: [
             {
-              linkId: (await linked.json()).linkId,
+              linkId,
               target: { taskId, memberId, partOfDay: null, taskVersion },
               status: "done",
+              slotVersion: done.slotVersion,
             },
           ],
           progress: { pending: 0, done: 1, skipped: 0 },
         },
       ]);
+
+      const undo = PreparationCompletion.make({
+        ...complete,
+        observed: { status: done.status, slotVersion: done.slotVersion },
+        status: "pending",
+        operationId: crypto.randomUUID(),
+      });
+
+      const undone = await request.put(completionPath, { data: undo });
+      expect(undone.ok()).toBe(true);
+      const state = await undone.json();
+      expect(state).toEqual({ linkId, status: "pending", slotVersion: expect.any(String) });
+      expect(state.slotVersion).not.toBe(done.slotVersion);
+      expect((await request.put(completionPath, { data: complete })).status()).toBe(409);
+      const recognition = await request.get("/api/task-recognition", { params: { taskId } });
+      expect(await recognition.json()).toEqual([]);
 
       const cleared = await request.put(`${eventPath}/travel`, {
         data: { ...(await travel.json()), travelMinutes: null },

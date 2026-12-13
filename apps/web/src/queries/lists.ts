@@ -1,4 +1,4 @@
-import { ListId, SharedList, SharedListDetail } from "@fridgedoor/domain/lists";
+import { GroupedSharedList, ListId, SharedList, SharedListDetail } from "@fridgedoor/domain/lists";
 import { Effect, Predicate, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Api } from "../services/api.ts";
@@ -38,6 +38,26 @@ export class GetSharedList extends Query.Service<GetSharedList>()("lists/GetShar
       Api,
       (api) => (params) =>
         api.lists.get({ params }).pipe(
+          Effect.timeout("8 seconds"),
+          Effect.mapError(
+            (error) => new ListsReadFailed({ missing: Predicate.isTagged("NotFound")(error) }),
+          ),
+        ),
+    ),
+  );
+}
+
+export class GetGroupedList extends Query.Service<GetGroupedList>()("lists/GetGroupedList", {
+  args: { listId: ListId },
+  success: GroupedSharedList,
+  error: ListsReadFailed,
+  staleTime: 0,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Api,
+      (api) => (params) =>
+        api.lists.getGrouped({ params }).pipe(
           Effect.timeout("8 seconds"),
           Effect.mapError(
             (error) => new ListsReadFailed({ missing: Predicate.isTagged("NotFound")(error) }),

@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
+import type { VersionedTaskOccurrence } from "@fridgedoor/domain/tasks";
 import {
   weatherAttribution,
   type HouseholdWeather,
@@ -117,12 +118,19 @@ function todayHttp(
           return respond(Response.json(visible ? schedule.occurrences : []));
         }
 
-        case "/api/task-occurrences":
+        case "/api/task-occurrences": {
           readOccurrences(members);
+          const occurrence = exampleOccurrence(`Chore for ${members[0] ?? "everyone"}`);
 
-          return respond(
-            Response.json([exampleOccurrence(`Chore for ${members[0] ?? "everyone"}`)]),
-          );
+          const snapshot = {
+            ...occurrence,
+            taskVersion: "task-revision",
+            slots: occurrence.slots.map((slot) => ({ ...slot, slotVersion: "slot-revision" })),
+          } satisfies VersionedTaskOccurrence;
+
+          return respond(Response.json([snapshot]));
+        }
+
         default:
           return yield* Effect.die(`Unexpected request: ${url.pathname}`);
       }
