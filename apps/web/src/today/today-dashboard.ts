@@ -21,7 +21,11 @@ import { ListDepartures } from "#queries/travel";
 import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { Id, type Departure, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
-import { TaskCompletionTarget, TaskOccurrenceQuery } from "@fridgedoor/domain/tasks";
+import {
+  type VersionedTaskOccurrence,
+  TaskCompletionTarget,
+  TaskOccurrenceQuery,
+} from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
@@ -617,6 +621,9 @@ export const TodayDashboardNoDeps = Html.component({
     const actorVersion = (memberId: string | null | undefined) =>
       memberId == null ? null : roster?.find(({ id }) => id === memberId)?.version;
 
+    const observeChore = (target: TaskCompletionTarget, occurrence: VersionedTaskOccurrence) =>
+      observeTaskCompletion(occurrence, target.memberId ?? null, actorVersion(target.memberId));
+
     const choreRows = Option.getOrUndefined(AsyncResult.value(chores))?.map((occurrence) => ({
       ...occurrence,
       slots: occurrence.slots.filter((slot) => showsChoreSlot(slot.memberId, memberId, roster)),
@@ -679,12 +686,10 @@ export const TodayDashboardNoDeps = Html.component({
             occurrences: choreRows,
             unfinishedFirst: wall,
             members: roster ?? [],
+            completionAction: (target, occurrence) =>
+              JSON.stringify([range.dates.from, target, observeChore(target, occurrence)]),
             onToggle: (target, checked, occurrence) => {
-              const observed = observeTaskCompletion(
-                occurrence,
-                target.memberId ?? null,
-                actorVersion(target.memberId),
-              );
+              const observed = observeChore(target, occurrence);
 
               return observed === undefined
                 ? undefined

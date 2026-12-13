@@ -1,6 +1,6 @@
 import { ListCalendars, ListEventOccurrences, CalendarReadFailed } from "#queries/calendar";
 import { DinnerReadFailed, GetDinnerDay } from "#queries/dinners";
-import { ListMembers } from "#queries/list-members";
+import { ListMembers, MembersReadFailed } from "#queries/list-members";
 import { BoardReadFailed, ListTaskOccurrences } from "#queries/task-board";
 import { expect, it } from "@effect/vitest";
 import { type Occurrence } from "@fridgedoor/calendar/model";
@@ -990,6 +990,70 @@ for (const change of ["member", "day"]) {
     }),
   );
 }
+
+it.effect("keeps personal chores read-only until the member retry restores their actor", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(midnight);
+
+    const personal = exampleOccurrence("Pack lunches", {
+      completion: "each",
+      assignees: ["ada"],
+      slots: [{ memberId: "ada", status: "pending", at: null, completedBy: null }],
+    });
+
+    const writes: Array<string | null> = [];
+    let available = false;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+      const locked = checkbox("Pack lunches, Assignee 1");
+
+      yield* play
+        .expect(locked)
+        .toHaveAttributes({ "aria-disabled": "true", "aria-readonly": "true" });
+      yield* play.click(locked);
+      expect(writes).toEqual([]);
+
+      yield* play.click(checkbox("Water the plants"));
+      expect(writes).toEqual([null]);
+
+      available = true;
+      yield* play.click(HtmlLocator.role("button", { name: "Retry members" }));
+      const restored = checkbox("Pack lunches, Ada");
+
+      yield* play.expect(restored).toBeDisabled(false);
+      yield* play.click(restored);
+      expect(writes).toEqual([null, "1"]);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          RefreshToday.layer,
+          emptyDepartures,
+          noWeather,
+          emptyCountdowns,
+          emptyDinner,
+          WriteTodayChore.toLayer(({ observed }) =>
+            Effect.sync(() => {
+              writes.push(observed.actorVersion);
+            }),
+          ),
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed([])),
+          ListMembers.toLayer(() =>
+            Effect.suspend(() =>
+              available ? Effect.succeed(household) : Effect.fail(new MembersReadFailed()),
+            ),
+          ),
+          ListEventOccurrences.toLayer(() => Effect.succeed([])),
+          ListTaskOccurrences.toLayer(() =>
+            Effect.succeed([personal, exampleOccurrence("Water the plants")]),
+          ),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
+);
 
 it.effect("accepts a second slot while the first write's refresh is still pending", () =>
   Effect.gen(function* () {

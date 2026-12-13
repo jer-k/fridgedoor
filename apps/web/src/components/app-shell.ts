@@ -4,6 +4,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { AppRoute } from "../routes.ts";
+import { GuardCompletionPress } from "../tasks/completion-press.ts";
 import {
   isWallIdleView,
   wallIdleReturnLayer,
@@ -54,6 +55,8 @@ export const AppShellNoDeps = Html.component({
       member: today || calendar ? route.search.member : undefined,
     };
 
+    const main = h.main.class("app-main");
+
     const content = [
       h.nav
         .class("app-nav")
@@ -101,7 +104,7 @@ export const AppShellNoDeps = Html.component({
             })
             .children("Settings"),
         ),
-      h.main.class("app-main").children(h.slots.content),
+      (today || tasks ? main.onMount(GuardCompletionPress({})) : main).children(h.slots.content),
     ];
 
     return WallIdleReturnNoDeps(h, {

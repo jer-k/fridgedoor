@@ -36,6 +36,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     unfinishedFirst = false,
     members,
     onToggle,
+    completionAction,
     isPending,
     readOnly,
     feedback,
@@ -49,6 +50,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
       checked: boolean,
       occurrence: O,
     ) => M | undefined;
+    readonly completionAction?: (target: TaskCompletionTarget, occurrence: O) => string;
     readonly isPending?: (target: TaskCompletionTarget) => boolean;
     readonly readOnly?: (target: TaskCompletionTarget) => boolean;
     readonly feedback?: View.Children<M, never>;
@@ -108,6 +110,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
               "aria-description": description,
               "aria-disabled": locked ? "true" : undefined,
               "data-state": status,
+              "data-completion-action": completionAction?.(target, occurrence),
             })
             .children(
               checkbox.indicator(h.span.class("chore-progress-check")),

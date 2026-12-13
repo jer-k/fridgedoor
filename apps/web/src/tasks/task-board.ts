@@ -757,6 +757,7 @@ const SlotControls = (
           .attrs({
             type: "button",
             "data-part": "task-toggle",
+            "data-completion-action": JSON.stringify([menuId, slot.target, isDone, observed]),
             "aria-label": isDone
               ? `Undo ${label}`
               : `Mark ${title} done${memberSuffix}${daySuffix}`,

@@ -308,6 +308,16 @@ export const TaskRoutineNoDeps = Routine.make({
         .class("editor-button", status === "done" && "editor-primary")
         .attrs({
           type: "button",
+          "data-completion-action": JSON.stringify([
+            day,
+            selected?.id,
+            selected?.version,
+            occurrence.id,
+            occurrence.taskVersion,
+            slot.slotVersion,
+            status,
+            busy,
+          ]),
           "aria-label":
             status === "done"
               ? `Mark ${occurrence.title} done`
