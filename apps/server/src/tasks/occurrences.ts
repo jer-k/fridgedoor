@@ -9,9 +9,7 @@ import {
   type TaskCompletion,
   type TaskCompletionTarget,
   type TaskOccurrence,
-  type TaskRoutine,
   type TaskRoutineQuery,
-  type TaskRoutineStep,
 } from "@fridgedoor/domain/tasks";
 import { Match, Predicate, Result, Schema, Struct } from "effect";
 
@@ -468,8 +466,8 @@ function compareDueInstants(a: string | null, b: string | null) {
   return compare(a, b);
 }
 
-interface PositionedOccurrence {
-  readonly occurrence: TaskOccurrence;
+interface PositionedOccurrence<Occurrence extends TaskOccurrence = TaskOccurrence> {
+  readonly occurrence: Occurrence;
   readonly position: number;
 }
 
@@ -484,16 +482,19 @@ export function compareOccurrences(a: PositionedOccurrence, b: PositionedOccurre
   );
 }
 
-export function projectRoutine(
+/** Projects personal slots and preserves metadata carried by the occurrences and slots. */
+export function projectRoutine<
+  Occurrence extends Omit<TaskOccurrence, "slots">,
+  Slot extends TaskOccurrence["slots"][number],
+>(
   query: typeof TaskRoutineQuery.Type,
-  occurrences: ReadonlyArray<PositionedOccurrence>,
-): TaskRoutine {
+  occurrences: ReadonlyArray<
+    PositionedOccurrence<Occurrence & { readonly slots: ReadonlyArray<Slot> }>
+  >,
+) {
   const { day, memberId } = query;
 
-  const entries = occurrences.flatMap<{
-    readonly step: TaskRoutineStep;
-    readonly position: number;
-  }>(({ occurrence, position }) => {
+  const entries = occurrences.flatMap(({ occurrence, position }) => {
     if (occurrence.day !== day || occurrence.completion !== "each") return [];
 
     const slot = occurrence.slots.find((slot) => slot.memberId === memberId);

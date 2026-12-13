@@ -1,3 +1,4 @@
+import { DateString } from "@fridgedoor/calendar/model";
 import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
 import type { PreparationCompletion } from "@fridgedoor/domain/departure-preparation";
@@ -15,12 +16,14 @@ import {
   UnknownTaskMember,
   type Task,
   type TaskCompletion,
+  type TaskCompletionGuard,
   type TaskCompletionTarget,
   type TaskOrder,
   type TaskRoutineQuery,
+  type VersionedTaskOccurrence,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
-import { SecureRandom } from "effect/crypto";
+import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
 import { CalendarNamespace } from "../database.ts";
 import {
@@ -46,6 +49,12 @@ import {
   type CompletionRow,
   type OccurrenceRange,
 } from "./occurrences.ts";
+import {
+  slotRevisions,
+  slotVersion,
+  type CompletionOperation,
+  type SlotKey,
+} from "./slot-revisions.ts";
 import { versionedTable, type VersionedRow } from "./versioned.ts";
 
 const taskData = Schema.fromJsonString(TaskDetails.mapFields(Struct.omit(["assignees"])));
@@ -83,6 +92,12 @@ interface PreparationCompletionWrite {
   readonly operationId: string;
   readonly request: string;
   readonly atMs: number;
+}
+
+interface CompletionOptions {
+  readonly expectedPersonalSlot: string | undefined;
+  readonly preparation?: PreparationCompletionWrite;
+  readonly guard?: TaskCompletionGuard | undefined;
 }
 
 const readRecognition = (row: RecognitionRow): TaskRecognition => ({
@@ -130,6 +145,11 @@ function groupTasks(rows: ReadonlyArray<TaskRow>) {
 
 const isAfterCompletion = Predicate.isTagged("AfterCompletion");
 
+const isCycleDate = Schema.is(DateString);
+
+const invalidCycle = () =>
+  new InvalidTaskRequest({ message: "The occurrence key does not identify a valid task cycle" });
+
 const isPreparationTask = (task: Task) =>
   Predicate.isTagged(task.schedule, "Once") &&
   task.completion === "each" &&
@@ -141,6 +161,7 @@ const millisecondBound = (instant: Temporal.Instant) =>
 const makeTaskStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const store = yield* CalendarStore;
+  const digest = yield* Digest.Digest;
   const namespace = yield* CalendarNamespace;
   const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
   const links = preparationLinks(sql, names.events);
@@ -148,6 +169,7 @@ const makeTaskStore = Effect.gen(function* () {
   const views = sql(taskViewsTable);
   const assignees = sql(taskAssigneesTable);
   const completions = sql(taskCompletionsTable);
+  const revisions = slotRevisions(sql);
   const onceSlotRevisions = sql(taskOnceSlotRevisionsTable);
   const recognition = sql(taskRecognitionTable);
   const members = sql(membersTable);
@@ -156,6 +178,14 @@ const makeTaskStore = Effect.gen(function* () {
     pg: () => sql`FOR KEY SHARE OF m`,
     orElse: () => sql``,
   });
+
+  const memberShare = sql.onDialectOrElse({ pg: () => sql`FOR SHARE OF m`, orElse: () => sql`` });
+
+  const fingerprint = (fields: ReadonlyArray<unknown>) =>
+    digest.digestHex(Digest.sha256, new TextEncoder().encode(JSON.stringify(fields)));
+
+  /** Member deletion can remove an assignee without updating the task row. */
+  const observedTaskVersion = (task: Task) => fingerprint([task.version, ...task.assignees]);
 
   const taskWrites = versionedTable(sql, tasksTable);
   const viewWrites = versionedTable(sql, taskViewsTable);
@@ -355,7 +385,7 @@ const makeTaskStore = Effect.gen(function* () {
       Effect.catchTag("SqlError", Effect.die),
     );
 
-  const readPositionedOccurrences = Effect.fnUntraced(
+  const readOccurrenceGroups = Effect.fnUntraced(
     function* (
       range: OccurrenceRange,
       memberIds: ReadonlyArray<string> | undefined,
@@ -370,35 +400,83 @@ const makeTaskStore = Effect.gen(function* () {
         taskId === undefined ? occurrenceTaskFilter(memberIds) : sql`WHERE t.id = ${taskId}`,
       );
 
-      const occurrences = yield* Effect.forEach(
+      const groups = yield* Effect.forEach(
         groupTasks(rows),
         Effect.fnUntraced(function* (entry) {
           const task = yield* readTask(entry);
 
-          if (acceptsTask?.(task) === false) return [];
+          if (acceptsTask?.(task) === false) return undefined;
 
           const { keys, project } = yield* Effect.fromResult(
             planTaskOccurrences(task, range, now, memberIds),
           );
 
-          if (keys?.length === 0) return [];
+          if (keys?.length === 0) return undefined;
 
           const rows = yield* keys === undefined
             ? rangedCycleRows(task.id, range.from, range.to)
             : completionRows(task.id, sql`occurrence_key IN (${selectIds(sql, keys)})`);
 
-          return project(rows).map((occurrence) => ({
-            occurrence,
-            position: task.position,
-            taskVersion: task.version,
-          }));
+          return { task, occurrences: project(rows) };
         }),
       );
 
-      return occurrences.flat();
+      return groups.filter(Predicate.isNotUndefined);
     },
     Effect.catchTag("SchemaError", Effect.die),
   );
+
+  const readPositionedOccurrences = Effect.fn(function* (
+    ...args: Parameters<typeof readOccurrenceGroups>
+  ) {
+    const groups = yield* readOccurrenceGroups(...args);
+
+    return groups.flatMap(({ task, occurrences }) =>
+      occurrences.map((occurrence) => ({
+        occurrence,
+        position: task.position,
+        taskVersion: task.version,
+      })),
+    );
+  });
+
+  const readVersionedOccurrences = Effect.fnUntraced(function* (
+    range: OccurrenceRange,
+    memberIds: ReadonlyArray<string> | undefined,
+    acceptsTask?: (task: Task) => boolean,
+  ) {
+    const groups = yield* readOccurrenceGroups(range, memberIds, acceptsTask);
+
+    const entries = yield* Effect.forEach(
+      groups,
+      Effect.fnUntraced(function* ({ task, occurrences }) {
+        if (occurrences.length === 0) return [];
+
+        const taskVersion = yield* observedTaskVersion(task);
+        const keys = [...new Set(occurrences.map((occurrence) => occurrence.occurrenceKey))];
+        const versions = yield* revisions.versions(task.id, keys);
+
+        return occurrences.map((occurrence) => ({
+          position: task.position,
+          occurrence: {
+            ...occurrence,
+            taskVersion,
+            slots: occurrence.slots.map((slot) => {
+              const key = slotVersion(task.id, {
+                occurrence_key: occurrence.occurrenceKey,
+                part_of_day: occurrence.partOfDay ?? "",
+                slot: slot.memberId ?? "",
+              });
+
+              return { ...slot, slotVersion: versions.get(key) ?? key };
+            }),
+          } satisfies VersionedTaskOccurrence,
+        }));
+      }),
+    );
+
+    return entries.flat();
+  });
 
   const occurrences = Effect.fn(function* ({
     from,
@@ -407,7 +485,7 @@ const makeTaskStore = Effect.gen(function* () {
     members,
   }: typeof TaskOccurrenceQuery.Type) {
     const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
-    const entries = yield* readPositionedOccurrences(range, members);
+    const entries = yield* readVersionedOccurrences(range, members);
 
     return entries.sort(compareOccurrences).map(({ occurrence }) => occurrence);
   }, readOccurrenceSnapshot);
@@ -418,7 +496,7 @@ const makeTaskStore = Effect.gen(function* () {
 
     if (member === undefined) return yield* new NotFound({ id: memberId });
 
-    const entries = yield* readPositionedOccurrences(
+    const entries = yield* readVersionedOccurrences(
       occurrenceDayRange(day, timeZone),
       [memberId],
       (task) => task.completion === "each" && task.assignees.includes(memberId),
@@ -449,16 +527,75 @@ const makeTaskStore = Effect.gen(function* () {
         )
       : Effect.void;
 
+  const checkCompletionGuard = Effect.fn(function* (
+    task: Task,
+    key: SlotKey,
+    memberId: TaskCompletionTarget["memberId"],
+    zone: string,
+    status: TaskCompletion["status"] | undefined,
+    expectedPersonalSlot: string | undefined,
+    guard: TaskCompletionGuard,
+  ): Effect.fn.Return<CompletionOperation | undefined, Conflict | SqlError.SqlError> {
+    const stale = new Conflict({ id: task.id });
+
+    const actor = memberId ?? null;
+    const memberIds = new Set(task.assignees);
+
+    if (actor !== null) memberIds.add(actor);
+
+    const current =
+      memberIds.size === 0
+        ? []
+        : yield* sql<{ readonly id: string; readonly version: string }>`
+          SELECT m.id, m.version FROM ${members} m WHERE m.id IN (${selectIds(sql, [...memberIds])})
+          ORDER BY m.id ${memberShare}
+        `;
+
+    const actorVersion = actor === null ? null : current.find(({ id }) => id === actor)?.version;
+
+    if (current.length !== memberIds.size || actorVersion !== guard.actorVersion)
+      return yield* stale;
+
+    const revision = yield* revisions.get(task.id, key);
+
+    const signature = yield* fingerprint([
+      task.id,
+      key.occurrence_key,
+      key.part_of_day,
+      key.slot,
+      { memberId },
+      zone,
+      status ?? null,
+      expectedPersonalSlot ?? null,
+      guard.taskVersion,
+      guard.slotVersion,
+      guard.actorVersion,
+    ]);
+
+    if (revision?.operation_id === guard.operationId) {
+      if (revision.operation_request !== signature) return yield* stale;
+
+      return undefined;
+    }
+
+    if (slotVersion(task.id, key, revision?.version) !== guard.slotVersion) return yield* stale;
+
+    return { id: guard.operationId, signature };
+  });
+
   const applyCompletion = Effect.fn(
     function* (
       task: Task,
       target: TaskCompletionTarget,
       zone: string,
       status: TaskCompletion["status"] | undefined,
-      expectedPersonalSlot: string | undefined,
-      preparation?: PreparationCompletionWrite,
+      { expectedPersonalSlot, preparation, guard }: CompletionOptions,
     ) {
       const { taskId, occurrenceKey, partOfDay, memberId } = target;
+
+      if (guard !== undefined && (yield* observedTaskVersion(task)) !== guard.taskVersion)
+        return yield* new Conflict({ id: taskId });
+
       const resolvedSlot = completionSlot(task, target);
 
       if (
@@ -470,6 +607,40 @@ const makeTaskStore = Effect.gen(function* () {
 
       const slot = yield* Effect.fromResult(resolvedSlot);
       const part = partOfDay ?? "";
+      const actor = slot === "" ? (memberId ?? null) : slot;
+      const key: SlotKey = { occurrence_key: occurrenceKey, part_of_day: part, slot };
+
+      if (isAfterCompletion(task.schedule)) {
+        if (!isCycleDate(occurrenceKey)) return yield* invalidCycle();
+      } else if (!(yield* Effect.fromResult(validCompletionKey(task, occurrenceKey, [], zone)))) {
+        return yield* invalidCycle();
+      }
+
+      const operation =
+        guard === undefined
+          ? undefined
+          : yield* checkCompletionGuard(
+              task,
+              key,
+              memberId,
+              zone,
+              status,
+              expectedPersonalSlot,
+              guard,
+            );
+
+      if (guard !== undefined && operation === undefined) return false;
+
+      const record = Effect.fnUntraced(function* (changed: boolean) {
+        if (changed || operation !== undefined) {
+          const version = preparation?.version ?? SecureRandom.uuidV4Unsafe();
+          yield* revisions.set(taskId, key, version, operation);
+        }
+
+        if (changed) yield* recordOnceSlotTransition(task, occurrenceKey, part, slot, preparation);
+
+        return true;
+      });
 
       const targetRows = completionRows(
         taskId,
@@ -485,22 +656,17 @@ const makeTaskStore = Effect.gen(function* () {
           row.occurrence_key === occurrenceKey && row.part_of_day === part && row.slot === slot,
       );
 
-      const actor = slot === "" ? (memberId ?? null) : slot;
-
       const repeated =
         existing !== undefined && existing.status === status && existing.completed_by === actor;
 
       if (
-        !isAfterCompletion(task.schedule) ||
-        existing === undefined ||
-        (status !== undefined && !repeated)
+        isAfterCompletion(task.schedule) &&
+        (existing === undefined || (status !== undefined && !repeated))
       ) {
         const valid = yield* Effect.fromResult(validCompletionKey(task, occurrenceKey, rows, zone));
 
         if (!valid)
-          return yield* new InvalidTaskRequest({
-            message: "The occurrence key does not identify a valid task cycle",
-          });
+          return yield* guard === undefined ? invalidCycle() : new Conflict({ id: taskId });
       }
 
       if (status === undefined) {
@@ -516,20 +682,19 @@ const makeTaskStore = Effect.gen(function* () {
             AND occurrence_key = ${occurrenceKey} AND cycle_finished = 1`;
         }
 
-        yield* sql`DELETE FROM ${completions} WHERE task_id = ${taskId}
-          AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND slot = ${slot}`;
+        if (existing !== undefined) {
+          yield* sql`DELETE FROM ${completions} WHERE task_id = ${taskId}
+            AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND slot = ${slot}`;
+        }
 
-        if (existing !== undefined)
-          yield* recordOnceSlotTransition(task, occurrenceKey, part, slot, preparation);
-
-        return;
+        return yield* record(existing !== undefined);
       }
 
-      if (repeated) return;
+      if (repeated) return yield* record(false);
 
       const reviewable = status === "done" && slot !== "";
 
-      if (actor !== null) {
+      if (actor !== null && guard === undefined) {
         const lock = reviewable ? memberKeyShare : sql``;
 
         const assignment = reviewable
@@ -567,7 +732,8 @@ const makeTaskStore = Effect.gen(function* () {
       }
 
       yield* preserveCycleFinish(task);
-      yield* recordOnceSlotTransition(task, occurrenceKey, part, slot, preparation);
+
+      return yield* record(true);
     },
     Effect.catchTag("SqlError", Effect.die),
   );
@@ -578,20 +744,43 @@ const makeTaskStore = Effect.gen(function* () {
       zone: string,
       status: TaskCompletion["status"] | undefined,
       expectedPersonalSlot: string | undefined,
+      guard: TaskCompletionGuard | undefined,
     ) {
-      const task = yield* getLockedTask(target.taskId);
+      const apply = Effect.gen(function* () {
+        const task = yield* getLockedTask(target.taskId);
 
-      yield* applyCompletion(task, target, zone, status, expectedPersonalSlot);
+        const shouldNotify = yield* applyCompletion(task, target, zone, status, {
+          expectedPersonalSlot,
+          guard,
+        });
+
+        if (shouldNotify) yield* store.notifyChange;
+      });
+
+      return yield* guard === undefined
+        ? apply
+        : apply.pipe(Effect.catchTag("NotFound", () => new Conflict({ id: target.taskId })));
     },
-    write,
+    sql.withTransaction,
     Effect.catchTag("SqlError", Effect.die),
   );
 
-  const complete = (payload: TaskCompletion, zone: string, expectedPersonalSlot?: string) =>
-    writeCompletion(payload, zone, payload.status, expectedPersonalSlot).pipe(Effect.as(payload));
+  const complete = (
+    payload: TaskCompletion,
+    zone: string,
+    expectedPersonalSlot?: string,
+    guard?: TaskCompletionGuard,
+  ) =>
+    writeCompletion(payload, zone, payload.status, expectedPersonalSlot, guard).pipe(
+      Effect.as(payload),
+    );
 
-  const undo = (target: TaskCompletionTarget, zone: string, expectedPersonalSlot?: string) =>
-    writeCompletion(target, zone, undefined, expectedPersonalSlot);
+  const undo = (
+    target: TaskCompletionTarget,
+    zone: string,
+    expectedPersonalSlot?: string,
+    guard?: TaskCompletionGuard,
+  ) => writeCompletion(target, zone, undefined, expectedPersonalSlot, guard);
 
   /** The preparation store holds the task lock and checks the current association and slot before calling this. */
   const applyPreparationCompletion = (
@@ -599,14 +788,10 @@ const makeTaskStore = Effect.gen(function* () {
     { target, timeZone, status }: typeof PreparationCompletion.Type,
     preparation: PreparationCompletionWrite,
   ) =>
-    applyCompletion(
-      task,
-      target,
-      timeZone,
-      status === "pending" ? undefined : status,
-      target.memberId,
+    applyCompletion(task, target, timeZone, status === "pending" ? undefined : status, {
+      expectedPersonalSlot: target.memberId,
       preparation,
-    ).pipe(Effect.tap(() => store.notifyChange));
+    }).pipe(Effect.tap(() => store.notifyChange));
 
   const recognitionRows = (filter: Statement.Fragment) => sql<RecognitionRow>`
     SELECT r.task_id, r.occurrence_key, r.part_of_day, r.member_id, r.completion_version,
@@ -729,5 +914,7 @@ const makeTaskStore = Effect.gen(function* () {
 export class TaskStore extends Context.Service<TaskStore, Effect.Success<typeof makeTaskStore>>()(
   "@fridgedoor/server/TaskStore",
 ) {
-  static readonly layer = Layer.effect(TaskStore, makeTaskStore);
+  static readonly layer = Layer.effect(TaskStore, makeTaskStore).pipe(
+    Layer.provide(Digest.layerWebCrypto),
+  );
 }

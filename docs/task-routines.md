@@ -29,19 +29,40 @@ HTTP client can follow the same flow with no browser state.
    cannot be current or next. An overdue one-off carried forward on the board
    keeps its earlier date and stays out of today's routine.
 
-3. Recheck the routine and the local day before writing. Use the step's
+   Every entry in `steps`, `current`, and `next` includes
+   `occurrence.taskVersion` and `slot.slotVersion`. Both versions come from
+   the same snapshot as the step's details and status and match the versions
+   for that occurrence and personal slot in `GET /api/task-occurrences`.
+
+3. Capture those versions when the user chooses an action. When rechecking
+   the routine and local day before writing, compare both displayed versions
+   against the fresh step. If either changed, show the refreshed routine and
+   let the user choose again. A Done followed by Undo changes `slotVersion`
+   even when the step has the same ID and its `slot.at` is `null` again.
+
+   Copy the displayed versions into the [completion guard](task-completions.md),
+   using the chosen member's `version` from `GET /api/members` as `actorVersion`
+   and a fresh UUID v4 as `operationId`. Use the step's
    `occurrence.taskId`, `occurrence.occurrenceKey`, and `occurrence.partOfDay`.
    Send the chosen member as `memberId` and set `expectedPersonalSlot` to
    the same member ID in the query for both PUT and DELETE. The server checks
-   the precondition inside the write transaction and returns HTTP 409 if the
-   task became shared, the assignment or part of day was removed, or the
-   member IDs differ. For an Anytime step send `null` as `partOfDay` in the
-   PUT body and omit it on DELETE.
+   `guard` and `expectedPersonalSlot` independently inside the write transaction
+   and returns HTTP 409 if either fails. `expectedPersonalSlot` requires the
+   supplied `memberId` to match the expected member and the task to still
+   have that member's personal slot for the specified part of day.
+   For an Anytime step send `null` as `partOfDay` in the PUT body and omit it on
+   DELETE.
+
+   Set `done_guard` and `undo_guard` to the JSON guard for each separate action.
+   The Done response contains the completion. Refetch the routine and
+   build the Undo guard from the finished step in that new snapshot.
 
    ```sh
-   curl -fsS -X PUT "$base/api/task-completions?timeZone=America%2FLos_Angeles&expectedPersonalSlot=ada" \
-     -H 'Content-Type: application/json' \
-     --data '{"taskId":"brush-teeth","occurrenceKey":"once","partOfDay":"morning","memberId":"ada","status":"done"}'
+   curl -fsS -X PUT "$base/api/task-completions" \
+     --url-query 'timeZone=America/Los_Angeles' \
+     --url-query 'expectedPersonalSlot=ada' \
+     --url-query "guard=$done_guard" \
+     --json '{"taskId":"brush-teeth","occurrenceKey":"once","partOfDay":"morning","memberId":"ada","status":"done"}'
 
    curl -fsS -X DELETE -G "$base/api/task-completions" \
      --data-urlencode 'taskId=brush-teeth' \
@@ -49,11 +70,14 @@ HTTP client can follow the same flow with no browser state.
      --data-urlencode 'partOfDay=morning' \
      --data-urlencode 'memberId=ada' \
      --data-urlencode 'expectedPersonalSlot=ada' \
-     --data-urlencode 'timeZone=America/Los_Angeles'
+     --data-urlencode 'timeZone=America/Los_Angeles' \
+     --data-urlencode "guard=$undo_guard"
    ```
 
-4. Refetch the routine after either write, including after an uncertain
-   response. Update the date at local midnight. A client can also follow
+4. Refetch the routine after either write. If the reply was lost, you can
+   first [retry the identical request](task-completions.md#conflicts-and-retries)
+   with its original guard and operation ID. Update the date at local
+   midnight. A client can also follow
    `GET /api/changes` to refetch on household changes.
 
 For ordinary task-board writes, omit `expectedPersonalSlot`. A PUT can use
