@@ -31,15 +31,15 @@ project, ensure that project runs it in the quick matrix.
 Use a tag at the end of a test title to repeat a regression on a specific
 profile. Prefer a targeted repeat when an expanded run finds a real bug.
 
-| Tag             | Additional quick coverage                              |
-| --------------- | ------------------------------------------------------ |
-| `@pg`           | Postgres, Chromium phone                               |
-| `@pg-tablet`    | Postgres, Chromium tablet portrait                     |
-| `@pg-webkit`    | Postgres, WebKit tablet portrait                       |
-| `@pg-landscape` | Postgres, Chromium tablet landscape                    |
-| `@landscape`    | SQLite, WebKit and Postgres, Chromium tablet landscape |
-| `@tablet`       | SQLite, WebKit tablet portrait                         |
-| `@phone`        | SQLite, WebKit phone                                   |
+| Tag             | Additional quick coverage                                       |
+| --------------- | --------------------------------------------------------------- |
+| `@pg`           | Postgres, Chromium phone                                        |
+| `@pg-tablet`    | Postgres, Chromium tablet portrait                              |
+| `@pg-webkit`    | Postgres, WebKit tablet portrait                                |
+| `@pg-landscape` | Postgres, Chromium tablet landscape                             |
+| `@landscape`    | Both SQLite engines and Postgres Chromium on a landscape tablet |
+| `@tablet`       | SQLite, WebKit tablet portrait                                  |
+| `@phone`        | SQLite, WebKit phone                                            |
 
 ## Local runs
 

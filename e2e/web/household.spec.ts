@@ -1025,7 +1025,7 @@ test.describe("Today dashboard", () => {
     });
   }
 
-  test("filters the wall dashboard by person and returns to Everyone after removal", async ({
+  test("filters the wall dashboard by person and returns to Everyone after removal @phone", async ({
     page,
     request,
     emptyHousehold,
@@ -1131,14 +1131,20 @@ test.describe("Today dashboard", () => {
     await expect(page).toHaveURL(todayURL);
     await max.tap();
     await expect(max).toBeChecked();
+    await expect(maxHero).toBeVisible();
 
-    for (const path of ["calendars/max", "members/max"]) {
+    const remove = async (path: string) => {
       const resource = await request.get(`${api}/${path}`);
       expect(resource.ok()).toBe(true);
       const { version } = await resource.json();
       const removed = await request.delete(`${api}/${path}`, { params: { version } });
       expect(removed.status()).toBe(204);
-    }
+    };
+
+    await remove("calendars/max");
+    await expect(maxHero).toHaveCount(0);
+    await expect(max).toBeChecked();
+    await remove("members/max");
 
     await expect(everyone).toBeChecked();
     await expect(max).toHaveCount(0);
@@ -2307,7 +2313,7 @@ test.describe("Wall idle return", () => {
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
-  test("waits while a Tasks menu, draft, confirmation or save is open @pg-webkit", async ({
+  test("waits while a Tasks menu, draft, confirmation or save is open @pg-webkit @landscape", async ({
     page,
     emptyHousehold,
   }) => {
@@ -2315,6 +2321,9 @@ test.describe("Wall idle return", () => {
     const tasks = `${emptyHousehold}/tasks${search}`;
     await openPage(page, "Tasks");
     await expect(page).toHaveURL(tasks);
+
+    const plants = page.getByRole("button", { name: "Water the plants", exact: true });
+    await expect(plants).toBeEnabled();
 
     const views = page.getByRole("button", { name: "Views" });
     await expect(views).toBeEnabled();
@@ -2328,7 +2337,7 @@ test.describe("Wall idle return", () => {
     await page.clock.runFor(500);
     await expect(menu).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Water the plants", exact: true }).press("Enter");
+    await plants.press("Enter");
     const drawer = page.getByRole("dialog", { name: "Edit task" });
     const title = drawer.getByRole("textbox", { name: "Title" });
     await title.fill("Water the basil");

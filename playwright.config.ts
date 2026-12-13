@@ -99,6 +99,7 @@ const quickComponents = {
 const quickSqlite = {
   "chromium / phone portrait": /.*/,
   "chromium / tablet portrait": /tasks\.spec\.ts/,
+  "chromium / tablet landscape": /@landscape\b/,
   "webkit / wall display": /.*/,
   "webkit / phone portrait": /@phone\b/,
   "webkit / tablet portrait": /@tablet\b/,

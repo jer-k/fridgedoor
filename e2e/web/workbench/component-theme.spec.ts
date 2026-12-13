@@ -142,10 +142,12 @@ test("reveals the active album thumbnail on a phone", async ({ page }) => {
   await expect(thumbnails.first()).toHaveAttribute("aria-current", "true");
   await expect(beyondInitialStrip).not.toBeInViewport();
 
+  await next.click();
+  await expect(thumbnails.nth(1)).toHaveAttribute("aria-current", "true");
   await next.focus();
 
-  for (let index = 1; index <= 8; index++) {
-    await next.click();
+  for (let index = 2; index <= 8; index++) {
+    await page.keyboard.press("Enter");
     await expect(thumbnails.nth(index)).toHaveAttribute("aria-current", "true");
   }
 
