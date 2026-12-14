@@ -2,7 +2,7 @@ import { DateString } from "@fridgedoor/calendar/model";
 import { DinnerDay, Meal, MealId } from "@fridgedoor/domain/dinners";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { MealsApi } from "../services/api.ts";
 
 export class DinnerReadFailed extends Schema.TaggedError<
   DinnerReadFailed,
@@ -17,7 +17,7 @@ export class ListDinnerDays extends Query.Service<ListDinnerDays>()("dinners/Lis
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      MealsApi,
       (api) => (query) =>
         api.dinners.list({ query }).pipe(Effect.mapError(() => new DinnerReadFailed())),
     ),
@@ -32,7 +32,7 @@ export class GetDinnerDay extends Query.Service<GetDinnerDay>()("dinners/GetDinn
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      MealsApi,
       (api) => (params) =>
         api.dinners.get({ params }).pipe(Effect.mapError(() => new DinnerReadFailed())),
     ),
@@ -46,7 +46,7 @@ export class ListMeals extends Query.Service<ListMeals>()("dinners/ListMeals", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      MealsApi,
       (api) => () => api.meals.list().pipe(Effect.mapError(() => new DinnerReadFailed())),
     ),
   );
@@ -60,7 +60,7 @@ export class GetMeal extends Query.Service<GetMeal>()("dinners/GetMeal", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      MealsApi,
       (api) => (params) =>
         api.meals.get({ params }).pipe(Effect.mapError(() => new DinnerReadFailed())),
     ),

@@ -8,7 +8,7 @@ import {
   type MealWriteAttempt,
   dinnerTitle,
 } from "./meal-draft.ts";
-import { calendarDateLabel } from "../calendar/day-range.ts";
+import { calendarDateLabel } from "#domain/day-range";
 
 type Message = typeof Message.Type;
 

@@ -18,7 +18,7 @@ import { SecureRandom } from "effect/crypto";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Button, DialogTrigger } from "effect/ui/kit";
-import { Api } from "../services/api.ts";
+import { DeparturePreparationApi } from "../services/api.ts";
 import { CalendarDetails, calendarDetailsId } from "./calendar-details.ts";
 import "./preparation-items.css";
 
@@ -92,7 +92,7 @@ export class SetPreparationCompletion extends Command.Service<SetPreparationComp
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const api = yield* Api;
+      const api = yield* DeparturePreparationApi;
       const random = yield* SecureRandom.SecureRandom;
 
       return Effect.fnUntraced(function* ({ params, payload, operationId }) {

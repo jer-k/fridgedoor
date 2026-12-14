@@ -9,7 +9,7 @@ import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Api } from "../services/api.ts";
+import { WeatherApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./weather-settings.css";
 
@@ -51,7 +51,7 @@ class SaveWeatherSettings extends Command.Service<SaveWeatherSettings>()("weathe
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      WeatherApi,
       (api) => (payload) =>
         api.weather.updateSettings({ payload }).pipe(
           Effect.timeout("6 seconds"),
@@ -358,6 +358,6 @@ export const WeatherSettings = WeatherSettingsNoDeps.pipe(
       RefreshWeatherSettings.layer,
       SaveWeatherSettings.layer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(WeatherApi.layer)),
   ),
 );

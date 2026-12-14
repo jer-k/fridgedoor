@@ -1,5 +1,5 @@
 import { Clock, Context, Duration, Effect, Layer, Stream } from "effect";
-import { Api } from "./api.ts";
+import { ChangesApi } from "./api.ts";
 
 const initialDelay = 1000;
 
@@ -13,7 +13,7 @@ export class HouseholdConnection extends Context.Service<
 >()("services/HouseholdConnection") {
   static readonly layer = Layer.effect(
     this,
-    Effect.flatMap(Api, (api) =>
+    Effect.flatMap(ChangesApi, (api) =>
       Stream.suspend(() => {
         let delay = initialDelay;
 
@@ -53,7 +53,7 @@ export class HouseholdConnection extends Context.Service<
         );
       }).pipe(Stream.share({ capacity: 1, strategy: "sliding", replay: 1 })),
     ),
-  );
+  ).pipe(Layer.provide(ChangesApi.layer));
 }
 
 export class HouseholdChanges extends Context.Service<

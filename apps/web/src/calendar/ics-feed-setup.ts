@@ -8,7 +8,7 @@ import { Effect, Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Api } from "../services/api.ts";
+import { CalendarFeedsApi, MembersApi } from "../services/api.ts";
 import { calendarTimeZones } from "./calendar-time-zones.ts";
 
 const Draft = Schema.Struct({
@@ -69,7 +69,7 @@ export class SubscribeIcsFeed extends Command.Service<SubscribeIcsFeed>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarFeedsApi,
       (api) =>
         ({ aliasId, payload }) =>
           api.icsFeedAliases.subscribe({ params: { aliasId }, payload }).pipe(
@@ -412,6 +412,6 @@ export const IcsFeedSetup = IcsFeedSetupNoDeps.pipe(
       ListMembers.layer,
       RefreshIcsFeedChoices.layer,
       SubscribeIcsFeed.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([CalendarFeedsApi.layer, MembersApi.layer])),
   ),
 );

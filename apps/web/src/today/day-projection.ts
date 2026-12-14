@@ -1,5 +1,5 @@
 import type { Occurrence } from "@fridgedoor/calendar/model";
-import { calendarDayRange, occurrencesOnDay } from "../calendar/day-range.ts";
+import { calendarDayRange, occurrencesOnDay } from "#domain/day-range";
 
 export { occurrencesOnDay };
 

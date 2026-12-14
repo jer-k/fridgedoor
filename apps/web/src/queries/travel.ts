@@ -2,7 +2,7 @@ import { Departure, EventTravel, OccurrenceQuery } from "@fridgedoor/domain/cale
 import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { CalendarApi } from "../services/api.ts";
 import { CalendarReadFailed } from "./calendar.ts";
 
 export class GetEventTravel extends Query.Service<GetEventTravel>()("calendar/GetEventTravel", {
@@ -13,7 +13,7 @@ export class GetEventTravel extends Query.Service<GetEventTravel>()("calendar/Ge
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarApi,
       (api) => (params) =>
         api.events.getTravel({ params }).pipe(
           Effect.timeout("6 seconds"),
@@ -31,7 +31,7 @@ export class ListDepartures extends Query.Service<ListDepartures>()("calendar/Li
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarApi,
       (api) => (query) =>
         api.events.departures({ query }).pipe(
           Effect.timeout("6 seconds"),

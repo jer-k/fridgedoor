@@ -11,7 +11,7 @@ import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { SectionHeader } from "../components/section-header.ts";
 import { StatusBadge, type StatusBadgeOptions } from "../components/status-badge.ts";
-import { Api } from "../services/api.ts";
+import { CalendarApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { calendarTimeZones } from "./calendar-time-zones.ts";
 import { IcsFeedSetup } from "./ics-feed-setup.ts";
@@ -107,7 +107,7 @@ export class SaveCalendar extends Command.Service<SaveCalendar>()("calendar/Save
   invalidates: calendarQueries,
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => ({ value, source, ownerId, version }) => {
+    Effect.map(CalendarApi, (api) => ({ value, source, ownerId, version }) => {
       const params = { calendarId: value.id };
       const payload = { source, value, ownerId };
 
@@ -172,7 +172,7 @@ export class RefreshIcsSubscription extends Command.Service<RefreshIcsSubscripti
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarApi,
       (api) =>
         ({ id }) =>
           api.calendars.refresh({ params: { calendarId: id } }).pipe(
@@ -766,6 +766,6 @@ export const CalendarSettings = CalendarSettingsNoDeps.pipe(
       RefreshIcsSubscription.layer,
       SaveCalendar.layer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([CalendarApi.layer, MembersApi.layer])),
   ),
 );

@@ -1,5 +1,5 @@
 import { Effect, Schedule } from "effect";
-import { SyncScheduler } from "../sync-scheduler.ts";
+import { SyncScheduler } from "../feeds/sync-scheduler.ts";
 
 export const NodeSyncScheduler = SyncScheduler.layer({
   start: (dispatch) =>

@@ -1,7 +1,7 @@
 import { IcsFeedError } from "@fridgedoor/calendar/sync";
 import { Effect, Layer } from "effect";
 import ipaddr from "ipaddr.js";
-import { IcsFeedPolicy } from "../feed-policy.ts";
+import { IcsFeedPolicy } from "../feeds/feed-policy.ts";
 
 export const checkDestination = (address: string) =>
   Effect.suspend(() => {

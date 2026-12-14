@@ -1,7 +1,7 @@
 import { ListId, ListTemplate, ListTemplateDetail } from "@fridgedoor/domain/lists";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { ListsApi } from "../services/api.ts";
 
 export class ListTemplates extends Query.Service<ListTemplates>()("lists/ListTemplates", {
   success: Schema.Array(ListTemplate),
@@ -10,7 +10,7 @@ export class ListTemplates extends Query.Service<ListTemplates>()("lists/ListTem
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) => () =>
         api.listTemplates.list().pipe(
           Effect.timeout("8 seconds"),
@@ -28,7 +28,7 @@ export class GetListTemplate extends Query.Service<GetListTemplate>()("lists/Get
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) => (params) =>
         api.listTemplates.get({ params }).pipe(
           Effect.timeout("8 seconds"),

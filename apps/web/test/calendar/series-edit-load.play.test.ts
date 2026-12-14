@@ -19,8 +19,8 @@ import {
 import {
   LoadSeriesValidator,
   SeriesValidationUnavailable,
-} from "../../src/calendar/series-edit.ts";
-import { Api } from "../../src/services/api.ts";
+} from "../../src/calendar/load-series-validator.ts";
+import { CalendarApi } from "../../src/services/api.ts";
 
 const timeZone = "UTC";
 
@@ -78,7 +78,7 @@ it.effect("handles a missing recurrence chunk and keeps the one-off action and s
       }),
     ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-    const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
+    const api = CalendarApi.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
     const writes = Layer.mergeAll(
       SaveLocalEvent.layer,

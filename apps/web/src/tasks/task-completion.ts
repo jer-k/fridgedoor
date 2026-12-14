@@ -6,7 +6,7 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Effect, Predicate, Schema, Struct } from "effect";
 import { SecureRandom } from "effect/crypto";
-import type { Api } from "../services/api.ts";
+import type { TasksApi } from "../services/api.ts";
 
 export const CompletionWriteError = Schema.Literals(["conflict", "unavailable"]);
 
@@ -35,7 +35,7 @@ export function taskCompletionGuard(
 }
 
 export function writeTaskCompletion(
-  api: Api["Service"],
+  api: TasksApi["Service"],
   {
     target,
     status,

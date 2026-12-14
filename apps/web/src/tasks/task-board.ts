@@ -19,7 +19,7 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Api } from "../services/api.ts";
+import { MembersApi, TasksApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import {
   boardRange,
@@ -188,7 +188,7 @@ export class WriteCompletion extends Command.Service<WriteCompletion>()("tasks/W
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) =>
         ({ observed, ...args }) =>
           writeTaskCompletion(api, { ...args, guard: taskCompletionGuard(observed) }),
@@ -204,7 +204,7 @@ export class WriteTaskOrder extends Command.Service<WriteTaskOrder>()("tasks/Wri
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) =>
         ({ entries }) =>
           api.tasks
@@ -1549,6 +1549,6 @@ export const TaskBoard = TaskBoardNoDeps.pipe(
       SampleBoardClock.layer,
       taskRoutineLayer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([MembersApi.layer, TasksApi.layer])),
   ),
 );

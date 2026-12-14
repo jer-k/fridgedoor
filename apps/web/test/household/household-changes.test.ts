@@ -2,7 +2,6 @@ import { expect, it } from "@effect/vitest";
 import { Clock, Context, Effect, Fiber, Layer, Option, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
-import { Api } from "../../src/services/api.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 
 it.effect(
@@ -30,9 +29,10 @@ it.effect(
         }),
       ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-      const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
+      const services = yield* Layer.build(
+        HouseholdChanges.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http))),
+      );
 
-      const services = yield* Layer.build(HouseholdChanges.layer.pipe(Layer.provide(api)));
       const changes = Context.get(services, HouseholdChanges);
 
       const received: Array<"ready" | "changed"> = [];

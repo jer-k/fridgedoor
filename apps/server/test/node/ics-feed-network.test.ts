@@ -5,7 +5,7 @@ import { ConfigProvider, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { NetAddress } from "effect/net";
 import { IcsFeedHttpLive, IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
-import { IcsFeedPolicy } from "../../src/feed-policy.ts";
+import { IcsFeedPolicy } from "../../src/feeds/feed-policy.ts";
 import { ics, vevent } from "../fake-ics-feed.ts";
 
 const network = (allowedHosts: string) =>

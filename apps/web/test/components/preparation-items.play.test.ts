@@ -15,7 +15,7 @@ import {
   PreparationItemsNoDeps,
   SetPreparationCompletion,
 } from "../../src/components/preparation-items.ts";
-import { Api } from "../../src/services/api.ts";
+import { DeparturePreparationApi } from "../../src/services/api.ts";
 
 const item = PreparationItem.make({
   title: "Pack swim bag",
@@ -101,7 +101,7 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         const component = PreparationItemsNoDeps.pipe(
           Component.provide(
             SetPreparationCompletion.layer.pipe(
-              Layer.provide(Api.layer),
+              Layer.provide(DeparturePreparationApi.layer),
               Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
             ),
           ),

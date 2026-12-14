@@ -51,7 +51,7 @@ import {
   type SlotKey,
 } from "./slot-revisions.ts";
 import { versionedTable, type VersionedRow } from "./versioned.ts";
-import { HouseholdChanges } from "../household-changes.ts";
+import { HouseholdChanges } from "../changes/household-changes.ts";
 
 const taskData = Schema.fromJsonString(TaskDetails.mapFields(Struct.omit(["assignees"])));
 

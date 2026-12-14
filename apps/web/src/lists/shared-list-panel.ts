@@ -12,7 +12,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
-import { Api } from "../services/api.ts";
+import { ListsApi } from "../services/api.ts";
 import { listItems } from "./list-items.ts";
 import { ShoppingAisles } from "./shopping-aisles.ts";
 
@@ -133,7 +133,7 @@ class RenameList extends Command.Service<RenameList>()("lists/RenameList", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) =>
         ({ listId, name, version }) =>
           api.lists.update({ params: { listId }, payload: { name, version } }).pipe(
@@ -164,7 +164,7 @@ class AddItems extends Command.Service<AddItems>()("lists/AddItems", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) =>
         ({ listId, lines, retry }) =>
           Effect.suspend(() => {
@@ -217,7 +217,7 @@ export class ToggleItem extends Command.Service<ToggleItem>()("lists/ToggleItem"
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) =>
         ({ listId, item: { id: itemId, text, checked, version } }) =>
           api.lists
@@ -663,6 +663,6 @@ export const SharedListPanel = SharedListPanelNoDeps.pipe(
       RenameList.layer,
       AddItems.layer,
       ToggleItem.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(ListsApi.layer)),
   ),
 );

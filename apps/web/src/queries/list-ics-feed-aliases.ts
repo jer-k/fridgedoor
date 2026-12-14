@@ -1,7 +1,7 @@
 import { IcsFeedAlias } from "@fridgedoor/domain/ics-feed-aliases";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { CalendarFeedsApi } from "../services/api.ts";
 
 export class IcsFeedAliasesReadFailed extends Schema.TaggedError<
   IcsFeedAliasesReadFailed,
@@ -14,7 +14,7 @@ export class ListIcsFeedAliases extends Query.Service<ListIcsFeedAliases>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarFeedsApi,
       (api) => () =>
         api.icsFeedAliases.list().pipe(Effect.mapError(() => new IcsFeedAliasesReadFailed())),
     ),

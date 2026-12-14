@@ -7,7 +7,7 @@ import {
 } from "@fridgedoor/domain/departure-preparation";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { DeparturePreparationApi } from "../services/api.ts";
 import { CalendarReadFailed } from "./calendar.ts";
 import { GetEventTravel } from "./travel.ts";
 
@@ -24,7 +24,7 @@ export class GetDeparturePreparation extends Query.Service<GetDeparturePreparati
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      DeparturePreparationApi,
       (api) => (params) =>
         api.departurePreparation
           .get({ params })
@@ -44,7 +44,7 @@ export class ListPreparationChoices extends Query.Service<ListPreparationChoices
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      DeparturePreparationApi,
       (api) => (request) =>
         api.departurePreparation
           .choices(request)
@@ -64,7 +64,7 @@ export class ListDeparturePreparation extends Query.Service<ListDeparturePrepara
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      DeparturePreparationApi,
       (api) => (query) =>
         api.departurePreparation
           .list({ query })
