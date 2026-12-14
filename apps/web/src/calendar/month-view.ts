@@ -16,7 +16,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Api } from "../services/api.ts";
-import { CalendarDate, firstCalendarDate, lastCalendarDate } from "./day-range.ts";
+import { CalendarDate, firstCalendarDate, lastCalendarDate } from "#domain/day-range";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import {

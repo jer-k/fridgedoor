@@ -12,7 +12,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { AlertDialog, Dialog, DialogTrigger } from "effect/ui/kit";
-import { calendarDateLabel } from "../calendar/day-range.ts";
+import { calendarDateLabel } from "#domain/day-range";
 import { Api } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./countdown-settings.css";

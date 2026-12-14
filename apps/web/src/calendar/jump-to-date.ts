@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
-import { CalendarDate } from "./day-range.ts";
+import { CalendarDate } from "#domain/day-range";
 
 const { month } = MiniMonthEvents.cases.RequestedMonth.fields;
 

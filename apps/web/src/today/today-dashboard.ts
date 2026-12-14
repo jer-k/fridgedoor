@@ -36,7 +36,7 @@ import { DialogTrigger } from "effect/ui/kit";
 import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
-} from "../calendar/calendar-clock.ts";
+} from "../components/calendar-clock.ts";
 import { NextCountdown } from "../countdowns/next-countdown.ts";
 import { dinnerTitle } from "../meals/meal-draft.ts";
 import { AppRoute } from "../routes.ts";

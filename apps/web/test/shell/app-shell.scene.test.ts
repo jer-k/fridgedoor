@@ -2,7 +2,7 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { AppShellNoDeps } from "../../src/components/app-shell.ts";
+import { AppShellNoDeps } from "../../src/shell/app-shell.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { GuardCompletionPress } from "../../src/tasks/completion-press.ts";
 

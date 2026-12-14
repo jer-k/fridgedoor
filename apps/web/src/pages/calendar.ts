@@ -21,7 +21,7 @@ import { Effect, Equal, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { calendarClockMessageFields, visibleCalendarClock } from "../calendar/calendar-clock.ts";
+import { calendarClockMessageFields, visibleCalendarClock } from "../components/calendar-clock.ts";
 import {
   CalendarDate,
   calendarDateLabel,
@@ -29,7 +29,7 @@ import {
   calendarPeriod,
   calendarPeriodLabel,
   occurrencesOnDay,
-} from "../calendar/day-range.ts";
+} from "#domain/day-range";
 import { newEventDraft, OpenEventEditor } from "../calendar/event-draft.ts";
 import {
   EditLocalEventAction,

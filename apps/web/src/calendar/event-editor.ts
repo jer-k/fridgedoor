@@ -43,13 +43,8 @@ import {
   OpenEventEditor,
   sameTiming,
 } from "./event-draft.ts";
-import {
-  LoadSeriesValidator,
-  SeriesEditScope,
-  seriesEditorZone,
-  seriesScheduleAnchor,
-  type SeriesValidationUnavailable,
-} from "./series-edit.ts";
+import { LoadSeriesValidator, type SeriesValidationUnavailable } from "./load-series-validator.ts";
+import { SeriesEditScope, seriesEditorZone, seriesScheduleAnchor } from "./series-edit.ts";
 import "./event-editor.css";
 
 export const EventEditorEvents = UiSchema.TaggedEnum({ ClickedEditEvent: OpenEventEditor.fields });

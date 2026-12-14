@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { AppShell } from "../../src/components/app-shell.ts";
+import { AppShell } from "../../src/shell/app-shell.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import { boardFake, boardProps, chores } from "../tasks/board-fixtures.ts";

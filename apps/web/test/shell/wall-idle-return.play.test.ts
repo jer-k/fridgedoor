@@ -7,7 +7,7 @@ import { Router, UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
 import { setImmediate } from "node:timers/promises";
 import { vi } from "vitest";
-import { AppShell } from "../../src/components/app-shell.ts";
+import { AppShell } from "../../src/shell/app-shell.ts";
 import { DisplayClient, displayIdStorageKey } from "../../src/display/display-preferences.ts";
 import { wallIdleStorageKey } from "../../src/display/wall-idle-preference.ts";
 import { AppRoute } from "../../src/routes.ts";

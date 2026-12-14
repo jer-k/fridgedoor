@@ -21,7 +21,7 @@ import {
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
-import { LoadSeriesValidator } from "../../src/calendar/series-edit.ts";
+import { LoadSeriesValidator } from "../../src/calendar/load-series-validator.ts";
 import * as validator from "../../src/calendar/series-edit-validator.ts";
 
 const zone = "UTC";

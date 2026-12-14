@@ -6,7 +6,7 @@ import {
   calendarDayRange,
   calendarPeriod,
   lastCalendarDate,
-} from "../../src/calendar/day-range.ts";
+} from "../../src/domain/day-range.ts";
 
 it("uses consecutive local midnights for short and long DST days", () => {
   const timeZone = "America/Los_Angeles";

@@ -9,7 +9,7 @@ import { Locator, TestHost } from "effect/ui/testing";
 import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
-} from "../../src/calendar/calendar-clock.ts";
+} from "../../src/components/calendar-clock.ts";
 
 const CalendarClockTest = Html.component({
   name: "CalendarClockTest",

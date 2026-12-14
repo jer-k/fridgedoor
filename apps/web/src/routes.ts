@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { Id } from "@fridgedoor/domain/shared";
 import { DisplayDensity } from "@fridgedoor/domain/displays";
 import { ListId } from "@fridgedoor/domain/lists";
-import { CalendarDate } from "./calendar/day-range.ts";
+import { CalendarDate } from "#domain/day-range";
 
 const tasksSearch = {
   view: Schema.optional(Schema.String),

@@ -19,7 +19,7 @@ import {
 import {
   LoadSeriesValidator,
   SeriesValidationUnavailable,
-} from "../../src/calendar/series-edit.ts";
+} from "../../src/calendar/load-series-validator.ts";
 import { Api } from "../../src/services/api.ts";
 
 const timeZone = "UTC";

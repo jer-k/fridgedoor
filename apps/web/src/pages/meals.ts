@@ -8,8 +8,8 @@ import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { visibleCalendarClock } from "../calendar/calendar-clock.ts";
-import { calendarDateLabel, calendarPeriodLabel } from "../calendar/day-range.ts";
+import { visibleCalendarClock } from "../components/calendar-clock.ts";
+import { calendarDateLabel, calendarPeriodLabel } from "#domain/day-range";
 import { IngredientReview } from "../meals/ingredient-review.ts";
 import {
   DinnerIngredientReview,

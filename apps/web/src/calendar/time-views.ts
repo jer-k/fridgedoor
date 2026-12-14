@@ -22,7 +22,7 @@ import {
   calendarPeriod,
   calendarPeriodLabel,
   occurrencesOnDay,
-} from "./day-range.ts";
+} from "#domain/day-range";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import { eventPreparationEditor } from "./event-preparation-editor.ts";

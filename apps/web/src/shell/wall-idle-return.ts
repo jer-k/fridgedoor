@@ -11,14 +11,14 @@ import {
   readCachedDisplay,
   readDisplayId,
 } from "../display/display-preferences.ts";
-import { isNightScheduled } from "../display/night-schedule.ts";
+import { isNightScheduled } from "#domain/night-schedule";
 import {
   readLegacyWallIdleReturn,
   wallIdleMinutes,
   wallIdleStorageKey,
 } from "../display/wall-idle-preference.ts";
 import { AppRoute } from "../routes.ts";
-import "./wall-night-clock.css";
+import "../components/wall-night-clock.css";
 
 const Availability = Schema.Struct({
   href: Schema.String,

@@ -5,6 +5,7 @@
   "type": "module",
   "imports": {
     "#components/*": "./src/components/*.ts",
+    "#domain/*": "./src/domain/*.ts",
     "#queries/*": "./src/queries/*.ts"
   },
   "scripts": {

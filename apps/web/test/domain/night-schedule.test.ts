@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { isNightScheduled } from "../../src/display/night-schedule.ts";
+import { isNightScheduled } from "../../src/domain/night-schedule.ts";
 
 const zone = "America/Los_Angeles";
 

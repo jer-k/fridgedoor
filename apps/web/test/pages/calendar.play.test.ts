@@ -22,7 +22,7 @@ import {
   calendarDateLabel,
   calendarDayRange,
   lastCalendarDate,
-} from "../../src/calendar/day-range.ts";
+} from "../../src/domain/day-range.ts";
 import {
   RemoveLocalEvent,
   SaveLocalEvent,

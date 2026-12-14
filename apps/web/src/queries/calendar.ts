@@ -3,7 +3,10 @@ import { OccurrenceQuery, StoredCalendar, StoredEvent } from "@fridgedoor/domain
 import { Id, Version } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Schema } from "effect";
 import { Query } from "effect/ui";
-import { LoadSeriesValidator, SeriesValidationUnavailable } from "../calendar/series-edit.ts";
+import {
+  LoadSeriesValidator,
+  SeriesValidationUnavailable,
+} from "../calendar/load-series-validator.ts";
 import { Api } from "../services/api.ts";
 
 export class CalendarReadFailed extends Schema.TaggedError<
