@@ -41,7 +41,7 @@ group is its endpoint count. There are 106 endpoints in 20 groups. The
 | Area                  | Domain and API groups                                                                                | Server                                                                                                                                                     | Tables                                                                                                                                                                                                                        | Web                                                                                                                                  | Guides                                                                            |
 | --------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | Members               | `members.ts`. `members` (5)                                                                          | `household.ts` (`Household`)                                                                                                                               | `fridgedoor_members`                                                                                                                                                                                                          | `household/household-settings.ts`, `components/member-picker.ts`, `queries/list-members.ts`                                          |                                                                                   |
-| Calendars and events  | `calendar.ts`. `calendars` (8) and `events` (11)                                                     | `calendar-api.ts`, `household.ts`, `database.ts`, `CalendarStore` from `@fridgedoor/calendar/sql`                                                          | `fridgedoor_calendar_owners`. The calendar library owns `calendar_calendars`, `calendar_events` and `calendar_overrides`                                                                                                      | `calendar/`, `pages/calendar.ts`, `queries/calendar.ts`                                                                              | [Calendar API](calendar-api.md), [removal](calendar-removal.md)                   |
+| Calendars and events  | `calendar.ts`. `calendars` (8) and `events` (11)                                                     | `calendar-api.ts`, `calendar-service.ts` (`CalendarService`), `household.ts`, `database.ts`, `CalendarStore` from `@fridgedoor/calendar/sql`               | `fridgedoor_calendar_owners`. The calendar library owns `calendar_calendars`, `calendar_events` and `calendar_overrides`                                                                                                      | `calendar/`, `pages/calendar.ts`, `queries/calendar.ts`                                                                              | [Calendar API](calendar-api.md), [removal](calendar-removal.md)                   |
 | Calendar feeds        | `ics-feed-aliases.ts`, `google.ts`, `caldav.ts`. `icsFeedAliases` (2), `google` (7) and `caldav` (4) | `ics-subscriptions.ts`, `ics-feed-aliases.ts`, `google-calendars.ts`, `caldav-calendars.ts`, `sync-scheduler.ts`, `feed-policy.ts`, `node/`, `cloudflare/` | `fridgedoor_ics_subscriptions`, `fridgedoor_google_accounts`, `fridgedoor_google_calendars`, `fridgedoor_caldav_accounts`, `fridgedoor_caldav_calendars`. The library owns `calendar_remote_events` and `calendar_sync_state` | `calendar/ics-feed-setup.ts`, `calendar/calendar-settings.ts`, `queries/list-ics-feed-aliases.ts`. Google and CalDAV have no screens | [ICS](ics-subscriptions.md), [Google](google-setup.md), [CalDAV](caldav-setup.md) |
 | Travel and departures | `calendar.ts`. `events.setTravel`, `events.getTravel` and `events.departures`                        | `calendar-travel.ts` (`CalendarTravel`)                                                                                                                    | `fridgedoor_event_travel`                                                                                                                                                                                                     | `calendar/event-travel-editor.ts`, `queries/travel.ts`, `today/today-departure.ts`                                                   | [Travel](calendar-travel.md)                                                      |
 | Departure preparation | `departure-preparation.ts`. `departurePreparation` (5)                                               | `departure-preparation-api.ts`, `departure-preparation.ts` (`DeparturePreparationStore`), `preparation-links.ts`                                           | `fridgedoor_departure_preparation`, `fridgedoor_departure_preparation_links`                                                                                                                                                  | `calendar/event-preparation-editor.ts`, `components/preparation-items.ts`, `queries/departure-preparation.ts`, `today/`              | [Departure preparation](departure-preparation.md)                                 |
@@ -145,23 +145,19 @@ flowchart LR
 
 Listed in the suggested order for cleanup.
 
-1. **Calendar handlers own transactions.** In `calendar-api.ts`, the
-   `calendars` handlers for `create`, `update` and `remove` run
-   `sql.withTransaction` across `CalendarStore` and `Household`, and `remove`
-   also reschedules polling. Another client, such as the planned MCP server,
-   would have to repeat that logic.
-2. **Tasks and departure preparation depend on each other.** See the
+1. **Tasks and departure preparation depend on each other.** See the
    dependency table. Each reaches into the other's tables or modules.
-3. **Two tables have two writers.** `departure-preparation.ts` and
+2. **Two tables have two writers.** `departure-preparation.ts` and
    `tasks/store.ts` both write `fridgedoor_departure_preparation_links`.
    `calendar-travel.ts` and `database.ts` both write
    `fridgedoor_event_travel`.
-4. **The server has no service layer above its Stores.** Handlers call Stores
-   directly. Some services are named for their role (`TaskStore`) and others
-   are not (`Household`, `Weather`, `CalendarTravel`, `GoogleCalendars`). 31
-   files sit in the `apps/server/src` root. Only `tasks/` and `lists/` have
-   folders.
-5. **The web data layer is not split by area.** One `Api` service serves
+3. **Most areas have no service layer above their Stores.** Handlers call
+   Stores directly. `CalendarService` is the first service: it owns calendar
+   lifecycle rules, and the calendar handlers only call it. Some services are
+   named for their role (`TaskStore`, `CalendarService`) and others are not
+   (`Household`, `Weather`, `CalendarTravel`, `GoogleCalendars`). 33 files sit
+   in the `apps/server/src` root. Only `tasks/` and `lists/` have folders.
+4. **The web data layer is not split by area.** One `Api` service serves
    every area, and Commands name the queries they refresh. Shared date
    helpers live in `calendar/day-range.ts` and `calendar/calendar-clock.ts`
    and are used by `meals/`, `today/` and `routes.ts`. `routes.ts` and
