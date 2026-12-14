@@ -25,7 +25,10 @@ import { CalendarTravel } from "./calendar-travel.ts";
 import { CountdownsHandlers } from "./countdown-api.ts";
 import { CountdownStore } from "./countdown-store.ts";
 import { DeparturePreparationHandlers } from "./departure-preparation-api.ts";
-import { DeparturePreparationStore } from "./departure-preparation.ts";
+import {
+  DeparturePreparationStore,
+  PreparationLinksFollowReorders,
+} from "./departure-preparation.ts";
 import { DinnersHandlers, MealsHandlers } from "./dinner-api.ts";
 import { DinnerStore } from "./dinner-store.ts";
 import { DisplaysHandlers } from "./display-api.ts";
@@ -97,6 +100,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(Household.layer),
   Layer.provide(CalendarTravel.layer),
   Layer.provide(TaskStore.layer),
+  Layer.provide(PreparationLinksFollowReorders),
   Layer.provide(ListStore.layer),
   Layer.provide(DinnerStore.layer),
   Layer.provide([DisplayStore.layer, NightScheduleStore.layer]),

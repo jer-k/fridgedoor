@@ -118,7 +118,6 @@ flowchart LR
   members --> calendars
   calendars --> travel[Travel]
   prep[Departure preparation] --> tasks[Tasks]
-  tasks --> prep
   prep --> members
   prep --> travel
   prep --> calendars
@@ -127,37 +126,33 @@ flowchart LR
   meals[Meals] --> lists[Lists]
 ```
 
-| From                         | To                              | Layer          | Reason                                                                                                                                                             |
-| ---------------------------- | ------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Departure preparation        | Tasks                           | All three      | Uses `PartOfDay`. `DeparturePreparationStore` calls `TaskStore` and also reads task and member tables directly. Preparation checklists complete chores             |
-| Tasks                        | Departure preparation           | Domain, server | `TaskStore` imports `@fridgedoor/domain/departure-preparation` and `preparation-links.ts`. It updates `fridgedoor_departure_preparation_links` when a task changes |
-| Departure preparation        | Members, travel                 | Server         | Uses `Household`. `preparation-links.ts` reads `fridgedoor_members` and `fridgedoor_event_travel`                                                                  |
-| Task recognition             | Tasks                           | Domain, server | Uses `TaskCompletionTarget`. `TaskStore` serves the group                                                                                                          |
-| Tasks, departure preparation | Calendars                       | Domain         | Both query occurrences with `OccurrenceQuery`. Departure preparation also uses `CalendarErrors` and `TravelMinutes`                                                |
-| Meals                        | Lists                           | Domain, web    | Uses `ListItemText`. Ingredient review adds items to a list                                                                                                        |
-| Calendar feeds               | Members, calendars              | Server         | Feed services use `Household`, `CalendarStore` and `SyncScheduler`                                                                                                 |
-| Calendar feeds, members      | Calendars                       | Domain         | Their groups reuse `CalendarErrors`. The `calendars` group returns `GoogleNotConfigured` and feed errors from `calendar.ts`                                        |
-| Calendars                    | Travel                          | Server         | `database.ts` deletes `fridgedoor_event_travel` rows when events are deleted                                                                                       |
-| Members                      | Tasks                           | Web            | Member edits refresh `ListTasks` and `ListTaskOccurrences`                                                                                                         |
-| App shell                    | Kitchen timers, tasks, displays | Web            | `components/app-shell.ts` and `components/wall-idle-return.ts` import from `kitchen-timers/`, `tasks/` and `display/`                                              |
+| From                         | To                              | Layer          | Reason                                                                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Departure preparation        | Tasks                           | All three      | Uses `PartOfDay`. `DeparturePreparationStore` calls `TaskStore` and also reads task and member tables directly. Preparation checklists complete chores. `PreparationLinksFollowReorders` implements the tasks area's `TaskReorderHook` |
+| Departure preparation        | Members, travel                 | Server         | Uses `Household`. `preparation-links.ts` reads `fridgedoor_members` and `fridgedoor_event_travel`                                                                                                                                      |
+| Task recognition             | Tasks                           | Domain, server | Uses `TaskCompletionTarget`. `TaskStore` serves the group                                                                                                                                                                              |
+| Tasks, departure preparation | Calendars                       | Domain         | Both query occurrences with `OccurrenceQuery`. Departure preparation also uses `CalendarErrors` and `TravelMinutes`                                                                                                                    |
+| Meals                        | Lists                           | Domain, web    | Uses `ListItemText`. Ingredient review adds items to a list                                                                                                                                                                            |
+| Calendar feeds               | Members, calendars              | Server         | Feed services use `Household`, `CalendarStore` and `SyncScheduler`                                                                                                                                                                     |
+| Calendar feeds, members      | Calendars                       | Domain         | Their groups reuse `CalendarErrors`. The `calendars` group returns `GoogleNotConfigured` and feed errors from `calendar.ts`                                                                                                            |
+| Calendars                    | Travel                          | Server         | `database.ts` deletes `fridgedoor_event_travel` rows when events are deleted                                                                                                                                                           |
+| Members                      | Tasks                           | Web            | Member edits refresh `ListTasks` and `ListTaskOccurrences`                                                                                                                                                                             |
+| App shell                    | Kitchen timers, tasks, displays | Web            | `components/app-shell.ts` and `components/wall-idle-return.ts` import from `kitchen-timers/`, `tasks/` and `display/`                                                                                                                  |
 
 ## Structural issues
 
 Listed in the suggested order for cleanup.
 
-1. **Tasks and departure preparation depend on each other.** See the
-   dependency table. Each reaches into the other's tables or modules.
-2. **Two tables have two writers.** `departure-preparation.ts` and
-   `tasks/store.ts` both write `fridgedoor_departure_preparation_links`.
-   `calendar-travel.ts` and `database.ts` both write
-   `fridgedoor_event_travel`.
-3. **Most areas have no service layer above their Stores.** Handlers call
+1. **`fridgedoor_event_travel` has two writers.** `calendar-travel.ts` writes
+   it, and the `onDelete` hook in `database.ts` deletes rows when events are
+   deleted.
+2. **Most areas have no service layer above their Stores.** Handlers call
    Stores directly. `CalendarService` is the first service: it owns calendar
    lifecycle rules, and the calendar handlers only call it. Some services are
    named for their role (`TaskStore`, `CalendarService`) and others are not
    (`Household`, `Weather`, `CalendarTravel`, `GoogleCalendars`). 33 files sit
    in the `apps/server/src` root. Only `tasks/` and `lists/` have folders.
-4. **The web data layer is not split by area.** One `Api` service serves
+3. **The web data layer is not split by area.** One `Api` service serves
    every area, and Commands name the queries they refresh. Shared date
    helpers live in `calendar/day-range.ts` and `calendar/calendar-clock.ts`
    and are used by `meals/`, `today/` and `routes.ts`. `routes.ts` and

@@ -1,7 +1,6 @@
 import { DateString } from "@fridgedoor/calendar/model";
-import { calendarTables, selectIds } from "@fridgedoor/calendar/sql";
+import { selectIds } from "@fridgedoor/calendar/sql";
 import { Conflict, DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
-import type { PreparationCompletion } from "@fridgedoor/domain/departure-preparation";
 import type {
   TaskRecognition,
   TaskRecognitionQuery,
@@ -24,9 +23,7 @@ import {
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
-import { CalendarNamespace } from "../database.ts";
 import {
-  departurePreparationLinksTable,
   membersTable,
   taskAssigneesTable,
   taskCompletionsTable,
@@ -35,7 +32,6 @@ import {
   tasksTable,
   taskViewsTable,
 } from "../migrations/index.ts";
-import { preparationLinks } from "../preparation-links.ts";
 import {
   compareOccurrences,
   completionSlot,
@@ -158,13 +154,27 @@ const isPreparationTask = (task: Task) =>
 const millisecondBound = (instant: Temporal.Instant) =>
   instant.round({ smallestUnit: "millisecond", roundingMode: "ceil" }).epochMilliseconds;
 
+/**
+ * Runs inside a reorder transaction when a linkable task gets a new revision but keeps its
+ * schedule, parts of day and assignees. Areas that reference task revisions use it to keep those
+ * references valid.
+ */
+export class TaskReorderHook extends Context.Service<
+  TaskReorderHook,
+  {
+    readonly positionChanged: (
+      taskId: string,
+      previousVersion: string,
+      nextVersion: string,
+    ) => Effect.Effect<void, SqlError.SqlError>;
+  }
+>()("@fridgedoor/server/TaskReorderHook") {}
+
 const makeTaskStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { notify } = yield* HouseholdChanges;
+  const reorderHook = yield* TaskReorderHook;
   const digest = yield* Digest.Digest;
-  const namespace = yield* CalendarNamespace;
-  const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
-  const links = preparationLinks(sql, names.events);
   const tasks = sql(tasksTable);
   const views = sql(taskViewsTable);
   const assignees = sql(taskAssigneesTable);
@@ -319,13 +329,7 @@ const makeTaskStore = Effect.gen(function* () {
           (assignees === undefined || Equal.equals(assignees, task.assignees)) &&
           (partsOfDay === undefined || Equal.equals(partsOfDay, task.partsOfDay))
         ) {
-          yield* sql`
-            UPDATE ${sql(departurePreparationLinksTable)} SET task_version = ${updated.version}
-            WHERE id IN (
-              SELECT l.id ${links}
-              WHERE p.namespace = ${namespace} AND l.task_id = ${id} AND l.task_version = ${version}
-            )
-          `;
+          yield* reorderHook.positionChanged(id, version, updated.version);
         }
       }
     },
@@ -785,7 +789,15 @@ const makeTaskStore = Effect.gen(function* () {
   /** The preparation store holds the task lock and checks the current association and slot before calling this. */
   const applyPreparationCompletion = (
     task: Task,
-    { target, timeZone, status }: typeof PreparationCompletion.Type,
+    {
+      target,
+      timeZone,
+      status,
+    }: {
+      readonly target: TaskCompletionTarget & { readonly memberId: string };
+      readonly timeZone: string;
+      readonly status: "done" | "pending";
+    },
     preparation: PreparationCompletionWrite,
   ) =>
     applyCompletion(task, target, timeZone, status === "pending" ? undefined : status, {

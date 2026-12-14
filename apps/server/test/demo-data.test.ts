@@ -16,6 +16,7 @@ import { apiLayer } from "../src/api.ts";
 import { DemoInitialization, initializeDemoData } from "../src/demo-data.ts";
 import { Household } from "../src/household.ts";
 import { demoInitializationTable } from "../src/migrations/index.ts";
+import { PreparationLinksFollowReorders } from "../src/departure-preparation.ts";
 import { TaskStore } from "../src/tasks/store.ts";
 import { layerUrl } from "../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
@@ -79,6 +80,8 @@ const readHousehold = Effect.gen(function* () {
     occurrences: yield* client.tasks.occurrences({ query: today }),
   };
 });
+
+const taskStore = TaskStore.layer.pipe(Layer.provide(PreparationLinksFollowReorders));
 
 describe.each(
   pgUrl === undefined
@@ -284,7 +287,7 @@ describe.each(
       }).pipe(
         Effect.provide(
           Layer.merge(
-            Layer.merge(Household.layer, TaskStore.layer).pipe(Layer.provideMerge(layerUrl(url))),
+            Layer.merge(Household.layer, taskStore).pipe(Layer.provideMerge(layerUrl(url))),
             ConfigProvider.layer(ConfigProvider.fromUnknown({ FRIDGEDOOR_DEMO_DATA: "true" })),
           ),
         ),
@@ -338,7 +341,7 @@ describe.each(
       }).pipe(
         Effect.provide(
           Layer.merge(
-            Layer.merge(Household.layer, TaskStore.layer).pipe(Layer.provideMerge(layerUrl(url))),
+            Layer.merge(Household.layer, taskStore).pipe(Layer.provideMerge(layerUrl(url))),
             ConfigProvider.layer(ConfigProvider.fromUnknown({ FRIDGEDOOR_DEMO_DATA: "true" })),
           ),
         ),
