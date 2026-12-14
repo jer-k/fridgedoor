@@ -3,6 +3,7 @@ import { calendar, event } from "@fridgedoor/calendar/testing";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer } from "effect";
+import { SecureRandom } from "effect/crypto";
 import { CalDavCalendars } from "../src/caldav-calendars.ts";
 import { CalendarService } from "../src/calendar-service.ts";
 import { GoogleCalendars } from "../src/google-calendars.ts";
@@ -28,39 +29,44 @@ const services = (url: string) =>
     Layer.provideMerge(layerUrl(url, "calendar_service_test_")),
   );
 
+/** Postgres runs share one database, so every test uses fresh IDs. */
+const newId = () => SecureRandom.uuidV4Unsafe();
+
 describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
   layer(services(url), { buildPerTest: true })((it) => {
     it.effect("creates, updates and removes a local calendar with its owner", () =>
       Effect.gen(function* () {
         const calendars = yield* CalendarService;
         const household = yield* Household;
-        yield* household.createMember("ada", { name: "Ada", colour: "#336699" });
+        const family = newId();
+        const ada = newId();
+        yield* household.createMember(ada, { name: "Ada", colour: "#336699" });
 
         const created = yield* calendars.createCalendar({
-          value: calendar({ id: "family" }),
+          value: calendar({ id: family }),
           source: "local",
-          ownerId: "ada",
+          ownerId: ada,
         });
 
-        assert.equal((yield* household.getCalendar("family")).ownerId, "ada");
+        assert.equal((yield* household.getCalendar(family)).ownerId, ada);
 
-        const updated = yield* calendars.updateCalendar("family", {
-          value: calendar({ id: "family", name: "Family" }),
+        const updated = yield* calendars.updateCalendar(family, {
+          value: calendar({ id: family, name: "Family" }),
           source: "local",
           ownerId: null,
           version: created.version,
         });
 
-        const stored = yield* household.getCalendar("family");
+        const stored = yield* household.getCalendar(family);
         assert.equal(stored.ownerId, null);
         assert.equal(stored.value.name, "Family");
 
-        const stale = yield* calendars.removeCalendar("family", created.version).pipe(Effect.flip);
+        const stale = yield* calendars.removeCalendar(family, created.version).pipe(Effect.flip);
         assert.instanceOf(stale, Conflict);
 
-        yield* calendars.removeCalendar("family", updated.version);
+        yield* calendars.removeCalendar(family, updated.version);
 
-        const missing = yield* household.getCalendar("family").pipe(Effect.flip);
+        const missing = yield* household.getCalendar(family).pipe(Effect.flip);
         assert.equal(missing._tag, "NotFound");
       }),
     );
@@ -68,16 +74,17 @@ describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
     it.effect("rejects a path that names a different calendar", () =>
       Effect.gen(function* () {
         const calendars = yield* CalendarService;
+        const family = newId();
 
         const created = yield* calendars.createCalendar({
-          value: calendar({ id: "family" }),
+          value: calendar({ id: family }),
           source: "local",
           ownerId: null,
         });
 
         const error = yield* calendars
-          .updateCalendar("other", {
-            value: calendar({ id: "family" }),
+          .updateCalendar(newId(), {
+            value: calendar({ id: family }),
             source: "local",
             ownerId: null,
             version: created.version,
@@ -92,30 +99,31 @@ describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
       Effect.gen(function* () {
         const calendars = yield* CalendarService;
         const store = yield* CalendarStore;
+        const family = newId();
 
         yield* calendars.createCalendar({
-          value: calendar({ id: "family" }),
+          value: calendar({ id: family }),
           source: "local",
           ownerId: null,
         });
 
         const stored = yield* store.createEvent({
-          event: event({ calendarId: "family", uid: "dentist" }),
+          event: event({ calendarId: family, uid: "dentist" }),
           overrides: [],
         });
 
         const stale = yield* calendars
-          .removeLocalEvent("family", "dentist", { scope: "one-off", version: "stale" })
+          .removeLocalEvent(family, "dentist", { scope: "one-off", version: "stale" })
           .pipe(Effect.flip);
 
         assert.instanceOf(stale, Conflict);
 
-        yield* calendars.removeLocalEvent("family", "dentist", {
+        yield* calendars.removeLocalEvent(family, "dentist", {
           scope: "one-off",
           version: stored.version,
         });
 
-        const missing = yield* store.getEvent("family", "dentist").pipe(Effect.flip);
+        const missing = yield* store.getEvent(family, "dentist").pipe(Effect.flip);
         assert.equal(missing._tag, "NotFound");
       }),
     );
@@ -124,7 +132,7 @@ describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
       Effect.gen(function* () {
         const calendars = yield* CalendarService;
 
-        const error = yield* calendars.refreshCalendar("missing").pipe(Effect.flip);
+        const error = yield* calendars.refreshCalendar(newId()).pipe(Effect.flip);
 
         assert.instanceOf(error, NotFound);
       }),
