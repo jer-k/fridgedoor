@@ -16,7 +16,8 @@ import {
 import { Clock, Config, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { PreparationLinksFollowReorders } from "./departure-preparation/store.ts";
-import { Household } from "./calendars/household.ts";
+import { HouseholdCalendarStore } from "./calendars/store.ts";
+import { MemberStore } from "./members/store.ts";
 import {
   caldavAccountsTable,
   demoInitializationTable,
@@ -37,7 +38,7 @@ const jules = { id: "demo-jules", name: "Jules", colour: "#3979a8" };
 const kit = { id: "demo-kit", name: "Kit", colour: "#ba5c46" };
 
 const seedCalendars = Effect.fnUntraced(function* (date: typeof DateValue.Type, timeZone: string) {
-  const household = yield* Household;
+  const householdCalendars = yield* HouseholdCalendarStore;
   const store = yield* CalendarStore;
   const at = (time: string) => ZonedValue.make({ value: `${date.value}T${time}:00`, timeZone });
 
@@ -128,7 +129,7 @@ const seedCalendars = Effect.fnUntraced(function* (date: typeof DateValue.Type, 
 
   for (const { ownerId, events, ...calendar } of calendars) {
     yield* store.createCalendar({ ...calendar, timeZone });
-    yield* household.setOwner(calendar.id, ownerId, "local");
+    yield* householdCalendars.setOwner(calendar.id, ownerId, "local");
 
     for (const event of events) {
       yield* store.createEvent({ event: { ...event, calendarId: calendar.id }, overrides: [] });
@@ -137,7 +138,7 @@ const seedCalendars = Effect.fnUntraced(function* (date: typeof DateValue.Type, 
 });
 
 const seed = Effect.gen(function* () {
-  const household = yield* Household;
+  const memberStore = yield* MemberStore;
   const tasks = yield* TaskStore;
   const timeZone = yield* DemoTimeZone;
   const now = yield* Clock.currentTimeMillis;
@@ -151,7 +152,7 @@ const seed = Effect.gen(function* () {
   const daily = RepeatingSchedule.make({ start: date, rrule: { freq: "DAILY" } });
 
   for (const { id, ...details } of [robin, jules, kit]) {
-    yield* household.createMember(id, details);
+    yield* memberStore.create(id, details);
   }
 
   const chores: ReadonlyArray<{ readonly id: string } & TaskDetails> = [
@@ -241,7 +242,8 @@ const seed = Effect.gen(function* () {
 export const initializeDemoData = Effect.gen(function* () {
   const enabled = yield* DemoDataEnabled.pipe(Config.withDefault("false"));
   const sql = yield* SqlClient.SqlClient;
-  const household = yield* Household;
+  const householdCalendars = yield* HouseholdCalendarStore;
+  const memberStore = yield* MemberStore;
   const tasks = yield* TaskStore;
 
   const seeded = yield* sql.withTransaction(
@@ -253,10 +255,10 @@ export const initializeDemoData = Effect.gen(function* () {
 
       if (marker.length === 0 || enabled === "false") return false;
 
-      if ((yield* household.listMembers()).length > 0 || (yield* tasks.listTasks()).length > 0)
+      if ((yield* memberStore.list()).length > 0 || (yield* tasks.listTasks()).length > 0)
         return false;
 
-      if ((yield* household.listCalendars()).length > 0) return false;
+      if ((yield* householdCalendars.list()).length > 0) return false;
 
       const accounts = yield* sql`
       SELECT id FROM ${sql(googleAccountsTable)}
@@ -285,6 +287,6 @@ export const initializeDemoData = Effect.gen(function* () {
 });
 
 export const DemoInitialization = Layer.effectDiscard(initializeDemoData).pipe(
-  Layer.provide([Household.layer, TaskStore.layer]),
+  Layer.provide([HouseholdCalendarStore.layer, MemberStore.layer, TaskStore.layer]),
   Layer.provide(PreparationLinksFollowReorders),
 );

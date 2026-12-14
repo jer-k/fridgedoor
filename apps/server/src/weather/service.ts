@@ -192,8 +192,9 @@ const make = Effect.gen(function* () {
   return { getSettings, updateSettings, get };
 });
 
-export class Weather extends Context.Service<Weather, Effect.Success<typeof make>>()(
-  "fridgedoor/Weather",
+/** Household weather settings and cached readings from the configured provider. */
+export class WeatherService extends Context.Service<WeatherService, Effect.Success<typeof make>>()(
+  "@fridgedoor/server/WeatherService",
 ) {
   static readonly layer = Layer.effect(this, make);
 }

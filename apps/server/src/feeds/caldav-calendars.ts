@@ -18,7 +18,7 @@ import { SecureRandom } from "effect/crypto";
 import { HttpClient } from "effect/http";
 import { SqlClient, SqlError } from "effect/sql";
 import { CalendarNamespace } from "../database.ts";
-import { Household } from "../calendars/household.ts";
+import { HouseholdCalendarStore } from "../calendars/store.ts";
 import { IcsFeedPolicy } from "./feed-policy.ts";
 import { IcsByteLimit, RequestTimeout } from "./ics-subscriptions.ts";
 import { caldavAccountsTable, caldavCalendarsTable } from "../migrations/index.ts";
@@ -73,7 +73,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
-  const household = yield* Household;
+  const householdCalendars = yield* HouseholdCalendarStore;
   const { withPermit, nextAttempt, register, reschedule } = yield* SyncScheduler;
   const { checkDestination } = yield* IcsFeedPolicy;
   const maxBytes = yield* IcsByteLimit;
@@ -220,7 +220,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
       } = payload;
 
       const id = value.id;
-      const current = expected === undefined ? undefined : yield* household.getCalendar(id);
+      const current = expected === undefined ? undefined : yield* householdCalendars.get(id);
 
       if (current !== undefined && current.source !== "caldav") {
         return yield* new InvalidCalendarRequest({
@@ -296,7 +296,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
               ? yield* store.createCalendar(metadata)
               : yield* store.updateCalendar(metadata, expected);
 
-          yield* household.setOwner(id, ownerId, "caldav");
+          yield* householdCalendars.setOwner(id, ownerId, "caldav");
 
           const state = yield* store.getSyncState(id);
 
@@ -341,7 +341,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
           yield* sql.afterCommit(reschedule);
 
           return {
-            calendar: yield* household.getCalendar(id),
+            calendar: yield* householdCalendars.get(id),
             skipped: synced?.skipped.length ?? 0,
           };
         }),
@@ -406,7 +406,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
 
   const refresh = Effect.fn(
     function* (calendarId: string) {
-      yield* household.getCalendar(calendarId);
+      yield* householdCalendars.get(calendarId);
 
       const row = yield* find(calendarId);
 
@@ -418,7 +418,7 @@ const makeCalDavCalendars = Effect.gen(function* () {
 
       yield* sync(calendarId, row);
 
-      return yield* household.getCalendar(calendarId);
+      return yield* householdCalendars.get(calendarId);
     },
     (effect, id) => withPermit(id)(effect).pipe(Effect.ensuring(reschedule)),
   );

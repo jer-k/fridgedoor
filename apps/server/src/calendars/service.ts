@@ -23,7 +23,7 @@ import {
   requireSameId,
 } from "./errors.ts";
 import { GoogleCalendars } from "../feeds/google-calendars.ts";
-import { Household } from "./household.ts";
+import { HouseholdCalendarStore } from "./store.ts";
 import { IcsSubscriptions } from "../feeds/ics-subscriptions.ts";
 import { SyncScheduler } from "../feeds/sync-scheduler.ts";
 
@@ -32,7 +32,7 @@ const sourceNames = { ics: "ICS", google: "Google", caldav: "CalDAV" } as const;
 const makeCalendarService = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const store = yield* CalendarStore;
-  const household = yield* Household;
+  const householdCalendars = yield* HouseholdCalendarStore;
   const subscriptions = yield* IcsSubscriptions;
   const google = yield* GoogleCalendars;
   const caldav = yield* CalDavCalendars;
@@ -50,7 +50,7 @@ const makeCalendarService = Effect.gen(function* () {
         Effect.gen(function* () {
           const { value, source, ownerId } = payload;
           const calendar = yield* store.createCalendar(value);
-          yield* household.setOwner(value.id, ownerId, source);
+          yield* householdCalendars.setOwner(value.id, ownerId, source);
 
           return { ...calendar, source, ownerId };
         }),
@@ -77,7 +77,7 @@ const makeCalendarService = Effect.gen(function* () {
     return yield* sql
       .withTransaction(
         Effect.gen(function* () {
-          const current = yield* household.getCalendar(value.id);
+          const current = yield* householdCalendars.get(value.id);
 
           if (current.source !== "local") {
             return yield* new InvalidCalendarRequest({
@@ -86,7 +86,7 @@ const makeCalendarService = Effect.gen(function* () {
           }
 
           const calendar = yield* store.updateCalendar(value, version);
-          yield* household.setOwner(value.id, ownerId, source);
+          yield* householdCalendars.setOwner(value.id, ownerId, source);
 
           return { ...calendar, source, ownerId };
         }),
@@ -99,7 +99,7 @@ const makeCalendarService = Effect.gen(function* () {
       .withTransaction(
         Effect.gen(function* () {
           yield* store.deleteCalendar(calendarId, version);
-          yield* household.removeOwner(calendarId);
+          yield* householdCalendars.removeOwner(calendarId);
           yield* sql.afterCommit(scheduler.reschedule);
         }),
       )
@@ -108,7 +108,7 @@ const makeCalendarService = Effect.gen(function* () {
   const refreshCalendar = Effect.fn("CalendarService.refreshCalendar")(function* (
     calendarId: string,
   ) {
-    const current = yield* household.getCalendar(calendarId).pipe(mapStoreErrors);
+    const current = yield* householdCalendars.get(calendarId).pipe(mapStoreErrors);
 
     if (current.source === "google")
       return yield* google.refresh(calendarId).pipe(mapGoogleCalendarErrors);
@@ -124,10 +124,10 @@ const makeCalendarService = Effect.gen(function* () {
     uid: string,
     payload: typeof LocalEventRemoval.Type,
   ) =>
-    household.writeEvents(
+    householdCalendars.writeEvents(
       calendarId,
       Effect.gen(function* () {
-        const calendar = yield* household.getCalendar(calendarId).pipe(mapStoreErrors);
+        const calendar = yield* householdCalendars.get(calendarId).pipe(mapStoreErrors);
 
         if (!isLocalEditCalendar(calendar, calendarId)) {
           return yield* new ReadOnlyCalendar({ id: calendarId });

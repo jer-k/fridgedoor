@@ -17,7 +17,7 @@ type GetWeather = (
 ) => Effect.Effect<WeatherObservation, WeatherProviderError>;
 
 export class WeatherProvider extends Context.Service<WeatherProvider, GetWeather | null>()(
-  "fridgedoor/WeatherProvider",
+  "@fridgedoor/server/WeatherProvider",
 ) {
   static readonly disabled = Layer.succeed(this, null);
 }

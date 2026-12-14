@@ -25,7 +25,7 @@ import {
 } from "@fridgedoor/calendar/testing/google";
 import { layerUrl } from "../../src/node/database.ts";
 import { GoogleCalendars } from "../../src/feeds/google-calendars.ts";
-import { Household } from "../../src/calendars/household.ts";
+import { HouseholdCalendarStore } from "../../src/calendars/store.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { googleAccountsTable } from "../../src/migrations/index.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
@@ -55,7 +55,7 @@ const configured = {
 const worker = (fake: FakeGoogle, config: Record<string, string | number>) =>
   GoogleCalendars.layer.pipe(
     Layer.provideMerge(NodeSyncScheduler),
-    Layer.provideMerge(Household.layer),
+    Layer.provideMerge(HouseholdCalendarStore.layer),
     Layer.provide([fake.layer, IcsFeedPolicyLive]),
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
   );
@@ -67,7 +67,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
 
       return Effect.gen(function* () {
         const google = yield* GoogleCalendars;
-        const household = yield* Household;
+        const householdCalendars = yield* HouseholdCalendarStore;
         const store = yield* CalendarStore;
         const id = SecureRandom.uuidV4Unsafe();
         const arrived = yield* Latch.make();
@@ -97,7 +97,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
         const refresh = yield* google.refresh(id).pipe(Effect.forkScoped);
         yield* arrived.await;
         yield* google.disconnect(account.id);
-        const disconnected = yield* household.getCalendar(id);
+        const disconnected = yield* householdCalendars.get(id);
         yield* release.open;
 
         assert.deepEqual(yield* Fiber.join(refresh), disconnected);
@@ -105,7 +105,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
         assert.deepEqual(yield* store.listEvents(id), events);
 
         yield* store.deleteCalendar(id, disconnected.version);
-        yield* household.removeOwner(id);
+        yield* householdCalendars.removeOwner(id);
       }).pipe(Effect.provide(worker(fake, configured)));
     });
 
@@ -135,7 +135,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
             const services = yield* Layer.build(worker(fake, configured));
             const google = Context.get(services, GoogleCalendars);
             const scheduler = Context.get(services, SyncScheduler);
-            const household = Context.get(services, Household);
+            const householdCalendars = Context.get(services, HouseholdCalendarStore);
 
             yield* Effect.addFinalizer(() =>
               sql
@@ -143,7 +143,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
                   Effect.gen(function* () {
                     const current = yield* store.getCalendar(id);
                     yield* store.deleteCalendar(id, current.version);
-                    yield* household.removeOwner(id);
+                    yield* householdCalendars.removeOwner(id);
                   }),
                 )
                 .pipe(Effect.ignore),
@@ -181,7 +181,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
               yield* Queue.take(arrivals);
               yield* scheduler.withPermit(id)(Effect.void);
 
-              return yield* household.getCalendar(id);
+              return yield* householdCalendars.get(id);
             });
 
             assertJittered(yield* delay(created.sync?.nextAttemptAt), 10_000);
@@ -260,7 +260,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
 
         yield* Effect.gen(function* () {
           const google = yield* GoogleCalendars;
-          const household = yield* Household;
+          const householdCalendars = yield* HouseholdCalendarStore;
           const scheduler = yield* SyncScheduler;
           const now = yield* Clock.currentTimeMillis;
           const wait = Date.parse(created.sync?.nextAttemptAt ?? "") - now;
@@ -275,7 +275,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
             if ((yield* store.getSyncState(id))?.value.failureCount === 1) break;
           }
 
-          const current = yield* household.getCalendar(id);
+          const current = yield* householdCalendars.get(id);
           assert.equal(current.version, created.version);
           assert.equal(current.sync?.lastSyncAt, created.sync?.lastSyncAt);
           assert.include(current.sync?.lastError ?? "", "GOOGLE_CLIENT_ID");
@@ -294,7 +294,7 @@ describe.each(databases)("Google calendar service ($dialect)", ({ url, dialect }
 
           yield* google.disconnect(account.id);
           yield* store.deleteCalendar(id, current.version);
-          yield* household.removeOwner(id);
+          yield* householdCalendars.removeOwner(id);
         }).pipe(Effect.provide(worker(fake, {})));
       }),
     );

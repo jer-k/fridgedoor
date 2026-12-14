@@ -5,7 +5,7 @@ import { HttpServer, type HttpClient } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import type { SqlClient } from "effect/sql";
 import { CalendarsHandlers, EventsHandlers } from "./calendars/api.ts";
-import { Household } from "./calendars/household.ts";
+import { HouseholdCalendarStore } from "./calendars/store.ts";
 import { CalendarService } from "./calendars/service.ts";
 import { ChangesHandlers } from "./changes/api.ts";
 import type { HouseholdChanges } from "./changes/household-changes.ts";
@@ -33,13 +33,14 @@ import { KitchenTimerStore } from "./kitchen-timers/store.ts";
 import { ListsHandlers, ListTemplatesHandlers } from "./lists/api.ts";
 import { ListStore } from "./lists/store.ts";
 import { MembersHandlers } from "./members/api.ts";
+import { MemberStore } from "./members/store.ts";
 import { SystemHandlers } from "./system/api.ts";
 import { TaskRecognitionHandlers, TasksHandlers, TaskViewsHandlers } from "./tasks/api.ts";
 import { TaskStore } from "./tasks/store.ts";
-import { CalendarTravel } from "./travel/service.ts";
+import { TravelService } from "./travel/service.ts";
 import { WeatherHandlers } from "./weather/api.ts";
 import { WeatherProvider } from "./weather/provider.ts";
-import { Weather } from "./weather/service.ts";
+import { WeatherService } from "./weather/service.ts";
 
 const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide([
@@ -68,15 +69,15 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(CalendarService.layer),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(DeparturePreparationStore.layer),
-  Layer.provide(Household.layer),
-  Layer.provide(CalendarTravel.layer),
+  Layer.provide([HouseholdCalendarStore.layer, MemberStore.layer]),
+  Layer.provide(TravelService.layer),
   Layer.provide(TaskStore.layer),
   Layer.provide(PreparationLinksFollowReorders),
   Layer.provide(ListStore.layer),
   Layer.provide(DinnerStore.layer),
   Layer.provide([DisplayStore.layer, NightScheduleStore.layer]),
   Layer.provide(CountdownStore.layer),
-  Layer.provide(Weather.layer),
+  Layer.provide(WeatherService.layer),
   Layer.provide(KitchenTimerStore.layer),
 );
 

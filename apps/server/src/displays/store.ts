@@ -94,7 +94,7 @@ const make = Effect.gen(function* () {
 });
 
 export class DisplayStore extends Context.Service<DisplayStore, Effect.Success<typeof make>>()(
-  "fridgedoor/DisplayStore",
+  "@fridgedoor/server/DisplayStore",
 ) {
   static readonly layer = Layer.effect(this, make);
 }

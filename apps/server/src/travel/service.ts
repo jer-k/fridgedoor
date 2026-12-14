@@ -43,7 +43,7 @@ const departureRange = ({ from, to }: typeof OccurrenceQuery.Type) =>
     catch: () => new InvalidCalendarRequest({ message: "Expected an ordered instant range" }),
   });
 
-const makeCalendarTravel = Effect.gen(function* () {
+const makeTravelService = Effect.gen(function* () {
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
@@ -216,9 +216,10 @@ const makeCalendarTravel = Effect.gen(function* () {
   return { get, set, departures };
 });
 
-export class CalendarTravel extends Context.Service<
-  CalendarTravel,
-  Effect.Success<typeof makeCalendarTravel>
->()("@fridgedoor/server/CalendarTravel") {
-  static readonly layer = Layer.effect(this, makeCalendarTravel);
+/** Travel minutes for events and the departure times they produce. */
+export class TravelService extends Context.Service<
+  TravelService,
+  Effect.Success<typeof makeTravelService>
+>()("@fridgedoor/server/TravelService") {
+  static readonly layer = Layer.effect(this, makeTravelService);
 }

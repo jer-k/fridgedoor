@@ -7,7 +7,8 @@ import { SecureRandom } from "effect/crypto";
 import { CalDavCalendars } from "../../src/feeds/caldav-calendars.ts";
 import { CalendarService } from "../../src/calendars/service.ts";
 import { GoogleCalendars } from "../../src/feeds/google-calendars.ts";
-import { Household } from "../../src/calendars/household.ts";
+import { HouseholdCalendarStore } from "../../src/calendars/store.ts";
+import { MemberStore } from "../../src/members/store.ts";
 import { IcsSubscriptions } from "../../src/feeds/ics-subscriptions.ts";
 import { layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
@@ -24,7 +25,7 @@ const databases = [
 const services = (url: string) =>
   CalendarService.layer.pipe(
     Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
-    Layer.provideMerge(Household.layer),
+    Layer.provideMerge([HouseholdCalendarStore.layer, MemberStore.layer]),
     Layer.provide([NodeSyncScheduler, IcsFeedPolicyLive, makeFakeFeed().layer]),
     Layer.provideMerge(layerUrl(url, "calendar_service_test_")),
   );
@@ -37,10 +38,11 @@ describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
     it.effect("creates, updates and removes a local calendar with its owner", () =>
       Effect.gen(function* () {
         const calendars = yield* CalendarService;
-        const household = yield* Household;
+        const householdCalendars = yield* HouseholdCalendarStore;
+        const memberStore = yield* MemberStore;
         const family = newId();
         const ada = newId();
-        yield* household.createMember(ada, { name: "Ada", colour: "#336699" });
+        yield* memberStore.create(ada, { name: "Ada", colour: "#336699" });
 
         const created = yield* calendars.createCalendar({
           value: calendar({ id: family }),
@@ -48,7 +50,7 @@ describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
           ownerId: ada,
         });
 
-        assert.equal((yield* household.getCalendar(family)).ownerId, ada);
+        assert.equal((yield* householdCalendars.get(family)).ownerId, ada);
 
         const updated = yield* calendars.updateCalendar(family, {
           value: calendar({ id: family, name: "Family" }),
@@ -57,7 +59,7 @@ describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
           version: created.version,
         });
 
-        const stored = yield* household.getCalendar(family);
+        const stored = yield* householdCalendars.get(family);
         assert.equal(stored.ownerId, null);
         assert.equal(stored.value.name, "Family");
 
@@ -66,7 +68,7 @@ describe.each(databases)("CalendarService ($dialect)", ({ url }) => {
 
         yield* calendars.removeCalendar(family, updated.version);
 
-        const missing = yield* household.getCalendar(family).pipe(Effect.flip);
+        const missing = yield* householdCalendars.get(family).pipe(Effect.flip);
         assert.equal(missing._tag, "NotFound");
       }),
     );

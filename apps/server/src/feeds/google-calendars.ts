@@ -26,7 +26,7 @@ import { SecureRandom } from "effect/crypto";
 import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "../database.ts";
-import { Household } from "../calendars/household.ts";
+import { HouseholdCalendarStore } from "../calendars/store.ts";
 import { IcsFeedPolicy } from "./feed-policy.ts";
 import { IcsByteLimit, RequestTimeout } from "./ics-subscriptions.ts";
 import { googleAccountsTable, googleCalendarsTable } from "../migrations/index.ts";
@@ -78,7 +78,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
-  const household = yield* Household;
+  const householdCalendars = yield* HouseholdCalendarStore;
   const { withPermit, nextAttempt, register, reschedule } = yield* SyncScheduler;
   const { checkDestination } = yield* IcsFeedPolicy;
   const maxBytes = yield* IcsByteLimit;
@@ -335,7 +335,9 @@ const makeGoogleCalendars = Effect.gen(function* () {
       } = payload;
 
       const calendarId = value.id;
-      const current = expected === undefined ? undefined : yield* household.getCalendar(calendarId);
+
+      const current =
+        expected === undefined ? undefined : yield* householdCalendars.get(calendarId);
 
       if (current !== undefined && current.source !== "google") {
         return yield* new InvalidCalendarRequest({
@@ -398,7 +400,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
               ? yield* store.createCalendar(metadata)
               : yield* store.updateCalendar(metadata, expected);
 
-          yield* household.setOwner(calendarId, ownerId, "google");
+          yield* householdCalendars.setOwner(calendarId, ownerId, "google");
 
           const state = yield* store.getSyncState(calendarId);
 
@@ -414,7 +416,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
           yield* sql.afterCommit(reschedule);
 
-          if (link === undefined) return yield* household.getCalendar(calendarId);
+          if (link === undefined) return yield* householdCalendars.get(calendarId);
 
           const settingsChanged =
             changes !== undefined ||
@@ -435,7 +437,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
               enabled = excluded.enabled, next_attempt_at = excluded.next_attempt_at
           `;
 
-          return yield* household.getCalendar(calendarId);
+          return yield* householdCalendars.get(calendarId);
         }),
       );
     },
@@ -523,7 +525,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
   const refresh = Effect.fn(
     function* (calendarId: string) {
-      yield* household.getCalendar(calendarId);
+      yield* householdCalendars.get(calendarId);
       const row = yield* find(calendarId);
 
       if (row === undefined) {
@@ -536,7 +538,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
       yield* sync(calendarId, row);
 
-      return yield* household.getCalendar(calendarId);
+      return yield* householdCalendars.get(calendarId);
     },
     (effect, calendarId) => withPermit(calendarId)(effect).pipe(Effect.ensuring(reschedule)),
   );

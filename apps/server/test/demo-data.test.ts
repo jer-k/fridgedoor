@@ -14,7 +14,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apiLayer } from "../src/api.ts";
 import { DemoInitialization, initializeDemoData } from "../src/demo-data.ts";
-import { Household } from "../src/calendars/household.ts";
+import { HouseholdCalendarStore } from "../src/calendars/store.ts";
+import { MemberStore } from "../src/members/store.ts";
 import { demoInitializationTable } from "../src/migrations/index.ts";
 import { PreparationLinksFollowReorders } from "../src/departure-preparation/store.ts";
 import { TaskStore } from "../src/tasks/store.ts";
@@ -256,18 +257,18 @@ describe.each(
 
       yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const household = yield* Household;
+        const memberStore = yield* MemberStore;
         const markers = sql`SELECT id FROM ${sql(demoInitializationTable)}`;
 
         const result = yield* initializeDemoData.pipe(
-          Effect.provideService(Household, {
-            ...household,
-            createMember: (id, details) =>
+          Effect.provideService(MemberStore, {
+            ...memberStore,
+            create: (id, details) =>
               id === "demo-robin"
-                ? household.createMember(id, details)
+                ? memberStore.create(id, details)
                 : Effect.gen(function* () {
                     assert.deepEqual(
-                      (yield* household.listMembers()).map(({ id }) => id),
+                      (yield* memberStore.list()).map(({ id }) => id),
                       ["demo-robin"],
                     );
                     assert.deepEqual(yield* markers, [{ id: 1 }]);
@@ -279,15 +280,17 @@ describe.each(
         );
 
         assert.strictEqual(result, failure);
-        assert.deepEqual(yield* household.listMembers(), []);
+        assert.deepEqual(yield* memberStore.list(), []);
         assert.deepEqual(yield* markers, []);
         yield* initializeDemoData;
-        assert.lengthOf(yield* household.listMembers(), 3);
+        assert.lengthOf(yield* memberStore.list(), 3);
         assert.deepEqual(yield* markers, [{ id: 1 }]);
       }).pipe(
         Effect.provide(
           Layer.merge(
-            Layer.merge(Household.layer, taskStore).pipe(Layer.provideMerge(layerUrl(url))),
+            Layer.mergeAll(HouseholdCalendarStore.layer, MemberStore.layer, taskStore).pipe(
+              Layer.provideMerge(layerUrl(url)),
+            ),
             ConfigProvider.layer(ConfigProvider.fromUnknown({ FRIDGEDOOR_DEMO_DATA: "true" })),
           ),
         ),
@@ -303,7 +306,8 @@ describe.each(
 
       yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
-        const household = yield* Household;
+        const householdCalendars = yield* HouseholdCalendarStore;
+        const memberStore = yield* MemberStore;
         const store = yield* CalendarStore;
         const tasks = yield* TaskStore;
         const markers = sql`SELECT id FROM ${sql(demoInitializationTable)}`;
@@ -329,19 +333,21 @@ describe.each(
         );
 
         assert.strictEqual(result, failure);
-        assert.deepEqual(yield* household.listMembers(), []);
+        assert.deepEqual(yield* memberStore.list(), []);
         assert.deepEqual(yield* tasks.listTasks(), []);
-        assert.deepEqual(yield* household.listCalendars(), []);
+        assert.deepEqual(yield* householdCalendars.list(), []);
         assert.deepEqual(yield* store.occurrences(today), []);
         assert.deepEqual(yield* markers, []);
         yield* initializeDemoData;
-        assert.lengthOf(yield* household.listMembers(), 3);
+        assert.lengthOf(yield* memberStore.list(), 3);
         assert.lengthOf(yield* store.occurrences(today), 6);
         assert.deepEqual(yield* markers, [{ id: 1 }]);
       }).pipe(
         Effect.provide(
           Layer.merge(
-            Layer.merge(Household.layer, taskStore).pipe(Layer.provideMerge(layerUrl(url))),
+            Layer.mergeAll(HouseholdCalendarStore.layer, MemberStore.layer, taskStore).pipe(
+              Layer.provideMerge(layerUrl(url)),
+            ),
             ConfigProvider.layer(ConfigProvider.fromUnknown({ FRIDGEDOOR_DEMO_DATA: "true" })),
           ),
         ),

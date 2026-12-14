@@ -3,7 +3,7 @@ import { InvalidWeatherSettings, WeatherResponsePolicy } from "@fridgedoor/domai
 import { Effect, Layer } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
-import { Weather } from "./service.ts";
+import { WeatherService } from "./service.ts";
 
 const responsePolicy = Layer.succeed(WeatherResponsePolicy, (response) =>
   response.pipe(
@@ -20,7 +20,7 @@ export const WeatherHandlers = HttpApiBuilder.group(
   FridgedoorApi,
   "weather",
   Effect.fn(function* (handlers) {
-    const weather = yield* Weather;
+    const weather = yield* WeatherService;
 
     return handlers
       .handle("getSettings", () => weather.getSettings)

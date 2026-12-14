@@ -26,7 +26,8 @@ import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { layerUrl } from "../../src/node/database.ts";
-import { Household } from "../../src/calendars/household.ts";
+import { HouseholdCalendarStore } from "../../src/calendars/store.ts";
+import { MemberStore } from "../../src/members/store.ts";
 import { HouseholdChanges } from "../../src/changes/household-changes.ts";
 import { IcsSubscriptions } from "../../src/feeds/ics-subscriptions.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
@@ -363,7 +364,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
         const services = yield* Layer.build(
           IcsSubscriptions.layer.pipe(
             Layer.provide(scheduler),
-            Layer.provide(Household.layer),
+            Layer.provide([HouseholdCalendarStore.layer, MemberStore.layer]),
             Layer.provide(fake.layer),
             Layer.provide(IcsFeedPolicyLive),
           ),
@@ -411,7 +412,11 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
         Effect.gen(function* () {
           const store = yield* CalendarStore;
           const sql = yield* SqlClient.SqlClient;
-          const household = yield* Household.pipe(Effect.provide(Household.layer));
+
+          const householdCalendars = yield* HouseholdCalendarStore.pipe(
+            Effect.provide(HouseholdCalendarStore.layer),
+          );
+
           const id = SecureRandom.uuidV4Unsafe();
 
           const cleanup = (id: string) =>
@@ -421,7 +426,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
                   Effect.gen(function* () {
                     const current = yield* store.getCalendar(id);
                     yield* store.deleteCalendar(id, current.version);
-                    yield* household.removeOwner(id);
+                    yield* householdCalendars.removeOwner(id);
                   }),
                 )
                 .pipe(Effect.ignore),
@@ -434,7 +439,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
 
           const worker = IcsSubscriptions.layer.pipe(
             Layer.provideMerge(NodeSyncScheduler),
-            Layer.provideMerge(Household.layer),
+            Layer.provideMerge([HouseholdCalendarStore.layer, MemberStore.layer]),
             Layer.provide(fake.layer),
             Layer.provide(IcsFeedPolicyLive),
             Layer.provide(
@@ -449,7 +454,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               const services = yield* Layer.build(worker);
               const subscriptions = Context.get(services, IcsSubscriptions);
               const scheduler = Context.get(services, SyncScheduler);
-              const household = Context.get(services, Household);
+              const householdCalendars = Context.get(services, HouseholdCalendarStore);
 
               const settings = {
                 value: calendar({ id }),
@@ -531,7 +536,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               yield* advanceToPoll(healthy.sync?.nextAttemptAt);
               yield* scheduler.withPermit(id)(Effect.void);
               assert.equal(yield* Queue.take(changes), "changed");
-              const failed = yield* household.getCalendar(id);
+              const failed = yield* householdCalendars.get(id);
               const state = yield* store.getSyncState(id);
 
               assert.equal(state?.value.failureCount, 1);
@@ -549,7 +554,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               yield* advanceToPoll(failed.sync?.nextAttemptAt);
               yield* scheduler.withPermit(id)(Effect.void);
               assert.equal(yield* Queue.take(changes), "changed");
-              const secondFailure = yield* household.getCalendar(id);
+              const secondFailure = yield* householdCalendars.get(id);
 
               assert.equal((yield* store.getSyncState(id))?.value.failureCount, 2);
               assert.approximately(
@@ -563,7 +568,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
               yield* advanceToPoll(secondFailure.sync?.nextAttemptAt);
               yield* scheduler.withPermit(id)(Effect.void);
               assert.equal(yield* Queue.take(changes), "changed");
-              const recovered = yield* household.getCalendar(id);
+              const recovered = yield* householdCalendars.get(id);
 
               assert.isNull(recovered.sync?.lastError);
               assert.equal((yield* store.getSyncState(id))?.value.failureCount, 0);

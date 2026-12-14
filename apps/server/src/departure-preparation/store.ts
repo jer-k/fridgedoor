@@ -22,7 +22,7 @@ import { Clock, Context, Effect, Layer, Predicate, Schema, Struct } from "effect
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, type Statement } from "effect/sql";
 import { CalendarNamespace } from "../database.ts";
-import { Household } from "../calendars/household.ts";
+import { HouseholdCalendarStore } from "../calendars/store.ts";
 import {
   departurePreparationLinksTable,
   departurePreparationTable,
@@ -235,7 +235,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
   const namespace = yield* CalendarNamespace;
   const { notify } = yield* HouseholdChanges;
   const taskStore = yield* TaskStore;
-  const household = yield* Household;
+  const householdCalendars = yield* HouseholdCalendarStore;
   const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
   const events = sql(names.events);
   const overrides = sql(names.overrides);
@@ -416,7 +416,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
 
     const calendarScope =
       owners !== undefined
-        ? household.calendarsFor(owners, calendars)
+        ? householdCalendars.calendarsFor(owners, calendars)
         : calendars === undefined
           ? undefined
           : selectIds(sql, calendars);

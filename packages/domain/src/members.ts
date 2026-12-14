@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { CalendarErrors } from "./calendar.ts";
-import { Id, Version } from "./shared.ts";
+import { Conflict, Id, NotFound, Version } from "./shared.ts";
 
 /** Editable member display name and colour. The display name must be nonempty. */
 export const MemberDetails = Schema.Struct({
@@ -17,6 +16,11 @@ export const Member = Schema.Struct({ id: Id, ...MemberDetails.fields, version: 
 
 const memberParams = { memberId: Id };
 
+const memberErrors = [
+  NotFound.pipe(HttpApiSchema.status(404)),
+  Conflict.pipe(HttpApiSchema.status(409)),
+] as const;
+
 const precondition = { version: Version };
 
 /** Household member endpoints with version-checked updates and deletion. */
@@ -25,23 +29,23 @@ export class MembersGroup extends HttpApiGroup.make("members").add(
   HttpApiEndpoint.get("get", "/api/members/:memberId", {
     params: memberParams,
     success: Member,
-    error: CalendarErrors,
+    error: memberErrors,
   }),
   HttpApiEndpoint.post("create", "/api/members", {
     payload: Schema.Struct({ id: Id, ...MemberDetails.fields }),
     success: Member.pipe(HttpApiSchema.status(201)),
-    error: CalendarErrors,
+    error: memberErrors,
   }),
   HttpApiEndpoint.put("update", "/api/members/:memberId", {
     params: memberParams,
     payload: Schema.Struct({ ...MemberDetails.fields, ...precondition }),
     success: Member,
-    error: CalendarErrors,
+    error: memberErrors,
   }),
   HttpApiEndpoint.delete("remove", "/api/members/:memberId", {
     params: memberParams,
     query: precondition,
     success: HttpApiSchema.NoContent,
-    error: CalendarErrors,
+    error: memberErrors,
   }),
 ) {}

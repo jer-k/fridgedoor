@@ -11,8 +11,8 @@ import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { mapStoreErrors, requireSameId } from "./errors.ts";
 import { CalendarService } from "./service.ts";
-import { CalendarTravel } from "../travel/service.ts";
-import { Household } from "./household.ts";
+import { TravelService } from "../travel/service.ts";
+import { HouseholdCalendarStore } from "./store.ts";
 import { IcsByteLimit } from "../feeds/ics-subscriptions.ts";
 
 export const CalendarsHandlers = HttpApiBuilder.group(
@@ -20,15 +20,15 @@ export const CalendarsHandlers = HttpApiBuilder.group(
   "calendars",
   Effect.fn(function* (handlers) {
     const store = yield* CalendarStore;
-    const household = yield* Household;
+    const householdCalendars = yield* HouseholdCalendarStore;
     const calendars = yield* CalendarService;
     const uploadLimit = yield* IcsByteLimit;
     const maxBodySize = ByteSize.bytes(uploadLimit);
 
     return handlers
-      .handle("list", () => household.listCalendars())
+      .handle("list", () => householdCalendars.list())
       .handle("get", ({ params: { calendarId } }) =>
-        household.getCalendar(calendarId).pipe(mapStoreErrors),
+        householdCalendars.get(calendarId).pipe(mapStoreErrors),
       )
       .handle("create", ({ payload }) => calendars.createCalendar(payload))
       .handle("update", ({ params, payload }) =>
@@ -59,7 +59,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
             ),
           );
 
-          return yield* household.writeEvents(
+          return yield* householdCalendars.writeEvents(
             params.calendarId,
             store.importIcs(params.calendarId, query.version, text).pipe(mapStoreErrors),
           );
@@ -84,9 +84,9 @@ export const EventsHandlers = HttpApiBuilder.group(
   "events",
   Effect.fn(function* (handlers) {
     const store = yield* CalendarStore;
-    const household = yield* Household;
+    const householdCalendars = yield* HouseholdCalendarStore;
     const calendars = yield* CalendarService;
-    const travel = yield* CalendarTravel;
+    const travel = yield* TravelService;
 
     return handlers
       .handle("list", ({ params }) => store.listEvents(params.calendarId).pipe(mapStoreErrors))
@@ -94,7 +94,7 @@ export const EventsHandlers = HttpApiBuilder.group(
         store.getEvent(params.calendarId, params.uid).pipe(mapStoreErrors),
       )
       .handle("create", ({ params, payload }) =>
-        household.writeEvents(
+        householdCalendars.writeEvents(
           params.calendarId,
           Effect.gen(function* () {
             yield* requireSameId(payload.event.calendarId, params.calendarId);
@@ -104,7 +104,7 @@ export const EventsHandlers = HttpApiBuilder.group(
         ),
       )
       .handle("update", ({ params, payload }) =>
-        household.writeEvents(
+        householdCalendars.writeEvents(
           params.calendarId,
           Effect.gen(function* () {
             yield* requireSameId(payload.value.event.calendarId, params.calendarId);
@@ -115,7 +115,7 @@ export const EventsHandlers = HttpApiBuilder.group(
         ),
       )
       .handle("remove", ({ params, query }) =>
-        household.writeEvents(
+        householdCalendars.writeEvents(
           params.calendarId,
           store.deleteEvent(params.calendarId, params.uid, query.version).pipe(mapStoreErrors),
         ),
@@ -133,7 +133,7 @@ export const EventsHandlers = HttpApiBuilder.group(
               : { ...edit, patch: edit.patch }
             : edit;
 
-        return household.writeEvents(
+        return householdCalendars.writeEvents(
           params.calendarId,
           store
             .editSeries(params.calendarId, params.uid, version, timeZone, command)
@@ -150,7 +150,7 @@ export const EventsHandlers = HttpApiBuilder.group(
         const { calendars, members, from, to, timeZone } = query;
 
         const scope =
-          members === undefined ? calendars : household.calendarsFor(members, calendars);
+          members === undefined ? calendars : householdCalendars.calendarsFor(members, calendars);
 
         return store.occurrences({ from, to, timeZone }, scope).pipe(mapStoreErrors);
       })
@@ -158,7 +158,7 @@ export const EventsHandlers = HttpApiBuilder.group(
         const { calendars, members } = query;
 
         const scope =
-          members === undefined ? calendars : household.calendarsFor(members, calendars);
+          members === undefined ? calendars : householdCalendars.calendarsFor(members, calendars);
 
         return travel.departures(query, scope).pipe(mapStoreErrors);
       });

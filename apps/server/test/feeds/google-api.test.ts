@@ -25,7 +25,8 @@ import {
 import { apiLayer } from "../../src/api.ts";
 import { layerUrl } from "../../src/node/database.ts";
 import { GoogleCalendars } from "../../src/feeds/google-calendars.ts";
-import { Household } from "../../src/calendars/household.ts";
+import { HouseholdCalendarStore } from "../../src/calendars/store.ts";
+import { MemberStore } from "../../src/members/store.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { ics } from "../fake-ics-feed.ts";
 
@@ -497,7 +498,13 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
           const client = yield* HttpApiClient.make(FridgedoorApi);
 
           const seed = GoogleCalendars.layer.pipe(
-            Layer.provide([NodeSyncScheduler, Household.layer, fake.layer, IcsFeedPolicyLive]),
+            Layer.provide([
+              NodeSyncScheduler,
+              HouseholdCalendarStore.layer,
+              MemberStore.layer,
+              fake.layer,
+              IcsFeedPolicyLive,
+            ]),
             Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(configured))),
           );
 

@@ -14,7 +14,7 @@ import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 import { CalDavCalendars } from "../../src/feeds/caldav-calendars.ts";
 import { layerUrl } from "../../src/node/database.ts";
-import { Household } from "../../src/calendars/household.ts";
+import { HouseholdCalendarStore } from "../../src/calendars/store.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
 
@@ -31,13 +31,13 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
       const fake = makeFakeCalDav();
 
       const worker = CalDavCalendars.layer.pipe(
-        Layer.provideMerge([NodeSyncScheduler, Household.layer]),
+        Layer.provideMerge([NodeSyncScheduler, HouseholdCalendarStore.layer]),
         Layer.provide([fake.layer, IcsFeedPolicyLive]),
       );
 
       return Effect.gen(function* () {
         const service = yield* CalDavCalendars;
-        const household = yield* Household;
+        const householdCalendars = yield* HouseholdCalendarStore;
         const store = yield* CalendarStore;
         const id = SecureRandom.uuidV4Unsafe();
         const arrived = yield* Latch.make();
@@ -73,7 +73,7 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
         const refresh = yield* service.refresh(id).pipe(Effect.forkScoped);
         yield* arrived.await;
         yield* service.disconnect(account.id);
-        const disconnected = yield* household.getCalendar(id);
+        const disconnected = yield* householdCalendars.get(id);
         held.resolve(
           multi(
             `<w:response><w:href>a.ics</w:href><w:propstat><w:prop><k:calendar-data><![CDATA[${ics("a", "After")}]]></k:calendar-data></w:prop><w:status>HTTP/1.1 200 OK</w:status></w:propstat></w:response>`,
@@ -85,7 +85,7 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
         assert.deepEqual(yield* store.listEvents(id), events);
 
         yield* store.deleteCalendar(id, disconnected.version);
-        yield* household.removeOwner(id);
+        yield* householdCalendars.removeOwner(id);
       }).pipe(Effect.provide(worker));
     });
 
@@ -95,7 +95,7 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
         const fake = makeFakeCalDav();
 
         const worker = CalDavCalendars.layer.pipe(
-          Layer.provideMerge([NodeSyncScheduler, Household.layer]),
+          Layer.provideMerge([NodeSyncScheduler, HouseholdCalendarStore.layer]),
           Layer.provide([fake.layer, IcsFeedPolicyLive]),
           Layer.provide(
             ConfigProvider.layer(
@@ -106,7 +106,7 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
 
         return Effect.gen(function* () {
           const service = yield* CalDavCalendars;
-          const household = yield* Household;
+          const householdCalendars = yield* HouseholdCalendarStore;
           const scheduler = yield* SyncScheduler;
           const store = yield* CalendarStore;
           const id = SecureRandom.uuidV4Unsafe();
@@ -142,7 +142,7 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
             assert.isAbove(fake.requests.length, count);
             yield* scheduler.withPermit(id)(Effect.void);
 
-            return (yield* household.getCalendar(id)).sync;
+            return (yield* householdCalendars.get(id)).sync;
           });
 
           fake.respondOnce(
@@ -177,11 +177,14 @@ describe.each(databases)("CalDAV polling ($dialect)", ({ url }) => {
 
           assert.equal((yield* service.refresh(id).pipe(Effect.flip))._tag, "CalDavError");
 
-          const current = yield* household.getCalendar(id);
+          const current = yield* householdCalendars.get(id);
 
           assert.equal(yield* delay(current.sync?.nextAttemptAt), 172_800_000);
           yield* scheduler.withPermit(id)(
-            Effect.andThen(store.deleteCalendar(id, current.version), household.removeOwner(id)),
+            Effect.andThen(
+              store.deleteCalendar(id, current.version),
+              householdCalendars.removeOwner(id),
+            ),
           );
           yield* service.disconnect(account.id);
         }).pipe(Effect.provide(worker));

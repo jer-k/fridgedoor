@@ -16,7 +16,8 @@ import { Hex } from "effect/encoding";
 import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "../database.ts";
-import { Household } from "../calendars/household.ts";
+import { HouseholdCalendarStore } from "../calendars/store.ts";
+import { MemberStore } from "../members/store.ts";
 import { IcsFeedPolicy } from "./feed-policy.ts";
 import {
   IcsFeedAliases,
@@ -62,7 +63,8 @@ const makeSubscriptions = Effect.gen(function* () {
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
   const { notify } = yield* HouseholdChanges;
-  const household = yield* Household;
+  const householdCalendars = yield* HouseholdCalendarStore;
+  const memberStore = yield* MemberStore;
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* RequestTimeout;
   const { withPermit, nextAttempt, register, reschedule } = yield* SyncScheduler;
@@ -108,7 +110,7 @@ const makeSubscriptions = Effect.gen(function* () {
     } = payload;
 
     const id = value.id;
-    const current = expected === undefined ? undefined : yield* household.getCalendar(id);
+    const current = expected === undefined ? undefined : yield* householdCalendars.get(id);
 
     if (current !== undefined && current.source !== "ics") {
       return yield* new InvalidCalendarRequest({
@@ -162,7 +164,7 @@ const makeSubscriptions = Effect.gen(function* () {
             ? yield* store.createCalendar(metadata)
             : yield* store.updateCalendar(metadata, expected);
 
-        yield* household.setOwner(id, ownerId, "ics");
+        yield* householdCalendars.setOwner(id, ownerId, "ics");
 
         const state = yield* store.getSyncState(id);
 
@@ -192,7 +194,7 @@ const makeSubscriptions = Effect.gen(function* () {
 
         yield* sql.afterCommit(reschedule);
 
-        return yield* household.getCalendar(id);
+        return yield* householdCalendars.get(id);
       }),
     );
   });
@@ -221,8 +223,8 @@ const makeSubscriptions = Effect.gen(function* () {
       const reference = icsAliasReferencePrefix + Hex.encode(new Uint8Array(fingerprint));
 
       const existing = Effect.gen(function* () {
-        const calendar = yield* household
-          .getCalendar(id)
+        const calendar = yield* householdCalendars
+          .get(id)
           .pipe(Effect.catchTag("NotFound", () => Effect.succeed(undefined)));
 
         if (calendar === undefined) return undefined;
@@ -238,7 +240,7 @@ const makeSubscriptions = Effect.gen(function* () {
 
           if (current !== undefined) return current;
 
-          if (ownerId !== null) yield* household.getMember(ownerId);
+          if (ownerId !== null) yield* memberStore.get(ownerId);
 
           return yield* write(
             {
@@ -325,7 +327,7 @@ const makeSubscriptions = Effect.gen(function* () {
 
   const refresh = Effect.fn(
     function* (id: string) {
-      yield* household.getCalendar(id);
+      yield* householdCalendars.get(id);
       const row = yield* find(id);
 
       if (row === undefined) {
@@ -338,7 +340,7 @@ const makeSubscriptions = Effect.gen(function* () {
 
       yield* sync(id, row, alias, true).pipe(Effect.ensuring(reschedule));
 
-      return yield* household.getCalendar(id);
+      return yield* householdCalendars.get(id);
     },
     (effect, id) => withPermit(id)(effect),
   );
