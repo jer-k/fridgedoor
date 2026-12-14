@@ -33,7 +33,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Button, Dialog, Drawer } from "effect/ui/kit";
-import { Api } from "../services/api.ts";
+import { CalendarApi } from "../services/api.ts";
 import {
   buildEvent,
   draftFromEvent,
@@ -232,7 +232,7 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
   ],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) =>
+    Effect.map(CalendarApi, (api) =>
       Effect.fnUntraced(
         function* ({ event, version }: typeof SaveLocalEventArgs.Type) {
           const { calendarId, uid } = event;
@@ -303,7 +303,7 @@ export class SaveRepeatingEvent extends Command.Service<SaveRepeatingEvent>()(
   },
 ) {
   static readonly layerNoDeps = this.toLayer(
-    Effect.map(Effect.all([Api, LoadSeriesValidator]), ([api, load]) =>
+    Effect.map(Effect.all([CalendarApi, LoadSeriesValidator]), ([api, load]) =>
       Effect.fnUntraced(function* ({
         draft,
         uid,
@@ -381,7 +381,7 @@ export class RemoveLocalEvent extends Command.Service<RemoveLocalEvent>()(
   },
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => ({ calendarId, uid, payload }) => {
+    Effect.map(CalendarApi, (api) => ({ calendarId, uid, payload }) => {
       const params = { calendarId, uid };
 
       return api.events.removeLocal({ params, payload }).pipe(

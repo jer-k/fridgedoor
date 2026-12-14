@@ -1,7 +1,7 @@
 import { GroupedSharedList, ListId, SharedList, SharedListDetail } from "@fridgedoor/domain/lists";
 import { Effect, Predicate, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { ListsApi } from "../services/api.ts";
 
 export class ListsReadFailed extends Schema.TaggedError<
   ListsReadFailed,
@@ -17,7 +17,7 @@ export class ListSharedLists extends Query.Service<ListSharedLists>()("lists/Lis
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) => () =>
         api.lists.list().pipe(
           Effect.timeout("8 seconds"),
@@ -35,7 +35,7 @@ export class GetSharedList extends Query.Service<GetSharedList>()("lists/GetShar
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) => (params) =>
         api.lists.get({ params }).pipe(
           Effect.timeout("8 seconds"),
@@ -55,7 +55,7 @@ export class GetGroupedList extends Query.Service<GetGroupedList>()("lists/GetGr
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) => (params) =>
         api.lists.getGrouped({ params }).pipe(
           Effect.timeout("8 seconds"),

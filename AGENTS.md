@@ -46,12 +46,17 @@ apps/web          Effect UI app (Vite)
   in `countdowns/`. `api.ts` holds its handlers, `store.ts` its SQL and
   `service.ts` rules that span Stores or other areas. Keep handlers thin.
   `api.ts`, `database.ts` and `demo-data.ts` at the root compose the areas.
+  Name a Store `<Area>Store` and a service `<Area>Service`, with the key
+  `@fridgedoor/server/<Name>`. Name any other service for what it provides,
+  as with `WeatherProvider`, `SyncScheduler` and `HouseholdChanges`.
 - In `apps/web`, follow Effect UI's "Organizing an Effect UI app" guide:
   `domain/` for pure schemas and functions (imported as `#domain/*`),
   `queries/`, `components/`, `pages/` mirroring URLs, and feature folders
   holding their own services and components. Shared `components/` import no
   feature. `shell/` composes features for every page. Commands live in the
-  file of the component that runs them.
+  file of the component that runs them. Reach the server through the
+  per-area clients in `services/api.ts`, such as `TasksApi`, never one
+  client for the whole API.
 
 ## Commands
 

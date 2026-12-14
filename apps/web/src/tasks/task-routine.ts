@@ -15,7 +15,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
-import { Api } from "../services/api.ts";
+import { MembersApi, TasksApi } from "../services/api.ts";
 import { dayLabel, localDay } from "./board-time.ts";
 import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
 import "./task-routine.css";
@@ -92,7 +92,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
   },
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) =>
+    Effect.map(TasksApi, (api) =>
       Effect.fnUntraced(function* ({ timeZone, ...action }) {
         const { memberId, day, status, observed } = action;
 
@@ -529,6 +529,8 @@ export const taskRoutineLayer = Layer.mergeAll(
 
 export const TaskRoutine = TaskRoutineNoDeps.pipe(
   Component.provide(
-    Layer.merge(ListMembers.layer, taskRoutineLayer).pipe(Layer.provide(Api.layer)),
+    Layer.merge(ListMembers.layer, taskRoutineLayer).pipe(
+      Layer.provide([MembersApi.layer, TasksApi.layer]),
+    ),
   ),
 );

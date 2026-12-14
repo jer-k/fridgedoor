@@ -9,7 +9,7 @@ import { EmptyLists, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { ListTemplates } from "../queries/list-templates.ts";
 import { GetGroupedList, GetSharedList, ListSharedLists } from "../queries/lists.ts";
 import { AppRoute } from "../routes.ts";
-import { Api } from "../services/api.ts";
+import { ListsApi } from "../services/api.ts";
 import { HouseholdConnection } from "../services/household-changes.ts";
 import "../lists/lists.css";
 
@@ -54,7 +54,7 @@ class CreateList extends Command.Service<CreateList>()("lists/CreateList", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) =>
         ({ name, retryId }) =>
           Effect.suspend(() => {
@@ -307,6 +307,6 @@ export const ListsPage = ListsPageNoDeps.pipe(
       RefreshLists.layer,
       CreateList.layer,
       HouseholdConnection.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(ListsApi.layer)),
   ),
 );

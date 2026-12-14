@@ -13,7 +13,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { GetGroupedList } from "../queries/lists.ts";
-import { Api } from "../services/api.ts";
+import { ListsApi } from "../services/api.ts";
 import { itemControl, listItems } from "./list-items.ts";
 
 const Editor = UiSchema.TaggedEnum({
@@ -146,7 +146,7 @@ type PreparedWrite = AisleWrite &
     | { readonly _tag: "Create"; readonly id: string }
   );
 
-function writeAisle(api: Api["Service"]["lists"], listId: string, write: PreparedWrite) {
+function writeAisle(api: ListsApi["Service"]["lists"], listId: string, write: PreparedWrite) {
   return Match.value(write).pipe(
     Match.tagsExhaustive({
       Create: ({ id, name }) => api.createAisle({ params: { listId }, payload: { id, name } }),
@@ -203,7 +203,7 @@ export class WriteAisles extends Command.Service<WriteAisles>()("lists/WriteAisl
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       ({ lists }) =>
         ({ listId, write: requested }) =>
           Effect.suspend(() => {
@@ -792,7 +792,7 @@ export const ShoppingAislesNoDeps = Html.component({
 export const ShoppingAisles = ShoppingAislesNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(GetGroupedList.layer, RefreshAisles.layer, WriteAisles.layer).pipe(
-      Layer.provide(Api.layer),
+      Layer.provide(ListsApi.layer),
     ),
   ),
 );

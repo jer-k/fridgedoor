@@ -15,7 +15,7 @@ import { Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Api } from "../services/api.ts";
+import { CalendarApi, DeparturePreparationApi } from "../services/api.ts";
 import { CalendarDate, firstCalendarDate, lastCalendarDate } from "#domain/day-range";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
@@ -378,6 +378,6 @@ export const MonthView = MonthViewNoDeps.pipe(
       ChangeEventPreparation.layer,
       SetPreparationCompletion.layer,
       RefreshEventPreparation.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer])),
   ),
 );

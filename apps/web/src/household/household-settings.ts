@@ -7,7 +7,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
-import { Api } from "../services/api.ts";
+import { MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 
 const colours = [
@@ -54,7 +54,7 @@ export class SaveMember extends Command.Service<SaveMember>()("household/SaveMem
   invalidates: () => [ListMembers],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => ({ original, details }) => {
+    Effect.map(MembersApi, (api) => ({ original, details }) => {
       const save =
         original === null
           ? api.members.create({ payload: { id: SecureRandom.uuidV4Unsafe(), ...details } })
@@ -84,7 +84,7 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      MembersApi,
       (api) =>
         ({ member }) =>
           api.members
@@ -355,6 +355,6 @@ export const HouseholdSettings = HouseholdSettingsNoDeps.pipe(
       RemoveMember.layer,
       RefreshMembers.layer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(MembersApi.layer)),
   ),
 );

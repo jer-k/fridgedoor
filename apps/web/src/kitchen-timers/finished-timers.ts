@@ -7,7 +7,7 @@ import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Api } from "../services/api.ts";
+import { KitchenTimersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { timerDeadlineMillis, timerDisplay } from "./timer-display.ts";
 
@@ -95,6 +95,8 @@ export const FinishedTimersNoDeps = Html.component({
 
 export const FinishedTimers = FinishedTimersNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(ListKitchenTimers.layer, HouseholdChanges.layer).pipe(Layer.provide(Api.layer)),
+    Layer.mergeAll(ListKitchenTimers.layer, HouseholdChanges.layer).pipe(
+      Layer.provide(KitchenTimersApi.layer),
+    ),
   ),
 );

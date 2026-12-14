@@ -19,7 +19,7 @@ import { Effect, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Api } from "../services/api.ts";
+import { DeparturePreparationApi } from "../services/api.ts";
 import "./event-preparation-editor.css";
 
 const { eventVersion, travelVersion, version } = PreparationChange.fields;
@@ -66,7 +66,7 @@ export class ChangeEventPreparation extends Command.Service<ChangeEventPreparati
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      DeparturePreparationApi,
       (api) => (request) =>
         api.departurePreparation.change(request).pipe(
           Effect.timeout("6 seconds"),

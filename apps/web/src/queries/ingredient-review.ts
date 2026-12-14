@@ -2,7 +2,7 @@ import { Meal, MealId } from "@fridgedoor/domain/dinners";
 import { ListId, SharedList, SharedListDetail } from "@fridgedoor/domain/lists";
 import { Effect, Predicate, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { ListsApi, MealsApi } from "../services/api.ts";
 
 const ReadError = Schema.Literals(["missing", "unavailable"]);
 
@@ -11,7 +11,7 @@ export class ListIngredientDestinations extends Query.Service<ListIngredientDest
   { success: Schema.Array(SharedList), error: ReadError, staleTime: 0 },
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => () => api.lists.list().pipe(Effect.mapError(readError))),
+    Effect.map(ListsApi, (api) => () => api.lists.list().pipe(Effect.mapError(readError))),
   );
 }
 
@@ -21,7 +21,7 @@ export class GetIngredientDestination extends Query.Service<GetIngredientDestina
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       (api) => (params) => api.lists.get({ params }).pipe(Effect.mapError(readError)),
     ),
   );
@@ -33,7 +33,7 @@ export class GetIngredientMeal extends Query.Service<GetIngredientMeal>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      MealsApi,
       (api) => (params) => api.meals.get({ params }).pipe(Effect.mapError(readError)),
     ),
   );

@@ -5,7 +5,7 @@ import { Dialog } from "effect/ui/kit";
 import { Member } from "@fridgedoor/domain/members";
 import { PartOfDay, TaskView, TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Match, Schema } from "effect";
-import { Api } from "../services/api.ts";
+import { TasksApi } from "../services/api.ts";
 import {
   ConfirmDelete,
   EditorItemStatus,
@@ -68,7 +68,7 @@ export class SaveView extends Command.Service<SaveView>()("tasks/SaveView", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) =>
         ({ original, details }) =>
           (original === null
@@ -90,7 +90,7 @@ export class DeleteView extends Command.Service<DeleteView>()("tasks/DeleteView"
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) =>
         ({ id, version }) =>
           api.taskViews
@@ -516,5 +516,7 @@ export const TaskViewEditorNoDeps = Html.component({
 });
 
 export const TaskViewEditor = TaskViewEditorNoDeps.pipe(
-  Component.provide(Layer.merge(SaveView.layer, DeleteView.layer).pipe(Layer.provide(Api.layer))),
+  Component.provide(
+    Layer.merge(SaveView.layer, DeleteView.layer).pipe(Layer.provide(TasksApi.layer)),
+  ),
 );

@@ -3,7 +3,7 @@ import { Conflict } from "@fridgedoor/domain/shared";
 import { TaskCompletionGuard, type TaskCompletionTarget } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { Api } from "../../src/services/api.ts";
+import { TasksApi } from "../../src/services/api.ts";
 import { WriteTodayChore } from "../../src/today/today-dashboard.ts";
 
 const timeZone = "America/Los_Angeles";
@@ -35,7 +35,7 @@ it.effect(
       }),
     ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-    const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
+    const api = TasksApi.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
     return Effect.gen(function* () {
       const shared: TaskCompletionTarget = {
@@ -111,7 +111,7 @@ it.effect("reports a conflict separately from an unavailable write", () => {
     ),
   ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-  const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
+  const api = TasksApi.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
   const args = {
     slotId: "bins",

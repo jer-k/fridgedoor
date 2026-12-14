@@ -13,7 +13,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { ListSharedLists } from "../queries/lists.ts";
 import { GetListTemplate, ListTemplates } from "../queries/list-templates.ts";
-import { Api } from "../services/api.ts";
+import { ListsApi } from "../services/api.ts";
 
 const Panel = UiSchema.TaggedEnum({
   Closed: {},
@@ -95,7 +95,7 @@ class WriteTemplate extends Command.Service<WriteTemplate>()("lists/WriteTemplat
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      ListsApi,
       ({ listTemplates }) =>
         ({ write, retryId }) =>
           Effect.suspend(() => {
@@ -562,6 +562,6 @@ export const ListTemplatesDialog = ListTemplatesDialogNoDeps.pipe(
       ListTemplates.layer,
       WriteTemplate.layer,
       RefreshTemplates.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(ListsApi.layer)),
   ),
 );

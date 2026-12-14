@@ -3,7 +3,7 @@ import { TaskRecognition } from "@fridgedoor/domain/task-recognition";
 import { Task } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { MembersApi, TaskRecognitionApi, TasksApi } from "../services/api.ts";
 
 const RecognitionReview = Schema.Struct({
   completions: Schema.Array(TaskRecognition),
@@ -24,19 +24,20 @@ export class GetRecognitionReview extends Query.Service<GetRecognitionReview>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
-      (api) => () =>
-        Effect.all(
-          {
-            completions: api.taskRecognition.list({ query: {} }),
-            members: api.members.list(),
-            tasks: api.tasks.list(),
-          },
-          { concurrency: 3 },
-        ).pipe(
-          Effect.timeout("8 seconds"),
-          Effect.mapError(() => new RecognitionReadFailed()),
-        ),
+      Effect.all([TaskRecognitionApi, MembersApi, TasksApi]),
+      ([{ taskRecognition }, { members }, { tasks }]) =>
+        () =>
+          Effect.all(
+            {
+              completions: taskRecognition.list({ query: {} }),
+              members: members.list(),
+              tasks: tasks.list(),
+            },
+            { concurrency: 3 },
+          ).pipe(
+            Effect.timeout("8 seconds"),
+            Effect.mapError(() => new RecognitionReadFailed()),
+          ),
     ),
   );
 }

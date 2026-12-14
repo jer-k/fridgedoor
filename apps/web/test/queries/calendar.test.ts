@@ -9,7 +9,7 @@ import {
   ListCalendars,
   ListEventOccurrences,
 } from "../../src/queries/calendar.ts";
-import { Api } from "../../src/services/api.ts";
+import { CalendarApi } from "../../src/services/api.ts";
 
 const range = {
   from: "2026-11-01T07:00:00Z",
@@ -49,7 +49,7 @@ function calendarQueries(respond: (url: URL) => Response) {
     }),
   ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-  const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
+  const api = CalendarApi.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
   return Layer.mergeAll(ListCalendars.layer, ListEventOccurrences.layer).pipe(
     Layer.provide(api),

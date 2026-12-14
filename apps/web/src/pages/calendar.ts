@@ -53,7 +53,7 @@ import {
 } from "../calendar/month-view.ts";
 import { CalendarTimeViewsNoDeps, compactCalendarMedia } from "../calendar/time-views.ts";
 import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
-import { Api } from "../services/api.ts";
+import { CalendarApi, DeparturePreparationApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "../calendar/calendar.css";
 
@@ -612,6 +612,6 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
       ListEventOccurrences.layer,
       HouseholdChanges.layer,
       RefreshCalendar.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer, MembersApi.layer])),
   ),
 );

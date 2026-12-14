@@ -7,7 +7,7 @@ import {
   LoadSeriesValidator,
   SeriesValidationUnavailable,
 } from "../calendar/load-series-validator.ts";
-import { Api } from "../services/api.ts";
+import { CalendarApi } from "../services/api.ts";
 
 export class CalendarReadFailed extends Schema.TaggedError<
   CalendarReadFailed,
@@ -21,7 +21,7 @@ export class ListCalendars extends Query.Service<ListCalendars>()("calendar/List
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarApi,
       (api) => () => api.calendars.list().pipe(Effect.mapError(() => new CalendarReadFailed())),
     ),
   );
@@ -38,7 +38,7 @@ export class ListEventOccurrences extends Query.Service<ListEventOccurrences>()(
   },
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => (query) => {
+    Effect.map(CalendarApi, (api) => (query) => {
       if (query.calendars?.length === 0 || query.members?.length === 0) return Effect.succeed([]);
 
       return api.events
@@ -57,7 +57,7 @@ export class GetStoredEvent extends Query.Service<GetStoredEvent>()("calendar/Ge
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarApi,
       (api) => (params) =>
         api.events.get({ params }).pipe(Effect.mapError(() => new CalendarReadFailed())),
     ),

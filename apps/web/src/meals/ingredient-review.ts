@@ -18,7 +18,7 @@ import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { AppRoute } from "../routes.ts";
-import { Api } from "../services/api.ts";
+import { ListsApi, MealsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./ingredient-review.css";
 
@@ -151,7 +151,7 @@ class SendIngredients extends Command.Service<SendIngredients>()(
   },
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) =>
+    Effect.map(Effect.all([MealsApi, ListsApi]), ([{ meals }, { lists }]) =>
       Effect.fnUntraced(function* ({ attempt, retry }) {
         const { review, payload } = attempt;
         const params = { listId: review.list.id };
@@ -160,8 +160,8 @@ class SendIngredients extends Command.Service<SendIngredients>()(
           const current = yield* Effect.result(
             Effect.all(
               [
-                api.meals.get({ params: { mealId: review.meal.id } }),
-                api.lists
+                meals.get({ params: { mealId: review.meal.id } }),
+                lists
                   .get({ params })
                   .pipe(
                     Effect.mapError((error) =>
@@ -191,7 +191,7 @@ class SendIngredients extends Command.Service<SendIngredients>()(
           }
         }
 
-        return yield* api.lists.addItems({ params, payload }).pipe(
+        return yield* lists.addItems({ params, payload }).pipe(
           Effect.timeout("15 seconds"),
           Effect.match({
             onSuccess: (result) => Message.ConfirmedSend({ result }),
@@ -666,6 +666,6 @@ export const IngredientReview = IngredientReviewNoDeps.pipe(
       RefreshReview.layer,
       SendIngredients.layer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([MealsApi.layer, ListsApi.layer])),
   ),
 );

@@ -13,7 +13,7 @@ import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { AlertDialog, Dialog, DialogTrigger } from "effect/ui/kit";
 import { calendarDateLabel } from "#domain/day-range";
-import { Api } from "../services/api.ts";
+import { CountdownsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./countdown-settings.css";
 
@@ -74,7 +74,7 @@ class WriteCountdown extends Command.Service<WriteCountdown>()("countdowns/Write
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CountdownsApi,
       (api) =>
         ({ write }) =>
           Write.match(write, {
@@ -503,6 +503,6 @@ export const CountdownSettings = CountdownSettingsNoDeps.pipe(
       RefreshCountdowns.layer,
       WriteCountdown.layer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(CountdownsApi.layer)),
   ),
 );
