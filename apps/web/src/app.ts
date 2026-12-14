@@ -1,7 +1,7 @@
 import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
-import { AppShell } from "#components/app-shell";
+import { AppShell } from "./shell/app-shell.ts";
 import { CalendarPage } from "./pages/calendar.ts";
 import { DisplayClient } from "./display/display-preferences.ts";
 import { HomePage } from "./pages/home.ts";

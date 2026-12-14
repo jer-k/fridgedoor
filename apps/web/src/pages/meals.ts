@@ -8,8 +8,8 @@ import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { visibleCalendarClock } from "../calendar/calendar-clock.ts";
-import { calendarDateLabel, calendarPeriodLabel } from "../calendar/day-range.ts";
+import { visibleCalendarClock } from "../components/calendar-clock.ts";
+import { calendarDateLabel, calendarPeriodLabel } from "#domain/day-range";
 import { IngredientReview } from "../meals/ingredient-review.ts";
 import {
   DinnerIngredientReview,
@@ -26,7 +26,7 @@ import {
 } from "../meals/meal-draft.ts";
 import { MealEditor, mealEditorId } from "../meals/meal-editor.ts";
 import { AppRoute, MealsRoute } from "../routes.ts";
-import { Api } from "../services/api.ts";
+import { MealsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "../meals/meals.css";
 
@@ -46,7 +46,7 @@ export class SaveDinnerWrite extends Command.Service<SaveDinnerWrite>()("dinners
       : [ListMeals, GetMeal, ListDinnerDays, GetDinnerDay],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => ({ write }) => {
+    Effect.map(MealsApi, (api) => ({ write }) => {
       const result = MealWrite.match(write, {
         Dinner: ({ date, payload }) =>
           api.dinners.set({ params: { date }, payload }).pipe(Effect.asVoid),
@@ -565,6 +565,6 @@ export const MealsPage = MealsPageNoDeps.pipe(
       SaveDinnerWrite.layer,
       RefreshMeals.layer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(MealsApi.layer)),
   ),
 );

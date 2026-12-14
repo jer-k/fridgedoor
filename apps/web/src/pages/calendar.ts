@@ -21,7 +21,7 @@ import { Effect, Equal, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { calendarClockMessageFields, visibleCalendarClock } from "../calendar/calendar-clock.ts";
+import { calendarClockMessageFields, visibleCalendarClock } from "../components/calendar-clock.ts";
 import {
   CalendarDate,
   calendarDateLabel,
@@ -29,7 +29,7 @@ import {
   calendarPeriod,
   calendarPeriodLabel,
   occurrencesOnDay,
-} from "../calendar/day-range.ts";
+} from "#domain/day-range";
 import { newEventDraft, OpenEventEditor } from "../calendar/event-draft.ts";
 import {
   EditLocalEventAction,
@@ -53,7 +53,7 @@ import {
 } from "../calendar/month-view.ts";
 import { CalendarTimeViewsNoDeps, compactCalendarMedia } from "../calendar/time-views.ts";
 import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
-import { Api } from "../services/api.ts";
+import { CalendarApi, DeparturePreparationApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "../calendar/calendar.css";
 
@@ -612,6 +612,6 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
       ListEventOccurrences.layer,
       HouseholdChanges.layer,
       RefreshCalendar.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer, MembersApi.layer])),
   ),
 );

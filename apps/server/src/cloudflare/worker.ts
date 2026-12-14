@@ -13,7 +13,7 @@ import { FetchHttpClient, HttpRouter } from "effect/http";
 import { apiLayer } from "../api.ts";
 import { calendarPrefix, migratedDatabase } from "../database.ts";
 import { DemoInitialization } from "../demo-data.ts";
-import { SyncScheduler } from "../sync-scheduler.ts";
+import { SyncScheduler } from "../feeds/sync-scheduler.ts";
 import { WorkerFeedPolicy } from "./feed-policy.ts";
 import { alarmDriver, runAlarm } from "./sync-driver.ts";
 

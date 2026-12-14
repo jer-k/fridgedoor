@@ -2,7 +2,7 @@ import { HouseholdWeather, WeatherSettings } from "@fridgedoor/domain/weather";
 import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { WeatherApi } from "../services/api.ts";
 
 export class WeatherReadFailed extends Schema.TaggedError<
   WeatherReadFailed,
@@ -21,7 +21,7 @@ export class GetWeatherSettings extends Query.Service<GetWeatherSettings>()("wea
   staleTime: 0,
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => () => weatherRead(api.weather.getSettings())),
+    Effect.map(WeatherApi, (api) => () => weatherRead(api.weather.getSettings())),
   );
 }
 
@@ -34,6 +34,6 @@ export class GetWeather extends Query.Service<GetWeather>()("weather/GetWeather"
     AsyncResult.isSuccess(result) && result.value.status === "disabled" ? undefined : "1 minute",
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, (api) => () => weatherRead(api.weather.get())),
+    Effect.map(WeatherApi, (api) => () => weatherRead(api.weather.get())),
   );
 }

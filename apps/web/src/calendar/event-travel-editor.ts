@@ -11,7 +11,7 @@ import { Effect, Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Api } from "../services/api.ts";
+import { CalendarApi, DeparturePreparationApi } from "../services/api.ts";
 import "./event-travel-editor.css";
 
 const Draft = Schema.Struct({ text: Schema.String, base: EventTravel });
@@ -59,7 +59,7 @@ export class SaveEventTravel extends Command.Service<SaveEventTravel>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CalendarApi,
       (api) => (request) =>
         api.events.setTravel(request).pipe(
           Effect.timeout("6 seconds"),
@@ -358,7 +358,7 @@ export const EventTravelEditorNoDeps = Html.component({
 export const EventTravelEditor = EventTravelEditorNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(GetEventTravel.layer, GetDeparturePreparation.layer, SaveEventTravel.layer).pipe(
-      Layer.provide(Api.layer),
+      Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer]),
     ),
   ),
 );

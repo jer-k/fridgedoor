@@ -3,7 +3,7 @@ import type { Member } from "@fridgedoor/domain/members";
 import { Effect, Layer, Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { AppShell } from "../../src/components/app-shell.ts";
+import { AppShell } from "../../src/shell/app-shell.ts";
 import {
   HouseholdSettingsMessage as Message,
   HouseholdSettingsNoDeps,

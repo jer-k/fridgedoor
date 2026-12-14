@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { OpenMeteoWeather, WeatherProviderNode } from "../../src/node/weather-provider.ts";
-import { WeatherProvider, WeatherProviderError } from "../../src/weather-provider.ts";
+import { WeatherProvider, WeatherProviderError } from "../../src/weather/provider.ts";
 
 const location = { latitudeTenths: 0, longitudeTenths: -1400 };
 

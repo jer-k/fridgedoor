@@ -36,11 +36,19 @@ import { DialogTrigger } from "effect/ui/kit";
 import {
   calendarClockMessageFields,
   calendarClockSubscriptions,
-} from "../calendar/calendar-clock.ts";
+} from "../components/calendar-clock.ts";
 import { NextCountdown } from "../countdowns/next-countdown.ts";
 import { dinnerTitle } from "../meals/meal-draft.ts";
 import { AppRoute } from "../routes.ts";
-import { Api } from "../services/api.ts";
+import {
+  CalendarApi,
+  CountdownsApi,
+  DeparturePreparationApi,
+  MealsApi,
+  MembersApi,
+  TasksApi,
+  WeatherApi,
+} from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
 import {
@@ -163,7 +171,7 @@ export class WriteTodayChore extends Command.Service<WriteTodayChore>()("today/W
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) =>
         ({ observed, ...args }) =>
           writeTaskCompletion(api, { ...args, guard: taskCompletionGuard(observed) }),
@@ -995,6 +1003,16 @@ export const TodayDashboard = TodayDashboardNoDeps.pipe(
       RefreshToday.layer,
       WriteTodayChore.layer,
       SetPreparationCompletion.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(
+      Layer.provide([
+        CalendarApi.layer,
+        CountdownsApi.layer,
+        DeparturePreparationApi.layer,
+        MealsApi.layer,
+        MembersApi.layer,
+        TasksApi.layer,
+        WeatherApi.layer,
+      ]),
+    ),
   ),
 );

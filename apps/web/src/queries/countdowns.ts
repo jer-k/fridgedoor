@@ -1,7 +1,7 @@
 import { Countdown } from "@fridgedoor/domain/countdowns";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { CountdownsApi } from "../services/api.ts";
 
 export class CountdownsReadFailed extends Schema.TaggedError<
   CountdownsReadFailed,
@@ -15,7 +15,7 @@ export class ListCountdowns extends Query.Service<ListCountdowns>()("countdowns/
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      CountdownsApi,
       (api) => () =>
         api.countdowns.list().pipe(
           Effect.timeout("8 seconds"),

@@ -10,7 +10,7 @@ import {
   SaveLocalEvent,
   SaveRepeatingEvent,
 } from "../../src/calendar/event-editor.ts";
-import { Api } from "../../src/services/api.ts";
+import { CalendarApi } from "../../src/services/api.ts";
 
 const calendar = StoredCalendar.make({
   value: { id: "family", name: "Family", colour: "#27634c", timeZone: "UTC" },
@@ -52,7 +52,7 @@ function writeLayer(
     Effect.sync(() => HttpClientResponse.fromWeb(request, respond(request, url.pathname))),
   ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-  const api = Api.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
+  const api = CalendarApi.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http)));
 
   return Layer.mergeAll(
     SaveLocalEvent.layer,

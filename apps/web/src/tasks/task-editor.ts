@@ -6,7 +6,7 @@ import { TimeZone, Weekday } from "@fridgedoor/calendar/model";
 import { Member } from "@fridgedoor/domain/members";
 import { PartOfDay, Task, TaskDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Match, Result, Schema } from "effect";
-import { Api } from "../services/api.ts";
+import { TasksApi } from "../services/api.ts";
 import {
   ConfirmDelete,
   EditorItemStatus,
@@ -68,7 +68,7 @@ export class SaveTask extends Command.Service<SaveTask>()("tasks/SaveTask", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) =>
         ({ original, details }) =>
           (original === null
@@ -90,7 +90,7 @@ export class DeleteTask extends Command.Service<DeleteTask>()("tasks/DeleteTask"
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) =>
         ({ id, version }) =>
           api.tasks
@@ -581,5 +581,7 @@ export const TaskEditorNoDeps = Html.component({
 });
 
 export const TaskEditor = TaskEditorNoDeps.pipe(
-  Component.provide(Layer.merge(SaveTask.layer, DeleteTask.layer).pipe(Layer.provide(Api.layer))),
+  Component.provide(
+    Layer.merge(SaveTask.layer, DeleteTask.layer).pipe(Layer.provide(TasksApi.layer)),
+  ),
 );

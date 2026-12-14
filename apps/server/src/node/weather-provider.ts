@@ -3,7 +3,7 @@ import { WeatherCode, type WeatherLocation } from "@fridgedoor/domain/weather";
 import { Config, Effect, Layer, Option, Schema, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { DemoDataEnabled } from "../demo-data.ts";
-import { WeatherProvider, WeatherProviderError } from "../weather-provider.ts";
+import { WeatherProvider, WeatherProviderError } from "../weather/provider.ts";
 
 const maxBytes = 16 * 1024;
 

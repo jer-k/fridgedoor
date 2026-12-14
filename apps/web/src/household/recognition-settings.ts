@@ -10,7 +10,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
-import { Api } from "../services/api.ts";
+import { MembersApi, TaskRecognitionApi, TasksApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "./recognition-settings.css";
 
@@ -61,7 +61,7 @@ class SetStar extends Command.Service<SetStar>()("household/SetStar", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TaskRecognitionApi,
       (api) =>
         ({ payload }) =>
           api.taskRecognition.set({ payload }).pipe(
@@ -526,6 +526,6 @@ export const RecognitionSettings = RecognitionSettingsNoDeps.pipe(
       RefreshRecognition.layer,
       SetStar.layer,
       HouseholdChanges.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide([MembersApi.layer, TaskRecognitionApi.layer, TasksApi.layer])),
   ),
 );

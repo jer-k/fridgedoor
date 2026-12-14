@@ -2,8 +2,8 @@ import { DateString } from "@fridgedoor/calendar/model";
 import { DinnerDay, DinnerWrite, Meal, MealDetails, MealId } from "@fridgedoor/domain/dinners";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import { calendarClockMessageFields } from "../calendar/calendar-clock.ts";
-import { CalendarDate, calendarPeriod } from "../calendar/day-range.ts";
+import { calendarClockMessageFields } from "../components/calendar-clock.ts";
+import { CalendarDate, calendarPeriod } from "#domain/day-range";
 
 const version = DinnerWrite.fields.version;
 

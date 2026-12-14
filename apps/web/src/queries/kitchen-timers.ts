@@ -1,7 +1,7 @@
 import { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
 import { Clock, Effect, Schema } from "effect";
 import { Query } from "effect/ui";
-import { Api } from "../services/api.ts";
+import { KitchenTimersApi } from "../services/api.ts";
 
 export const monotonicMillis = Clock.monotonicTimeNanos.pipe(
   Effect.map((nanos) => Number(nanos) / 1_000_000),
@@ -27,7 +27,7 @@ export class ListKitchenTimers extends Query.Service<ListKitchenTimers>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      KitchenTimersApi,
       (api) => () =>
         Effect.gen(function* () {
           const requestedAtMs = yield* monotonicMillis;

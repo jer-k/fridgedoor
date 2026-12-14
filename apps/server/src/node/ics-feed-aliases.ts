@@ -2,7 +2,7 @@ import { normalizeIcsFeedUrl } from "@fridgedoor/calendar/sync";
 import { IcsFeedAlias } from "@fridgedoor/domain/ics-feed-aliases";
 import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { DemoDataEnabled } from "../demo-data.ts";
-import { IcsFeedAliases } from "../ics-feed-aliases.ts";
+import { IcsFeedAliases } from "../feeds/ics-feed-aliases.ts";
 
 const enabled = Config.String("FRIDGEDOOR_PRIVATE_ICS_ALIASES_ENABLED").pipe(
   Config.withDefault("false"),

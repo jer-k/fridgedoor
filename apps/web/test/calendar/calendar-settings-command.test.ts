@@ -15,7 +15,7 @@ import {
 } from "../../src/calendar/calendar-settings.ts";
 import { IcsFeedSetupMessage, SubscribeIcsFeed } from "../../src/calendar/ics-feed-setup.ts";
 import { ListIcsFeedAliases } from "../../src/queries/list-ics-feed-aliases.ts";
-import { Api } from "../../src/services/api.ts";
+import { CalendarApi, CalendarFeedsApi } from "../../src/services/api.ts";
 
 const value = { id: "family", name: "Family", colour: "#27634c", timeZone: "UTC" };
 
@@ -39,7 +39,7 @@ function writeLayer(respond: (request: HttpClientRequest.HttpClientRequest, url:
     SubscribeIcsFeed.layer,
     ListIcsFeedAliases.layer,
   ).pipe(
-    Layer.provide(Api.layer),
+    Layer.provide([CalendarApi.layer, CalendarFeedsApi.layer]),
     Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
     Layer.merge(Query.layer()),
   );

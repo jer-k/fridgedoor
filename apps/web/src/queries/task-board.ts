@@ -8,7 +8,7 @@ import {
   VersionedTaskRoutine,
 } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
-import { Api } from "../services/api.ts";
+import { TasksApi } from "../services/api.ts";
 
 export class BoardReadFailed extends Schema.TaggedError<
   BoardReadFailed,
@@ -22,7 +22,7 @@ export class ListTaskViews extends Query.Service<ListTaskViews>()("tasks/ListTas
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) => () => api.taskViews.list().pipe(Effect.mapError(() => new BoardReadFailed())),
     ),
   );
@@ -35,7 +35,7 @@ export class ListTasks extends Query.Service<ListTasks>()("tasks/ListTasks", {
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) => () => api.tasks.list().pipe(Effect.mapError(() => new BoardReadFailed())),
     ),
   );
@@ -52,7 +52,7 @@ export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) => (query) =>
         api.tasks.occurrences({ query }).pipe(
           Effect.timeout("8 seconds"),
@@ -70,7 +70,7 @@ export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTa
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
-      Api,
+      TasksApi,
       (api) => (query) =>
         api.tasks.routine({ query }).pipe(Effect.mapError(() => new BoardReadFailed())),
     ),

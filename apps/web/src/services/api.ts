@@ -1,13 +1,119 @@
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Context, Layer } from "effect";
+import { Context, Effect, Layer, Struct } from "effect";
+import type { HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
+type Groups = HttpApiClient.ForApi<typeof FridgedoorApi>;
+
 /**
- * Typed server client captured by queries and commands. The web entry point
- * provides the platform HttpClient layer.
+ * A client limited to one household area's API groups. Each area's client
+ * is its own service, so a query or Command names the areas it reaches.
  */
-export class Api extends Context.Service<Api, HttpApiClient.ForApi<typeof FridgedoorApi>>()(
-  "fridgedoor/Api",
+type AreaClient<Name extends keyof Groups> = Pick<Groups, Name>;
+
+const areaClient = <const Names extends ReadonlyArray<keyof Groups>>(
+  ...names: Names
+): Effect.Effect<AreaClient<Names[number]>, never, HttpClient.HttpClient> =>
+  Effect.map(HttpApiClient.make(FridgedoorApi), Struct.pick(names));
+
+/** Server health. */
+export class SystemApi extends Context.Service<SystemApi, AreaClient<"system">>()(
+  "fridgedoor/SystemApi",
 ) {
-  static readonly layer = Layer.effect(Api, HttpApiClient.make(FridgedoorApi));
+  static readonly layer = Layer.effect(this, areaClient("system"));
+}
+
+/** The household change stream. */
+export class ChangesApi extends Context.Service<ChangesApi, AreaClient<"changes">>()(
+  "fridgedoor/ChangesApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("changes"));
+}
+
+/** Household members. */
+export class MembersApi extends Context.Service<MembersApi, AreaClient<"members">>()(
+  "fridgedoor/MembersApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("members"));
+}
+
+/** Calendars and events, including event travel and departures. */
+export class CalendarApi extends Context.Service<CalendarApi, AreaClient<"calendars" | "events">>()(
+  "fridgedoor/CalendarApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("calendars", "events"));
+}
+
+/** ICS feed aliases and Google and CalDAV calendar connections. */
+export class CalendarFeedsApi extends Context.Service<
+  CalendarFeedsApi,
+  AreaClient<"icsFeedAliases" | "google" | "caldav">
+>()("fridgedoor/CalendarFeedsApi") {
+  static readonly layer = Layer.effect(this, areaClient("icsFeedAliases", "google", "caldav"));
+}
+
+/** Departure preparation checklists. */
+export class DeparturePreparationApi extends Context.Service<
+  DeparturePreparationApi,
+  AreaClient<"departurePreparation">
+>()("fridgedoor/DeparturePreparationApi") {
+  static readonly layer = Layer.effect(this, areaClient("departurePreparation"));
+}
+
+/** Tasks, their occurrences and task views. */
+export class TasksApi extends Context.Service<TasksApi, AreaClient<"tasks" | "taskViews">>()(
+  "fridgedoor/TasksApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("tasks", "taskViews"));
+}
+
+/** Task recognition settings and review. */
+export class TaskRecognitionApi extends Context.Service<
+  TaskRecognitionApi,
+  AreaClient<"taskRecognition">
+>()("fridgedoor/TaskRecognitionApi") {
+  static readonly layer = Layer.effect(this, areaClient("taskRecognition"));
+}
+
+/** Shared lists, shopping aisles and list templates. */
+export class ListsApi extends Context.Service<ListsApi, AreaClient<"lists" | "listTemplates">>()(
+  "fridgedoor/ListsApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("lists", "listTemplates"));
+}
+
+/** Meals and planned dinners. */
+export class MealsApi extends Context.Service<MealsApi, AreaClient<"dinners" | "meals">>()(
+  "fridgedoor/MealsApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("dinners", "meals"));
+}
+
+/** Countdowns. */
+export class CountdownsApi extends Context.Service<CountdownsApi, AreaClient<"countdowns">>()(
+  "fridgedoor/CountdownsApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("countdowns"));
+}
+
+/** Kitchen timers. */
+export class KitchenTimersApi extends Context.Service<
+  KitchenTimersApi,
+  AreaClient<"kitchenTimers">
+>()("fridgedoor/KitchenTimersApi") {
+  static readonly layer = Layer.effect(this, areaClient("kitchenTimers"));
+}
+
+/** Display preferences and night schedules. */
+export class DisplaysApi extends Context.Service<DisplaysApi, AreaClient<"displays">>()(
+  "fridgedoor/DisplaysApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("displays"));
+}
+
+/** Household weather settings and readings. */
+export class WeatherApi extends Context.Service<WeatherApi, AreaClient<"weather">>()(
+  "fridgedoor/WeatherApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("weather"));
 }

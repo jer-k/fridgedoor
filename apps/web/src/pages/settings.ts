@@ -10,7 +10,7 @@ import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { CountdownSettings } from "../countdowns/countdown-settings.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
-import { Api } from "../services/api.ts";
+import { SystemApi } from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
 
 export const SettingsPageNoDeps = Html.component({
@@ -48,5 +48,5 @@ export const SettingsPageNoDeps = Html.component({
 });
 
 export const SettingsPage = SettingsPageNoDeps.pipe(
-  Component.provide(GetHealth.layer.pipe(Layer.provide(Api.layer))),
+  Component.provide(GetHealth.layer.pipe(Layer.provide(SystemApi.layer))),
 );

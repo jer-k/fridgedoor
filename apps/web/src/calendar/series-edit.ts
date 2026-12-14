@@ -1,6 +1,6 @@
 import { endAt, type Event, type TimeValue } from "@fridgedoor/calendar/model";
 import { isRepeatPresetRule, type StoredEvent } from "@fridgedoor/domain/calendar";
-import { Context, Effect, Layer, Match, Schema } from "effect";
+import { Match, Schema } from "effect";
 import { draftFromEvent } from "./event-draft.ts";
 
 export const SeriesEditScope = Schema.Literals(["this", "following", "all"]);
@@ -46,22 +46,4 @@ export function seriesScheduleAnchor(
   }
 
   return { event: anchor, draft };
-}
-
-export class SeriesValidationUnavailable extends Schema.TaggedError<
-  SeriesValidationUnavailable,
-  { readonly brand: unique symbol }
->()("SeriesValidationUnavailable", {}) {}
-
-export class LoadSeriesValidator extends Context.Service<
-  LoadSeriesValidator,
-  Effect.Effect<typeof import("./series-edit-validator.ts"), SeriesValidationUnavailable>
->()("calendar/LoadSeriesValidator") {
-  static readonly layer = Layer.succeed(
-    this,
-    Effect.tryPromise({
-      try: () => import("./series-edit-validator.ts"),
-      catch: () => new SeriesValidationUnavailable(),
-    }),
-  );
 }

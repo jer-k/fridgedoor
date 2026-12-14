@@ -6,7 +6,7 @@ import {
 } from "@fridgedoor/domain/displays";
 import { Context, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { Api } from "../services/api.ts";
+import { DisplaysApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { readLegacyWallIdleReturn, wallIdleStorageKey } from "./wall-idle-preference.ts";
 
@@ -99,7 +99,7 @@ const ensureDisplayId = Effect.try({
 const serverUnavailable = () => new DisplayReadFailed({ reason: "server" });
 
 const make = Effect.gen(function* () {
-  const api = yield* Api;
+  const api = yield* DisplaysApi;
   const household = yield* HouseholdChanges;
 
   const read = Effect.fnUntraced(
@@ -188,6 +188,6 @@ export class DisplayClient extends Context.Service<DisplayClient, Effect.Success
 ) {
   static readonly layer = Layer.effect(this, make).pipe(
     Layer.provide(HouseholdChanges.layer),
-    Layer.provide(Api.layer),
+    Layer.provide(DisplaysApi.layer),
   );
 }

@@ -1,8 +1,8 @@
 import { CalendarStore, InvalidTablePrefix } from "@fridgedoor/calendar/sql";
 import { Config, Context, Effect, Layer } from "effect";
 import { Migrator, type SqlClient } from "effect/sql";
-import { HouseholdChanges } from "./household-changes.ts";
-import { deleteEventTravel } from "./calendar-travel-cleanup.ts";
+import { HouseholdChanges } from "./changes/household-changes.ts";
+import { deleteEventTravel } from "./travel/cleanup.ts";
 import { migrations } from "./migrations/index.ts";
 
 export class CalendarNamespace extends Context.Service<CalendarNamespace, string>()(

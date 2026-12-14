@@ -1,74 +1,46 @@
+import type { CalendarStore } from "@fridgedoor/calendar/sql";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Health } from "@fridgedoor/domain/health";
-import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
-import { Effect, Layer } from "effect";
+import { Layer } from "effect";
 import { HttpServer, type HttpClient } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import { SqlClient } from "effect/sql";
-
-import {
-  CalDavHandlers,
-  CalendarsHandlers,
-  EventsHandlers,
-  GoogleHandlers,
-  IcsFeedAliasesHandlers,
-  MembersHandlers,
-} from "./calendar-api.ts";
-import type { CalendarStore } from "@fridgedoor/calendar/sql";
+import type { SqlClient } from "effect/sql";
+import { CalendarsHandlers, EventsHandlers } from "./calendars/api.ts";
+import { HouseholdCalendarStore } from "./calendars/store.ts";
+import { CalendarService } from "./calendars/service.ts";
+import { ChangesHandlers } from "./changes/api.ts";
+import type { HouseholdChanges } from "./changes/household-changes.ts";
+import { CountdownsHandlers } from "./countdowns/api.ts";
+import { CountdownStore } from "./countdowns/store.ts";
 import type { CalendarNamespace } from "./database.ts";
-import { ChangesHandlers } from "./changes-api.ts";
-import type { IcsFeedPolicy } from "./feed-policy.ts";
-import type { HouseholdChanges } from "./household-changes.ts";
-import { CalDavCalendars } from "./caldav-calendars.ts";
-import { CalendarService } from "./calendar-service.ts";
-import { CalendarTravel } from "./calendar-travel.ts";
-import { CountdownsHandlers } from "./countdown-api.ts";
-import { CountdownStore } from "./countdown-store.ts";
-import { DeparturePreparationHandlers } from "./departure-preparation-api.ts";
+import { DeparturePreparationHandlers } from "./departure-preparation/api.ts";
 import {
   DeparturePreparationStore,
   PreparationLinksFollowReorders,
-} from "./departure-preparation.ts";
-import { DinnersHandlers, MealsHandlers } from "./dinner-api.ts";
-import { DinnerStore } from "./dinner-store.ts";
-import { DisplaysHandlers } from "./display-api.ts";
-import { DisplayStore } from "./displays.ts";
-import { GoogleCalendars } from "./google-calendars.ts";
-import { Household } from "./household.ts";
-import { IcsSubscriptions } from "./ics-subscriptions.ts";
-import { KitchenTimersHandlers } from "./kitchen-timer-api.ts";
-import { KitchenTimerStore } from "./kitchen-timer-store.ts";
-import { ListsHandlers, ListTemplatesHandlers } from "./list-api.ts";
+} from "./departure-preparation/store.ts";
+import { DinnersHandlers, MealsHandlers } from "./dinners/api.ts";
+import { DinnerStore } from "./dinners/store.ts";
+import { DisplaysHandlers } from "./displays/api.ts";
+import { NightScheduleStore } from "./displays/night-schedules.ts";
+import { DisplayStore } from "./displays/store.ts";
+import { CalDavHandlers, GoogleHandlers, IcsFeedAliasesHandlers } from "./feeds/api.ts";
+import { CalDavCalendars } from "./feeds/caldav-calendars.ts";
+import type { IcsFeedPolicy } from "./feeds/feed-policy.ts";
+import { GoogleCalendars } from "./feeds/google-calendars.ts";
+import { IcsSubscriptions } from "./feeds/ics-subscriptions.ts";
+import type { SyncScheduler } from "./feeds/sync-scheduler.ts";
+import { KitchenTimersHandlers } from "./kitchen-timers/api.ts";
+import { KitchenTimerStore } from "./kitchen-timers/store.ts";
+import { ListsHandlers, ListTemplatesHandlers } from "./lists/api.ts";
 import { ListStore } from "./lists/store.ts";
-import { NightScheduleStore } from "./night-schedules.ts";
-import type { SyncScheduler } from "./sync-scheduler.ts";
-import { TaskRecognitionHandlers, TasksHandlers, TaskViewsHandlers } from "./task-api.ts";
+import { MembersHandlers } from "./members/api.ts";
+import { MemberStore } from "./members/store.ts";
+import { SystemHandlers } from "./system/api.ts";
+import { TaskRecognitionHandlers, TasksHandlers, TaskViewsHandlers } from "./tasks/api.ts";
 import { TaskStore } from "./tasks/store.ts";
-import { WeatherHandlers } from "./weather-api.ts";
-import { WeatherProvider } from "./weather-provider.ts";
-import { Weather } from "./weather.ts";
-
-const SystemHandlers = HttpApiBuilder.group(
-  FridgedoorApi,
-  "system",
-  Effect.fn(function* (handlers) {
-    const sql = yield* SqlClient.SqlClient;
-
-    const database = sql.onDialectOrElse({
-      pg: () => "pg" as const,
-      orElse: () => "sqlite" as const,
-    });
-
-    return handlers.handle(
-      "health",
-      Effect.fn("system.health")(function* () {
-        yield* sql`SELECT 1`.pipe(Effect.mapError(() => new DatabaseUnavailable()));
-
-        return new Health({ status: "ok", database });
-      }),
-    );
-  }),
-);
+import { TravelService } from "./travel/service.ts";
+import { WeatherHandlers } from "./weather/api.ts";
+import { WeatherProvider } from "./weather/provider.ts";
+import { WeatherService } from "./weather/service.ts";
 
 const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide([
@@ -97,15 +69,15 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(CalendarService.layer),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(DeparturePreparationStore.layer),
-  Layer.provide(Household.layer),
-  Layer.provide(CalendarTravel.layer),
+  Layer.provide([HouseholdCalendarStore.layer, MemberStore.layer]),
+  Layer.provide(TravelService.layer),
   Layer.provide(TaskStore.layer),
   Layer.provide(PreparationLinksFollowReorders),
   Layer.provide(ListStore.layer),
   Layer.provide(DinnerStore.layer),
   Layer.provide([DisplayStore.layer, NightScheduleStore.layer]),
   Layer.provide(CountdownStore.layer),
-  Layer.provide(Weather.layer),
+  Layer.provide(WeatherService.layer),
   Layer.provide(KitchenTimerStore.layer),
 );
 

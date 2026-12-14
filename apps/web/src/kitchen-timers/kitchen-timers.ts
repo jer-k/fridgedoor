@@ -6,7 +6,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Button, Dialog } from "effect/ui/kit";
-import { Api } from "../services/api.ts";
+import { KitchenTimersApi } from "../services/api.ts";
 import { timerDisplay, timerTime } from "./timer-display.ts";
 import "./kitchen-timers.css";
 
@@ -89,7 +89,10 @@ class RefreshKitchenTimers extends Command.Service<RefreshKitchenTimers>()(
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
-function sendAction(api: Api["Service"]["kitchenTimers"], write: typeof Write.cases.Action.Type) {
+function sendAction(
+  api: KitchenTimersApi["Service"]["kitchenTimers"],
+  write: typeof Write.cases.Action.Type,
+) {
   const request = { params: { timerId: write.id }, payload: { version: write.version } };
 
   switch (write.action) {
@@ -110,7 +113,7 @@ class WriteKitchenTimer extends Command.Service<WriteKitchenTimer>()("kitchen-ti
   invalidates: () => [ListKitchenTimers],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(Api, ({ kitchenTimers }) => ({ write }) => {
+    Effect.map(KitchenTimersApi, ({ kitchenTimers }) => ({ write }) => {
       const run = (attempt: typeof Write.Type, request: ReturnType<typeof sendAction>) =>
         request.pipe(
           Effect.timeout("6 seconds"),
@@ -468,6 +471,6 @@ export const KitchenTimers = KitchenTimersNoDeps.pipe(
       ListKitchenTimers.layer,
       RefreshKitchenTimers.layer,
       WriteKitchenTimer.layer,
-    ).pipe(Layer.provide(Api.layer)),
+    ).pipe(Layer.provide(KitchenTimersApi.layer)),
   ),
 );
