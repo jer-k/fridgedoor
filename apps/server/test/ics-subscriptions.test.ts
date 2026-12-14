@@ -27,6 +27,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { layerUrl } from "../src/node/database.ts";
 import { Household } from "../src/household.ts";
+import { HouseholdChanges } from "../src/household-changes.ts";
 import { IcsSubscriptions } from "../src/ics-subscriptions.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../src/sync-scheduler.ts";
@@ -520,7 +521,8 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
                 updated.version,
               );
 
-              const changes = yield* store.changes.pipe(Stream.toQueue({ capacity: 8 }));
+              const householdChanges = yield* HouseholdChanges;
+              const changes = yield* householdChanges.changes.pipe(Stream.toQueue({ capacity: 8 }));
               assert.equal(yield* Queue.take(changes), "ready");
 
               const blocked = "http://[::ffff:127.0.0.1]/private-redirect.ics";

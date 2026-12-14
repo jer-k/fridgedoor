@@ -7,11 +7,8 @@ import {
   timeGridOccurrenceKey,
 } from "#components/time-grid";
 import { ListEventOccurrences } from "#queries/calendar";
-import {
-  Member,
-  StoredCalendar,
-  type OccurrenceQuery as QuerySchema,
-} from "@fridgedoor/domain/calendar";
+import { StoredCalendar, type OccurrenceQuery as QuerySchema } from "@fridgedoor/domain/calendar";
+import { Member } from "@fridgedoor/domain/members";
 import { Match, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, Router, Subscription, UiSchema } from "effect/ui";

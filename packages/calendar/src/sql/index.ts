@@ -1122,7 +1122,6 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
     applyRemoteChanges,
     listRemoteItems,
     changes,
-    notifyChange,
   };
 });
 

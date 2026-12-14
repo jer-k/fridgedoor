@@ -7,7 +7,7 @@ import {
   type Request,
 } from "@playwright/test";
 import { Schema } from "effect";
-import { Member } from "../../packages/domain/src/calendar.ts";
+import { Member } from "../../packages/domain/src/members.ts";
 import {
   OnceSchedule,
   TaskCompletionGuard,

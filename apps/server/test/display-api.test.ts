@@ -1,7 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
 import { defaultDisplayDetails, defaultNightSchedule } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Result, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -142,7 +142,7 @@ for (const { dialect, database } of databases) {
         Effect.gen(function* () {
           const client = yield* HttpApiClient.make(FridgedoorApi);
           const params = { id: SecureRandom.uuidV4Unsafe() };
-          const stream = yield* client.events.changes();
+          const stream = yield* client.changes.stream();
 
           const received = yield* stream.pipe(
             Stream.tap((signal) =>
@@ -255,7 +255,7 @@ for (const { dialect, database } of databases) {
         Effect.gen(function* () {
           const client = yield* HttpApiClient.make(FridgedoorApi);
           const params = { id: SecureRandom.uuidV4Unsafe() };
-          const stream = yield* client.events.changes();
+          const stream = yield* client.changes.stream();
 
           const received = yield* stream.pipe(
             Stream.tap((signal) =>

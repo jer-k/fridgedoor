@@ -1,7 +1,8 @@
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
-import { Id, Member } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
+import { Member } from "@fridgedoor/domain/members";
 import {
   TaskCompletionGuard,
   TaskRoutineQuery,

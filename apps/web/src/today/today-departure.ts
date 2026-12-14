@@ -1,6 +1,7 @@
 import { PreparationItemsNoDeps } from "#components/preparation-items";
 import { recurrenceKey } from "@fridgedoor/calendar/model";
-import { Departure, Member } from "@fridgedoor/domain/calendar";
+import { Departure } from "@fridgedoor/domain/calendar";
+import { Member } from "@fridgedoor/domain/members";
 import { PreparationChecklist } from "@fridgedoor/domain/departure-preparation";
 import { Html } from "effect/ui/html";
 import { AppRoute } from "../routes.ts";

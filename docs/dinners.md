@@ -55,7 +55,7 @@ Retry an unconfirmed write with the original ID or date, body and revision. An i
 - `404 NotFound` returns `{ "_tag": "NotFound", "id": "..." }` for a missing meal lookup, update or dinner reference.
 - `400` rejects malformed requests. An empty, reversed or overlong range with correctly formed dates returns `{ "_tag": "InvalidDinnerRange", "maxDays": 31 }`.
 
-Subscribe to `GET /api/changes` using server-sent events or the typed `events.changes()` method. Refetch reads when the stream reports `ready` after subscribing or reconnecting, and when it reports `changed`. An actual dinner or meal write signals after committing. Replays and rejected writes leave the feed unchanged.
+Subscribe to `GET /api/changes` using server-sent events or the typed `changes.stream()` method. Refetch reads when the stream reports `ready` after subscribing or reconnecting, and when it reports `changed`. An actual dinner or meal write signals after committing. Replays and rejected writes leave the feed unchanged.
 
 ## Meals page and integration points
 

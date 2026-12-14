@@ -16,7 +16,6 @@ import {
 } from "@fridgedoor/calendar/model";
 import {
   allocateAppEventUid,
-  Id,
   isAppEventUid,
   isEditableEvent,
   isEditableSeries,
@@ -27,8 +26,8 @@ import {
   RepeatFrequency,
   StoredCalendar,
   StoredEvent,
-  Version,
 } from "@fridgedoor/domain/calendar";
+import { Id, Version } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Predicate, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema, View } from "effect/ui";

@@ -5,7 +5,8 @@ import {
   AgendaEvents,
   type AgendaProps as CalendarAgendaProps,
 } from "@fridgedoor/calendar/ui";
-import type { Member, StoredCalendar } from "@fridgedoor/domain/calendar";
+import type { StoredCalendar } from "@fridgedoor/domain/calendar";
+import type { Member } from "@fridgedoor/domain/members";
 import { Predicate } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";

@@ -19,7 +19,7 @@ export class HouseholdConnection extends Context.Service<
 
         const connect = Stream.unwrap(
           Effect.gen(function* () {
-            const changes = yield* api.events.changes();
+            const changes = yield* api.changes.stream();
             const connectedAt = yield* Clock.monotonicTimeNanos;
 
             return changes.pipe(

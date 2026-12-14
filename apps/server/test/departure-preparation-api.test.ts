@@ -3,7 +3,8 @@ import { assert, layer } from "@effect/vitest";
 import { CalendarStore, RemoteInstance, RemoteMaster } from "@fridgedoor/calendar/sql";
 import { calendar, date, event, floating, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict, NotFound, allocateAppEventUid } from "@fridgedoor/domain/calendar";
+import { allocateAppEventUid } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import {
   PreparationLink,
   PreparationUnavailable,
@@ -704,7 +705,7 @@ for (const database of databases) {
       "links exactly one slot, exposes range filters, and follows canonical completion and undo",
       () =>
         Effect.gen(function* () {
-          const { events, tasks, departurePreparation } = yield* client;
+          const { changes: feed, tasks, departurePreparation } = yield* client;
 
           const { choice, choices } = yield* seed({
             ...taskDetails,
@@ -769,7 +770,7 @@ for (const database of databases) {
           );
 
           const payload = link(choices, target);
-          const changes = yield* events.changes();
+          const changes = yield* feed.stream();
 
           const observed = yield* changes.pipe(
             Stream.tap((signal) =>

@@ -1,5 +1,5 @@
 import { normalizeIcsFeedUrl } from "@fridgedoor/calendar/sync";
-import { IcsFeedAlias } from "@fridgedoor/domain/calendar";
+import { IcsFeedAlias } from "@fridgedoor/domain/ics-feed-aliases";
 import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { DemoDataEnabled } from "../demo-data.ts";
 import { IcsFeedAliases } from "../ics-feed-aliases.ts";

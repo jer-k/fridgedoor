@@ -4,6 +4,7 @@ import {
   OccurrencePatch,
   Override,
   SeriesPatch,
+  Occurrence,
   TimedOccurrence,
   TimeValue,
   TimeZone,
@@ -12,25 +13,8 @@ import {
 } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { HttpApiSchema } from "effect/http-api";
-
-/** Nonempty string identifying a member, calendar or event UID. */
-export const Id = Schema.String.check(Schema.isNonEmpty());
-
-/** Opaque nonempty revision token supplied with conditional writes. */
-export const Version = Schema.String.check(Schema.isNonEmpty());
-
-/** Editable member display name and colour. The display name must be nonempty. */
-export const MemberDetails = Schema.Struct({
-  name: Schema.String.check(Schema.isNonEmpty()),
-  colour: Schema.String,
-});
-
-/** Decoded member details for creating or updating a household member. */
-export type MemberDetails = typeof MemberDetails.Type;
-
-/** Household member response with identity, display details and current revision token. */
-export const Member = Schema.Struct({ id: Id, ...MemberDetails.fields, version: Version });
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { Conflict, Id, NotFound, Version } from "./shared.ts";
 
 /** Supported calendar origins in the API, including local data, ICS, Google and CalDAV. */
 export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav"]);
@@ -69,27 +53,6 @@ export type CalendarWrite = typeof CalendarWrite.Type;
 
 /** Calendar metadata and subscription edits with a revision precondition. */
 export const CalendarUpdate = Schema.Struct({ ...CalendarWrite.fields, version: Version });
-
-/** Random, lowercase UUID v4 assigned when an operator provisions an ICS feed alias. */
-export const IcsFeedAliasId = Schema.String.check(
-  Schema.isUUID(4),
-  Schema.isPattern(/^[a-f0-9-]+$/u),
-);
-
-/** The only public fields of a provisioned ICS feed alias. */
-export const IcsFeedAlias = Schema.Struct({
-  id: IcsFeedAliasId,
-  label: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,58}[A-Za-z0-9])?$/u)),
-});
-
-/** Initial alias subscription ownership and optional time zone for floating event times. */
-export const IcsFeedAliasSubscription = Schema.Struct({
-  ownerId: Schema.NullOr(Id),
-  timeZone: Schema.optionalKey(TimeZone),
-});
-
-/** Decoded alias subscription creation input. */
-export type IcsFeedAliasSubscription = typeof IcsFeedAliasSubscription.Type;
 
 /** Public external calendar sync settings and status. Feed URLs may contain private tokens and are never returned. */
 export const SubscriptionStatus = Schema.Struct({
@@ -257,21 +220,6 @@ export const Departure = Schema.Struct({
   departureInstant: UtcDateTime,
 });
 
-/** Feed signal indicating subscription readiness or a committed change that callers can refetch. */
-export const Change = Schema.Literals(["ready", "changed"]);
-
-/** HTTP 404 for an unknown resource, identified by its ID or UID. */
-export class NotFound extends Schema.TaggedError<NotFound, { readonly brand: unique symbol }>()(
-  "NotFound",
-  { id: Id },
-) {}
-
-/** HTTP 409 when a write conflicts with the resource's current state. */
-export class Conflict extends Schema.TaggedError<Conflict, { readonly brand: unique symbol }>()(
-  "Conflict",
-  { id: Id },
-) {}
-
 /** HTTP 400 with a diagnostic for invalid calendar data or an unsupported operation. */
 export class InvalidCalendarRequest extends Schema.TaggedError<
   InvalidCalendarRequest,
@@ -314,3 +262,133 @@ export const CalendarMutationErrors = [
   ...CalendarErrors,
   ReadOnlyCalendar.pipe(HttpApiSchema.status(403)),
 ] as const;
+
+/** HTTP 503 when the server has no Google OAuth client, or no redirect URI for the web flow. */
+export class GoogleNotConfigured extends Schema.TaggedError<
+  GoogleNotConfigured,
+  { readonly brand: unique symbol }
+>()("GoogleNotConfigured", { message: Schema.String }) {}
+
+const calendarParams = { calendarId: Id };
+
+const eventParams = { calendarId: Id, uid: Id };
+
+const precondition = { version: Version };
+
+const calendarSyncErrors = [
+  ...CalendarErrors,
+  SubscriptionFeedError.pipe(HttpApiSchema.status(422)),
+  GoogleNotConfigured.pipe(HttpApiSchema.status(503)),
+  CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
+] as const;
+
+const ics = Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/calendar" }));
+
+/** Calendar metadata, membership associations and text/calendar import and export endpoints. */
+export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
+  HttpApiEndpoint.get("list", "/api/calendars", { success: Schema.Array(StoredCalendar) }),
+  HttpApiEndpoint.get("get", "/api/calendars/:calendarId", {
+    params: calendarParams,
+    success: StoredCalendar,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("create", "/api/calendars", {
+    payload: CalendarWrite,
+    success: StoredCalendar.pipe(HttpApiSchema.status(201)),
+    error: calendarSyncErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/calendars/:calendarId", {
+    params: calendarParams,
+    payload: CalendarUpdate,
+    success: StoredCalendar,
+    error: calendarSyncErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId", {
+    params: calendarParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("refresh", "/api/calendars/:calendarId/refresh", {
+    params: calendarParams,
+    success: StoredCalendar,
+    error: calendarSyncErrors,
+  }),
+  HttpApiEndpoint.post("importIcs", "/api/calendars/:calendarId/import", {
+    params: calendarParams,
+    query: precondition,
+    payload: ics,
+    success: Schema.Struct({ imported: Schema.Int, version: Version }),
+    error: [...CalendarMutationErrors, IcsUploadTooLarge.pipe(HttpApiSchema.status(413))],
+  }),
+  HttpApiEndpoint.get("exportIcs", "/api/calendars/:calendarId/feed.ics", {
+    params: calendarParams,
+    success: ics,
+    error: [...CalendarErrors, CalendarFeedUnavailable.pipe(HttpApiSchema.status(500))],
+  }),
+) {}
+
+/** Series management, household travel and occurrence expansion. */
+export class EventsGroup extends HttpApiGroup.make("events").add(
+  HttpApiEndpoint.get("list", "/api/calendars/:calendarId/events", {
+    params: calendarParams,
+    success: Schema.Array(StoredEvent),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("get", "/api/calendars/:calendarId/events/:uid", {
+    params: eventParams,
+    success: StoredEvent,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.post("create", "/api/calendars/:calendarId/events", {
+    params: calendarParams,
+    payload: Series,
+    success: StoredEvent.pipe(HttpApiSchema.status(201)),
+    error: CalendarMutationErrors,
+  }),
+  HttpApiEndpoint.put("update", "/api/calendars/:calendarId/events/:uid", {
+    params: eventParams,
+    payload: StoredEvent,
+    success: StoredEvent,
+    error: CalendarMutationErrors,
+  }),
+  HttpApiEndpoint.delete("remove", "/api/calendars/:calendarId/events/:uid", {
+    params: eventParams,
+    query: precondition,
+    success: HttpApiSchema.NoContent,
+    error: CalendarMutationErrors,
+  }),
+  HttpApiEndpoint.post("removeLocal", "/api/calendars/:calendarId/events/:uid/remove", {
+    params: eventParams,
+    payload: LocalEventRemoval,
+    success: HttpApiSchema.NoContent,
+    error: CalendarMutationErrors,
+  }),
+  HttpApiEndpoint.post("edit", "/api/calendars/:calendarId/events/:uid/edit", {
+    params: eventParams,
+    payload: Schema.Struct({ ...precondition, timeZone: TimeZone, edit: EditSeries }),
+    success: Schema.Array(StoredEvent),
+    error: CalendarMutationErrors,
+  }),
+  HttpApiEndpoint.get("getTravel", "/api/calendars/:calendarId/events/:uid/travel", {
+    params: eventParams,
+    success: EventTravel,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.put("setTravel", "/api/calendars/:calendarId/events/:uid/travel", {
+    params: eventParams,
+    payload: EventTravel,
+    success: EventTravel,
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("occurrences", "/api/occurrences", {
+    query: OccurrenceQuery,
+    success: Schema.Array(Occurrence),
+    error: CalendarErrors,
+  }),
+  HttpApiEndpoint.get("departures", "/api/departures", {
+    query: OccurrenceQuery,
+    success: Schema.Array(Departure),
+    error: CalendarErrors,
+  }),
+) {}

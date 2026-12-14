@@ -1,6 +1,6 @@
 import { Route } from "effect/ui";
 import { Schema } from "effect";
-import { Id } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
 import { DisplayDensity } from "@fridgedoor/domain/displays";
 import { ListId } from "@fridgedoor/domain/lists";
 import { CalendarDate } from "./calendar/day-range.ts";

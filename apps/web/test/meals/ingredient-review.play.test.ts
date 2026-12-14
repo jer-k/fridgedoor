@@ -1,5 +1,5 @@
 import { assert, expect, it } from "@effect/vitest";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
 import type { Meal } from "@fridgedoor/domain/dinners";
 import { AddListItems, type SharedList, type SharedListDetail } from "@fridgedoor/domain/lists";
 import { Effect, Layer, Predicate, Queue, Schema, Stream } from "effect";

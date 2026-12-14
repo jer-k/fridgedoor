@@ -4,12 +4,13 @@ import { assert, describe, layer } from "@effect/vitest";
 import { calendar, event } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
+  GoogleNotConfigured,
   InvalidCalendarRequest,
-  NotFound,
   ReadOnlyCalendar,
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
-import { GoogleNotConfigured, GoogleRequestFailed } from "@fridgedoor/domain/google";
+import { NotFound } from "@fridgedoor/domain/shared";
+import { GoogleRequestFailed } from "@fridgedoor/domain/google";
 import { ConfigProvider, Effect, Layer, Logger, Redacted, Tracer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpRouter } from "effect/http";

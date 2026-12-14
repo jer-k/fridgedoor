@@ -1,5 +1,5 @@
 import { DateValue, Occurrence, TimeZone, UtcValue } from "@fridgedoor/calendar/model";
-import { MemberDetails } from "@fridgedoor/domain/calendar";
+import { MemberDetails } from "@fridgedoor/domain/members";
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";

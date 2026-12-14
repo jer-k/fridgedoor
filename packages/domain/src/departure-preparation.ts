@@ -1,7 +1,8 @@
 import { TimeZone, UtcDateTime } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { CalendarErrors, Id, OccurrenceQuery, TravelMinutes, Version } from "./calendar.ts";
+import { CalendarErrors, OccurrenceQuery, TravelMinutes } from "./calendar.ts";
+import { Id, Version } from "./shared.ts";
 import { PartOfDay } from "./tasks.ts";
 
 const eventParams = { calendarId: Id, uid: Id };

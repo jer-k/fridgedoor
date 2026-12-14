@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
 import { assert, expect, it } from "@effect/vitest";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import {
   DisplayWrite,
   defaultDisplayDetails,
   type DisplayPreferences,
 } from "@fridgedoor/domain/displays";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
 import { Effect, Predicate, Scheduler, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { BrowserHost } from "effect/ui/html";

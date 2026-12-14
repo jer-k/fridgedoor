@@ -15,6 +15,7 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Clock, Config, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
+import { PreparationLinksFollowReorders } from "./departure-preparation.ts";
 import { Household } from "./household.ts";
 import {
   caldavAccountsTable,
@@ -285,4 +286,5 @@ export const initializeDemoData = Effect.gen(function* () {
 
 export const DemoInitialization = Layer.effectDiscard(initializeDemoData).pipe(
   Layer.provide([Household.layer, TaskStore.layer]),
+  Layer.provide(PreparationLinksFollowReorders),
 );

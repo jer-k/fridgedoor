@@ -1,4 +1,4 @@
-import { Member } from "@fridgedoor/domain/calendar";
+import { Member } from "@fridgedoor/domain/members";
 import { TaskRecognition } from "@fridgedoor/domain/task-recognition";
 import { Task } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
