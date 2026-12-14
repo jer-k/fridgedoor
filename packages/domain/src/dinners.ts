@@ -1,7 +1,7 @@
 import { DateString } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { Conflict, NotFound } from "./calendar.ts";
+import { Conflict, NotFound } from "./shared.ts";
 import { ListItemText } from "./lists.ts";
 
 const version = Schema.String.check(Schema.isUUID());

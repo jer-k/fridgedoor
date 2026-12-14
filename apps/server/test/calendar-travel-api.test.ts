@@ -2,12 +2,8 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { calendar, date, event, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import {
-  Conflict,
-  InvalidCalendarRequest,
-  NotFound,
-  ReadOnlyCalendar,
-} from "@fridgedoor/domain/calendar";
+import { InvalidCalendarRequest, ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Result, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -55,7 +51,7 @@ for (const database of databases) {
   layer(server, { buildPerTest: true })(database.name, (it) => {
     it.effect("versions travel separately, retries writes and drops it on guarded deletion", () =>
       Effect.gen(function* () {
-        const { calendars, events } = yield* HttpApiClient.make(FridgedoorApi);
+        const { calendars, events, changes: feed } = yield* HttpApiClient.make(FridgedoorApi);
         const params = { calendarId: "home", uid: "appointment" };
 
         const calendarPayload = {
@@ -86,7 +82,7 @@ for (const database of databases) {
           assert.equal(response.status, 400);
         }
 
-        const changes = yield* events.changes();
+        const changes = yield* feed.stream();
 
         const received = yield* changes.pipe(
           Stream.tap((change) =>

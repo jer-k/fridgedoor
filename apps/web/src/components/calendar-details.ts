@@ -1,5 +1,5 @@
 import type { Occurrence } from "@fridgedoor/calendar/model";
-import type { MemberDetails } from "@fridgedoor/domain/calendar";
+import type { MemberDetails } from "@fridgedoor/domain/members";
 import { type Renderer, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";

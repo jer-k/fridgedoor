@@ -7,8 +7,10 @@ import {
   normalizeIcsFeedUrl,
   syncIcsFeed,
 } from "@fridgedoor/calendar/sync";
-import type { CalendarWrite, IcsFeedAliasSubscription } from "@fridgedoor/domain/calendar";
-import { InvalidCalendarRequest, NotFound, PollIntervalSeconds } from "@fridgedoor/domain/calendar";
+import type { CalendarWrite } from "@fridgedoor/domain/calendar";
+import type { IcsFeedAliasSubscription } from "@fridgedoor/domain/ics-feed-aliases";
+import { InvalidCalendarRequest, PollIntervalSeconds } from "@fridgedoor/domain/calendar";
+import { NotFound } from "@fridgedoor/domain/shared";
 import { Config, Context, Effect, Layer, Predicate, Redacted, Result, Schema } from "effect";
 import { Hex } from "effect/encoding";
 import { HttpClient } from "effect/http";
@@ -26,6 +28,7 @@ import {
 } from "./ics-feed-aliases.ts";
 import { subscriptionsTable } from "./migrations/index.ts";
 import { SyncScheduler } from "./sync-scheduler.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 export const IcsByteLimit = Config.schema(
   Schema.Int.check(Schema.isGreaterThan(0)),
@@ -58,6 +61,7 @@ const makeSubscriptions = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
   const namespace = yield* CalendarNamespace;
   const store = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const household = yield* Household;
   const maxBytes = yield* IcsByteLimit;
   const timeoutMs = yield* RequestTimeout;
@@ -314,7 +318,7 @@ const makeSubscriptions = Effect.gen(function* () {
       previous?.lastError !== state?.lastError ||
       (previous?.lastSyncAt == null && state?.lastSyncAt != null);
 
-    if (!contentChanged && (manual || statusChanged)) yield* store.notifyChange;
+    if (!contentChanged && (manual || statusChanged)) yield* notify;
 
     yield* Effect.fromResult(result);
   });

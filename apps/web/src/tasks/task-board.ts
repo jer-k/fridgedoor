@@ -6,7 +6,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { Menu, Tabs } from "effect/ui/kit";
 import { Placement } from "@fridgedoor/components/dnd";
 import { DragArea } from "#components/drag-area";
-import type { Member } from "@fridgedoor/domain/calendar";
+import type { Member } from "@fridgedoor/domain/members";
 import {
   Task,
   TaskCompletionTarget,

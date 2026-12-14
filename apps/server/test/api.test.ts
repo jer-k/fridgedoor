@@ -9,13 +9,12 @@ import { FridgedoorApi } from "@fridgedoor/domain/api";
 import {
   allocateAppEventUid,
   CalendarFeedUnavailable,
-  Conflict,
   IcsUploadTooLarge,
   InvalidCalendarRequest,
-  NotFound,
   ReadOnlyCalendar,
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import type { DatabaseDialect } from "@fridgedoor/domain/health";
 import {
   AfterCompletionSchedule,
@@ -36,6 +35,7 @@ import { apiLayer } from "../src/api.ts";
 import { ownersTable, subscriptionsTable, taskCompletionsTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
+import { PreparationLinksFollowReorders } from "../src/departure-preparation.ts";
 import { TaskStore } from "../src/tasks/store.ts";
 import { googleUrl, ics, icloudUrl, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 
@@ -397,7 +397,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
             { id: secondId, version: second.version, position: 0 },
           ];
 
-          const stream = yield* client.events.changes();
+          const stream = yield* client.changes.stream();
 
           const events = yield* stream.pipe(
             Stream.tap((event) =>
@@ -961,7 +961,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         const empty = yield* TaskStore.use((store) =>
           store.occurrences({ ...occurrenceRange, members: [] }),
-        ).pipe(Effect.provide(TaskStore.layer));
+        ).pipe(Effect.provide(TaskStore.layer.pipe(Layer.provide(PreparationLinksFollowReorders))));
 
         assert.isTrue(empty.some(({ taskId }) => taskId === unassigned.id));
         const assigned = [personal.id, shared.id, onlyBea.id];
@@ -1323,7 +1323,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
       Effect.gen(function* () {
         const client = yield* HttpApiClient.make(FridgedoorApi);
         const payload = { id: SecureRandom.uuidV4Unsafe(), ...taskDetails() };
-        const stream = yield* client.events.changes();
+        const stream = yield* client.changes.stream();
 
         const changes = yield* stream.pipe(
           Stream.tap((change) =>
@@ -1346,7 +1346,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         const expectChange = <A, E>(write: Effect.Effect<A, E>) =>
           Effect.gen(function* () {
-            const events = yield* client.events.changes();
+            const events = yield* client.changes.stream();
 
             const received = yield* events.pipe(
               Stream.tap((event) => (event === "ready" ? write : Effect.void)),
@@ -1587,7 +1587,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
 
         const expectChange = <A, E>(write: Effect.Effect<A, E>) =>
           Effect.gen(function* () {
-            const stream = yield* client.events.changes();
+            const stream = yield* client.changes.stream();
 
             const changes = yield* stream.pipe(
               Stream.tap((change) => (change === "ready" ? write : Effect.void)),
@@ -2708,7 +2708,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
           "",
         ].join("\r\n");
 
-        const stream = yield* client.events.changes();
+        const stream = yield* client.changes.stream();
 
         const changes = yield* stream.pipe(
           Stream.tap((change) =>

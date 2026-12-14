@@ -1,6 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Conflict } from "@fridgedoor/domain/calendar";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
+import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { WeatherSettingsWrite, type WeatherSettings as Settings } from "@fridgedoor/domain/weather";
 import { Effect, Layer, Predicate, Queue, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";

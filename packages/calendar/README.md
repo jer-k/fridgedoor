@@ -132,9 +132,9 @@ history. Append new migration IDs and preserve shipped migrations.
   is written. `listRemoteItems(calendarId)` returns where each provider
   object is stored, with its ETag, for conditional writes.
 - `changes` is a process-local stream. It emits `ready` once subscribed and
-  `changed` after committed writes. Consecutive notifications may coalesce.
-  `notifyChange` lets a host publish the same signal for its own mutations.
-  Clients can refetch on initial connection and reconnection.
+  `changed` after committed calendar writes. Consecutive notifications may
+  coalesce. Clients can refetch on initial connection and reconnection. A
+  host that has its own data can merge this stream with its own signals.
 
 For the fridgedoor HTTP API, `CALENDAR_ICS_MAX_BYTES` sets the maximum
 `text/calendar` upload and subscription download size in bytes (default 10 MiB). Larger uploads receive 413. The `calendars` and `members` occurrence query filters each accept up

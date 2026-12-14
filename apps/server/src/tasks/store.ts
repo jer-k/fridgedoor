@@ -1,8 +1,6 @@
 import { DateString } from "@fridgedoor/calendar/model";
-import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
-import type { PreparationCompletion } from "@fridgedoor/domain/departure-preparation";
-import { DatabaseUnavailable } from "@fridgedoor/domain/health";
+import { selectIds } from "@fridgedoor/calendar/sql";
+import { Conflict, DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
 import type {
   TaskRecognition,
   TaskRecognitionQuery,
@@ -25,9 +23,7 @@ import {
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
-import { CalendarNamespace } from "../database.ts";
 import {
-  departurePreparationLinksTable,
   membersTable,
   taskAssigneesTable,
   taskCompletionsTable,
@@ -36,7 +32,6 @@ import {
   tasksTable,
   taskViewsTable,
 } from "../migrations/index.ts";
-import { preparationLinks } from "../preparation-links.ts";
 import {
   compareOccurrences,
   completionSlot,
@@ -56,6 +51,7 @@ import {
   type SlotKey,
 } from "./slot-revisions.ts";
 import { versionedTable, type VersionedRow } from "./versioned.ts";
+import { HouseholdChanges } from "../household-changes.ts";
 
 const taskData = Schema.fromJsonString(TaskDetails.mapFields(Struct.omit(["assignees"])));
 
@@ -158,13 +154,27 @@ const isPreparationTask = (task: Task) =>
 const millisecondBound = (instant: Temporal.Instant) =>
   instant.round({ smallestUnit: "millisecond", roundingMode: "ceil" }).epochMilliseconds;
 
+/**
+ * Runs inside a reorder transaction when a linkable task gets a new revision but keeps its
+ * schedule, parts of day and assignees. Areas that reference task revisions use it to keep those
+ * references valid.
+ */
+export class TaskReorderHook extends Context.Service<
+  TaskReorderHook,
+  {
+    readonly positionChanged: (
+      taskId: string,
+      previousVersion: string,
+      nextVersion: string,
+    ) => Effect.Effect<void, SqlError.SqlError>;
+  }
+>()("@fridgedoor/server/TaskReorderHook") {}
+
 const makeTaskStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const store = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
+  const reorderHook = yield* TaskReorderHook;
   const digest = yield* Digest.Digest;
-  const namespace = yield* CalendarNamespace;
-  const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
-  const links = preparationLinks(sql, names.events);
   const tasks = sql(tasksTable);
   const views = sql(taskViewsTable);
   const assignees = sql(taskAssigneesTable);
@@ -191,7 +201,7 @@ const makeTaskStore = Effect.gen(function* () {
   const viewWrites = versionedTable(sql, taskViewsTable);
 
   const write = <A, E>(operation: Effect.Effect<A, E>) =>
-    sql.withTransaction(Effect.tap(operation, () => store.notifyChange));
+    sql.withTransaction(Effect.tap(operation, () => notify));
 
   const taskRows = (filter: Statement.Fragment) => sql<TaskRow>`
     SELECT t.id, t.data, t.version, a.member_id
@@ -319,13 +329,7 @@ const makeTaskStore = Effect.gen(function* () {
           (assignees === undefined || Equal.equals(assignees, task.assignees)) &&
           (partsOfDay === undefined || Equal.equals(partsOfDay, task.partsOfDay))
         ) {
-          yield* sql`
-            UPDATE ${sql(departurePreparationLinksTable)} SET task_version = ${updated.version}
-            WHERE id IN (
-              SELECT l.id ${links}
-              WHERE p.namespace = ${namespace} AND l.task_id = ${id} AND l.task_version = ${version}
-            )
-          `;
+          yield* reorderHook.positionChanged(id, version, updated.version);
         }
       }
     },
@@ -754,7 +758,7 @@ const makeTaskStore = Effect.gen(function* () {
           guard,
         });
 
-        if (shouldNotify) yield* store.notifyChange;
+        if (shouldNotify) yield* notify;
       });
 
       return yield* guard === undefined
@@ -785,13 +789,21 @@ const makeTaskStore = Effect.gen(function* () {
   /** The preparation store holds the task lock and checks the current association and slot before calling this. */
   const applyPreparationCompletion = (
     task: Task,
-    { target, timeZone, status }: typeof PreparationCompletion.Type,
+    {
+      target,
+      timeZone,
+      status,
+    }: {
+      readonly target: TaskCompletionTarget & { readonly memberId: string };
+      readonly timeZone: string;
+      readonly status: "done" | "pending";
+    },
     preparation: PreparationCompletionWrite,
   ) =>
     applyCompletion(task, target, timeZone, status === "pending" ? undefined : status, {
       expectedPersonalSlot: target.memberId,
       preparation,
-    }).pipe(Effect.tap(() => store.notifyChange));
+    }).pipe(Effect.tap(() => notify));
 
   const recognitionRows = (filter: Statement.Fragment) => sql<RecognitionRow>`
     SELECT r.task_id, r.occurrence_key, r.part_of_day, r.member_id, r.completion_version,
@@ -854,7 +866,7 @@ const makeTaskStore = Effect.gen(function* () {
       yield* sql`UPDATE ${recognition} AS r SET starred_at = ${starredAt},
         previous_recognition_version = recognition_version, recognition_version = ${version}
         WHERE ${target}`;
-      yield* store.notifyChange;
+      yield* notify;
 
       return readRecognition({ ...row, recognition_version: version, starred_at: starredAt });
     },

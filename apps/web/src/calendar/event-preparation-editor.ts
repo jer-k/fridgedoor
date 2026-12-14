@@ -5,7 +5,8 @@ import {
   ListPreparationChoices,
 } from "#queries/departure-preparation";
 import { TimeZone, type Occurrence } from "@fridgedoor/calendar/model";
-import { Id, Member } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
+import { Member } from "@fridgedoor/domain/members";
 import {
   PreparationChange,
   PreparationChanged,

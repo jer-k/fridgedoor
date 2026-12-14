@@ -2,12 +2,8 @@ import { assert, describe, it } from "@effect/vitest";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { calendar } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import {
-  Conflict,
-  InvalidCalendarRequest,
-  NotFound,
-  SubscriptionFeedError,
-} from "@fridgedoor/domain/calendar";
+import { InvalidCalendarRequest, SubscriptionFeedError } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { ConfigProvider, Context, Effect, Layer, Logger, Queue, Stream } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";

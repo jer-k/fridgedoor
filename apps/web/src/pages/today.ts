@@ -1,4 +1,4 @@
-import { Id } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Schema } from "effect";
 import { Command, Component, Head, Router } from "effect/ui";
 import { Html } from "effect/ui/html";

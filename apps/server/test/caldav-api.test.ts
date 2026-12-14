@@ -10,7 +10,8 @@ import {
   username,
 } from "@fridgedoor/calendar/testing/caldav";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { NotFound, ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
+import { ReadOnlyCalendar } from "@fridgedoor/domain/calendar";
+import { NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Logger, Redacted, Tracer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpRouter } from "effect/http";

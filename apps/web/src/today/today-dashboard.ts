@@ -20,7 +20,9 @@ import { ListTaskOccurrences } from "#queries/task-board";
 import { ListDepartures } from "#queries/travel";
 import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
-import { Id, type Departure, type Member, type StoredCalendar } from "@fridgedoor/domain/calendar";
+import { type Departure, type StoredCalendar } from "@fridgedoor/domain/calendar";
+import { Id } from "@fridgedoor/domain/shared";
+import { type Member } from "@fridgedoor/domain/members";
 import {
   type VersionedTaskOccurrence,
   TaskCompletionTarget,

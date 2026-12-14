@@ -1,7 +1,8 @@
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
-import { Member, Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Member } from "@fridgedoor/domain/members";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { InvalidTaskRequest, UnknownTaskMember } from "@fridgedoor/domain/tasks";
 import { Schema } from "effect";
 

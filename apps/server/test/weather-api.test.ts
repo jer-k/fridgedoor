@@ -1,7 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
 import {
   weatherAttribution,
   WeatherConfigurationDisabled,
@@ -160,8 +160,8 @@ for (const { dialect, database } of databases) {
 
     it.effect("emits a household change and allows one concurrent write per revision", () =>
       Effect.gen(function* () {
-        const { weather, events } = yield* HttpApiClient.make(FridgedoorApi);
-        const changes = yield* events.changes();
+        const { weather, changes: feed } = yield* HttpApiClient.make(FridgedoorApi);
+        const changes = yield* feed.stream();
 
         const write = (location: typeof WeatherLocation.Type) =>
           weather.updateSettings({ payload: { ...initial, location } }).pipe(Effect.result);

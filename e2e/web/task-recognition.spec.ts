@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext } from "@playwright/test";
 import { Schema } from "effect";
-import { Member } from "../../packages/domain/src/calendar.ts";
+import { Member } from "../../packages/domain/src/members.ts";
 import { TaskRecognition } from "../../packages/domain/src/task-recognition.ts";
 import { OnceSchedule, type TaskDetails } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";

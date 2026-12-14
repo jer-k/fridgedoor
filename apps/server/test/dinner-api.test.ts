@@ -1,7 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { InvalidDinnerRange, dinnerRangeLimit, type DinnerWrite } from "@fridgedoor/domain/dinners";
 import { Effect, Layer, Option, Result, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
@@ -329,7 +329,7 @@ describe.each([
       () =>
         Effect.gen(function* () {
           const api = yield* HttpApiClient.make(FridgedoorApi);
-          const stream = yield* api.events.changes();
+          const stream = yield* api.changes.stream();
           const pull = yield* Stream.toPull(stream);
 
           assert.deepEqual(yield* pull, ["ready"]);

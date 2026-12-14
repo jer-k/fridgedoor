@@ -7,8 +7,7 @@ import {
   HttpApiMiddleware,
   HttpApiSchema,
 } from "effect/http-api";
-import { Conflict } from "./calendar.ts";
-import { DatabaseUnavailable } from "./health.ts";
+import { Conflict, DatabaseUnavailable } from "./shared.ts";
 
 /** Temperature unit for all readings in a forecast. */
 export const WeatherUnit = Schema.Literals(["celsius", "fahrenheit"]);

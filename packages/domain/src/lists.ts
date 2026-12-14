@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { Conflict, NotFound } from "./calendar.ts";
+import { Conflict, NotFound } from "./shared.ts";
 
 /** Opaque identifier for a list, list item, aisle, list template or batch request. */
 export const ListId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,128}$/u));

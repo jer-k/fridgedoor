@@ -1,7 +1,8 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Conflict, NotFound, type Change } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
+import type { Change } from "@fridgedoor/domain/changes";
 import { kitchenTimerMaxDurationMs } from "@fridgedoor/domain/kitchen-timers";
 import {
   Clock,
@@ -543,8 +544,8 @@ describe.each([
       () =>
         Effect.gen(function* () {
           const time = yield* ServerTime;
-          const { kitchenTimers, events } = yield* HttpApiClient.make(FridgedoorApi);
-          const stream = yield* events.changes();
+          const { kitchenTimers, changes: feed } = yield* HttpApiClient.make(FridgedoorApi);
+          const stream = yield* feed.stream();
           const changes = yield* Queue.unbounded<typeof Change.Type>();
           const next = Queue.take(changes).pipe(Effect.timeout("2 seconds"));
 

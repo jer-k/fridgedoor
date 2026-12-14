@@ -1,5 +1,6 @@
 import { Query } from "effect/ui";
-import { DatabaseUnavailable, Health } from "@fridgedoor/domain/health";
+import { Health } from "@fridgedoor/domain/health";
+import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect } from "effect";
 import { Api } from "../services/api.ts";
 

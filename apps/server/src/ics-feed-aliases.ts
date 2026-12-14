@@ -1,4 +1,4 @@
-import type { IcsFeedAlias } from "@fridgedoor/domain/calendar";
+import type { IcsFeedAlias } from "@fridgedoor/domain/ics-feed-aliases";
 import { Context, type Redacted } from "effect";
 
 export type PrivateIcsFeedAlias = typeof IcsFeedAlias.Type & {

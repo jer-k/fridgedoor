@@ -1,5 +1,5 @@
 import type { Occurrence } from "@fridgedoor/calendar/model";
-import type { MemberDetails } from "@fridgedoor/domain/calendar";
+import type { MemberDetails } from "@fridgedoor/domain/members";
 import { DateTime } from "effect";
 import type { Html } from "effect/ui/html";
 import { MemberAvatar } from "./member-avatar.ts";

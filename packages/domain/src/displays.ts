@@ -1,7 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { Conflict } from "./calendar.ts";
-import { DatabaseUnavailable } from "./health.ts";
+import { Conflict, DatabaseUnavailable } from "./shared.ts";
 
 /** Random UUID generated once by a browser installation or direct client. */
 export const DisplayId = Schema.String.check(Schema.isUUID(4), Schema.isLowercased());

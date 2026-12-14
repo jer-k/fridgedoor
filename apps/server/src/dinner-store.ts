@@ -1,5 +1,4 @@
-import { CalendarStore } from "@fridgedoor/calendar/sql";
-import { Conflict, NotFound } from "@fridgedoor/domain/calendar";
+import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import {
   dinnerRangeLimit,
   InvalidDinnerRange,
@@ -13,6 +12,7 @@ import { SecureRandom } from "effect/crypto";
 import { SqlClient, type Statement } from "effect/sql";
 import { Temporal } from "temporal-polyfill";
 import { dinnersTable, mealsTable } from "./migrations/index.ts";
+import { HouseholdChanges } from "./household-changes.ts";
 
 const mealData = Schema.fromJsonString(
   Schema.Struct({
@@ -73,7 +73,7 @@ const readDinner = Effect.fn(function* (
 
 const makeDinnerStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const { notifyChange } = yield* CalendarStore;
+  const { notify } = yield* HouseholdChanges;
   const dinners = sql(dinnersTable);
   const meals = sql(mealsTable);
 
@@ -131,7 +131,7 @@ const makeDinnerStore = Effect.gen(function* () {
         `;
 
       if (written !== undefined) {
-        yield* notifyChange;
+        yield* notify;
 
         return yield* readMeal(id, written.data, written.version);
       }
@@ -219,7 +219,7 @@ const makeDinnerStore = Effect.gen(function* () {
       const [current] = yield* dinnerRows(sql`WHERE d.date = ${date}`);
 
       if (written !== undefined) {
-        yield* notifyChange;
+        yield* notify;
 
         return yield* readDinner(date, current);
       }

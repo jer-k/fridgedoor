@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { Conflict } from "@fridgedoor/domain/calendar";
+import { Conflict } from "@fridgedoor/domain/shared";
 import {
   PreparationChecklist,
   PreparationCompletion,

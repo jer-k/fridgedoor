@@ -1,7 +1,9 @@
 import { ListCalendars, ListEventOccurrences, type CalendarReadFailed } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { Calendar, TimeZone } from "@fridgedoor/calendar/model";
-import { Id, StoredCalendar, Version, type Member } from "@fridgedoor/domain/calendar";
+import { StoredCalendar } from "@fridgedoor/domain/calendar";
+import { Id, Version } from "@fridgedoor/domain/shared";
+import { type Member } from "@fridgedoor/domain/members";
 import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
