@@ -1,6 +1,10 @@
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import { Clock, Effect, Semaphore } from "effect";
-import { syncScheduleRetryMillis, type SyncDriver, type SyncScheduler } from "../sync-scheduler.ts";
+import {
+  syncScheduleRetryMillis,
+  type SyncDriver,
+  type SyncScheduler,
+} from "../feeds/sync-scheduler.ts";
 
 export const runAlarm = (scheduler: Pick<SyncScheduler["Service"], "runStep" | "reschedule">) =>
   scheduler.runStep.pipe(

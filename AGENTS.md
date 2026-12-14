@@ -42,6 +42,10 @@ apps/web          Effect UI app (Vite)
 - [Domain map](docs/domain-map.md) maps each household area to its contract,
   server code, tables and screens, and lists known structural issues. Update it
   when you add, move or split an area.
+- In `apps/server/src`, each household area has a folder named for it, as
+  in `countdowns/`. `api.ts` holds its handlers, `store.ts` its SQL and
+  `service.ts` rules that span Stores or other areas. Keep handlers thin.
+  `api.ts`, `database.ts` and `demo-data.ts` at the root compose the areas.
 - In `apps/web`, follow Effect UI's "Organizing an Effect UI app" guide: `queries/`,
   `components/`, `pages/` mirroring URLs, and feature folders holding their
   own services and components. Commands live in the file of the component

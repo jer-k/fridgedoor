@@ -3,7 +3,7 @@ import { IcsFeedError } from "@fridgedoor/calendar/sync";
 import { Config, Context, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { lookup } from "node:dns";
-import { IcsFeedPolicy } from "../feed-policy.ts";
+import { IcsFeedPolicy } from "../feeds/feed-policy.ts";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 
 const ipFamily = (address: string): "ipv4" | "ipv6" | undefined => {

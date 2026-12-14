@@ -21,7 +21,7 @@ import {
   listTemplateItemsTable,
   listTemplatesTable,
 } from "../migrations/lists.ts";
-import { HouseholdChanges } from "../household-changes.ts";
+import { HouseholdChanges } from "../changes/household-changes.ts";
 
 interface ListRow extends SharedList {
   readonly original_name: string;

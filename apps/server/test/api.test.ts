@@ -30,12 +30,12 @@ import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient, Statement } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { SyncScheduler } from "../src/sync-scheduler.ts";
+import { SyncScheduler } from "../src/feeds/sync-scheduler.ts";
 import { apiLayer } from "../src/api.ts";
 import { ownersTable, subscriptionsTable, taskCompletionsTable } from "../src/migrations/index.ts";
 import { layerUrl } from "../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../src/node/ics-feed-network.ts";
-import { PreparationLinksFollowReorders } from "../src/departure-preparation.ts";
+import { PreparationLinksFollowReorders } from "../src/departure-preparation/store.ts";
 import { TaskStore } from "../src/tasks/store.ts";
 import { googleUrl, ics, icloudUrl, makeFakeFeed, vevent } from "./fake-ics-feed.ts";
 

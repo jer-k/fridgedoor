@@ -15,8 +15,8 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Clock, Config, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
-import { PreparationLinksFollowReorders } from "./departure-preparation.ts";
-import { Household } from "./household.ts";
+import { PreparationLinksFollowReorders } from "./departure-preparation/store.ts";
+import { Household } from "./calendars/household.ts";
 import {
   caldavAccountsTable,
   demoInitializationTable,
