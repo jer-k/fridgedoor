@@ -2,7 +2,8 @@ import { CalendarStore, InvalidTablePrefix } from "@fridgedoor/calendar/sql";
 import { Config, Context, Effect, Layer } from "effect";
 import { Migrator, type SqlClient } from "effect/sql";
 import { HouseholdChanges } from "./household-changes.ts";
-import { eventTravelTable, migrations } from "./migrations/index.ts";
+import { deleteEventTravel } from "./calendar-travel-cleanup.ts";
+import { migrations } from "./migrations/index.ts";
 
 export class CalendarNamespace extends Context.Service<CalendarNamespace, string>()(
   "@fridgedoor/server/CalendarNamespace",
@@ -35,14 +36,7 @@ export const migratedDatabase = <E, R>(
 
       const calendarStore = CalendarStore.layerMigrated({
         tablePrefix: prefix,
-        onDelete: (sql, calendarId, uid) => {
-          const series = uid === undefined ? sql`` : sql`AND uid = ${uid}`;
-
-          return sql`DELETE FROM ${sql(eventTravelTable)}
-              WHERE namespace = ${prefix} AND calendar_id = ${calendarId} ${series}`.pipe(
-            Effect.asVoid,
-          );
-        },
+        onDelete: deleteEventTravel(prefix),
       });
 
       return Layer.mergeAll(
