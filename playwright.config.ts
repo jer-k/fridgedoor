@@ -19,6 +19,10 @@ const cloudflareSpec = "cloudflare.spec.ts";
 
 const cloudflareURL = "http://127.0.0.1:4176";
 
+const mcpPort = 4177;
+
+export const cloudflareMcpURL = `http://127.0.0.1:${mcpPort}/mcp`;
+
 const staticWorkbenchSpec = "static-workbench.spec.ts";
 
 /**
@@ -186,6 +190,18 @@ const cloudflareServer = {
   gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5000 },
 };
 
+const mcpServer = {
+  command: "pnpm exec alchemy dev --config alchemy.mcp.ts --stage e2e",
+  env: {
+    FRIDGEDOOR_MCP_DEV_PORT: String(mcpPort),
+    FRIDGEDOOR_API_URL: cloudflareURL,
+    ALCHEMY_HOME: ".alchemy/e2e-mcp-home",
+  },
+  port: mcpPort,
+  timeout: 60_000,
+  gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5000 },
+};
+
 export default defineConfig({
   testDir: "./e2e",
   ...(suite === "app" && { testMatch: [...appSpecs, cloudflareSpec] }),
@@ -196,6 +212,6 @@ export default defineConfig({
   webServer: [
     ...(suite === "app" || suite === "cloudflare" ? [] : [workbenchServer, staticWorkbenchServer]),
     ...(suite === "components" || suite === "cloudflare" ? [] : appServers),
-    ...(suite === "components" ? [] : [cloudflareServer]),
+    ...(suite === "components" ? [] : [cloudflareServer, mcpServer]),
   ],
 });

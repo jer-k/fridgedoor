@@ -52,13 +52,14 @@ jobs:
           node --input-type=module <<'JS'
           import { isEffect } from "effect/Effect";
           import app from "./alchemy.app.ts";
+          import mcp from "./alchemy.mcp.ts";
           import storybook from "./alchemy.storybook.ts";
 
           const { PR_NUMBER, PREVIEW_STAGE } = process.env;
           if (!/^[1-9][0-9]*$/.test(PR_NUMBER ?? "") || PREVIEW_STAGE !== `pr-${PR_NUMBER}`) {
             throw new Error(`Expected the Preview stage for PR ${PR_NUMBER}, got ${PREVIEW_STAGE}`);
           }
-          for (const [stack, name] of [[app, "fridgedoor-app"], [storybook, "fridgedoor-storybook"]]) {
+          for (const [stack, name] of [[app, "fridgedoor-app"], [mcp, "fridgedoor-mcp"], [storybook, "fridgedoor-storybook"]]) {
             if (!isEffect(stack) || stack.stackName !== name) {
               throw new Error(`Expected Alchemy stack ${name}, got ${stack?.stackName}`);
             }
@@ -98,6 +99,39 @@ jobs:
             done
             echo "url=$url" >> "$GITHUB_OUTPUT"
           fi
+      - name: Apply MCP Preview change
+        id: mcp
+        if: ${{ !cancelled() && steps.target.outcome == 'success' && (github.event.action == 'closed' || steps.preview.outcome == 'success') }}
+        env:
+          ALCHEMY_HOME: ${{ runner.temp }}/alchemy
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_WORKERS_SUBDOMAIN: ${{ vars.FRIDGEDOOR_WORKERS_SUBDOMAIN }}
+        run: |
+          if [[ "$PR_ACTION" == closed ]]; then
+            pnpm mcp:destroy --stage "$PREVIEW_STAGE" --yes
+          else
+            pnpm mcp:preview --stage "$PREVIEW_STAGE" --yes
+            expected_url="https://$PREVIEW_STAGE-fridgedoor-mcp.$CLOUDFLARE_WORKERS_SUBDOMAIN.workers.dev"
+            url=$(pnpm exec alchemy state read --config alchemy.mcp.ts --log-level error \
+              "fridgedoor-mcp/$PREVIEW_STAGE/output" |
+              jq -er --arg expected "$expected_url" '.url | select(. == $expected)')
+            payload='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"members_list","arguments":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"fridgedoor-ci","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}'
+            for attempt in $(seq 1 24); do
+              if curl -fsS --max-time 10 "${url%/}/mcp" \
+                -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+                -H 'MCP-Protocol-Version: 2026-07-28' -H 'MCP-Method: tools/call' -H 'MCP-Name: members_list' \
+                --data "$payload" | jq -e '.result.structuredContent.members | type == "array"' >/dev/null; then
+                break
+              fi
+              if [[ "$attempt" == 24 ]]; then
+                echo "::error::The MCP Preview at $url could not read its app Preview. Check Preview URLs and the target app."
+                exit 1
+              fi
+              sleep 5
+            done
+            echo "url=${url%/}/mcp" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build Storybook
         id: storybook-build
         if: ${{ !cancelled() && steps.target.outcome == 'success' && github.event.action != 'closed' }}
@@ -136,6 +170,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          MCP_URL: ${{ steps.mcp.outputs.url }}
+          MCP_OUTCOME: ${{ steps.mcp.outcome }}
           STORYBOOK_URL: ${{ steps.storybook.outputs.url }}
           PREVIEW_OUTCOME: ${{ steps.preview.outcome }}
           STORYBOOK_OUTCOME: ${{ steps.storybook.outcome }}
@@ -157,6 +193,11 @@ jobs:
             else
               printf '\nThe Worker Preview cleanup failed, so it may still be live. See [the workflow run](%s).\n' "$run_url" >> "$body"
             fi
+            if [[ "$MCP_OUTCOME" == success ]]; then
+              printf '\nThe MCP Preview was removed.\n' >> "$body"
+            else
+              printf '\nThe MCP Preview cleanup failed, so it may still be live. See [the workflow run](%s).\n' "$run_url" >> "$body"
+            fi
             if [[ "$STORYBOOK_OUTCOME" == success ]]; then
               printf '\nThe Storybook Preview was removed.\n' >> "$body"
             else
@@ -169,6 +210,11 @@ jobs:
             else
               printf '\nThe Worker Preview failed to deploy `%s`. See [the workflow run](%s).\n' \
                 "${PR_HEAD:0:7}" "$run_url" >> "$body"
+            fi
+            if [[ -n "$MCP_URL" ]]; then
+              printf '\n[MCP endpoint](%s) for the demo household.\n' "$MCP_URL" >> "$body"
+            else
+              printf '\nThe MCP Preview is unavailable. See [the workflow run](%s).\n' "$run_url" >> "$body"
             fi
             if [[ -n "$STORYBOOK_URL" ]]; then
               printf '\n[Open Storybook](%s) for `%s`.\n' "$STORYBOOK_URL" "${PR_HEAD:0:7}" >> "$body"
