@@ -28,9 +28,11 @@ export const taskTools = [
   }),
   task("remove", "tasks_delete", { description: "Delete a chore using its current revision." }),
   task("reorder", "tasks_reorder", {
-    description: "Change chore positions in one operation using each chore's revision.",
+    description:
+      "Change chore positions, assignees or day parts in one operation using each chore's revision.",
     payloadField: "order",
     fields: { order: "List of task IDs, observed revisions and new numeric positions." },
+    destructive: true,
   }),
   task("occurrences", "tasks_occurrences", {
     description:
@@ -50,6 +52,7 @@ export const taskTools = [
     description:
       "Mark an occurrence slot done or skipped using the board time zone. Use the occurrence key and slot from a current board read.",
     fields: { ...guard, partOfDay: "Slot's part of day, or null for an anytime slot." },
+    destructive: true,
   }),
   task("undo", "tasks_undo", {
     description:
@@ -79,5 +82,6 @@ export const taskTools = [
     description:
       "Set recognition for an existing completed slot using the completion and recognition revisions.",
     idempotent: true,
+    destructive: true,
   }),
 ];

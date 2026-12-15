@@ -61,6 +61,17 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
     });
     assert.include(hints("calendar_events_remove_local"), { destructiveHint: true });
     assert.include(hints("calendars_delete"), { destructiveHint: true });
+
+    for (const name of [
+      "departure_preparation_set_completion",
+      "tasks_reorder",
+      "tasks_complete",
+      "task_recognition_set",
+      "lists_assign_item_aisle",
+    ]) {
+      assert.include(hints(name), { destructiveHint: true }, name);
+    }
+
     assert.include(hints("weather_get"), { readOnlyHint: true, openWorldHint: true });
   }),
 );

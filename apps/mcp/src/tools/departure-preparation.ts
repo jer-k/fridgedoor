@@ -28,7 +28,8 @@ export const preparationTools = [
   }),
   preparation("setCompletion", "departure_preparation_set_completion", {
     description:
-      "Complete, skip or undo a linked chore together with its checklist entry. Reuse the operation ID and arguments on retry.",
+      "Complete or undo a linked chore together with its checklist entry. Reuse the operation ID and arguments on retry.",
     idempotent: true,
+    destructive: true,
   }),
 ];

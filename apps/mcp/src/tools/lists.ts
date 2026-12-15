@@ -80,6 +80,7 @@ export const listTools = [
   list("assignItemAisle", "lists_assign_item_aisle", {
     description: "Move an item to an aisle, or clear its assignment with a null aisle ID.",
     idempotent: true,
+    destructive: true,
   }),
   template("list", "list_templates_list", {
     description: "List saved list templates and revisions.",
