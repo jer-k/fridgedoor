@@ -126,14 +126,26 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 
 - **API first**: define new household operations as typed Effect `HttpApi`
   endpoints in `packages/domain` before building their UI. Put validation,
-  persistence and retry or conflict handling on the server so other clients,
-  including the MCP server, can use the same operations. Document each
-  contract and exercise it directly over HTTP without a browser.
+  persistence and retry or conflict handling on the server so the web app
+  and the MCP server use the same operations. Document each contract and
+  exercise it directly over HTTP without a browser.
 
-- **MCP tools**: `apps/mcp` derives Effect MCP tool schemas from
-  `FridgedoorApi` and calls it through the typed HTTP client. Use stable
-  snake_case names, object results and one tool or exclusion per endpoint.
-  Keep each MCP Preview pointed at its matching app Preview. See [MCP](docs/mcp.md).
+- **MCP support**: every new or changed endpoint ships with its MCP tool in
+  the same change. `apps/mcp` derives tool schemas from `FridgedoorApi` and
+  calls it through the typed HTTP client, so the API stays the source of
+  truth. Add the tool to the area's file in `apps/mcp/src/tools/`, with a
+  stable snake_case name, a description written for an agent, field
+  guidance and accurate destructive and idempotent hints. Return objects,
+  and name the field for an array or union result. Exclude an endpoint only
+  for credentials, OAuth or account management, bulk file payloads,
+  long-lived streams or operational checks, and record why in `exclusions`.
+  The coverage test fails when an endpoint has neither a tool nor an
+  exclusion. Give each new domain error recovery advice in
+  `apps/mcp/src/tool-error.ts`, and allowlist any fields that help an agent
+  recover. Otherwise agents see a generic `ApiError`. Update the tool table
+  in `docs/mcp.md` and any affected skill, then run
+  `pnpm --filter @fridgedoor/mcp embed-skills`. Keep each MCP Preview
+  pointed at its matching app Preview. See [MCP](docs/mcp.md).
 
 - **Calendar library**: keep `packages/calendar` independent of fridgedoor and
   free of Node APIs. The root and ICS exports are pure and use a plain JSON

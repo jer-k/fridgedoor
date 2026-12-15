@@ -150,6 +150,9 @@ Select the endpoint in the corresponding file under
 description, field guidance and operation hints. Declare a field name for a
 non-object result or a body that needs nesting. The coverage test requires
 every API endpoint to have exactly one tool or an explicit exclusion.
+For a new domain error, add recovery advice and allowlist any useful fields
+in [tool-error.ts](../apps/mcp/src/tool-error.ts). Otherwise the tool reports
+a generic `ApiError`.
 Update the tool list here and any affected skills. After editing a skill,
 run `pnpm --filter @fridgedoor/mcp embed-skills` and format the generated
 module. The package tests verify the embedded bytes against the Markdown.
