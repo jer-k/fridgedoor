@@ -10,6 +10,10 @@ enough time for a failure report.
   package test and a Docker smoke test. The Vitest job always supplies
   `TEST_DATABASE_URL`. Database suites register SQLite unconditionally and
   add Postgres when that variable is set. Keep testing each API over HTTP.
+- The Vitest projects `@fridgedoor/web-ui`, `@fridgedoor/components-ui` and
+  `@fridgedoor/calendar-ui` run headless Effect UI tests in threads that
+  reuse imported modules across files. DOM tests (including files that mix
+  DOM and headless tests), server tests and SQL tests keep file isolation.
 - On pull requests and pushes to main, E2E runs the quick matrix. Chromium
   covers the phone app and portrait tablet workbench. WebKit covers the wall.
   Both also run the landscape theme checks. Chromium exercises the task spec
