@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "../../tsconfig.base.json",
+  "include": ["src", "test", "scripts", "package.json"],
+  "references": [{ "path": "../../packages/domain" }],
+  "compilerOptions": {
+    "types": ["node", "@cloudflare/workers-types"],
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "DOM.AsyncIterable"]
+  }
+}

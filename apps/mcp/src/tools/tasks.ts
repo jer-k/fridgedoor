@@ -1,0 +1,83 @@
+import { area } from "../endpoint-tool.ts";
+
+const task = area("tasks");
+
+const view = area("taskViews");
+
+const recognition = area("taskRecognition");
+
+const guard = {
+  guard:
+    "Optional observed task, slot and actor guard. Reuse its operation ID and original arguments on retry.",
+};
+
+export const taskTools = [
+  task("list", "tasks_list", {
+    description: "List chore definitions, schedules, assignees and revisions.",
+    output: "tasks",
+  }),
+  task("get", "tasks_get", { description: "Read a chore definition and its current revision." }),
+  task("create", "tasks_create", {
+    description:
+      "Create a chore with a client-generated ID, local schedule, assignees and completion rule.",
+  }),
+  task("update", "tasks_update", {
+    description:
+      "Replace a chore definition using its latest revision. Schedule changes may affect existing occurrences.",
+    destructive: true,
+  }),
+  task("remove", "tasks_delete", { description: "Delete a chore using its current revision." }),
+  task("reorder", "tasks_reorder", {
+    description: "Change chore positions in one operation using each chore's revision.",
+    payloadField: "order",
+    fields: { order: "List of task IDs, observed revisions and new numeric positions." },
+  }),
+  task("occurrences", "tasks_occurrences", {
+    description:
+      "Expand chores in a half-open instant range on the board. Unfinished one-offs and current after-completion cycles can carry forward.",
+    fields: {
+      from: "Inclusive start instant with explicit offset.",
+      to: "Exclusive end instant with explicit offset.",
+      members: "Optional member filter of up to 200 IDs.",
+    },
+    output: "occurrences",
+  }),
+  task("routine", "tasks_routine", {
+    description:
+      "Read a member's routine for one local date, including steps and the current completion guards.",
+  }),
+  task("complete", "tasks_complete", {
+    description:
+      "Mark an occurrence slot done or skipped using the board time zone. Use the occurrence key and slot from a current board read.",
+    fields: { ...guard, partOfDay: "Slot's part of day, or null for an anytime slot." },
+  }),
+  task("undo", "tasks_undo", {
+    description:
+      "Undo an occurrence slot in the board time zone. An after-completion cycle cannot be undone once a later cycle has activity.",
+    fields: { ...guard, partOfDay: "Slot's part of day. Omit it for an anytime slot." },
+    conflictAdvice:
+      "Refresh the chore and slot. If a later after-completion cycle has activity, the earlier cycle cannot be undone.",
+  }),
+  view("list", "task_views_list", {
+    description: "List saved task board filters and their revisions.",
+    output: "views",
+  }),
+  view("create", "task_views_create", {
+    description: "Save a task board view with a client-generated ID.",
+  }),
+  view("update", "task_views_update", {
+    description: "Replace a saved task board view using its current revision.",
+  }),
+  view("remove", "task_views_delete", {
+    description: "Delete a custom task board view using its current revision.",
+  }),
+  recognition("list", "task_recognition_list", {
+    description: "Read completion recognition, optionally filtered by task or member.",
+    output: "recognition",
+  }),
+  recognition("set", "task_recognition_set", {
+    description:
+      "Set recognition for an existing completed slot using the completion and recognition revisions.",
+    idempotent: true,
+  }),
+];

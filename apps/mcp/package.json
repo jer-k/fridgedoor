@@ -1,0 +1,19 @@
+{
+  "name": "@fridgedoor/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "scripts": {
+    "embed-skills": "node scripts/embed-skills.ts"
+  },
+  "dependencies": {
+    "@fridgedoor/domain": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261129.1"
+  }
+}
