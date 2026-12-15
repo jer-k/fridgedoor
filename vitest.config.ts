@@ -1,4 +1,11 @@
+import { fileURLToPath } from "node:url";
 import { defaultExclude, defineConfig } from "vitest/config";
+
+const headlessUi = {
+  isolate: false,
+  pool: "threads",
+  setupFiles: fileURLToPath(new URL("./test/support/require-headless-ui.ts", import.meta.url)),
+} as const;
 
 const sceneAndStoryTests = "test/**/*.{scene,story}.test.ts";
 
@@ -42,8 +49,7 @@ export default defineConfig({
           name: "@fridgedoor/calendar-ui",
           root: "packages/calendar",
           include: calendarUiTests,
-          isolate: false,
-          pool: "threads",
+          ...headlessUi,
         },
       },
       {
@@ -59,8 +65,7 @@ export default defineConfig({
           name: "@fridgedoor/components-ui",
           root: "packages/components",
           include: componentUiTests,
-          isolate: false,
-          pool: "threads",
+          ...headlessUi,
         },
       },
       {
@@ -90,8 +95,7 @@ export default defineConfig({
           name: "@fridgedoor/web-ui",
           root: "apps/web",
           include: webUiTests,
-          isolate: false,
-          pool: "threads",
+          ...headlessUi,
         },
       },
       {

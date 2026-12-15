@@ -14,6 +14,8 @@ enough time for a failure report.
   `@fridgedoor/calendar-ui` run headless Effect UI tests in threads that
   reuse imported modules across files. DOM tests (including files that mix
   DOM and headless tests), server tests and SQL tests keep file isolation.
+  The setup guard rejects DOM tests in the headless projects, so add new DOM
+  files to the headless UI glob exclusions in `vitest.config.ts` to keep them isolated.
 - On pull requests and pushes to main, E2E runs the quick matrix. Chromium
   covers the phone app and portrait tablet workbench. WebKit covers the wall.
   Both also run the landscape theme checks. Chromium exercises the task spec
