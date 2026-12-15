@@ -13,7 +13,8 @@ export const serverInfo = {
   version: packageInfo.version,
   instructions:
     "Use the household board's IANA time zone for local dates, calendar ranges and chore slots. " +
-    "Tool failures set isError with a code and recovery message. Code-mode clients may throw. " +
+    "Reuse a timeZone supplied by the user or earlier context. If none is known, ask the user for their household time zone. Do not infer it from server time. " +
+    "Tool failures set isError with a code, available details and a recovery message. Code-mode clients may throw. " +
     "See the household-basics, plan-dinners and chores-check-in skills.",
 };
 

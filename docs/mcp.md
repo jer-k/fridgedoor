@@ -44,7 +44,7 @@ forward the caller's credentials.
 
 ## Tool contract
 
-Tool names are stable snake_case identifiers built from the area and operation.
+The server exposes 91 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -61,10 +61,18 @@ day boundaries. Check the tool's date format and range semantics. Calendar
 and occurrence reads have their own time-zone fields.
 
 Domain and transport failures set `isError` and return a text block with
-the error code and a short recovery message. Code-mode clients may throw.
-After a conflict, refetch and review the current state. Invalid tool arguments
-return an error with field diagnostics. Tool descriptions and annotations
-identify reads, destructive writes and idempotent operations.
+the error code, available detail and recovery guidance. `structuredContent`
+also includes the code and message, plus allowlisted fields such as a resource
+ID or schema issues with field paths when available. Code-mode clients may
+throw. After a conflict, refetch and review the current state. Tool descriptions
+and annotations identify reads, destructive writes and idempotent operations.
+
+### Known gaps
+
+The board time zone lives in the browser. Reuse a time zone supplied by the
+user or earlier context. If none is available, ask the user for their household
+time zone. Server time cannot establish it. A household time zone setting
+in the API would let agents retrieve it directly.
 
 ### Retries and result size
 
@@ -86,8 +94,7 @@ data include `members_list`, `calendars_list`, `calendar_events_list`,
 template reads return all captured lines. Calendar, departure and task
 occurrence reads accept time windows, and a day or window can still contain
 many rows. `dinners_list` is limited to 31 dates. Feed aliases return all
-configured aliases. Provider calendar discovery returns the upstream
-collection in one response.
+configured aliases.
 
 ### Tools by area
 
@@ -100,8 +107,7 @@ collection in one response.
 | Dinners                        | `dinners_list`, `dinners_get`, `dinners_set`                                                                                                                                                                                                                                                       |
 | Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update`                                                                                                                                                                                                                                          |
 | Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`                                                                                                                                                                                                    |
-| Google Calendar                | `google_status`, `google_calendars_list`                                                                                                                                                                                                                                                           |
-| CalDAV                         | `caldav_calendars_list`                                                                                                                                                                                                                                                                            |
+| Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                    |
 | ICS feed aliases               | `ics_feed_aliases_list`                                                                                                                                                                                                                                                                            |
 | Kitchen timers                 | `kitchen_timers_list`, `kitchen_timers_get`, `kitchen_timers_start`, `kitchen_timers_pause`, `kitchen_timers_resume`, `kitchen_timers_cancel`, `kitchen_timers_dismiss`                                                                                                                            |
 | Lists                          | `lists_list`, `lists_create`, `lists_get`, `lists_update`, `lists_delete`, `lists_add_item`, `lists_add_items`, `lists_update_item`, `lists_delete_item`, `lists_get_grouped`, `lists_create_aisle`, `lists_update_aisle`, `lists_delete_aisle`, `lists_reorder_aisles`, `lists_assign_item_aisle` |
@@ -118,13 +124,13 @@ collection in one response.
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `google.startAuthorization`, `google.completeAuthorization`                                                                | Browser OAuth flow and authorization credentials |
 | `google.listAccounts`, `google.connect`, `google.disconnect`, `caldav.listAccounts`, `caldav.connect`, `caldav.disconnect` | Account management and credentials               |
+| `google.listCalendars`, `caldav.listCalendars`                                                                             | Require account IDs that tools cannot discover   |
 | `calendars.importIcs`, `calendars.exportIcs`                                                                               | Bulk ICS payloads                                |
 | `icsFeedAliases.subscribe`                                                                                                 | Private feed subscription provisioning           |
 | `changes.stream`                                                                                                           | Long-lived subscription                          |
 | `system.health`                                                                                                            | Operational health check                         |
 
-Individual provider discovery tools take a known account ID. The calendar API
-returns source metadata and sync status with feed URLs omitted.
+The calendar API returns source metadata and sync status with feed URLs omitted.
 
 ## Skills
 
