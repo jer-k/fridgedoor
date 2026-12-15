@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
+import { SubscriptionFeedError } from "@fridgedoor/domain/calendar";
 import { Effect, Layer } from "effect";
 import { McpTest, Skill } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
@@ -60,7 +61,7 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
     });
     assert.include(hints("calendar_events_remove_local"), { destructiveHint: true });
     assert.include(hints("calendars_delete"), { destructiveHint: true });
-    assert.include(hints("caldav_calendars_list"), { readOnlyHint: true, openWorldHint: true });
+    assert.include(hints("weather_get"), { readOnlyHint: true, openWorldHint: true });
   }),
 );
 
@@ -73,7 +74,37 @@ it.effect("returns a scrubbed MCP tool error on HTTP transport failure", () =>
       JSON.stringify(result.content),
       /HttpClientError: The household API request failed/,
     );
-    assert.notInclude(JSON.stringify(result.content), "private transport diagnostic");
+    assert.deepInclude(result.structuredContent, { code: "HttpClientError" });
+    assert.notInclude(JSON.stringify(result), "private transport diagnostic");
+  }),
+);
+
+it.effect("withholds provider diagnostics that might contain a feed URL", () =>
+  Effect.gen(function* () {
+    const secret = "https://feed.example/?token=private-token";
+
+    const feedFailure: typeof fetch = () =>
+      Promise.resolve(
+        Response.json(new SubscriptionFeedError({ message: `Unable to fetch ${secret}` }), {
+          status: 422,
+        }),
+      );
+
+    const layer = registrations("https://household.example").pipe(
+      Layer.provide(FetchHttpClient.layer),
+      Layer.provide(Layer.succeed(FetchHttpClient.Fetch, feedFailure)),
+    );
+
+    const client = yield* McpTest.makeClient(layer, { protocols });
+
+    const result = yield* client.callTool({
+      name: "calendars_refresh",
+      arguments: { calendarId: "feed" },
+    });
+
+    assert.isTrue(result.isError);
+    assert.deepInclude(result.structuredContent, { code: "SubscriptionFeedError" });
+    assert.notInclude(JSON.stringify(result), secret);
   }),
 );
 

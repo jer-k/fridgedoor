@@ -86,7 +86,7 @@ function deriveInput(endpoint: Endpoint, metadata: Metadata) {
 
   function addPart(key: Part, schema: Codec, nestedField?: string) {
     const wire = SchemaAST.toEncoded(schema.ast);
-    const decode = Schema.decodeUnknownEffect(schema);
+    const decode = Schema.decodeUnknownEffect(schema, { reportInput: false, errors: "all" });
 
     if (nestedField !== undefined) {
       addField(nestedField, wire);
@@ -173,6 +173,7 @@ export function endpointTool(
     parameters: input.schema,
     success: output.schema,
     failure: HouseholdToolError,
+    failureMode: "return",
   })
     .annotate(Tool.Readonly, readonly)
     .annotate(Tool.Destructive, metadata.destructive ?? endpoint.method === "DELETE")

@@ -1,13 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import { UtcValue } from "@fridgedoor/calendar/model";
-import { makeFakeCalDav, password, username } from "@fridgedoor/calendar/testing/caldav";
-import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
-import { Clock, Effect, JsonSchema, Layer, Redacted, Schema, SchemaRepresentation } from "effect";
+import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
 import { McpClient, type McpSchema, McpTest } from "effect/ai";
-import { FetchHttpClient, type HttpClient, HttpRouter } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import { FetchHttpClient, HttpRouter } from "effect/http";
 import { TestClock } from "effect/testing";
 import { apiLayer } from "../../src/api.ts";
 import { IcsFeedPolicy } from "../../src/feeds/feed-policy.ts";
@@ -43,10 +40,7 @@ const icsClient = FetchHttpClient.layer.pipe(
   Layer.provide(Layer.succeed(FetchHttpClient.Fetch, feedFetch)),
 );
 
-const apiTransport = Effect.fnUntraced(function* (
-  pg: string | undefined,
-  feedClient: Layer.Layer<HttpClient.HttpClient> = icsClient,
-) {
+const apiTransport = Effect.fnUntraced(function* (pg: string | undefined) {
   const database = pg === undefined ? ":memory:" : yield* isolatedPostgresUrl(pg);
   const clock = yield* TestClock.make();
 
@@ -54,7 +48,7 @@ const apiTransport = Effect.fnUntraced(function* (
     layerUrl(database),
     idleScheduler,
     Layer.succeed(IcsFeedPolicy, { checkDestination: () => Effect.void }),
-    feedClient,
+    icsClient,
   );
 
   const api = yield* Effect.acquireRelease(
@@ -84,23 +78,16 @@ describe.each([
 ])("MCP household HTTP integration on $dialect", ({ pg }) => {
   it.effect("lists public tools and validates successful results across household areas", () =>
     Effect.gen(function* () {
-      const fake = makeFakeCalDav({ icloud: true });
-      const { layer } = yield* apiTransport(pg, fake.layer);
-      const api = yield* HttpApiClient.make(FridgedoorApi, { baseUrl }).pipe(Effect.provide(layer));
-
-      const caldav = yield* api.caldav.connect({
-        payload: { kind: "icloud", username, password: Redacted.make(password) },
-      });
+      const { layer } = yield* apiTransport(pg);
 
       const client = yield* McpTest.makeClient(registrations(baseUrl).pipe(Layer.provide(layer)), {
         protocols,
       });
 
       const { tools } = yield* client.listTools();
-      assert.notInclude(
-        tools.map(({ name }) => name),
-        "google_list_accounts",
-      );
+      const names = tools.map(({ name }) => name);
+      assert.notInclude(names, "google_calendars_list");
+      assert.notInclude(names, "caldav_calendars_list");
       assert.isFalse(
         tools.some(({ name }) =>
           /health|stream|authorization|connect|import|export|subscribe|accounts/.test(name),
@@ -166,16 +153,6 @@ describe.each([
       yield* call("displays_get", { id: crypto.randomUUID() });
       yield* call("ics_feed_aliases_list");
       yield* call("google_status");
-      assert.deepEqual(yield* call("caldav_calendars_list", { accountId: caldav.id }), {
-        calendars: [
-          {
-            href: fake.collection,
-            displayName: "Family & friends",
-            color: "#FFAABBFF",
-            supportsSyncCollection: true,
-          },
-        ],
-      });
       yield* call("weather_get");
       yield* call("countdowns_create", { id: "party", name: "Party", date: date.from });
       yield* call("kitchen_timers_start", {
@@ -237,7 +214,31 @@ describe.each([
         /ReadOnlyCalendar:.*Use a local calendar/,
       );
 
-      yield* call("members_get", { memberId: "unknown" }, /NotFound:.*use a current ID/);
+      const missing = yield* call(
+        "members_get",
+        { memberId: "unknown" },
+        /NotFound:.*unknown.*use a current ID/,
+      );
+
+      assert.deepInclude(missing.structuredContent, { code: "NotFound", id: "unknown" });
+
+      const invalidSchedule = yield* call(
+        "displays_set_night_schedule",
+        {
+          id: crypto.randomUUID(),
+          version: 0,
+          enabled: true,
+          start: "22:00",
+          end: "22:00",
+        },
+        /SchemaError:.*different start and end times/,
+      );
+
+      assert.deepInclude(invalidSchedule.structuredContent, {
+        code: "SchemaError",
+        issues: [{ path: [], message: "Expected different start and end times" }],
+      });
+
       yield* clock.setTime(Date.parse("2032-01-01T09:00:00Z"));
       yield* call("tasks_create", {
         id: "chore",
@@ -250,6 +251,18 @@ describe.each([
       });
 
       const target = { taskId: "chore", timeZone: "UTC" };
+
+      const invalidTask = yield* call(
+        "tasks_complete",
+        { ...target, occurrenceKey: "wrong-cycle", status: "done", partOfDay: null },
+        /InvalidTaskRequest: The occurrence key does not identify a valid task cycle/,
+      );
+
+      assert.deepInclude(invalidTask.structuredContent, {
+        code: "InvalidTaskRequest",
+        detail: "The occurrence key does not identify a valid task cycle",
+      });
+
       yield* call("tasks_complete", {
         ...target,
         occurrenceKey: "2032-01-01",
@@ -271,7 +284,7 @@ describe.each([
     }),
   );
 
-  it.effect("serves the skills extension and SKILL.md resources over the real HTTP transport", () =>
+  it.effect("serves structured errors and skills over the real HTTP transport", () =>
     Effect.gen(function* () {
       const { layer } = yield* apiTransport(pg);
 
@@ -295,6 +308,16 @@ describe.each([
 
       yield* Effect.gen(function* () {
         const client = yield* McpClient.McpClient;
+        const tool = (yield* client.listTools()).find(({ name }) => name === "members_get");
+        assert.isDefined(tool);
+
+        const result = yield* client.callTool({ tool, arguments: { memberId: "missing-member" } });
+        assert.isTrue(result.isError);
+        assert.deepInclude(result.structuredContent, {
+          code: "NotFound",
+          id: "missing-member",
+        });
+
         const skills = yield* client.listSkills();
         assert.sameMembers(
           skills.map((skill) => skill.frontmatter.name),
