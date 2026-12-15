@@ -52,19 +52,26 @@ jobs:
           node --input-type=module <<'JS'
           import { isEffect } from "effect/Effect";
           import app from "./alchemy.app.ts";
-          import mcp from "./alchemy.mcp.ts";
+          import { existsSync } from "node:fs";
           import storybook from "./alchemy.storybook.ts";
 
           const { PR_NUMBER, PREVIEW_STAGE } = process.env;
           if (!/^[1-9][0-9]*$/.test(PR_NUMBER ?? "") || PREVIEW_STAGE !== `pr-${PR_NUMBER}`) {
             throw new Error(`Expected the Preview stage for PR ${PR_NUMBER}, got ${PREVIEW_STAGE}`);
           }
-          for (const [stack, name] of [[app, "fridgedoor-app"], [mcp, "fridgedoor-mcp"], [storybook, "fridgedoor-storybook"]]) {
+          const stacks = [[app, "fridgedoor-app"], [storybook, "fridgedoor-storybook"]];
+          if (process.env.PR_ACTION !== "closed" || existsSync("alchemy.mcp.ts")) {
+            stacks.push([(await import("./alchemy.mcp.ts")).default, "fridgedoor-mcp"]);
+          }
+          for (const [stack, name] of stacks) {
             if (!isEffect(stack) || stack.stackName !== name) {
               throw new Error(`Expected Alchemy stack ${name}, got ${stack?.stackName}`);
             }
           }
           JS
+          if [[ "$PR_ACTION" == closed && ! -f alchemy.mcp.ts ]]; then
+            echo "mcp_fallback=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build
         if: steps.pr.outputs.current == 'true' && github.event.action != 'closed'
         run: pnpm build
@@ -99,16 +106,43 @@ jobs:
             done
             echo "url=$url" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/checkout@v6
+        if: ${{ !cancelled() && steps.target.outputs.mcp_fallback == 'true' }}
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: mcp-preview-cleanup
+          persist-credentials: false
+      - name: Prepare MCP cleanup from PR head
+        id: mcp-fallback
+        if: ${{ !cancelled() && steps.target.outputs.mcp_fallback == 'true' }}
+        working-directory: mcp-preview-cleanup
+        run: |
+          if [[ ! -f alchemy.mcp.ts ]]; then
+            echo "::error::MCP Preview cleanup skipped because neither checkout contains alchemy.mcp.ts."
+            exit 1
+          fi
+          pnpm install --frozen-lockfile
+          node --input-type=module <<'JS'
+          import { isEffect } from "effect/Effect";
+          import mcp from "./alchemy.mcp.ts";
+
+          if (!isEffect(mcp) || mcp.stackName !== "fridgedoor-mcp") {
+            throw new Error("Expected the fridgedoor-mcp Alchemy stack");
+          }
+          JS
       - name: Apply MCP Preview change
         id: mcp
-        if: ${{ !cancelled() && steps.target.outcome == 'success' && (github.event.action == 'closed' || steps.preview.outcome == 'success') }}
+        if: ${{ !cancelled() && steps.target.outcome == 'success' && (github.event.action == 'closed' || steps.preview.outcome == 'success') && (steps.target.outputs.mcp_fallback != 'true' || steps.mcp-fallback.outcome == 'success') }}
         env:
+          APP_PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          MCP_CLEANUP_FROM_HEAD: ${{ steps.target.outputs.mcp_fallback }}
           ALCHEMY_HOME: ${{ runner.temp }}/alchemy
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_WORKERS_SUBDOMAIN: ${{ vars.FRIDGEDOOR_WORKERS_SUBDOMAIN }}
         run: |
           if [[ "$PR_ACTION" == closed ]]; then
+            if [[ "$MCP_CLEANUP_FROM_HEAD" == true ]]; then cd mcp-preview-cleanup; fi
             pnpm mcp:destroy --stage "$PREVIEW_STAGE" --yes
           else
             pnpm mcp:preview --stage "$PREVIEW_STAGE" --yes
@@ -116,22 +150,12 @@ jobs:
             url=$(pnpm exec alchemy state read --config alchemy.mcp.ts --log-level error \
               "fridgedoor-mcp/$PREVIEW_STAGE/output" |
               jq -er --arg expected "$expected_url" '.url | select(. == $expected)')
-            payload='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"members_list","arguments":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"fridgedoor-ci","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}'
-            for attempt in $(seq 1 24); do
-              if curl -fsS --max-time 10 "${url%/}/mcp" \
-                -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-                -H 'MCP-Protocol-Version: 2026-07-28' -H 'MCP-Method: tools/call' -H 'MCP-Name: members_list' \
-                --data "$payload" | jq -e '.result.structuredContent.members | type == "array"' >/dev/null; then
-                break
-              fi
-              if [[ "$attempt" == 24 ]]; then
-                echo "::error::The MCP Preview at $url could not read its app Preview. Check Preview URLs and the target app."
-                exit 1
-              fi
-              sleep 5
-            done
+            MCP_PREVIEW_URL="$url" bash .github/scripts/probe-mcp-preview.sh
             echo "url=${url%/}/mcp" >> "$GITHUB_OUTPUT"
           fi
+      - name: Report incomplete MCP cleanup
+        if: ${{ always() && github.event.action == 'closed' && steps.pr.outputs.current == 'true' && steps.mcp.outcome != 'success' }}
+        run: echo "::warning::MCP Preview cleanup did not complete. Check the fridgedoor-mcp Worker's Previews tab."
       - name: Build Storybook
         id: storybook-build
         if: ${{ !cancelled() && steps.target.outcome == 'success' && github.event.action != 'closed' }}

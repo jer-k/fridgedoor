@@ -20,8 +20,11 @@ The [MCP server](mcp.md) uses a separate `fridgedoor-mcp` Alchemy stack.
 Its base endpoint is `https://fridgedoor-mcp.<subdomain>.workers.dev/mcp`
 and a PR gets `https://pr-<number>-fridgedoor-mcp.<subdomain>.workers.dev/mcp`.
 Each MCP stage sends HTTP requests to its corresponding app stage. The PR
-workflow deploys MCP after the app, verifies an MCP read through the app,
-and removes the MCP Preview when the PR closes.
+workflow deploys MCP after the app and verifies routing by creating a
+temporary member through the app Preview, reading it through MCP, and
+deleting it through the app Preview. When the PR closes, the workflow
+removes the MCP Preview. It uses the PR head's MCP stack if the default
+branch lacks that stack.
 
 ## Public deployments
 
