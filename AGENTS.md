@@ -35,6 +35,7 @@ apps/server       Runtime-independent HttpApi, migrations and feed scheduler
 apps/server/src/node  Node HTTP, database and feed adapters, and Google loopback CLI
 apps/server/src/cloudflare  Worker entry, Durable Object and alarms
 apps/web          Effect UI app (Vite)
+apps/mcp          Household MCP server and separate Cloudflare Worker
 ```
 
 - `@fridgedoor/domain` has no build step. Import it by subpath, as in
@@ -67,6 +68,10 @@ pnpm install
 FRIDGEDOOR_DEMO_DATA=true pnpm dev  # seed a fresh local demo household
 pnpm dev          # server on :3000 and Vite on :5173 (proxies /api)
 pnpm dev:cloudflare  # local Worker and Durable Object on :1337
+pnpm dev:mcp  # separate MCP Worker on :1338, targets the app Worker by default
+pnpm mcp:deploy  # update the public base MCP Worker
+pnpm mcp:preview --stage pr-42
+pnpm mcp:destroy --stage pr-42
 pnpm app:deploy  # update the public base main Worker
 pnpm app:preview --stage pr-42  # deploy a public Preview
 pnpm app:destroy --stage pr-42
@@ -96,9 +101,9 @@ scenario on representative devices, repeats selected workflows on Postgres
 and tests both workerd stores. Nightly and manual E2E runs exercise every
 combination. Local Playwright defaults to the full matrix. See
 [CI coverage](docs/ci.md) for project selection and local commands.
-`deploy-main.yml` deploys the app and Storybook base Workers from `main`.
-`preview.yml` deploys and cleans up both named Previews for same-repository
-PRs and links them in one PR comment. Both workflows publish public URLs.
+`deploy-main.yml` deploys the app, MCP and Storybook base Workers from `main`.
+`preview.yml` deploys and cleans up the named Previews for same-repository
+PRs and links them in one PR comment. The workflows publish public URLs.
 App PR Previews start with demo data.
 Set `E2E_SUITE=components` or `E2E_SUITE=app` to run one group locally.
 Set `E2E_SUITE=cloudflare` to run just the workerd smoke test.
@@ -122,8 +127,13 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
 - **API first**: define new household operations as typed Effect `HttpApi`
   endpoints in `packages/domain` before building their UI. Put validation,
   persistence and retry or conflict handling on the server so other clients,
-  including a future MCP server, can use the same operations. Document each
+  including the MCP server, can use the same operations. Document each
   contract and exercise it directly over HTTP without a browser.
+
+- **MCP tools**: `apps/mcp` derives Effect MCP tool schemas from
+  `FridgedoorApi` and calls it through the typed HTTP client. Use stable
+  snake_case names, object results and one tool or exclusion per endpoint.
+  Keep each MCP Preview pointed at its matching app Preview. See [MCP](docs/mcp.md).
 
 - **Calendar library**: keep `packages/calendar` independent of fridgedoor and
   free of Node APIs. The root and ICS exports are pure and use a plain JSON

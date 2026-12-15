@@ -17,7 +17,7 @@ Use it before changing an area to answer three questions:
 | --------- | -------------------------------------------------------------------------- | ------------------------------ |
 | Libraries | `packages/calendar`, `packages/components`, `packages/storybook-effect-ui` | No other workspace package     |
 | Contract  | `packages/domain`                                                          | `@fridgedoor/calendar` only    |
-| Apps      | `apps/server`, `apps/web`                                                  | The contract and the libraries |
+| Apps      | `apps/server`, `apps/web`, `apps/mcp`                                      | The contract and the libraries |
 
 The libraries know nothing about fridgedoor. Every area follows the same
 path through the other two tiers:
@@ -28,7 +28,9 @@ path through the other two tiers:
    that runs the SQL.
 3. In `apps/web/src`, a query in `queries/` reads the group, and a Command in
    a feature folder writes to it.
-4. After every write, the [household change stream](#change-stream) tells
+4. [MCP tools](mcp.md) in `apps/mcp/src/tools/` derive their schemas from
+   the same groups and call them over HTTP through the typed API client.
+5. After every write, the [household change stream](#change-stream) tells
    open screens to refetch.
 
 ## Areas
