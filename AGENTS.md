@@ -94,6 +94,18 @@ pnpm storybook:destroy --stage pr-42
 
 Before you call work done, run `pnpm check`. Merging requires `pnpm verify`.
 
+**Preview verification**: before a PR is ready for review or merge, check
+every change it makes on its Previews and attach the evidence to the PR.
+Open the PR as a draft, and wait until the Preview comment names the head
+commit. Capture screenshots of changed screens at each affected size and a
+short MP4 of each changed flow. Use the Storybook Preview for components,
+and request and response transcripts for API and MCP changes. Put the
+evidence in a `## Verification` section of the PR description, uploaded
+with `gh pr edit --body-file ... --attach ...` (GitHub CLI 2.99 or later).
+Keep the files outside the repository. Verify again after a push that
+changes behavior. A change with no runtime effect says so instead. See
+[Preview verification](docs/preview-verification.md).
+
 CI runs static checks, one Vitest job with both SQLite and Postgres, the
 Storybook package test and the Docker smoke test in `check.yml`. On PRs
 and pushes to main, `e2e.yml` runs the quick matrix. It runs every browser
