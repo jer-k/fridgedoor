@@ -10,6 +10,9 @@ enough time for a failure report.
   package test and a Docker smoke test. The Vitest job always supplies
   `TEST_DATABASE_URL`. Database suites register SQLite unconditionally and
   add Postgres when that variable is set. Keep testing each API over HTTP.
+  The MCP package checks that every API endpoint has a tool or a documented
+  exclusion. The server integration exercises MCP tools against the real
+  HTTP API on both databases.
 - The Vitest projects `@fridgedoor/web-ui`, `@fridgedoor/components-ui` and
   `@fridgedoor/calendar-ui` run headless Effect UI tests in threads that
   reuse imported modules across files. DOM tests (including files that mix
@@ -21,7 +24,8 @@ enough time for a failure report.
   Both also run the landscape theme checks. Chromium exercises the task spec
   on a portrait tablet for native touch on both databases. The static
   workbench runs once. The workerd suite runs on Durable Object SQLite and
-  Hyperdrive Postgres, including the ordered roster cases.
+  Hyperdrive Postgres, including the ordered roster cases. The smoke starts
+  both Workers and checks that an MCP write is visible through the app API.
 - The full E2E matrix runs nightly at 09:23 UTC and from **Actions → E2E →
   Run workflow**. It includes every supported project on both Node stores,
   all workbench sizes and both workerd stores. Use it before releases and
@@ -56,6 +60,7 @@ settings](cloudflare.md). The smoke tests write data.
 
 ```sh
 pnpm build
+E2E_SUITE=cloudflare pnpm test:e2e
 E2E_MATRIX=quick E2E_SUITE=app pnpm test:e2e --workers=2
 E2E_MATRIX=quick E2E_SUITE=components pnpm test:e2e --workers=2
 ```

@@ -1,0 +1,335 @@
+import { assert, describe, it } from "@effect/vitest";
+import { UtcValue } from "@fridgedoor/calendar/model";
+import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
+import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
+import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
+import { McpClient, type McpSchema, McpTest } from "effect/ai";
+import { FetchHttpClient, HttpRouter } from "effect/http";
+import { TestClock } from "effect/testing";
+import { apiLayer } from "../../src/api.ts";
+import { IcsFeedPolicy } from "../../src/feeds/feed-policy.ts";
+import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
+import { layerUrl } from "../../src/node/database.ts";
+import { isolatedPostgresUrl } from "../isolated-postgres.ts";
+
+const baseUrl = "https://household.example";
+
+const mcpUrl = "https://mcp.example/mcp";
+
+const idleScheduler = SyncScheduler.layer({
+  start: () => Effect.void,
+  reschedule: () => Effect.void,
+});
+
+const icsSnapshot = [
+  "BEGIN:VCALENDAR",
+  "VERSION:2.0",
+  "PRODID:-//fridgedoor//test//EN",
+  "BEGIN:VEVENT",
+  "UID:meeting",
+  "DTSTART:20320101T090000Z",
+  "SUMMARY:Meeting",
+  "END:VEVENT",
+  "END:VCALENDAR",
+].join("\r\n");
+
+const feedFetch: typeof fetch = () =>
+  Promise.resolve(new Response(icsSnapshot, { headers: { "content-type": "text/calendar" } }));
+
+const icsClient = FetchHttpClient.layer.pipe(
+  Layer.provide(Layer.succeed(FetchHttpClient.Fetch, feedFetch)),
+);
+
+const apiTransport = Effect.fnUntraced(function* (pg: string | undefined) {
+  const database = pg === undefined ? ":memory:" : yield* isolatedPostgresUrl(pg);
+  const clock = yield* TestClock.make();
+
+  const platform = Layer.mergeAll(
+    layerUrl(database),
+    idleScheduler,
+    Layer.succeed(IcsFeedPolicy, { checkDestination: () => Effect.void }),
+    icsClient,
+  );
+
+  const api = yield* Effect.acquireRelease(
+    Effect.sync(() =>
+      HttpRouter.toWebHandler(apiLayer(platform), {
+        disableLogger: true,
+        middleware: Effect.provideService(Clock.Clock, clock),
+      }),
+    ),
+    (api) => Effect.promise(api.dispose),
+  );
+
+  const fetchApi: typeof fetch = (input, init) => api.handler(new Request(input, init));
+
+  const layer = FetchHttpClient.layer.pipe(
+    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchApi)),
+  );
+
+  return { clock, layer };
+});
+
+const pg = process.env["TEST_DATABASE_URL"];
+
+describe.each([
+  { dialect: "SQLite", pg: undefined },
+  ...(pg === undefined ? [] : [{ dialect: "Postgres", pg }]),
+])("MCP household HTTP integration on $dialect", ({ pg }) => {
+  it.effect("lists public tools and validates successful results across household areas", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* apiTransport(pg);
+
+      const client = yield* McpTest.makeClient(registrations(baseUrl).pipe(Layer.provide(layer)), {
+        protocols,
+      });
+
+      const { tools } = yield* client.listTools();
+      const names = tools.map(({ name }) => name);
+      assert.notInclude(names, "google_calendars_list");
+      assert.notInclude(names, "caldav_calendars_list");
+      assert.isFalse(
+        tools.some(({ name }) =>
+          /health|stream|authorization|connect|import|export|subscribe|accounts/.test(name),
+        ),
+      );
+
+      const call = Effect.fnUntraced(function* (
+        name: string,
+        args?: NonNullable<(typeof McpSchema.CallTool.payloadSchema.Type)["arguments"]>,
+      ) {
+        const tool = tools.find((tool) => tool.name === name);
+        assert.isDefined(tool?.outputSchema);
+
+        const schema = SchemaRepresentation.fromJsonSchemaDocument(
+          JsonSchema.fromSchemaDraft2020_12(tool.outputSchema),
+          { patterns: "apply" },
+        );
+
+        const result = yield* client.callTool({ name, arguments: args ?? {} });
+        assert.isFalse(result.isError, JSON.stringify(result.content));
+        assert.isTrue(Schema.is(schema)(result.structuredContent), name);
+
+        return result.structuredContent;
+      });
+
+      const date = { from: "2032-01-01", to: "2032-01-02" };
+      const range = { from: "2032-01-01T00:00:00Z", to: "2032-01-02T00:00:00Z", timeZone: "UTC" };
+      assert.deepEqual(yield* call("calendars_list"), { calendars: [] });
+      yield* call("calendars_create", {
+        value: { id: "home", name: "Home", colour: "blue", timeZone: "UTC" },
+        source: "local",
+        ownerId: null,
+      });
+      yield* call("calendar_events_create", {
+        calendarId: "home",
+        event: {
+          calendarId: "home",
+          uid: "meeting",
+          title: "Meeting",
+          start: UtcValue.make({ value: "2032-01-01T09:00:00Z" }),
+        },
+        overrides: [],
+      });
+      yield* call("calendar_occurrences_list", { ...range, calendars: ["home"] });
+      yield* call("departure_preparation_get", { calendarId: "home", uid: "meeting" });
+      yield* call("members_create", { id: "sam", name: "Sam", colour: "blue" });
+      yield* call("task_views_list");
+      yield* call("task_recognition_list");
+      yield* call("tasks_occurrences", { ...range, members: ["sam"] });
+      yield* call("lists_create", { id: "shop", name: "Groceries" });
+      assert.deepEqual(
+        yield* call("lists_add_items", {
+          listId: "shop",
+          requestId: "batch-one",
+          items: [{ id: "rice", text: "Rice" }],
+          skipActiveDuplicates: true,
+        }),
+        { added: ["rice"], skipped: [] },
+      );
+      yield* call("list_templates_list");
+      yield* call("dinners_list", date);
+      yield* call("meals_create", { id: "soup", name: "Soup", ingredients: ["Rice"] });
+      yield* call("displays_get", { id: crypto.randomUUID() });
+      yield* call("ics_feed_aliases_list");
+      yield* call("google_status");
+      yield* call("weather_get");
+      yield* call("countdowns_create", { id: "party", name: "Party", date: date.from });
+      yield* call("kitchen_timers_start", {
+        id: crypto.randomUUID(),
+        name: "Rice",
+        durationMs: 20_000,
+      });
+    }),
+  );
+
+  it.effect("returns domain errors as MCP tool errors with recovery messages", () =>
+    Effect.gen(function* () {
+      const { clock, layer } = yield* apiTransport(pg);
+
+      const client = yield* McpTest.makeClient(registrations(baseUrl).pipe(Layer.provide(layer)), {
+        protocols,
+      });
+
+      function* call(
+        name: string,
+        args: NonNullable<(typeof McpSchema.CallTool.payloadSchema.Type)["arguments"]>,
+        error?: RegExp,
+      ) {
+        const result = yield* client.callTool({ name, arguments: args ?? {} });
+
+        if (error) {
+          assert.isTrue(result.isError);
+          assert.match(JSON.stringify(result.content), error);
+        } else {
+          assert.isFalse(result.isError, JSON.stringify(result.content));
+        }
+
+        return result;
+      }
+
+      const secretUrl = "https://feed.example/events?token=private-demo-value";
+
+      const calendar = yield* call("calendars_create", {
+        value: { id: "feed", name: "Feed", colour: "blue", timeZone: "UTC" },
+        source: "ics",
+        ownerId: null,
+        url: secretUrl,
+      });
+
+      assert.notInclude(JSON.stringify(calendar), "private-demo-value");
+
+      yield* call(
+        "calendar_events_create",
+        {
+          calendarId: "feed",
+          event: {
+            calendarId: "feed",
+            uid: "local",
+            title: "Meeting",
+            start: UtcValue.make({ value: "2032-01-01T09:00:00Z" }),
+          },
+          overrides: [],
+        },
+        /ReadOnlyCalendar:.*Use a local calendar/,
+      );
+
+      const missing = yield* call(
+        "members_get",
+        { memberId: "unknown" },
+        /NotFound:.*unknown.*use a current ID/,
+      );
+
+      assert.deepInclude(missing.structuredContent, { code: "NotFound", id: "unknown" });
+
+      const invalidSchedule = yield* call(
+        "displays_set_night_schedule",
+        {
+          id: crypto.randomUUID(),
+          version: 0,
+          enabled: true,
+          start: "22:00",
+          end: "22:00",
+        },
+        /SchemaError:.*different start and end times/,
+      );
+
+      assert.deepInclude(invalidSchedule.structuredContent, {
+        code: "SchemaError",
+        issues: [{ path: [], message: "Expected different start and end times" }],
+      });
+
+      yield* clock.setTime(Date.parse("2032-01-01T09:00:00Z"));
+      yield* call("tasks_create", {
+        id: "chore",
+        title: "Water plants",
+        schedule: AfterCompletionSchedule.make({ start: "2032-01-01", everyDays: 1 }),
+        assignees: [],
+        completion: "each",
+        partsOfDay: [],
+        position: 0,
+      });
+
+      const target = { taskId: "chore", timeZone: "UTC" };
+
+      const invalidTask = yield* call(
+        "tasks_complete",
+        { ...target, occurrenceKey: "wrong-cycle", status: "done", partOfDay: null },
+        /InvalidTaskRequest: The occurrence key does not identify a valid task cycle/,
+      );
+
+      assert.deepInclude(invalidTask.structuredContent, {
+        code: "InvalidTaskRequest",
+        detail: "The occurrence key does not identify a valid task cycle",
+      });
+
+      yield* call("tasks_complete", {
+        ...target,
+        occurrenceKey: "2032-01-01",
+        status: "done",
+        partOfDay: null,
+      });
+      yield* clock.setTime(Date.parse("2032-01-02T09:00:00Z"));
+      yield* call("tasks_complete", {
+        ...target,
+        occurrenceKey: "2032-01-02",
+        status: "done",
+        partOfDay: null,
+      });
+      yield* call(
+        "tasks_undo",
+        { ...target, occurrenceKey: "2032-01-01" },
+        /Conflict:.*later after-completion cycle/,
+      );
+    }),
+  );
+
+  it.effect("serves structured errors and skills over the real HTTP transport", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* apiTransport(pg);
+
+      const app = yield* Effect.acquireRelease(
+        Effect.sync(() => mcpWebHandler(baseUrl, layer)),
+        (app) => Effect.promise(app.dispose),
+      );
+
+      const fetchMcp: typeof fetch = (input, init) => app.handler(new Request(input, init));
+
+      const clientLayer = McpClient.layerHttp({
+        name: "fridgedoor-test",
+        version: "0.0.0",
+        protocol: protocols[0],
+        url: mcpUrl,
+        extensions: { skills: true },
+      }).pipe(
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchMcp)),
+      );
+
+      yield* Effect.gen(function* () {
+        const client = yield* McpClient.McpClient;
+        const tool = (yield* client.listTools()).find(({ name }) => name === "members_get");
+        assert.isDefined(tool);
+
+        const result = yield* client.callTool({ tool, arguments: { memberId: "missing-member" } });
+        assert.isTrue(result.isError);
+        assert.deepInclude(result.structuredContent, {
+          code: "NotFound",
+          id: "missing-member",
+        });
+
+        const skills = yield* client.listSkills();
+        assert.sameMembers(
+          skills.map((skill) => skill.frontmatter.name),
+          ["household-basics", "plan-dinners", "chores-check-in"],
+        );
+        const uri = "skill://plan-dinners/SKILL.md";
+        const skill = yield* client.getSkill({ uri });
+        assert.equal(skill.frontmatter.name, "plan-dinners");
+        assert.match(JSON.stringify(skill), /sha256:[a-f0-9]{64}/);
+        const resource = yield* client.readResource({ uri });
+        assert.match(JSON.stringify(resource.contents), /lists_add_items/);
+      }).pipe(Effect.provide(clientLayer));
+    }),
+  );
+});

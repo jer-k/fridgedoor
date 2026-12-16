@@ -9,6 +9,10 @@ import {
   type TaskOccurrence,
 } from "../../packages/domain/src/tasks.ts";
 import { expect, test } from "@playwright/test";
+import { Effect, Layer, Schema } from "effect";
+import { McpClient, McpProtocol } from "effect/ai";
+import { FetchHttpClient } from "effect/http";
+import { cloudflareMcpURL } from "../../playwright.config.ts";
 
 test("serves the SPA and allows task completion, undo and reordering without signing in on workerd", async ({
   request,
@@ -588,5 +592,59 @@ test("filters travel departures at the calendar and member ID limits", async ({ 
     });
 
     expect(removed.ok()).toBe(true);
+  }
+});
+
+test("lists and calls MCP tools on workerd against the stage app API", async ({ request }) => {
+  const layer = McpClient.layerHttp({
+    name: "fridgedoor-workerd-smoke",
+    version: "0.0.0",
+    url: cloudflareMcpURL,
+    protocol: McpProtocol.v2026_07_28,
+  }).pipe(Layer.provide(FetchHttpClient.layer));
+
+  const id = crypto.randomUUID();
+
+  const member = await Effect.runPromise(
+    Effect.gen(function* () {
+      const client = yield* McpClient.McpClient;
+      const tools = yield* client.listTools();
+      const list = tools.find(({ name }) => name === "members_list");
+      const create = tools.find(({ name }) => name === "members_create");
+
+      if (!list || !create) return yield* Effect.die("Missing member tools");
+
+      const result = yield* client.callTool({ tool: list });
+      expect(result.structuredContent).toEqual({ members: expect.any(Array) });
+
+      return yield* client.callTool({
+        tool: create,
+        schema: Schema.Struct({
+          id: Schema.String,
+          name: Schema.String,
+          colour: Schema.String,
+          version: Schema.String,
+        }),
+        arguments: { id, name: "MCP smoke member", colour: "blue" },
+      });
+    }).pipe(Effect.provide(layer)),
+  );
+
+  const path = `/api/members/${id}`;
+
+  try {
+    const saved = await request.get(path);
+    expect(saved.status()).toBe(200);
+    expect(await saved.json()).toEqual(member);
+
+    const browserRequest = await request.get(cloudflareMcpURL, {
+      headers: { Origin: "https://browser.example" },
+    });
+
+    expect(browserRequest.status()).toBe(403);
+  } finally {
+    expect((await request.delete(path, { params: { version: member.version } })).status()).toBe(
+      204,
+    );
   }
 });

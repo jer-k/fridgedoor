@@ -3,6 +3,7 @@
   "extends": "../../tsconfig.base.json",
   "include": ["src", "test"],
   "references": [
+    { "path": "../mcp" },
     { "path": "../../packages/domain" },
     { "path": "../../packages/calendar" },
     { "path": "../../packages/calendar/tsconfig.test.json" }

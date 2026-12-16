@@ -77,6 +77,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: "@fridgedoor/mcp",
+          root: "apps/mcp",
+          include: ["test/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "@fridgedoor/server",
           root: "apps/server",
           include: ["test/**/*.test.ts"],

@@ -6,7 +6,7 @@ named [Worker Preview](https://developers.cloudflare.com/workers/previews/)
 at `https://pr-<number>-fridgedoor.<subdomain>.workers.dev`. A Preview has its
 own code, SPA assets, variables, and household Durable Object namespace.
 Redeploying a Preview keeps its data. Deleting it removes its Durable Object
-storage. GitHub publishes the app and Storybook Preview URLs and the commit
+storage. GitHub publishes the app, MCP and Storybook Preview URLs and the commit
 in one PR comment and updates it after cleanup.
 
 Storybook uses an assets-only Worker in the `fridgedoor-storybook` Alchemy
@@ -16,10 +16,20 @@ Each same-repository PR gets a named Preview at
 The workflow checks that the Preview serves a populated `index.json` before
 adding its link and removes the Preview when the PR closes.
 
+The [MCP server](mcp.md) uses a separate `fridgedoor-mcp` Alchemy stack.
+Its base endpoint is `https://fridgedoor-mcp.<subdomain>.workers.dev/mcp`
+and a PR gets `https://pr-<number>-fridgedoor-mcp.<subdomain>.workers.dev/mcp`.
+Each MCP stage sends HTTP requests to its corresponding app stage. The PR
+workflow deploys MCP after the app and verifies routing by creating a
+temporary member through the app Preview, reading it through MCP, and
+deleting it through the app Preview. When the PR closes, the workflow
+removes the MCP Preview. It uses the PR head's MCP stack if the default
+branch lacks that stack.
+
 ## Public deployments
 
 Anyone with a deployment URL can read and change its data through the app
-or API. PR Previews are for demo data only. Authentication is planned.
+or API and through MCP. PR Previews are for demo data only. Authentication is planned.
 
 ## Trust model
 
@@ -31,7 +41,7 @@ separate Cloudflare account for Previews with its own base Worker and token.
 ## One-time setup
 
 1. Create an account-owned Cloudflare API token for the account that hosts
-   the app and Storybook. The account needs an existing `workers.dev` subdomain.
+   the app, MCP and Storybook. The account needs an existing `workers.dev` subdomain.
    Give the token these permissions.
 
    | Permission    | Level | Scope                       | Used for                                                                                                                                                                                                      |
@@ -55,11 +65,12 @@ separate Cloudflare account for Previews with its own base Worker and token.
    | Variable | `FRIDGEDOOR_WORKERS_SUBDOMAIN` | The account subdomain without `.workers.dev` |
 
 3. Once the workflow is on `main`, open **Actions → Deploy main Worker →
-   Run workflow** and select `main`, or push to `main`. This deploys both
-   base Workers with Preview URLs enabled. The `fridgedoor-storybook` base
-   Worker must exist with Preview URLs enabled before its first PR Preview.
-   You can also create it once by running `pnpm storybook:deploy` locally.
-   Subsequent pushes to `main` update both bases.
+   Run workflow** and select `main`, or push to `main`. This deploys all three
+   base Workers with Preview URLs enabled. The `fridgedoor-storybook` and
+   `fridgedoor-mcp` base Workers must each exist with Preview URLs enabled
+   before their first PR Previews. You can create them with
+   `pnpm storybook:deploy` and `pnpm mcp:deploy`. Subsequent pushes to
+   `main` update all three bases.
 
 Alchemy's pinned release uses the named Worker Preview API, which it
 labels private beta. The base uses `workers.dev` with Preview URLs turned
@@ -109,11 +120,16 @@ interactive Alchemy profile instead, sign in once with
 state in Cloudflare and can discover the account's workers.dev subdomain
 for local deploy commands.
 The GitHub workflows pass the repository variable as Alchemy's
-`CLOUDFLARE_WORKERS_SUBDOMAIN` override.
+`CLOUDFLARE_WORKERS_SUBDOMAIN` override. Set that value for MCP deploys
+and cleanup so the MCP stack can derive the app API origin. MCP Preview
+stages use the `pr-N` form.
 
 ```sh
 pnpm app:preview --stage pr-42
 pnpm app:destroy --stage pr-42
+pnpm mcp:deploy
+pnpm mcp:preview --stage pr-42
+pnpm mcp:destroy --stage pr-42
 pnpm storybook:preview --stage pr-42
 pnpm storybook:destroy --stage pr-42
 ```

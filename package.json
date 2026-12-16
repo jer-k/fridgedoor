@@ -27,6 +27,10 @@
     "app:deploy": "pnpm build && alchemy deploy --config alchemy.app.ts --stage main",
     "app:preview": "pnpm build && alchemy deploy --config alchemy.app.ts",
     "app:destroy": "alchemy destroy --config alchemy.app.ts",
+    "mcp:deploy": "alchemy deploy --config alchemy.mcp.ts --stage main",
+    "mcp:preview": "alchemy deploy --config alchemy.mcp.ts",
+    "mcp:destroy": "alchemy destroy --config alchemy.mcp.ts",
+    "dev:mcp": "alchemy dev --config alchemy.mcp.ts",
     "dev:cloudflare": "pnpm build && alchemy dev --config alchemy.app.ts"
   },
   "devDependencies": {
