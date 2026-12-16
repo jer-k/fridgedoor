@@ -65,7 +65,7 @@ const context = await browser.newContext({
 const page = await context.newPage();
 await page.goto(`${process.env.PREVIEW_URL}/tasks`);
 await page.getByRole("heading", { name: "Tasks" }).waitFor();
-await page.screenshot({ path: `${out}/tasks-phone-portrait.png` });
+await page.screenshot({ path: `${out}/tasks-phone.png` });
 // Drive the changed flow with role locators here.
 await context.close();
 await browser.close();
@@ -103,7 +103,7 @@ Checked on the Preview for `abc1234`.
 
 Completing a chore from Today:
 
-./tasks-flow.mp4
+![Completing a chore](./tasks-flow.mp4)
 ```
 
 ```sh
@@ -113,6 +113,10 @@ gh pr edit 42 --body-file "$out/body.md" \
   --attach "$out/tasks-flow.mp4"
 gh pr view 42 --json body --jq .body
 ```
+
+Reference a video with image syntax too. gh replaces it with the bare asset
+URL, which GitHub renders as a player. A plain path on its own line is not
+recognized, and the video is appended to the end instead.
 
 Paths in the body resolve relative to the body file. Without `--body-file`,
 `--attach` appends to the existing description. Check that every reference
