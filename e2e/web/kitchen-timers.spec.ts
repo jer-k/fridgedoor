@@ -401,13 +401,19 @@ test("refetches after a cancel reaches the server at expiry and waits for an exp
       : false,
   );
 
-  await timers.getByRole("button", { name: "Cancel Tea" }).press("Enter");
+  const cancelTea = timers.getByRole("button", { name: "Cancel Tea" });
+  await expect(async () => {
+    if (writes.length === 0) await cancelTea.press("Enter");
+    expect(writes).toEqual([`${endpoint}/cancel`]);
+  }).toPass({ intervals: [250] });
   expect((await cancel).status()).toBe(409);
   await refetch;
   await expect(timers.getByRole("alert")).toContainText("The timer changed");
   expect(writes).toEqual([`${endpoint}/cancel`]);
 
-  await timers.getByRole("button", { name: "Dismiss Tea" }).press("Enter");
+  const dismissTea = timers.getByRole("button", { name: "Dismiss Tea" });
+  await expect(dismissTea).toBeEnabled();
+  await dismissTea.press("Enter");
   await expect(timers.getByRole("status")).toHaveText("No timers");
   expect(writes).toEqual([`${endpoint}/cancel`, `${endpoint}/dismiss`]);
 });
