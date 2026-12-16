@@ -1,4 +1,29 @@
-import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
+import { defaultExclude, defineConfig } from "vitest/config";
+
+const headlessUi = {
+  isolate: false,
+  pool: "threads",
+  setupFiles: fileURLToPath(new URL("./test/support/require-headless-ui.ts", import.meta.url)),
+} as const;
+
+const sceneAndStoryTests = "test/**/*.{scene,story}.test.ts";
+
+const calendarUiTests = [
+  "test/ui/**/!(month.play).test.ts",
+  "test/*.{play,scene,story}.test.ts",
+  "test/!(ui)/**/*.{play,scene,story}.test.ts",
+];
+
+const componentUiTests = [
+  sceneAndStoryTests,
+  "test/**/!(carousel-rotation|dashboard-grid|idle-detector|marquee|overflow-group|pull-to-refresh|ticker).play.test.ts",
+];
+
+const webUiTests = [
+  sceneAndStoryTests,
+  "test/**/!(display-settings|draggable-week|home|month-view|paged-month|paged-week|today-dashboard-focus|wall-idle-return).play.test.ts",
+];
 
 export default defineConfig({
   test: {
@@ -16,6 +41,15 @@ export default defineConfig({
           name: "@fridgedoor/calendar",
           root: "packages/calendar",
           include: ["test/**/*.test.ts"],
+          exclude: [...defaultExclude, ...calendarUiTests],
+        },
+      },
+      {
+        test: {
+          name: "@fridgedoor/calendar-ui",
+          root: "packages/calendar",
+          include: calendarUiTests,
+          ...headlessUi,
         },
       },
       {
@@ -23,6 +57,15 @@ export default defineConfig({
           name: "@fridgedoor/components",
           root: "packages/components",
           include: ["test/**/*.test.ts"],
+          exclude: [...defaultExclude, ...componentUiTests],
+        },
+      },
+      {
+        test: {
+          name: "@fridgedoor/components-ui",
+          root: "packages/components",
+          include: componentUiTests,
+          ...headlessUi,
         },
       },
       {
@@ -44,6 +87,15 @@ export default defineConfig({
           name: "@fridgedoor/web",
           root: "apps/web",
           include: ["test/**/*.test.ts"],
+          exclude: [...defaultExclude, ...webUiTests],
+        },
+      },
+      {
+        test: {
+          name: "@fridgedoor/web-ui",
+          root: "apps/web",
+          include: webUiTests,
+          ...headlessUi,
         },
       },
       {
