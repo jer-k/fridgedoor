@@ -19,6 +19,7 @@ import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { SystemApi } from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
+import "./settings.css";
 
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
@@ -37,8 +38,12 @@ export const SettingsPageNoDeps = Html.component({
   init: () => ({ locale: Intl.DateTimeFormat().resolvedOptions().locale }),
   update: {},
   head: () => [Head.title("Settings · fridgedoor")],
-  view: (h, { locale }) =>
-    h.div.class("settings-page").children(
+  view: (h, { locale }) => {
+    const page = h.div
+      .class("settings-page")
+      .attr("data-density", h.props.wall ? "wall" : undefined);
+
+    return page.children(
       h.h1("Settings"),
       HouseholdSettings(h, { props: { live: false } }),
       RecognitionSettings(h, { props: { wall: h.props.wall === true } }),
@@ -66,7 +71,8 @@ export const SettingsPageNoDeps = Html.component({
         ),
         h.p(`App version ${webPackage.version}`),
       ),
-    ),
+    );
+  },
 });
 
 export const SettingsPage = SettingsPageNoDeps.pipe(

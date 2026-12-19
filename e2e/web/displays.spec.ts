@@ -23,7 +23,7 @@ test("starts from per-browser preferences and preserves explicit links and task 
   const display = displaySettings(page);
   await expect(display.launch).toHaveValue("tasks");
   await expect(display.density).toHaveValue("standard");
-
+  await expect(display.idle).toHaveCSS("min-block-size", "44px");
   expect((await display.launch.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await display.launch.selectOption("today");
   await expect(display.launch).toBeEnabled();
@@ -34,6 +34,26 @@ test("starts from per-browser preferences and preserves explicit links and task 
   await page.goto("/?view=by-time-of-day");
   await expect(page).toHaveURL(/\/today\?view=by-time-of-day&density=wall$/u);
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings\?view=by-time-of-day&density=wall$/u);
+  await expect(page.locator(".app[data-wall]")).toHaveCount(0);
+
+  const todayLink = page.getByRole("link", { name: "Today" });
+
+  for (const control of [display.idle, display.launch, display.density, todayLink]) {
+    expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  }
+
+  await expect(display.launch).toHaveCSS("font-size", "22px");
+  await expect(todayLink).toHaveAttribute("href", "/today?view=by-time-of-day&density=wall");
+
+  await page.getByRole("button", { name: "Add countdown" }).click();
+  const countdown = page.getByRole("dialog", { name: "New countdown" });
+  expect((await countdown.getByLabel("Name").boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  const saveCountdown = countdown.getByRole("button", { name: "Save countdown" });
+  expect((await saveCountdown.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await countdown.getByRole("button", { name: "Cancel" }).click();
 
   await page.goto("/calendar?date=2026-12-12&calendarView=week");
   await expect(page).toHaveURL(/\/calendar\?date=2026-12-12&calendarView=week$/u);

@@ -29,11 +29,20 @@ test("keeps phone navigation links separate and clears the end of the page @phon
   );
   const footer = page.getByText(/^App version /);
 
-  for (const [width, height, columns, fontSize] of [
+  for (const [width, height, columns, fontSize, wall] of [
     [320, 568, 3, 16],
     [390, 844, 6, 16],
     [390, 844, 3, 24],
+    [320, 500, 2, 24, true],
+    [390, 844, 3, 16, true],
+    [433, 844, 6, 16, true],
+    [401, 844, 6, 14, true],
   ] as const) {
+    if (wall && !page.url().includes("density=wall")) {
+      await page.goto("/settings?density=wall");
+      await expect(footer).toBeVisible();
+    }
+
     await page.setViewportSize({ width, height });
     await page.evaluate(async (size) => {
       document.documentElement.style.fontSize = `${size}px`;
@@ -56,17 +65,40 @@ test("keeps phone navigation links separate and clears the end of the page @phon
     expect(new Set(boxes.map((box) => box.top)).size).toBe(6 / columns);
 
     for (const [index, box] of boxes.entries()) {
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.left).toBeGreaterThanOrEqual(0);
-      expect(box.right).toBeLessThanOrEqual(width);
-      expect(box.textInset).toBeGreaterThanOrEqual(1);
+      expect(box.width).toBeGreaterThanOrEqual(wall ? 56 : 44);
+      expect(box.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+      expect(box.left).toBeGreaterThanOrEqual(wall ? 6 : 0);
+      expect(box.right).toBeLessThanOrEqual(wall ? width - 6 : width);
+      expect(box.textInset).toBeGreaterThanOrEqual(wall ? 6 : 1);
 
       if (index % columns !== 0) {
         const previous = boxes[index - 1]!;
         expect(box.top).toBe(previous.top);
-        expect(box.left - previous.right).toBeGreaterThanOrEqual(4);
+        expect(box.left - previous.right).toBeGreaterThanOrEqual(fontSize / 4);
       }
+    }
+
+    if (columns === 2) {
+      const clock = page.getByRole("region", { name: "Dim clock" });
+      const toggle = clock.getByRole("switch", { name: "Enable dim clock" });
+      await toggle.press("Space");
+      const save = clock.getByRole("button", { name: "Save schedule" });
+      await expect(save).toBeEnabled();
+
+      for (const control of [clock.getByLabel("Start time"), save]) {
+        await control.focus();
+        await expect(control).toBeFocused();
+        await expect
+          .poll(async () => {
+            const field = (await control.boundingBox())!;
+            const bar = (await navigation.boundingBox())!;
+
+            return Math.min(field.y, bar.y - field.y - field.height);
+          })
+          .toBeGreaterThanOrEqual(0);
+      }
+
+      await toggle.press("Space");
     }
 
     await expect

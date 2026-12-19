@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  min-block-size: var(--fd-orchard-touch-target);
+  min-block-size: var(--fd-orchard-target-size);
   inline-size: 100%;
   box-sizing: border-box;
   padding-inline: 0.75rem;
@@ -61,6 +61,17 @@
 
 .night-schedule-hours .display-settings-field {
   margin: 0;
+}
+
+.display-settings-switch {
+  padding-block: 0.5rem;
+}
+
+@container phone-shell (max-width: 16rem) {
+  .display-settings-switch {
+    gap: 0.5rem;
+    padding-inline: 0.5rem;
+  }
 }
 
 .display-settings-switch > span {
