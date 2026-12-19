@@ -55,6 +55,8 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     expect(await (await request.get(`${endpoint}/night-schedule`)).json()).toEqual(schedule);
 
     await page.getByRole("link", { name: "Meals", exact: true }).click();
+    const dinnerPlan = page.getByRole("region", { name: "Dinner plan" });
+    await expect(dinnerPlan.getByRole("listitem")).toHaveCount(7);
     await page.getByRole("button", { name: "New meal" }).click();
     const dialog = page.getByRole("dialog", { name: "New meal" });
     const input = dialog.getByRole("textbox", { name: "Meal name" });
