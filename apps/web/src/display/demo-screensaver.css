@@ -13,11 +13,16 @@ body:has(.app[inert] ~ .demo-screensaver) {
   font-family: var(--fd-orchard-font);
 }
 
-.demo-screensaver > img {
+.demo-screensaver > img,
+.demo-screensaver > .private-photo-slide {
   position: absolute;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.demo-screensaver:has(> .private-photo-slide:not([hidden])) > img {
+  visibility: hidden;
 }
 
 .demo-screensaver-wake {

@@ -135,7 +135,10 @@ export const AppShellNoDeps = Html.component({
             }),
           idle.screensaver !== null &&
             DemoScreensaver(h, {
-              props: { slideSeconds: idle.screensaver.slideSeconds },
+              props: {
+                slideSeconds: idle.screensaver.slideSeconds,
+                display: { id: idle.screensaver.id, version: idle.screensaver.version },
+              },
               slots: {
                 wake: idle
                   .screensaverWakeButton(

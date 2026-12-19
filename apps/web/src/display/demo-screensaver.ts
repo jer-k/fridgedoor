@@ -1,9 +1,11 @@
+import { DisplayId, DisplayVersion } from "@fridgedoor/domain/displays";
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import orchard from "../today/orchard-landscape.svg?url";
 import desert from "./demo-photos/desert-at-dusk.jpg";
 import lake from "./demo-photos/lake-at-dawn.jpg";
+import { PlayPrivatePhotos } from "./private-photo-playback.ts";
 import "./demo-screensaver.css";
 
 const slides = [
@@ -138,7 +140,10 @@ export const CaptureScreensaverWake = Mount.makeStream(
 
 export const DemoScreensaver = Html.component({
   name: "DemoScreensaver",
-  props: Schema.Struct({ slideSeconds: Schema.Int.check(Schema.isGreaterThan(0)) }),
+  props: Schema.Struct({
+    slideSeconds: Schema.Int.check(Schema.isGreaterThan(0)),
+    display: Schema.optionalKey(Schema.Struct({ id: DisplayId, version: DisplayVersion })),
+  }),
   slots: ["wake"],
   model: Schema.Struct({ index: Schema.Natural }),
   message: Message,
@@ -167,6 +172,11 @@ export const DemoScreensaver = Html.component({
             hidden: slide === index ? undefined : "",
           }),
         ),
+        h.props.display &&
+          h.canvas
+            .class("private-photo-slide")
+            .attrs({ hidden: "", role: "img", "aria-label": "Private photo" })
+            .onMount(PlayPrivatePhotos({ ...h.props.display, slideSeconds: h.props.slideSeconds })),
         h.slots.wake,
       ),
 });
