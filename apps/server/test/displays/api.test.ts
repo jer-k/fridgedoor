@@ -2,12 +2,18 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict } from "@fridgedoor/domain/shared";
-import { defaultDisplayDetails, defaultNightSchedule } from "@fridgedoor/domain/displays";
+import {
+  defaultDisplayDetails,
+  defaultNightSchedule,
+  defaultTodayWidgets,
+} from "@fridgedoor/domain/displays";
 import { Effect, Layer, Result, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { SqlClient } from "effect/sql";
 import { apiLayer } from "../../src/api.ts";
+import { todayLayoutsTable } from "../../src/migrations/index.ts";
 import { layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
@@ -43,8 +49,14 @@ const launchToday = { launch: "today", density: "wall", wallIdleReturn: true, ve
 
 const overnight = { version: 0, enabled: true, start: "21:30", end: "06:45" };
 
+const customTodayWidgets = defaultTodayWidgets.toReversed().map(({ id, visible, size }) => ({
+  id,
+  visible: id === "weather" ? false : visible,
+  size: id === "chores" ? ("wide" as const) : size,
+}));
+
 for (const { dialect, database } of databases) {
-  layer(serve.pipe(Layer.provide(database), Layer.provideMerge(NodeHttpServer.layerTest)))(
+  layer(serve.pipe(Layer.provideMerge(database), Layer.provideMerge(NodeHttpServer.layerTest)))(
     dialect,
     (it) => {
       it.effect("defaults independently and saves with retry-safe version checks", () =>
@@ -270,6 +282,212 @@ for (const { dialect, database } of databases) {
           assert.deepEqual(received, ["ready", "changed"]);
           assert.equal((yield* client.displays.getNightSchedule({ params })).version, 1);
           assert.equal((yield* client.displays.get({ params })).version, 0);
+        }),
+      );
+
+      it.effect("saves and resets Today independently with revision checks and safe retries", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const other = { id: SecureRandom.uuidV4Unsafe() };
+
+          const defaults = {
+            id: params.id,
+            version: 0,
+            customized: false,
+            widgets: defaultTodayWidgets,
+          };
+
+          const preferences = yield* displays.update({ params, payload: launchToday });
+          const night = yield* displays.updateNightSchedule({ params, payload: overnight });
+
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), defaults);
+          assert.deepEqual(
+            yield* displays.updateTodayLayout({ params, payload: { version: 0, widgets: null } }),
+            defaults,
+          );
+
+          const create = { params, payload: { version: 0, widgets: customTodayWidgets } };
+          const saved = yield* displays.updateTodayLayout(create);
+          assert.deepEqual(saved, {
+            id: params.id,
+            version: 1,
+            customized: true,
+            widgets: customTodayWidgets,
+          });
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), saved);
+          assert.deepEqual(yield* displays.updateTodayLayout(create), saved);
+          assert.deepEqual(yield* displays.updateTodayLayout({ params, payload: saved }), saved);
+
+          const reset = { params, payload: { version: saved.version, widgets: null } };
+          const restored = yield* displays.updateTodayLayout(reset);
+          assert.deepEqual(restored, { ...defaults, version: 2 });
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), restored);
+          assert.deepEqual(yield* displays.updateTodayLayout(reset), restored);
+          assert.deepEqual(
+            yield* displays.updateTodayLayout({
+              params,
+              payload: { version: restored.version, widgets: null },
+            }),
+            restored,
+          );
+          assert.instanceOf(yield* displays.updateTodayLayout(create).pipe(Effect.flip), Conflict);
+          assert.instanceOf(
+            yield* displays
+              .updateTodayLayout({
+                ...create,
+                payload: { ...create.payload, version: saved.version },
+              })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+          assert.deepEqual(yield* displays.getTodayLayout({ params: other }), {
+            ...defaults,
+            id: other.id,
+          });
+          assert.deepEqual(yield* displays.get({ params }), preferences);
+          assert.deepEqual(yield* displays.getNightSchedule({ params }), night);
+        }),
+      );
+
+      it.effect("commits one competing Today edit per revision, including initial creation", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+
+          const write = (version: number, widgets: typeof customTodayWidgets | null) =>
+            displays
+              .updateTodayLayout({ params, payload: { version, widgets } })
+              .pipe(Effect.result);
+
+          const firstEdits = yield* Effect.all(
+            [write(0, customTodayWidgets), write(0, customTodayWidgets.toReversed())],
+            {
+              concurrency: 2,
+            },
+          );
+
+          const laterEdits = yield* Effect.all(
+            [
+              write(1, null),
+              write(1, customTodayWidgets.slice(1).concat(customTodayWidgets.slice(0, 1))),
+            ],
+            {
+              concurrency: 2,
+            },
+          );
+
+          for (const [index, results] of [firstEdits, laterEdits].entries()) {
+            const [updated] = results.filter(Result.isSuccess);
+            const [rejected] = results.filter(Result.isFailure);
+            assert.isDefined(updated);
+            assert.instanceOf(rejected?.failure, Conflict);
+            assert.equal(updated.success.version, index + 1);
+          }
+
+          const [last] = laterEdits.filter(Result.isSuccess);
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), last?.success);
+        }),
+      );
+
+      it.effect(
+        "appends a newly available widget to saved layouts without changing their revision",
+        () =>
+          Effect.gen(function* () {
+            const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+            const sql = yield* SqlClient.SqlClient;
+            const params = { id: SecureRandom.uuidV4Unsafe() };
+            const saved = customTodayWidgets.filter(({ id }) => id !== "agenda");
+            yield* sql`INSERT INTO ${sql(todayLayoutsTable)} (id, version, widgets)
+                     VALUES (${params.id}, 4, ${JSON.stringify(saved)})`;
+
+            const layout = yield* displays.getTodayLayout({ params });
+            assert.deepEqual(layout, {
+              id: params.id,
+              version: 4,
+              customized: true,
+              widgets: [...saved, ...defaultTodayWidgets.filter(({ id }) => id === "agenda")],
+            });
+            assert.deepEqual(
+              yield* displays.updateTodayLayout({ params, payload: layout }),
+              layout,
+            );
+          }),
+      );
+
+      it.effect("rejects invalid Today layout IDs, order and sizing over HTTP", () =>
+        Effect.gen(function* () {
+          const http = yield* HttpClient.HttpClient;
+          const path = `/api/displays/${SecureRandom.uuidV4Unsafe()}/today-layout`;
+          const request = HttpClientRequest.put(path);
+          const [first, , ...rest] = customTodayWidgets;
+          assert.equal((yield* http.get("/api/displays/browser/today-layout")).status, 400);
+
+          for (const payload of [
+            { version: 0, widgets: [...rest, first, first] },
+            { version: 0, widgets: [...rest, first] },
+            { version: 0, widgets: [...customTodayWidgets, first] },
+            {
+              version: 0,
+              widgets: [{ ...first, id: "announcements" }, ...customTodayWidgets.slice(1)],
+            },
+            {
+              version: 0,
+              widgets: [{ ...first, size: "extra-large" }, ...customTodayWidgets.slice(1)],
+            },
+            {
+              version: 0,
+              widgets: [{ ...first, visible: "false" }, ...customTodayWidgets.slice(1)],
+            },
+            { version: 0 },
+            { version: -1, widgets: null },
+          ]) {
+            assert.equal(
+              (yield* http.execute(request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)))).status,
+              400,
+            );
+          }
+
+          assert.deepInclude(yield* (yield* http.get(path)).json, {
+            version: 0,
+            customized: false,
+          });
+        }),
+      );
+
+      it.effect("signals committed Today saves and resets on the household change stream", () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const stream = yield* client.changes.stream();
+
+          const received = yield* stream.pipe(
+            Stream.take(3),
+            Stream.mapEffect(
+              Effect.fnUntraced(function* (signal, index) {
+                const observed = yield* client.displays.getTodayLayout({ params });
+
+                if (index < 2) {
+                  yield* client.displays.updateTodayLayout({
+                    params,
+                    payload: {
+                      version: observed.version,
+                      widgets: index === 0 ? customTodayWidgets : null,
+                    },
+                  });
+                }
+
+                return { signal, version: observed.version, customized: observed.customized };
+              }),
+            ),
+            Stream.runCollect,
+          );
+
+          assert.deepEqual(received, [
+            { signal: "ready", version: 0, customized: false },
+            { signal: "changed", version: 1, customized: true },
+            { signal: "changed", version: 2, customized: false },
+          ]);
         }),
       );
     },

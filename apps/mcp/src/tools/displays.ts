@@ -21,4 +21,20 @@ export const displayTools = [
       end: "Local HH:mm when the night schedule ends.",
     },
   }),
+  display("getTodayLayout", "displays_get_today_layout", {
+    description: "Read a display’s effective Today widget order, visibility, sizes and revision.",
+    fields: { id: "UUID v4 Display ID shown in the target browser’s Display settings." },
+  }),
+  display("updateTodayLayout", "displays_set_today_layout", {
+    description:
+      "Replace a display’s Today layout or restore its default. Read displays_get_today_layout first and preserve widgets the user did not ask to change.",
+    fields: {
+      id: "UUID v4 Display ID shown in the target browser’s Display settings.",
+      widgets:
+        "Ordered entries from displays_get_today_layout, each with id, visible and size (standard or wide). Include each ID once, even if hidden. Send null to restore the default layout.",
+    },
+    idempotent: true,
+    conflictAdvice:
+      "Call displays_get_today_layout with this display ID and review the current widget order, visibility and sizes before retrying with its version.",
+  }),
 ];
