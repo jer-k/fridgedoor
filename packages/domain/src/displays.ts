@@ -74,6 +74,57 @@ export const NightScheduleWrite = Schema.Struct({
   ...nightScheduleFields,
 }).check(distinctTimes);
 
+/** Today sections in their existing reading order, with their default visibility and width. */
+export const defaultTodayWidgets = [
+  { id: "weather", visible: true, size: "standard" },
+  { id: "kitchen-timers", visible: true, size: "standard" },
+  { id: "up-next", visible: true, size: "wide" },
+  { id: "departure", visible: true, size: "standard" },
+  { id: "tonight", visible: true, size: "standard" },
+  { id: "countdown", visible: true, size: "standard" },
+  { id: "agenda", visible: true, size: "standard" },
+  { id: "chores", visible: true, size: "standard" },
+] as const;
+
+/** Stable ID for a configurable section of Today. */
+export const TodayWidgetId = Schema.Literals(defaultTodayWidgets.map(({ id }) => id));
+
+/** One column or the full row when space permits. Both sizes stack on narrow screens. */
+export const TodayWidgetSize = Schema.Literals(["standard", "wide"]);
+
+/** Visibility and width of a Today section, including sections currently hidden. */
+export const TodayWidget = Schema.Struct({
+  id: TodayWidgetId,
+  visible: Schema.Boolean,
+  size: TodayWidgetSize,
+});
+
+/** Ordered widgets with distinct IDs. Persisted layouts may predate newly added IDs. */
+export const TodayWidgets = Schema.Array(TodayWidget).check(
+  Schema.makeFilter<ReadonlyArray<typeof TodayWidget.Type>>(
+    (widgets) => new Set(widgets.map(({ id }) => id)).size === widgets.length,
+    { expected: "unique Today widget IDs" },
+  ),
+);
+
+const completeTodayWidgets = TodayWidgets.check(
+  Schema.isBetweenLength(defaultTodayWidgets.length, defaultTodayWidgets.length),
+);
+
+/** Effective Today layout, with a revision independent of the other display settings. */
+export const TodayLayout = Schema.Struct({
+  id: DisplayId,
+  version: DisplayVersion,
+  customized: Schema.Boolean,
+  widgets: completeTodayWidgets,
+});
+
+/** Replace the full widget order or restore the default with null, using the observed revision. */
+export const TodayLayoutWrite = Schema.Struct({
+  version: DisplayVersion,
+  widgets: Schema.NullOr(completeTodayWidgets),
+});
+
 const params = { id: DisplayId };
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
@@ -100,6 +151,17 @@ export class DisplaysGroup extends HttpApiGroup.make("displays").add(
     params,
     payload: NightScheduleWrite,
     success: NightSchedule,
+    error: [Conflict.pipe(HttpApiSchema.status(409)), unavailable],
+  }),
+  HttpApiEndpoint.get("getTodayLayout", "/api/displays/:id/today-layout", {
+    params,
+    success: TodayLayout,
+    error: unavailable,
+  }),
+  HttpApiEndpoint.put("updateTodayLayout", "/api/displays/:id/today-layout", {
+    params,
+    payload: TodayLayoutWrite,
+    success: TodayLayout,
     error: [Conflict.pipe(HttpApiSchema.status(409)), unavailable],
   }),
 ) {}

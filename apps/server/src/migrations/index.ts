@@ -45,6 +45,8 @@ export const countdownsTable = "fridgedoor_countdowns";
 
 export const nightSchedulesTable = "fridgedoor_display_night_schedules";
 
+export const todayLayoutsTable = "fridgedoor_display_today_layouts";
+
 export const weatherSettingsTable = "fridgedoor_weather_settings";
 
 export const eventTravelTable = "fridgedoor_event_travel";
@@ -500,6 +502,15 @@ export const migrations = {
       operation_id TEXT,
       operation_request TEXT,
       PRIMARY KEY (task_id, occurrence_key, part_of_day, slot)
+    )`;
+  }),
+  "23_display_today_layouts": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`CREATE TABLE ${sql(todayLayoutsTable)} (
+      id TEXT NOT NULL PRIMARY KEY,
+      version INTEGER NOT NULL CHECK (version BETWEEN 1 AND 2147483647),
+      widgets TEXT NOT NULL
     )`;
   }),
 };

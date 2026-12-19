@@ -22,6 +22,7 @@ import { DinnerStore } from "./dinners/store.ts";
 import { DisplaysHandlers } from "./displays/api.ts";
 import { NightScheduleStore } from "./displays/night-schedules.ts";
 import { DisplayStore } from "./displays/store.ts";
+import { TodayLayoutStore } from "./displays/today-layouts.ts";
 import { CalDavHandlers, GoogleHandlers, IcsFeedAliasesHandlers } from "./feeds/api.ts";
 import { CalDavCalendars } from "./feeds/caldav-calendars.ts";
 import type { IcsFeedPolicy } from "./feeds/feed-policy.ts";
@@ -75,7 +76,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(PreparationLinksFollowReorders),
   Layer.provide(ListStore.layer),
   Layer.provide(DinnerStore.layer),
-  Layer.provide([DisplayStore.layer, NightScheduleStore.layer]),
+  Layer.provide([DisplayStore.layer, NightScheduleStore.layer, TodayLayoutStore.layer]),
   Layer.provide(CountdownStore.layer),
   Layer.provide(WeatherService.layer),
   Layer.provide(KitchenTimerStore.layer),

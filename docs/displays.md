@@ -97,3 +97,74 @@ Retries and unchanged schedules send no notification.
 The generated Effect client exposes `client.displays.getNightSchedule({ params:
 { id } })` and `client.displays.updateNightSchedule({ params: { id }, payload })`.
 The schedule schemas are exported from `@fridgedoor/domain/displays`.
+
+## Today layout API
+
+`GET /api/displays/:id/today-layout` returns `{ id, version, customized, widgets }`.
+The version is independent of both display preferences and the night schedule.
+A new display starts at version `0` with `customized: false`. The `widgets`
+array always includes the current catalog in reading order, including hidden
+widgets. Use it to populate an editor.
+
+| Widget ID        | Today section                    | Default size |
+| ---------------- | -------------------------------- | ------------ |
+| `weather`        | Weather                          | `standard`   |
+| `kitchen-timers` | Kitchen timers                   | `standard`   |
+| `up-next`        | Next or current calendar event   | `wide`       |
+| `departure`      | Upcoming departure and checklist | `standard`   |
+| `tonight`        | Tonight’s dinner                 | `standard`   |
+| `countdown`      | Next countdown                   | `standard`   |
+| `agenda`         | Today’s agenda                   | `standard`   |
+| `chores`         | Chore progress                   | `standard`   |
+
+Each widget has `id`, `visible`, and `size`. For a custom layout, `standard`
+occupies one column and `wide` spans the full row where there is room for two
+columns. On narrow screens, both sizes occupy the full row. The heading,
+date, clock and member filter belong to the page header. Every widget is
+visible by default, subject to existing conditions such as weather being
+configured or an upcoming departure being available. When `customized` is
+false, render the existing responsive arrangement, including its header
+widgets and supporting columns. When `customized` is true, render visible,
+available widgets in the saved order. Hidden widgets retain their positions
+and sizes for when they are shown again. The default layout shows Up next
+only on a wall. Custom layouts can show it at either density. If it is hidden,
+keep that event in the agenda. Keep calendar and member recovery controls
+available even when the agenda is hidden. If a running client cannot decode
+a newer catalog, fall back to the last known layout or the default and reload
+before editing.
+
+Send `{ version, widgets }` to `PUT` on the same URL. Use the observed
+version and the full widget array to save a custom layout. Array order is
+the widget order. Include every current ID exactly once, including those
+with `visible: false`. Unknown or duplicate IDs, missing widgets, unsupported
+sizes and invalid IDs or bodies return `400`. Saved layouts that predate a
+new widget gain it at the end with its catalog visibility and size upon read.
+Their existing order and revision are preserved. An older server omits
+unrecognized stored widgets from its response and keeps them in their
+original slots on edits. An explicit reset clears them too. If this server cannot read a stored layout, including an unsupported value
+on a known widget, it returns defaults with the stored revision. Reset at
+that revision before saving a new layout.
+
+Send `widgets: null` to restore the current default arrangement.
+
+```sh
+curl --fail-with-body "$origin/api/displays/$id/today-layout"
+curl --fail-with-body -X PUT "$origin/api/displays/$id/today-layout" \
+  -H 'Content-Type: application/json' \
+  -d '{"version":1,"widgets":null}'
+```
+
+A first customization creates version `1`. Changes, including resetting a
+custom layout, increment the version. An unchanged save or a retry with the
+immediately preceding version returns the current state if it matches the
+request. Resetting a display that is already on defaults is unchanged. Other
+version mismatches return `409` `Conflict`. Refetch and review the layout
+before retrying with its version. Database failures return `503`
+`DatabaseUnavailable`. Fetch the display’s layout again on `ready` or
+`changed` from `GET /api/changes`. Only committed layout changes publish a
+signal.
+
+The generated client exposes `client.displays.getTodayLayout({ params: { id } })`
+and `client.displays.updateTodayLayout({ params: { id }, payload })`. The
+schemas and `defaultTodayWidgets` are exported from `@fridgedoor/domain/displays`.
+MCP clients can use `displays_get_today_layout` and `displays_set_today_layout`.

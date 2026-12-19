@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { UtcValue } from "@fridgedoor/calendar/model";
+import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
 import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
 import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
@@ -151,6 +152,26 @@ describe.each([
       yield* call("dinners_list", date);
       yield* call("meals_create", { id: "soup", name: "Soup", ingredients: ["Rice"] });
       yield* call("displays_get", { id: crypto.randomUUID() });
+      const displayId = crypto.randomUUID();
+
+      const todayLayout = {
+        id: displayId,
+        version: 0,
+        customized: false,
+        widgets: defaultTodayWidgets,
+      };
+
+      assert.deepEqual(yield* call("displays_get_today_layout", { id: displayId }), todayLayout);
+      const widgets = defaultTodayWidgets.toReversed();
+      const setLayout = { id: displayId, version: 0, widgets };
+      const customized = { ...todayLayout, version: 1, customized: true, widgets };
+      assert.deepEqual(yield* call("displays_set_today_layout", setLayout), customized);
+      assert.deepEqual(yield* call("displays_set_today_layout", setLayout), customized);
+      assert.deepEqual(yield* call("displays_get_today_layout", { id: displayId }), customized);
+      assert.deepEqual(
+        yield* call("displays_set_today_layout", { id: displayId, version: 1, widgets: null }),
+        { ...todayLayout, version: 2 },
+      );
       yield* call("ics_feed_aliases_list");
       yield* call("google_status");
       yield* call("weather_get");
@@ -238,6 +259,23 @@ describe.each([
         code: "SchemaError",
         issues: [{ path: [], message: "Expected different start and end times" }],
       });
+
+      const id = crypto.randomUUID();
+      const widgets = defaultTodayWidgets.toReversed();
+      yield* call("displays_set_today_layout", { id, version: 0, widgets });
+
+      const staleLayout = yield* call(
+        "displays_set_today_layout",
+        { id, version: 0, widgets: null },
+        /Conflict:.*Call displays_get_today_layout.*Ask before resetting with widgets: null/,
+      );
+
+      assert.deepInclude(staleLayout.structuredContent, { code: "Conflict", id });
+      yield* call(
+        "displays_set_today_layout",
+        { id, version: 1, widgets: [...widgets.slice(1), ...widgets.slice(1, 2)] },
+        /unique Today widget IDs/,
+      );
 
       yield* clock.setTime(Date.parse("2032-01-01T09:00:00Z"));
       yield* call("tasks_create", {
