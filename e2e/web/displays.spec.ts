@@ -563,6 +563,7 @@ isolatedTest(
     const chores = dialog.getByRole("checkbox", { name: "Show Chores" });
 
     await open.tap();
+    await page.setViewportSize({ width: 320, height: 568 });
     await tonight.uncheck();
     await expect(
       await request.put(endpoint, {
@@ -578,6 +579,11 @@ isolatedTest(
     await expect(chores).toBeChecked();
     await expect(dialog.getByRole("button", { name: "Save layout" })).toBeDisabled();
 
+    await expect(dialog.getByRole("button", { name: "Discard and close" })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(dialog.getByRole("button", { name: "Save layout" })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("list", { name: "Widget order" })).toBeInViewport();
     await dialog.getByRole("button", { name: "Use saved layout" }).tap();
     await expect(chores).not.toBeChecked();
     await dialog.getByRole("button", { name: "Close", exact: true }).tap();

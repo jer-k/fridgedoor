@@ -49,7 +49,7 @@ const Message = UiSchema.TaggedEnum({
   },
   ClickedRestoreDefaults: {},
   ClickedUseSaved: {},
-  ClickedKeepDraft: {},
+  ClickedKeepDraft: { version: TodayLayout.fields.version },
   ClickedRetry: {},
   ClickedSave: {},
   SavedLayout: {},
@@ -250,7 +250,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
     },
     ClickedUseSaved: ($) =>
       $.model.saving ? $.model : $.evolve({ draft: null, issue: null, saved: false }),
-    ClickedKeepDraft: ($) => {
+    ClickedKeepDraft: ($, { version }) => {
       const { draft, issue, saving } = $.model;
       const layout = $.props.layout;
 
@@ -258,6 +258,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
         draft === null ||
         !AsyncResult.isSuccess(layout) ||
         layout.waiting ||
+        version !== layout.value.version ||
         draft.id !== layout.value.id ||
         requiresReset(issue, draft, layout.value)
         ? $.model
@@ -474,36 +475,36 @@ export const TodayLayoutEditorNoDeps = Html.component({
                       ),
                   conflict &&
                     !saving &&
-                    h.div
-                      .class("today-layout-notice")
-                      .children(
-                        h.p
-                          .attr("role", "alert")
-                          .children(
-                            differentDisplay
-                              ? "This browser is using a different display ID. Your edits belong to the previous display."
-                              : "The saved layout changed elsewhere. Choose whether to keep your edits or use the saved layout.",
-                          ),
-                        h.div
-                          .class("editor-choices")
-                          .children(
-                            h.button
-                              .class("editor-button")
-                              .on("click", Message.ClickedUseSaved())
-                              .children("Use saved layout"),
-                            !differentDisplay &&
-                              h.button
-                                .class("editor-button")
-                                .disabled(!ready)
-                                .on("click", Message.ClickedKeepDraft())
-                                .children("Keep my edits"),
-                          ),
+                    h.div.class("today-layout-notice").children(
+                      h.p
+                        .attr("role", "alert")
+                        .children(
+                          differentDisplay
+                            ? "This browser is using a different display ID. Your edits belong to the previous display."
+                            : "The saved layout changed elsewhere.",
+                        ),
+                      h.div.class("editor-choices").children(
+                        h.button
+                          .class("editor-button")
+                          .on("click", Message.ClickedUseSaved())
+                          .children("Use saved layout"),
+                        !differentDisplay &&
+                          layout !== null &&
+                          h.button
+                            .class("editor-button")
+                            .disabled(!ready)
+                            .on("click", Message.ClickedKeepDraft({ version: layout.version }))
+                            .children("Keep my edits"),
                       ),
-                  issue === "unconfirmed" &&
+                    ),
+                  !conflict &&
+                    issue === "unconfirmed" &&
                     h.p
                       .attr("role", "alert")
                       .children("Couldn’t confirm the save. Your edits are still here."),
-                  refusedClose &&
+                  !conflict &&
+                    !resetRequired &&
+                    refusedClose &&
                     draft !== null &&
                     !saving &&
                     h.p
