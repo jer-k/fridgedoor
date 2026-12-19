@@ -11,7 +11,7 @@ const encodedRequest = process.env["REWARDS_TEST_REDEMPTION"];
 if (database === undefined || encodedRequest === undefined)
   throw new Error("The reward replay fixture requires a database and original redemption request");
 
-const payload = Schema.decodeUnknownSync(Schema.fromJsonString(RewardRedemption))(encodedRequest);
+const payload = Schema.decodeSync(Schema.fromJsonString(RewardRedemption))(encodedRequest);
 
 const receipt = await Effect.runPromise(
   Effect.gen(function* () {

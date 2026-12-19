@@ -200,9 +200,7 @@ describe.each([
           }),
         );
 
-        const restarted = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(RewardReceipt))(
-          stdout,
-        );
+        const restarted = yield* Schema.decodeEffect(Schema.fromJsonString(RewardReceipt))(stdout);
 
         assert.deepEqual(restarted, receipt);
 
@@ -283,6 +281,7 @@ describe.each([
           const error = yield* rewards
             .redeem({ payload: redemption(review, reward) })
             .pipe(Effect.flip);
+
           assert.equal(error._tag, "RewardReviewChanged");
         });
 
