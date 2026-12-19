@@ -50,7 +50,7 @@ export const JumpToDate = Html.component({
         Settled: () => undefined,
       },
       view: (dialog) =>
-        h.div(
+        h.div.class("calendar-jump").children(
           dialog
             .finalFocus(dialog.trigger(h.button.class("calendar-action")))
             .children("Jump to date"),

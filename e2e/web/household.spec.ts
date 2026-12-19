@@ -1391,6 +1391,28 @@ test.describe("Calendar Agenda route", () => {
     const agendaUrl = (date: string, member: string) =>
       `${calendarUrl}&date=${date}&calendarView=agenda&member=${member}`;
 
+    await page.goto(`${emptyHousehold}/calendar?calendarView=month`);
+    const jump = page.getByRole("button", { name: "Jump to date" });
+    const today = page.getByRole("button", { name: "Today", exact: true });
+    const period = page.getByRole("heading", { name: "March 2026" });
+    const nextMonth = page.getByRole("button", { name: "Next month" });
+
+    await expect(period).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const titleBox = (await period.boundingBox())!;
+    const arrowBox = (await nextMonth.boundingBox())!;
+    const todayBox = (await today.boundingBox())!;
+    const jumpBox = (await jump.boundingBox())!;
+
+    expect(titleBox.y).toBeGreaterThanOrEqual(arrowBox.y);
+    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(arrowBox.y + arrowBox.height);
+    expect(jumpBox.y).toBe(todayBox.y);
+    expect(jumpBox.y).toBeGreaterThan(arrowBox.y + arrowBox.height);
+    await jump.press("Enter");
+    await expect(page.getByRole("dialog", { name: "Jump to date" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(jump).toBeFocused();
+
     await page.goto(`${emptyHousehold}/calendar?view=by-person`);
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const calendarLink = navigation.getByRole("link", { name: "Calendar" });
