@@ -12,6 +12,7 @@ const example = fromCase(WeeklyGroceriesCases.household);
 const meta: Meta = {
   title: "Household/Weekly groceries",
   component: componentStory(example.component, { target: WeeklyGroceries }),
+  args: example.args,
   parameters: { effect: { layer: example.layer } },
 };
 

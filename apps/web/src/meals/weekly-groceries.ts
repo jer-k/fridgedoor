@@ -1060,12 +1060,18 @@ export const WeeklyGroceriesNoDeps = Html.component({
                         .key("actions")
                         .class("editor-actions editor-action-pair")
                         .children(
-                          (canDismiss(model) || preparing) &&
-                            dialog
-                              .close(h.button.class("editor-button"))
-                              .key("close")
-                              .attr("aria-disabled", preparing ? "true" : undefined)
-                              .children(Phase.guards.Sent(phase) ? "Done" : "Close"),
+                          Phase.guards.Sent(phase)
+                            ? dialog
+                                .close(h.button.class("editor-button"))
+                                .key("done")
+                                .onMount(GuardWeeklyPress({}))
+                                .children("Done")
+                            : (canDismiss(model) || preparing) &&
+                                dialog
+                                  .close(h.button.class("editor-button"))
+                                  .key("close")
+                                  .attr("aria-disabled", preparing ? "true" : undefined)
+                                  .children("Close"),
                           footerAction &&
                             footerAction
                               .key(confirming && problem === null ? "send" : "primary")

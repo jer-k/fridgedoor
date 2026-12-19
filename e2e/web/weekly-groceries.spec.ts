@@ -492,6 +492,9 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   emptyHousehold,
 }) => {
   const listUrl = await seed(request, emptyHousehold);
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
   await page.goto(`${emptyHousehold}/meals?date=${monday}&density=wall`);
   await launch(page).click();
 
@@ -517,14 +520,26 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   await pressEnabled(review.getByRole("button", { name: "Add 2 items" }));
   await expect(review.getByRole("alert")).toHaveText(/Couldn’t confirm/);
   expect(readList(await (await request.get(listUrl)).json()).items).toHaveLength(4);
+  const retry = review.getByRole("button", { name: "Retry add" });
+  await retry.click();
+  await expect(review.getByRole("alert")).toHaveText(/No further action taken/);
+  await review.getByRole("button", { name: "Close without confirming" }).click();
+  await expect(retry).toBeVisible();
+  expect(requests).toHaveLength(1);
   await page.keyboard.press("Escape");
   await expect(review).toBeVisible();
 
   const dinnerUrl = `${emptyHousehold}/api/dinners/${monday}`;
   const { version } = readDinner(await (await request.get(dinnerUrl)).json());
   await expect(await request.put(dinnerUrl, { data: { version, dinner: null } })).toBeOK();
-  await pressEnabled(review.getByRole("button", { name: "Retry add" }));
+  await pressEnabled(retry);
   await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
+  const done = review.getByRole("button", { name: "Done" });
+  await done.click();
+  await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
+  await page.clock.fastForward(650);
+  await done.click();
+  await expect(review).toBeHidden();
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);
   expect(readList(await (await request.get(listUrl)).json()).items).toHaveLength(4);
