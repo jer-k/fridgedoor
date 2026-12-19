@@ -47,10 +47,12 @@ const mount = Effect.fnUntraced(function* (
   idleReturn = false,
 ) {
   localStorage.setItem(displayIdStorageKey, id);
+
   if (idleReturn) localStorage.setItem(wallIdleStorageKey, "true");
 
   const root = document.createElement("div");
   const changes = yield* Queue.unbounded<"changed">();
+
   let screensaver: typeof DisplayScreensaver.Type = {
     id,
     version: 1,

@@ -339,6 +339,7 @@ function idleSession(model: typeof Model.Type, route: typeof AppRoute.Type) {
     return null;
 
   const photo = mode === "screensaver" ? availability.screensaver : null;
+
   const key = JSON.stringify([
     availability.sequence,
     model.generation,
@@ -467,11 +468,13 @@ export const WallIdleReturnNoDeps = Html.component({
       const previousPhotos = showingScreensaver(model);
       const nextPhotos = showingScreensaver(next);
       const sameVisit = availability.sequence === model.availability?.sequence;
+
       const samePhotos =
         previousPhotos !== null &&
         nextPhotos !== null &&
         previousPhotos.id === nextPhotos.id &&
         previousPhotos.version === nextPhotos.version;
+
       const stillDimmed = model.overlay === "night" && idleMode(next) === "night";
 
       return $.evolve({
