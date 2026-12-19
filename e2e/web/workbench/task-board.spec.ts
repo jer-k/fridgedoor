@@ -74,6 +74,35 @@ test("gives task titles and rings a full 44-pixel touch target", async ({ page }
   }
 });
 
+test("keeps the title clear of both task actions in a narrow app-shell column", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${workbenchURL}AppShellExample/board?bare`);
+
+  const row = page.getByRole("listitem").filter({
+    has: page.getByRole("button", { name: "Mark Brush teeth done for Ada", exact: true }),
+  });
+
+  const title = await row.getByRole("button", { name: "Brush teeth", exact: true }).boundingBox();
+
+  const toggle = await row
+    .getByRole("button", { name: "Mark Brush teeth done for Ada" })
+    .boundingBox();
+
+  const actions = await row
+    .getByRole("button", { name: "Actions for Brush teeth for Ada" })
+    .boundingBox();
+
+  if (title === null || toggle === null || actions === null) {
+    throw new Error("Expected the task title, completion and overflow controls");
+  }
+
+  expect(toggle.y - (title.y + title.height)).toBeGreaterThanOrEqual(4);
+  expect(actions.x - (toggle.x + toggle.width)).toBeGreaterThanOrEqual(4);
+  expect(actions.y + actions.height / 2).toBeCloseTo(toggle.y + toggle.height / 2);
+});
+
 test("touch reorders chores and auto-scrolls to move one across member columns on a phone", async ({
   page,
   browserName,
