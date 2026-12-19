@@ -1,0 +1,35 @@
+.time-grid-example-week[data-calendar-root][data-view] {
+  container: time-grid-example-week / inline-size;
+
+  & [data-part="frame"] {
+    overflow: auto hidden;
+    overscroll-behavior-inline: contain;
+  }
+
+  & [data-part="frame"]:focus-visible {
+    outline: 3px solid var(--fd-calendar-focus-ring);
+    outline-offset: -3px;
+  }
+
+  & [data-part="schedule"] {
+    min-inline-size: calc(var(--fd-calendar-hour-gutter) + 7 * 10em);
+  }
+
+  & :is([data-part="day-band"], [data-part="scroller"]) {
+    overscroll-behavior-inline: auto;
+    touch-action: auto;
+  }
+}
+
+.time-grid-example-week__hint {
+  display: none;
+  margin: 0 0 0.5em;
+  color: var(--fd-calendar-muted-text);
+  font-size: 0.875em;
+}
+
+@container time-grid-example-week (inline-size < 74.75em) {
+  .time-grid-example-week__hint {
+    display: block;
+  }
+}

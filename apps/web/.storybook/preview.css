@@ -9,3 +9,7 @@
   color: var(--fd-orchard-ink);
   font-family: var(--fd-orchard-font);
 }
+
+.effect-story:has(.orchard-mini-month-example) {
+  padding-inline: clamp(4px, (100% - (7 * 44px + 2px)) / 2, clamp(12px, 2vw, 32px));
+}

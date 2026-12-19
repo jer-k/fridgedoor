@@ -176,21 +176,27 @@ const LightboxExample = Html.component({
             lightbox.root(h.div)?.children(
               lightbox.backdrop(h.div),
               lightbox.popup(h.div).children(
-                h.div.style({ display: "flex", gap: "8px", flexWrap: "wrap" }).children(
-                  lightbox.close(h.button).style(button).children("Close"),
-                  lightbox.previous(h.button).style(button).children("Previous"),
-                  lightbox.next(h.button).style(button).children("Next"),
-                  lightbox.zoomIn(h.button).style(button).children("+"),
-                  lightbox.zoomOut(h.button).style(button).children("−"),
-                  lightbox
-                    .announcer(h.p)
-                    .style({ color: "#fff" })
-                    .children(
-                      lightbox.announcedIndex === null
-                        ? ""
-                        : "Photo " + (lightbox.announcedIndex + 1) + " of " + photos.length,
-                    ),
-                ),
+                h.div
+                  .style({ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" })
+                  .children(
+                    lightbox.close(h.button).style(button).children("Close"),
+                    lightbox.previous(h.button).style(button).children("Previous"),
+                    lightbox.next(h.button).style(button).children("Next"),
+                    h.div
+                      .style({ display: "flex", gap: "8px" })
+                      .children(
+                        lightbox.zoomIn(h.button).style(button).children("+"),
+                        lightbox.zoomOut(h.button).style(button).children("−"),
+                      ),
+                    lightbox
+                      .announcer(h.p)
+                      .style({ color: "#fff", margin: "0", overflowWrap: "anywhere" })
+                      .children(
+                        lightbox.announcedIndex === null
+                          ? ""
+                          : "Photo " + (lightbox.announcedIndex + 1) + " of " + photos.length,
+                      ),
+                  ),
                 lightbox.carousel.root(h.section).children(
                   lightbox.carousel.viewport(h.div).children(
                     lightbox.carousel.track(h.div).children(

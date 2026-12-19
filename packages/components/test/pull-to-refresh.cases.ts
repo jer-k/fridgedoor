@@ -71,7 +71,13 @@ export const PullToRefreshExample = Html.component({
           .style({ maxInlineSize: "26rem", marginInline: "auto", padding: "0.5rem" })
           .children(
             h.h2("Pantry"),
-            pullToRefresh.refresh(h.button).children("Refresh pantry"),
+            pullToRefresh
+              .refresh(h.button)
+              .style({
+                minInlineSize: "max(44px, var(--fd-pull-to-refresh-target, 44px))",
+                minBlockSize: "max(44px, var(--fd-pull-to-refresh-target, 44px))",
+              })
+              .children("Refresh pantry"),
             h.props.manualCompletion
               ? h.button
                   .disabled(!model.refreshing)
@@ -80,7 +86,12 @@ export const PullToRefreshExample = Html.component({
               : undefined,
             pullToRefresh
               .viewport(h.div)
-              .style({ blockSize: "19rem", paddingInline: "0.75rem", overflow: "auto" })
+              .style({
+                blockSize: "19rem",
+                paddingInline: "0.75rem",
+                paddingBlockStart: `calc(${h.props.threshold}px + 3em)`,
+                overflow: "auto",
+              })
               .children(
                 pullToRefresh
                   .indicator(h.div)
@@ -89,7 +100,7 @@ export const PullToRefreshExample = Html.component({
                   (h.props.shortList ? pantry.slice(0, 2) : pantry).map((item, index) =>
                     h.li
                       .key(item)
-                      .style({ minBlockSize: "3rem" })
+                      .style({ minBlockSize: "3rem", overflowWrap: "anywhere" })
                       .children(
                         h.span(index === 0 ? `${item} · ${2 + model.completed} bags` : item),
                         index === 0

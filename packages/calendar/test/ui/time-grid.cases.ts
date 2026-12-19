@@ -5,6 +5,7 @@ import { Clock, Effect, Layer, Schema } from "effect";
 import type { Occurrence } from "../../src/model-entry.ts";
 import { date, event, utc } from "../../src/testing.ts";
 import { TimeGrid, TimeGridProps } from "../../src/ui/time-grid.ts";
+import "./time-grid.cases.css";
 
 function timed(id: string, title: string, startInstant: string, endInstant: string): Occurrence {
   const start = utc(startInstant);
@@ -146,6 +147,7 @@ export function TimeGridMarkup<M>(
   h: Html.Tags<M>,
   timeGrid: Component.Headless.Parts<typeof TimeGrid>,
   density: "wall" | "standard" = "standard",
+  scrollFullWeek = false,
 ) {
   const eventButton = (event: (typeof timeGrid.allDayEvents)[number]) =>
     event
@@ -158,13 +160,22 @@ export function TimeGridMarkup<M>(
   const showStrip =
     timeGrid.allDayEvents.length > 0 ||
     timeGrid.days.some(({ overflow }) => overflow !== undefined);
+  const scrollWeek = scrollFullWeek && timeGrid.days.length === 7;
+  const frame = scrollWeek
+    ? h.div.attrs({ role: "region", "aria-label": "Seven-day schedule", tabindex: "0" })
+    : h.div;
 
   return timeGrid
     .root(h.section)
+    .class(scrollWeek ? "time-grid-example-week" : undefined)
     .attr("data-density", density)
     .children(
       timeGrid.scrollToNow(h.button).children(timeGrid.scrollToNowLabel),
-      timeGrid.frame(h.div).children(
+      scrollWeek &&
+        h.p
+          .class("time-grid-example-week__hint")
+          .children("Scroll sideways to see all seven days."),
+      timeGrid.frame(frame).children(
         timeGrid.schedule(h.div).children(
           timeGrid.dayBand(h.div).children(
             timeGrid
@@ -228,7 +239,7 @@ const offDate = fixedClock("2026-11-12T18:15:00Z");
 
 const onDate = fixedClock("2026-11-02T18:15:00Z");
 
-function example(name: string) {
+function example(name: string, scrollFullWeek = false) {
   return Html.component({
     name,
     props: ExampleProps,
@@ -300,7 +311,7 @@ function example(name: string) {
               PressedOccurrence: (event) => ExampleMessage.PressedGridOccurrence(event),
               PressedOverflow: (event) => ExampleMessage.PressedGridOverflow(event),
             },
-            view: (timeGrid) => TimeGridMarkup(h, timeGrid, h.props.density),
+            view: (timeGrid) => TimeGridMarkup(h, timeGrid, h.props.density, scrollFullWeek),
           }),
           h.output.attr("role", "status").children(model.status),
         ),
@@ -311,7 +322,7 @@ const TimeGridExample = Component.provide(example("TimeGridExample"), (props) =>
   props.showToday ? onDate : offDate,
 );
 
-const TimeGridDemo = Component.provide(example("TimeGridDemo"), onDate, { local: true });
+const TimeGridDemo = Component.provide(example("TimeGridDemo", true), onDate, { local: true });
 
 /** TimeGrid workbench fixtures for layout, clock and interaction tests. */
 export const TimeGridCases = Case.make(TimeGridExample, {
