@@ -4,6 +4,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { calendarClockMessageFields } from "../components/calendar-clock.ts";
 import { CalendarDate, calendarPeriod } from "#domain/day-range";
+import { RecipeDraft, RecipeEdit, recipeDraft, validateRecipe } from "#domain/recipe-draft";
 
 const version = DinnerWrite.fields.version;
 
@@ -19,9 +20,7 @@ export const MealDraft = UiSchema.TaggedEnum({
   },
   Meal: {
     mealId: MealId,
-    version,
-    name: Schema.String,
-    ingredientText: Schema.String,
+    recipe: RecipeDraft,
     triggerId: Schema.String,
   },
 });
@@ -36,9 +35,13 @@ export const MealWriteError = Schema.Literals(["conflict", "missing", "unconfirm
 export const MealWriteAttempt = Schema.Struct({
   write: MealWrite,
   status: Schema.Union([Schema.Literal("saving"), MealWriteError]),
+  createDraft: Schema.optionalKey(RecipeDraft),
+  retried: Schema.optionalKey(Schema.Boolean),
 });
 
 export const DinnerIngredientReview = Schema.Struct({ date: DateString, meal: Meal });
+
+export const RecipeSelection = Schema.Struct({ mealId: MealId, triggerId: Schema.String });
 
 export const MealsMessage = UiSchema.TaggedEnum({
   ...calendarClockMessageFields,
@@ -47,12 +50,19 @@ export const MealsMessage = UiSchema.TaggedEnum({
   OpenedDinnerEditor: { day: DinnerDay, triggerId: Schema.String },
   OpenedIngredientReview: DinnerIngredientReview.fields,
   ClosedIngredientReview: {},
+  SearchedRecipes: { search: Schema.String },
+  OpenedRecipe: RecipeSelection.fields,
+  OpenedRecipeEditor: {},
   OpenedNewMeal: { mealId: MealId, triggerId: Schema.String },
   OpenedMealEditor: { meal: Meal, triggerId: Schema.String },
+  LoadedCurrentRecipe: { meal: Meal },
   ChangedDinnerText: { text: Schema.String },
   PickedMeal: { mealId: Schema.NullOr(MealId) },
-  ChangedMealName: { name: Schema.String },
-  ChangedIngredients: { ingredientText: Schema.String },
+  EditedRecipe: { edit: RecipeEdit },
+  CopiedRecipeDraft: { mealId: MealId },
+  ReviewedRecipeChange: { version: Meal.fields.version, keepEdits: Schema.Boolean },
+  KeptRecipeDraft: {},
+  DiscardedRecipeDraft: {},
   SubmittedDinnerEditor: {},
   ClickedClearDinner: {},
   RetriedDinnerWrite: {},
@@ -78,9 +88,7 @@ export function draftDinner({ date, dinner, version }: DinnerDay, triggerId: str
 export function draftMeal(mealId: string, triggerId: string, meal?: Meal) {
   return MealDraft.Meal({
     mealId,
-    version: meal?.version ?? null,
-    name: meal?.name ?? "",
-    ingredientText: meal?.ingredients.join("\n") ?? "",
+    recipe: recipeDraft(meal ?? null),
     triggerId,
   });
 }
@@ -100,16 +108,15 @@ export function writeDraft(draft: typeof MealDraft.Type) {
       : undefined;
   }
 
-  const details: MealDetails = {
-    name: draft.name,
-    ingredients: draft.ingredientText
-      .split(/\r\n|[\r\n\u0085\u2028\u2029]/)
-      .filter((line) => line.trim()),
-  };
+  const { details } = validateRecipe(draft.recipe);
 
-  return Schema.is(MealDetails)(details)
-    ? MealWrite.Meal({ mealId: draft.mealId, version: draft.version, details })
-    : undefined;
+  return details === undefined
+    ? undefined
+    : MealWrite.Meal({
+        mealId: draft.mealId,
+        version: draft.recipe.base?.version ?? null,
+        details,
+      });
 }
 
 export function dinnerTitle(dinner: DinnerDay["dinner"]) {

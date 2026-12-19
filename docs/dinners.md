@@ -74,6 +74,10 @@ Subscribe to `GET /api/changes` using server-sent events or the typed `changes.s
 
 `/meals?date=2026-12-10` opens the Monday–Sunday week containing that date and highlights Thursday. Without `date`, the planner follows the local day using the same display time zone as Today. The typed route is `AppRoute.Meals.href({ search: { date, view, density } })`. Week controls preserve `view` and `density`.
 
+Under **Saved meals**, search by meal name or ingredient. Choose **View recipe** to read prep time, portions, ingredients and cooking steps. Meals with no recipe details still work in the dinner planner. Use **New meal** or **Edit meal** to make changes. Enter one ingredient per line, including quantities, and use **Move up** or **Move down** to order the cooking steps. To clear saved prep time or portions, leave the corresponding field blank. Remove every step to clear the method.
+
+If another device changes the meal while you edit it, select **Review changes** at the foot of the form, then open **View current recipe** to review the latest version. **Keep my changes** retains your edited fields and brings in current values for the other fields. **Use current recipe** replaces your draft with the saved version. If a save is unconfirmed, **Retry save** sends the same change again. If a new recipe was saved and then edited elsewhere before the retry, **Keep my changes** reapplies only your edits since that first save attempt.
+
 For ingredient review, add the action alongside Edit dinner in `DinnerWeek` in `apps/web/src/pages/meals.ts` when `day.dinner?.kind === "meal"` and there are ingredient lines. The action can pass `day.date` and the resolved `day.dinner.meal` to the review component. The meal supplies `id`, `version`, and the ordered `ingredients`. Carry the lines through review with their quantities, spacing and order. The date slot’s `version` belongs to dinner planning. Use stable list item IDs for retrying the eventual list write.
 
 ## Tonight on Today

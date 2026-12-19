@@ -1,15 +1,23 @@
 import { DateString } from "@fridgedoor/calendar/model";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
-import type { DinnerDay, Meal } from "@fridgedoor/domain/dinners";
+import { Meal, type DinnerDay } from "@fridgedoor/domain/dinners";
 import { GetDinnerDay, GetMeal, ListDinnerDays, ListMeals } from "#queries/dinners";
 import { DateNavigator } from "#components/date-navigator";
+import { EditorDialogHeading } from "#components/editor-dialog";
 import { SectionHeader } from "#components/section-header";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, type View } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { visibleCalendarClock } from "../components/calendar-clock.ts";
 import { calendarDateLabel, calendarPeriodLabel } from "#domain/day-range";
+import {
+  RecipeEdit,
+  editRecipe,
+  rebaseRecipe,
+  recipeHasChanges,
+  validateRecipe,
+} from "#domain/recipe-draft";
 import { IngredientReview } from "../meals/ingredient-review.ts";
 import {
   DinnerIngredientReview,
@@ -18,20 +26,45 @@ import {
   MealWriteAttempt,
   MealWriteError,
   MealsMessage as Message,
+  RecipeSelection,
   dinnerTitle,
   dinnerWeek,
   draftDinner,
   draftMeal,
   writeDraft,
 } from "../meals/meal-draft.ts";
-import { MealEditor, mealEditorId } from "../meals/meal-editor.ts";
+import {
+  DinnerConflictPanel,
+  DinnerName,
+  MealEditor,
+  MealWriteFailure,
+  RecipeConflictPanel,
+} from "../meals/meal-editor.ts";
+import {
+  AddCookingStep,
+  KeepRecipeDraft,
+  cookingStepInput,
+  focusInvalidRecipeField,
+  moveCookingStepButton,
+} from "../meals/recipe-fields.ts";
+import {
+  RecipeLibrary,
+  RecipeLibraryHeader,
+  RecipeSearch,
+  mealEditorId,
+  mealLibraryTriggerId,
+  recipeEditorTriggerId,
+  recipeReaderTriggerId,
+  searchRecipes,
+} from "../meals/recipe-library.ts";
 import { WeeklyGroceries } from "../meals/weekly-groceries.ts";
 import { AppRoute, MealsRoute } from "../routes.ts";
 import { MealsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "../meals/meals.css";
+import "../meals/recipes.css";
 
-class RefreshMeals extends Command.Service<RefreshMeals>()("dinners/RefreshMeals", {
+export class RefreshMeals extends Command.Service<RefreshMeals>()("dinners/RefreshMeals", {
   invalidates: () => [ListDinnerDays, GetDinnerDay, ListMeals, GetMeal],
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
@@ -82,16 +115,18 @@ function saveCommand(write: typeof MealWrite.Type) {
   );
 }
 
-function canWrite(attempt: typeof MealWriteAttempt.Type | null) {
-  return attempt === null || attempt.status === "missing";
-}
-
 function canChangeDraft(attempt: typeof MealWriteAttempt.Type | null) {
   return attempt?.status !== "saving" && attempt?.status !== "unconfirmed";
 }
 
 function currentValue<A, E>(result: AsyncResult.AsyncResult<A, E>) {
   return AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
+}
+
+function currentResource<A, E>(result: AsyncResult.AsyncResult<A, E>) {
+  return AsyncResult.isSuccess(result) && !result.waiting
+    ? { value: result.value }
+    : { unavailable: AsyncResult.isFailure(result) && !result.waiting };
 }
 
 type Message = typeof Message.Type;
@@ -106,6 +141,20 @@ function ingredientReviewTriggerId(h: Html.H<Message>, date: string) {
 
 function mealWithIngredients(dinner: DinnerDay["dinner"]) {
   return dinner?.kind === "meal" && dinner.meal.ingredients.length > 0 ? dinner.meal : undefined;
+}
+
+function selectedRecipe(
+  meals: ReadonlyArray<Meal>,
+  days: ReadonlyArray<DinnerDay>,
+  mealId: string,
+) {
+  const saved = meals.find(({ id }) => id === mealId);
+
+  const dinner = days.find(
+    ({ dinner }) => dinner?.kind === "meal" && dinner.meal.id === mealId,
+  )?.dinner;
+
+  return saved ?? (dinner?.kind === "meal" ? dinner.meal : undefined);
 }
 
 function ReloadableRead<A, E>(
@@ -154,6 +203,7 @@ function DinnerWeek(
         days.map((day) => {
           const { date, dinner } = day;
           const triggerId = dinnerEditorTriggerId(h, date);
+          const recipeTriggerId = h.id(`dinner-recipe-${date}`);
           const meal = mealWithIngredients(dinner);
           const label = calendarDateLabel(date, locale);
           const action = dinner === null ? "Add dinner" : "Edit dinner";
@@ -188,6 +238,20 @@ function DinnerWeek(
                   })
                   .on("click", Message.OpenedDinnerEditor({ day, triggerId }))
                   .children(action),
+                dinner?.kind === "meal" &&
+                  h.button
+                    .class("editor-button meals-day-button")
+                    .attrs({
+                      id: recipeTriggerId,
+                      "aria-label": `View recipe for dinner on ${label}`,
+                      "aria-haspopup": "dialog",
+                      "aria-controls": mealEditorId(h),
+                    })
+                    .on(
+                      "click",
+                      Message.OpenedRecipe({ mealId: dinner.meal.id, triggerId: recipeTriggerId }),
+                    )
+                    .children("View recipe"),
                 meal !== undefined &&
                   h.button
                     .class("editor-button meals-day-button")
@@ -205,35 +269,6 @@ function DinnerWeek(
   );
 }
 
-function MealLibrary(h: Html.H<Message>, meals: ReadonlyArray<Meal>) {
-  return h.div.children(
-    meals.length === 0
-      ? h.p.class("meals-empty").children("No saved meals yet.")
-      : h.ul
-          .class("meal-library")
-          .attr("role", "list")
-          .children(
-            meals.map((meal) => {
-              const triggerId = h.id(`edit-meal-${meal.id}`);
-
-              return h.li.key(meal.id).children(
-                h.h3(meal.name),
-                h.button
-                  .class("editor-button")
-                  .attrs({
-                    id: triggerId,
-                    "aria-label": `Edit meal ${meal.name}`,
-                    "aria-haspopup": "dialog",
-                    "aria-controls": mealEditorId(h),
-                  })
-                  .on("click", Message.OpenedMealEditor({ meal, triggerId }))
-                  .children("Edit meal"),
-              );
-            }),
-          ),
-  );
-}
-
 export const MealsPageNoDeps = Html.component({
   name: "MealsPage",
   props: Schema.Struct({ route: MealsRoute }),
@@ -243,6 +278,10 @@ export const MealsPageNoDeps = Html.component({
     visible: Schema.Boolean,
     today: Schema.NullOr(DateString),
     draft: Schema.NullOr(MealDraft),
+    recipeSearch: Schema.String,
+    reading: Schema.NullOr(RecipeSelection),
+    recipeConflict: Schema.NullOr(Meal),
+    discarding: Schema.Boolean,
     ingredientReview: Schema.NullOr(DinnerIngredientReview),
     invalid: Schema.Boolean,
     attempt: Schema.NullOr(MealWriteAttempt),
@@ -275,10 +314,17 @@ export const MealsPageNoDeps = Html.component({
     currentMeal: {
       query: GetMeal,
       dropPrevious: true,
-      args: ({ model: { attempt } }) =>
-        attempt?.status === "conflict" && MealWrite.guards.Meal(attempt.write)
-          ? { mealId: attempt.write.mealId }
+      restore: false,
+      args: ({ model: { draft, attempt } }) =>
+        MealDraft.guards.Meal(draft) &&
+        (draft.recipe.base !== null || attempt?.status === "conflict")
+          ? { mealId: draft.mealId }
           : undefined,
+      onChange: (result) => {
+        const meal = currentValue(result);
+
+        return meal === undefined ? undefined : Message.LoadedCurrentRecipe({ meal });
+      },
     },
   },
 }).make({
@@ -291,6 +337,10 @@ export const MealsPageNoDeps = Html.component({
       visible: false,
       today: null,
       draft: null,
+      recipeSearch: "",
+      reading: null,
+      recipeConflict: null,
+      discarding: false,
       ingredientReview: null,
       invalid: false,
       attempt: null,
@@ -317,33 +367,69 @@ export const MealsPageNoDeps = Html.component({
             ),
           ),
     OpenedDinnerEditor: ($, { day, triggerId }) =>
-      $.model.draft === null && $.model.ingredientReview === null
+      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
         ? $.evolve({ draft: draftDinner(day, triggerId) })
         : $.model,
     OpenedIngredientReview: ($, { date, meal }) =>
-      $.model.draft === null && $.model.ingredientReview === null
+      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
         ? $.evolve({ ingredientReview: { date, meal } })
         : $.model,
     ClosedIngredientReview: ($) => $.evolve({ ingredientReview: null }),
+    SearchedRecipes: ($, { search }) => $.evolve({ recipeSearch: search }),
+    OpenedRecipe: ($, { mealId, triggerId }) =>
+      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
+        ? $.evolve({ reading: { mealId, triggerId } })
+        : $.model,
+    OpenedRecipeEditor: ($) => {
+      const { reading } = $.model;
+
+      if (reading === null) return $.model;
+
+      const meal = selectedRecipe(
+        Option.getOrElse(AsyncResult.value($.queries.meals), () => []),
+        Option.getOrElse(AsyncResult.value($.queries.days), () => []),
+        reading.mealId,
+      );
+
+      return meal === undefined
+        ? $.model
+        : $.evolve({ reading: null, draft: draftMeal(meal.id, reading.triggerId, meal) }).run(
+            HtmlCommand.focus(EditorDialogHeading, () => Component.noop),
+          );
+    },
     OpenedNewMeal: ($, { mealId, triggerId }) =>
-      $.model.draft === null && $.model.ingredientReview === null
+      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
         ? $.evolve({ draft: draftMeal(mealId, triggerId) })
         : $.model,
     OpenedMealEditor: ($, { meal, triggerId }) =>
-      $.model.draft === null && $.model.ingredientReview === null
+      $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null
         ? $.evolve({ draft: draftMeal(meal.id, triggerId, meal) })
         : $.model,
-    ChangedDinnerText: ($, { text }) => {
-      const { draft, attempt } = $.model;
+    LoadedCurrentRecipe: ($, { meal }) => {
+      const { draft, attempt, recipeConflict } = $.model;
 
-      return draft?._tag === "Dinner" && canChangeDraft(attempt)
-        ? $.evolve({ draft: { ...draft, text }, invalid: false })
+      return MealDraft.guards.Meal(draft) &&
+        meal.id === draft.mealId &&
+        meal.version !== recipeConflict?.version &&
+        (draft.recipe.base === null
+          ? attempt?.status === "conflict"
+          : meal.version !== draft.recipe.base.version)
+        ? $.evolve({ recipeConflict: meal })
         : $.model;
+    },
+    ChangedDinnerText: ($, { text }) => {
+      const { draft, attempt, invalid } = $.model;
+
+      if (!MealDraft.guards.Dinner(draft) || !canChangeDraft(attempt)) return $.model;
+
+      const next = { ...draft, text };
+
+      return $.evolve({ draft: next, invalid: invalid && writeDraft(next) === undefined });
     },
     PickedMeal: ($, { mealId }) => {
       const { draft, attempt } = $.model;
 
-      return draft?._tag === "Dinner" && canChangeDraft(attempt)
+      return MealDraft.guards.Dinner(draft) && canChangeDraft(attempt)
         ? $.evolve({
             draft: { ...draft, mealId },
             invalid: false,
@@ -351,37 +437,105 @@ export const MealsPageNoDeps = Html.component({
           })
         : $.model;
     },
-    ChangedMealName: ($, { name }) => {
-      const { draft, attempt } = $.model;
+    EditedRecipe: ($, { edit }) => {
+      const { draft, attempt, discarding, invalid } = $.model;
 
-      return draft?._tag === "Meal" && canChangeDraft(attempt)
-        ? $.evolve({ draft: { ...draft, name }, invalid: false })
-        : $.model;
+      if (!MealDraft.guards.Meal(draft) || discarding || !canChangeDraft(attempt)) return $.model;
+
+      const recipe = editRecipe(draft.recipe, edit);
+
+      const update = $.evolve({
+        draft: { ...draft, recipe },
+        invalid: invalid && validateRecipe(recipe).details === undefined,
+      });
+
+      if (RecipeEdit.guards.AddedStep(edit) && recipe !== draft.recipe) {
+        return update.run(
+          HtmlCommand.focus(cookingStepInput(draft.recipe.nextStepId), () => Component.noop),
+        );
+      }
+
+      if (RecipeEdit.guards.MovedStep(edit) && recipe !== draft.recipe) {
+        return update.run(
+          HtmlCommand.focus(moveCookingStepButton(edit.id, edit.direction), () => Component.noop),
+        );
+      }
+
+      if (RecipeEdit.guards.RemovedStep(edit)) {
+        const index = draft.recipe.steps.findIndex(({ id }) => id === edit.id);
+        const next = recipe.steps[index] ?? recipe.steps[index - 1];
+
+        return update.run(
+          next === undefined
+            ? HtmlCommand.focus(AddCookingStep, () => Component.noop)
+            : HtmlCommand.focus(cookingStepInput(next.id), () => Component.noop),
+        );
+      }
+
+      return update;
     },
-    ChangedIngredients: ($, { ingredientText }) => {
-      const { draft, attempt } = $.model;
+    CopiedRecipeDraft: ($, { mealId }) => {
+      const { draft, attempt, discarding } = $.model;
 
-      return draft?._tag === "Meal" && canChangeDraft(attempt)
-        ? $.evolve({ draft: { ...draft, ingredientText }, invalid: false })
-        : $.model;
+      if (
+        !MealDraft.guards.Meal(draft) ||
+        discarding ||
+        !(
+          attempt?.status === "missing" ||
+          (attempt?.status === "conflict" && draft.recipe.base === null)
+        )
+      ) {
+        return $.model;
+      }
+
+      return $.evolve({
+        draft: { ...draft, mealId, recipe: { ...draft.recipe, base: null } },
+        attempt: null,
+        recipeConflict: null,
+      }).run(HtmlCommand.focus(EditorDialogHeading, () => Component.noop));
     },
     SubmittedDinnerEditor: ($) => {
-      const { draft, attempt } = $.model;
+      const { draft, attempt, discarding, recipeConflict } = $.model;
 
-      if (draft === null || !canWrite(attempt)) return $.model;
+      if (draft === null || discarding) return $.model;
+
+      if (
+        MealDraft.guards.Meal(draft) &&
+        (attempt?.status === "conflict" || (attempt === null && recipeConflict !== null))
+      )
+        return $.run(HtmlCommand.focus(RecipeConflictPanel, () => Component.noop));
+
+      if (attempt !== null && !(MealDraft.guards.Dinner(draft) && attempt.status === "missing"))
+        return $.model;
 
       const write = writeDraft(draft);
 
-      return write === undefined
-        ? $.evolve({ invalid: true })
-        : $.evolve({ attempt: { write, status: "saving" }, invalid: false }).run(
-            saveCommand(write),
-          );
+      if (write === undefined) {
+        return MealDraft.guards.Dinner(draft)
+          ? $.evolve({ invalid: true }).run(HtmlCommand.focus(DinnerName, () => Component.noop))
+          : $.evolve({ invalid: true }).run(
+              focusInvalidRecipeField(draft.recipe, validateRecipe(draft.recipe)),
+            );
+      }
+
+      const attemptToSave = {
+        write,
+        status: "saving" as const,
+        ...(MealDraft.guards.Meal(draft) &&
+          draft.recipe.base === null && { createDraft: draft.recipe }),
+      };
+
+      return $.evolve({ attempt: attemptToSave, invalid: false }).run(saveCommand(write));
     },
     ClickedClearDinner: ($) => {
       const { draft, attempt } = $.model;
 
-      if (draft?._tag !== "Dinner" || !draft.hasDinner || !canWrite(attempt)) return $.model;
+      if (
+        !MealDraft.guards.Dinner(draft) ||
+        !draft.hasDinner ||
+        (attempt !== null && attempt.status !== "missing")
+      )
+        return $.model;
 
       const write = MealWrite.Dinner({
         date: draft.date,
@@ -393,48 +547,105 @@ export const MealsPageNoDeps = Html.component({
       );
     },
     RetriedDinnerWrite: ($) => {
-      const { attempt } = $.model;
+      const { attempt, discarding } = $.model;
 
-      if (attempt?.status !== "unconfirmed") return $.model;
+      if (attempt?.status !== "unconfirmed" || discarding) return $.model;
 
-      return $.evolve({ attempt: { ...attempt, status: "saving" } }).run(
+      return $.evolve({ attempt: { ...attempt, status: "saving", retried: true } }).run(
         saveCommand(attempt.write),
       );
     },
     FailedDinnerWrite: ($, { reason }) => {
-      const { attempt } = $.model;
+      const { attempt, draft } = $.model;
 
-      return attempt?.status === "saving"
-        ? $.evolve({ attempt: { ...attempt, status: reason } })
-        : $.model;
+      if (attempt?.status !== "saving") return $.model;
+
+      const failed = $.evolve({ attempt: { ...attempt, status: reason } });
+
+      if (reason !== "conflict")
+        return failed.run(HtmlCommand.focus(MealWriteFailure, () => Component.noop));
+
+      if (MealDraft.guards.Dinner(draft))
+        return failed.run(HtmlCommand.focus(DinnerConflictPanel, () => Component.noop));
+
+      return failed.run(HtmlCommand.focus(RecipeConflictPanel, () => Component.noop));
     },
-    SavedDinnerWrite: ($) => $.evolve({ draft: null, attempt: null, invalid: false }),
+    SavedDinnerWrite: ($) =>
+      $.evolve({ draft: null, attempt: null, invalid: false, recipeConflict: null }),
     ReviewedDinnerConflict: ($, { version }) => {
       const { draft, attempt } = $.model;
 
-      if (draft === null || attempt?.status !== "conflict") return $.model;
+      if (!MealDraft.guards.Dinner(draft) || attempt?.status !== "conflict") return $.model;
 
-      if (MealDraft.guards.Dinner(draft)) {
-        const day = currentValue($.queries.currentDinner);
+      const day = currentValue($.queries.currentDinner);
 
-        return day?.date === draft.date && day.version === version
-          ? $.evolve({
-              draft: { ...draft, version, hasDinner: day.dinner !== null },
-              attempt: null,
-            })
-          : $.model;
-      }
-
-      const meal = currentValue($.queries.currentMeal);
-
-      return meal?.id === draft.mealId && meal.version === version
-        ? $.evolve({ draft: { ...draft, version }, attempt: null })
+      return day?.date === draft.date && day.version === version
+        ? $.evolve({ draft: { ...draft, version, hasDinner: day.dinner !== null }, attempt: null })
         : $.model;
     },
-    ClosedDinnerEditor: ($) =>
-      $.model.attempt?.status === "saving"
-        ? $.model
-        : $.evolve({ draft: null, attempt: null, invalid: false }),
+    ReviewedRecipeChange: ($, { version, keepEdits }) => {
+      const { draft, attempt, discarding, recipeConflict: meal } = $.model;
+
+      if (
+        !MealDraft.guards.Meal(draft) ||
+        discarding ||
+        meal?.id !== draft.mealId ||
+        meal.version !== version ||
+        (attempt !== null && attempt.status !== "conflict") ||
+        (draft.recipe.base === null && !(attempt?.retried && attempt.createDraft))
+      )
+        return $.model;
+
+      const recipe = rebaseRecipe(draft.recipe, meal, keepEdits, attempt?.createDraft);
+
+      return $.evolve({
+        draft: { ...draft, recipe },
+        attempt: null,
+        recipeConflict: null,
+        invalid: $.model.invalid && validateRecipe(recipe).details === undefined,
+      }).run(HtmlCommand.focus(EditorDialogHeading, () => Component.noop));
+    },
+    KeptRecipeDraft: ($) =>
+      $.evolve({ discarding: false }).run(
+        HtmlCommand.focus(EditorDialogHeading, () => Component.noop),
+      ),
+    DiscardedRecipeDraft: ($) =>
+      $.model.discarding
+        ? $.evolve({
+            draft: null,
+            attempt: null,
+            invalid: false,
+            discarding: false,
+            recipeConflict: null,
+          })
+        : $.model,
+    ClosedDinnerEditor: ($) => {
+      const { draft, attempt, discarding } = $.model;
+
+      if (attempt?.status === "saving") return $.model;
+
+      if (discarding)
+        return $.evolve({ discarding: false }).run(
+          HtmlCommand.focus(EditorDialogHeading, () => Component.noop),
+        );
+
+      if (
+        MealDraft.guards.Meal(draft) &&
+        (recipeHasChanges(draft.recipe) || attempt?.status === "unconfirmed")
+      ) {
+        return $.evolve({ discarding: true }).run(
+          HtmlCommand.focus(KeepRecipeDraft, () => Component.noop),
+        );
+      }
+
+      return $.evolve({
+        draft: null,
+        reading: null,
+        attempt: null,
+        invalid: false,
+        recipeConflict: null,
+      });
+    },
   },
   subscriptions: ({ model }) => [
     visibleCalendarClock,
@@ -445,32 +656,45 @@ export const MealsPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Meals · fridgedoor")],
-  view: (h, { today, locale, draft, ingredientReview, attempt, invalid }) => {
+  view: (
+    h,
+    {
+      today,
+      locale,
+      draft,
+      ingredientReview,
+      attempt,
+      invalid,
+      discarding,
+      reading,
+      recipeSearch,
+      recipeConflict,
+    },
+  ) => {
     const { date: selected, density } = h.props.route.search;
     const { days, meals, currentDinner, currentMeal } = h.queries;
 
     const date = selected ?? today;
     const week = date === null ? undefined : dinnerWeek(date);
 
-    const mealList = Option.getOrElse(AsyncResult.value(meals), () => []).toSorted((a, b) =>
+    const savedMeals = AsyncResult.value(meals);
+
+    const mealList = Option.getOrElse(savedMeals, () => []).toSorted((a, b) =>
       a.name.localeCompare(b.name, locale),
     );
 
-    const current: AsyncResult.AsyncResult<DinnerDay | Meal, unknown> = MealDraft.guards.Dinner(
-      draft,
-    )
-      ? currentDinner
-      : currentMeal;
+    const addTrigger = mealLibraryTriggerId(h);
+    const matches = searchRecipes(mealList, recipeSearch, locale);
+    const activeMealId = MealDraft.guards.Meal(draft) ? draft.mealId : reading?.mealId;
+    const openTrigger = draft?.triggerId ?? reading?.triggerId;
 
-    const currentResource =
-      AsyncResult.isSuccess<DinnerDay | Meal, unknown>(current) && !current.waiting
-        ? { value: current.value }
-        : {
-            unavailable:
-              AsyncResult.isFailure<DinnerDay | Meal, unknown>(current) && !current.waiting,
-          };
-
-    const addTrigger = h.id("new-meal");
+    const editorTrigger =
+      activeMealId !== undefined &&
+      (openTrigger === recipeReaderTriggerId(h, activeMealId) ||
+        openTrigger === recipeEditorTriggerId(h, activeMealId)) &&
+      !matches.some(({ id }) => id === activeMealId)
+        ? addTrigger
+        : openTrigger;
 
     const reviewDay =
       ingredientReview !== null && AsyncResult.isSuccess(days)
@@ -527,28 +751,37 @@ export const MealsPageNoDeps = Html.component({
           .class("meals-library-panel")
           .attr("aria-labelledby", h.id("meals-library-heading"))
           .children(
-            SectionHeader(h, {
-              level: 2,
-              title: "Saved meals",
-              headingId: h.id("meals-library-heading"),
-              action: h.button
-                .class("editor-button editor-primary")
-                .attrs({
-                  id: addTrigger,
-                  "aria-haspopup": "dialog",
-                  "aria-controls": mealEditorId(h),
-                })
-                .on("click", () =>
-                  Message.OpenedNewMeal({
-                    mealId: `meal-${crypto.getRandomValues(new Uint32Array(4)).join("-")}`,
-                    triggerId: addTrigger,
-                  }),
-                )
-                .children("New meal"),
-            }),
-            ReloadableRead(h, meals, "saved meals", () => MealLibrary(h, mealList)),
+            RecipeLibraryHeader(h),
+            RecipeSearch(h, recipeSearch),
+            ReloadableRead(h, meals, "saved meals", () => undefined),
+            Option.isSome(savedMeals) && RecipeLibrary(h, matches, mealList.length, locale),
           ),
-        MealEditor(h, draft, attempt, invalid, mealList, currentResource, locale, density),
+        MealEditor(h, {
+          draft,
+          attempt,
+          invalid,
+          discarding,
+          meals: mealList,
+          locale,
+          density,
+          triggerId: editorTrigger,
+          reading:
+            reading === null
+              ? null
+              : {
+                  meal: selectedRecipe(
+                    mealList,
+                    Option.getOrElse(AsyncResult.value(days), () => []),
+                    reading.mealId,
+                  ),
+                },
+          currentDinner: currentResource(currentDinner),
+          currentMeal:
+            recipeConflict === null
+              ? { unavailable: AsyncResult.isFailure(currentMeal) && !currentMeal.waiting }
+              : { value: recipeConflict },
+          mealChanged: attempt === null && recipeConflict !== null,
+        }),
         ingredientReview !== null &&
           IngredientReview(h, {
             props: {

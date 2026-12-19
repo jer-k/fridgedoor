@@ -52,11 +52,13 @@ export class ListMeals extends Query.Service<ListMeals>()("dinners/ListMeals", {
   );
 }
 
+/** A reopened editor reads the recipe anew before reporting a peer revision. */
 export class GetMeal extends Query.Service<GetMeal>()("dinners/GetMeal", {
   args: { mealId: MealId },
   success: Meal,
   error: DinnerReadFailed,
   staleTime: 0,
+  idleTimeToLive: 0,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(

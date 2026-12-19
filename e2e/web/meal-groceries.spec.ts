@@ -117,30 +117,36 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
   await expect(editMeals).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
 
-  const targets = await editMeals.evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const box = button.getBoundingClientRect();
-      const label = document.createRange();
-      label.selectNodeContents(button);
-      const title = button.previousElementSibling!.getBoundingClientRect();
+  for (const width of [480, 320]) {
+    await page.setViewportSize({ width, height: 740 });
 
-      return {
-        x: box.x,
-        width: box.width,
-        height: box.height,
-        lines: label.getClientRects().length,
-        gap: box.left - title.right,
-      };
-    }),
-  );
+    const targets = await editMeals.evaluateAll(
+      (buttons, stacked) =>
+        buttons.map((button) => {
+          const box = button.getBoundingClientRect();
+          const label = document.createRange();
+          label.selectNodeContents(button);
+          const title = button.previousElementSibling!.getBoundingClientRect();
 
-  for (const target of targets) {
-    expect(target.x).toBeCloseTo(targets[0]!.x);
-    expect(target.width).toBeCloseTo(targets[0]!.width);
-    expect(target.width).toBeGreaterThanOrEqual(44);
-    expect(target.height).toBeGreaterThanOrEqual(44);
-    expect(target.lines).toBe(1);
-    expect(target.gap).toBeGreaterThanOrEqual(8);
+          return {
+            x: box.x,
+            width: box.width,
+            height: box.height,
+            lines: label.getClientRects().length,
+            gap: stacked ? box.top - title.bottom : box.left - title.right,
+          };
+        }),
+      width === 320,
+    );
+
+    for (const target of targets) {
+      expect(target.x).toBeCloseTo(targets[0]!.x);
+      expect(target.width).toBeCloseTo(targets[0]!.width);
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(target.lines).toBe(1);
+      expect(target.gap).toBeGreaterThanOrEqual(8);
+    }
   }
 
   const open = launcher(page);

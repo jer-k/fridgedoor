@@ -13,8 +13,7 @@
   gap: var(--fd-orchard-gap);
 }
 
-.meals-week,
-.meal-library {
+.meals-week {
   display: grid;
   gap: 0.5rem;
   margin: 0;
@@ -39,8 +38,7 @@
   background: var(--fd-orchard-accent-surface);
 }
 
-.meals-day h3,
-.meal-library h3 {
+.meals-day h3 {
   margin: 0;
   font-size: 1em;
   font-weight: 650;
@@ -65,7 +63,11 @@
 }
 
 .meals-page .editor-button,
-.meals-editor .editor-button,
+.meals-editor .editor-button {
+  min-inline-size: var(--fd-orchard-target-size);
+  min-block-size: var(--fd-orchard-target-size);
+}
+
 .meals-editor .editor-field :is(input, select, textarea) {
   min-block-size: var(--fd-orchard-target-size);
 }
@@ -79,33 +81,6 @@
   padding-inline: 0.4rem;
 }
 
-.meals-library-panel {
-  display: grid;
-  gap: var(--fd-orchard-gap);
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-panel-radius);
-  padding: var(--fd-orchard-gap);
-  background: var(--fd-orchard-surface);
-}
-
-.meal-library li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  align-items: center;
-  gap: var(--fd-orchard-gap);
-  border-block-start: 1px solid var(--fd-orchard-line);
-  padding-block-start: 0.5rem;
-}
-
-.meal-library h3 {
-  overflow-wrap: anywhere;
-}
-
-.meal-library .editor-button {
-  min-inline-size: var(--fd-orchard-target-size);
-  white-space: nowrap;
-}
-
 .meals-editor {
   font-size: var(--fd-orchard-text-size);
   overflow-wrap: anywhere;
@@ -113,6 +88,10 @@
 
 .meals-editor .editor-field span {
   color: var(--fd-orchard-muted);
+}
+
+.meals-editor .editor-field .editor-error {
+  color: var(--fd-orchard-warning);
 }
 
 .meals-editor textarea {

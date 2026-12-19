@@ -1,14 +1,23 @@
+import { RecipeEdit } from "#domain/recipe-draft";
 import { expect, it } from "@effect/vitest";
 import type { DinnerDay } from "@fridgedoor/domain/dinners";
 import { Effect } from "effect";
+import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 import { MealWrite, MealsMessage as Message, dinnerWeek } from "../../src/meals/meal-draft.ts";
 import { MealsPageNoDeps, SaveDinnerWrite } from "../../src/pages/meals.ts";
+import { DinnerReadFailed } from "../../src/queries/dinners.ts";
 import { AppRoute } from "../../src/routes.ts";
+import { beanTacos, updatedBeanTacos } from "../meals/recipes.cases.ts";
 
 const date = "2026-11-01";
 
 const props = { route: AppRoute.Meals({ search: { date } }) };
+
+const changedField = (
+  field: "name" | "ingredientText" | "portions" | "prepMinutes",
+  value: string,
+) => Message.EditedRecipe({ edit: RecipeEdit.cases.ChangedField.make({ field, value }) });
 
 it("uses seven calendar dates in the week containing the fall clock change", () => {
   const { from, to, period } = dinnerWeek(date);
@@ -38,12 +47,8 @@ it.effect(
         .loaded("days", [])
         .loaded("meals", [])
         .send(Message.OpenedNewMeal({ mealId: "bean-tacos", triggerId: "new-meal" }))
-        .send(Message.ChangedMealName({ name: "Bean tacos" }))
-        .send(
-          Message.ChangedIngredients({
-            ingredientText: "  1 can beans\r\n\n6 tortillas\u00856 tortillas",
-          }),
-        )
+        .send(changedField("name", "Bean tacos"))
+        .send(changedField("ingredientText", "  1 can beans\r\n\n6 tortillas\u00856 tortillas"))
         .send(Message.SubmittedDinnerEditor())
         .expectExact(SaveDinnerWrite)
         .check(({ pending }) => expect(pending[0]?.command.args).toEqual(expected))
@@ -51,7 +56,8 @@ it.effect(
         .send(Message.SubmittedDinnerEditor())
         .expectExact(SaveDinnerWrite)
         .fail(SaveDinnerWrite, "unconfirmed")
-        .send(Message.ChangedMealName({ name: "Late input" }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .send(changedField("name", "Late input"))
         .send(Message.RetriedDinnerWrite())
         .expectExact(SaveDinnerWrite)
         .check(({ pending }) => expect(pending[0]?.command.args).toEqual(expected))
@@ -60,6 +66,163 @@ it.effect(
         .loaded("meals", []);
 
       expect(story.model.draft).toBeNull();
+    }),
+);
+
+it.effect(
+  "replays explicit recipe clears with the original revision after an unconfirmed reply",
+  () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(MealsPageNoDeps, props);
+
+      const expected = {
+        write: MealWrite.Meal({
+          mealId: beanTacos.id,
+          version: beanTacos.version,
+          details: {
+            name: beanTacos.name,
+            ingredients: beanTacos.ingredients,
+            instructions: [],
+            prepMinutes: null,
+          },
+        }),
+      };
+
+      story
+        .loaded("days", [])
+        .loaded("meals", [beanTacos])
+        .send(Message.OpenedMealEditor({ meal: beanTacos, triggerId: "meal" }))
+        .loaded("currentMeal", beanTacos)
+        .send(changedField("prepMinutes", ""));
+
+      for (const id of [0, 1, 2]) {
+        story
+          .send(Message.EditedRecipe({ edit: RecipeEdit.cases.RemovedStep.make({ id }) }))
+          .resolve(HtmlCommand.Focus, { found: true });
+      }
+
+      story
+        .send(Message.SubmittedDinnerEditor())
+        .expectExact(SaveDinnerWrite)
+        .check(({ pending }) => expect(pending[0]?.command.args).toEqual(expected))
+        .fail(SaveDinnerWrite, "unconfirmed")
+        .resolve(HtmlCommand.Focus, { found: true })
+        .loaded("days", [])
+        .loaded("meals", [updatedBeanTacos])
+        .loaded("currentMeal", updatedBeanTacos)
+        .send(Message.ClosedDinnerEditor())
+        .resolve(HtmlCommand.Focus, { found: true })
+        .send(Message.RetriedDinnerWrite())
+        .expectNone()
+        .send(Message.KeptRecipeDraft())
+        .resolve(HtmlCommand.Focus, { found: true })
+        .send(Message.RetriedDinnerWrite())
+        .expectExact(SaveDinnerWrite)
+        .check(({ pending }) => expect(pending[0]?.command.args).toEqual(expected))
+        .resolve(SaveDinnerWrite, undefined)
+        .loaded("days", [])
+        .loaded("meals", [updatedBeanTacos])
+        .loaded("currentMeal", updatedBeanTacos);
+
+      expect(story.model.draft).toBeNull();
+    }),
+);
+
+it.effect("reviews only a settled recipe revision and rebases untouched fields before saving", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(MealsPageNoDeps, props);
+
+    const latest = {
+      ...updatedBeanTacos,
+      version: "90095d62-35d2-4a1c-8bb8-50f793ba137b",
+      portions: 6,
+    };
+
+    story
+      .loaded("days", [])
+      .loaded("meals", [beanTacos])
+      .send(Message.OpenedMealEditor({ meal: beanTacos, triggerId: "meal" }))
+      .loaded("currentMeal", beanTacos)
+      .send(changedField("name", "Friday tacos"))
+      .send(changedField("prepMinutes", ""))
+      .send(Message.SubmittedDinnerEditor())
+      .fail(SaveDinnerWrite, "conflict")
+      .resolve(HtmlCommand.Focus, { found: true })
+      .expectNone()
+      .send(Message.SubmittedDinnerEditor())
+      .expectExact(HtmlCommand.Focus)
+      .resolve(HtmlCommand.Focus, { found: true })
+      .loaded("days", [])
+      .loaded("meals", [updatedBeanTacos])
+      .loaded("currentMeal", updatedBeanTacos, { waiting: true })
+      .send(Message.ReviewedRecipeChange({ version: updatedBeanTacos.version, keepEdits: true }))
+      .expectNone()
+      .loaded("currentMeal", latest)
+      .send(Message.ReviewedRecipeChange({ version: updatedBeanTacos.version, keepEdits: true }))
+      .expectNone()
+      .send(Message.ReviewedRecipeChange({ version: latest.version, keepEdits: true }))
+      .resolve(HtmlCommand.Focus, { found: true });
+
+    expect(story.model.draft).toMatchObject({
+      recipe: {
+        name: "Friday tacos",
+        prepMinutes: "",
+        portions: "6",
+        steps: latest.instructions?.map((text) => expect.objectContaining({ text })),
+      },
+    });
+
+    story
+      .send(Message.SubmittedDinnerEditor())
+      .expectExact(SaveDinnerWrite)
+      .check(({ pending }) =>
+        expect(pending[0]?.command.args).toEqual({
+          write: MealWrite.Meal({
+            mealId: latest.id,
+            version: latest.version,
+            details: { name: "Friday tacos", ingredients: latest.ingredients, prepMinutes: null },
+          }),
+        }),
+      )
+      .resolve(SaveDinnerWrite, undefined)
+      .loaded("days", [])
+      .loaded("meals", [latest])
+      .loaded("currentMeal", latest);
+  }),
+);
+
+it.effect(
+  "holds the draft and blocks an overwrite when a remote meal edit arrives before save",
+  () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(MealsPageNoDeps, props);
+
+      story
+        .loaded("days", [])
+        .loaded("meals", [beanTacos])
+        .send(Message.OpenedMealEditor({ meal: beanTacos, triggerId: "meal" }))
+        .loaded("currentMeal", beanTacos)
+        .send(changedField("portions", "2"))
+        .loaded("meals", [updatedBeanTacos])
+        .loaded("currentMeal", updatedBeanTacos)
+        .loaded("currentMeal", updatedBeanTacos, { waiting: true })
+        .loadFailed("currentMeal", new DinnerReadFailed())
+        .send(Message.SubmittedDinnerEditor())
+        .resolve(HtmlCommand.Focus, { found: true })
+        .expectNone();
+
+      expect(story.model.draft).toMatchObject({ recipe: { portions: "2", base: beanTacos } });
+
+      story
+        .send(Message.ReviewedRecipeChange({ version: updatedBeanTacos.version, keepEdits: false }))
+        .resolve(HtmlCommand.Focus, { found: true });
+
+      expect(story.model.draft).toMatchObject({
+        recipe: {
+          portions: updatedBeanTacos.portions?.toString(),
+          base: updatedBeanTacos,
+        },
+      });
     }),
 );
 
@@ -95,6 +258,7 @@ it.effect("clears a planned meal using the date revision and holds the draft aft
         }),
       )
       .fail(SaveDinnerWrite, "conflict")
+      .resolve(HtmlCommand.Focus, { found: true })
       .keepPending("currentDinner")
       .send(Message.SubmittedDinnerEditor())
       .expectNone()
@@ -103,5 +267,72 @@ it.effect("clears a planned meal using the date revision and holds the draft aft
 
     expect(story.model.draft).toMatchObject({ text: "Leftovers", version: day.version });
     expect(story.model.attempt?.status).toBe("conflict");
+  }),
+);
+
+it.effect(
+  "saves the listed revision when the first detail read waits and fails with an older cached value",
+  () =>
+    Effect.gen(function* () {
+      const story = yield* Story.make(MealsPageNoDeps, props);
+
+      story
+        .loaded("days", [])
+        .loaded("meals", [updatedBeanTacos])
+        .send(Message.OpenedMealEditor({ meal: updatedBeanTacos, triggerId: "meal" }))
+        .loaded("currentMeal", beanTacos, { waiting: true })
+        .send(changedField("portions", "2"))
+        .loadFailed("currentMeal", new DinnerReadFailed())
+        .expectNone()
+        .send(Message.SubmittedDinnerEditor())
+        .expectExact(SaveDinnerWrite)
+        .check(({ pending }) =>
+          expect(pending[0]?.command.args).toMatchObject({
+            write: { version: updatedBeanTacos.version, details: { portions: 2 } },
+          }),
+        )
+        .keepPending(SaveDinnerWrite);
+
+      expect(story.model.recipeConflict).toBeNull();
+    }),
+);
+
+it.effect("rebases only edits made after a lost create and a peer update", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(MealsPageNoDeps, props);
+
+    story
+      .loaded("days", [])
+      .loaded("meals", [])
+      .send(Message.OpenedNewMeal({ mealId: beanTacos.id, triggerId: "add" }))
+      .send(changedField("name", beanTacos.name))
+      .send(changedField("ingredientText", beanTacos.ingredients.join("\n")))
+      .send(changedField("prepMinutes", "015"))
+      .send(Message.SubmittedDinnerEditor())
+      .fail(SaveDinnerWrite, "unconfirmed")
+      .resolve(HtmlCommand.Focus, { found: true })
+      .send(Message.RetriedDinnerWrite())
+      .fail(SaveDinnerWrite, "conflict")
+      .resolve(HtmlCommand.Focus, { found: true })
+      .loaded("currentMeal", updatedBeanTacos)
+      .send(changedField("portions", "2"))
+      .send(Message.ReviewedRecipeChange({ version: updatedBeanTacos.version, keepEdits: true }))
+      .resolve(HtmlCommand.Focus, { found: true })
+      .send(Message.SubmittedDinnerEditor())
+      .expectExact(SaveDinnerWrite)
+      .check(({ pending }) =>
+        expect(pending[0]?.command.args).toEqual({
+          write: MealWrite.Meal({
+            mealId: updatedBeanTacos.id,
+            version: updatedBeanTacos.version,
+            details: {
+              name: updatedBeanTacos.name,
+              ingredients: updatedBeanTacos.ingredients,
+              portions: 2,
+            },
+          }),
+        }),
+      )
+      .keepPending(SaveDinnerWrite);
   }),
 );

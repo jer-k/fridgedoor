@@ -414,7 +414,7 @@ test.describe("Meals planner", () => {
     expect(search.get("view")).toBe("by-person");
   });
 
-  test("retries a committed meal create once and reflects live plan and meal edits @pg", async ({
+  test("retries a committed recipe, reads it after reload, and clears recipe fields @pg", async ({
     page,
     request,
     emptyHousehold,
@@ -455,6 +455,10 @@ test.describe("Meals planner", () => {
     await create
       .getByRole("textbox", { name: "Ingredients (optional)" })
       .fill(ingredients.join("\n"));
+    await create.getByRole("textbox", { name: "Prep time (minutes)" }).fill("20");
+    await create.getByRole("textbox", { name: "Portions" }).fill("4");
+    await create.getByRole("button", { name: "Add step" }).tap();
+    await create.getByRole("textbox", { name: "Step 1" }).fill("Toast the tortillas.");
     await create.getByRole("button", { name: "Save meal" }).tap();
     await expect(create.getByRole("alert")).toContainText("didn’t confirm the save");
     await create.getByRole("button", { name: "Retry save" }).tap();
@@ -468,14 +472,33 @@ test.describe("Meals planner", () => {
     expect(meals).toHaveLength(1);
     const meal = meals[0]!;
 
-    expect(meal.ingredients).toEqual(ingredients);
+    expect(meal).toMatchObject({
+      ingredients,
+      prepMinutes: 20,
+      portions: 4,
+      instructions: ["Toast the tortillas."],
+    });
+
+    await page.reload();
+    const search = library.getByRole("searchbox", { name: "Search recipes" });
+    await expect(library.getByRole("heading", { name: "Bean tacos" })).toBeVisible();
+    await search.fill("tortillas");
+    await library.getByRole("button", { name: "View recipe for Bean tacos" }).tap();
+    const reader = page.getByRole("dialog", { name: "Bean tacos", exact: true });
+    await expect(reader.getByText("2 limes", { exact: true })).toHaveCount(2);
+    await expect(reader.getByText("Toast the tortillas.", { exact: true })).toBeVisible();
+    await expect(reader.getByText("20 min", { exact: true })).toBeVisible();
+    await reader.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(reader).toBeHidden();
 
     const slot = dinnerSlot(page);
 
     await slot.getByRole("button", { name: /Add dinner/ }).tap();
     const plan = page.getByRole("dialog", { name: `Dinner for ${label}` });
 
-    await plan.getByRole("combobox", { name: "Dinner type" }).selectOption({ label: "Bean tacos" });
+    const dinnerType = plan.getByRole("combobox", { name: "Dinner type" });
+    await dinnerType.selectOption({ label: "Bean tacos" });
+    expect((await dinnerType.boundingBox())?.height).toBeGreaterThanOrEqual(56);
     await plan.getByRole("button", { name: "Save dinner" }).tap();
     await expect(slot.getByText("Bean tacos")).toBeVisible();
     const sundayUrl = `${emptyHousehold}/api/dinners/${date}`;
@@ -497,20 +520,238 @@ test.describe("Meals planner", () => {
     await expect(updated).toBeOK();
     await expect(slot.getByText("Crispy bean tacos")).toBeVisible();
     await expect(mondaySlot.getByText("Crispy bean tacos")).toBeVisible();
-    await library.getByRole("button", { name: "Edit meal Crispy bean tacos" }).tap();
+    const plannedRecipe = slot.getByRole("button", { name: `View recipe for dinner on ${label}` });
+    await plannedRecipe.tap();
+    const plannedReader = page.getByRole("dialog", { name: "Crispy bean tacos", exact: true });
+    await expect(plannedReader.getByText("Toast the tortillas.", { exact: true })).toBeVisible();
+    await plannedReader.getByRole("button", { name: "Edit meal" }).tap();
     const edit = page.getByRole("dialog", { name: "Edit meal" });
 
     await expect(edit.getByRole("textbox", { name: "Ingredients (optional)" })).toHaveValue(
       ingredients.join("\n"),
     );
     await edit.getByRole("textbox", { name: "Meal name" }).fill("Friday tacos");
+    await edit.getByRole("textbox", { name: "Prep time (minutes)" }).fill("");
+    await edit.getByRole("textbox", { name: "Portions" }).fill("");
+    await edit.getByRole("button", { name: "Remove step 1" }).tap();
     await edit.getByRole("button", { name: "Save meal" }).tap();
+    await expect(edit).toBeHidden();
     await expect(slot.getByText("Friday tacos")).toBeVisible();
 
     const renamed = readDay(await (await request.get(sundayUrl)).json());
 
     expect(renamed.version).toBe(sunday.version);
     expect(renamed.dinner).toMatchObject({ kind: "meal", meal: { name: "Friday tacos" } });
+    const cleared = readMeals(await (await request.get(url)).json())[0]!;
+    expect(cleared.ingredients).toEqual(ingredients);
+    expect(cleared.prepMinutes).toBeUndefined();
+    expect(cleared.portions).toBeUndefined();
+    expect(cleared.instructions).toBeUndefined();
+    await plannedRecipe.tap();
+    const clearedReader = page.getByRole("dialog", { name: "Friday tacos", exact: true });
+    await expect(clearedReader.getByText("No cooking steps saved.")).toBeVisible();
+  });
+
+  test("keeps focus on failed reads and reviews recipe conflicts by keyboard at 320px wall", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const libraryUrl = `${emptyHousehold}/api/meals`;
+    const mealUrl = `${libraryUrl}/tacos`;
+    const ingredients = ["1 can beans", "2 limes", "2 limes"];
+    const instructions = Array.from({ length: 12 }, (_, index) => `Prepare batch ${index + 1}.`);
+    const name = "Cheeseburgers with roasted chicken, peppers, tortillas and lime";
+
+    await expect(
+      await request.post(libraryUrl, { data: { id: "tacos", name, ingredients, instructions } }),
+    ).toBeOK();
+    let revision = readMeals(await (await request.get(libraryUrl)).json())[0]!.version;
+
+    const peerEdit = async (name: string, portions: number) => {
+      const response = await request.put(mealUrl, {
+        data: { version: revision, name, ingredients, portions },
+      });
+
+      await expect(response).toBeOK();
+      revision = readMeals(await (await request.get(libraryUrl)).json())[0]!.version;
+    };
+
+    let failListRead = false;
+    let failDetailRead = false;
+    let writes = 0;
+    await page.route(libraryUrl, (route) =>
+      failListRead ? route.fulfill({ status: 503 }) : route.continue(),
+    );
+    await page.route(mealUrl, (route) => {
+      const method = route.request().method();
+
+      if (method === "PUT") {
+        writes += 1;
+        failDetailRead = false;
+      }
+
+      return failDetailRead && method === "GET" ? route.fulfill({ status: 503 }) : route.continue();
+    });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await Promise.all([
+      page.waitForResponse(
+        (response) => response.url() === `${emptyHousehold}/api/changes` && response.ok(),
+      ),
+      page.goto(`${emptyHousehold}/meals?date=${date}&density=wall`),
+    ]);
+
+    const library = page.getByRole("region", { name: "Saved meals" });
+    const search = library.getByRole("searchbox", { name: "Search recipes" });
+    const title = library.getByRole("heading", { name });
+    const edit = library.getByRole("button", { name: `Edit meal ${name}` });
+    const view = library.getByRole("button", { name: `View recipe for ${name}` });
+    await expect(title).toBeVisible();
+    await expect(search).toHaveCSS("min-height", "56px");
+    await expect(search).toHaveCSS("font-weight", "400");
+    await expect(edit).toHaveCSS("min-height", "56px");
+    await expect(view).toHaveCSS("min-height", "56px");
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 740 });
+
+      const brokenWords = await title.evaluate((heading) => {
+        const range = document.createRange();
+        const textNode = heading.firstChild!;
+
+        return Array.from((textNode.textContent ?? "").matchAll(/\S+/gu)).flatMap((word) => {
+          range.setStart(textNode, word.index);
+          range.setEnd(textNode, word.index + word[0].length);
+
+          return range.getClientRects().length > 1 ? [word[0]] : [];
+        });
+      });
+
+      expect(brokenWords).toEqual([]);
+    }
+
+    const titleBox = (await title.boundingBox())!;
+    const editBox = (await edit.boundingBox())!;
+    const viewBox = (await view.boundingBox())!;
+
+    expect(editBox.y - (titleBox.y + titleBox.height)).toBeGreaterThanOrEqual(8);
+    expect(editBox.x).toBeCloseTo(viewBox.x);
+    await view.press("Enter");
+    const reader = page.getByRole("dialog", { name, exact: true });
+
+    await expect(reader.locator(".recipe-reader-actions")).toHaveCSS("margin-bottom", "16px");
+    await reader.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(reader).toBeHidden();
+    await search.fill("limes");
+    await search.focus();
+    failListRead = true;
+    await peerEdit(name, 4);
+    await expect(library.getByRole("alert")).toHaveText("Couldn’t load saved meals.");
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("limes");
+    failListRead = false;
+    await library.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+    await expect(library.getByRole("alert")).toBeHidden();
+    await expectNoPageOverflow(page);
+
+    const [detail] = await Promise.all([
+      page.waitForResponse((response) => response.url() === mealUrl && response.ok()),
+      edit.press("Enter"),
+    ]);
+
+    expect(detail.request().method()).toBe("GET");
+    const editor = page.getByRole("dialog", { name: "Edit meal" });
+    const nameField = editor.getByRole("textbox", { name: "Meal name" });
+    const portions = editor.getByRole("textbox", { name: "Portions" });
+    const current = editor.getByRole("button", { name: "Use current recipe" });
+    const keep = editor.getByRole("button", { name: "Keep my changes" });
+    const review = editor.getByRole("button", { name: "Review changes" });
+    const conflict = editor.getByRole("group", { name: /This meal changed on another device/ });
+    const save = editor.getByRole("button", { name: "Save meal" });
+    const steps = editor.getByRole("group", { name: "Cooking steps (optional)" });
+
+    const stepGapInEm = await steps.evaluate((fieldset) => {
+      const { rowGap, fontSize } = getComputedStyle(fieldset);
+
+      return Number.parseFloat(rowGap) / Number.parseFloat(fontSize);
+    });
+
+    expect(stepGapInEm).toBeCloseTo(0.9);
+    await nameField.fill("My draft");
+    await nameField.focus();
+    await peerEdit("Skillet tacos", 6);
+    await expect(current).toBeVisible();
+    await expect(nameField).toBeFocused();
+    await expect(save).toBeHidden();
+    await expect(review).toHaveAttribute("type", "submit");
+    await expect(review).toHaveCSS("min-height", "56px");
+    await expect(review).not.toBeInViewport();
+    await editor.getByRole("button", { name: "Add step", exact: true }).press("Tab");
+    await expect(editor.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(review).toBeFocused();
+    await expect(review).toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(conflict).toBeFocused();
+    expect(writes).toBe(0);
+    await current.press("Enter");
+    await expect(nameField).toHaveValue("Skillet tacos");
+    await expect(portions).toHaveValue("6");
+
+    await nameField.fill("Friday tacos");
+    await save.focus();
+    await expect(save).toBeInViewport();
+    await peerEdit("Weekend tacos", 8);
+    await expect(review).toBeFocused();
+    await expect(review).toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(conflict).toBeFocused();
+    expect(writes).toBe(0);
+    await nameField.focus();
+    await expect(keep).toBeVisible();
+    failDetailRead = true;
+
+    const rejected = page.waitForResponse(
+      (response) => response.url() === mealUrl && response.status() === 503,
+    );
+
+    await expect(
+      await request.put(`${emptyHousehold}/api/dinners/${date}`, {
+        data: { version: null, dinner: { kind: "text", text: "Soup" } },
+      }),
+    ).toBeOK();
+    await rejected;
+    await expect(keep).toBeVisible();
+    await expect(nameField).toBeFocused();
+    failDetailRead = false;
+    await keep.press("Enter");
+    await expect(nameField).toHaveValue("Friday tacos");
+    await expect(portions).toHaveValue("8");
+
+    failDetailRead = true;
+    await peerEdit("Sunday tacos", 10);
+
+    const conflictWrite = page.waitForResponse(
+      (response) => response.url() === mealUrl && response.request().method() === "PUT",
+    );
+
+    await save.press("Enter");
+    expect((await conflictWrite).status()).toBe(409);
+    await expect(conflict).toBeFocused();
+    await expect(conflict.getByRole("heading", { name: "Sunday tacos" })).toBeVisible();
+    await review.press("Enter");
+    await expect(conflict).toBeFocused();
+    expect(writes).toBe(1);
+    await keep.press("Enter");
+    await expect(nameField).toHaveValue("Friday tacos");
+    await expect(portions).toHaveValue("10");
+    await expect(save).toBeEnabled();
+    await save.press("Enter");
+    await expect(editor).toBeHidden();
+    expect(readMeals(await (await request.get(libraryUrl)).json())).toMatchObject([
+      { id: "tacos", name: "Friday tacos", portions: 10, ingredients, instructions },
+    ]);
   });
 
   test("refreshes on reconnect and preserves a stale dinner draft during review", async ({

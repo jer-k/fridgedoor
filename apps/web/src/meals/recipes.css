@@ -1,0 +1,294 @@
+.meals-library-panel {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--fd-orchard-gap);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  padding: clamp(0.75rem, 2vi, 1.5rem);
+  background: var(--fd-orchard-surface);
+  box-shadow: var(--fd-orchard-panel-shadow);
+}
+
+.recipe-library-body {
+  display: grid;
+  gap: var(--fd-orchard-gap);
+  min-inline-size: 0;
+}
+
+.recipe-search {
+  inline-size: min(100%, 32rem);
+  font-weight: 650;
+}
+
+.meals-library-panel .recipe-search input {
+  min-block-size: var(--fd-orchard-target-size);
+  font-weight: 400;
+}
+
+.recipe-search-count,
+.recipe-card-summary {
+  margin: 0;
+  color: var(--fd-orchard-muted);
+}
+
+.meal-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18em), 1fr));
+  gap: var(--fd-orchard-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-card-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: start;
+  gap: var(--fd-orchard-gap);
+}
+
+.recipe-card-heading .editor-button {
+  white-space: nowrap;
+}
+
+.recipe-card {
+  display: flex;
+  container-type: inline-size;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: 0.5em;
+  padding: clamp(0.75rem, 1.7vi, 1.25rem);
+  border: 1px solid var(--fd-orchard-line);
+  border-block-start: 4px solid var(--fd-orchard-accent);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-canvas);
+  overflow-wrap: anywhere;
+}
+
+.recipe-card h3 {
+  margin: 0;
+  font: 610 1.4em / 1.2 var(--fd-orchard-heading-font);
+  letter-spacing: var(--fd-orchard-heading-spacing);
+}
+
+.recipe-card-meta,
+.recipe-card-actions,
+.recipe-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.recipe-card-meta {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-card-meta li {
+  padding: 0.25em 0.65em;
+  border-radius: 0.6rem;
+  background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
+  font-weight: 650;
+}
+
+.recipe-card > .recipe-card-actions {
+  margin-block-start: auto;
+  padding-block-start: 0.25em;
+}
+
+@container (max-width: 16.5em) {
+  .recipe-card-heading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recipe-card-heading .editor-button {
+    justify-self: start;
+  }
+}
+
+.meals-library-panel :is(button, input):focus-visible,
+.recipe-panel :is(summary, .recipe-conflict):focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.editor-panel.recipe-panel {
+  inline-size: min(100%, 54rem);
+}
+
+.recipe-panel > h2 {
+  font-size: clamp(1.55em, 3vi, 2em);
+  line-height: 1.15;
+}
+
+.recipe-panel .recipe-reader-actions {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  margin: 0 0 var(--fd-orchard-gap);
+  padding-block: 0.25em;
+  background: var(--fd-orchard-surface);
+}
+
+.recipe-content {
+  display: grid;
+  gap: var(--fd-orchard-gap);
+  min-inline-size: 0;
+}
+
+.recipe-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fd-orchard-gap);
+  margin: 0;
+  padding: 0.65em 0.8em;
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
+}
+
+.recipe-facts div {
+  flex: 1 1 5em;
+}
+
+.recipe-facts dd {
+  margin: 0;
+  font-size: 1.18em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-content-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--fd-orchard-gap);
+}
+
+.recipe-content-columns section {
+  min-inline-size: 0;
+  padding: 0.8em;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-control-radius);
+}
+
+.recipe-ingredients {
+  background: var(--fd-orchard-canvas);
+}
+
+.recipe-content h3,
+.recipe-content h4 {
+  margin: 0;
+  font: 610 1.25em / 1.2 var(--fd-orchard-heading-font);
+}
+
+.recipe-content :is(ol, ul) {
+  display: grid;
+  gap: 0.5em;
+  margin-block: 0.5em 0;
+  padding-inline-start: 1.4em;
+}
+
+.recipe-content li {
+  white-space: pre-wrap;
+}
+
+.recipe-content li::marker {
+  color: var(--fd-orchard-accent);
+  font-weight: 700;
+}
+
+.editor-panel.recipe-panel fieldset {
+  gap: 0.9em;
+}
+
+.recipe-fields-dimmed {
+  opacity: 0.55;
+}
+
+.recipe-panel .editor-field label,
+.recipe-panel legend {
+  font-weight: 650;
+}
+
+.recipe-panel .editor-field [data-error] {
+  color: var(--fd-orchard-warning);
+}
+
+.recipe-panel .editor-field [aria-invalid="true"] {
+  border-color: var(--fd-orchard-warning);
+}
+
+.recipe-panel p.recipe-field-hint {
+  margin-block: -0.5em 0;
+}
+
+.recipe-step-editor {
+  display: grid;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-step-editor li {
+  display: grid;
+  container-type: inline-size;
+  min-inline-size: 0;
+  gap: 0.45em;
+  padding: 0.6em;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-control-radius);
+}
+
+.recipe-step-fields > button {
+  justify-self: start;
+}
+
+.recipe-step-actions [aria-disabled="true"],
+.meals-editor :is(.editor-button, input, select, textarea):disabled {
+  border-color: var(--fd-orchard-control-border);
+  color: var(--fd-orchard-muted);
+  background: var(--fd-orchard-tint);
+  cursor: default;
+}
+
+@container (max-width: 16em) {
+  .recipe-step-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recipe-step-actions .editor-button {
+    padding-inline: 0.35rem;
+    overflow-wrap: normal;
+  }
+
+  .recipe-step-actions .editor-button:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.recipe-conflict {
+  margin-block-end: var(--fd-orchard-gap);
+}
+
+.recipe-conflict-details {
+  margin-block: 0.5em;
+}
+
+.recipe-conflict-details summary {
+  align-content: center;
+  min-block-size: var(--fd-orchard-target-size);
+  color: var(--fd-orchard-accent);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (min-width: 48rem) {
+  .recipe-content-columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
