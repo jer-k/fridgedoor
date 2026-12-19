@@ -11,7 +11,7 @@ const slides = [
   { src: desert, position: "73% center", alt: "Warm sunset over layers of desert hills" },
   {
     src: `${orchard}#panorama`,
-    position: "75% center",
+    position: "77% center",
     alt: "An orchard with fruit trees and a winding path",
   },
 ] as const;
