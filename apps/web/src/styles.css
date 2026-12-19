@@ -609,6 +609,7 @@ body {
 }
 
 [data-part="task-menu"] {
+  box-sizing: border-box;
   outline: none;
   max-block-size: var(--available-height, max-content);
   overflow: auto;
