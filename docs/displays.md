@@ -344,6 +344,10 @@ The server defaults to `privatePhotosAllowed: false`. An operator can set
 `FRIDGEDOOR_PRIVATE_PHOTOS_ENABLED=true` at startup on a private Node install.
 Workers, public Previews, demo mode, test runs and CI always return `false`.
 Keep an opted-in Node server on a trusted household network.
+Remove the opt-in and restart Node to revoke permission. This leaves the
+screensaver revision unchanged. Recheck permission on reload, wake and
+reconnect, and after household changes. If a read fails or the answer is stale,
+use only the bundled images.
 
 The capability reports operator permission even when the screensaver setting
 is disabled. Device-local playback is future work. A player needs separate

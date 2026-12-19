@@ -1,4 +1,4 @@
-import { Config, Effect, Layer, Option } from "effect";
+import { Config, ConfigProvider, Effect, Layer, Option } from "effect";
 import { DemoDataEnabled } from "../demo-data.ts";
 import { PrivatePhotosAllowed } from "../displays/private-photos.ts";
 
@@ -18,14 +18,19 @@ const exclusions = Config.option(
   ),
 );
 
-export const NodePrivatePhotos = Layer.effect(
-  PrivatePhotosAllowed,
-  Effect.gen(function* () {
-    return (
-      (yield* enabled) === "true" &&
-      (yield* DemoDataEnabled.pipe(Config.withDefault("false"))) === "false" &&
-      (yield* nodeEnv) !== "test" &&
-      Option.isNone(yield* exclusions)
-    );
-  }).pipe(Effect.orElseSucceed(() => false)),
-);
+export const nodePrivatePhotos = (env?: Record<string, string>) =>
+  Layer.effect(
+    PrivatePhotosAllowed,
+    Effect.gen(function* () {
+      return (
+        (yield* enabled) === "true" &&
+        (yield* DemoDataEnabled.pipe(Config.withDefault("false"))) === "false" &&
+        (yield* nodeEnv) !== "test" &&
+        Option.isNone(yield* exclusions)
+      );
+    }).pipe(Effect.orElseSucceed(() => false)),
+  ).pipe(
+    Layer.provide(
+      ConfigProvider.layer(ConfigProvider.fromEnv({ env, preserveEmptyStrings: true })),
+    ),
+  );

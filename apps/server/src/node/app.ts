@@ -6,7 +6,7 @@ import { apiLayer } from "../api.ts";
 import { DatabaseLive } from "./database.ts";
 import { NodeIcsFeedAliases } from "./ics-feed-aliases.ts";
 import { IcsFeedHttpLive, IcsFeedPolicyLive } from "./ics-feed-network.ts";
-import { NodePrivatePhotos } from "./private-photos.ts";
+import { nodePrivatePhotos } from "./private-photos.ts";
 import { staticApp } from "./static-app.ts";
 import { NodeSyncScheduler } from "./sync-driver.ts";
 import { WeatherProviderNode } from "./weather-provider.ts";
@@ -21,6 +21,6 @@ export const NodeApp = HttpRouter.serve(
   Layer.provide([
     DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)),
     NodeIcsFeedAliases,
-    NodePrivatePhotos,
+    nodePrivatePhotos(),
   ]),
 );
