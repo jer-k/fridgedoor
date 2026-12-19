@@ -423,25 +423,21 @@ body {
   border-top: 1px solid var(--fd-orchard-line);
 }
 
-[data-inline-controls] {
-  flex-wrap: nowrap;
-}
-
-[data-inline-controls] [data-part="task-description"] {
-  flex-basis: 0;
-}
-
 [data-inline-controls] [data-part="task-slots"] {
   flex: none;
+  margin-inline-start: auto;
 }
 
-[data-inline-controls] [data-part="task-slot-actions"] {
-  gap: 0;
+[data-part="task-summary"] {
+  display: flex;
+  flex: 1 1 max-content;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
 }
 
 [data-part="task-description"] {
   display: flex;
-  flex: 1 1 7em;
   align-items: center;
   gap: 0.5em;
   min-width: 0;
@@ -592,6 +588,8 @@ body {
 }
 
 [data-part="task-menu-trigger"] {
+  min-inline-size: var(--fd-orchard-target-size);
+  min-block-size: var(--fd-orchard-target-size);
   border-color: transparent;
   color: var(--fd-orchard-muted);
 }
@@ -623,9 +621,11 @@ body {
 [data-part="task-menu-item"] {
   display: flex;
   align-items: center;
-  min-height: var(--task-target);
+  min-inline-size: var(--task-target);
+  min-block-size: var(--task-target);
   padding-inline: 1em;
   border-radius: 0.4rem;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

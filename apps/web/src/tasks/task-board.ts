@@ -891,28 +891,30 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
       "data-inline-controls": inline ? "" : undefined,
     })
     .children(
-      grip,
-      h.div.attr("data-part", "task-description").children(
-        icon === undefined
-          ? null
-          : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
-        h.div(
-          h.button
-            .attrs({
-              "data-part": "task-title",
-              "aria-haspopup": "dialog",
-              type: "button",
-            })
-            .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
-            .children(title),
-          h.div
-            .attr("data-part", "task-detail")
-            .children(
-              context.day === null ? null : h.span(context.day),
-              time,
-              late ? h.span.attr("data-task-marker", "late").children("Late") : null,
-              inline && firstSlot !== undefined ? SlotDetails(h, firstSlot, row, context) : null,
-            ),
+      h.div.attr("data-part", "task-summary").children(
+        grip,
+        h.div.attr("data-part", "task-description").children(
+          icon === undefined
+            ? null
+            : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
+          h.div(
+            h.button
+              .attrs({
+                "data-part": "task-title",
+                "aria-haspopup": "dialog",
+                type: "button",
+              })
+              .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
+              .children(title),
+            h.div
+              .attr("data-part", "task-detail")
+              .children(
+                context.day === null ? null : h.span(context.day),
+                time,
+                late ? h.span.attr("data-task-marker", "late").children("Late") : null,
+                inline && firstSlot !== undefined ? SlotDetails(h, firstSlot, row, context) : null,
+              ),
+          ),
         ),
       ),
       h.div
