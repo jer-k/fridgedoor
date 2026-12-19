@@ -643,6 +643,7 @@ test.describe("Meals planner", () => {
     await expect(reader.locator(".recipe-reader-actions")).toHaveCSS("margin-bottom", "16px");
     await reader.getByRole("button", { name: "Close", exact: true }).press("Enter");
     await expect(reader).toBeHidden();
+    await expect(view).toBeFocused();
     await search.fill("limes");
     await search.focus();
     failListRead = true;
@@ -703,6 +704,12 @@ test.describe("Meals planner", () => {
     await save.focus();
     await expect(save).toBeInViewport();
     await peerEdit("Weekend tacos", 8);
+    await expect(review).toBeFocused();
+    await expect(review).toBeInViewport({ ratio: 1 });
+    const longerName = "Weekend tacos with roasted vegetables, avocado, fresh herbs and lime";
+
+    await peerEdit(longerName, 8);
+    await expect(conflict.getByRole("heading", { name: longerName })).toBeVisible();
     await expect(review).toBeFocused();
     await expect(review).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Enter");

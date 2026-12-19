@@ -1,5 +1,5 @@
 import type { DinnerDay, Meal } from "@fridgedoor/domain/dinners";
-import { Effect } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { EditorDialog } from "#components/editor-dialog";
@@ -26,16 +26,23 @@ export const RecipeConflictPanel = Html.ref("RecipeConflictPanel", "div");
 export const MealWriteFailure = Html.ref("MealWriteFailure", "p");
 
 /** A peer update inserts a review above the draft and can push the current control below the panel. */
-const KeepRecipeFocusVisible = Mount.make("KeepRecipeFocusVisible", {}, (notice: HTMLElement) =>
-  Effect.sync(() => {
-    const active = notice.ownerDocument.activeElement;
+const KeepRecipeFocusVisible = Mount.make(
+  "KeepRecipeFocusVisible",
+  { args: { revision: Schema.NullOr(Schema.String) } },
+  (notice: HTMLElement, _, changes) =>
+    Stream.runForEach(changes, () =>
+      Effect.sync(() => {
+        const active = notice.ownerDocument.activeElement;
 
-    if (active !== null && notice.closest("form")?.contains(active)) {
-      active.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-
-    return Component.noop;
-  }),
+        if (
+          active !== null &&
+          notice.closest("form")?.contains(active) &&
+          !notice.contains(active)
+        ) {
+          active.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      }),
+    ).pipe(Effect.as(Component.noop)),
 );
 
 function DinnerFields(
@@ -137,7 +144,9 @@ function RecipeConflict(
   return h.div
     .key("recipe-conflict")
     .class("meals-conflict recipe-conflict")
-    .onMount(KeepRecipeFocusVisible({}))
+    .onMount(
+      KeepRecipeFocusVisible({ revision: "value" in current ? current.value.version : null }),
+    )
     .ref(RecipeConflictPanel)
     .attrs({
       id: h.id("recipe-conflict"),
