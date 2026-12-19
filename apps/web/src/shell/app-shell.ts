@@ -3,6 +3,7 @@ import { DisplayColorScheme, DisplayPalette } from "@fridgedoor/domain/displays"
 import { Predicate, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import { DemoScreensaver } from "../display/demo-screensaver.ts";
 import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { AppRoute } from "../routes.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
@@ -120,13 +121,29 @@ export const AppShellNoDeps = Html.component({
       view: (idle) => {
         const app = h.div.class("app").attrs({
           "data-wall": wall ? "" : undefined,
-          inert: idle.dimmed ? "" : undefined,
+          inert: idle.dimmed || idle.screensaver !== null ? "" : undefined,
         });
 
-        return h.div.children(
+        return (wall ? idle.screensaverShell(h.div) : h.div).children(
           appearance !== undefined &&
             h.span.attr("hidden", "").onMount(DocumentAppearance(appearance)),
           (idle.enabled ? idle.zone(app) : app).children(content),
+          idle.watchTimers &&
+            FinishedTimers(h, {
+              key: "screensaver-guard",
+              props: { refreshOnHouseholdChange: !today, screensaverGuard: true },
+            }),
+          idle.screensaver !== null &&
+            DemoScreensaver(h, {
+              props: { slideSeconds: idle.screensaver.slideSeconds },
+              slots: {
+                wake: idle
+                  .screensaverWakeButton(
+                    h.button.class("demo-screensaver-wake").attr("type", "button"),
+                  )
+                  .children(h.span("Wake display")),
+              },
+            }),
           idle.dimmed &&
             h.div
               .class("wall-night-clock")

@@ -1,0 +1,44 @@
+.screensaver-settings-form,
+.screensaver-settings-feedback {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.screensaver-settings-timings,
+.screensaver-settings-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+}
+
+.display-settings-field.screensaver-timing {
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  margin: 0;
+}
+
+.screensaver-timing span {
+  color: var(--fd-orchard-muted);
+}
+
+.screensaver-timing input[aria-invalid="true"] {
+  border-color: var(--fd-orchard-warning);
+}
+
+.screensaver-timing input[aria-invalid="true"] + span {
+  color: var(--fd-orchard-warning);
+}
+
+.display-settings-switch.screensaver-settings-save[aria-disabled="true"] {
+  color: var(--fd-orchard-muted);
+  cursor: default;
+}
+
+.display-settings-switch.screensaver-settings-save:not([aria-disabled="true"]) {
+  background: var(--fd-orchard-accent);
+  color: var(--fd-orchard-on-accent);
+}
+
+.screensaver-settings-save:not([aria-disabled="true"]):focus-visible {
+  outline-color: var(--fd-orchard-on-accent);
+}

@@ -66,6 +66,9 @@ Display appearance is loaded through `queries/get-display-appearance.ts`.
 and `shell/document-appearance.ts` applies it across app screens and dialogs.
 `displays/screensaver.ts` owns demo photo screensaver settings through
 `DisplayScreensaverStore`. Migration 26 lives in `displays/screensaver-migration.ts`.
+The Settings panel uses `display/screensaver-settings.ts` and
+`queries/get-display-screensaver.ts`. The wall idle controller in
+`shell/wall-idle-return.ts` selects when to show `display/demo-screensaver.ts`.
 
 The Today page is not an area. `today/today-dashboard.ts` composes calendars,
 countdowns, meals, tasks, weather, travel and departure preparation.
