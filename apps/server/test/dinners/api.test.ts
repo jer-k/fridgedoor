@@ -6,10 +6,12 @@ import { InvalidDinnerRange, dinnerRangeLimit, type DinnerWrite } from "@fridged
 import { Effect, Layer, Option, Result, Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
+import { SqlClient } from "effect/sql";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apiLayer } from "../../src/api.ts";
+import { mealsTable } from "../../src/migrations/index.ts";
 import { layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { NodeSyncScheduler } from "../../src/node/sync-driver.ts";
@@ -124,6 +126,89 @@ describe.each([
       }),
   );
 
+  it.effect("reads historical meals and preserves omitted recipe details across updates", () =>
+    Effect.gen(function* () {
+      const database = yield* isolatedDatabase(url);
+      const params = { mealId: tacos.id };
+      const { id, ...original } = tacos;
+      const version = "00000000-0000-4000-8000-000000000001";
+
+      const previous = "00000000-0000-4000-8000-000000000002";
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+
+        yield* sql`INSERT INTO ${sql(mealsTable)} (id, data, version, previous_version)
+          VALUES (${id}, ${JSON.stringify(original)}, ${version}, ${previous})`;
+      }).pipe(Effect.provide(layerUrl(database)));
+
+      yield* Effect.gen(function* () {
+        const api = yield* HttpApiClient.make(FridgedoorApi);
+        const legacy = { ...tacos, version };
+
+        assert.deepEqual(yield* api.meals.get({ params }), legacy);
+        assert.deepEqual(
+          yield* api.meals.update({ params, payload: { ...original, version: previous } }),
+          legacy,
+        );
+        assert.deepEqual(
+          yield* api.meals.update({ params, payload: { ...original, version } }),
+          legacy,
+        );
+
+        const recipe = {
+          instructions: ["  Warm the tortillas.  ", "Heat the beans.", "Heat the beans."],
+          prepMinutes: 0,
+          portions: 3,
+        };
+
+        const payload = { ...original, ...recipe, version };
+
+        const [enriched, concurrent] = yield* Effect.all(
+          [api.meals.update({ params, payload }), api.meals.update({ params, payload })],
+          { concurrency: "unbounded" },
+        );
+
+        assert.deepEqual(concurrent, enriched);
+
+        assert.notEqual(enriched.version, version);
+        assert.deepEqual(enriched, { ...legacy, ...recipe, version: enriched.version });
+        assert.deepEqual(yield* api.meals.update({ params, payload }), enriched);
+        assert.instanceOf(
+          yield* api.meals.update({ params, payload: { ...original, version } }).pipe(Effect.flip),
+          Conflict,
+        );
+
+        const oldClient = { ...original, name: "Family tacos", version: enriched.version };
+        const renamed = yield* api.meals.update({ params, payload: oldClient });
+
+        assert.deepEqual(renamed, { ...enriched, name: oldClient.name, version: renamed.version });
+        assert.deepEqual(yield* api.meals.update({ params, payload: oldClient }), renamed);
+        assert.instanceOf(yield* api.meals.update({ params, payload }).pipe(Effect.flip), Conflict);
+
+        const clear = { ...oldClient, version: renamed.version, instructions: [], portions: null };
+        const cleared = yield* api.meals.update({ params, payload: clear });
+
+        assert.deepEqual(cleared, {
+          ...legacy,
+          name: oldClient.name,
+          version: cleared.version,
+          prepMinutes: 0,
+        });
+        assert.deepEqual(yield* api.meals.update({ params, payload: clear }), cleared);
+        assert.deepEqual(yield* api.meals.list(), [cleared]);
+
+        const final = yield* api.meals.update({
+          params,
+          payload: { ...oldClient, version: cleared.version, prepMinutes: null },
+        });
+
+        assert.deepEqual(final, { ...legacy, name: oldClient.name, version: final.version });
+        assert.deepEqual(yield* api.meals.get({ params }), final);
+      }).pipe(Effect.provide(server(database)));
+    }),
+  );
+
   const testServer = Layer.unwrap(Effect.map(isolatedDatabase(url), server));
 
   layer(testServer, { buildPerTest: true, excludeTestServices: true })((it) => {
@@ -225,11 +310,13 @@ describe.each([
             {
               name: "Spicy bean tacos",
               ingredients: ["Chili", ...tacos.ingredients],
+              portions: 4,
               version: meal.version,
             },
             {
               name: "Mild bean tacos",
               ingredients: [...tacos.ingredients, "Avocado"],
+              prepMinutes: 15,
               version: meal.version,
             },
           ];
@@ -246,6 +333,11 @@ describe.each([
           assert.isDefined(replay);
           assert.instanceOf(results.find(Result.isFailure)?.failure, Conflict);
           assert.notEqual(winner.success.version, meal.version);
+          assert.deepEqual(winner.success, {
+            ...replay,
+            id: meal.id,
+            version: winner.success.version,
+          });
           assert.deepEqual(yield* api.meals.update({ params, payload: replay }), winner.success);
           assert.deepEqual(yield* api.meals.list(), [other, winner.success]);
           assert.deepEqual(
@@ -321,6 +413,33 @@ describe.each([
           ]) {
             assert.equal((yield* http.execute(request)).status, 400);
           }
+
+          const meal = yield* api.meals.create({ payload: tacos });
+          const update = HttpClientRequest.put(`/api/meals/${meal.id}`);
+
+          for (const recipe of [
+            { instructions: [" \n "] },
+            { instructions: ["step\0"] },
+            { instructions: ["\ud800"] },
+            { instructions: ["a".repeat(2001)] },
+            { instructions: Array(101).fill("Heat") },
+            { instructions: "Heat" },
+            { prepMinutes: -1 },
+            { prepMinutes: 1.5 },
+            { prepMinutes: 1441 },
+            { portions: 0 },
+            { portions: 101 },
+            { portions: "2" },
+          ]) {
+            assert.equal(
+              (yield* http.execute(
+                update.pipe(HttpClientRequest.bodyJsonUnsafe({ ...meal, ...recipe })),
+              )).status,
+              400,
+            );
+          }
+
+          assert.deepEqual(yield* api.meals.get({ params: { mealId: meal.id } }), meal);
         }),
     );
 
@@ -344,7 +463,13 @@ describe.each([
 
           assert.deepEqual(yield* pull, ["changed"]);
 
-          const edit = { name: "Soft tacos", version: meal.version };
+          const edit = {
+            name: meal.name,
+            ingredients: meal.ingredients,
+            instructions: ["Warm the tortillas"],
+            version: meal.version,
+          };
+
           const updated = yield* api.meals.update({ params: { mealId: meal.id }, payload: edit });
 
           assert.deepEqual(yield* pull, ["changed"]);
@@ -365,6 +490,22 @@ describe.each([
           assert.deepEqual(
             yield* api.meals.update({ params: { mealId: meal.id }, payload: edit }),
             updated,
+          );
+          assert.deepEqual(
+            yield* api.meals.update({
+              params: { mealId: meal.id },
+              payload: { ...edit, version: updated.version },
+            }),
+            updated,
+          );
+          assert.instanceOf(
+            yield* api.meals
+              .update({
+                params: { mealId: meal.id },
+                payload: { ...edit, instructions: [], version: meal.version },
+              })
+              .pipe(Effect.flip),
+            Conflict,
           );
           assert.instanceOf(
             yield* api.dinners.set({ params, payload }).pipe(Effect.flip),

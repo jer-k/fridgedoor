@@ -90,6 +90,11 @@ changes and deletion reuse the original arguments and version. See
 [announcements](announcements.md), [lists](lists.md), [dinners](dinners.md), [task completions](task-completions.md),
 [departure preparation](departure-preparation.md) and [timers](kitchen-timers.md).
 
+Meal writes use a stable ID for creation and the last-read revision for
+updates. Retry with the original arguments, including which recipe fields
+you supplied. On an update conflict, call `meals_get` and review the current
+recipe before changing it. See [recipe fields and clearing](dinners.md#meal-library).
+
 The household endpoints expose filters and date ranges where available,
 with no cursor pagination. Unpaged collections that can grow with household
 data include `members_list`, `calendars_list`, `calendar_events_list`,
@@ -98,7 +103,9 @@ data include `members_list`, `calendars_list`, `calendar_events_list`,
 `kitchen_timers_list` and `announcements_list`. Detailed list reads return all items and aisles, and
 template reads return all captured lines. Calendar, departure and task
 occurrence reads accept time windows, and a day or window can still contain
-many rows. `dinners_list` is limited to 31 dates. Feed aliases return all
+many rows. `dinners_list` is limited to 31 dates. It and `meals_list` include
+complete cooking instructions when saved. Use `meals_get` for a single recipe.
+Feed aliases return all
 configured aliases.
 
 ### Tools by area
@@ -111,7 +118,7 @@ configured aliases.
 | Countdowns                     | `countdowns_list`, `countdowns_get`, `countdowns_create`, `countdowns_update`, `countdowns_delete`                                                                                                                                                                                                 |
 | Departure preparation          | `departure_preparation_get`, `departure_preparation_choices`, `departure_preparation_list`, `departure_preparation_change`, `departure_preparation_set_completion`                                                                                                                                 |
 | Dinners                        | `dinners_list`, `dinners_get`, `dinners_set`                                                                                                                                                                                                                                                       |
-| Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update`                                                                                                                                                                                                                                          |
+| Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update` ([recipe fields](dinners.md#meal-library))                                                                                                                                                                                               |
 | Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`, `displays_get_appearance`, `displays_set_appearance`, `displays_get_screensaver`, `displays_set_screensaver`                            |
 | Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                    |
 | ICS feed aliases               | `ics_feed_aliases_list`                                                                                                                                                                                                                                                                            |
@@ -144,7 +151,7 @@ Discover these with SEP-2640 `skills/list` and `skills/get`, and read
 each `SKILL.md` as a resource.
 
 - `household-basics` for member, calendar and list IDs, announcements, time zones and errors.
-- `plan-dinners` for planning dates and reviewing and sending meal ingredients.
+- `plan-dinners` for planning dates, saving recipes and sending reviewed meal ingredients.
 - `chores-check-in` for checking today's slots and completing or undoing them.
 
 Tools and skills are static for a deployment and advertise private cache hints.

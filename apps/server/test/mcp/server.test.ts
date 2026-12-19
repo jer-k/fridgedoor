@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { UtcValue } from "@fridgedoor/calendar/model";
 import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
 import { Announcement } from "@fridgedoor/domain/announcements";
+import { Meal } from "@fridgedoor/domain/dinners";
 import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
 import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
@@ -233,6 +234,91 @@ describe.each([
         name: "Rice",
         durationMs: 20_000,
       });
+    }),
+  );
+
+  it.effect("creates, edits and clears recipes through the typed meal tools", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* apiTransport(pg);
+
+      const client = yield* McpTest.makeClient(registrations(baseUrl).pipe(Layer.provide(layer)), {
+        protocols,
+      });
+
+      const { tools } = yield* client.listTools();
+      assert.deepInclude(tools.find(({ name }) => name === "meals_create")?.annotations, {
+        destructiveHint: false,
+        idempotentHint: true,
+      });
+      assert.deepInclude(tools.find(({ name }) => name === "meals_update")?.annotations, {
+        destructiveHint: true,
+        idempotentHint: true,
+      });
+
+      const save = Effect.fnUntraced(function* (
+        name: "meals_create" | "meals_update",
+        args: NonNullable<(typeof McpSchema.CallTool.payloadSchema.Type)["arguments"]>,
+      ) {
+        const result = yield* client.callTool({ name, arguments: args });
+        assert.isFalse(result.isError, JSON.stringify(result.content));
+
+        return yield* Schema.decodeUnknownEffect(Meal)(result.structuredContent);
+      });
+
+      const mealId = "soup";
+      const details = { name: "Soup", ingredients: [" 1 cup rice", "2 cups stock"] };
+      const recipe = { instructions: ["Simmer", "Serve"], prepMinutes: 15, portions: 2 };
+      const create = { id: mealId, ...details, ...recipe };
+      const meal = yield* save("meals_create", create);
+      assert.deepEqual(meal, { ...create, version: meal.version });
+      assert.deepEqual(yield* save("meals_create", create), meal);
+
+      const rename = { mealId, ...details, name: "Rice soup", version: meal.version };
+      const renamed = yield* save("meals_update", rename);
+      assert.deepEqual(renamed, { ...meal, name: rename.name, version: renamed.version });
+      assert.deepEqual(yield* save("meals_update", rename), renamed);
+
+      const stale = yield* client.callTool({
+        name: "meals_update",
+        arguments: { ...rename, instructions: [] },
+      });
+
+      assert.isTrue(stale.isError);
+      assert.deepInclude(stale.structuredContent, { code: "Conflict", id: mealId });
+      assert.match(JSON.stringify(stale.structuredContent), /Refetch the meal with meals_get/);
+
+      const invalid = yield* client.callTool({
+        name: "meals_update",
+        arguments: { ...rename, version: renamed.version, prepMinutes: -1 },
+      });
+
+      assert.isTrue(invalid.isError);
+      assert.match(JSON.stringify(invalid.content), /prepMinutes/);
+
+      const get = client.callTool({ name: "meals_get", arguments: { mealId } });
+      assert.deepEqual((yield* get).structuredContent, renamed);
+
+      const clear = {
+        ...rename,
+        version: renamed.version,
+        instructions: [],
+        prepMinutes: null,
+        portions: null,
+      };
+
+      const cleared = yield* save("meals_update", clear);
+      assert.deepEqual(cleared, {
+        ...details,
+        id: mealId,
+        name: rename.name,
+        version: cleared.version,
+      });
+      assert.deepEqual(yield* save("meals_update", clear), cleared);
+      assert.deepEqual((yield* get).structuredContent, cleared);
+      assert.deepEqual(
+        (yield* client.callTool({ name: "meals_list", arguments: {} })).structuredContent,
+        { meals: [cleared] },
+      );
     }),
   );
 
