@@ -286,6 +286,22 @@ function reviewProblem(
   return problem;
 }
 
+/**
+ * Touch browsers can synthesize a click at the release point even after
+ * Review has been replaced by Add. Cancel that click at the disabled target.
+ */
+const GuardPendingReview = Mount.make("GuardPendingReview", {}, (button: HTMLButtonElement) =>
+  Effect.callback<never>((_, signal) => {
+    button.addEventListener(
+      "touchstart",
+      (event) => {
+        if (button.getAttribute("aria-disabled") === "true") event.preventDefault();
+      },
+      { passive: false, signal },
+    );
+  }),
+);
+
 const FocusReviewHeading = Mount.make(
   "FocusWeeklyGroceriesHeading",
   {
@@ -303,16 +319,20 @@ const FocusReviewHeading = Mount.make(
       Effect.sync(() => {
         const finishedPreparing = wasPreparing && !preparing;
         wasPreparing = preparing;
+
         if (preparing) return;
 
         const panel = heading.closest(".weekly-groceries");
+
         if (finishedPreparing || confirming) {
           const footer = panel?.querySelector(".weekly-groceries-footer");
+
           if (!footer?.contains(heading.ownerDocument.activeElement)) {
             footer
               ?.querySelector<HTMLButtonElement>("[data-review-action]")
               ?.focus({ preventScroll: true });
           }
+
           if (!confirming) return;
         } else {
           const select = destination ? panel?.querySelector("select") : undefined;
@@ -748,6 +768,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
     const destinations = Option.getOrElse(AsyncResult.value(h.queries.lists), () => []);
 
     const readRecovery = problem === "read" || (latest === undefined && !h.queries.week.waiting);
+
     const recovery =
       problem === "missing"
         ? action(h, "Choose another list", Message.ClickedChooseList())
@@ -782,6 +803,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
             Message.ClickedSend({ pointerAt: pointerType === "" ? null : performance.now() }),
           { primary: true, disabled: !ready },
         );
+
     const footerAction = problem !== null && !preparing ? recovery : primaryAction;
 
     const footerStatus =
@@ -980,8 +1002,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
                               .children(Phase.guards.Sent(phase) ? "Done" : "Close"),
                           footerAction &&
                             footerAction
-                              .key("primary")
+                              .key(confirming && problem === null ? "send" : "primary")
                               .attr("data-review-action", "")
+                              .onMount(GuardPendingReview({}))
                               .on(
                                 "keydown",
                                 ({ key, repeat }) =>

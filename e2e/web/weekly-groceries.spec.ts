@@ -72,12 +72,14 @@ async function seed(
 }
 
 test("reviews repeated weekly lines at 320px and commits only approved sources", async ({
+  browserName,
   page,
   request,
   emptyHousehold,
 }) => {
   const listUrl = await seed(request, emptyHousehold);
-  await page.setViewportSize({ width: 320, height: 600 });
+  await page.clock.install();
+  await page.setViewportSize({ width: 320, height: 480 });
   await page.goto(`${emptyHousehold}/meals?date=${thursday}`);
 
   await pressEnabled(launch(page));
@@ -101,13 +103,66 @@ test("reviews repeated weekly lines at 320px and commits only approved sources",
     .getByRole("checkbox", { name: /^Add 2 limes, .*December 17.*Line 1$/ })
     .press("Space");
   await expectNoHorizontalOverflow(page);
-  await pressEnabled(review.getByRole("button", { name: "Review selection" }));
+  const selection = review.getByRole("button", { name: "Review selection" });
+  const add = review.getByRole("button", { name: "Add 2 items" });
+  const release = Promise.withResolvers<void>();
+  let commits = 0;
+
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/dinner-groceries/commit")) commits++;
+  });
+  await page.route("**/api/dinner-groceries/review", async (route) => {
+    if (route.request().postDataJSON().pantryExcludedIds.length > 0) await release.promise;
+
+    await route.continue();
+  });
+
+  await pressEnabled(selection);
+  await expect(selection).toBeDisabled();
+  await expect(selection).toBeFocused();
+  const input = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+
+  const point = await selection.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+
+    return { x: bounds.left + 18, y: bounds.top + bounds.height / 2 };
+  });
+
+  try {
+    if (input) {
+      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    } else {
+      await page.keyboard.down("Space");
+    }
+
+    release.resolve();
+    await expect(add).toBeFocused();
+    await page.clock.fastForward(650);
+
+    if (input) {
+      expect(
+        await add.evaluate(
+          (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+          point,
+        ),
+      ).toBe(true);
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } else {
+      await page.keyboard.up("Space");
+    }
+  } finally {
+    release.resolve();
+    await input?.detach();
+  }
+
   await expect(review.getByRole("heading", { name: "Add to Groceries" })).toBeVisible();
   await expect(review.getByText("2 lines to add · 1 in pantry")).toBeVisible();
   expect(readList(await (await request.get(listUrl)).json()).items).toHaveLength(2);
 
-  await pressEnabled(review.getByRole("button", { name: "Add 2 items" }));
+  expect(commits).toBe(0);
+  await pressEnabled(add);
   await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
+  expect(commits).toBe(1);
   await pressEnabled(review.getByRole("button", { name: "Done" }));
   await expect(launch(page)).toBeFocused();
   expect(readList(await (await request.get(listUrl)).json()).items.map(({ text }) => text)).toEqual(
@@ -229,7 +284,14 @@ test("keeps live recovery within reach partway down a short 320px review", async
   await expect(review.getByText("4 lines · 3 on list")).toBeAttached();
 
   failRead = true;
-  const { version } = readList(await (await request.get(listUrl)).json());
+  const { version, items } = readList(await (await request.get(listUrl)).json());
+
+  for (const item of items) {
+    await expect(
+      await request.delete(`${listUrl}/items/${item.id}`, { params: { version: item.version } }),
+    ).toBeOK();
+  }
+
   await expect(await request.delete(listUrl, { params: { version } })).toBeOK();
   await expect(reason).toHaveText(/list is no longer available/);
   await expect(reason).toBeInViewport({ ratio: 1 });
@@ -239,7 +301,9 @@ test("keeps live recovery within reach partway down a short 320px review", async
   await expect(destination).toBeFocused();
   failRead = false;
   await destination.selectOption("market");
-  await expect(review.getByText("2 lines · 0 on list")).toBeAttached();
+  await expect(
+    review.getByRole("heading", { name: "2 limes", exact: true }).locator(".."),
+  ).toContainText("2 lines · 0 on list");
   await expect(reason).toHaveCount(0);
   await expect(pantry).toBeChecked();
   await expect(addBeans).not.toBeChecked();
@@ -258,6 +322,7 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
   let failPreparation = true;
   await page.route(`${emptyHousehold}/api/dinner-groceries/review`, async (route) => {
     const { pantryExcludedIds } = route.request().postDataJSON();
+
     if (failPreparation && pantryExcludedIds.length > 0) {
       preparing.resolve();
       await release.promise;
@@ -276,15 +341,18 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
   const selection = review.getByRole("button", { name: "Review selection" });
   const retry = review.getByRole("button", { name: "Retry review" });
   const add = review.getByRole("checkbox", { name: /^Add 2 limes, .*December 14.*Line 1$/ });
+
   const pantry = review.getByRole("checkbox", {
     name: /^In pantry, 2 limes, .*December 14.*Line 2$/,
   });
+
   await review.getByRole("combobox", { name: "Destination list" }).selectOption(groceriesId);
   await add.press("Space");
   await pantry.press("Space");
 
   await pressEnabled(selection);
   await preparing.promise;
+
   try {
     await expect(selection).toBeDisabled();
     await expect(selection).toBeFocused();
