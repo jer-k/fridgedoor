@@ -7,9 +7,13 @@ import lake from "./demo-photos/lake-at-dawn.jpg";
 import "./demo-screensaver.css";
 
 const slides = [
-  { src: lake, alt: "A still lake beneath pink dawn light" },
-  { src: desert, alt: "Warm sunset over layers of desert hills" },
-  { src: orchard, alt: "An orchard with fruit trees and a winding path" },
+  { src: lake, position: "36% center", alt: "A still lake beneath pink dawn light" },
+  { src: desert, position: "73% center", alt: "Warm sunset over layers of desert hills" },
+  {
+    src: `${orchard}#panorama`,
+    position: "75% center",
+    alt: "An orchard with fruit trees and a winding path",
+  },
 ] as const;
 
 const Message = UiSchema.TaggedEnum({ ElapsedSlideTime: {} });
@@ -107,11 +111,11 @@ export const DemoScreensaver = Html.component({
       .class("demo-screensaver")
       .attr("aria-label", "Photo screensaver")
       .children(
-        slides.map(({ src, alt }, position) =>
-          h.img.attrs({
+        slides.map(({ src, alt, position }, slide) =>
+          h.img.style({ objectPosition: position }).attrs({
             src,
             alt,
-            hidden: position === index ? undefined : "",
+            hidden: slide === index ? undefined : "",
           }),
         ),
         h.slots.wake,

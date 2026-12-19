@@ -19,7 +19,8 @@
       </g>
     </g>
   </defs>
-  <g clip-path="url(#landscape)">
+  <style>#panorama:target { clip-path: none }</style>
+  <g id="panorama" clip-path="url(#landscape)">
     <path fill="url(#sky)" d="M0 0h480v264H0z"/>
     <circle cx="333" cy="88" r="47" fill="#f3c37f"/>
     <circle cx="333" cy="88" r="35" fill="#eda96b"/>
