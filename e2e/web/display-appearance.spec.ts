@@ -69,6 +69,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await expect(appearance(other).choice("Orchard")).toBeChecked();
     await expect(appearance(other).root).not.toHaveAttribute("data-palette");
 
+    await page.route("**/api/changes", (route) => route.abort());
     await page.route("**/api/displays/*/appearance", (route) => route.abort());
     await page.goto("/settings");
     await expect(settings.root).toHaveAttribute("data-theme", "dark");
@@ -80,6 +81,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await page.unroute("**/api/displays/*/appearance");
     await settings.panel.getByRole("button", { name: "Retry loading appearance" }).click();
     await expect(settings.choice("Dark")).toBeEnabled();
+    await page.unroute("**/api/changes");
     await settings.choice("System").click();
     await settings.save.click();
     await expect(settings.root).not.toHaveAttribute("data-theme");
@@ -205,7 +207,12 @@ test("keeps Save focused and usable during a background appearance refresh", asy
   page,
   request,
 }) => {
+  const connected = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/changes" && r.ok(),
+  );
+
   await page.goto("/settings");
+  await connected;
   const settings = appearance(page);
   await settings.choice("Plum").click();
   await settings.save.focus();
