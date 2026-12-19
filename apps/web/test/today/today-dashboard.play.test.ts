@@ -1,9 +1,12 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
 import { ListCalendars, ListEventOccurrences, CalendarReadFailed } from "#queries/calendar";
+import { ListDeparturePreparation } from "#queries/departure-preparation";
 import { DinnerReadFailed, GetDinnerDay } from "#queries/dinners";
 import { ListMembers, MembersReadFailed } from "#queries/list-members";
 import { BoardReadFailed, ListTaskOccurrences } from "#queries/task-board";
+import { ListDepartures } from "#queries/travel";
 import { expect, it } from "@effect/vitest";
-import { type Occurrence } from "@fridgedoor/calendar/model";
+import { recurrenceKey, type Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { DinnerDay } from "@fridgedoor/domain/dinners";
 import type { VersionedTaskOccurrence } from "@fridgedoor/domain/tasks";
@@ -1206,4 +1209,85 @@ it.effect(
         ),
       );
     }),
+);
+
+it.effect("distinguishes an open preparation checklist loading, failing, and leaving Today", () =>
+  Effect.gen(function* () {
+    const now = Date.parse("2026-12-01T23:59:00Z");
+    const departureInstant = "2026-12-02T00:01:00Z";
+    const occurrence = timed("Swim", "2026-12-02T00:16:00Z", "2026-12-02T01:00:00Z");
+
+    const departure = {
+      occurrence,
+      departureInstant,
+      travelMinutes: 15,
+      eventVersion: "event-1",
+      travelVersion: "travel-1",
+    };
+
+    const checklist = {
+      eventVersion: departure.eventVersion,
+      travelVersion: departure.travelVersion,
+      departure: {
+        calendarId: occurrence.event.calendarId,
+        uid: occurrence.uid,
+        title: occurrence.event.title,
+        startInstant: occurrence.startInstant,
+        departureInstant,
+        travelMinutes: departure.travelMinutes,
+        recurrenceKey: recurrenceKey(occurrence.recurrenceId),
+      },
+      items: [],
+      progress: { pending: 0, done: 0, skipped: 0 },
+    };
+
+    const failedRead = yield* Deferred.make<never, CalendarReadFailed>();
+    const reload = HtmlLocator.role("button", { name: "Reload checklist" });
+
+    yield* TestClock.setTime(now);
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TodayDashboardNoDeps, props);
+
+      yield* play.click(HtmlLocator.role("button", { name: "Prep: 0/0 done" }));
+      yield* play.expect(Locator.text("No preparation chores linked.")).toExist();
+      play.root.setProps({ ...props, timeZone: "America/New_York" });
+      yield* play.expect(Locator.text("Loading preparation…")).toExist();
+      yield* play.expect(reload).toBeAbsent();
+
+      yield* Deferred.fail(failedRead, new CalendarReadFailed());
+      yield* play.expect(Locator.text("Couldn’t refresh preparation.")).toExist();
+      yield* play.expect(reload).toExist();
+
+      play.root.setProps({ ...props, timeZone: "UTC" });
+      yield* play.expect(Locator.text("This checklist is no longer available on Today.")).toExist();
+      yield* play.expect(reload).toBeAbsent();
+
+      yield* TestClock.adjust("2 minutes");
+      yield* play.expect(Locator.text("The leave-by time has passed.")).toExist();
+      yield* play.expect(reload).toBeAbsent();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          TestHost.layer(),
+          RefreshToday.layer,
+          noWeather,
+          emptyCountdowns,
+          emptyDinner,
+          noChoreWrites,
+          SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation write")),
+          ListDepartures.toLayer(({ timeZone }) =>
+            Effect.succeed(timeZone === "UTC" ? [] : [departure]),
+          ),
+          ListDeparturePreparation.toLayer(({ timeZone }) =>
+            timeZone === props.timeZone ? Effect.succeed([checklist]) : Deferred.await(failedRead),
+          ),
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed([baseCalendar])),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(() => Effect.succeed([occurrence])),
+          ListTaskOccurrences.toLayer(() => Effect.succeed([])),
+        ),
+      ),
+    );
+  }),
 );

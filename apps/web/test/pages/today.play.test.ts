@@ -1,7 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
-import type { HouseholdTimeZone } from "@fridgedoor/domain/household-time-zone";
+import {
+  HouseholdTimeZoneMismatch,
+  type HouseholdTimeZone,
+} from "@fridgedoor/domain/household-time-zone";
 import type { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
 import type { VersionedTaskOccurrence } from "@fridgedoor/domain/tasks";
 import {
@@ -9,7 +12,7 @@ import {
   type HouseholdWeather,
   type WeatherSettings,
 } from "@fridgedoor/domain/weather";
-import { Deferred, Effect, Layer, Queue, Stream } from "effect";
+import { Deferred, Effect, Layer, Queue, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { Router } from "effect/ui";
@@ -37,7 +40,8 @@ function todayHttp(
     readSettings = () => ({ version: 0, unit: "celsius", location: null, canConfigure: false }),
     readWeather,
     readDepartures,
-    readTimeZone = () => ({ timeZone: null, version: 0 }),
+    readTimeZone = Effect.succeed({ timeZone: null, version: 0 }),
+    writeChore,
     readTimers,
     readPreparation,
     openedChanges,
@@ -45,7 +49,8 @@ function todayHttp(
     readonly changes?: Stream.Stream<Uint8Array>;
     readonly readSettings?: () => typeof WeatherSettings.Type;
     readonly readWeather?: () => typeof HouseholdWeather.Type;
-    readonly readTimeZone?: () => HouseholdTimeZone | null;
+    readonly readTimeZone?: Effect.Effect<HouseholdTimeZone | null>;
+    readonly writeChore?: (timeZone: string | null) => Effect.Effect<Response>;
     readonly readDepartures?: (members: ReadonlyArray<string>) => void;
     readonly readTimers?: () => Effect.Effect<typeof KitchenTimerList.Type> | void;
     readonly readPreparation?: (members: ReadonlyArray<string>) => void;
@@ -97,7 +102,7 @@ function todayHttp(
         }
 
         case "/api/household/time-zone": {
-          const zone = readTimeZone();
+          const zone = yield* readTimeZone;
 
           return respond(zone === null ? new Response(null, { status: 503 }) : Response.json(zone));
         }
@@ -140,6 +145,12 @@ function todayHttp(
 
           return respond(Response.json([snapshot]));
         }
+
+        case "/api/task-completions":
+          if (writeChore === undefined || request.method !== "PUT")
+            return yield* Effect.die("Unexpected task completion request");
+
+          return respond(yield* writeChore(url.searchParams.get("timeZone")));
 
         default:
           return yield* Effect.die(`Unexpected request: ${url.pathname}`);
@@ -683,10 +694,79 @@ it.effect(
             Router.memory({ routes: AppRoute, url: "/today" }),
             todayHttp(Effect.succeed(household), () => {}, {
               changes: Stream.fromQueue(changes),
-              readTimeZone: () => setting,
+              readTimeZone: Effect.sync(() => setting),
             }),
           ).pipe(Layer.provideMerge(TestHost.layer())),
         ),
       );
     }),
+);
+
+it.effect("keeps a delayed chore time-zone rejection visible across midnight and refetch", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-02T07:59:59Z"));
+    const complete = yield* Deferred.make<void>();
+    const refreshed = yield* Deferred.make<HouseholdTimeZone>();
+    const writes: Array<string | null> = [];
+    let changed = false;
+    const timeZone = "America/Los_Angeles";
+    const savedZone = "Pacific/Honolulu";
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
+      const date = Locator.className("today-overview-date");
+      const toggle = chore("Chore for everyone");
+      const alert = HtmlLocator.role("alert");
+
+      yield* play.expect(date).toHaveAttribute("datetime", "2026-12-01");
+      yield* play.click(toggle);
+      expect(writes).toEqual([timeZone]);
+
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(date).toHaveAttribute("datetime", "2026-12-02");
+      yield* play.click(toggle);
+      expect(writes).toEqual([timeZone]);
+
+      changed = true;
+      yield* Deferred.succeed(complete, undefined);
+      yield* play.expect(alert).toHaveText(/household time zone changed/);
+      yield* play.expect(toggle).toHaveAttribute("aria-disabled", "true");
+      yield* play.click(toggle);
+      expect(writes).toEqual([timeZone]);
+      yield* TestHost.setVisible(false);
+      yield* play.expect(date).toBeAbsent();
+      yield* play.expect(alert).toHaveText(/household time zone changed/);
+      yield* TestHost.setVisible(true);
+
+      yield* Deferred.succeed(refreshed, { timeZone: savedZone, version: 2 });
+      yield* play.expect(date).toHaveAttribute("datetime", "2026-12-01");
+      yield* play.expect(toggle).toBeDisabled(false);
+      yield* play.expect(alert).toHaveText(/household time zone changed/);
+      yield* play.click(HtmlLocator.role("button", { name: "Dismiss" }));
+      yield* play.expect(alert).toBeAbsent();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, url: "/today" }),
+          todayHttp(Effect.succeed(household), () => {}, {
+            readTimeZone: Effect.suspend(() =>
+              changed ? Deferred.await(refreshed) : Effect.succeed({ timeZone, version: 1 }),
+            ),
+            writeChore: (zone) =>
+              Effect.sync(() => writes.push(zone)).pipe(
+                Effect.andThen(Deferred.await(complete)),
+                Effect.as(
+                  Response.json(
+                    Schema.encodeSync(Schema.toCodecJson(HouseholdTimeZoneMismatch))(
+                      new HouseholdTimeZoneMismatch({ timeZone: savedZone }),
+                    ),
+                    { status: 409 },
+                  ),
+                ),
+              ),
+          }),
+        ).pipe(Layer.provideMerge(TestHost.layer())),
+      ),
+    );
+  }),
 );

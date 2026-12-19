@@ -222,8 +222,10 @@ export const boardFake = (
           }),
         ),
         RefreshRoutine.layer,
-        WriteRoutineStep.toLayer(({ memberId, day }) =>
-          Effect.succeed(TaskRoutineMessage.FinishedWrite({ memberId, day, issue: "unavailable" })),
+        WriteRoutineStep.toLayer(({ memberId, day, timeZone }) =>
+          Effect.succeed(
+            TaskRoutineMessage.FinishedWrite({ memberId, day, timeZone, issue: "unavailable" }),
+          ),
         ),
         SaveTask.toLayer(({ original, details }) => {
           if (writes === undefined) return reject("Couldn’t save this task.");

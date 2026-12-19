@@ -107,7 +107,10 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
           ),
         );
 
-        const play = yield* HtmlPlay.make(component, props);
+        const dialogProps = { ...props, taskBoardHref: "/tasks" };
+        const play = yield* HtmlPlay.make(component, dialogProps);
+        const close = HtmlLocator.role("button", { name: "Close" });
+        yield* play.click(HtmlLocator.role("button", { name: "Prep: 0/1 done" }));
 
         const selection = {
           params: { calendarId: "home", uid: "swim/lesson", linkId: item.linkId },
@@ -121,21 +124,27 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
           },
         } as const;
 
-        play.root.setProps({ ...props, checklist: { ...checklist, travelVersion: "travel-2" } });
+        play.root.setProps({
+          ...dialogProps,
+          checklist: { ...checklist, travelVersion: "travel-2" },
+        });
         play.root.send(PreparationItemsMessage.ClickedCompletion({ selection }));
         yield* play.expect(complete).toExist();
         assert.lengthOf(calls, 0);
 
-        play.root.setProps({ ...props, checklist: null });
+        play.root.setProps({ ...dialogProps, checklist: null });
         play.root.send(PreparationItemsMessage.ClickedCompletion({ selection }));
         yield* play.expect(complete).toBeAbsent();
         assert.lengthOf(calls, 0);
 
-        play.root.setProps(props);
+        play.root.setProps(dialogProps);
         yield* play.click(complete);
         play.root.send(PreparationItemsMessage.ClickedCompletion({ selection }));
         yield* play.expect(complete).toHaveAttribute("aria-disabled", "true");
         yield* play.expect(complete).toBeFocused();
+        yield* play.expect(close).toHaveAttribute("aria-disabled", "true");
+        yield* play.click(close);
+        yield* play.expect(HtmlLocator.role("dialog")).toExist();
         assert.lengthOf(calls, 1);
         const [first] = calls;
         assert.isDefined(first);
@@ -151,7 +160,7 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
         assert.deepStrictEqual(payload, selection.payload);
 
         play.root.setProps({
-          ...props,
+          ...dialogProps,
           checklist: { ...checklist, items: [{ ...item, linkId: "replacement" }] },
         });
         yield* Deferred.succeed(release, undefined);

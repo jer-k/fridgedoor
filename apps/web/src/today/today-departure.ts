@@ -1,4 +1,4 @@
-import { PreparationItemsNoDeps } from "#components/preparation-items";
+import { type PreparationMissing, PreparationItemsNoDeps } from "#components/preparation-items";
 import { recurrenceKey } from "@fridgedoor/calendar/model";
 import { Departure } from "@fridgedoor/domain/calendar";
 import { Member } from "@fridgedoor/domain/members";
@@ -82,7 +82,7 @@ export function TodayDeparture<M>(
     displayedChecklist,
     isUpcoming,
     preparationWaiting,
-    preparationFailed,
+    preparationMissing,
     locale,
     timeZone,
     now,
@@ -96,7 +96,7 @@ export function TodayDeparture<M>(
     readonly displayedChecklist: typeof PreparationChecklist.Type | undefined;
     readonly isUpcoming: boolean;
     readonly preparationWaiting: boolean;
-    readonly preparationFailed: boolean;
+    readonly preparationMissing: typeof PreparationMissing.Type | undefined;
     readonly locale: string;
     readonly timeZone: string;
     readonly now: string | null;
@@ -140,12 +140,13 @@ export function TodayDeparture<M>(
             RequestedUnlink: () => undefined,
           },
           props: {
-            checklist: preparationFailed ? null : (checklist ?? null),
+            checklist: checklist ?? null,
             members,
             taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href(),
             timeZone,
             canComplete: isUpcoming && checklist !== undefined,
             waiting: preparationWaiting,
+            missing: preparationMissing,
           },
         }),
     );
