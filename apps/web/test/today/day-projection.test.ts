@@ -142,3 +142,16 @@ it("keeps the upcoming event in the agenda when Up next is hidden", () => {
   expect(schedule.hero).toBeNull();
   expect(schedule.remaining).toEqual([event]);
 });
+
+it("projects a new household day without moving timed or all-day events", () => {
+  const now = "2026-11-01T07:30:20Z";
+  const evening = todayRange(now, "Pacific/Honolulu");
+  const morning = todayRange(now, "America/New_York");
+  const holiday = allDay("November holiday", "2026-11-01", "2026-11-02");
+  const call = timed("Family call", "2026-11-01T07:45:00Z", "2026-11-01T08:00:00Z");
+
+  expect(evening.dates.from).toBe("2026-10-31");
+  expect(morning.dates.from).toBe("2026-11-01");
+  expect(projectToday([holiday, call], now, evening, false).remaining).toEqual([call]);
+  expect(projectToday([holiday, call], now, morning, false).remaining).toEqual([holiday, call]);
+});

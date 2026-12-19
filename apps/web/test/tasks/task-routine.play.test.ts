@@ -1,7 +1,7 @@
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine } from "#queries/task-board";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Deferred, Effect, Layer } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import {
@@ -11,7 +11,14 @@ import {
   WriteRoutineStep,
 } from "../../src/tasks/task-routine.ts";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
-import { boardFake, boardProps, chores, day, household } from "./board-fixtures.ts";
+import {
+  boardFake,
+  boardProps,
+  chores,
+  day,
+  exampleOccurrence,
+  household,
+} from "./board-fixtures.ts";
 
 it.effect("keeps the chosen person at midnight and drops clicks from an older routine", () => {
   const nextDay = "2026-12-02";
@@ -66,11 +73,11 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
       });
     }),
     RefreshRoutine.layer,
-    WriteRoutineStep.toLayer(({ day, memberId, observed }) =>
+    WriteRoutineStep.toLayer(({ day, memberId, observed, timeZone }) =>
       Effect.sync(() => {
         writes.push({ day, memberId, observed });
 
-        return TaskRoutineMessage.FinishedWrite({ day, memberId, issue: null });
+        return TaskRoutineMessage.FinishedWrite({ day, memberId, timeZone, issue: null });
       }),
     ),
     TestHost.layer(),
@@ -83,6 +90,7 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     const renderedClick = {
       memberId: "ada",
       day,
+      timeZone: props.timeZone,
       occurrenceId: step.id,
       status: "done",
       finishedAt: null,
@@ -103,6 +111,9 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     play.root.send(
       TaskRoutineMessage.ClickedStepAction({ ...renderedClick, day: nextDay, memberId: "max" }),
     );
+    play.root.send(
+      TaskRoutineMessage.ClickedStepAction({ ...renderedClick, day: nextDay, timeZone: "Etc/UTC" }),
+    );
 
     for (const revision of ["taskVersion", "slotVersion", "actorVersion"] as const) {
       play.root.send(
@@ -122,6 +133,81 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     expect(writes).toEqual([{ day: nextDay, memberId: "ada", observed }]);
   }).pipe(Effect.provide(layers));
 });
+
+it.effect("keeps a rejected zone visible when the clock changes and the new routine is empty", () =>
+  Effect.gen(function* () {
+    const write = yield* Deferred.make<never, "time-zone-changed">();
+    const nextDay = "2026-12-02";
+    const midnight = Date.parse(`${nextDay}T00:00:00Z`);
+    const props = { now: midnight - 1, timeZone: "UTC", disabled: false };
+    const mark = HtmlLocator.role("button", { name: "Mark Brush teeth done" });
+    const close = HtmlLocator.role("button", { name: "Close" });
+    const alert = HtmlLocator.role("alert");
+    const empty = Locator.text("You have no personal steps today.");
+    let writes = 0;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskRoutineNoDeps, props);
+      yield* play.click(HtmlLocator.role("button", { name: "My routine" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
+      yield* play.click(mark);
+      yield* play.expect(close).toHaveAttribute("aria-disabled", "true");
+      yield* play.click(close);
+      yield* play.expect(HtmlLocator.role("dialog")).toExist();
+
+      play.root.setProps({ ...props, now: midnight });
+      yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
+      yield* Deferred.fail(write, "time-zone-changed");
+      yield* play.expect(alert).toHaveText(/household time zone changed/);
+      yield* play.click(mark);
+      yield* play.expectIgnored();
+      expect(writes).toBe(1);
+
+      play.root.setProps({ ...props, now: null, timeZone: "America/New_York" });
+      yield* play.expect(alert).toExist();
+      play.root.setProps({ ...props, now: midnight, timeZone: "America/New_York" });
+      yield* play.expect(empty).toExist();
+      yield* play.expect(alert).toHaveText(/household time zone changed/);
+      yield* play.click(HtmlLocator.role("button", { name: "Dismiss" }));
+      yield* play.expect(alert).toBeAbsent();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          GetTaskRoutine.toLayer((query) => {
+            const occurrence = exampleOccurrence("Brush teeth", { day: query.day });
+
+            const step = {
+              occurrence,
+              slot: {
+                memberId: query.memberId,
+                status: "pending",
+                at: null,
+                completedBy: null,
+                slotVersion: "slot-revision",
+              },
+            } as const;
+
+            const current = query.timeZone === "UTC" ? step : null;
+
+            return Effect.succeed({
+              ...query,
+              steps: current === null ? [] : [current],
+              current,
+              next: null,
+              progress: { finished: 0, total: current === null ? 0 : 1 },
+            });
+          }),
+          RefreshRoutine.layer,
+          WriteRoutineStep.toLayer(() =>
+            Effect.sync(() => writes++).pipe(Effect.andThen(Deferred.await(write))),
+          ),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
+);
 
 it.effect("opens the opt-in dialog through TaskBoardNoDeps with synthetic services", () =>
   Effect.gen(function* () {

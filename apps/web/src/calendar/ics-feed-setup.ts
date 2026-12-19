@@ -129,7 +129,7 @@ function selectedOwner(value: string) {
 /** Inline Calendar Settings setup for a provisioned ICS feed. */
 export const IcsFeedSetupNoDeps = Html.component({
   name: "IcsFeedSetup",
-  props: Schema.Struct({ deviceTimeZone: TimeZone }),
+  props: Schema.Struct({ defaultTimeZone: Schema.NullOr(TimeZone) }),
   model: Schema.Struct({
     draft: Schema.NullOr(Draft),
     busy: Schema.Boolean,
@@ -148,11 +148,16 @@ export const IcsFeedSetupNoDeps = Html.component({
     ClickedAddSubscription: ($) => {
       const aliases = $.queries.aliases;
 
-      if ($.model.draft !== null || !AsyncResult.isSuccess(aliases) || aliases.value.length === 0)
+      if (
+        $.props.defaultTimeZone === null ||
+        $.model.draft !== null ||
+        !AsyncResult.isSuccess(aliases) ||
+        aliases.value.length === 0
+      )
         return $.model;
 
       return $.evolve({
-        draft: { aliasId: null, timeZone: $.props.deviceTimeZone },
+        draft: { aliasId: null, timeZone: $.props.defaultTimeZone },
         issue: null,
         subscribed: false,
       }).run(HtmlCommand.focus(Feed, () => Component.noop));
@@ -234,23 +239,22 @@ export const IcsFeedSetupNoDeps = Html.component({
     const canOpen = available && AsyncResult.isSuccess(aliasesResult);
 
     if (draft === null) {
-      return h.div
-        .class("calendar-ics-setup")
-        .children(
-          subscribed &&
-            h.p
-              .ref(Feedback)
-              .attr("role", "status")
-              .attr("tabindex", "-1")
-              .children("Subscription added."),
-          canOpen &&
-            h.button
-              .class("editor-button")
-              .attr("type", "button")
-              .ref(AddSubscription)
-              .on("click", Message.ClickedAddSubscription())
-              .children("Add ICS subscription"),
-        );
+      return h.div.class("calendar-ics-setup").children(
+        subscribed &&
+          h.p
+            .ref(Feedback)
+            .attr("role", "status")
+            .attr("tabindex", "-1")
+            .children("Subscription added."),
+        canOpen &&
+          h.button
+            .class("editor-button")
+            .attr("type", "button")
+            .ref(AddSubscription)
+            .disabled(h.props.defaultTimeZone === null)
+            .on("click", Message.ClickedAddSubscription())
+            .children("Add ICS subscription"),
+      );
     }
 
     const missingAlias = draft.aliasId !== null && !aliases.some(({ id }) => id === draft.aliasId);
@@ -377,7 +381,7 @@ export const IcsFeedSetupNoDeps = Html.component({
                   isTimeZone(value) ? Message.SelectedTimeZone({ timeZone: value }) : undefined,
                 )
                 .children(
-                  calendarTimeZones(h.props.deviceTimeZone).map((zone) =>
+                  calendarTimeZones(draft.timeZone).map((zone) =>
                     h.option.key(zone).attr("value", zone).children(zone),
                   ),
                 ),

@@ -1,3 +1,5 @@
+import { ZoneReview } from "#domain/zone-review";
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { FirstRun } from "#components/first-run";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences, ListTasks, ListTaskViews } from "#queries/task-board";
@@ -101,6 +103,14 @@ const MoveDestination = Schema.Struct({
 const missingDestination = (title: string | null) =>
   `This chore can’t appear in ${title ?? "the destination"} in this view.`;
 
+const completionErrors = {
+  "time-zone-changed":
+    "The household time zone changed. Review the refreshed board before trying again.",
+  conflict:
+    "The current task state conflicts with this change. Check its status before trying again.",
+  unavailable: "Couldn’t confirm the change. Check its status before trying again.",
+};
+
 export const TaskBoardMessage = UiSchema.TaggedEnum({
   DroppedTask: { item: Schema.String, zone: Schema.String, placement: Placement },
   PickedMove: { source: DragSource, sectionId: Schema.String },
@@ -138,7 +148,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   ClickedRetry: {},
   ReceivedChange: {},
   ResumedBoard: {},
-  ReadBoardClock: { now: Schema.Finite },
+  ReadBoardClock: { now: Schema.Finite, timeZone: Schema.optional(Schema.String) },
 });
 
 export const TaskBoardEvents = UiSchema.TaggedEnum({
@@ -242,6 +252,10 @@ export class SampleBoardClock extends Command.Service<SampleBoardClock>()(
   );
 }
 
+const RefreshBoardTimeZone = Command.make("tasks/RefreshBoardTimeZone", {}, () =>
+  GetHouseholdTimeZone.invalidate(),
+);
+
 const selectedView = (views: ReadonlyArray<TaskView>, viewId: string | undefined) =>
   views.find(({ id }) => id === viewId) ?? views[0];
 
@@ -267,6 +281,7 @@ const Board = Html.component({
     timeZone: TaskOccurrenceQuery.fields.timeZone,
     live: Schema.Boolean,
     showRoutine: Schema.optional(Schema.Boolean),
+    zoneReview: Schema.optional(ZoneReview),
     settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
     initialError: Schema.optional(CompletionWriteError),
@@ -274,6 +289,7 @@ const Board = Html.component({
   model: Schema.Struct({
     live: Schema.Boolean,
     now: Schema.NullOr(Schema.Finite),
+    sampledTimeZone: Schema.String,
     openMenu: Schema.NullOr(Schema.String),
     error: Schema.NullOr(CompletionWriteError),
     pendingWrites: Schema.Array(CompletionPatch),
@@ -300,7 +316,12 @@ const Board = Html.component({
       args: ({ model, props, queries }) => {
         const view = selectedView(getValue(queries.views) ?? [], props.viewId);
 
-        if (model.now === null || view === undefined) return undefined;
+        if (
+          model.now === null ||
+          view === undefined ||
+          (model.live && model.sampledTimeZone !== props.timeZone)
+        )
+          return undefined;
         const { from, to, timeZone } = boardRange(model.now, props.timeZone, view.range);
 
         return { from, to, timeZone };
@@ -927,6 +948,7 @@ export const TaskBoardNoDeps = Board.make({
   init: ({ props }) => ({
     live: props.live,
     now: props.initialTime ?? null,
+    sampledTimeZone: props.timeZone,
     openMenu: null,
     error: props.initialError ?? null,
     pendingWrites: [],
@@ -1056,6 +1078,12 @@ export const TaskBoardNoDeps = Board.make({
         heldStatuses: $.model.heldStatuses.filter((write) => write.slotId !== slotId),
       });
 
+      if (reason === "time-zone-changed")
+        return failed.run(
+          RefreshBoardTimeZone.make().pipe(Command.asNoop),
+          RefreshBoard.make({ all: true }),
+        );
+
       return reason === "conflict" ? failed.run(RefreshBoard.make({ all: true })) : failed;
     },
     DismissedError: ($) => $.evolve({ error: null, moveError: null }),
@@ -1063,9 +1091,18 @@ export const TaskBoardNoDeps = Board.make({
     ClickedRetry: ($) => $.run(RefreshBoard.make({ all: true })),
     ReceivedChange: ($) => $.run(RefreshBoard.make({ all: true })),
     ResumedBoard: ($) => $.run(SampleBoardClock.make()),
-    ReadBoardClock: ($, { now }) => {
-      if ($.model.now === now) return $.model;
-      const next = $.evolve({ now });
+    ReadBoardClock: ($, { now, timeZone }) => {
+      const { timeZone: currentZone } = $.props;
+
+      if (timeZone !== undefined && timeZone !== currentZone) return $.model;
+
+      if ($.model.now === now && $.model.sampledTimeZone === currentZone) return $.model;
+
+      const next = $.evolve({
+        now,
+        sampledTimeZone: currentZone,
+        openMenu: $.model.sampledTimeZone === currentZone ? $.model.openMenu : null,
+      });
 
       return $.model.now === null ? next : next.run(RefreshBoard.make({ all: false }));
     },
@@ -1095,7 +1132,7 @@ export const TaskBoardNoDeps = Board.make({
     if (!model.live) return [missingView, settle];
 
     const wakeAt =
-      model.now === null
+      model.now === null || model.sampledTimeZone !== props.timeZone
         ? null
         : nextBoardRefresh(model.now, props.timeZone, getValue(queries.occurrences) ?? []);
 
@@ -1106,7 +1143,7 @@ export const TaskBoardNoDeps = Board.make({
         "changes",
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(TaskBoardMessage.ReceivedChange())),
       ),
-      Subscription.make("clock", wakeAt, (wakeAt) =>
+      Subscription.make("clock", [wakeAt, props.timeZone] as const, ([wakeAt, timeZone]) =>
         Stream.fromEffect(
           Effect.gen(function* () {
             let now = yield* Clock.currentTimeMillis;
@@ -1116,7 +1153,7 @@ export const TaskBoardNoDeps = Board.make({
               now = yield* Clock.currentTimeMillis;
             }
 
-            return TaskBoardMessage.ReadBoardClock({ now });
+            return TaskBoardMessage.ReadBoardClock({ now, timeZone });
           }),
         ),
       ),
@@ -1463,7 +1500,8 @@ export const TaskBoardNoDeps = Board.make({
           h.props.showRoutine
             ? TaskRoutineNoDeps(h, {
                 props: {
-                  now: model.now,
+                  zoneReview: h.props.zoneReview,
+                  now: !model.live || model.sampledTimeZone === timeZone ? model.now : null,
                   timeZone,
                   density,
                   disabled: busy,
@@ -1520,10 +1558,7 @@ export const TaskBoardNoDeps = Board.make({
               h.p
                 .attr("role", "alert")
                 .children(
-                  model.moveError ??
-                    (model.error === "conflict"
-                      ? "The current task state conflicts with this change. Check its status before trying again."
-                      : "Couldn’t confirm the change. Check its status before trying again."),
+                  model.moveError ?? (model.error === null ? null : completionErrors[model.error]),
                 ),
               h.button
                 .attrs({ type: "button", "aria-label": "Dismiss error" })

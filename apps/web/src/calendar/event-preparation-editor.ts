@@ -1,3 +1,5 @@
+import { ZoneReview } from "#domain/zone-review";
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { PreparationItemsNoDeps, preparationSlotDetails } from "#components/preparation-items";
 import {
   GetDeparturePreparation,
@@ -26,9 +28,9 @@ const { eventVersion, travelVersion, version } = PreparationChange.fields;
 
 const Revisions = Schema.Struct({ eventVersion, travelVersion, version });
 
-const Draft = Schema.Struct({ choice: PreparationChoice, base: Revisions });
+const Draft = Schema.Struct({ choice: PreparationChoice, base: Revisions, timeZone: TimeZone });
 
-const Issue = Schema.Literals(["conflict", "unavailable", "unconfirmed"]);
+const Issue = Schema.Literals(["conflict", "time-zone-changed", "unavailable", "unconfirmed"]);
 
 const Message = UiSchema.TaggedEnum({
   ChangedSlot: { key: Schema.String },
@@ -61,7 +63,12 @@ export class ChangeEventPreparation extends Command.Service<ChangeEventPreparati
   {
     args: { params: GetDeparturePreparation.args, payload: PreparationChange },
     success: Message,
-    invalidates: () => [GetDeparturePreparation, ListPreparationChoices, ListDeparturePreparation],
+    invalidates: () => [
+      GetHouseholdTimeZone,
+      GetDeparturePreparation,
+      ListPreparationChoices,
+      ListDeparturePreparation,
+    ],
   },
 ) {
   static readonly layer = this.toLayer(
@@ -73,6 +80,9 @@ export class ChangeEventPreparation extends Command.Service<ChangeEventPreparati
           Effect.match({
             onSuccess: ({ version }) => Message.SucceededChange({ version }),
             onFailure: (error) => {
+              if (Predicate.isTagged(error, "HouseholdTimeZoneMismatch"))
+                return Message.FailedChange({ issue: "time-zone-changed" });
+
               if (Predicate.isTagged(error, "Conflict"))
                 return Message.FailedChange({ issue: "conflict" });
 
@@ -139,6 +149,8 @@ export const EventPreparationEditorNoDeps = Html.component({
     params: GetDeparturePreparation.args,
     timeZone: TimeZone,
     members: Schema.Array(Member),
+    suspended: Schema.optional(Schema.Boolean),
+    zoneReview: Schema.optional(ZoneReview),
   }),
   model: Schema.Struct({
     draft: Schema.NullOr(Draft),
@@ -161,7 +173,7 @@ export const EventPreparationEditorNoDeps = Html.component({
   init: () => ({ draft: null, submitted: null, issue: null, saving: false }),
   update: {
     ChangedSlot: ($, { key }) => {
-      if ($.model.saving || $.model.issue !== null) return $.model;
+      if ($.props.suspended || $.model.saving || $.model.issue !== null) return $.model;
 
       const { preparation, choices: result } = $.queries;
       const current = available(preparation);
@@ -179,7 +191,10 @@ export const EventPreparationEditorNoDeps = Html.component({
       const choice = choices.choices.find((item) => choiceKey(item) === key);
 
       return $.evolve({
-        draft: choice === undefined ? null : { choice, base: revisions(choices) },
+        draft:
+          choice === undefined
+            ? null
+            : { choice, base: revisions(choices), timeZone: $.props.timeZone },
       });
     },
     SubmittedLink: ($) => {
@@ -189,9 +204,11 @@ export const EventPreparationEditorNoDeps = Html.component({
       const eligible = available(choices);
 
       if (
+        $.props.suspended ||
         draft === null ||
         saving ||
         issue !== null ||
+        draft.timeZone !== $.props.timeZone ||
         preparation.waiting ||
         choices.waiting ||
         !current?.canLink ||
@@ -213,6 +230,7 @@ export const EventPreparationEditorNoDeps = Html.component({
       const current = available($.queries.preparation);
 
       if (
+        $.props.suspended ||
         $.model.saving ||
         $.model.issue !== null ||
         $.queries.preparation.waiting ||
@@ -230,7 +248,11 @@ export const EventPreparationEditorNoDeps = Html.component({
     ClickedRetryChange: ($) => {
       const { saving, submitted, issue } = $.model;
 
-      return saving || submitted === null || issue !== "unconfirmed"
+      return $.props.suspended ||
+        saving ||
+        submitted === null ||
+        issue !== "unconfirmed" ||
+        linkUsesOtherZone(submitted, $.props.timeZone)
         ? $.model
         : $.evolve({ saving: true, issue: null }).run(submit($.props.params, submitted));
     },
@@ -240,7 +262,13 @@ export const EventPreparationEditorNoDeps = Html.component({
       const current = available(preparation);
       const eligible = available(choices);
 
-      if (saving || !AsyncResult.isSuccess(preparation) || preparation.waiting || choices.waiting)
+      if (
+        $.props.suspended ||
+        saving ||
+        !AsyncResult.isSuccess(preparation) ||
+        preparation.waiting ||
+        choices.waiting
+      )
         return $.model;
 
       if (draft !== null && current?.canLink && (!eligible || !sameRevisions(current, eligible)))
@@ -254,7 +282,7 @@ export const EventPreparationEditorNoDeps = Html.component({
         eligible.choices.some((item) => choiceKey(item) === choiceKey(draft.choice));
 
       return $.evolve({
-        draft: canKeep ? { ...draft, base: revisions(eligible) } : null,
+        draft: canKeep ? { ...draft, base: revisions(eligible), timeZone: $.props.timeZone } : null,
         submitted: null,
         issue: null,
       });
@@ -288,7 +316,7 @@ export const EventPreparationEditorNoDeps = Html.component({
     const current = available(preparation);
     const lastKnown = AsyncResult.getOrElse(preparation, () => null);
     const eligible = available(choices);
-    const { members } = h.props;
+    const { members, suspended } = h.props;
     const heading = h.id("preparation-heading");
     const input = h.id("preparation-slot");
     const summary = h.id("preparation-selection");
@@ -302,7 +330,10 @@ export const EventPreparationEditorNoDeps = Html.component({
       draft !== null &&
       AsyncResult.isSuccess(preparation) &&
       !busy &&
-      (!current?.canLink || !sameRevisions(draft.base, current) || (aligned && !hasPicked));
+      (!current?.canLink ||
+        draft.timeZone !== h.props.timeZone ||
+        !sameRevisions(draft.base, current) ||
+        (aligned && !hasPicked));
 
     const review = staleDraft || issue !== null;
     const canSubmit = !busy && !review && aligned && hasPicked;
@@ -340,7 +371,9 @@ export const EventPreparationEditorNoDeps = Html.component({
       .attrs({
         "aria-labelledby": heading,
         "data-prevent-idle": draft !== null || submitted !== null ? "" : undefined,
+        inert: suspended ? "" : undefined,
       })
+      .style({ display: suspended ? "none" : undefined })
       .children(
         h.h3.id(heading).children("Departure preparation"),
         AsyncResult.isInitial(preparation) &&
@@ -359,19 +392,24 @@ export const EventPreparationEditorNoDeps = Html.component({
           PreparationItemsNoDeps(h, {
             props: {
               checklist: current,
+              zoneReview: h.props.zoneReview,
               members,
               timeZone: h.props.timeZone,
-              canComplete: current?.canLink ?? false,
-              waiting: saving || preparation.waiting || issue !== null,
+              canComplete: !suspended && (current?.canLink ?? false),
+              waiting: suspended || saving || preparation.waiting || issue !== null,
               unlink:
                 current === null
                   ? undefined
                   : {
                       version: current.version,
-                      enabled: !saving && !preparation.waiting && issue === null,
+                      enabled: !suspended && !saving && !preparation.waiting && issue === null,
                     },
             },
-            onEmit: { RequestedUnlink: Message.ClickedUnlink },
+            onEmit: {
+              RequestedUnlink: Message.ClickedUnlink,
+              Opened: () => undefined,
+              Closed: () => undefined,
+            },
           }),
         current !== null && !current.canLink && h.p("The leave-by time has passed."),
         current?.canLink &&
@@ -416,17 +454,25 @@ export const EventPreparationEditorNoDeps = Html.component({
             .children(
               "The event or eligible chores changed. Review the latest preparation before saving.",
             ),
+        (issue === "time-zone-changed" || linkUsesOtherZone(submitted, h.props.timeZone)) &&
+          h.p
+            .attr("role", "alert")
+            .children(
+              "The household time zone changed. Review the latest preparation before saving.",
+            ),
         issue === "unavailable" &&
           h.p
             .attr("role", "alert")
             .children("This change is no longer available for the departure."),
         issue === "unconfirmed" &&
+          !linkUsesOtherZone(submitted, h.props.timeZone) &&
           h.p
             .attr("role", "alert")
             .children(
               "The change couldn’t be confirmed. Retry it or review the latest preparation.",
             ),
         issue === "unconfirmed" &&
+          !linkUsesOtherZone(submitted, h.props.timeZone) &&
           action
             .attr("type", "button")
             .on("click", Message.ClickedRetryChange())
@@ -451,6 +497,8 @@ export function eventPreparationEditor<M>(
   occurrence: Occurrence | undefined,
   timeZone: string,
   members: ReadonlyArray<typeof Member.Type>,
+  suspended: boolean,
+  zoneReview: typeof ZoneReview.Type | undefined,
 ) {
   if (occurrence === undefined) return undefined;
 
@@ -461,6 +509,14 @@ export function eventPreparationEditor<M>(
 
   return EventPreparationEditorNoDeps(h, {
     key: JSON.stringify([calendarId, uid]),
-    props: { params: { calendarId, uid }, timeZone, members },
+    props: { params: { calendarId, uid }, timeZone, members, suspended, zoneReview },
   });
+}
+
+function linkUsesOtherZone(submitted: typeof PreparationChange.Type | null, timeZone: string) {
+  return (
+    submitted !== null &&
+    Predicate.isTagged(submitted.change, "Link") &&
+    submitted.change.timeZone !== timeZone
+  );
 }

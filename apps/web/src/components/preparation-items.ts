@@ -1,3 +1,5 @@
+import { ZoneReview, zoneReviewBlocked } from "#domain/zone-review";
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import {
   GetDeparturePreparation,
   ListDeparturePreparation,
@@ -5,6 +7,7 @@ import {
 } from "#queries/departure-preparation";
 import { GetRecognitionReview } from "#queries/recognition-review";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
+import { ListDepartures } from "#queries/travel";
 import { Member } from "@fridgedoor/domain/members";
 import {
   PreparationChange,
@@ -15,11 +18,11 @@ import {
 } from "@fridgedoor/domain/departure-preparation";
 import { Effect, Predicate, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { Command, UiSchema } from "effect/ui";
+import { Command, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Button, DialogTrigger } from "effect/ui/kit";
+import { Button, Dialog, DialogTrigger } from "effect/ui/kit";
 import { DeparturePreparationApi } from "../services/api.ts";
-import { CalendarDetails, calendarDetailsId } from "./calendar-details.ts";
+import { calendarDetailsId } from "./calendar-details.ts";
 import "./preparation-items.css";
 
 const partLabels = { morning: "Morning", afternoon: "Afternoon", evening: "Evening" };
@@ -49,6 +52,7 @@ const Attempt = Schema.Struct({ ...Selection.fields, operationId: Schema.optiona
 const Outcome = UiSchema.TaggedEnum({
   Confirmed: {},
   Conflict: {},
+  TimeZoneChanged: { timeZone: PreparationCompletion.fields.timeZone },
   Unavailable: {},
   Unconfirmed: { attempt: Schema.Struct({ ...Selection.fields, operationId }) },
 });
@@ -62,7 +66,7 @@ const Unlink = {
   }),
 };
 
-const Events = UiSchema.TaggedEnum({ RequestedUnlink: Unlink });
+const Events = UiSchema.TaggedEnum({ RequestedUnlink: Unlink, Opened: {}, Closed: {} });
 
 export const PreparationItemsMessage = UiSchema.TaggedEnum({
   OpenedPreparation: {},
@@ -75,12 +79,15 @@ export const PreparationItemsMessage = UiSchema.TaggedEnum({
   FinishedCompletion: { outcome: Outcome },
 });
 
+export const PreparationMissing = Schema.Literals(["loading", "failed", "departed", "unavailable"]);
+
 export class SetPreparationCompletion extends Command.Service<SetPreparationCompletion>()(
   "calendar/SetPreparationCompletion",
   {
     args: Attempt.fields,
     success: PreparationItemsMessage,
     invalidates: ({ params: { calendarId, uid } }) => [
+      GetHouseholdTimeZone,
       GetDeparturePreparation.entry({ calendarId, uid }),
       ListDeparturePreparation,
       ListPreparationChoices,
@@ -105,6 +112,9 @@ export class SetPreparationCompletion extends Command.Service<SetPreparationComp
             Effect.match({
               onSuccess: () => Outcome.Confirmed(),
               onFailure: (error) => {
+                if (Predicate.isTagged(error, "HouseholdTimeZoneMismatch"))
+                  return Outcome.TimeZoneChanged({ timeZone: payload.timeZone });
+
                 if (Predicate.isTagged(error, "Conflict")) return Outcome.Conflict();
 
                 if (
@@ -151,8 +161,23 @@ const submit = (attempt: typeof Attempt.Type) =>
   SetPreparationCompletion.make(attempt).pipe(Command.afterRefetch("6 seconds"));
 
 const RefreshPreparation = Command.make("today/RefreshPreparation", {}, () =>
-  ListDeparturePreparation.invalidate(),
+  Effect.all(
+    [
+      GetDeparturePreparation.invalidate(),
+      ListDeparturePreparation.invalidate(),
+      ListDepartures.invalidate(),
+      GetHouseholdTimeZone.invalidate(),
+    ],
+    { discard: true },
+  ),
 );
+
+const missingText = {
+  loading: "Loading preparation…",
+  failed: "Couldn’t refresh preparation.",
+  departed: "The leave-by time has passed.",
+  unavailable: "This checklist is no longer available on Today.",
+};
 
 function preparationLabel({ progress }: typeof PreparationChecklist.Type) {
   const total = progress.pending + progress.done + progress.skipped;
@@ -164,26 +189,34 @@ function preparationLabel({ progress }: typeof PreparationChecklist.Type) {
 export const PreparationItemsNoDeps = Html.component({
   name: "PreparationItems",
   props: Schema.Struct({
+    zoneReview: Schema.optional(ZoneReview),
     /** A failed refresh keeps the original operation mounted without exposing stale rows. */
     checklist: Schema.NullOr(PreparationChecklist),
     members: Schema.Array(Member),
     timeZone: PreparationCompletion.fields.timeZone,
     canComplete: Schema.Boolean,
     waiting: Schema.Boolean,
+    missing: Schema.optional(PreparationMissing),
     taskBoardHref: Schema.optional(Schema.String),
     unlink: Schema.optional(
       Schema.Struct({ version: PreparationChange.fields.version, enabled: Schema.Boolean }),
     ),
   }),
-  model: Schema.Struct({ open: Schema.Boolean, saving: Schema.Boolean, outcome: Outcome }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    saving: Schema.Boolean,
+    outcome: Outcome,
+    attemptVersion: Schema.optional(Schema.Natural),
+  }),
   message: PreparationItemsMessage,
   events: Events,
   restore: false,
 }).make({
   init: () => ({ open: false, saving: false, outcome: Outcome.Confirmed() }),
   update: {
-    OpenedPreparation: ($) => $.evolve({ open: true }),
-    ClosedPreparation: ($) => $.evolve({ open: false }),
+    OpenedPreparation: ($) => $.evolve({ open: true }).emit(Events.Opened()),
+    ClosedPreparation: ($) =>
+      $.model.saving ? $.model : $.evolve({ open: false }).emit(Events.Closed()),
     ClickedCompletion: ($, { selection }) => {
       const { checklist, timeZone, canComplete, waiting } = $.props;
       const { saving, outcome } = $.model;
@@ -193,7 +226,12 @@ export const PreparationItemsNoDeps = Html.component({
         !canComplete ||
         waiting ||
         saving ||
-        Outcome.guards.Unconfirmed(outcome)
+        Outcome.guards.Unconfirmed(outcome) ||
+        (Outcome.guards.TimeZoneChanged(outcome) &&
+          zoneReviewBlocked(
+            { timeZone: outcome.timeZone, version: $.model.attemptVersion },
+            $.props,
+          ))
       )
         return $.model;
 
@@ -202,7 +240,11 @@ export const PreparationItemsNoDeps = Html.component({
 
       if (current === undefined || !sameSelection(current, selection)) return $.model;
 
-      return $.evolve({ saving: true, outcome: Outcome.Confirmed() }).run(submit(selection));
+      return $.evolve({
+        saving: true,
+        outcome: Outcome.Confirmed(),
+        attemptVersion: $.props.zoneReview?.version,
+      }).run(submit(selection));
     },
     ClickedRetryCompletion: ($) => {
       const { saving, outcome } = $.model;
@@ -211,7 +253,10 @@ export const PreparationItemsNoDeps = Html.component({
 
       return $.evolve({ saving: true }).run(submit(outcome.attempt));
     },
-    ClickedRefreshPreparation: ($) => $.run(RefreshPreparation.make({}).pipe(Command.asNoop)),
+    ClickedRefreshPreparation: ($) =>
+      $.model.saving || $.props.waiting
+        ? $.model
+        : $.run(RefreshPreparation.make().pipe(Command.asNoop)),
     ClickedReviewChecklist: ($) =>
       $.model.saving ||
       $.props.checklist === null ||
@@ -219,7 +264,8 @@ export const PreparationItemsNoDeps = Html.component({
       !Outcome.guards.Unconfirmed($.model.outcome)
         ? $.model
         : $.evolve({ outcome: Outcome.Confirmed() }),
-    FinishedCompletion: ($, { outcome }) => $.evolve({ saving: false, outcome }),
+    FinishedCompletion: ($, { outcome }) =>
+      $.model.saving ? $.evolve({ saving: false, outcome }) : $.model,
     ClickedUnlink: ($, { linkId, base }) => {
       if (
         $.props.checklist === null ||
@@ -232,9 +278,15 @@ export const PreparationItemsNoDeps = Html.component({
       return $.emit(Events.RequestedUnlink({ linkId, base }));
     },
   },
-  view: (h, { open, saving, outcome }) => {
-    const { checklist, timeZone, members, canComplete, waiting, unlink, taskBoardHref } = h.props;
+  view: (h, { open, saving, outcome, attemptVersion }) => {
+    const { checklist, timeZone, members, canComplete, waiting, unlink, taskBoardHref, missing } =
+      h.props;
+
     const uncertain = Outcome.guards.Unconfirmed(outcome);
+
+    const timeZoneBlocked =
+      Outcome.guards.TimeZoneChanged(outcome) &&
+      zoneReviewBlocked({ timeZone: outcome.timeZone, version: attemptVersion }, h.props);
 
     const action = (
       label: string,
@@ -252,12 +304,13 @@ export const PreparationItemsNoDeps = Html.component({
         return (
           taskBoardHref !== undefined &&
           h.div.children(
-            h.p.attr("role", "status").children("Couldn’t refresh preparation."),
-            action(
-              "Reload checklist",
-              PreparationItemsMessage.ClickedRefreshPreparation(),
-              saving || waiting,
-            ),
+            h.p.attr("role", "status").children(missingText[missing ?? "unavailable"]),
+            missing === "failed" &&
+              action(
+                "Reload checklist",
+                PreparationItemsMessage.ClickedRefreshPreparation(),
+                saving || waiting,
+              ),
           )
         );
 
@@ -283,7 +336,7 @@ export const PreparationItemsNoDeps = Html.component({
                     action(
                       label,
                       PreparationItemsMessage.ClickedCompletion({ selection }),
-                      saving || waiting || uncertain,
+                      saving || waiting || uncertain || timeZoneBlocked,
                     ).attr("aria-label", `${label} ${item.title} · ${details}`),
                   unlink !== undefined &&
                     action(
@@ -311,6 +364,21 @@ export const PreparationItemsNoDeps = Html.component({
             h.p
               .attr("role", "alert")
               .children("Preparation changed. Check the latest status before choosing again."),
+          Outcome.guards.TimeZoneChanged(outcome) &&
+            h.div(
+              h.p
+                .attr("role", "alert")
+                .children(
+                  "The household time zone changed. Review the refreshed checklist before trying again.",
+                ),
+              timeZoneBlocked &&
+                missing !== "departed" &&
+                action(
+                  "Refresh time zone",
+                  PreparationItemsMessage.ClickedRefreshPreparation(),
+                  waiting || saving,
+                ),
+            ),
           Outcome.guards.Unavailable(outcome) &&
             h.p
               .attr("role", "alert")
@@ -352,24 +420,35 @@ export const PreparationItemsNoDeps = Html.component({
           props: { popupId: calendarDetailsId(h), open },
           onPress: PreparationItemsMessage.OpenedPreparation(),
         }).children(checklist === null ? "Prep unavailable" : preparationLabel(checklist)),
-        CalendarDetails(
-          h,
-          open
-            ? {
-                title: "Departure preparation",
-                content: h.div
-                  .class("today-preparation-details")
-                  .children(
-                    checklist !== null &&
-                      h.p.children(h.bdi(checklist.departure.title || "Untitled event")),
-                    list(),
-                    h.a.class("today-action").attr("href", taskBoardHref).children("Open Tasks"),
-                  ),
-              }
-            : null,
-          PreparationItemsMessage.ClosedPreparation(),
-          triggerId,
-        ),
+        Dialog(h, {
+          props: { id: calendarDetailsId(h), open, triggerId },
+          onEmit: {
+            RequestedOpen: () => undefined,
+            RequestedClose: () => PreparationItemsMessage.ClosedPreparation(),
+            Settled: () => undefined,
+          },
+          view: (dialog) =>
+            dialog.portal(h.div)?.children(
+              dialog.backdrop(h.div.class("calendar-backdrop")),
+              dialog.viewport(h.div.class("calendar-viewport")).children(
+                dialog.popup(h.div.class("calendar-details")).children(
+                  dialog.title(h.h2).children("Departure preparation"),
+                  h.div
+                    .class("today-preparation-details")
+                    .children(
+                      checklist !== null &&
+                        h.p.children(h.bdi(checklist.departure.title || "Untitled event")),
+                      list(),
+                      h.a.class("today-action").attr("href", taskBoardHref).children("Open Tasks"),
+                    ),
+                  dialog
+                    .initialFocus(dialog.close(h.button.class("calendar-action")))
+                    .attr("aria-disabled", saving ? "true" : undefined)
+                    .children("Close"),
+                ),
+              ),
+            ) ?? View.text(""),
+        }),
       );
   },
 });

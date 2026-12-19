@@ -208,11 +208,6 @@ const sources = {
   caldav: "CalDAV",
 };
 
-const syncDateFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 const syncWarning = { label: "Sync needs attention", tone: "warning" } as const;
 
 function syncStatus(
@@ -268,10 +263,9 @@ function ownerName(ownerId: string | null, members: ReadonlyArray<typeof Member.
 /** Calendar management with explicit review before applying an owner draft to a newer revision. */
 export const CalendarSettingsNoDeps = Html.component({
   name: "CalendarSettings",
-  props: Schema.Struct({ live: Schema.Boolean }),
+  props: Schema.Struct({ live: Schema.Boolean, timeZone: Schema.NullOr(TimeZone) }),
   model: Schema.Struct({
     live: Schema.Boolean,
-    deviceTimeZone: TimeZone,
     draft: Schema.NullOr(Draft),
     busy: Schema.Boolean,
     issue: Schema.NullOr(CalendarSaveIssue),
@@ -292,11 +286,8 @@ export const CalendarSettingsNoDeps = Html.component({
   },
 }).make({
   init: ({ props }) => {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
     return {
       live: props.live,
-      deviceTimeZone: isTimeZone(timeZone) ? timeZone : "UTC",
       draft: null,
       busy: false,
       issue: null,
@@ -331,17 +322,19 @@ export const CalendarSettingsNoDeps = Html.component({
         : $.model;
     },
     ClickedAddCalendar: ($, { id }) =>
-      $.evolve({
-        draft: Draft.Create({
-          id,
-          name: "",
-          colour: "#27634c",
-          timeZone: $.model.deviceTimeZone,
-          ownerId: null,
-        }),
-        issue: null,
-        feedback: null,
-      }).run(HtmlCommand.focus(CalendarName, () => Component.noop)),
+      $.props.timeZone === null
+        ? $.model
+        : $.evolve({
+            draft: Draft.Create({
+              id,
+              name: "",
+              colour: "#27634c",
+              timeZone: $.props.timeZone,
+              ownerId: null,
+            }),
+            issue: null,
+            feedback: null,
+          }).run(HtmlCommand.focus(CalendarName, () => Component.noop)),
     ClickedChangeOwner: ($, { id }) => {
       const current = ownableCalendar($.queries.calendars, id);
 
@@ -477,7 +470,7 @@ export const CalendarSettingsNoDeps = Html.component({
     },
     FailedSaveCalendar: ($, { issue }) => $.evolve({ busy: false, issue, feedback: null }),
   },
-  view: (h, { draft, busy, issue, feedback, deviceTimeZone, refresh }) => {
+  view: (h, { draft, busy, issue, feedback, refresh }) => {
     const calendars = h.queries.calendars;
     const membersResult = h.queries.members;
     const members = AsyncResult.getOrElse(membersResult, () => []);
@@ -516,7 +509,18 @@ export const CalendarSettingsNoDeps = Html.component({
 
     if (unavailable) alert = "This calendar is no longer available. Your selection is still here.";
 
-    const zones = calendarTimeZones(deviceTimeZone);
+    const zones = calendarTimeZones(
+      Draft.guards.Create(draft) ? draft.timeZone : (h.props.timeZone ?? "UTC"),
+    );
+
+    const syncDateFormat =
+      h.props.timeZone === null
+        ? null
+        : new Intl.DateTimeFormat(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: h.props.timeZone,
+          });
 
     return h.section
       .class("settings-panel calendar-settings")
@@ -530,7 +534,7 @@ export const CalendarSettingsNoDeps = Html.component({
             .class("editor-button editor-primary")
             .attr("type", "button")
             .ref(AddCalendar)
-            .disabled(draft !== null)
+            .disabled(draft !== null || h.props.timeZone === null)
             .on("click", () => Message.ClickedAddCalendar({ id: SecureRandom.uuidV4Unsafe() }))
             .children("Add calendar"),
         }),
@@ -594,7 +598,8 @@ export const CalendarSettingsNoDeps = Html.component({
                                   StatusBadge(h, syncWarning),
                               ),
                         isIcs && [
-                          Number.isFinite(lastSynced) &&
+                          syncDateFormat !== null &&
+                            Number.isFinite(lastSynced) &&
                             h.p(
                               "Last successful sync ",
                               h.time
@@ -751,7 +756,7 @@ export const CalendarSettingsNoDeps = Html.component({
                     .children(busy ? "Saving…" : editing ? "Save owner" : "Create calendar"),
                 ),
               ),
-        IcsFeedSetup(h, { props: { deviceTimeZone } }),
+        IcsFeedSetup(h, { props: { defaultTimeZone: h.props.timeZone } }),
       );
   },
 });

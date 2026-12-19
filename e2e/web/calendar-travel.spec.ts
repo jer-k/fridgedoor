@@ -128,7 +128,34 @@ test("protects a Calendar travel draft through conflicts and retries the same se
   await expect(details.getByRole("button", { name: "Close", exact: true })).toBeFocused();
   await input.fill("1441");
   await expect(save).toBeDisabled();
-  await input.fill("35");
+  await input.fill("3");
+  const refresh = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  await page.route(
+    "**/api/occurrences?*",
+    async (route) => {
+      held.resolve();
+      await refresh.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+
+  try {
+    await expect(
+      await request.post(`${emptyHousehold}/api/lists`, {
+        data: { id: "shopping", name: "Shopping" },
+      }),
+    ).toBeOK();
+    await held.promise;
+    await expect(input).toBeVisible();
+    await expect(input).toBeFocused();
+    await page.keyboard.type("5");
+    await expect(input).toHaveValue("35");
+  } finally {
+    refresh.resolve();
+  }
+
   await expect(travel).toHaveAttribute("data-prevent-idle", "");
   await save.press("Enter");
   await expect(travel.getByRole("alert")).toContainText("changed");

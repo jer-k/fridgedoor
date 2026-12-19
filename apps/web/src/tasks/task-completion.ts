@@ -8,7 +8,11 @@ import { Effect, Predicate, Schema, Struct } from "effect";
 import { SecureRandom } from "effect/crypto";
 import type { TasksApi } from "../services/api.ts";
 
-export const CompletionWriteError = Schema.Literals(["conflict", "unavailable"]);
+export const CompletionWriteError = Schema.Literals([
+  "conflict",
+  "time-zone-changed",
+  "unavailable",
+]);
 
 export const TaskCompletionObservation = TaskCompletionGuard.mapFields(
   Struct.omit(["operationId"]),
@@ -71,8 +75,10 @@ export function writeTaskCompletion(
 
   return write.pipe(
     Effect.asVoid,
-    Effect.mapError((error) =>
-      Predicate.isTagged("Conflict")(error) ? ("conflict" as const) : ("unavailable" as const),
-    ),
+    Effect.mapError((error): typeof CompletionWriteError.Type => {
+      if (Predicate.isTagged(error, "HouseholdTimeZoneMismatch")) return "time-zone-changed";
+
+      return Predicate.isTagged(error, "Conflict") ? "conflict" : "unavailable";
+    }),
   );
 }

@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import { GetTodayLayout } from "#queries/get-today-layout";
 import type { TodayLayout } from "@fridgedoor/domain/displays";
 import { Id } from "@fridgedoor/domain/shared";
@@ -71,9 +72,12 @@ class ClearUnavailableMember extends Command.Service<ClearUnavailableMember>()(
 
 export const TodayPageNoDeps = Html.component({
   name: "TodayPage",
-  props: Schema.Struct({ route: TodayRoute }),
-  model: Schema.Struct({
+  props: Schema.Struct({
+    route: TodayRoute,
     timeZone: Schema.String,
+    zoneReview: Schema.optional(ZoneReview),
+  }),
+  model: Schema.Struct({
     locale: Schema.String,
     visible: Schema.NullOr(Schema.Boolean),
   }),
@@ -101,9 +105,9 @@ export const TodayPageNoDeps = Html.component({
   },
 }).make({
   init: () => {
-    const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
+    const { locale } = Intl.DateTimeFormat().resolvedOptions();
 
-    return { timeZone, locale, visible: null };
+    return { locale, visible: null };
   },
   update: {
     ChangedVisibility: ($, { visible }) => {
@@ -136,7 +140,7 @@ export const TodayPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Today · fridgedoor")],
-  view: (h, { timeZone, locale }) => {
+  view: (h, { locale }) => {
     const { view, density, member } = h.props.route.search;
     const result = h.queries.layout;
     const layout = currentLayout(result);
@@ -179,7 +183,8 @@ export const TodayPageNoDeps = Html.component({
               ),
       },
       props: {
-        timeZone,
+        timeZone: h.props.timeZone,
+        zoneReview: h.props.zoneReview,
         locale,
         density,
         memberId: member,

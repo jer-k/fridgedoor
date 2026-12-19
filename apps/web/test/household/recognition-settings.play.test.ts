@@ -110,7 +110,7 @@ it.effect("queries only during review and retries the exact award after a lost r
     state.completions = [];
 
     yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RecognitionSettings, { wall: false });
+      const play = yield* HtmlPlay.make(RecognitionSettings, { wall: false, timeZone: "UTC" });
 
       expect(state.reads).toBe(0);
       expect(state.streams).toBe(0);
@@ -165,7 +165,7 @@ it.effect(
       state.response = Response.json(new Conflict({ id: task.id }), { status: 409 });
 
       yield* Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(RecognitionSettings, { wall: true });
+        const play = yield* HtmlPlay.make(RecognitionSettings, { wall: true, timeZone: "UTC" });
         yield* play.click(button("Review stars"));
         yield* play.click(review);
         yield* play.click(button("Remove star"));

@@ -36,6 +36,10 @@ function host(url: string, response: Effect.Effect<Response>) {
 
     const http = HttpClient.make((request, url) =>
       Effect.gen(function* () {
+        if (url.pathname === "/api/household/time-zone") {
+          return HttpClientResponse.fromWeb(request, Response.json({ timeZone: null, version: 0 }));
+        }
+
         if (url.pathname === "/api/members") {
           return HttpClientResponse.fromWeb(request, Response.json(household));
         }

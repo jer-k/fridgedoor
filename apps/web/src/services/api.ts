@@ -30,6 +30,14 @@ export class ChangesApi extends Context.Service<ChangesApi, AreaClient<"changes"
   static readonly layer = Layer.effect(this, areaClient("changes"));
 }
 
+/** Shared household time zone. */
+export class HouseholdTimeZoneApi extends Context.Service<
+  HouseholdTimeZoneApi,
+  AreaClient<"householdTimeZone">
+>()("fridgedoor/HouseholdTimeZoneApi") {
+  static readonly layer = Layer.effect(this, areaClient("householdTimeZone"));
+}
+
 /** Household members. */
 export class MembersApi extends Context.Service<MembersApi, AreaClient<"members">>()(
   "fridgedoor/MembersApi",

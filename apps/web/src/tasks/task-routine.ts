@@ -1,3 +1,5 @@
+import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
@@ -15,6 +17,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
+import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
 import { MembersApi, TasksApi } from "../services/api.ts";
 import { dayLabel, localDay } from "./board-time.ts";
 import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
@@ -25,8 +28,13 @@ const Scope = Schema.Struct({
   day: TaskRoutineQuery.fields.day,
 });
 
-const StepAction = Schema.Struct({
+const WriteScope = Schema.Struct({
   ...Scope.fields,
+  timeZone: TaskRoutineQuery.fields.timeZone,
+});
+
+const StepAction = Schema.Struct({
+  ...WriteScope.fields,
   occurrenceId: Id,
   status: Schema.Literals(["done", "undo"]),
   finishedAt: TaskSlot.fields.at,
@@ -48,7 +56,10 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
   ClickedChangeMember: {},
   LoadedMembers: { ids: Schema.Array(Id) },
   ClickedStepAction: StepAction.fields,
-  FinishedWrite: { ...Scope.fields, issue: Schema.NullOr(WriteIssue) },
+  FinishedWrite: { ...WriteScope.fields, issue: Schema.NullOr(WriteIssue) },
+  RejectedWriteTimeZone: { ...WriteScope.fields, version: Schema.optional(Schema.Natural) },
+  DismissedTimeZoneError: {},
+  RequestedTimeZoneRefresh: {},
   RequestedRefresh: {},
   IgnoredRepeat: {},
 });
@@ -56,7 +67,12 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
 const finished = ({ slot }: RoutineStep) => slot.status === "done" || slot.status === "skipped";
 
 function targetStep(routine: RoutineData, action: typeof StepAction.Type) {
-  if (routine.day !== action.day || routine.memberId !== action.memberId) return undefined;
+  if (
+    routine.day !== action.day ||
+    routine.memberId !== action.memberId ||
+    routine.timeZone !== action.timeZone
+  )
+    return undefined;
 
   const step =
     action.status === "done"
@@ -77,6 +93,8 @@ const currentResult = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
 
 const routineQueries = [ListMembers, GetTaskRoutine];
 
+const sameWriteScope = Schema.toEquivalence(WriteScope);
+
 export class RefreshRoutine extends Command.Service<RefreshRoutine>()("tasks/RefreshRoutine", {
   invalidates: () => routineQueries,
 }) {
@@ -86,15 +104,16 @@ export class RefreshRoutine extends Command.Service<RefreshRoutine>()("tasks/Ref
 export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
   "tasks/WriteRoutineStep",
   {
-    args: { ...StepAction.fields, timeZone: TaskRoutineQuery.fields.timeZone },
+    args: StepAction.fields,
     success: TaskRoutineMessage,
-    invalidates: () => [...routineQueries, ListTaskOccurrences],
+    error: Schema.Literal("time-zone-changed"),
+    invalidates: () => [...routineQueries, ListTaskOccurrences, GetHouseholdTimeZone],
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(TasksApi, (api) =>
-      Effect.fnUntraced(function* ({ timeZone, ...action }) {
-        const { memberId, day, status, observed } = action;
+      Effect.fnUntraced(function* (action) {
+        const { memberId, day, timeZone, status, observed } = action;
 
         const write = Effect.gen(function* () {
           const today = yield* Clock.currentTimeMillis;
@@ -131,7 +150,9 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
                 onFailure: (error) =>
                   error === "changed" || error === "conflict"
                     ? ("changed" as const)
-                    : ("unavailable" as const),
+                    : error === "time-zone-changed"
+                      ? error
+                      : ("unavailable" as const),
               }),
             ),
             Effect.sleep("650 millis"),
@@ -139,7 +160,9 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
           { concurrency: 2 },
         );
 
-        return TaskRoutineMessage.FinishedWrite({ memberId, day, issue });
+        if (issue === "time-zone-changed") return yield* Effect.fail(issue);
+
+        return TaskRoutineMessage.FinishedWrite({ memberId, day, timeZone, issue });
       }),
     ),
   );
@@ -158,6 +181,7 @@ const Routine = Html.component({
   name: "TaskRoutine",
   props: Schema.Struct({
     now: Schema.NullOr(Schema.Finite),
+    zoneReview: Schema.optional(ZoneReview),
     timeZone: TaskRoutineQuery.fields.timeZone,
     density: Schema.optional(Schema.Literal("wall")),
     disabled: Schema.Boolean,
@@ -165,8 +189,9 @@ const Routine = Html.component({
   model: Schema.Struct({
     open: Schema.Boolean,
     memberId: Schema.NullOr(Id),
-    pending: Schema.Boolean,
+    pending: Schema.NullOr(WriteScope),
     error: Schema.NullOr(ScopedIssue),
+    rejectedTimeZone: Schema.NullOr(RejectedZone),
   }),
   message: TaskRoutineMessage,
   restore: false,
@@ -190,21 +215,28 @@ const Routine = Html.component({
 
         const { timeZone, now } = props;
 
-        return { day: localDay(now, timeZone), timeZone, memberId: model.memberId };
+        return {
+          day: localDay(now, timeZone),
+          timeZone,
+          memberId: model.memberId,
+          zoneVersion: props.zoneReview?.version,
+        };
       },
     },
   },
 });
 
 export const TaskRoutineNoDeps = Routine.make({
-  init: () => ({ open: false, memberId: null, pending: false, error: null }),
+  init: () => ({ open: false, memberId: null, pending: null, error: null, rejectedTimeZone: null }),
   update: {
     RequestedOpen: ($) =>
       $.props.disabled || $.model.open
         ? $.model
         : $.evolve({ open: true }).run(RefreshRoutine.make()),
     RequestedClose: ($) =>
-      $.model.pending ? $.model : $.evolve({ open: false, memberId: null, error: null }),
+      $.model.pending
+        ? $.model
+        : $.evolve({ open: false, memberId: null, error: null, rejectedTimeZone: null }),
     PickedMember: ($, { memberId }) =>
       !$.model.open ||
       $.model.memberId !== null ||
@@ -213,18 +245,20 @@ export const TaskRoutineNoDeps = Routine.make({
         ? $.model
         : $.evolve({ memberId, error: null }),
     ClickedChangeMember: ($) =>
-      $.model.pending ? $.model : $.evolve({ memberId: null, error: null }),
+      $.model.pending ? $.model : $.evolve({ memberId: null, error: null, rejectedTimeZone: null }),
     LoadedMembers: ($, { ids }) =>
       $.model.memberId === null || ids.includes($.model.memberId)
         ? $.model
-        : $.evolve({ memberId: null, error: null }),
-    ClickedStepAction: ($, action) => {
+        : $.evolve({ memberId: null, error: null, rejectedTimeZone: null }),
+    ClickedStepAction: ($, { _tag, ...action }) => {
       const { now, timeZone } = $.props;
-      const { open, memberId, pending } = $.model;
+      const { open, memberId, pending, rejectedTimeZone } = $.model;
 
       if (
         !open ||
-        pending ||
+        pending !== null ||
+        action.timeZone !== timeZone ||
+        zoneReviewBlocked(rejectedTimeZone, $.props) ||
         now === null ||
         memberId !== action.memberId ||
         localDay(now, timeZone) !== action.day
@@ -241,29 +275,55 @@ export const TaskRoutineNoDeps = Routine.make({
       )
         return $.model;
 
-      return $.evolve({ pending: true, error: null }).run(
-        WriteRoutineStep.make({
-          day: action.day,
-          memberId: action.memberId,
-          occurrenceId: action.occurrenceId,
-          finishedAt: action.finishedAt,
-          status: action.status,
-          observed: action.observed,
-          timeZone,
-        }).pipe(Command.afterRefetch("5 seconds")),
+      const version = $.props.zoneReview?.version;
+      const scope = { day: action.day, memberId: action.memberId, timeZone };
+
+      return $.evolve({ pending: scope, error: null, rejectedTimeZone: null }).run(
+        WriteRoutineStep.make(action).pipe(
+          Command.match({
+            onSuccess: (message) => message,
+            onFailure: () => TaskRoutineMessage.RejectedWriteTimeZone({ ...scope, version }),
+          }),
+          Command.afterRefetch("5 seconds"),
+        ),
       );
     },
-    FinishedWrite: ($, { memberId, day, issue }) => {
+    FinishedWrite: ($, message) => {
+      if ($.model.pending === null || !sameWriteScope($.model.pending, message)) return $.model;
+
+      const { memberId, day, issue } = message;
       const { now, timeZone } = $.props;
 
       const sameRoutine =
-        $.model.memberId === memberId && now !== null && localDay(now, timeZone) === day;
+        $.model.memberId === memberId &&
+        timeZone === message.timeZone &&
+        now !== null &&
+        localDay(now, timeZone) === day;
 
       return $.evolve({
-        pending: false,
+        pending: null,
         error: sameRoutine && issue !== null ? { memberId, day, issue } : null,
       });
     },
+    RejectedWriteTimeZone: ($, message) =>
+      $.model.pending === null || !sameWriteScope($.model.pending, message)
+        ? $.model
+        : $.evolve({
+            pending: null,
+            rejectedTimeZone:
+              message.memberId === $.model.memberId
+                ? { timeZone: message.timeZone, version: message.version }
+                : null,
+          }).run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop), RefreshRoutine.make()),
+    DismissedTimeZoneError: ($) =>
+      zoneReviewBlocked($.model.rejectedTimeZone, $.props) ||
+      currentResult($.queries.routine) === undefined
+        ? $.model
+        : $.evolve({ rejectedTimeZone: null }),
+    RequestedTimeZoneRefresh: ($) =>
+      $.model.open
+        ? $.run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop), RefreshRoutine.make())
+        : $.model,
     RequestedRefresh: ($) => ($.model.open ? $.run(RefreshRoutine.make()) : $.model),
     IgnoredRepeat: ($) => $.model,
   },
@@ -288,7 +348,12 @@ export const TaskRoutineNoDeps = Routine.make({
 
     const loading = results.some((result) => AsyncResult.isInitial(result));
     const unavailable = results.some((result) => AsyncResult.isFailure(result));
-    const busy = model.pending || results.some((result) => result.waiting);
+    const busy = model.pending !== null || results.some((result) => result.waiting);
+
+    const timeZoneBlocked =
+      zoneReviewBlocked(model.rejectedTimeZone, h.props) || currentResult(routine) === undefined;
+
+    const stepBlocked = busy || timeZoneBlocked;
 
     const data = AsyncResult.isSuccess(routine) ? routine.value : undefined;
     const current = data?.current ?? null;
@@ -311,19 +376,20 @@ export const TaskRoutineNoDeps = Routine.make({
           type: "button",
           "data-completion-action": JSON.stringify([
             day,
+            timeZone,
             selected?.id,
             selected?.version,
             occurrence.id,
             occurrence.taskVersion,
             slot.slotVersion,
             status,
-            busy,
+            stepBlocked,
           ]),
           "aria-label":
             status === "done"
               ? `Mark ${occurrence.title} done`
               : `Undo ${occurrence.title} (${partName(occurrence)})`,
-          "aria-disabled": busy ? "true" : undefined,
+          "aria-disabled": stepBlocked ? "true" : undefined,
         })
         .on(
           "keydown",
@@ -334,9 +400,10 @@ export const TaskRoutineNoDeps = Routine.make({
           { preventDefault: true },
         )
         .on("click", () =>
-          !busy && selected !== undefined && day !== undefined
+          !stepBlocked && selected !== undefined && day !== undefined
             ? TaskRoutineMessage.ClickedStepAction({
                 day,
+                timeZone,
                 memberId: selected.id,
                 occurrenceId: occurrence.id,
                 status,
@@ -458,36 +525,30 @@ export const TaskRoutineNoDeps = Routine.make({
                   "data-prevent-idle": model.open ? "" : undefined,
                 })
                 .children(
-                  h.header
-                    .class("routine-header")
-                    .children(
-                      h.div(
-                        dialog.title(h.h2).children("Today’s routine"),
-                        day === undefined
-                          ? null
-                          : h.p.class("routine-part").children(dayLabel(day)),
-                      ),
-                      dialog
-                        .close(h.button.class("editor-button"))
-                        .disabled(model.pending)
-                        .children("Close"),
+                  h.header.class("routine-header").children(
+                    h.div(
+                      dialog.title(h.h2).children("Today’s routine"),
+                      day === undefined ? null : h.p.class("routine-part").children(dayLabel(day)),
                     ),
+                    dialog
+                      .close(h.button.class("editor-button"))
+                      .attr("aria-disabled", model.pending === null ? undefined : "true")
+                      .children("Close"),
+                  ),
                   selected === undefined
                     ? null
-                    : h.div
-                        .class("routine-person")
-                        .children(
-                          h.span(
-                            MemberAvatar(h, { member: selected, decorative: true }),
-                            h.strong(selected.name),
-                          ),
-                          h.button
-                            .class("editor-button")
-                            .attr("type", "button")
-                            .disabled(model.pending)
-                            .on("click", TaskRoutineMessage.ClickedChangeMember())
-                            .children("Change person"),
+                    : h.div.class("routine-person").children(
+                        h.span(
+                          MemberAvatar(h, { member: selected, decorative: true }),
+                          h.strong(selected.name),
                         ),
+                        h.button
+                          .class("editor-button")
+                          .attr("type", "button")
+                          .disabled(model.pending !== null)
+                          .on("click", TaskRoutineMessage.ClickedChangeMember())
+                          .children("Change person"),
+                      ),
                   issue === undefined
                     ? null
                     : h.p
@@ -497,14 +558,35 @@ export const TaskRoutineNoDeps = Routine.make({
                             ? "Your steps changed. Check your routine and try again."
                             : "Couldn’t confirm that change. Check your routine before trying again.",
                         ),
-                  model.pending ? h.p.attr("role", "status").children("Saving your step…") : null,
+                  model.rejectedTimeZone !== null &&
+                    h.div(
+                      h.p
+                        .attr("role", "alert")
+                        .children(
+                          "The household time zone changed. Review your refreshed routine before trying again.",
+                        ),
+                      h.button
+                        .class("editor-button")
+                        .attr("type", "button")
+                        .disabled(busy)
+                        .on(
+                          "click",
+                          timeZoneBlocked
+                            ? TaskRoutineMessage.RequestedTimeZoneRefresh()
+                            : TaskRoutineMessage.DismissedTimeZoneError(),
+                        )
+                        .children(timeZoneBlocked ? "Refresh time zone" : "Dismiss"),
+                    ),
+                  model.pending !== null
+                    ? h.p.attr("role", "status").children("Saving your step…")
+                    : null,
                   unavailable
                     ? h.div(
                         h.p.attr("role", "status").children("Couldn’t load your routine."),
                         h.button
                           .class("editor-button")
                           .attr("type", "button")
-                          .disabled(model.pending)
+                          .disabled(model.pending !== null)
                           .on("click", TaskRoutineMessage.RequestedRefresh())
                           .children("Try again"),
                       )

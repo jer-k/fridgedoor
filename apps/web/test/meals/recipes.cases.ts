@@ -60,7 +60,7 @@ const tomatoSoup: Meal = {
 
 const date = "2026-12-02";
 
-export const recipeLibraryProps = { route: AppRoute.Meals({ search: { date } }) };
+export const recipeLibraryProps = { timeZone: "UTC", route: AppRoute.Meals({ search: { date } }) };
 
 const fakeData = Layer.unwrap(
   Effect.sync(() => {

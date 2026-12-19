@@ -6,24 +6,32 @@ import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect } from "effect";
 import { SettingsPageNoDeps } from "../../src/pages/settings.ts";
 
-const status = Locator.attr("role", "status");
+const props = {
+  timeZone: "UTC",
+  householdTimeZone: {
+    saved: { timeZone: null, version: 0 },
+    deviceTimeZone: "UTC",
+    waiting: false,
+    failed: false,
+  },
+};
 
 it.effect("shows which database the server is using", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(SettingsPageNoDeps, {});
+    const scene = yield* HtmlScene.make(SettingsPageNoDeps, props);
     scene
       .loaded("health", new Health({ status: "ok", database: "sqlite" }))
-      .expect(status)
-      .toHaveText("Connected · sqlite");
+      .expect(Locator.text("Connected · sqlite"))
+      .toExist();
   }),
 );
 
 it.effect("says when the server is unavailable", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(SettingsPageNoDeps, {});
+    const scene = yield* HtmlScene.make(SettingsPageNoDeps, props);
     scene
       .loadFailed("health", new DatabaseUnavailable())
-      .expect(status)
-      .toHaveText("Server unavailable");
+      .expect(Locator.text("Server unavailable"))
+      .toExist();
   }),
 );
