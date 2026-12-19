@@ -164,6 +164,11 @@ test("keeps each palette preview legible in both schemes and fits narrow Setting
   await page.goto("/settings");
   const settings = appearance(page);
   const previews = settings.panel.locator("[data-palette]");
+  const markers = previews.locator(".appearance-preview-accent");
+  await expect(markers).toHaveText(["✓", "", "", ""]);
+  await settings.choice("Slate").click();
+  await expect(settings.choice("Slate")).toBeChecked();
+  await expect(markers).toHaveText(["", "", "", "✓"]);
 
   for (const scheme of ["Light", "Dark"]) {
     await settings.choice(scheme).click();

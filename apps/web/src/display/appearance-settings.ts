@@ -238,7 +238,9 @@ export const AppearanceSettingsNoDeps = Html.component({
                           .class("appearance-preview-card")
                           .children(
                             h.span.class("appearance-preview-lines"),
-                            h.span.class("appearance-preview-accent").children("✓"),
+                            h.span
+                              .class("appearance-preview-accent")
+                              .children(choices.palette === palette ? "✓" : null),
                           ),
                       ),
                     h.span(paletteNames[palette]),
