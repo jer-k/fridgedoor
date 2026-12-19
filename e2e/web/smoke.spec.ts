@@ -33,6 +33,7 @@ test("keeps phone navigation links separate and clears the end of the page @phon
     [320, 568, 3, 16],
     [390, 844, 6, 16],
     [390, 844, 3, 24],
+    [320, 500, 2, 24, true],
     [390, 844, 3, 16, true],
     [433, 844, 6, 16, true],
     [401, 844, 6, 14, true],
@@ -75,6 +76,29 @@ test("keeps phone navigation links separate and clears the end of the page @phon
         expect(box.top).toBe(previous.top);
         expect(box.left - previous.right).toBeGreaterThanOrEqual(fontSize / 4);
       }
+    }
+
+    if (columns === 2) {
+      const clock = page.getByRole("region", { name: "Dim clock" });
+      const toggle = clock.getByRole("switch", { name: "Enable dim clock" });
+      await toggle.press("Space");
+      const save = clock.getByRole("button", { name: "Save schedule" });
+      await expect(save).toBeEnabled();
+
+      for (const control of [clock.getByLabel("Start time"), save]) {
+        await control.focus();
+        await expect(control).toBeFocused();
+        await expect
+          .poll(async () => {
+            const field = (await control.boundingBox())!;
+            const bar = (await navigation.boundingBox())!;
+
+            return Math.min(field.y, bar.y - field.y - field.height);
+          })
+          .toBeGreaterThanOrEqual(0);
+      }
+
+      await toggle.press("Space");
     }
 
     await expect

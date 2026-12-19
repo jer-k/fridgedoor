@@ -67,6 +67,13 @@
   padding-block: 0.5rem;
 }
 
+@container phone-shell (max-width: 16rem) {
+  .display-settings-switch {
+    gap: 0.5rem;
+    padding-inline: 0.5rem;
+  }
+}
+
 .display-settings-switch > span {
   display: flex;
   align-items: center;

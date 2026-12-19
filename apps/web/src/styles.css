@@ -232,6 +232,19 @@ body {
 
   :root:has(.app-nav[data-density="wall"]) {
     --app-nav-row-size: max(var(--fd-orchard-wall-target), 2.75rem);
+    --app-nav-triple: calc(var(--app-nav-double) + var(--app-nav-gap) + var(--app-nav-row-size));
+    scroll-padding-block-end: 0;
+  }
+
+  .app-nav[data-density="wall"]
+    + .app-main
+    :is(a, button, input, select, textarea, [tabindex]):not(
+      [role="dialog"] *,
+      [role="alertdialog"] *
+    ) {
+    scroll-margin-block-end: calc(
+      var(--app-nav-space) + var(--app-nav-padding) + env(safe-area-inset-bottom)
+    );
   }
 
   .app:not([data-wall]) {
@@ -284,7 +297,8 @@ body {
   }
 }
 
-@container phone-shell (max-width: max(27rem, 400px)) {
+/* Taller fallback fonts need extra space before a row can fit all six labels. */
+@container phone-shell (max-width: max(27rem, 54ex, 400px)) {
   .app-nav[data-density="wall"] + .app-main {
     --app-nav-space: var(--app-nav-double);
   }
@@ -292,6 +306,16 @@ body {
   .app .app-nav[data-density="wall"] {
     display: grid;
     grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  }
+}
+
+@container phone-shell (max-width: max(15.5rem, 31ex)) {
+  .app-nav[data-density="wall"] + .app-main {
+    --app-nav-space: var(--app-nav-triple);
+  }
+
+  .app .app-nav[data-density="wall"] {
+    grid-template-columns: repeat(2, minmax(max-content, 1fr));
   }
 }
 
