@@ -331,3 +331,26 @@ a key to wake on the same page. Slides change without animation.
 The bundled images are synthetic illustrations. The Orchard illustration
 is shared with Today. The lake and desert images were drawn procedurally
 for the slideshow.
+
+## Private photo capability API
+
+`GET /api/displays/:id/screensaver/capability` returns
+`{ id, version, enabled, privatePhotosAllowed }` with `Cache-Control: no-store`.
+The revision and enabled flag come from the same screensaver read. A valid
+Display ID without saved settings returns revision `0` and `enabled: false`.
+Invalid IDs return `400`, and database failures return `503` `DatabaseUnavailable`.
+
+The server defaults to `privatePhotosAllowed: false`. An operator can set
+`FRIDGEDOOR_PRIVATE_PHOTOS_ENABLED=true` at startup on a private Node install.
+Workers, public Previews, demo mode, test runs and CI always return `false`.
+Keep an opted-in Node server on a trusted household network.
+
+The capability reports operator permission even when the screensaver setting
+is disabled. Device-local playback is future work. A player needs separate
+consent and a fresh matching Display ID and screensaver revision with both
+booleans true. Private images, filenames, URLs, metadata, selection and
+consent belong on the device. The capability is read-only.
+
+The generated client exposes `client.displays.getScreensaverCapability({ params: { id } })`.
+`DisplayScreensaverCapability` is exported from `@fridgedoor/domain/displays`.
+MCP exposes the same read as `displays_get_screensaver_capability`.

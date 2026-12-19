@@ -64,6 +64,11 @@ export const displayTools = [
       "Read a display's demo photo screensaver settings and revision. A display without saved settings returns disabled with a 300-second idle delay and 30-second slide interval.",
     fields: { id: displayId },
   }),
+  display("getScreensaverCapability", "displays_get_screensaver_capability", {
+    description:
+      "Read a display's current screensaver revision, enabled setting and the operator's permission for device-local photos. Permission is separate from the device's consent, photo selection and playback.",
+    fields: { id: displayId },
+  }),
   display("updateScreensaver", "displays_set_screensaver", {
     description:
       "Replace a display's demo photo screensaver settings using its screensaver revision. Call displays_get_screensaver first, preserve choices the user did not ask to change and reuse the original arguments on retry.",
