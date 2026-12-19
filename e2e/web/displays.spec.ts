@@ -586,18 +586,31 @@ isolatedTest(
     const chores = dialog.getByRole("checkbox", { name: "Show Chores" });
 
     await open.tap();
-    await page.setViewportSize({ width: 320, height: 568 });
     const label = dialog.getByText("Announcements", { exact: true });
-    await expect(label).toBeVisible();
-    expect(await label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-    expect(
-      await label.evaluate((node) => {
+    const arrow = dialog.getByRole("button", { name: "Move Announcements up" });
+
+    for (const width of [609, 320]) {
+      await page.setViewportSize({ width, height: 568 });
+      await expect(label).toBeVisible();
+
+      const title = await label.evaluate((node) => {
         const text = document.createRange();
         text.selectNodeContents(node);
 
-        return text.getClientRects().length;
-      }),
-    ).toBe(1);
+        return {
+          fits: node.scrollWidth <= node.clientWidth,
+          lines: text.getClientRects().length,
+          bottom: text.getBoundingClientRect().bottom,
+        };
+      });
+
+      const move = await arrow.boundingBox();
+
+      if (!move) throw new Error("Expected the widget move button");
+      expect(title.fits).toBe(true);
+      expect(title.lines).toBe(1);
+      expect(title.bottom).toBeLessThan(move.y);
+    }
 
     const restore = dialog.getByRole("button", { name: "Restore defaults" });
     const close = dialog.getByRole("button", { name: "Close", exact: true });
