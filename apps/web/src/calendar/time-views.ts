@@ -1,4 +1,9 @@
-import { CalendarDetails, dayDetails, eventDetails } from "#components/calendar-details";
+import {
+  CalendarDetails,
+  calendarDetailsId,
+  dayDetails,
+  eventDetails,
+} from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
 import {
   TimeGrid,
@@ -10,7 +15,7 @@ import { ListEventOccurrences } from "#queries/calendar";
 import { Occurrence } from "@fridgedoor/calendar/model";
 import { StoredCalendar, type OccurrenceQuery as QuerySchema } from "@fridgedoor/domain/calendar";
 import { Member } from "@fridgedoor/domain/members";
-import { Match, Schema, Stream } from "effect";
+import { Equal, Match, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
@@ -28,6 +33,11 @@ import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import { eventPreparationEditor } from "./event-preparation-editor.ts";
 import { eventTravelEditor } from "./event-travel-editor.ts";
+import {
+  occurrenceDay,
+  occurrenceDetailsStatus,
+  settledOccurrences,
+} from "./occurrence-details.ts";
 
 export const compactCalendarMedia = "(width < 720px)";
 
@@ -81,11 +91,10 @@ const Message = UiSchema.TaggedEnum({
   ClosedDetails: {},
   ClickedEditEvent: OpenEventEditor.fields,
   ClickedRetry: {},
-  ChangedPeriod: { index: Schema.Int },
   RequestedPeriod: { index: Schema.Int },
   RequestedWeek: { request: TimeGridEvents.cases.RequestedWeek },
   NavigatedFromGrid: { day: CalendarDate, minutes: Schema.optionalKey(Schema.Int) },
-  ReceivedOccurrences: {},
+  ReconciledDetails: {},
 });
 
 const Events = UiSchema.TaggedEnum({ ClickedRetry: {}, ClickedEditEvent: OpenEventEditor.fields });
@@ -99,28 +108,77 @@ const targetKey = (day: string, minutes?: number) =>
 
 const targetRef = (day: string, minutes?: number) => ActiveTarget.at(targetKey(day, minutes));
 
-const retainedAfterZoneChange = (selection: typeof Selection.Type | null, props: TimeViewProps) =>
-  selection?.snapshot !== undefined &&
-  selection.timeZone !== props.timeZone &&
-  selection.pinnedDate === props.route.search.date;
+type OccurrenceReads = ReadonlyArray<{
+  readonly args: OccurrenceQuery;
+  readonly result: AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown>;
+}>;
 
-function findEvent(
-  id: string | undefined,
+function periodResult(
   props: TimeViewProps,
-  reads: ReadonlyArray<{
-    readonly args: OccurrenceQuery;
-    readonly result: AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown>;
-  }>,
+  reads: OccurrenceReads,
+  period: ReturnType<typeof calendarPeriod>,
+  index: number,
 ) {
-  if (id === undefined) return undefined;
+  const query = periodQuery(props, period.dateAt(index), period.daysAt(index));
 
-  const period = calendarPeriod(props.date, props.dayCount);
-  const query = periodQuery(props, period.dateAt(period.index), period.daysAt(period.index));
-  const result = reads.find(({ args }) => matchesQuery(args, query))?.result;
+  return reads.find(({ args }) => matchesQuery(args, query))?.result;
+}
 
-  return result !== undefined && AsyncResult.isSuccess(result)
-    ? result.value.find((item) => calendarOccurrenceId(item) === id)
-    : undefined;
+const TimeViewModel = Schema.Struct({
+  index: Schema.Int,
+  selection: Schema.NullOr(Selection),
+  returnToGrid: Schema.Boolean,
+});
+
+function reconciledTimeDetails(
+  model: typeof TimeViewModel.Type,
+  props: TimeViewProps,
+  period: ReturnType<typeof calendarPeriod>,
+  result: ReturnType<typeof periodResult>,
+) {
+  const { selection } = model;
+
+  if (selection === null) return null;
+
+  const changedZone = selection.timeZone !== props.timeZone;
+
+  const retained =
+    selection.snapshot !== undefined &&
+    changedZone &&
+    selection.pinnedDate === props.route.search.date;
+
+  if (model.index !== period.index && !retained) return null;
+
+  if (selection.occurrence === undefined) return selection;
+
+  if (changedZone && !retained) return null;
+
+  if (!props.calendars.some(({ value }) => value.id === selection.snapshot?.event.calendarId))
+    return null;
+
+  const occurrences = settledOccurrences(result);
+
+  if (occurrences === undefined) return selection;
+
+  const snapshot = occurrences.find((item) => calendarOccurrenceId(item) === selection.occurrence);
+
+  if (snapshot === undefined) return null;
+
+  const days = Array.from({ length: period.daysAt(period.index) }, (_, offset) =>
+    period.dateAt(period.index, offset),
+  );
+
+  const day = occurrenceDay(snapshot, days, selection.day, props.timeZone);
+
+  if (day === undefined) return null;
+
+  return {
+    ...selection,
+    day,
+    trigger: day === selection.day ? selection.trigger : targetKey(day),
+    snapshot,
+    timeZone: props.timeZone,
+  };
 }
 
 function selectDetails(event: typeof TimeGridEvents.Type) {
@@ -144,7 +202,7 @@ function selectDetails(event: typeof TimeGridEvents.Type) {
 export const CalendarTimeViewsNoDeps = Html.component({
   name: "CalendarTimeViews",
   props: TimeViewProps,
-  model: Schema.Struct({ index: Schema.Int, selection: Schema.NullOr(Selection) }),
+  model: TimeViewModel,
   message: Message,
   events: Events,
   restore: false,
@@ -163,57 +221,93 @@ export const CalendarTimeViewsNoDeps = Html.component({
         );
       },
       restore: false,
-      onChange: () => Message.ReceivedOccurrences(),
     },
   },
 }).make({
   init: ({ props }) => ({
     index: calendarPeriod(props.date, props.dayCount).index,
     selection: null,
+    returnToGrid: false,
   }),
-  subscriptions: ({ props }) => [
-    Subscription.make(
-      "calendar-time-period",
-      calendarPeriod(props.date, props.dayCount).index,
-      (index) => Stream.succeed(Message.ChangedPeriod({ index })),
-    ),
-  ],
+  subscriptions: ({ model, props, queries }) => {
+    const period = calendarPeriod(props.date, props.dayCount);
+    const result = periodResult(props, queries.occurrences, period, period.index);
+    const selection = reconciledTimeDetails(model, props, period, result);
+
+    return model.index === period.index && Equal.equals(model.selection, selection)
+      ? []
+      : [Subscription.make("time-view-details", Stream.succeed(Message.ReconciledDetails()))];
+  },
   update: {
-    ChangedPeriod: ($, { index }) =>
-      index === $.model.index
+    ReconciledDetails: ($) => {
+      const period = calendarPeriod($.props.date, $.props.dayCount);
+      const result = periodResult($.props, $.queries.occurrences, period, period.index);
+      const selection = reconciledTimeDetails($.model, $.props, period, result);
+
+      return $.model.index === period.index && Equal.equals($.model.selection, selection)
         ? $.model
         : $.evolve({
-            index,
-            selection: retainedAfterZoneChange($.model.selection, $.props)
-              ? $.model.selection
-              : null,
-          }),
-    SelectedDetails: ($, { day, trigger, occurrence }) =>
-      $.evolve({
+            index: period.index,
+            selection,
+            returnToGrid:
+              selection === null && ($.model.selection !== null || $.model.returnToGrid),
+          });
+    },
+    SelectedDetails: ($, { day, trigger, occurrence }) => {
+      const period = calendarPeriod($.props.date, $.props.dayCount);
+      const result = periodResult($.props, $.queries.occurrences, period, period.index);
+
+      const snapshot =
+        result &&
+        AsyncResult.getOrElse(result, () => []).find(
+          (item) => calendarOccurrenceId(item) === occurrence,
+        );
+
+      if (occurrence !== undefined && snapshot === undefined) return $.model;
+
+      return $.evolve({
+        index: period.index,
+        returnToGrid: false,
         selection: {
           day,
           trigger,
           occurrence,
           timeZone: $.props.timeZone,
           pinnedDate: $.props.route.search.date,
-          snapshot: findEvent(occurrence, $.props, $.queries.occurrences),
+          snapshot,
         },
-      }),
-    SelectedListedEvent: ($, { occurrence }) =>
-      $.model.selection === null
+      });
+    },
+    SelectedListedEvent: ($, { occurrence }) => {
+      const period = calendarPeriod($.props.date, $.props.dayCount);
+      const result = periodResult($.props, $.queries.occurrences, period, period.index);
+
+      const snapshot = settledOccurrences(result)?.find(
+        (item) => calendarOccurrenceId(item) === occurrence,
+      );
+
+      return $.model.selection === null || snapshot === undefined
         ? $.model
         : $.evolve({
             selection: {
               ...$.model.selection,
               occurrence,
-              snapshot: findEvent(occurrence, $.props, $.queries.occurrences),
+              snapshot,
+              timeZone: $.props.timeZone,
+              pinnedDate: $.props.route.search.date,
             },
           }).run(
             HtmlCommand.Focus.make({ ref: DetailClose, options: { preventScroll: true } }).pipe(
               Command.asNoop,
             ),
-          ),
-    ClosedDetails: ($) => $.evolve({ selection: null }),
+          );
+    },
+    ClosedDetails: ($) => {
+      const period = calendarPeriod($.props.date, $.props.dayCount);
+      const result = periodResult($.props, $.queries.occurrences, period, period.index);
+
+      return $.evolve({ selection: null, returnToGrid: settledOccurrences(result) === undefined });
+    },
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),
@@ -257,30 +351,11 @@ export const CalendarTimeViewsNoDeps = Html.component({
       $.props.date === day
         ? $.run(HtmlCommand.Focus.make({ ref: targetRef(day, minutes) }).pipe(Command.asNoop))
         : $.model,
-    ReceivedOccurrences: ($) => {
-      const selection = $.model.selection;
-
-      if (selection?.occurrence === undefined || retainedAfterZoneChange(selection, $.props))
-        return $.model;
-
-      const period = calendarPeriod($.props.date, $.props.dayCount);
-      const query = periodQuery($.props, period.dateAt(period.index), period.daysAt(period.index));
-      const result = $.queries.occurrences.find(({ args }) => matchesQuery(args, query))?.result;
-
-      return result !== undefined &&
-        AsyncResult.isSuccess(result) &&
-        !result.waiting &&
-        !result.value.some((item) => calendarOccurrenceId(item) === selection.occurrence)
-        ? $.evolve({ selection: null })
-        : $.model;
-    },
   },
   view: (h, model) => {
     const { date, dayCount, view, locale, timeZone, calendars, members } = h.props;
     const period = calendarPeriod(date, dayCount);
     const activeDay = period.dateAt(period.index);
-    const preserved = retainedAfterZoneChange(model.selection, h.props);
-    const selection = model.index === period.index || preserved ? model.selection : null;
     const triggerId = (startDay: string, key: string) => h.id(JSON.stringify([startDay, key]));
     const calendarsById = new Map(calendars.map((calendar) => [calendar.value.id, calendar]));
     const membersById = new Map(members.map((member) => [member.id, member]));
@@ -288,11 +363,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const periodLabel = (index: number) =>
       calendarPeriodLabel(period.dateAt(index), period.daysAt(index), locale);
 
-    const resultAt = (index: number) => {
-      const query = periodQuery(h.props, period.dateAt(index), period.daysAt(index));
-
-      return h.queries.occurrences.find(({ args }) => matchesQuery(args, query))?.result;
-    };
+    const resultAt = (index: number) => periodResult(h.props, h.queries.occurrences, period, index);
 
     const itemsAt = (result: ReturnType<typeof resultAt>) =>
       result !== undefined && AsyncResult.isSuccess(result)
@@ -302,15 +373,13 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const activeResult = resultAt(period.index);
     const activeItems = itemsAt(activeResult);
 
-    const event =
-      selection?.occurrence === undefined
-        ? undefined
-        : (activeItems.find((item) => calendarOccurrenceId(item) === selection.occurrence) ??
-          (preserved ? selection.snapshot : undefined));
+    const selection = reconciledTimeDetails(model, h.props, period, activeResult);
+    const event = selection?.snapshot;
+    const pending = settledOccurrences(activeResult) === undefined;
 
     const calendar = event && calendarsById.get(event.event.calendarId);
-    const travel = eventTravelEditor(h, event);
-    const preparation = eventPreparationEditor(h, event, timeZone, members);
+    const travel = eventTravelEditor(h, event, pending);
+    const preparation = eventPreparationEditor(h, event, timeZone, members, pending);
     const openerId = selection === null ? undefined : triggerId(activeDay, selection.trigger);
 
     const dayItems =
@@ -321,33 +390,36 @@ export const CalendarTimeViewsNoDeps = Html.component({
             calendarDayRange(Temporal.PlainDate.from(selection.day), timeZone),
           );
 
-    const details = event
-      ? eventDetails(h, event, locale, timeZone, {
-          calendarName: calendar?.value.name,
-          owner: calendar?.ownerId == null ? calendar?.ownerId : membersById.get(calendar.ownerId),
-        })
-      : selection !== null && selection.occurrence === undefined
-        ? dayDetails(
-            h,
-            calendarDateLabel(selection.day, locale),
-            dayItems,
-            dayItems.length === 0
-              ? undefined
-              : h.ul(
-                  dayItems.map((item) => {
-                    const id = calendarOccurrenceId(item);
+    const details =
+      selection && event
+        ? eventDetails(h, event, locale, selection.timeZone, {
+            calendarName: calendar?.value.name,
+            owner:
+              calendar?.ownerId == null ? calendar?.ownerId : membersById.get(calendar.ownerId),
+          })
+        : selection !== null && selection.occurrence === undefined
+          ? dayDetails(
+              h,
+              calendarDateLabel(selection.day, locale),
+              dayItems,
+              dayItems.length === 0
+                ? undefined
+                : h.ul(
+                    dayItems.map((item) => {
+                      const id = calendarOccurrenceId(item);
 
-                    return h.li.key(id).children(
-                      h.button
-                        .class("calendar-action")
-                        .attr("type", "button")
-                        .on("click", Message.SelectedListedEvent({ occurrence: id }))
-                        .children(item.event.title.trim() || "Untitled event"),
-                    );
-                  }),
-                ),
-          )
-        : null;
+                      return h.li.key(id).children(
+                        h.button
+                          .class("calendar-action")
+                          .attr("type", "button")
+                          .disabled(pending)
+                          .on("click", Message.SelectedListedEvent({ occurrence: id }))
+                          .children(item.event.title.trim() || "Untitled event"),
+                      );
+                    }),
+                  ),
+            )
+          : null;
 
     const renderPeriod = (index: number) => {
       const startDay = period.dateAt(index);
@@ -366,6 +438,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
           ...(active && { selectedDay: selection?.day ?? date }),
           ...(active &&
             selection !== null &&
+            !pending &&
             event && {
               selectedOccurrence: {
                 day: selection.day,
@@ -388,7 +461,16 @@ export const CalendarTimeViewsNoDeps = Html.component({
       });
     };
 
-    return h.div.class("calendar-time-views").children(
+    const restoreFocus = model.returnToGrid || (model.selection !== null && selection === null);
+
+    const root = h.div.class("calendar-time-views").attrs({
+      role: "region",
+      "aria-label": view === "week" ? "Calendar week" : "Calendar day",
+      tabindex: -1,
+      "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
+    });
+
+    return root.children(
       CalendarPager(h, {
         key: "time-view-pager",
         index: period.index,
@@ -422,7 +504,9 @@ export const CalendarTimeViewsNoDeps = Html.component({
         openerId,
         DetailClose,
         [
-          event &&
+          event && pending && occurrenceDetailsStatus(h, activeResult, Message.ClickedRetry()),
+          !pending &&
+            event &&
             calendar?.source === "local" &&
             openerId !== undefined &&
             EditLocalEventAction(h, {

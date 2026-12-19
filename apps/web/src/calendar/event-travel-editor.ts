@@ -100,7 +100,7 @@ const save = (params: typeof GetEventTravel.args.Type, payload: typeof EventTrav
 
 export const EventTravelEditorNoDeps = Html.component({
   name: "EventTravelEditor",
-  props: GetEventTravel.args,
+  props: Schema.Struct({ params: GetEventTravel.args, suspended: Schema.Boolean }),
   model: Schema.Struct({
     draft: Schema.NullOr(Draft),
     submitted: Schema.NullOr(EventTravel),
@@ -111,8 +111,8 @@ export const EventTravelEditorNoDeps = Html.component({
   message: Message,
   restore: false,
   queries: {
-    travel: { query: GetEventTravel, args: ({ props }) => props },
-    preparation: { query: GetDeparturePreparation, args: ({ props }) => props },
+    travel: { query: GetEventTravel, args: ({ props }) => props.params },
+    preparation: { query: GetDeparturePreparation, args: ({ props }) => props.params },
   },
 }).make({
   init: () => ({ draft: null, submitted: null, saving: false, issue: null, saved: false }),
@@ -121,7 +121,13 @@ export const EventTravelEditorNoDeps = Html.component({
       const { draft, submitted, issue } = $.model;
       const travel = $.queries.travel;
 
-      if (submitted !== null || issue !== null || !AsyncResult.isSuccess(travel)) return $.model;
+      if (
+        $.props.suspended ||
+        submitted !== null ||
+        issue !== null ||
+        !AsyncResult.isSuccess(travel)
+      )
+        return $.model;
 
       const base = draft?.base ?? travel.value;
 
@@ -134,6 +140,7 @@ export const EventTravelEditorNoDeps = Html.component({
       const travel = $.queries.travel;
 
       if (
+        $.props.suspended ||
         draft === null ||
         submitted !== null ||
         issue !== null ||
@@ -149,13 +156,14 @@ export const EventTravelEditorNoDeps = Html.component({
 
       const payload = { ...draft.base, travelMinutes };
 
-      return $.evolve({ submitted: payload, saving: true }).run(save($.props, payload));
+      return $.evolve({ submitted: payload, saving: true }).run(save($.props.params, payload));
     },
     ClearedTravel: ($) => {
       const { draft, submitted, issue } = $.model;
       const travel = $.queries.travel;
 
       if (
+        $.props.suspended ||
         submitted !== null ||
         issue !== null ||
         !AsyncResult.isSuccess(travel) ||
@@ -168,21 +176,25 @@ export const EventTravelEditorNoDeps = Html.component({
       const payload = { ...travel.value, travelMinutes: null };
 
       return $.evolve({ submitted: payload, saving: true, saved: false }).run(
-        save($.props, payload),
+        save($.props.params, payload),
       );
     },
-    ClickedRetryLoad: ($) => $.run(RefreshEventTravel.make($.props).pipe(Command.asNoop)),
+    ClickedRetryLoad: ($) => $.run(RefreshEventTravel.make($.props.params).pipe(Command.asNoop)),
     ClickedRetrySave: ($) => {
       const { saving, submitted, issue } = $.model;
 
-      return saving || submitted === null || issue !== "unconfirmed"
+      return $.props.suspended || saving || submitted === null || issue !== "unconfirmed"
         ? $.model
-        : $.evolve({ saving: true, issue: null }).run(save($.props, submitted), focusMinutes);
+        : $.evolve({ saving: true, issue: null }).run(
+            save($.props.params, submitted),
+            focusMinutes,
+          );
     },
     ClickedUseLatest: ($) => {
       const travel = $.queries.travel;
 
-      if ($.model.saving || !AsyncResult.isSuccess(travel) || travel.waiting) return $.model;
+      if ($.props.suspended || $.model.saving || !AsyncResult.isSuccess(travel) || travel.waiting)
+        return $.model;
 
       const draft = $.model.draft;
 
@@ -236,7 +248,9 @@ export const EventTravelEditorNoDeps = Html.component({
       .attrs({
         "aria-labelledby": heading,
         "data-prevent-idle": draft !== null || submitted !== null ? "" : undefined,
+        inert: h.props.suspended ? "" : undefined,
       })
+      .style({ display: h.props.suspended ? "none" : undefined })
       .children(
         h.h3.id(heading).children("Travel time"),
         h.p("Applies to all occurrences of this event for the household."),
@@ -364,7 +378,11 @@ export const EventTravelEditor = EventTravelEditorNoDeps.pipe(
 );
 
 /** Add the shared editor only for timed occurrences, keyed to the API's series identity. */
-export function eventTravelEditor<M>(h: Html.H<M>, occurrence: Occurrence | undefined) {
+export function eventTravelEditor<M>(
+  h: Html.H<M>,
+  occurrence: Occurrence | undefined,
+  suspended: boolean,
+) {
   if (occurrence === undefined || !("startInstant" in occurrence)) return undefined;
 
   const {
@@ -374,6 +392,6 @@ export function eventTravelEditor<M>(h: Html.H<M>, occurrence: Occurrence | unde
 
   return EventTravelEditorNoDeps(h, {
     key: JSON.stringify([calendarId, uid]),
-    props: { calendarId, uid },
+    props: { params: { calendarId, uid }, suspended },
   });
 }

@@ -148,6 +148,7 @@ export const EventPreparationEditorNoDeps = Html.component({
     params: GetDeparturePreparation.args,
     timeZone: TimeZone,
     members: Schema.Array(Member),
+    suspended: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({
     draft: Schema.NullOr(Draft),
@@ -170,7 +171,7 @@ export const EventPreparationEditorNoDeps = Html.component({
   init: () => ({ draft: null, submitted: null, issue: null, saving: false }),
   update: {
     ChangedSlot: ($, { key }) => {
-      if ($.model.saving || $.model.issue !== null) return $.model;
+      if ($.props.suspended || $.model.saving || $.model.issue !== null) return $.model;
 
       const { preparation, choices: result } = $.queries;
       const current = available(preparation);
@@ -201,6 +202,7 @@ export const EventPreparationEditorNoDeps = Html.component({
       const eligible = available(choices);
 
       if (
+        $.props.suspended ||
         draft === null ||
         saving ||
         issue !== null ||
@@ -226,6 +228,7 @@ export const EventPreparationEditorNoDeps = Html.component({
       const current = available($.queries.preparation);
 
       if (
+        $.props.suspended ||
         $.model.saving ||
         $.model.issue !== null ||
         $.queries.preparation.waiting ||
@@ -243,7 +246,11 @@ export const EventPreparationEditorNoDeps = Html.component({
     ClickedRetryChange: ($) => {
       const { saving, submitted, issue } = $.model;
 
-      return saving || submitted === null || issue !== "unconfirmed"
+      return $.props.suspended ||
+        saving ||
+        submitted === null ||
+        issue !== "unconfirmed" ||
+        linkUsesOtherZone(submitted, $.props.timeZone)
         ? $.model
         : $.evolve({ saving: true, issue: null }).run(submit($.props.params, submitted));
     },
@@ -253,7 +260,13 @@ export const EventPreparationEditorNoDeps = Html.component({
       const current = available(preparation);
       const eligible = available(choices);
 
-      if (saving || !AsyncResult.isSuccess(preparation) || preparation.waiting || choices.waiting)
+      if (
+        $.props.suspended ||
+        saving ||
+        !AsyncResult.isSuccess(preparation) ||
+        preparation.waiting ||
+        choices.waiting
+      )
         return $.model;
 
       if (draft !== null && current?.canLink && (!eligible || !sameRevisions(current, eligible)))
@@ -301,7 +314,7 @@ export const EventPreparationEditorNoDeps = Html.component({
     const current = available(preparation);
     const lastKnown = AsyncResult.getOrElse(preparation, () => null);
     const eligible = available(choices);
-    const { members } = h.props;
+    const { members, suspended } = h.props;
     const heading = h.id("preparation-heading");
     const input = h.id("preparation-slot");
     const summary = h.id("preparation-selection");
@@ -356,7 +369,9 @@ export const EventPreparationEditorNoDeps = Html.component({
       .attrs({
         "aria-labelledby": heading,
         "data-prevent-idle": draft !== null || submitted !== null ? "" : undefined,
+        inert: suspended ? "" : undefined,
       })
+      .style({ display: suspended ? "none" : undefined })
       .children(
         h.h3.id(heading).children("Departure preparation"),
         AsyncResult.isInitial(preparation) &&
@@ -377,14 +392,14 @@ export const EventPreparationEditorNoDeps = Html.component({
               checklist: current,
               members,
               timeZone: h.props.timeZone,
-              canComplete: current?.canLink ?? false,
-              waiting: saving || preparation.waiting || issue !== null,
+              canComplete: !suspended && (current?.canLink ?? false),
+              waiting: suspended || saving || preparation.waiting || issue !== null,
               unlink:
                 current === null
                   ? undefined
                   : {
                       version: current.version,
-                      enabled: !saving && !preparation.waiting && issue === null,
+                      enabled: !suspended && !saving && !preparation.waiting && issue === null,
                     },
             },
             onEmit: {
@@ -436,7 +451,7 @@ export const EventPreparationEditorNoDeps = Html.component({
             .children(
               "The event or eligible chores changed. Review the latest preparation before saving.",
             ),
-        issue === "time-zone-changed" &&
+        (issue === "time-zone-changed" || linkUsesOtherZone(submitted, h.props.timeZone)) &&
           h.p
             .attr("role", "alert")
             .children(
@@ -447,12 +462,14 @@ export const EventPreparationEditorNoDeps = Html.component({
             .attr("role", "alert")
             .children("This change is no longer available for the departure."),
         issue === "unconfirmed" &&
+          !linkUsesOtherZone(submitted, h.props.timeZone) &&
           h.p
             .attr("role", "alert")
             .children(
               "The change couldn’t be confirmed. Retry it or review the latest preparation.",
             ),
         issue === "unconfirmed" &&
+          !linkUsesOtherZone(submitted, h.props.timeZone) &&
           action
             .attr("type", "button")
             .on("click", Message.ClickedRetryChange())
@@ -477,6 +494,7 @@ export function eventPreparationEditor<M>(
   occurrence: Occurrence | undefined,
   timeZone: string,
   members: ReadonlyArray<typeof Member.Type>,
+  suspended: boolean,
 ) {
   if (occurrence === undefined) return undefined;
 
@@ -487,6 +505,14 @@ export function eventPreparationEditor<M>(
 
   return EventPreparationEditorNoDeps(h, {
     key: JSON.stringify([calendarId, uid]),
-    props: { params: { calendarId, uid }, timeZone, members },
+    props: { params: { calendarId, uid }, timeZone, members, suspended },
   });
+}
+
+function linkUsesOtherZone(submitted: typeof PreparationChange.Type | null, timeZone: string) {
+  return (
+    submitted !== null &&
+    Predicate.isTagged(submitted.change, "Link") &&
+    submitted.change.timeZone !== timeZone
+  );
 }

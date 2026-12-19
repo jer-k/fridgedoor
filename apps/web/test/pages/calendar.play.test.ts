@@ -8,9 +8,13 @@ import {
 } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { GetEventTravel } from "#queries/travel";
-import { PreparationUnavailable } from "@fridgedoor/domain/departure-preparation";
+import {
+  PreparationAvailable,
+  PreparationChoicesAvailable,
+  PreparationUnavailable,
+} from "@fridgedoor/domain/departure-preparation";
 import { expect, it } from "@effect/vitest";
-import type { Occurrence } from "@fridgedoor/calendar/model";
+import { FloatingValue, type Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Deferred, Effect, Layer, Queue, Schema, Stream } from "effect";
 import { TestClock } from "effect/testing";
@@ -51,8 +55,7 @@ const preparationLayer = Layer.mergeAll(
   RefreshEventPreparation.layer,
 );
 
-const editorLayer = Layer.mergeAll(
-  preparationLayer,
+const eventEditorLayer = Layer.mergeAll(
   GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
   GetEventTravel.toLayer(() =>
     Effect.succeed({ travelMinutes: null, version: null, eventVersion: "1" }),
@@ -62,6 +65,8 @@ const editorLayer = Layer.mergeAll(
   SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
   RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),
 );
+
+const editorLayer = Layer.merge(eventEditorLayer, preparationLayer);
 
 const RoutedMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
@@ -1128,6 +1133,190 @@ it.effect("retains a pinned date and an open event draft during a household zone
 
               return [];
             }),
+          ),
+        ).pipe(Layer.provideMerge(TestHost.layer())),
+      ),
+    );
+  }),
+);
+
+it.effect.each([
+  { calendarView: "agenda", focus: "Calendar agenda" },
+  { calendarView: "month", focus: "Calendar month" },
+  { calendarView: "day", focus: "Calendar day" },
+  { calendarView: "week", focus: "Calendar week" },
+] as const)(
+  "reconciles floating details in $calendarView after a peer changes the zone",
+  ({ calendarView, focus }) =>
+    Effect.gen(function* () {
+      const oldZone = "Pacific/Honolulu";
+      const newZone = "Asia/Tokyo";
+      const wallTime = FloatingValue.make({ value: `${date}T09:00:00` });
+      const endWallTime = FloatingValue.make({ value: `${date}T10:00:00` });
+
+      const occurrence = (zone: string) => {
+        const start = Temporal.PlainDateTime.from(wallTime.value).toZonedDateTime(zone);
+        const end = start.add({ hours: 1 });
+
+        const result = timed(
+          "Morning practice",
+          start.toInstant().toString(),
+          end.toInstant().toString(),
+        );
+
+        return {
+          ...result,
+          start: wallTime,
+          end: endWallTime,
+          recurrenceId: wallTime,
+          event: { ...result.event, start: wallTime, end: endWallTime },
+        };
+      };
+
+      const original = occurrence(oldZone);
+      const updated = occurrence(newZone);
+      const moved = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+      const deleted = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+      const route = AppRoute.Calendar({ search: { ...search, calendarView } });
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, { route, timeZone: oldZone });
+        const dialog = HtmlLocator.role("dialog", { name: "Morning practice" });
+
+        const timing = (instant: string) =>
+          Locator.inside(dialog, Locator.attr("datetime", instant));
+
+        const clock = new Intl.DateTimeFormat(undefined, {
+          timeZone: oldZone,
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(Date.parse(original.startInstant));
+
+        const minutes = HtmlLocator.label("Travel minutes");
+
+        yield* play.click(button(/Morning practice/u));
+        yield* play.type(minutes, "25");
+        play.root.setProps({ route, timeZone: newZone });
+        yield* play.expect(timing(original.startInstant)).toHaveText(clock);
+        yield* play
+          .expect(Locator.inside(dialog, Locator.text("Updating event details…")))
+          .toExist();
+        yield* play.expect(Locator.inside(dialog, Locator.attr("inert", ""))).toExist();
+
+        yield* Deferred.succeed(moved, [updated]);
+        yield* play.expect(timing(updated.startInstant)).toHaveText(clock);
+        yield* play.expect(minutes).toHaveValue("25");
+
+        play.root.setProps({ route, timeZone: "UTC" });
+        yield* play.expect(timing(updated.startInstant)).toHaveText(clock);
+        yield* Deferred.succeed(deleted, []);
+        yield* play.expect(dialog).toBeAbsent();
+        yield* play
+          .expect(HtmlLocator.role("region", { name: focus }))
+          .toHaveAttributes({ "data-final-focus": /\S/u });
+
+        play.root.setProps({ route, timeZone: oldZone });
+        yield* play.expect(button(/Morning practice/u)).toExist();
+        yield* play.expect(dialog).toBeAbsent();
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, url: AppRoute.print(route) }),
+            RefreshCalendar.layer,
+            editorLayer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed(calendars)),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(({ timeZone }) =>
+              timeZone === oldZone
+                ? Effect.succeed([original])
+                : Deferred.await(timeZone === newZone ? moved : deleted),
+            ),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
+);
+
+it.effect("keeps a selected preparation chore for review after a peer changes the zone", () =>
+  Effect.gen(function* () {
+    const oldZone = "UTC";
+    const newZone = "America/Los_Angeles";
+    const route = AppRoute.Calendar({ search });
+    const practice = timed("Basketball practice", `${date}T19:00:00Z`, `${date}T20:00:00Z`);
+
+    const choice = {
+      title: "Pack bag",
+      target: {
+        taskId: "bag",
+        occurrenceKey: "once",
+        partOfDay: null,
+        memberId: "ada",
+        taskVersion: "1",
+        memberVersion: "1",
+      },
+    } as const;
+
+    const revisions = { eventVersion: "1", travelVersion: "1", version: null };
+    const refreshed = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route, timeZone: oldZone });
+      const chore = HtmlLocator.role("combobox", { name: "Personal chore" });
+      const key = JSON.stringify(["bag", "once", null, "ada", "1", "1"]);
+
+      yield* play.click(button(/Basketball practice/u));
+      yield* play.change(chore, key);
+      yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", false);
+      play.root.setProps({ route, timeZone: newZone });
+      yield* play.expect(Locator.text("Updating event details…")).toExist();
+      yield* Deferred.succeed(refreshed, [practice]);
+      yield* play.expect(chore).toHaveValue(key);
+      yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", "true");
+      yield* play.click(button("Review latest preparation"));
+      yield* play.expect(chore).toHaveValue(key);
+      yield* play.expect(button("Link chore")).toHaveAttribute("aria-disabled", false);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, url: AppRoute.print(route) }),
+          RefreshCalendar.layer,
+          eventEditorLayer,
+          SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation completion")),
+          ChangeEventPreparation.toLayer(() => Effect.die("Unexpected preparation change")),
+          RefreshEventPreparation.layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(({ timeZone }) =>
+            timeZone === oldZone ? Effect.succeed([practice]) : Deferred.await(refreshed),
+          ),
+          GetDeparturePreparation.toLayer((params) =>
+            Effect.succeed(
+              PreparationAvailable.make({
+                ...revisions,
+                canLink: true,
+                departure: {
+                  ...params,
+                  title: practice.event.title,
+                  recurrenceKey: practice.id,
+                  startInstant: practice.startInstant,
+                  departureInstant: `${date}T18:45:00Z`,
+                  travelMinutes: 15,
+                },
+                items: [],
+                progress: { pending: 0, done: 0, skipped: 0 },
+              }),
+            ),
+          ),
+          ListPreparationChoices.toLayer(() =>
+            Effect.succeed(
+              PreparationChoicesAvailable.make({
+                ...revisions,
+                canLink: true,
+                choices: [choice],
+              }),
+            ),
           ),
         ).pipe(Layer.provideMerge(TestHost.layer())),
       ),

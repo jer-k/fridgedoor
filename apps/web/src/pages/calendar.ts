@@ -52,6 +52,7 @@ import {
   MonthViewNoDeps,
 } from "../calendar/month-view.ts";
 import { CalendarTimeViewsNoDeps, compactCalendarMedia } from "../calendar/time-views.ts";
+import { occurrenceDetailsStatus, settledOccurrences } from "../calendar/occurrence-details.ts";
 import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
 import { CalendarApi, DeparturePreparationApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -87,7 +88,7 @@ const Selection = UiSchema.TaggedEnum({
 const AgendaMessage = UiSchema.TaggedEnum({
   PressedDay: { day },
   PressedOccurrence: eventFields,
-  LostDetails: { selection: Selection },
+  ReconciledDetails: {},
   ClickedEditEvent: OpenEventEditor.fields,
   ClosedDetails: {},
   ClickedRetry: {},
@@ -166,38 +167,32 @@ function visibleDay(
   return { range, membersById, visibleCalendars, calendarsById, occurrences };
 }
 
-function visibleDetails(
+function reconciledAgendaDetails(
   selection: typeof Selection.Type | null,
-  date: string,
-  occurrences: ReadonlyArray<Occurrence>,
+  props: typeof DayAgendaProps.Type,
+  result: Parameters<typeof settledOccurrences>[0],
 ) {
-  if (selection === null || selection.day !== date) {
-    return { selection: null, occurrence: undefined };
-  }
+  if (selection === null) return null;
 
-  const occurrence = Selection.guards.Event(selection)
-    ? occurrences.find((item) => matchesEvent(item, selection))
-    : undefined;
+  const { date, timeZone } = props;
+  const changedZone = Selection.guards.Event(selection) && selection.timeZone !== timeZone;
 
-  const available = Selection.guards.Day(selection)
-    ? occurrences.length > 0
-    : occurrence !== undefined;
+  if (selection.day !== date && !changedZone) return null;
 
-  return { selection: available ? selection : null, occurrence };
-}
+  const settled = settledOccurrences(result);
+  const { calendarsById, occurrences } = visibleDay(props, settled ?? []);
 
-function agendaDetails(
-  selection: typeof Selection.Type | null,
-  { date, timeZone }: typeof DayAgendaProps.Type,
-  occurrences: ReadonlyArray<Occurrence>,
-) {
-  if (Selection.guards.Event(selection) && selection.timeZone !== timeZone)
-    return {
-      selection,
-      occurrence: occurrences.find((item) => matchesEvent(item, selection)) ?? selection.snapshot,
-    };
+  if (Selection.guards.Event(selection) && !calendarsById.has(selection.calendarId)) return null;
 
-  return visibleDetails(selection, date, occurrences);
+  if (settled === undefined) return selection;
+
+  if (Selection.guards.Day(selection)) return occurrences.length === 0 ? null : selection;
+
+  const snapshot = occurrences.find((item) => matchesEvent(item, selection));
+
+  return snapshot === undefined
+    ? null
+    : Selection.Event({ ...selection, day: date, snapshot, timeZone });
 }
 
 function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
@@ -221,7 +216,7 @@ function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
 const DayAgenda = Html.component({
   name: "DayAgenda",
   props: DayAgendaProps,
-  model: Schema.NullOr(Selection),
+  model: Schema.Struct({ selection: Schema.NullOr(Selection), returnToAgenda: Schema.Boolean }),
   message: AgendaMessage,
   events: EventEditorEvents,
   restore: false,
@@ -238,9 +233,9 @@ const DayAgenda = Html.component({
     },
   },
 }).make({
-  init: () => null,
+  init: () => ({ selection: null, returnToAgenda: false }),
   update: {
-    PressedDay: (_, event) => Selection.Day(event),
+    PressedDay: ($, event) => $.evolve({ selection: Selection.Day(event), returnToAgenda: false }),
     PressedOccurrence: ($, event) => {
       const snapshot = AsyncResult.getOrElse($.queries.occurrences, () => []).find((item) =>
         matchesEvent(item, event),
@@ -248,29 +243,35 @@ const DayAgenda = Html.component({
 
       return snapshot === undefined
         ? $.model
-        : Selection.Event({ ...event, snapshot, timeZone: $.props.timeZone });
+        : $.evolve({
+            selection: Selection.Event({ ...event, snapshot, timeZone: $.props.timeZone }),
+            returnToAgenda: false,
+          });
     },
-    LostDetails: ($, { selection }) => (Equal.equals($.model, selection) ? null : $.model),
-    ClosedDetails: () => null,
-    ClickedEditEvent: ($, target) => $.set(null).emit(EventEditorEvents.ClickedEditEvent(target)),
+    ReconciledDetails: ($) => {
+      const selection = reconciledAgendaDetails($.model.selection, $.props, $.queries.occurrences);
+
+      return Equal.equals(selection, $.model.selection)
+        ? $.model
+        : $.evolve({ selection, returnToAgenda: selection === null });
+    },
+    ClosedDetails: ($) =>
+      $.evolve({
+        selection: null,
+        returnToAgenda: settledOccurrences($.queries.occurrences) === undefined,
+      }),
+    ClickedEditEvent: ($, target) =>
+      $.evolve({ selection: null }).emit(EventEditorEvents.ClickedEditEvent(target)),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
   },
   subscriptions: ({ model, props, queries: { occurrences: result } }) => {
-    if (model === null) return [];
+    const selection = reconciledAgendaDetails(model.selection, props, result);
 
-    const occurrences = AsyncResult.isSuccess(result)
-      ? visibleDay(props, result.value).occurrences
-      : [];
-
-    return agendaDetails(model, props, occurrences).selection === null
-      ? [
-          Subscription.make("lost-agenda-details", JSON.stringify(model), () =>
-            Stream.succeed(AgendaMessage.LostDetails({ selection: model })),
-          ),
-        ]
-      : [];
+    return Equal.equals(selection, model.selection)
+      ? []
+      : [Subscription.make("agenda-details", Stream.succeed(AgendaMessage.ReconciledDetails()))];
   },
-  view: (h, storedSelection) => {
+  view: (h, { selection: storedSelection, returnToAgenda }) => {
     const { date, now, timeZone, locale, members } = h.props;
     const result = h.queries.occurrences;
 
@@ -279,17 +280,22 @@ const DayAgenda = Html.component({
       AsyncResult.isSuccess(result) ? result.value : [],
     );
 
-    const { selection, occurrence } = agendaDetails(storedSelection, h.props, occurrences);
+    const selection = reconciledAgendaDetails(storedSelection, h.props, result);
     const selected = selection?._tag === "Event" ? selection : undefined;
+    const occurrence = selected?.snapshot;
+    const pending = settledOccurrences(result) === undefined;
 
     const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
     const ownerId = calendar?.ownerId;
     const owner = ownerId == null ? ownerId : membersById.get(ownerId);
-    const travel = eventTravelEditor(h, occurrence);
-    const preparation = eventPreparationEditor(h, occurrence, timeZone, members);
+    const travel = eventTravelEditor(h, occurrence, pending);
+    const preparation = eventPreparationEditor(h, occurrence, timeZone, members, pending);
 
-    const details = occurrence
-      ? eventDetails(h, occurrence, locale, timeZone, { calendarName: calendar?.value.name, owner })
+    const details = selected
+      ? eventDetails(h, selected.snapshot, locale, selected.timeZone, {
+          calendarName: calendar?.value.name,
+          owner,
+        })
       : selection?._tag === "Day"
         ? dayDetails(h, calendarDateLabel(date, locale), occurrences)
         : null;
@@ -304,7 +310,16 @@ const DayAgenda = Html.component({
             Event: (event) => detailTriggerId(AgendaEvents.PressedOccurrence(event)),
           });
 
-    return h.div(
+    const restoreFocus = returnToAgenda || (storedSelection !== null && selection === null);
+
+    const root = h.div.attrs({
+      role: "region",
+      "aria-label": "Calendar agenda",
+      tabindex: -1,
+      "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
+    });
+
+    return root.children(
       AsyncResult.isSuccess(result)
         ? Agenda(h, {
             props: {
@@ -315,7 +330,7 @@ const DayAgenda = Html.component({
               now,
               zone: timeZone,
               locale,
-              ...(selected && { selectedOccurrence: selected }),
+              ...(!pending && selected && { selectedOccurrence: selected }),
               ...(selection?._tag === "Day" && { selectedDay: date }),
             },
             onEmit: {
@@ -337,7 +352,9 @@ const DayAgenda = Html.component({
         triggerId,
         undefined,
         [
-          occurrence &&
+          occurrence && pending && occurrenceDetailsStatus(h, result, AgendaMessage.ClickedRetry()),
+          !pending &&
+            occurrence &&
             calendar?.source === "local" &&
             triggerId !== undefined &&
             EditLocalEventAction(h, {

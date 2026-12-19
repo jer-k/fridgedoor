@@ -1,5 +1,5 @@
 import { SetPreparationCompletion } from "#components/preparation-items";
-import { CalendarDetails, eventDetails } from "#components/calendar-details";
+import { CalendarDetails, calendarDetailsId, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
 import { MonthGridEvents, calendarOccurrenceId, renderMonthGrid } from "#components/month-grid";
 import { GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
@@ -11,7 +11,7 @@ import { monthAtPage, pageOfMonth, shiftMonth } from "@fridgedoor/calendar/pagin
 import { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
-import { Layer, Schema, Stream } from "effect";
+import { Equal, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
@@ -25,6 +25,11 @@ import {
   RefreshEventPreparation,
 } from "./event-preparation-editor.ts";
 import { eventTravelEditor, SaveEventTravel } from "./event-travel-editor.ts";
+import {
+  occurrenceDay,
+  occurrenceDetailsStatus,
+  settledOccurrences,
+} from "./occurrence-details.ts";
 import "./month-view.css";
 
 const lastPage = pageOfMonth(firstCalendarDate, lastCalendarDate);
@@ -93,7 +98,7 @@ const MonthViewMessage = UiSchema.TaggedEnum({
   LeftMonthView: {},
   ClosedDetails: {},
   ClickedEditEvent: OpenEventEditor.fields,
-  LostSelection: {},
+  ReconciledDetails: {},
   ClickedRetry: {},
 });
 
@@ -159,20 +164,36 @@ function visibleCalendars({ calendars, members, member }: Props) {
   );
 }
 
-function selectedOccurrence(
+function reconciledMonthDetails(
   selected: typeof Selection.Type | null,
   props: Props,
-  occurrences: ReadonlyArray<Occurrence>,
+  result: Parameters<typeof settledOccurrences>[0],
 ) {
-  if (selected === null || selected.member !== props.member) return undefined;
+  if (
+    selected === null ||
+    selected.member !== props.member ||
+    !visibleCalendars(props).has(selected.calendarId)
+  )
+    return null;
 
-  if (selected.date !== props.date && selected.timeZone === props.timeZone) return undefined;
+  const { date, timeZone, locale } = props;
 
-  const occurrence = occurrences.find(
+  if (selected.date !== date && selected.timeZone === timeZone) return null;
+
+  const occurrences = settledOccurrences(result);
+
+  if (occurrences === undefined) return selected;
+
+  const snapshot = occurrences.find(
     ({ id, event }) => id === selected.occurrenceId && event.calendarId === selected.calendarId,
   );
 
-  return occurrence ?? (selected.timeZone !== props.timeZone ? selected.snapshot : undefined);
+  if (snapshot === undefined) return null;
+
+  const days = monthWeeks(date.slice(0, 7), { locale }).flat().filter(isCalendarDate);
+  const day = occurrenceDay(snapshot, days, selected.day, timeZone);
+
+  return day === undefined ? null : { ...selected, day, date, timeZone, snapshot };
 }
 
 /** Mount with a stable key while its parent applies date and member changes. */
@@ -182,6 +203,7 @@ export const MonthViewNoDeps = Html.component({
   model: Schema.Struct({
     selected: Schema.NullOr(Selection),
     focus: Schema.NullOr(Schema.Struct({ from: CalendarDate, to: CalendarDate })),
+    returnToMonth: Schema.Boolean,
   }),
   message: MonthViewMessage,
   events: MonthViewEvents,
@@ -195,7 +217,7 @@ export const MonthViewNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ selected: null, focus: null }),
+  init: () => ({ selected: null, focus: null, returnToMonth: false }),
   update: {
     Paged: ($, { index }) => {
       const period = calendarMonthPeriod($.props.date);
@@ -235,12 +257,23 @@ export const MonthViewNoDeps = Html.component({
         : $.evolve({
             selected: { day, calendarId, occurrenceId, date, member, timeZone, snapshot },
             focus: null,
+            returnToMonth: false,
           });
     },
-    ClosedDetails: ($) => $.evolve({ selected: null }),
+    ClosedDetails: ($) =>
+      $.evolve({
+        selected: null,
+        returnToMonth: settledOccurrences($.queries.occurrences) === undefined,
+      }),
     ClickedEditEvent: ($, target) =>
       $.evolve({ selected: null }).emit(MonthViewEvents.ClickedEditEvent(target)),
-    LostSelection: ($) => $.evolve({ selected: null }),
+    ReconciledDetails: ($) => {
+      const selected = reconciledMonthDetails($.model.selected, $.props, $.queries.occurrences);
+
+      return Equal.equals(selected, $.model.selected)
+        ? $.model
+        : $.evolve({ selected, returnToMonth: selected === null });
+    },
     ClickedRetry: ($) =>
       $.run(RetryOccurrences.make(occurrenceQuery($.props)).pipe(Command.asNoop)),
   },
@@ -248,11 +281,7 @@ export const MonthViewNoDeps = Html.component({
     const { selected, focus } = model;
     const result = queries.occurrences;
 
-    const selectionLost =
-      selected !== null &&
-      (selected.member !== props.member ||
-        !visibleCalendars(props).has(selected.calendarId) ||
-        (AsyncResult.isSuccess(result) && !selectedOccurrence(selected, props, result.value)));
+    const reconciled = reconciledMonthDetails(selected, props, result);
 
     return [
       focus !== null &&
@@ -260,27 +289,29 @@ export const MonthViewNoDeps = Html.component({
         Subscription.make("changedDate", props.date, () =>
           Stream.make(MonthViewMessage.ChangedDate()),
         ),
-      selectionLost &&
-        Subscription.make("lostSelection", Stream.make(MonthViewMessage.LostSelection())),
+      !Equal.equals(reconciled, selected) &&
+        Subscription.make("month-details", Stream.succeed(MonthViewMessage.ReconciledDetails())),
     ];
   },
-  view: (h, { selected, focus }) => {
+  view: (h, { selected: storedSelection, focus, returnToMonth }) => {
     const { date, now, timeZone, locale, members } = h.props;
     const { index, max } = calendarMonthPeriod(date);
     const result = h.queries.occurrences;
     const calendars = visibleCalendars(h.props);
+    const selected = reconciledMonthDetails(storedSelection, h.props, result);
+    const pending = settledOccurrences(result) === undefined;
 
     const occurrences = AsyncResult.isSuccess(result)
       ? result.value.filter(({ event }) => calendars.has(event.calendarId))
       : [];
 
     const calendar = selected === null ? undefined : calendars.get(selected.calendarId);
-    const occurrence = selectedOccurrence(selected, h.props, occurrences);
+    const occurrence = selected?.snapshot;
 
-    const travel = h.props.editable ? eventTravelEditor(h, occurrence) : undefined;
+    const travel = h.props.editable ? eventTravelEditor(h, occurrence, pending) : undefined;
 
     const preparation = h.props.editable
-      ? eventPreparationEditor(h, occurrence, timeZone, members)
+      ? eventPreparationEditor(h, occurrence, timeZone, members, pending)
       : undefined;
 
     const detailTriggerId = (day: string, occurrenceId: string) =>
@@ -292,14 +323,21 @@ export const MonthViewNoDeps = Html.component({
         : undefined;
 
     const details =
-      occurrence && calendar
-        ? eventDetails(h, occurrence, locale, timeZone, {
+      selected && calendar
+        ? eventDetails(h, selected.snapshot, locale, selected.timeZone, {
             calendarName: calendar.value.name,
             owner: members.find(({ id }) => id === calendar.ownerId) ?? null,
           })
         : null;
 
-    const root = h.div.class("calendar-month-view");
+    const restoreFocus = returnToMonth || (storedSelection !== null && selected === null);
+
+    const root = h.div.class("calendar-month-view").attrs({
+      role: "region",
+      "aria-label": "Calendar month",
+      tabindex: -1,
+      "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
+    });
 
     return (focus === null ? root : root.onMount(WatchMonthFocus())).children(
       CalendarPager(h, {
@@ -335,7 +373,7 @@ export const MonthViewNoDeps = Html.component({
                 overflowLabel: { one: "+{count} more event", other: "+{count} more events" },
               },
               ...(active && { selectedDay: date }),
-              ...(active && occurrence && selected && { selectedOccurrence: selected }),
+              ...(active && !pending && selected && { selectedOccurrence: selected }),
             },
             ...(active && {
               dayFocus: { day: date, ref: ActiveMonthDay },
@@ -366,7 +404,11 @@ export const MonthViewNoDeps = Html.component({
         triggerId,
         undefined,
         [
-          h.props.editable &&
+          occurrence &&
+            pending &&
+            occurrenceDetailsStatus(h, result, MonthViewMessage.ClickedRetry()),
+          !pending &&
+            h.props.editable &&
             occurrence &&
             calendar?.source === "local" &&
             triggerId !== undefined &&

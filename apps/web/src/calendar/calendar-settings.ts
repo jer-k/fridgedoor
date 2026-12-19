@@ -208,11 +208,6 @@ const sources = {
   caldav: "CalDAV",
 };
 
-const syncDateFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 const syncWarning = { label: "Sync needs attention", tone: "warning" } as const;
 
 function syncStatus(
@@ -518,6 +513,15 @@ export const CalendarSettingsNoDeps = Html.component({
       Draft.guards.Create(draft) ? draft.timeZone : (h.props.timeZone ?? "UTC"),
     );
 
+    const syncDateFormat =
+      h.props.timeZone === null
+        ? null
+        : new Intl.DateTimeFormat(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: h.props.timeZone,
+          });
+
     return h.section
       .class("settings-panel calendar-settings")
       .attr("aria-labelledby", "calendar-settings-heading")
@@ -594,7 +598,8 @@ export const CalendarSettingsNoDeps = Html.component({
                                   StatusBadge(h, syncWarning),
                               ),
                         isIcs && [
-                          Number.isFinite(lastSynced) &&
+                          syncDateFormat !== null &&
+                            Number.isFinite(lastSynced) &&
                             h.p(
                               "Last successful sync ",
                               h.time

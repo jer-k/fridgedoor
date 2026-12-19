@@ -233,6 +233,43 @@ it.effect("lists imported calendars with visible source and safe sync status", (
   }),
 );
 
+it.effect.each(["Asia/Tokyo", "America/Los_Angeles", null] as const)(
+  "formats the last successful sync with the household time zone %s",
+  (timeZone) =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone });
+      const lastSyncAt = "2026-12-10T20:00:00Z";
+
+      scene.loaded("calendars", [
+        {
+          ...family,
+          source: "ics",
+          sync: {
+            enabled: true,
+            pollIntervalSeconds: 600,
+            lastSyncAt,
+            lastError: null,
+            nextAttemptAt: null,
+          },
+        },
+      ]);
+
+      const timestamp = Locator.attr("datetime", new Date(lastSyncAt).toISOString());
+
+      if (timeZone === null) {
+        scene.expect(timestamp).toBeAbsent();
+      } else {
+        scene.expect(timestamp).toHaveText(
+          new Intl.DateTimeFormat(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone,
+          }).format(Date.parse(lastSyncAt)),
+        );
+      }
+    }),
+);
+
 it.effect(
   "allows a paused ICS subscription to refresh and retry without changing its settings",
   () =>
