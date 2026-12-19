@@ -505,7 +505,14 @@ for (const database of databases) {
             Conflict,
           );
 
+          const { rewards } = yield* client;
+          const memberRewards = () => rewards.getMember({ params: { memberId: target.memberId } });
+          const beforeUndo = yield* memberRewards();
+          assert.equal(beforeUndo.balance.earned, 1);
           const pending = yield* departurePreparation.setCompletion(undo);
+          const afterUndo = yield* memberRewards();
+          assert.equal(afterUndo.balance.earned, 0);
+          assert.notEqual(beforeUndo.balance.version, afterUndo.balance.version);
           assert.equal(pending.status, "pending");
           assert.notEqual(pending.slotVersion, done.slotVersion);
           assert.deepEqual(yield* departurePreparation.setCompletion(undo), pending);

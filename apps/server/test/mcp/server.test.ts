@@ -3,10 +3,13 @@ import { UtcValue } from "@fridgedoor/calendar/model";
 import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
 import { Announcement } from "@fridgedoor/domain/announcements";
 import { Meal, WeekGroceriesReceipt, WeekGroceriesReview } from "@fridgedoor/domain/dinners";
+import { MemberRewards, Reward, RewardReceipt } from "@fridgedoor/domain/rewards";
+import { TaskRecognition } from "@fridgedoor/domain/task-recognition";
 import { AfterCompletionSchedule, OnceSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
 import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
 import { McpClient, type McpSchema, McpTest } from "effect/ai";
+import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, HttpRouter } from "effect/http";
 import { TestClock } from "effect/testing";
 import { apiLayer } from "../../src/api.ts";
@@ -79,6 +82,132 @@ describe.each([
   { dialect: "SQLite", pg: undefined },
   ...(pg === undefined ? [] : [{ dialect: "Postgres", pg }]),
 ])("MCP household HTTP integration on $dialect", ({ pg }) => {
+  it.effect(
+    "reviews rewards, reports recoverable errors and replays confirmed spending over MCP",
+    () =>
+      Effect.gen(function* () {
+        const { layer } = yield* apiTransport(pg);
+
+        const client = yield* McpTest.makeClient(
+          registrations(baseUrl).pipe(Layer.provide(layer)),
+          {
+            protocols,
+          },
+        );
+
+        const call = Effect.fnUntraced(function* (
+          name: string,
+          args?: NonNullable<(typeof McpSchema.CallTool.payloadSchema.Type)["arguments"]>,
+        ) {
+          const result = yield* client.callTool({ name, arguments: args ?? {} });
+          assert.isFalse(result.isError, JSON.stringify(result.content));
+
+          return result.structuredContent;
+        });
+
+        const memberId = "ada";
+        const taskId = "personal";
+        yield* call("members_create", { id: memberId, name: "Ada", colour: "blue" });
+
+        const reward = yield* Schema.decodeUnknownEffect(Reward)(
+          yield* call("rewards_create", { id: "story", name: "Choose a story", starCost: 1 }),
+        );
+
+        assert.deepEqual(yield* call("rewards_list"), { rewards: [reward] });
+
+        const memberRewards = Effect.gen(function* () {
+          return yield* Schema.decodeUnknownEffect(MemberRewards)(
+            yield* call("rewards_get_member", { memberId }),
+          );
+        });
+
+        const before = yield* memberRewards;
+
+        const goal = yield* Schema.decodeUnknownEffect(MemberRewards)(
+          yield* call("rewards_set_goal", {
+            memberId,
+            goalVersion: before.goalVersion,
+            reward: { id: reward.id, version: reward.version },
+          }),
+        );
+
+        assert.deepEqual(goal.goal, { reward, starsToGo: 1 });
+
+        const request = {
+          memberId,
+          rewardId: reward.id,
+          rewardVersion: reward.version,
+          balanceVersion: before.balance.version,
+          requestId: SecureRandom.uuidV4Unsafe(),
+          confirmed: true,
+        };
+
+        const denied = yield* client.callTool({ name: "rewards_redeem", arguments: request });
+        assert.isTrue(denied.isError);
+        assert.include(denied.structuredContent, {
+          code: "InsufficientRewardStars",
+          memberId,
+          rewardId: reward.id,
+          available: 0,
+          starCost: 1,
+        });
+
+        yield* call("tasks_create", {
+          id: taskId,
+          title: "Put dishes away",
+          assignees: [memberId],
+          partsOfDay: [],
+          schedule: OnceSchedule.make({}),
+          completion: "each",
+          position: 0,
+        });
+        yield* call("tasks_complete", {
+          taskId,
+          memberId,
+          occurrenceKey: "once",
+          partOfDay: null,
+          status: "done",
+          timeZone: "UTC",
+        });
+
+        const { recognition } = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ recognition: Schema.Array(TaskRecognition) }),
+        )(yield* call("task_recognition_list", { memberId }));
+
+        const [review] = recognition;
+        assert.isDefined(review);
+        const { completedAt, starredAt, ...target } = review;
+        assert.isString(completedAt);
+        assert.isNull(starredAt);
+        yield* call("task_recognition_set", { ...target, starred: true });
+
+        const stale = yield* client.callTool({ name: "rewards_redeem", arguments: request });
+        assert.isTrue(stale.isError);
+        assert.include(stale.structuredContent, {
+          code: "RewardReviewChanged",
+          memberId,
+          rewardId: reward.id,
+        });
+        assert.match(JSON.stringify(stale.content), /fresh confirmation/);
+
+        const args = {
+          ...request,
+          requestId: SecureRandom.uuidV4Unsafe(),
+          balanceVersion: (yield* memberRewards).balance.version,
+        };
+
+        const receipt = yield* Schema.decodeUnknownEffect(RewardReceipt)(
+          yield* call("rewards_redeem", args),
+        );
+
+        assert.include(receipt, { memberName: "Ada", rewardName: reward.name, starCost: 1 });
+
+        yield* call("rewards_archive", { rewardId: reward.id, version: reward.version });
+        assert.deepEqual(yield* call("rewards_redeem", args), receipt);
+        assert.deepEqual(yield* call("rewards_history", { memberId }), { redemptions: [receipt] });
+      }),
+  );
+
   it.effect("lets MCP clients discover, revise and clear the household board time zone", () =>
     Effect.gen(function* () {
       const { layer } = yield* apiTransport(pg);

@@ -44,7 +44,7 @@ forward the caller's credentials.
 
 ## Tool contract
 
-The server exposes 107 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 115 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -107,10 +107,15 @@ original household-wide request ID and every argument, including array order. Af
 stale review, start fresh with empty pantry exclusions and confirm each
 omission and selection again. [Weekly groceries](meal-groceries.md#review-a-week-over-http)
 
+For `rewards_redeem`, get explicit confirmation of the reviewed member,
+reward and cost before spending stars. Retry an unknown outcome with the
+original UUID and all arguments. If the review changed, read the reward and
+member balance again and confirm before generating a new UUID. [Rewards](rewards.md)
+
 The household endpoints expose filters and date ranges where available,
 with no cursor pagination. Unpaged collections that can grow with household
 data include `members_list`, `calendars_list`, `calendar_events_list`,
-`tasks_list`, `task_views_list`, `task_recognition_list`, `lists_list`,
+`tasks_list`, `task_views_list`, `task_recognition_list`, `rewards_history`, `lists_list`,
 `list_templates_list`, `meals_list`, `countdowns_list`,
 `kitchen_timers_list` and `announcements_list`. Detailed list reads return all items and aisles, and
 template reads return all captured lines. Calendar, departure and task
@@ -142,6 +147,7 @@ named list. Feed aliases return all configured aliases.
 | Tasks                          | `tasks_list`, `tasks_get`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_reorder`, `tasks_occurrences`, `tasks_routine`, `tasks_complete`, `tasks_undo`                                                                                                                                               |
 | Task views                     | `task_views_list`, `task_views_create`, `task_views_update`, `task_views_delete`                                                                                                                                                                                                                               |
 | Task recognition               | `task_recognition_list`, `task_recognition_set`                                                                                                                                                                                                                                                                |
+| Rewards                        | `rewards_list`, `rewards_create`, `rewards_update`, `rewards_archive`, `rewards_get_member`, `rewards_set_goal`, `rewards_history`, `rewards_redeem`                                                                                                                                                           |
 | Weather                        | `weather_settings_get`, `weather_settings_set`, `weather_get`                                                                                                                                                                                                                                                  |
 
 ### Excluded API endpoints
@@ -165,7 +171,7 @@ each `SKILL.md` as a resource.
 
 - `household-basics` for member, calendar and list IDs, announcements, time zones and errors.
 - `plan-dinners` for planning dates, saving recipes and sending reviewed meal ingredients.
-- `chores-check-in` for checking today's slots and completing or undoing them.
+- `chores-check-in` for checking today's slots, reviewing stars and confirming rewards.
 
 Tools and skills are static for a deployment and advertise private cache hints.
 

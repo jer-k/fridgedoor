@@ -29,7 +29,10 @@ export const taskTools = [
       "Replace a chore definition using its latest revision. Schedule changes may affect existing occurrences.",
     destructive: true,
   }),
-  task("remove", "tasks_delete", { description: "Delete a chore using its current revision." }),
+  task("remove", "tasks_delete", {
+    description:
+      "Delete a chore using its current revision. This removes its earned stars and can leave a shortfall.",
+  }),
   task("reorder", "tasks_reorder", {
     description:
       "Change chore positions, assignees or day parts in one operation using each chore's revision.",
@@ -55,7 +58,7 @@ export const taskTools = [
   }),
   task("complete", "tasks_complete", {
     description:
-      "Mark an occurrence slot done or skipped using the board time zone. Use the occurrence key and slot from a current board read.",
+      "Mark an occurrence slot done or skipped using the board time zone. Use the occurrence key and slot from a current board read. Skipping a starred completion removes its star.",
     fields: {
       ...guard,
       timeZone: boardTimeZone,
@@ -65,7 +68,7 @@ export const taskTools = [
   }),
   task("undo", "tasks_undo", {
     description:
-      "Undo an occurrence slot in the board time zone. An after-completion cycle cannot be undone once a later cycle has activity.",
+      "Undo an occurrence slot in the board time zone. This removes any star earned for the completion. An after-completion cycle cannot be undone once a later cycle has activity.",
     fields: {
       ...guard,
       timeZone: boardTimeZone,

@@ -54,6 +54,13 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
     }
 
     const hints = (name: string) => listed.find((tool) => tool.name === name)?.annotations;
+    assert.include(hints("rewards_redeem"), {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
+    assert.include(hints("rewards_get_member"), { readOnlyHint: true, idempotentHint: true });
     assert.include(hints("members_list"), { readOnlyHint: true, destructiveHint: false });
     assert.include(hints("lists_add_items"), {
       readOnlyHint: false,

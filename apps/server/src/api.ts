@@ -43,6 +43,8 @@ import { ListsHandlers, ListTemplatesHandlers } from "./lists/api.ts";
 import { ListStore } from "./lists/store.ts";
 import { MembersHandlers } from "./members/api.ts";
 import { MemberStore } from "./members/store.ts";
+import { RewardsHandlers } from "./rewards/api.ts";
+import { RewardsStore } from "./rewards/store.ts";
 import { SystemHandlers } from "./system/api.ts";
 import { TaskRecognitionHandlers, TasksHandlers, TaskViewsHandlers } from "./tasks/api.ts";
 import { TaskStore } from "./tasks/store.ts";
@@ -66,6 +68,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     TasksHandlers,
     TaskViewsHandlers,
     TaskRecognitionHandlers,
+    RewardsHandlers,
     ListsHandlers,
     ListTemplatesHandlers,
     DinnersHandlers,
@@ -100,6 +103,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(KitchenTimerStore.layer),
   Layer.provide(AnnouncementStore.layer),
   Layer.provide(HouseholdTimeZoneStore.layer),
+  Layer.provide(RewardsStore.layer),
 );
 
 type ApiPlatform =

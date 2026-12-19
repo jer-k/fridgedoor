@@ -13,6 +13,7 @@ import { householdTimeZoneTools } from "./household-time-zone.ts";
 import { timerTools } from "./kitchen-timers.ts";
 import { listTools } from "./lists.ts";
 import { memberTools } from "./members.ts";
+import { rewardTools } from "./rewards.ts";
 import { taskTools } from "./tasks.ts";
 import { weatherTools } from "./weather.ts";
 
@@ -28,6 +29,7 @@ export const tools = [
   ...timerTools,
   ...listTools,
   ...memberTools,
+  ...rewardTools,
   ...taskTools,
   ...weatherTools,
 ];

@@ -32,6 +32,7 @@ import {
   taskOnceSlotRevisionsTable,
   tasksTable,
 } from "../migrations/index.ts";
+import { rewardTransaction } from "../rewards/write.ts";
 import { preparationLinks } from "./links.ts";
 import { occurrenceRange } from "../tasks/occurrences.ts";
 import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
@@ -248,6 +249,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
   const members = sql(membersTable);
   const completions = sql(taskCompletionsTable);
   const onceSlotRevisions = sql(taskOnceSlotRevisionsTable);
+  const transact = rewardTransaction(sql);
 
   const readSnapshot = <A, E>(effect: Effect.Effect<A, E>) =>
     sql.withTransaction(effect).pipe(
@@ -687,7 +689,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
       .pipe(Effect.catchTags({ InvalidTaskRequest: () => stale, UnknownTaskMember: () => stale }));
 
     return { linkId, status, slotVersion: version };
-  }, sql.withTransaction);
+  }, transact);
 
   return { get, choices, list, change, setCompletion };
 });

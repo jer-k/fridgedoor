@@ -29,3 +29,6 @@ Deleting a member removes their stars and makes their historical completions ine
 Only new personal completions recorded after the recognition upgrade can receive stars. The upgrade leaves existing task history unchanged. Historical member IDs may have been reused, so earlier completions stay out of review, even when a client repeats an old done request. Undoing and completing a slot again creates a new, eligible completion.
 
 Subscribe to `GET /api/changes` and refetch review records after `ready` or `changed`. Star additions and removals signal a change after commit. Retries, unchanged requests and rejected writes leave the stream silent. Completion and undo continue to use the existing task endpoints and change notifications.
+
+Explicit stars also count toward [member reward balances](rewards.md).
+Removing an existing credit after a redemption can create a shortfall.

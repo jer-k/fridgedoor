@@ -4,6 +4,7 @@ import { SqlClient } from "effect/sql";
 import { migrateAnnouncements } from "../announcements/migration.ts";
 import { migrateWeekGroceriesReceipts } from "../dinners/groceries-migration.ts";
 import { migrateDisplayScreensavers } from "../displays/screensaver-migration.ts";
+import { migrateRewards } from "../rewards/migration.ts";
 import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
@@ -545,4 +546,5 @@ export const migrations = {
     )`;
     yield* sql`INSERT INTO ${table} (singleton, time_zone, version) VALUES (1, NULL, 0)`;
   }),
+  "29_member_rewards": migrateRewards(membersTable),
 };
