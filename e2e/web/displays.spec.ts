@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { defaultTodayWidgets, type TodayWidgets } from "../../packages/domain/src/displays.ts";
+import { Conflict, DatabaseUnavailable } from "../../packages/domain/src/shared.ts";
 import { contrast } from "../support/contrast.ts";
+import { test as isolatedTest } from "../support/isolated-household.ts";
 
 function displaySettings(page: Page) {
   const panel = page.getByRole("region", { name: "Display" });
@@ -263,3 +266,435 @@ test.describe("scheduled dim clock", () => {
     await expect(toggle).not.toBeChecked();
   });
 });
+
+isolatedTest(
+  "customizes Today per display and restores the default with an explicit save",
+  async ({ browser, browserName, page, request, emptyHousehold }) => {
+    await page.goto(`${emptyHousehold}/settings`);
+    const id = await displaySettings(page).id.innerText();
+    const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
+    const url = `${emptyHousehold}/today?density=wall`;
+
+    await page.goto(url);
+    const open = page.getByRole("button", { name: "Customize Today" });
+    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const save = dialog.getByRole("button", { name: "Save layout" });
+    const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
+
+    await expect(timers).toBeVisible();
+    await open.tap();
+    const list = dialog.getByRole("list", { name: "Widget order" });
+    const rows = list.getByRole("listitem");
+    await expect(rows).toHaveCount(9);
+    await expect(rows.last()).toContainText("Announcements");
+
+    if (browserName === "chromium") {
+      const handle = dialog.getByRole("button", { name: "Drag Weather" });
+      const source = await handle.boundingBox();
+      const target = await rows.nth(1).boundingBox();
+
+      if (source === null || target === null) throw new Error("Expected the first two widgets");
+
+      const session = await page.context().newCDPSession(page);
+
+      try {
+        const start = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
+        const end = { x: start.x, y: target.y + target.height * 0.8 };
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await page.mouse.move(end.x, end.y, { steps: 5 });
+        await expect(handle).toHaveAttribute("aria-pressed", "true");
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+        await expect(dialog).toBeVisible();
+        await expect(rows.first()).toContainText("Weather");
+        await expect(save).toBeDisabled();
+
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [start],
+        });
+        await expect(handle).toHaveAttribute("aria-pressed", "true");
+        await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [end] });
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(rows.first()).toContainText("Kitchen timers");
+      } finally {
+        await session.detach();
+      }
+    }
+
+    const moveChores = dialog.getByRole("button", { name: "Move Chores up" });
+    await moveChores.press("Enter");
+    await expect(rows.nth(6)).toContainText("Chores");
+    await expect(moveChores).toBeFocused();
+    await dialog.getByRole("combobox", { name: "Chores width" }).selectOption("wide");
+    await dialog.getByRole("checkbox", { name: "Show Kitchen timers" }).uncheck();
+
+    const before: unknown = await (await request.get(endpoint)).json();
+    expect(before).toMatchObject({ version: 0, customized: false });
+
+    await save.tap();
+    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(open).toBeFocused();
+    await expect(timers).toBeHidden();
+
+    const chores = page.getByRole("heading", { name: "Chores", exact: true });
+    const agenda = page.getByRole("heading", { name: "Remaining today", exact: true });
+    await expect(chores).toBeVisible();
+    await expect(agenda).toBeVisible();
+    await expect
+      .poll(async () => (await chores.boundingBox())?.y)
+      .toBeLessThan((await agenda.boundingBox())?.y ?? 0);
+
+    const dinnerCard = page.getByRole("link", { name: /^Tonight .* Meal planner$/u });
+
+    await expect(dinnerCard).toBeVisible();
+
+    const widthRatio = async () => {
+      const choreCard = page.getByRole("region", { name: "Chores" });
+      const choresWidth = (await choreCard.boundingBox())?.width ?? 0;
+      const dinnerWidth = (await dinnerCard.boundingBox())?.width ?? 1;
+
+      return choresWidth / dinnerWidth;
+    };
+
+    if ((page.viewportSize()?.width ?? 0) >= 1000) {
+      await expect.poll(widthRatio).toBeGreaterThan(1.9);
+    } else if ((page.viewportSize()?.width ?? 0) <= 390) {
+      await expect.poll(widthRatio).toBeCloseTo(1);
+    }
+
+    const peer = await browser.newContext();
+
+    try {
+      const fresh = await peer.newPage();
+      await fresh.goto(url);
+      await expect(
+        fresh.getByRole("button", { name: "Kitchen timers", exact: true }),
+      ).toBeVisible();
+    } finally {
+      await peer.close();
+    }
+
+    await page.reload();
+    await open.tap();
+    await expect(dialog.getByRole("combobox", { name: "Chores width" })).toHaveValue("wide");
+    await expect(dialog.getByRole("checkbox", { name: "Show Kitchen timers" })).not.toBeChecked();
+
+    await dialog.getByRole("button", { name: "Restore defaults" }).tap();
+    await expect(dialog.getByText("Default layout ready to save.")).toBeVisible();
+    await save.tap();
+    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(timers).toBeVisible();
+
+    const reset: unknown = await (await request.get(endpoint)).json();
+    expect(reset).toMatchObject({ version: 2, customized: false });
+  },
+);
+
+isolatedTest(
+  "keeps announcement and timer dialogs usable when a peer moves or hides their widgets",
+  async ({ page, request, emptyHousehold }) => {
+    const id = "176259a7-da71-45b2-b406-f84add101bc9";
+    const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
+    let revision = 0;
+    const reversed = [...defaultTodayWidgets].reverse();
+
+    const without = (widgets: typeof TodayWidgets.Type, id: string) =>
+      widgets.map((widget) => (widget.id === id ? { ...widget, visible: false } : widget));
+
+    const change = async (widgets: typeof TodayWidgets.Type) => {
+      await expect(await request.put(endpoint, { data: { version: revision, widgets } })).toBeOK();
+      revision++;
+    };
+
+    await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), id);
+    await page.goto(`${emptyHousehold}/today`);
+    const post = page.getByRole("button", { name: "Post announcement" });
+    await post.press("Enter");
+    const composer = page.getByRole("dialog", { name: "Post an announcement" });
+    const announcement = composer.getByRole("textbox", { name: "Announcement" });
+    await announcement.fill("Picnic on Sunday");
+    await change(reversed);
+    const heading = page.getByRole("heading", { name: "Today", level: 1, includeHidden: true });
+    await expect
+      .poll(() => heading.evaluate((title) => title.closest("[data-custom-layout]") !== null))
+      .toBe(true);
+    await expect(announcement).toHaveValue("Picnic on Sunday");
+
+    await change(without(defaultTodayWidgets, "announcements"));
+    await expect(composer.getByText(/Announcements are hidden on this display/u)).toBeVisible();
+    await expect(announcement).toBeFocused();
+    await announcement.fill("Picnic on Sunday at noon");
+    await composer.getByRole("button", { name: "Post", exact: true }).tap();
+    const notes = page.getByRole("dialog", { name: "Announcements", exact: true });
+    await expect(notes.getByText("Picnic on Sunday at noon")).toBeVisible();
+    await notes.getByRole("button", { name: "Close" }).tap();
+    await expect(notes).toBeHidden();
+    await expect(post).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Customize Today" })).toBeFocused();
+
+    const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
+    await timers.tap();
+    const timer = page.getByRole("dialog", { name: "Kitchen timers" });
+    const name = timer.getByRole("textbox", { name: "Timer name" });
+    const minutes = timer.getByRole("spinbutton", { name: "Minutes" });
+    await name.fill("Rice");
+    await minutes.fill("12");
+    await expect(minutes).toBeFocused();
+    await change(without(reversed, "announcements"));
+
+    const inertTrigger = page.getByRole("button", {
+      name: "Kitchen timers",
+      exact: true,
+      includeHidden: true,
+    });
+
+    await expect
+      .poll(() =>
+        inertTrigger.evaluate(
+          (button) => button.closest("[data-dashboard-widget]")?.nextElementSibling === null,
+        ),
+      )
+      .toBe(true);
+    await expect(minutes).toHaveValue("12");
+    await expect(minutes).toBeFocused();
+
+    await change(without(without(reversed, "announcements"), "kitchen-timers"));
+    await expect(timer.getByText(/Kitchen timers are hidden on this display/u)).toBeVisible();
+    await expect(minutes).toBeFocused();
+    await expect(name).toHaveValue("Rice");
+    await expect(minutes).toHaveValue("12");
+    await timer.getByRole("button", { name: "Start timer" }).tap();
+    await expect(timer.getByRole("button", { name: "Pause Rice" })).toBeVisible();
+    await timer.getByRole("button", { name: "Close" }).press("Escape");
+    await expect(timer).toBeHidden();
+    await expect(timers).toHaveCount(0);
+    await expect(heading).toBeFocused();
+  },
+);
+
+isolatedTest(
+  "restores an unreadable layout explicitly and applies a confirmed save even if refresh fails",
+  async ({ page, request, emptyHousehold }) => {
+    const id = "d41f6cfa-0b20-4cce-891e-51849a0db30b";
+    const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
+    let current = { id, version: 4, customized: false, widgets: defaultTodayWidgets };
+    let unreadable = true;
+    let readFails = false;
+    const writes: unknown[] = [];
+
+    await page.route(endpoint, async (route) => {
+      if (route.request().method() === "GET") {
+        await route.fulfill(
+          readFails ? { status: 503, json: new DatabaseUnavailable() } : { json: current },
+        );
+
+        return;
+      }
+
+      const write = route.request().postDataJSON();
+      writes.push(write);
+
+      if (unreadable && write.widgets !== null) {
+        await route.fulfill({ status: 409, json: new Conflict({ id }) });
+
+        return;
+      }
+
+      unreadable = false;
+      current = {
+        id,
+        version: current.version + 1,
+        customized: write.widgets !== null,
+        widgets: write.widgets ?? defaultTodayWidgets,
+      };
+      readFails = current.customized;
+      await route.fulfill({ json: current });
+    });
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), id);
+    await page.goto(`${emptyHousehold}/today`);
+    const open = page.getByRole("button", { name: "Customize Today" });
+    await open.tap();
+    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const save = dialog.getByRole("button", { name: "Save layout" });
+    const restore = dialog.getByRole("button", { name: "Restore defaults" });
+    const announcements = dialog.getByRole("checkbox", { name: "Show Announcements" });
+    await announcements.uncheck();
+    await page.keyboard.press("Escape");
+    await expect(dialog.getByText("Save your changes or choose Discard and close.")).toBeVisible();
+    await save.tap();
+    await expect(dialog.getByRole("alert")).toHaveText(/saved layout couldn’t be read/u);
+    await expect(dialog.getByRole("button", { name: "Keep my edits" })).toHaveCount(0);
+    await expect(save).toBeDisabled();
+
+    await page.setViewportSize({ width: 568, height: 320 });
+    await restore.tap();
+    expect(writes).toHaveLength(1);
+    await expect(announcements).toBeChecked();
+    await expect(dialog.getByRole("alert")).toHaveText(/Save layout to replace/u);
+    await save.tap();
+    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
+    expect(writes[1]).toEqual({ version: 4, widgets: null });
+
+    await announcements.uncheck();
+    await save.tap();
+    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Post announcement" })).toHaveCount(0);
+    await expect(
+      await request.post(`${emptyHousehold}/api/announcements`, {
+        data: { id: "test-note", text: "Picnic tomorrow." },
+      }),
+    ).toBeOK();
+    await expect(page.getByRole("button", { name: "Retry layout", exact: true })).toBeVisible();
+    readFails = false;
+    await page.getByRole("button", { name: "Retry layout", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Retry layout", exact: true })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Post announcement" })).toHaveCount(0);
+  },
+);
+
+isolatedTest(
+  "keeps Today layout drafts when a peer saves and recovers from an empty layout",
+  async ({ page, request, emptyHousehold }) => {
+    await page.goto(`${emptyHousehold}/settings`);
+    const id = await displaySettings(page).id.innerText();
+    const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
+
+    await page.goto(`${emptyHousehold}/today`);
+    const open = page.getByRole("button", { name: "Customize Today" });
+    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const tonight = dialog.getByRole("checkbox", { name: "Show Tonight’s dinner" });
+    const chores = dialog.getByRole("checkbox", { name: "Show Chores" });
+
+    await open.tap();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const label = dialog.getByText("Announcements", { exact: true });
+    await expect(label).toBeVisible();
+    expect(await label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+    await tonight.uncheck();
+    await expect(
+      await request.put(endpoint, {
+        data: {
+          version: 0,
+          widgets: defaultTodayWidgets.map((widget) => ({ ...widget, visible: false })),
+        },
+      }),
+    ).toBeOK();
+
+    await expect(dialog.getByRole("alert")).toHaveText(/saved layout changed elsewhere/u);
+    await expect(tonight).not.toBeChecked();
+    await expect(chores).toBeChecked();
+    await expect(dialog.getByRole("button", { name: "Save layout" })).toBeDisabled();
+
+    await page.keyboard.press("Escape");
+    const useSaved = dialog.getByRole("button", { name: "Use saved layout" });
+    const keep = dialog.getByRole("button", { name: "Keep my edits" });
+
+    for (const height of [568, 500]) {
+      await page.setViewportSize({ width: 320, height });
+      const discard = dialog.getByRole("button", { name: "Discard and close" });
+      const save = dialog.getByRole("button", { name: "Save layout" });
+
+      const bounds = await dialog.boundingBox();
+
+      if (bounds === null) throw new Error("Expected the layout dialog");
+
+      for (const action of [useSaved, keep, discard, save]) {
+        await expect(action).toBeInViewport({ ratio: 1 });
+        const rect = await action.boundingBox();
+
+        if (rect === null) throw new Error("Expected a layout action");
+
+        expect(rect.y + rect.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+      }
+
+      await expect(dialog.getByRole("list", { name: "Widget order" })).toBeInViewport();
+    }
+
+    await useSaved.tap();
+    await expect(chores).not.toBeChecked();
+    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(page.getByText(/No widgets to show/u)).toBeVisible();
+
+    const calendars = `${emptyHousehold}/api/calendars`;
+    await page.route(calendars, (route) =>
+      route.fulfill({ status: 503, json: new DatabaseUnavailable() }),
+    );
+    await page.reload();
+    const retryCalendar = page.getByRole("button", { name: "Try again", exact: true });
+    await expect(retryCalendar).toBeVisible();
+    await retryCalendar.focus();
+    await page.unroute(calendars);
+    await page.keyboard.press("Enter");
+    await expect(retryCalendar).toBeHidden();
+    await expect(page.getByText(/No widgets to show/u)).toBeVisible();
+
+    await open.tap();
+    await dialog.getByRole("checkbox", { name: "Show Kitchen timers" }).check();
+    await dialog.getByRole("button", { name: "Save layout" }).tap();
+    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Kitchen timers", exact: true })).toBeVisible();
+    await expect(page.getByText(/No widgets to show/u)).toBeHidden();
+  },
+);
+
+isolatedTest(
+  "waits for the first layout and confirms a lost save response from the saved revision",
+  async ({ page, request, emptyHousehold }) => {
+    const id = "d9cfb6b4-cb2e-41fd-a698-60c206a7d1cd";
+    const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
+    const initialRead = Promise.withResolvers<void>();
+    let writes = 0;
+
+    await expect(
+      await request.put(endpoint, {
+        data: {
+          version: 0,
+          widgets: defaultTodayWidgets.map((widget) =>
+            widget.id === "announcements" ? { ...widget, visible: false } : widget,
+          ),
+        },
+      }),
+    ).toBeOK();
+    await page.route(endpoint, async (route) => {
+      if (route.request().method() === "PUT") {
+        writes++;
+        await expect(await route.fetch()).toBeOK();
+        await route.abort();
+
+        return;
+      }
+
+      await initialRead.promise;
+      await route.continue();
+    });
+
+    await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), id);
+    await page.goto(`${emptyHousehold}/today`);
+    const post = page.getByRole("button", { name: "Post announcement" });
+    await expect(page.getByText("Loading Today layout…", { exact: true })).toBeVisible();
+    await expect(post).toHaveCount(0);
+    initialRead.resolve();
+
+    const open = page.getByRole("button", { name: "Customize Today" });
+    await open.tap();
+    const dialog = page.getByRole("dialog", { name: "Customize Today" });
+    const showAnnouncements = dialog.getByRole("checkbox", { name: "Show Announcements" });
+    await expect(showAnnouncements).not.toBeChecked();
+    await showAnnouncements.check();
+    await dialog.getByRole("button", { name: "Save layout" }).tap();
+    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    expect(writes).toBe(1);
+    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(post).toBeVisible();
+  },
+);

@@ -1,8 +1,13 @@
+import { GetTodayLayout } from "#queries/get-today-layout";
+import type { TodayLayout } from "@fridgedoor/domain/displays";
 import { Id } from "@fridgedoor/domain/shared";
-import { Effect, Schema } from "effect";
-import { Command, Component, Head, Router } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
 import { TodayAnnouncements } from "../announcements/today-announcements.ts";
+import { DisplayClient, DisplayReadFailed, readDisplayId } from "../display/display-preferences.ts";
+import { TodayLayoutEditor } from "../display/today-layout-editor.ts";
 import { KitchenTimers } from "../kitchen-timers/kitchen-timers.ts";
 import { AppRoute } from "../routes.ts";
 import { TodayDashboard, TodayFilterEvents } from "../today/today-dashboard.ts";
@@ -10,6 +15,39 @@ import { TodayDashboard, TodayFilterEvents } from "../today/today-dashboard.ts";
 const TodayRoute = AppRoute.subset(["Today"]);
 
 const isTodayRoute = Schema.is(TodayRoute);
+
+const Message = UiSchema.TaggedEnum({
+  PickedMember: { memberId: TodayFilterEvents.cases.PickedMember.fields.memberId },
+  UnavailableMember: { memberId: Id },
+  ChangedVisibility: { visible: Schema.Boolean },
+  ReceivedLayoutChange: {},
+});
+
+const RefreshLayout = Command.make("today/RefreshLayout", {}, () => GetTodayLayout.invalidate());
+
+const announcementsDialogId = "today-announcements-dialog";
+
+const timersDialogId = "today-kitchen-timers-dialog";
+
+function currentLayout(
+  result: AsyncResult.AsyncResult<typeof TodayLayout.Type, DisplayReadFailed>,
+) {
+  const layout = Option.getOrNull(AsyncResult.value(result));
+
+  return layout?.id === readDisplayId() ? layout : null;
+}
+
+function widgetVisibility(layout: ReturnType<typeof currentLayout>, loading: boolean) {
+  const widgets = layout?.customized ? layout.widgets : undefined;
+
+  return {
+    widgets,
+    timersHidden:
+      loading || widgets?.some(({ id, visible }) => id === "kitchen-timers" && !visible) === true,
+    announcementsHidden:
+      loading || widgets?.some(({ id, visible }) => id === "announcements" && !visible) === true,
+  };
+}
 
 class ClearUnavailableMember extends Command.Service<ClearUnavailableMember>()(
   "today/ClearUnavailableMember",
@@ -31,54 +69,142 @@ class ClearUnavailableMember extends Command.Service<ClearUnavailableMember>()(
   );
 }
 
-export const TodayPage = Html.component({
+export const TodayPageNoDeps = Html.component({
   name: "TodayPage",
   props: Schema.Struct({ route: TodayRoute }),
-  model: Schema.Struct({ timeZone: Schema.String, locale: Schema.String }),
-  message: TodayFilterEvents,
-})
-  .make({
-    init: () => {
-      const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
+  model: Schema.Struct({
+    timeZone: Schema.String,
+    locale: Schema.String,
+    visible: Schema.NullOr(Schema.Boolean),
+  }),
+  message: Message,
+  queries: { layout: { query: GetTodayLayout, args: () => ({}) } },
+  children: ($) => {
+    const result = $.queries.layout;
+    const layout = currentLayout(result);
 
-      return { timeZone, locale };
+    const { timersHidden, announcementsHidden } = widgetVisibility(
+      layout,
+      layout === null && !AsyncResult.isFailure(result),
+    );
+
+    return {
+      kitchenTimers: Component.child(KitchenTimers, {
+        key: "kitchen-timers",
+        props: { alertsOnly: timersHidden, dialogId: timersDialogId },
+      }),
+      announcements: Component.child(TodayAnnouncements, {
+        key: "announcements",
+        props: { hidden: announcementsHidden, dialogId: announcementsDialogId },
+      }),
+    };
+  },
+}).make({
+  init: () => {
+    const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
+
+    return { timeZone, locale, visible: null };
+  },
+  update: {
+    ChangedVisibility: ($, { visible }) => {
+      const changed = $.evolve({ visible });
+
+      return visible && $.model.visible === false
+        ? changed.run(RefreshLayout.make().pipe(Command.asNoop))
+        : changed;
     },
-    update: {
-      PickedMember: ($, { memberId }) =>
-        $.run(
-          Router.patchSearch(
-            AppRoute,
-            $.props.route,
-            { member: memberId ?? undefined },
-            { history: "push" },
-          ).pipe(Command.asNoop),
+    ReceivedLayoutChange: ($) => $.run(RefreshLayout.make().pipe(Command.asNoop)),
+    PickedMember: ($, { memberId }) =>
+      $.run(
+        Router.patchSearch(
+          AppRoute,
+          $.props.route,
+          { member: memberId ?? undefined },
+          { history: "push" },
+        ).pipe(Command.asNoop),
+      ),
+    UnavailableMember: ($, { memberId }) => $.run(ClearUnavailableMember.make({ memberId })),
+  },
+  subscriptions: ({ model }) => [
+    HtmlSubscription.onVisibility((visible) => Message.ChangedVisibility({ visible })),
+    model.visible &&
+      Subscription.make(
+        "today-layout-changes",
+        Stream.unwrap(Effect.map(DisplayClient, (client) => client.changes)).pipe(
+          Stream.as(Message.ReceivedLayoutChange()),
         ),
-      UnavailableMember: ($, { memberId }) => $.run(ClearUnavailableMember.make({ memberId })),
-    },
-    head: () => [Head.title("Today · fridgedoor")],
-    view: (h, { timeZone, locale }) => {
-      const { view, density, member } = h.props.route.search;
+      ),
+  ],
+  head: () => [Head.title("Today · fridgedoor")],
+  view: (h, { timeZone, locale }) => {
+    const { view, density, member } = h.props.route.search;
+    const result = h.queries.layout;
+    const layout = currentLayout(result);
+    const failed = AsyncResult.isFailure(result);
+    const loading = layout === null && !failed;
+    const { widgets, timersHidden, announcementsHidden } = widgetVisibility(layout, loading);
 
-      return TodayDashboard(h, {
-        slots: {
-          kitchenTimers: KitchenTimers(h, { key: "kitchen-timers" }),
-          announcements: TodayAnnouncements(h, { key: "announcements" }),
-        },
-        props: {
-          timeZone,
-          locale,
-          density,
-          memberId: member,
-          showAnnouncements: true,
-          showKitchenTimers: true,
-          taskViewId: view,
-          taskBoardHref: AppRoute.Tasks.href({ search: { view, density } }),
-        },
-        onEmit: {
-          PickedMember: TodayFilterEvents.PickedMember,
-          UnavailableMember: TodayFilterEvents.UnavailableMember,
-        },
-      });
-    },
-  })
-  .pipe(Component.provide(ClearUnavailableMember.layer));
+    const editableLayout: typeof result =
+      layout !== null
+        ? result
+        : failed
+          ? AsyncResult.failure(result.cause, { waiting: result.waiting })
+          : AsyncResult.initial(true);
+
+    const kitchenTimers = h.children.kitchenTimers();
+    const announcements = h.children.announcements();
+
+    return TodayDashboard(h, {
+      slots: {
+        kitchenTimers,
+        announcements,
+        layoutEditor: TodayLayoutEditor(h, {
+          props: {
+            layout: editableLayout,
+            focusAfterAnnouncements: announcementsHidden ? announcementsDialogId : undefined,
+          },
+        }),
+        layoutFeedback: loading
+          ? h.p.class("today-feedback").attr("role", "status").children("Loading Today layout…")
+          : failed &&
+            h.div
+              .class("today-feedback")
+              .children(
+                h.p.attr("role", "status").children("Couldn’t load this display’s layout."),
+                h.button
+                  .class("today-action")
+                  .disabled(result.waiting)
+                  .on("click", Message.ReceivedLayoutChange())
+                  .children("Retry layout"),
+              ),
+      },
+      props: {
+        timeZone,
+        locale,
+        density,
+        memberId: member,
+        widgets,
+        loadingLayout: loading,
+        focusAfterTimers: timersHidden ? timersDialogId : undefined,
+        showAnnouncements: true,
+        showKitchenTimers: true,
+        showLayoutEditor: true,
+        taskViewId: view,
+        taskBoardHref: AppRoute.Tasks.href({ search: { view, density } }),
+      },
+      onEmit: {
+        PickedMember: Message.PickedMember,
+        UnavailableMember: Message.UnavailableMember,
+      },
+    });
+  },
+});
+
+export const TodayPage = TodayPageNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(
+      ClearUnavailableMember.layer,
+      GetTodayLayout.layer.pipe(Layer.provideMerge(DisplayClient.layer)),
+    ),
+  ),
+);

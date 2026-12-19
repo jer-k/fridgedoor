@@ -5,6 +5,10 @@
   font-size: var(--fd-orchard-text-size);
 }
 
+.kitchen-timers-hidden {
+  display: contents;
+}
+
 .kitchen-timer-trigger {
   display: flex;
   flex-wrap: wrap;

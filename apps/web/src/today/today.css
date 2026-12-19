@@ -56,12 +56,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-.today-dashboard:has(.today-agenda [data-part="day-button"]) .today-overview-date {
+.today-dashboard:not([data-custom-layout]):has(.today-agenda [data-part="day-button"])
+  .today-overview-date {
   display: none;
 }
 
-.today-overview > .fd-member-picker {
+.today-overview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
   grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+.today-overview-controls:empty {
+  display: none;
 }
 
 .today-dashboard[data-density="wall"] > .today-overview {
@@ -99,6 +110,10 @@
 .today-calendar {
   display: grid;
   min-inline-size: 0;
+}
+
+.today-custom-widgets:has([data-dashboard-widget] > *) > .today-feedback {
+  display: none;
 }
 
 .today-supporting {
@@ -392,4 +407,12 @@
   .today-countdown {
     padding-inline: 0.875rem;
   }
+}
+
+.today-widget-hero .today-hero-copy {
+  padding-block: 0;
+}
+
+.today-widget-hero > .today-hero-copy > .today-action {
+  justify-self: start;
 }

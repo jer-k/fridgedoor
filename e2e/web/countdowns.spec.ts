@@ -184,7 +184,11 @@ test("shows the nearest live countdown alongside the wall agenda and adapts to a
     }),
   ).toBeOK();
 
-  const initial = page.waitForResponse(collection);
+  const initial = page.waitForEvent(
+    "requestfinished",
+    (read) => read.url() === collection && read.method() === "GET",
+  );
+
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.clock.setFixedTime(evening.epochMilliseconds);
   await page.goto(`${demoHousehold}/today?view=by-person&density=wall`);
@@ -192,7 +196,8 @@ test("shows the nearest live countdown alongside the wall agenda and adapts to a
   const card = page.getByRole("region", { name: "Countdown", exact: true });
   const tonight = page.getByRole("link", { name: /^Tonight .* Meal planner$/ });
   await expect(tonight).toBeVisible();
-  expect(await (await initial).json()).toMatchObject([{ id: "past" }]);
+  const firstRead = await (await initial).response();
+  expect(await firstRead?.json()).toMatchObject([{ id: "past" }]);
   await expect(card).toHaveCount(0);
 
   await expect(

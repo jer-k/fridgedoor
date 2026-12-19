@@ -16,6 +16,8 @@ const Draft = Schema.Struct({
   seconds: Schema.String,
 });
 
+const DraftField = Schema.Literals(["name", "minutes", "seconds"]);
+
 const emptyDraft = { name: "", minutes: "5", seconds: "0" };
 
 const StartDetails = Schema.Struct({
@@ -57,7 +59,8 @@ const Message = UiSchema.TaggedEnum({
   SampledTimerClock: { now: Schema.Finite },
   OpenedTimers: {},
   ClosedTimers: {},
-  ChangedDraft: { field: Schema.Literals(["name", "minutes", "seconds"]), value: Schema.String },
+  FocusedDraftField: { field: DraftField },
+  ChangedDraft: { field: DraftField, value: Schema.String },
   SubmittedStart: {},
   ClickedAction: Action.fields,
   ClickedRefresh: {},
@@ -202,12 +205,17 @@ function timerRows(h: Html.H<Message>, timers: ReturnType<typeof timerDisplay>, 
 
 export const KitchenTimersNoDeps = Html.component({
   name: "KitchenTimers",
+  props: Schema.Struct({
+    alertsOnly: Schema.optional(Schema.Boolean),
+    dialogId: Schema.optional(Schema.String),
+  }),
   model: Schema.Struct({
     open: Schema.Boolean,
     visible: Schema.Boolean,
     online: Schema.Boolean,
     now: Schema.Finite,
     draft: Draft,
+    focusedDraftField: Schema.NullOr(DraftField),
     saving: Schema.Boolean,
     unconfirmed: Schema.NullOr(Write),
     error: Schema.NullOr(Schema.Literals(["invalid", "conflict", "unconfirmed"])),
@@ -224,6 +232,7 @@ export const KitchenTimersNoDeps = Html.component({
     online: true,
     now: 0,
     draft: emptyDraft,
+    focusedDraftField: null,
     saving: false,
     unconfirmed: null,
     error: null,
@@ -232,8 +241,9 @@ export const KitchenTimersNoDeps = Html.component({
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
     ChangedConnectivity: ($, { online }) => $.evolve({ online }),
     SampledTimerClock: ($, { now }) => $.evolve({ now }),
-    OpenedTimers: ($) => $.evolve({ open: true }),
+    OpenedTimers: ($) => $.evolve({ open: true, focusedDraftField: null }),
     ClosedTimers: ($) => $.evolve({ open: false }),
+    FocusedDraftField: ($, { field }) => $.evolve({ focusedDraftField: field }),
     ChangedDraft: ($, { field, value }) =>
       $.evolve({
         draft: { ...$.model.draft, [field]: value },
@@ -298,7 +308,7 @@ export const KitchenTimersNoDeps = Html.component({
       ) &&
       Subscription.make("timer-clock", clockTicks),
   ],
-  view: (h, { open, now, draft, online, saving, unconfirmed, error }) => {
+  view: (h, { open, now, draft, focusedDraftField, online, saving, unconfirmed, error }) => {
     const result = h.queries.timers;
     const snapshot = Option.getOrNull(AsyncResult.value(result));
     const timers = timerDisplay(snapshot, now);
@@ -332,8 +342,19 @@ export const KitchenTimersNoDeps = Html.component({
 
     const statusId = h.id("kitchen-timer-status");
 
+    const alertsOnly = h.props.alertsOnly === true;
+    const showTrigger = !alertsOnly || finished > 0;
+    const triggerLabel = finished === 1 ? "1 timer finished" : `${finished} timers finished`;
+
+    const draftInput = (field: typeof DraftField.Type) =>
+      h.input
+        .attr("autofocus", field === focusedDraftField ? "" : undefined)
+        .value(draft[field])
+        .on("focus", Message.FocusedDraftField({ field }))
+        .on("input", ({ value }) => Message.ChangedDraft({ field, value }));
+
     return Dialog(h, {
-      props: { open, disablePointerDismissal: true },
+      props: { id: h.props.dialogId, open, disablePointerDismissal: true },
       onEmit: {
         RequestedOpen: () => Message.OpenedTimers(),
         RequestedClose: () => Message.ClosedTimers(),
@@ -341,38 +362,41 @@ export const KitchenTimersNoDeps = Html.component({
       },
       view: (dialog) =>
         h.div
-          .class("kitchen-timers")
+          .class(showTrigger ? "kitchen-timers" : "kitchen-timers-hidden")
           .attr("data-prevent-idle", saving ? "" : undefined)
           .children(
-            dialog
-              .trigger(h.button.class("kitchen-timer-trigger"))
-              .attrs({
-                "aria-label": "Kitchen timers",
-                "aria-describedby": open ? undefined : statusId,
-              })
-              .children(
-                h.strong.children("Kitchen timers"),
-                h.span
-                  .class("kitchen-timer-summary")
-                  .attr("aria-hidden", "true")
-                  .children(
-                    next !== undefined
-                      ? [
-                          h.bdi.children(next.timer.name),
-                          h.span.class("kitchen-timer-time").children(timerTime(next.remaining)),
-                          finishedLabel,
-                        ]
-                      : finishedCount !== null
-                        ? [pausedCount !== null && `${pausedCount} ·`, finishedLabel]
-                        : status,
-                  ),
-              ),
-            !open &&
-              h.span
-                .class("kitchen-timer-announcement")
-                .id(statusId)
-                .attr("role", "status")
-                .children(status),
+            showTrigger &&
+              dialog
+                .trigger(h.button.class("kitchen-timer-trigger"))
+                .attrs({
+                  "aria-label": alertsOnly ? `${triggerLabel} · Kitchen timers` : "Kitchen timers",
+                  "aria-describedby": open || alertsOnly ? undefined : statusId,
+                })
+                .children(
+                  h.strong.children(alertsOnly ? triggerLabel : "Kitchen timers"),
+                  !alertsOnly &&
+                    h.span
+                      .class("kitchen-timer-summary")
+                      .attr("aria-hidden", "true")
+                      .children(
+                        next !== undefined
+                          ? [
+                              h.bdi.children(next.timer.name),
+                              h.span
+                                .class("kitchen-timer-time")
+                                .children(timerTime(next.remaining)),
+                              finishedLabel,
+                            ]
+                          : finishedCount !== null
+                            ? [pausedCount !== null && `${pausedCount} ·`, finishedLabel]
+                            : status,
+                      ),
+                ),
+            h.span
+              .class("kitchen-timer-announcement")
+              .id(statusId)
+              .attrs({ role: "status", "aria-hidden": open ? "true" : undefined })
+              .children(!open && (alertsOnly ? finished > 0 && triggerLabel : status)),
             dialog.portal(h.div)?.children(
               dialog.backdrop(h.div.class("editor-backdrop")),
               dialog.viewport(h.div.class("editor-viewport")).children(
@@ -383,6 +407,12 @@ export const KitchenTimersNoDeps = Html.component({
                       dialog.title(h.h2).children("Kitchen timers"),
                       dialog.close(h.button.class("editor-button")).children("Close"),
                     ),
+                  alertsOnly &&
+                    h.p
+                      .attr("role", "status")
+                      .children(
+                        "Kitchen timers are hidden on this display. Finished timers still appear on Today.",
+                      ),
                   h.span
                     .class("kitchen-timer-announcement")
                     .attr("role", "status")
@@ -416,38 +446,30 @@ export const KitchenTimersNoDeps = Html.component({
                     .on("submit", Message.SubmittedStart())
                     .children(
                       h.fieldset.disabled(saving || Write.guards.Start(unconfirmed)).children(
-                        h.label.class("editor-field").children(
-                          "Timer name",
-                          h.input
-                            .attrs({ required: "", maxlength: "120" })
-                            .value(draft.name)
-                            .on("input", ({ value }) =>
-                              Message.ChangedDraft({ field: "name", value }),
-                            ),
-                        ),
+                        h.label
+                          .class("editor-field")
+                          .children(
+                            "Timer name",
+                            draftInput("name").attrs({ required: "", maxlength: "120" }),
+                          ),
                         h.div.class("kitchen-timer-duration").children(
                           h.label.class("editor-field").children(
                             "Minutes",
-                            h.input
-                              .attrs({
-                                type: "number",
-                                min: "0",
-                                max: "1440",
-                                inputmode: "numeric",
-                              })
-                              .value(draft.minutes)
-                              .on("input", ({ value }) =>
-                                Message.ChangedDraft({ field: "minutes", value }),
-                              ),
+                            draftInput("minutes").attrs({
+                              type: "number",
+                              min: "0",
+                              max: "1440",
+                              inputmode: "numeric",
+                            }),
                           ),
                           h.label.class("editor-field").children(
                             "Seconds",
-                            h.input
-                              .attrs({ type: "number", min: "0", max: "59", inputmode: "numeric" })
-                              .value(draft.seconds)
-                              .on("input", ({ value }) =>
-                                Message.ChangedDraft({ field: "seconds", value }),
-                              ),
+                            draftInput("seconds").attrs({
+                              type: "number",
+                              min: "0",
+                              max: "59",
+                              inputmode: "numeric",
+                            }),
                           ),
                         ),
                       ),

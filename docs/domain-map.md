@@ -67,7 +67,9 @@ and `shell/document-appearance.ts` applies it across app screens and dialogs.
 
 The Today page is not an area. `today/today-dashboard.ts` composes calendars,
 countdowns, meals, tasks, weather, travel and departure preparation.
-`pages/today.ts` adds kitchen timers and announcements.
+`pages/today.ts` adds kitchen timers and announcements and reads the display layout
+from `queries/get-today-layout.ts`. `display/today-layout-editor.ts` edits the
+display’s widget order, visibility and size.
 
 ## Shared pieces
 

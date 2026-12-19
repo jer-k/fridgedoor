@@ -1,1 +1,1 @@
-export { DragArea } from "@fridgedoor/components/dnd";
+export { DragArea, DragAreaEvents, reorder } from "@fridgedoor/components/dnd";

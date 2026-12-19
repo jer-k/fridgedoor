@@ -651,7 +651,7 @@ const TrackDrag = Mount.makeStream(
             },
             { signal },
           );
-          document.addEventListener("keydown", onEscape, { signal });
+          document.addEventListener("keydown", onEscape, { capture: true, signal });
           document.addEventListener("touchmove", holdPage, { signal, passive: false });
           document.addEventListener("dragstart", blockNativeDrag, { signal, capture: true });
           document.addEventListener("selectstart", blockSelection, { signal, capture: true });

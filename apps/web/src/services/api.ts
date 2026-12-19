@@ -112,7 +112,7 @@ export class KitchenTimersApi extends Context.Service<
   static readonly layer = Layer.effect(this, areaClient("kitchenTimers"));
 }
 
-/** Display preferences and night schedules. */
+/** Display preferences, night schedules, appearance and Today layouts. */
 export class DisplaysApi extends Context.Service<DisplaysApi, AreaClient<"displays">>()(
   "fridgedoor/DisplaysApi",
 ) {

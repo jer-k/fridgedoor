@@ -16,6 +16,10 @@
   box-shadow: none;
 }
 
+.today-announcements-hidden {
+  display: contents;
+}
+
 .today-announcements-header,
 .today-announcements-actions,
 .announcements-panel-header {

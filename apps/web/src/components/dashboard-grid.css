@@ -1,0 +1,7 @@
+.fd-dashboard-grid {
+  align-items: start;
+}
+
+.fd-dashboard-grid > [data-dashboard-widget]:not(:has(> *)) {
+  display: none;
+}

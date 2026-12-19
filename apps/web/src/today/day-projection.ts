@@ -40,6 +40,7 @@ export function projectToday(
   occurrences: ReadonlyArray<Occurrence>,
   now: string,
   day: TodayRange,
+  showHero = true,
 ): TodaySchedule {
   const today = occurrencesOnDay(occurrences, day);
 
@@ -53,7 +54,11 @@ export function projectToday(
   let hero: TimedOccurrence | null = null;
 
   for (const occurrence of remaining) {
-    if ("startInstant" in occurrence && (hero === null || compareHero(occurrence, hero, now) < 0)) {
+    if (
+      showHero &&
+      "startInstant" in occurrence &&
+      (hero === null || compareHero(occurrence, hero, now) < 0)
+    ) {
       hero = occurrence;
     }
   }
