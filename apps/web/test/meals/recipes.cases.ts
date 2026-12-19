@@ -1,9 +1,8 @@
 import type { DinnerDay, Meal } from "@fridgedoor/domain/dinners";
 import { Effect, Layer, Stream, type Types } from "effect";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Router } from "effect/ui";
 import { Case } from "effect/ui/testing";
-import { weekFixture } from "./weekly-groceries.cases.ts";
 import { MealWrite } from "../../src/meals/meal-draft.ts";
 import { MealsPageNoDeps, RefreshMeals, SaveDinnerWrite } from "../../src/pages/meals.ts";
 import {
@@ -89,9 +88,33 @@ const fakeData = Layer.unwrap(
       };
     };
 
+    const http = HttpClient.make((request, url) =>
+      Effect.sync(() => {
+        const respond = (response: Response) => HttpClientResponse.fromWeb(request, response);
+
+        if (url.pathname === "/api/changes") {
+          return respond(
+            new Response(new ReadableStream(), {
+              headers: { "content-type": "text/event-stream" },
+            }),
+          );
+        }
+
+        if (url.pathname === "/api/lists") return respond(Response.json([]));
+
+        const meal = library.get(url.pathname.slice("/api/meals/".length));
+
+        if (url.pathname.startsWith("/api/meals/") && meal !== undefined) {
+          return respond(Response.json(meal));
+        }
+
+        throw new Error(`Unexpected recipe fixture request ${url.pathname}`);
+      }),
+    ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
     return Layer.mergeAll(
       Router.memory({ routes: AppRoute, url: AppRoute.print(recipeLibraryProps.route) }),
-      Layer.succeed(HttpClient.HttpClient, weekFixture().http),
+      Layer.succeed(HttpClient.HttpClient, http),
       RefreshMeals.layer,
       Layer.succeed(HouseholdChanges, Stream.never),
       ListMeals.toLayer(() => Effect.sync(() => Array.from(library.values()))),
