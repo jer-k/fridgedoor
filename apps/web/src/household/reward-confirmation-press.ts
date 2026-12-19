@@ -1,4 +1,8 @@
-/** Catch activation before Effect UI's delegated root capture listener. */
+/**
+ * Catch activation before Effect UI's delegated root capture listener.
+ * A fresh pointer press can still have a multi-click count in Chromium.
+ * WebKit can blur the button between a valid touch release and its click.
+ */
 export function guardRewardConfirmationPress(
   button: HTMLButtonElement,
   pointerReadyAt: number,
@@ -77,7 +81,7 @@ export function guardRewardConfirmationPress(
 
       if (!targetsButton(event)) return;
 
-      if (active && (event.detail === 0 || (event.detail === 1 && matched))) return;
+      if (active && (event.detail === 0 || matched)) return;
       ignore(event);
     },
     options,
@@ -106,7 +110,13 @@ export function guardRewardConfirmationPress(
     },
     options,
   );
-  button.addEventListener("blur", reset, options);
+  button.addEventListener(
+    "blur",
+    () => {
+      space = false;
+    },
+    options,
+  );
   view.addEventListener(
     "blur",
     (event) => {

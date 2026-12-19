@@ -62,12 +62,13 @@ it("blocks a release retargeted to the confirmation before delegated capture", (
 
     pointer(action, "pointerdown");
     pointer(action, "pointerup");
-    expect(click(action, 2)).toBe(false);
+    action.dispatchEvent(new FocusEvent("blur"));
+    expect(click(action, 2)).toBe(true);
 
     pointer(action, "pointerdown");
     pointer(action, "pointerup");
     expect(click(action, 1)).toBe(true);
-    expect(events).toEqual(["ignored", "ignored", "ignored", "activated"]);
+    expect(events).toEqual(["ignored", "ignored", "activated", "activated"]);
   } finally {
     dispose();
   }
@@ -80,11 +81,14 @@ it("delays fresh pointer presses while allowing assistive activation", () => {
     pointer(action, "pointerdown");
     pointer(action, "pointerup");
     expect(click(action, 1)).toBe(false);
+    pointer(action, "pointerdown");
+    pointer(action, "pointerup");
+    expect(click(action, 2)).toBe(false);
     expect(click(action, 0)).toBe(true);
 
     action.setAttribute("aria-disabled", "true");
     expect(click(action, 0)).toBe(false);
-    expect(events).toEqual(["ignored", "activated", "ignored"]);
+    expect(events).toEqual(["ignored", "ignored", "activated", "ignored"]);
   } finally {
     dispose();
   }
