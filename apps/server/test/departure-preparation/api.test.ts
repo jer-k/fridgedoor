@@ -4,6 +4,7 @@ import { CalendarStore, RemoteInstance, RemoteMaster } from "@fridgedoor/calenda
 import { calendar, date, event, floating, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { allocateAppEventUid } from "@fridgedoor/domain/calendar";
+import { HouseholdTimeZoneMismatch } from "@fridgedoor/domain/household-time-zone";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import {
   PreparationLink,
@@ -26,6 +27,7 @@ import {
   Predicate,
   Ref,
   Result,
+  Schedule,
   Stream,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -33,7 +35,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter } from "e
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 import { apiLayer } from "../../src/api.ts";
-import { membersTable, tasksTable } from "../../src/migrations/index.ts";
+import { householdTimeZoneTable, membersTable, tasksTable } from "../../src/migrations/index.ts";
 import { layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
@@ -209,6 +211,47 @@ for (const database of databases) {
   );
 
   layer(server, { buildPerTest: true, excludeTestServices: true })(database.name, (it) => {
+    it.effect(
+      "fences new links and check-offs while preserving exact retries across a zone change",
+      () =>
+        Effect.gen(function* () {
+          const { departurePreparation, householdTimeZone } = yield* client;
+          const { choices, choice } = yield* seed();
+          const payload = link(choices, choice.target);
+
+          const initial = yield* householdTimeZone.update({
+            payload: { timeZone: "America/Los_Angeles", version: 0 },
+          });
+
+          assert.instanceOf(
+            yield* departurePreparation.change({ params, payload }).pipe(Effect.flip),
+            HouseholdTimeZoneMismatch,
+          );
+          const utcSetting = yield* householdTimeZone.update({ payload: { ...initial, ...zone } });
+          const linked = yield* departurePreparation.change({ params, payload });
+          const done = completionRequest(yield* readChecklist, "done");
+          const completed = yield* departurePreparation.setCompletion(done);
+          const undo = completionRequest(yield* readChecklist, "pending");
+
+          yield* householdTimeZone.update({
+            payload: { ...utcSetting, timeZone: "America/Los_Angeles" },
+          });
+          assert.deepEqual(yield* departurePreparation.change({ params, payload }), linked);
+          assert.deepEqual(yield* departurePreparation.setCompletion(done), completed);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(undo).pipe(Effect.flip),
+            HouseholdTimeZoneMismatch,
+          );
+
+          const undone = yield* departurePreparation.setCompletion({
+            ...undo,
+            payload: { ...undo.payload, timeZone: "America/Los_Angeles" },
+          });
+
+          assert.equal(undone.status, "pending");
+        }),
+    );
+
     it.effect("accepts links just before leave-by and allows replay and unlink after it", () =>
       Effect.gen(function* () {
         const { departurePreparation } = yield* client;
@@ -255,6 +298,73 @@ for (const database of databases) {
     );
 
     if (database.name === "Postgres") {
+      for (const status of ["done", "pending"] as const) {
+        it.effect(
+          `rejects a change to ${status} that crosses leave-by waiting for the zone lock`,
+          () =>
+            Effect.gen(function* () {
+              const { departurePreparation, taskRecognition } = yield* client;
+              const time = yield* ServerTime;
+              const sql = yield* SqlClient.SqlClient;
+              const linked = yield* linkedChecklist();
+              const done = completionRequest(linked, "done");
+
+              const completed =
+                status === "pending" ? yield* departurePreparation.setCompletion(done) : undefined;
+
+              if (completed !== undefined) {
+                const [entry] = yield* taskRecognition.list({ query: {} });
+                assert.isDefined(entry);
+                yield* taskRecognition.set({ payload: { ...entry!, starred: true } });
+              }
+
+              const before = yield* readChecklist;
+              const recognition = yield* taskRecognition.list({ query: {} });
+              const cutoff = Date.parse(before.departure.departureInstant);
+              const write = completionRequest(before, status);
+
+              const response = yield* sql.withTransaction(
+                Effect.gen(function* () {
+                  yield* sql`UPDATE ${sql(householdTimeZoneTable)}
+                  SET time_zone = 'UTC', version = version + 1 WHERE singleton = 1`;
+                  yield* Ref.set(time, cutoff - 1);
+
+                  const request = yield* departurePreparation
+                    .setCompletion(write)
+                    .pipe(Effect.flip, Effect.forkScoped);
+
+                  yield* sql<{ blocked: boolean }>`SELECT EXISTS (
+                  SELECT 1 FROM pg_locks WHERE NOT granted
+                    AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+                ) AS blocked`.pipe(
+                    Effect.repeat({
+                      until: ([row]) => row?.blocked === true,
+                      schedule: Schedule.spaced("10 millis"),
+                    }),
+                    Effect.timeout("3 seconds"),
+                  );
+                  yield* Ref.set(time, cutoff);
+
+                  return request;
+                }),
+              );
+
+              assert.instanceOf(yield* Fiber.join(response), Conflict);
+              assert.deepEqual(yield* readChecklist, { ...before, canLink: false });
+
+              if (completed !== undefined) {
+                const { householdTimeZone } = yield* client;
+                yield* householdTimeZone.update({
+                  payload: { version: 1, timeZone: "Asia/Tokyo" },
+                });
+                assert.deepEqual(yield* departurePreparation.setCompletion(done), completed);
+              }
+
+              assert.deepEqual(yield* taskRecognition.list({ query: {} }), recognition);
+            }),
+        );
+      }
+
       for (const { name, table, targetKey, offset } of [
         {
           name: "crosses leave-by waiting for the task lock",

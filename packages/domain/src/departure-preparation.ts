@@ -2,7 +2,8 @@ import { TimeZone, UtcDateTime } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { CalendarErrors, OccurrenceQuery, TravelMinutes } from "./calendar.ts";
-import { Id, Version } from "./shared.ts";
+import { HouseholdTimeZoneMismatch } from "./household-time-zone.ts";
+import { DatabaseUnavailable, Id, Version } from "./shared.ts";
 import { PartOfDay } from "./tasks.ts";
 
 const eventParams = { calendarId: Id, uid: Id };
@@ -158,6 +159,11 @@ export class InvalidPreparationRequest extends Schema.TaggedError<
 
 const errors = [...CalendarErrors, InvalidPreparationRequest.pipe(HttpApiSchema.status(400))];
 
+const boardWriteErrors = [
+  HouseholdTimeZoneMismatch.pipe(HttpApiSchema.status(409)),
+  DatabaseUnavailable.pipe(HttpApiSchema.status(503)),
+];
+
 /** Versioned preparation checklists, eligible choices and links to existing chores. */
 export class DeparturePreparationGroup extends HttpApiGroup.make("departurePreparation").add(
   HttpApiEndpoint.get("get", "/api/calendars/:calendarId/events/:uid/preparation", {
@@ -180,7 +186,7 @@ export class DeparturePreparationGroup extends HttpApiGroup.make("departurePrepa
     params: eventParams,
     payload: PreparationChange,
     success: PreparationChanged,
-    error: errors,
+    error: [...errors, ...boardWriteErrors],
   }),
   HttpApiEndpoint.put(
     "setCompletion",
@@ -189,7 +195,7 @@ export class DeparturePreparationGroup extends HttpApiGroup.make("departurePrepa
       params: { ...eventParams, linkId: Id },
       payload: PreparationCompletion,
       success: PreparationCompletionChanged,
-      error: CalendarErrors,
+      error: [...CalendarErrors, ...boardWriteErrors],
     },
   ),
 ) {}

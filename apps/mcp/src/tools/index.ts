@@ -9,6 +9,7 @@ import { preparationTools } from "./departure-preparation.ts";
 import { dinnerTools } from "./dinners.ts";
 import { displayTools } from "./displays.ts";
 import { feedTools } from "./feeds.ts";
+import { householdTimeZoneTools } from "./household-time-zone.ts";
 import { timerTools } from "./kitchen-timers.ts";
 import { listTools } from "./lists.ts";
 import { memberTools } from "./members.ts";
@@ -23,6 +24,7 @@ export const tools = [
   ...dinnerTools,
   ...displayTools,
   ...feedTools,
+  ...householdTimeZoneTools,
   ...timerTools,
   ...listTools,
   ...memberTools,

@@ -4,6 +4,11 @@ Tasks → My routine starts with an explicit choice of one household member. It
 uses the typed [Tasks and Members API](../packages/domain/src/api.ts), so an
 HTTP client can follow the same flow with no browser state.
 
+Read the [household time zone](household-time-zone.md) first. Use the selected
+device's zone only when the setting is null. On HTTP 409
+`HouseholdTimeZoneMismatch`, reload the setting and routine before choosing a
+new action. Only an exact guarded retry can replay across a zone change.
+
 1. Choose a member from `GET /api/members`.
 2. Read that member's routine for a plain `YYYY-MM-DD` date and the board's
    IANA `timeZone`.

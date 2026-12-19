@@ -45,7 +45,8 @@ const commonDescriptions = new Map(
     listId: "Shared list ID returned by lists_list.",
     mealId: "Reusable meal ID returned by meals_list.",
     version: "Current revision from the corresponding read. Pass it back unchanged.",
-    timeZone: "IANA time zone used by the household board for this operation.",
+    timeZone:
+      "Use the IANA zone from household_time_zone_get. If null, use the chosen device's zone.",
     occurrenceKey: "The exact occurrence key returned by tasks_occurrences or tasks_routine.",
     operationId: "Stable ID for this operation. Reuse it with the same arguments on retry.",
   }),

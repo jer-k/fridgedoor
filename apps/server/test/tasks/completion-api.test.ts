@@ -2,6 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, layer } from "@effect/vitest";
 import { DateValue } from "@fridgedoor/calendar/model";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
+import { HouseholdTimeZoneMismatch } from "@fridgedoor/domain/household-time-zone";
 import { Conflict } from "@fridgedoor/domain/shared";
 import type { Change } from "@fridgedoor/domain/changes";
 import {
@@ -127,6 +128,46 @@ describe.each([
     : [{ dialect: "Postgres", layer: Layer.unwrap(Effect.map(isolatedPostgresUrl(pg), server)) }]),
 ])("Guarded completion HTTP on $dialect", ({ layer: testServer }) => {
   layer(testServer, { buildPerTest: true, excludeTestServices: true })((it) => {
+    it.effect(
+      "rejects stale board zones and preserves exact guarded completion and undo retries",
+      () =>
+        Effect.gen(function* () {
+          const { tasks, householdTimeZone } = yield* client;
+          yield* tasks.create({ payload: { ...shared, id: once.taskId, assignees: [] } });
+          const pending = yield* readOccurrence(once.taskId);
+          const payload = { ...once, partOfDay: null, status: "done" } as const;
+          const complete = { query: { ...zone, guard: observe(pending, null) }, payload };
+
+          yield* tasks.complete(complete);
+          const done = yield* readOccurrence(once.taskId);
+          const undo = { query: { ...zone, ...once, guard: observe(done, null) } };
+
+          const configured = yield* householdTimeZone.update({
+            payload: { version: 0, timeZone: "America/Los_Angeles" },
+          });
+
+          assert.deepEqual(yield* tasks.complete(complete), payload);
+          assert.instanceOf(
+            yield* tasks.complete({ query: zone, payload }).pipe(Effect.flip),
+            HouseholdTimeZoneMismatch,
+          );
+          const rejected = yield* tasks.undo(undo).pipe(Effect.flip);
+          assert.instanceOf(rejected, HouseholdTimeZoneMismatch);
+          assert.deepEqual(yield* readOccurrence(once.taskId), done);
+
+          const localUndo = { query: { ...undo.query, timeZone: "US/Pacific" } };
+          yield* tasks.undo(localUndo);
+          assert.equal((yield* readOccurrence(once.taskId)).slots[0]?.status, "pending");
+
+          yield* householdTimeZone.update({ payload: { ...configured, timeZone: "Asia/Tokyo" } });
+          yield* tasks.undo(localUndo);
+          assert.instanceOf(
+            yield* tasks.undo({ query: { ...once, ...zone } }).pipe(Effect.flip),
+            HouseholdTimeZoneMismatch,
+          );
+        }),
+    );
+
     it.effect("guards a routine step that returns to pending after Done and Undo", () =>
       Effect.gen(function* () {
         const { members, tasks } = yield* client;

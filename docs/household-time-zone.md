@@ -1,0 +1,41 @@
+# Household time zone
+
+`GET /api/household/time-zone` returns the configured IANA time zone and its
+independent version. New and upgraded databases start at
+`{"timeZone":null,"version":0}`. When the setting is null, use the chosen device's
+time zone for the board. Devices with different zones can then show different
+local dates.
+
+For rolling upgrades, leave the setting null until all web clients support
+the household time zone. Older clients send their device zone and can receive
+a conflict when it differs from a newly configured zone.
+
+`PUT /api/household/time-zone` accepts the same shape. Send the last-read
+version and the desired IANA name, such as `"America/Los_Angeles"` or `"UTC"`.
+Send an explicit `null` to restore device-local behavior. Invalid names,
+numeric offsets, missing fields and invalid versions return HTTP 400. Both
+endpoints return `Cache-Control: no-store`.
+
+A change advances the version and publishes a household change after commit.
+Saving the current value at the current version returns the current setting.
+An exact retry of the immediately preceding change also returns the current
+setting and version. Both are silent on the change stream. Other stale
+versions return HTTP 409 `Conflict` with ID `household-time-zone`. Refetch and
+review the setting before trying another change.
+
+Use the setting to compute household-local dates and to supply `timeZone`
+for board reads and actions. Explicit time zones on reads still control
+their projections. New task completes, skips and undos, and departure
+preparation links and check-offs, must match the configured zone when one is
+set. The check runs in the write transaction. A mismatch returns HTTP 409
+`HouseholdTimeZoneMismatch` with the current `timeZone`. Refetch the setting
+and the affected board or checklist before making a new change. Exact
+retries with a matching stored operation or link revision still use the
+original arguments, including the original zone.
+
+Changing the setting affects future projections and the local completion date
+recorded on future writes. It preserves saved event zones, instants, dates and
+completion history. The server supplies no default zone.
+
+Agents can use `household_time_zone_get` and `household_time_zone_update`
+with the same version and retry rules. [Household MCP](mcp.md)

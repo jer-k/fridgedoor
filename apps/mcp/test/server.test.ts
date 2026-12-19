@@ -5,11 +5,12 @@ import { Effect, Layer } from "effect";
 import { McpTest, Skill } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
 import { readdir, readFile } from "node:fs/promises";
-import { protocols, registrations } from "../src/server.ts";
+import { protocols, registrations, serverInfo } from "../src/server.ts";
 import { skillFiles } from "../src/skill-files.ts";
 import { exclusions, tools } from "../src/tools/index.ts";
 
 it("covers every endpoint exactly once and uses unique snake_case names", () => {
+  assert.include(serverInfo.instructions, "household_time_zone_get");
   const identifiers = tools.map(({ group, id }) => `${group}.${id}`);
 
   const available = Object.values(FridgedoorApi.groups).flatMap(({ identifier, endpoints }) =>

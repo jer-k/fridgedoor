@@ -34,6 +34,7 @@ import {
 } from "../migrations/index.ts";
 import { preparationLinks } from "./links.ts";
 import { occurrenceRange } from "../tasks/occurrences.ts";
+import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
 import { TaskReorderHook, TaskStore } from "../tasks/store.ts";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 
@@ -493,6 +494,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
     const { taskId, memberId, partOfDay } = target;
     const stale = new Conflict({ id: taskId });
     const task = yield* lockTargetTask(target);
+    yield* requireHouseholdTimeZone(sql, timeZone);
 
     const now = yield* instantNow;
     const to = Temporal.Instant.from(departure.departureInstant);
@@ -656,11 +658,6 @@ const makeDeparturePreparation = Effect.gen(function* () {
 
     if (slot === undefined) return yield* stale;
 
-    const atMs = yield* Clock.currentTimeMillis;
-    const departure = scope(event, Temporal.Instant.fromEpochMilliseconds(atMs));
-
-    if (isUnavailable(departure)) return yield* stale;
-
     const current = slotState(slot);
     const signature = completionRequestKey(linkId, request);
 
@@ -670,9 +667,13 @@ const makeDeparturePreparation = Effect.gen(function* () {
       return { linkId, ...current };
     }
 
+    yield* requireHouseholdTimeZone(sql, request.timeZone);
+    const atMs = yield* Clock.currentTimeMillis;
+    const departure = scope(event, Temporal.Instant.fromEpochMilliseconds(atMs));
     const previous = status === "done" ? "pending" : "done";
 
     if (
+      isUnavailable(departure) ||
       !departure.canLink ||
       observed.status !== previous ||
       current.status !== previous ||

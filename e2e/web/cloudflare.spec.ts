@@ -19,6 +19,42 @@ import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
 import { cloudflareMcpURL } from "../../playwright.config.ts";
 
+test("serves and validates the household time zone without caching on workerd", async ({
+  request,
+}) => {
+  const path = "/api/household/time-zone";
+  const read = await request.get(path);
+  expect(read.status()).toBe(200);
+  expect(read.headers()["cache-control"]).toBe("no-store");
+  const initial = await read.json();
+  expect(initial).toEqual({ timeZone: null, version: expect.any(Number) });
+
+  const noop = await request.put(path, { data: initial });
+  expect(noop.status()).toBe(200);
+  expect(noop.headers()["cache-control"]).toBe("no-store");
+  expect(await noop.json()).toEqual(initial);
+
+  const invalid = await request.put(path, { data: { ...initial, timeZone: "+05:00" } });
+  expect(invalid.status()).toBe(400);
+  expect(invalid.headers()["cache-control"]).toBe("no-store");
+
+  const update = { data: { timeZone: "UTC", version: initial.version } };
+  const saved = { timeZone: "UTC", version: initial.version + 1 };
+  const result = await request.put(path, update);
+  expect(result.status()).toBe(200);
+
+  try {
+    expect(await result.json()).toEqual(saved);
+    expect(await (await request.put(path, update)).json()).toEqual(saved);
+    const stale = await request.put(path, { data: { ...initial, timeZone: "Asia/Tokyo" } });
+    expect(stale.status()).toBe(409);
+    expect(await (await request.get(path)).json()).toEqual(saved);
+  } finally {
+    const reset = await request.put(path, { data: { timeZone: null, version: saved.version } });
+    expect(await reset.json()).toEqual({ timeZone: null, version: saved.version + 1 });
+  }
+});
+
 test("denies private photo permission on workerd", async ({ request }) => {
   const id = crypto.randomUUID();
   const capability = await request.get(`/api/displays/${id}/screensaver/capability`);

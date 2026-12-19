@@ -6,6 +6,12 @@ and reads each linked slot's completion from the Tasks API's records.
 The typed API group is `FridgedoorApi.departurePreparation`. Its schemas are
 available from `@fridgedoor/domain/departure-preparation`.
 
+Read the [household time zone](household-time-zone.md) for board projections.
+When configured, the zone must match on new links and linked completion
+writes. A mismatch returns HTTP 409 `HouseholdTimeZoneMismatch`. Refresh
+the setting and checklist before making a new change. An exact retry uses
+the original zone.
+
 ## Read preparation
 
 | Client method | HTTP route                                                       | Result                                                                                                                                                                                                                                                                                                                                     |

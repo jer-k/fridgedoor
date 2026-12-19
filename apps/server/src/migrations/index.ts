@@ -8,6 +8,8 @@ import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
 
+export const householdTimeZoneTable = "fridgedoor_household_time_zone";
+
 export const membersTable = "fridgedoor_members";
 
 export const ownersTable = "fridgedoor_calendar_owners";
@@ -532,4 +534,15 @@ export const migrations = {
   }),
   "26_display_screensavers": migrateDisplayScreensavers,
   "27_week_groceries_receipts": migrateWeekGroceriesReceipts,
+  "28_household_time_zone": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const table = sql(householdTimeZoneTable);
+
+    yield* sql`CREATE TABLE ${table} (
+      singleton INTEGER NOT NULL PRIMARY KEY CHECK (singleton = 1),
+      time_zone TEXT,
+      version INTEGER NOT NULL CHECK (version BETWEEN 0 AND 2147483647)
+    )`;
+    yield* sql`INSERT INTO ${table} (singleton, time_zone, version) VALUES (1, NULL, 0)`;
+  }),
 };

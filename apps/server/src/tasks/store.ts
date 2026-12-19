@@ -23,6 +23,7 @@ import {
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
+import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
 import {
   membersTable,
   taskAssigneesTable,
@@ -635,6 +636,8 @@ const makeTaskStore = Effect.gen(function* () {
 
       if (guard !== undefined && operation === undefined) return false;
 
+      if (preparation === undefined) yield* requireHouseholdTimeZone(sql, zone);
+
       const record = Effect.fnUntraced(function* (changed: boolean) {
         if (changed || operation !== undefined) {
           const version = preparation?.version ?? SecureRandom.uuidV4Unsafe();
@@ -786,7 +789,7 @@ const makeTaskStore = Effect.gen(function* () {
     guard?: TaskCompletionGuard,
   ) => writeCompletion(target, zone, undefined, expectedPersonalSlot, guard);
 
-  /** The preparation store holds the task lock and checks the current association and slot before calling this. */
+  /** The preparation store locks the task, member and board zone before sampling the completion time. */
   const applyPreparationCompletion = (
     task: Task,
     {

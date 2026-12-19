@@ -16,6 +16,7 @@ export class HouseholdToolError extends Schema.TaggedError<
   message: Schema.String,
   id: Schema.optionalKey(Schema.String),
   memberId: Schema.optionalKey(Schema.String),
+  timeZone: Schema.optionalKey(Schema.String),
   detail: Schema.optionalKey(Schema.String),
   maxDays: Schema.optionalKey(Schema.Int),
   issues: Schema.optionalKey(Schema.Array(DecodeIssue)),
@@ -34,6 +35,8 @@ const advice = new Map(
     NotFound: "The resource was not found. List the resources and use a current ID.",
     Conflict:
       "The write conflicts with current state. Refetch the resource and review before retrying.",
+    HouseholdTimeZoneMismatch:
+      "Call household_time_zone_get and refresh the board or checklist in the current zone before making a new change.",
     ReadOnlyCalendar:
       "Events in ICS, Google and CalDAV calendars are read-only. Use a local calendar.",
     InvalidCalendarRequest:
@@ -82,6 +85,10 @@ function publicFields(
     Match.tags({
       NotFound: ({ id }) => ({ id, detail: `Resource ID: ${id}` }),
       Conflict: ({ id }) => ({ id, detail: `Resource ID: ${id}` }),
+      HouseholdTimeZoneMismatch: ({ timeZone }) => ({
+        timeZone,
+        detail: `Current household time zone: ${timeZone}`,
+      }),
       ReadOnlyCalendar: ({ id }) => ({ id, detail: `Calendar ID: ${id}` }),
       UnknownTaskMember: ({ memberId }) => ({ memberId, detail: `Member ID: ${memberId}` }),
       InvalidTaskRequest: ({ message }) => ({ detail: message }),
