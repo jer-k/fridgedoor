@@ -4,6 +4,7 @@ import { Component, Mount } from "effect/ui";
 import { Html } from "effect/ui/html";
 import {
   allowsPrivatePhotos,
+  notifyPrivatePhotoChange,
   observePrivatePhotos,
   privatePhotoRequests,
   type PhotoAccess,
@@ -52,33 +53,37 @@ const ManagePrivatePhotos = Mount.make(
 
       const operations = privatePhotoRequests();
       let busy = false;
-      let pickerVersion: number | undefined;
+      let picker: { readonly version: number; readonly revision: string | null } | undefined;
+      let removing = false;
       let removed = false;
 
       let state: PhotoAccess = {
         capability: null,
-        collection: null,
+        storage: null,
         storageUnavailable: false,
+        checking: false,
       };
 
       const render = () => {
-        const { capability, collection, storageUnavailable } = state;
+        const { capability, storage, storageUnavailable, checking } = state;
+        const local = storage?.collection ?? null;
+        const collection = local === "invalid" ? null : local;
         const allowed = capability?.privatePhotosAllowed === true;
         const matching = collection !== null && collection.displayId === id;
         const approved = allowed && matching && collection.approvedVersion === capability.version;
 
         panel.hidden =
           !allowed &&
-          collection === null &&
-          !storageUnavailable &&
+          local === null &&
+          picker === undefined &&
           !busy &&
           !removed &&
           !error.textContent;
-        choose.setAttribute("aria-disabled", String(busy || !allowed || !capability.enabled));
-        approve.setAttribute(
-          "aria-disabled",
-          String(busy || !allowed || !capability.enabled || !matching || approved),
-        );
+        const blocked = busy || checking || storageUnavailable || !allowed || !capability.enabled;
+        actions.hidden = !allowed && local === null && picker === undefined && !busy;
+        choose.setAttribute("aria-disabled", String(blocked));
+        approve.setAttribute("aria-disabled", String(blocked || !matching || approved));
+        remove.setAttribute("aria-disabled", String(removing));
 
         const feedback = storageUnavailable
           ? "Couldn’t access this browser’s photo storage."
@@ -118,16 +123,23 @@ const ManagePrivatePhotos = Mount.make(
 
       if (access === null) return;
 
-      const run = (operation: (signal: AbortSignal) => Promise<void>, failure: string) => {
+      const run = (
+        operation: (signal: AbortSignal) => Promise<void>,
+        failure: string,
+        removeLocal = false,
+      ) => {
         const signal = AbortSignal.any([operations.start(), access.signal]);
         busy = true;
+        removing = removeLocal;
         removed = false;
         error.textContent = "";
         render();
 
         void operation(signal)
           .then(() => {
-            if (!signal.aborted) access.notifyChange();
+            notifyPrivatePhotoChange();
+
+            if (!signal.aborted) removed = removeLocal;
           })
           .catch(() => {
             if (!signal.aborted) error.textContent = failure;
@@ -135,20 +147,46 @@ const ManagePrivatePhotos = Mount.make(
           .finally(() => {
             if (!signal.aborted) {
               busy = false;
-              void access.refresh();
+              removing = false;
+              access.refresh();
             }
           });
       };
 
-      const authorize = async (version: number, signal: AbortSignal) => {
-        const capability = await access.refresh();
-        signal.throwIfAborted();
+      const waitForPermission = async (version: number, signal: AbortSignal) => {
+        do {
+          await access.wait(signal);
+        } while (access.checking());
 
-        if (id === null || !allowsPrivatePhotos(capability, id, version)) {
+        if (id === null || !allowsPrivatePhotos(access.current(), id, version)) {
           throw new Error("Private playback permission changed");
         }
 
         return id;
+      };
+
+      const writeAuthorized = async (
+        version: number,
+        signal: AbortSignal,
+        write: (displayId: string, signal: AbortSignal, allowed: () => boolean) => Promise<boolean>,
+      ) => {
+        const bounded = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+        access.refresh();
+        let retry: boolean;
+
+        do {
+          retry = false;
+          const displayId = await waitForPermission(version, bounded);
+          const saved = await write(displayId, bounded, () => {
+            retry = access.checking();
+
+            return !bounded.aborted && allowsPrivatePhotos(access.current(), displayId, version);
+          });
+
+          if (saved) return;
+        } while (retry);
+
+        throw new Error("Private selection or permission changed");
       };
 
       const options = { signal: access.signal };
@@ -162,13 +200,24 @@ const ManagePrivatePhotos = Mount.make(
             !event.isTrusted ||
             busy ||
             id === null ||
+            state.storage === null ||
             capability?.enabled !== true ||
             !capability.privatePhotosAllowed
           )
             return;
 
-          pickerVersion = capability.version;
+          picker = { version: capability.version, revision: state.storage.revision };
           input.click();
+        },
+        options,
+      );
+
+      input.addEventListener(
+        "cancel",
+        () => {
+          picker = undefined;
+          input.value = "";
+          render();
         },
         options,
       );
@@ -176,9 +225,10 @@ const ManagePrivatePhotos = Mount.make(
       input.addEventListener(
         "change",
         (event) => {
-          const version = pickerVersion;
-          pickerVersion = undefined;
+          const selection = picker;
+          picker = undefined;
 
+          const count = input.files?.length ?? 0;
           const files =
             event.isTrusted && input.files !== null && input.files.length <= photoLimit
               ? Array.from(input.files)
@@ -186,14 +236,22 @@ const ManagePrivatePhotos = Mount.make(
 
           input.value = "";
 
-          if (version === undefined || busy || !event.isTrusted) return;
+          if (selection === undefined || busy || !event.isTrusted || count === 0) {
+            render();
+
+            return;
+          }
 
           run(async (signal) => {
-            await authorize(version, signal);
+            const { version, revision } = selection;
+            access.refresh();
+            await waitForPermission(
+              version,
+              AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+            );
             const photos = await preparePhotos(document, files, signal);
-            const displayId = await authorize(version, signal);
-            await replacePhotos(signal, displayId, photos, () =>
-              allowsPrivatePhotos(access.current(), displayId, version),
+            await writeAuthorized(version, signal, (displayId, bounded, allowed) =>
+              replacePhotos(bounded, displayId, photos, revision, allowed),
             );
           }, "Couldn’t save these photos. Choose up to six JPEGs within the size limits, and check that private playback is allowed.");
         },
@@ -203,13 +261,14 @@ const ManagePrivatePhotos = Mount.make(
       approve.addEventListener(
         "click",
         (event) => {
-          const { collection } = state;
+          const collection = state.storage?.collection;
           const capability = access.current();
 
           if (
             !event.isTrusted ||
             busy ||
             id === null ||
+            collection === "invalid" ||
             collection?.displayId !== id ||
             capability === null ||
             collection.approvedVersion === capability.version ||
@@ -218,13 +277,13 @@ const ManagePrivatePhotos = Mount.make(
             return;
 
           run(async (signal) => {
-            const displayId = await authorize(capability.version, signal);
+            await writeAuthorized(capability.version, signal, (_, bounded, allowed) => {
+              const latest = state.storage?.collection;
 
-            const saved = await setPhotoApproval(signal, collection, capability.version, () =>
-              allowsPrivatePhotos(access.current(), displayId, capability.version),
-            );
-
-            if (!saved) throw new Error("Private selection changed");
+              return latest && latest !== "invalid" && latest.selection === collection.selection
+                ? setPhotoApproval(bounded, latest, capability.version, allowed)
+                : Promise.resolve(false);
+            });
           }, "Couldn’t approve private playback. Review the current settings and try again.");
         },
         options,
@@ -233,15 +292,15 @@ const ManagePrivatePhotos = Mount.make(
       remove.addEventListener(
         "click",
         (event) => {
-          if (!event.isTrusted) return;
+          if (!event.isTrusted || removing) return;
 
-          pickerVersion = undefined;
+          picker = undefined;
           input.value = "";
-          run(async (signal) => {
-            await removePhotos(signal);
-
-            if (!signal.aborted) removed = true;
-          }, "Couldn’t remove photos from browser storage. Try again or clear this site’s browser data.");
+          run(
+            () => removePhotos(AbortSignal.timeout(5000)),
+            "Couldn’t remove photos from browser storage. Try again or clear this site’s browser data.",
+            true,
+          );
         },
         options,
       );

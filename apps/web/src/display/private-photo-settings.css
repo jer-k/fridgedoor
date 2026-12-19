@@ -11,6 +11,10 @@
   gap: 0.75rem;
 }
 
+.private-photo-actions[hidden] {
+  display: none;
+}
+
 .private-photo-actions button {
   min-block-size: max(44px, var(--fd-orchard-target-size));
 }

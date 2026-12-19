@@ -247,7 +247,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   let holdNext: PromiseWithResolvers<void> | null = null;
   let held = false;
 
-  await page.route(`**${endpoint}/capability`, async (route) => {
+  await context.route(`**${endpoint}/capability`, async (route) => {
     const privatePhotosAllowed = allowed;
     const reported = reportedVersion;
     const pending = holdNext;
@@ -349,7 +349,25 @@ test("keeps private playback local and falls back on stale permission, revocatio
         }),
     );
 
-  await select();
+  const firstPicker = page.waitForEvent("filechooser");
+  await expect(choose).toBeEnabled();
+  await choose.press("Enter");
+  const firstSelection = await firstPicker;
+  const heldImportCheck = Promise.withResolvers<void>();
+  holdNext = heldImportCheck;
+
+  try {
+    await firstSelection.setFiles(path);
+    await expect.poll(() => held).toBe(true);
+    await expect(panel).toBeVisible();
+    await expect(choose).toBeFocused();
+    await expect(choose).toBeDisabled();
+    await recheck();
+    await expect(approve).toBeEnabled();
+  } finally {
+    heldImportCheck.resolve();
+  }
+
   await expect(panel.getByRole("status")).toContainText("Approve playback");
   await expect(panel).not.toContainText("synthetic-private.jpg");
   await goIdle();
@@ -366,6 +384,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(bundled).toBeHidden();
 
   const delayed = Promise.withResolvers<void>();
+  held = false;
   holdNext = delayed;
 
   try {
@@ -403,6 +422,22 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(panel.getByRole("status")).toContainText("playback is approved");
   await goIdle();
   await expect(privatePhoto).toBeVisible();
+
+  const heldWakeCheck = Promise.withResolvers<void>();
+  held = false;
+  holdNext = heldWakeCheck;
+
+  try {
+    await page.clock.setSystemTime(now + 3_600_000);
+    await page.clock.runFor(50);
+    await expect.poll(() => held).toBe(true);
+    await expect(privatePhoto).toBeHidden();
+    await expect(bundled).toBeVisible();
+  } finally {
+    heldWakeCheck.resolve();
+  }
+
+  await expect(privatePhoto).toBeVisible();
   await page.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
@@ -431,6 +466,76 @@ test("keeps private playback local and falls back on stale permission, revocatio
 
   await expect(choose).toBeEnabled();
   await expect(approve).toBeDisabled();
+  await select();
+
+  const peer = await context.newPage();
+
+  try {
+    await peer.goto("/settings");
+    await page.bringToFront();
+    await recheck();
+    await expect(choose).toBeEnabled();
+    const oldPicker = page.waitForEvent("filechooser");
+    await choose.click();
+    const oldSelection = await oldPicker;
+    await peer.bringToFront();
+    const peerPanel = peer.getByRole("region", { name: "Private photos on this browser" });
+    const peerRemove = peerPanel.getByRole("button", {
+      name: "Remove private photos from this browser",
+    });
+    await peerRemove.click();
+    await peer.getByRole("navigation").getByRole("link", { name: "Today" }).click();
+    await expect(peerPanel).toHaveCount(0);
+    await expect.poll(localApproval).toBeUndefined();
+    await page.bringToFront();
+    await oldSelection.setFiles(path);
+    await expect(panel.getByRole("alert")).toContainText("Couldn’t save these photos");
+    expect(await localApproval()).toBeUndefined();
+  } finally {
+    await peer.close();
+  }
+
+  const detailed = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1600;
+    const paint = canvas.getContext("2d");
+
+    if (paint === null) throw new Error("Canvas unavailable");
+
+    const pixels = paint.createImageData(canvas.width, canvas.height);
+    let noise = 1;
+
+    for (let offset = 0; offset < pixels.data.length; offset += 4) {
+      noise = Math.imul(noise, 1664525) + 1013904223;
+      pixels.data[offset] = (noise >>> 24) & 255;
+      pixels.data[offset + 1] = (noise >>> 16) & 255;
+      pixels.data[offset + 2] = (noise >>> 8) & 255;
+      pixels.data[offset + 3] = 255;
+    }
+
+    paint.putImageData(pixels, 0, 0);
+
+    return canvas.toDataURL("image/jpeg", 0.95).split(",")[1];
+  });
+
+  if (detailed === undefined) throw new Error("Couldn’t make detailed synthetic JPEG");
+
+  const detailedBytes = Buffer.from(detailed, "base64");
+  expect(detailedBytes.byteLength).toBeGreaterThan(512 * 1024);
+  const detailedPicker = page.waitForEvent("filechooser");
+  await expect(choose).toBeEnabled();
+  await choose.click();
+  await (
+    await detailedPicker
+  ).setFiles({
+    name: "synthetic-private-detail.jpg",
+    mimeType: "image/jpeg",
+    buffer: detailedBytes,
+  });
+  await expect(approve).toBeEnabled();
+  expect(await localApproval()).toBeNull();
+
   expect(outgoingWrites).toEqual([]);
   expect(outgoingMediaUrls).toEqual([]);
 });

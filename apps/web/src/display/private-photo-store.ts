@@ -8,6 +8,8 @@ const storeName = "screensaver";
 
 const collectionKey = "photos";
 
+const revisionKey = "revision";
+
 const PrivatePhotoCollection = Schema.Struct({
   displayId: DisplayId,
   selection: Schema.String,
@@ -24,6 +26,15 @@ const PrivatePhotoCollection = Schema.Struct({
 export type PrivatePhotoCollection = typeof PrivatePhotoCollection.Type;
 
 const isCollection = Schema.is(PrivatePhotoCollection);
+
+const isRevision = Schema.is(Schema.String);
+
+export interface PhotoStorage {
+  readonly revision: string | null;
+  readonly collection: PrivatePhotoCollection | "invalid" | null;
+}
+
+const newRevision = () => crypto.getRandomValues(new Uint32Array(4)).join("-");
 
 function open(signal: AbortSignal) {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -96,47 +107,88 @@ async function transactPhotos<A>(
 }
 
 export function readPhotos(signal: AbortSignal) {
-  return transactPhotos<PrivatePhotoCollection | "invalid" | null>(
-    signal,
-    "readonly",
-    (store, settle) => {
-      const request = store.get(collectionKey);
-      request.onsuccess = () => {
-        const value: unknown = request.result;
-        settle(value === undefined ? null : isCollection(value) ? value : "invalid");
-      };
-    },
-  );
+  return transactPhotos<PhotoStorage>(signal, "readonly", (store, settle) => {
+    const photos = store.get(collectionKey);
+    const revision = store.get(revisionKey);
+    revision.onsuccess = () => {
+      const value: unknown = photos.result;
+      settle({
+        revision: isRevision(revision.result) ? revision.result : null,
+        collection: value === undefined ? null : isCollection(value) ? value : "invalid",
+      });
+    };
+  });
 }
 
 export function removePhotos(signal: AbortSignal) {
   return transactPhotos<void>(signal, "readwrite", (store) => {
     store.delete(collectionKey);
+    store.put(newRevision(), revisionKey);
   });
 }
 
-/** Replacement always removes approval. The selection token stays inside browser storage code. */
+/** Both replacement and removal advance the revision, including removal of an empty collection. */
 export function replacePhotos(
   signal: AbortSignal,
   displayId: string,
   photos: readonly Blob[],
+  expectedRevision: string | null,
   allowed: () => boolean,
 ) {
   const collection: PrivatePhotoCollection = {
     displayId,
-    selection: crypto.getRandomValues(new Uint32Array(4)).join("-"),
+    selection: newRevision(),
     approvedVersion: null,
     photos,
   };
 
-  return transactPhotos<void>(signal, "readwrite", (store) => {
-    if (!allowed()) {
-      store.transaction.abort();
+  return transactPhotos<boolean>(signal, "readwrite", (store, settle) => {
+    const request = store.get(revisionKey);
+    request.onsuccess = () => {
+      const revision: unknown = request.result ?? null;
 
-      return;
-    }
+      if (revision !== expectedRevision || !allowed()) {
+        settle(false);
 
-    store.put(collection, collectionKey);
+        return;
+      }
+
+      store.put(collection, collectionKey);
+      store.put(collection.selection, revisionKey);
+      settle(true);
+    };
+  });
+}
+
+/** Check the saved approval while the store is locked for the synchronous draw. */
+export function withPhotoApproval(
+  signal: AbortSignal,
+  expected: PrivatePhotoCollection,
+  draw: () => void,
+) {
+  return transactPhotos<boolean>(signal, "readonly", (store, settle) => {
+    const request = store.get(collectionKey);
+    request.onsuccess = () => {
+      const current: unknown = request.result;
+      const approved =
+        !signal.aborted &&
+        isCollection(current) &&
+        current.displayId === expected.displayId &&
+        current.selection === expected.selection &&
+        current.approvedVersion === expected.approvedVersion;
+
+      if (approved) {
+        try {
+          draw();
+        } catch {
+          store.transaction.abort();
+
+          return;
+        }
+      }
+
+      settle(approved);
+    };
   });
 }
 
@@ -154,6 +206,7 @@ export function setPhotoApproval(
 
       if (
         !isCollection(current) ||
+        current.displayId !== expected.displayId ||
         current.selection !== expected.selection ||
         current.approvedVersion !== expected.approvedVersion ||
         !allowed()

@@ -10,6 +10,14 @@ export const storedBytes = 512 * 1024;
 
 const storedSide = 1600;
 
+const encodes = [
+  [storedSide, 0.8],
+  [storedSide, 0.6],
+  [storedSide, 0.42],
+  [1024, 0.6],
+  [640, 0.45],
+] as const;
+
 /** Read the JPEG frame before handing compressed bytes to the browser decoder. */
 export function jpegDimensions(bytes: Uint8Array) {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -63,6 +71,8 @@ export function jpegDimensions(bytes: Uint8Array) {
 
 /** Both imported and stored photos must pass byte and pixel checks before decoding. */
 export async function decodePhoto(blob: Blob, signal: AbortSignal, stored: boolean) {
+  signal.throwIfAborted();
+
   if (blob.size > (stored ? storedBytes : inputBytes)) throw new Error("Photo exceeds byte limit");
 
   const bytes = await blob.arrayBuffer();
@@ -95,6 +105,42 @@ export async function decodePhoto(blob: Blob, signal: AbortSignal, stored: boole
   return image;
 }
 
+/** Encode serially so a detailed image can use less quality or a smaller canvas. */
+async function encodePhoto(
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  image: ImageBitmap,
+  signal: AbortSignal,
+) {
+  for (const [side, quality] of encodes) {
+    signal.throwIfAborted();
+    const scale = Math.min(1, side / Math.max(image.width, image.height));
+    const width = Math.max(1, Math.round(image.width * scale));
+    const height = Math.max(1, Math.round(image.height * scale));
+
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+
+    context.drawImage(image, 0, 0, width, height);
+
+    const photo = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", quality),
+    );
+
+    signal.throwIfAborted();
+
+    if (photo === null || photo.type !== "image/jpeg" || photo.size === 0) {
+      throw new Error("Could not prepare photo");
+    }
+
+    if (photo.size <= storedBytes) return photo;
+  }
+
+  throw new Error("Could not prepare photo within the storage limit");
+}
+
 /** Persist only new JPEGs drawn from the decoded pixels, with a bounded total size. */
 export async function preparePhotos(
   document: Document,
@@ -115,21 +161,7 @@ export async function preparePhotos(
       const image = await decodePhoto(file, signal, false);
 
       try {
-        const scale = Math.min(1, storedSide / Math.max(image.width, image.height));
-        canvas.width = Math.max(1, Math.round(image.width * scale));
-        canvas.height = Math.max(1, Math.round(image.height * scale));
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-        const photo = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, "image/jpeg", 0.8),
-        );
-
-        signal.throwIfAborted();
-
-        if (photo === null || photo.type !== "image/jpeg" || photo.size > storedBytes)
-          throw new Error("Could not prepare photo");
-
-        photos.push(photo);
+        photos.push(await encodePhoto(canvas, context, image, signal));
       } finally {
         image.close();
       }
