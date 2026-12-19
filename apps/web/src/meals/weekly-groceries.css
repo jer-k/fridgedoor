@@ -188,7 +188,6 @@
 }
 
 .weekly-groceries-notice {
-  flex: 1 0 100%;
   border-inline-start: 3px solid var(--fd-orchard-warning);
   padding-inline-start: 0.625rem;
 }
@@ -206,6 +205,12 @@
 .weekly-groceries-footer p,
 .weekly-groceries-footer .editor-actions {
   margin: 0;
+}
+
+.weekly-groceries-footer > p {
+  box-sizing: border-box;
+  flex: 0 0 100%;
+  min-inline-size: 0;
 }
 
 .weekly-groceries-footer .editor-actions {

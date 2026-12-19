@@ -25,14 +25,21 @@ const Choices = Schema.Struct({ selectedIds: sourceIds, pantryExcludedIds: sourc
 
 const Phase = UiSchema.TaggedEnum({
   Editing: {},
-  Preparing: {},
-  Confirming: { payload: WeekGroceriesCommit },
+  Preparing: { retry: Schema.Boolean },
+  Confirming: {
+    payload: WeekGroceriesCommit,
+    checkedAt: Schema.Number,
+    repeatedPress: Schema.Boolean,
+  },
   Sending: { payload: WeekGroceriesCommit },
   Unconfirmed: { payload: WeekGroceriesCommit },
   Sent: { receipt: WeekGroceriesReceipt },
 });
 
-const Problem = Schema.Literals(["changed", "missing", "read", "rejected"]);
+const Problem = Schema.Literals(["changed", "missing", "prepare", "rejected"]);
+
+/** A quick second tap on the same footer button can arrive after preparation completes. */
+const confirmationPressDelayMs = 500;
 
 const Message = UiSchema.TaggedEnum({
   Opened: {},
@@ -53,10 +60,11 @@ const Message = UiSchema.TaggedEnum({
   SelectedUnmatched: {},
   ClearedSelection: {},
   ClickedReview: {},
-  PreparedReview: { payload: WeekGroceriesCommit },
+  PreparedReview: { payload: WeekGroceriesCommit, checkedAt: Schema.Number },
   FailedReview: { problem: Problem },
   ClickedBack: {},
-  ClickedSend: {},
+  ClickedSend: { pointerAt: Schema.NullOr(Schema.Number) },
+  RepeatedEnter: {},
   FailedSend: { problem: Problem },
   UnconfirmedSend: {},
   ReceivedReceipt: { receipt: WeekGroceriesReceipt },
@@ -114,6 +122,7 @@ class PrepareWeekGroceries extends Command.Service<PrepareWeekGroceries>()(
           }
 
           return Message.PreparedReview({
+            checkedAt: performance.now(),
             payload: {
               ...payload,
               selectedIds: choices.selectedIds,
@@ -130,7 +139,7 @@ class PrepareWeekGroceries extends Command.Service<PrepareWeekGroceries>()(
                 ? "missing"
                 : Predicate.isTagged("InvalidWeekGroceries")(error)
                   ? "changed"
-                  : "read",
+                  : "prepare",
             }),
           ),
         ),
@@ -272,30 +281,55 @@ function reviewProblem(
 
   if (problem === "rejected") return problem;
 
-  if (problem === "read" || AsyncResult.isFailure(week) || AsyncResult.isFailure(lists))
-    return "read";
+  if (AsyncResult.isFailure(week) || AsyncResult.isFailure(lists)) return "read";
 
-  return null;
+  return problem;
 }
 
 const FocusReviewHeading = Mount.make(
   "FocusWeeklyGroceriesHeading",
-  { args: { step: Schema.String, destination: Schema.Boolean } },
-  (heading: HTMLElement, _, changes) =>
-    Stream.runForEach(changes, ({ destination }) =>
+  {
+    args: {
+      step: Schema.String,
+      destination: Schema.Boolean,
+      preparing: Schema.Boolean,
+      confirming: Schema.Boolean,
+    },
+  },
+  (heading: HTMLElement, _, changes) => {
+    let wasPreparing = false;
+
+    return Stream.runForEach(changes, ({ destination, preparing, confirming }) =>
       Effect.sync(() => {
+        const finishedPreparing = wasPreparing && !preparing;
+        wasPreparing = preparing;
+        if (preparing) return;
+
         const panel = heading.closest(".weekly-groceries");
-        const select = destination ? panel?.querySelector("select") : undefined;
-        (select ?? heading).focus();
+        if (finishedPreparing || confirming) {
+          const footer = panel?.querySelector(".weekly-groceries-footer");
+          if (!footer?.contains(heading.ownerDocument.activeElement)) {
+            footer
+              ?.querySelector<HTMLButtonElement>("[data-review-action]")
+              ?.focus({ preventScroll: true });
+          }
+          if (!confirming) return;
+        } else {
+          const select = destination ? panel?.querySelector("select") : undefined;
+          (select ?? heading).focus();
+        }
+
         panel?.querySelector(".weekly-groceries-body")?.scrollTo(0, 0);
       }),
-    ).pipe(Effect.as(Component.noop)),
+    ).pipe(Effect.as(Component.noop));
+  },
 );
 
-const problemText: Record<typeof Problem.Type, string> = {
+const problemText: Record<typeof Problem.Type | "read", string> = {
   changed: "The dinner plan or destination changed.",
   missing: "This list is no longer available.",
   read: "Couldn’t check the latest plan and lists.",
+  prepare: "Couldn’t check your selection. Your choices are still here.",
   rejected: "The list couldn’t accept this send.",
 };
 
@@ -306,13 +340,15 @@ function countLabel(count: number, unit: string) {
 function action(
   h: Html.H<Message>,
   label: string,
-  message: Message,
+  message: View.Handler<Message, Html.PointerPayload>,
   options: { primary?: boolean; disabled?: boolean } = {},
 ) {
   return h.button
     .attrs({ type: "button", "aria-disabled": options.disabled ? "true" : undefined })
     .class(options.primary ? "editor-button editor-primary" : "editor-button")
-    .on("click", () => (options.disabled ? undefined : message))
+    .on("click", (event) =>
+      options.disabled ? undefined : Predicate.isFunction(message) ? message(event) : message,
+    )
     .children(label);
 }
 
@@ -533,7 +569,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
       if (observed !== null && latest.reviewVersion !== observed.reviewVersion)
         return $.evolve({ problem: "changed" });
 
-      return problem === "read" || problem === "missing" ? $.evolve({ problem: null }) : $.model;
+      return problem === "missing" ? $.evolve({ problem: null }) : $.model;
     },
     ClickedLatest: ($) => {
       const latest = currentReview($.model, $.queries.week);
@@ -613,6 +649,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
       canEdit($.model) ? $.evolve({ choices: { ...$.model.choices, selectedIds: [] } }) : $.model,
     ClickedReview: ($) => {
       const { start, observed, choices } = $.model;
+      const problem = reviewProblem($.model, $.queries);
 
       if (
         !canEdit($.model) ||
@@ -621,7 +658,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
         !$.model.online ||
         observed.destination.id !== $.model.listId ||
         currentReview($.model, $.queries.week) === undefined ||
-        reviewProblem($.model, $.queries) !== null ||
+        (problem !== null && problem !== "prepare") ||
         choices.selectedIds.length === 0
       )
         return $.model;
@@ -635,26 +672,28 @@ export const WeeklyGroceriesNoDeps = Html.component({
         ),
       };
 
-      return $.evolve({ phase: Phase.Preparing(), problem: null }).run(
-        PrepareWeekGroceries.make({ start, observed, choices: orderedChoices }),
-      );
+      return $.evolve({
+        phase: Phase.Preparing({ retry: problem === "prepare" }),
+        problem: null,
+      }).run(PrepareWeekGroceries.make({ start, observed, choices: orderedChoices }));
     },
-    PreparedReview: ($, { payload }) =>
+    PreparedReview: ($, { payload, checkedAt }) =>
       Phase.guards.Preparing($.model.phase)
-        ? $.evolve({ phase: Phase.Confirming({ payload }) })
+        ? $.evolve({ phase: Phase.Confirming({ payload, checkedAt, repeatedPress: false }) })
         : $.model,
     FailedReview: ($, { problem }) =>
       Phase.guards.Preparing($.model.phase)
         ? $.evolve({
             phase: Phase.Editing(),
-            problem: problem === "read" ? ($.model.problem ?? problem) : problem,
+            problem: problem === "prepare" ? ($.model.problem ?? problem) : problem,
           }).run(RefreshWeekGroceries.make({}))
         : $.model,
     ClickedBack: ($) =>
       Phase.guards.Confirming($.model.phase)
         ? $.evolve({ phase: Phase.Editing(), destinationFocus: 0 })
         : $.model,
-    ClickedSend: ($) => {
+    RepeatedEnter: ($) => $.model,
+    ClickedSend: ($, { pointerAt }) => {
       const { online, phase } = $.model;
 
       if (
@@ -668,6 +707,13 @@ export const WeeklyGroceriesNoDeps = Html.component({
       )
         return $.model;
 
+      if (
+        Phase.guards.Confirming(phase) &&
+        pointerAt !== null &&
+        pointerAt - phase.checkedAt < confirmationPressDelayMs
+      )
+        return $.evolve({ phase: Phase.Confirming({ ...phase, repeatedPress: true }) });
+
       return $.evolve({ phase: Phase.Sending({ payload: phase.payload }) }).run(
         SendWeekGroceries.make({ payload: phase.payload }),
       );
@@ -677,6 +723,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
         ? $.evolve({
             phase: Phase.Editing(),
             problem: $.model.problem === "missing" ? "missing" : problem,
+            destinationFocus: 0,
           }).run(RefreshWeekGroceries.make({}))
         : $.model,
     UnconfirmedSend: ($) =>
@@ -695,34 +742,47 @@ export const WeeklyGroceriesNoDeps = Html.component({
     const editing = canEdit(model) || preparing;
     const confirming = Phase.guards.Confirming(phase);
     const problem = editing || confirming ? reviewProblem(model, h.queries) : null;
-    const ready = online && latest !== undefined && problem === null;
+    const ready = online && latest !== undefined;
     const listName = observed?.destination.name ?? "";
     const priorDestination = observed !== null && observed.destination.id !== listId;
     const destinations = Option.getOrElse(AsyncResult.value(h.queries.lists), () => []);
 
+    const readRecovery = problem === "read" || (latest === undefined && !h.queries.week.waiting);
     const recovery =
       problem === "missing"
         ? action(h, "Choose another list", Message.ClickedChooseList())
-        : problem === "read" || (latest === undefined && !h.queries.week.waiting)
-          ? action(h, "Retry loading", Message.ClickedReload(), {
-              disabled: !online || h.queries.week.waiting || h.queries.lists.waiting,
+        : problem === "prepare" && !readRecovery
+          ? action(h, "Retry review", Message.ClickedReview(), {
+              primary: true,
+              disabled: !ready || choices.selectedIds.length === 0,
             })
-          : action(h, "Load latest review", Message.ClickedLatest(), {
-              disabled: !online || latest === undefined,
-            });
+          : readRecovery
+            ? action(h, "Retry loading", Message.ClickedReload(), {
+                disabled: !online || h.queries.week.waiting || h.queries.lists.waiting,
+              })
+            : action(h, "Load latest review", Message.ClickedLatest(), {
+                disabled: !online || latest === undefined,
+              });
 
     const primaryAction = editing
-      ? action(h, "Review selection", Message.ClickedReview(), {
-          primary: true,
-          disabled: preparing || choices.selectedIds.length === 0 || !ready,
-        })
+      ? action(
+          h,
+          preparing && phase.retry ? "Retry review" : "Review selection",
+          Message.ClickedReview(),
+          {
+            primary: true,
+            disabled: preparing || choices.selectedIds.length === 0 || !ready,
+          },
+        )
       : confirming &&
         action(
           h,
           `Add ${countLabel(phase.payload.selectedIds.length, "item")}`,
-          Message.ClickedSend(),
+          ({ pointerType }) =>
+            Message.ClickedSend({ pointerAt: pointerType === "" ? null : performance.now() }),
           { primary: true, disabled: !ready },
         );
+    const footerAction = problem !== null && !preparing ? recovery : primaryAction;
 
     const footerStatus =
       problem !== null
@@ -730,7 +790,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
             .attr("role", "alert")
             .class("weekly-groceries-notice")
             .children(problemText[problem], !online && " Reconnect to continue.")
-        : !online
+        : !online && !Phase.guards.Sent(phase)
           ? h.p.attr("role", "status").children("You’re offline. Reconnect to continue.")
           : preparing
             ? h.p.attr("role", "status").children("Checking your selection…")
@@ -774,6 +834,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
                                   ? `editing-${model.reviewStep}-${destinationFocus}`
                                   : phase._tag,
                                 destination: editing && destinationFocus > 0,
+                                preparing,
+                                confirming,
                               }),
                             ),
                           ),
@@ -878,7 +940,13 @@ export const WeeklyGroceriesNoDeps = Html.component({
                           observed !== null &&
                           h.section.children(
                             h.h3(`Add to ${listName}`),
-                            h.p("Each selected line makes a separate list item."),
+                            h.p
+                              .attr("aria-live", "polite")
+                              .children(
+                                phase.repeatedPress
+                                  ? "Review the selected lines, then press Add again."
+                                  : "Each selected line makes a separate list item.",
+                              ),
                             ingredientGroups(h, observed, phase.payload, locale, true, true),
                           ),
                         Phase.guards.Sending(phase) &&
@@ -897,24 +965,39 @@ export const WeeklyGroceriesNoDeps = Html.component({
                             ),
                       ),
                     h.footer.class("weekly-groceries-footer").children(
-                      footerStatus,
+                      footerStatus && footerStatus.key("status"),
                       confirming &&
-                        problem === null &&
-                        action(h, "Back to ingredients", Message.ClickedBack()),
-                      h.div.class("editor-actions editor-action-pair").children(
-                        canDismiss(model) &&
-                          dialog
-                            .close(h.button.class("editor-button"))
-                            .children(Phase.guards.Sent(phase) ? "Done" : "Close"),
-                        problem !== null && !preparing ? recovery : primaryAction,
-                        Phase.guards.Unconfirmed(phase) &&
-                          action(h, "Close without confirming", Message.ClosedUnconfirmed()),
-                        Phase.guards.Unconfirmed(phase) &&
-                          action(h, "Retry add", Message.ClickedSend(), {
-                            primary: true,
-                            disabled: !online,
-                          }),
-                      ),
+                        action(h, "Back to ingredients", Message.ClickedBack()).key("back"),
+                      h.div
+                        .key("actions")
+                        .class("editor-actions editor-action-pair")
+                        .children(
+                          (canDismiss(model) || preparing) &&
+                            dialog
+                              .close(h.button.class("editor-button"))
+                              .key("close")
+                              .attr("aria-disabled", preparing ? "true" : undefined)
+                              .children(Phase.guards.Sent(phase) ? "Done" : "Close"),
+                          footerAction &&
+                            footerAction
+                              .key("primary")
+                              .attr("data-review-action", "")
+                              .on(
+                                "keydown",
+                                ({ key, repeat }) =>
+                                  key === "Enter" && repeat ? Message.RepeatedEnter() : undefined,
+                                { preventDefault: true },
+                              ),
+                          Phase.guards.Unconfirmed(phase) &&
+                            action(h, "Close without confirming", Message.ClosedUnconfirmed()).key(
+                              "close-unconfirmed",
+                            ),
+                          Phase.guards.Unconfirmed(phase) &&
+                            action(h, "Retry add", Message.ClickedSend({ pointerAt: null }), {
+                              primary: true,
+                              disabled: !online,
+                            }).key("retry"),
+                        ),
                     ),
                   ),
               ),

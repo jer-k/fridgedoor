@@ -192,6 +192,7 @@ test("keeps live recovery within reach partway down a short 320px review", async
   await pressEnabled(retry);
   await expect(reason).toHaveCount(0);
   await expect(submit).toBeEnabled();
+  await expect(submit).toBeFocused();
 
   await expect(
     await request.post(`${listUrl}/items`, { data: { id: "active-c", text: "2 limes" } }),
@@ -246,6 +247,83 @@ test("keeps live recovery within reach partway down a short 320px review", async
   await expectNoHorizontalOverflow(page);
 });
 
+test("keeps keyboard focus and recovery in the footer when a selection check fails", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const listUrl = await seed(request, emptyHousehold);
+  const preparing = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let failPreparation = true;
+  await page.route(`${emptyHousehold}/api/dinner-groceries/review`, async (route) => {
+    const { pantryExcludedIds } = route.request().postDataJSON();
+    if (failPreparation && pantryExcludedIds.length > 0) {
+      preparing.resolve();
+      await release.promise;
+      await route.fulfill({ status: 503 });
+    } else {
+      await route.continue();
+    }
+  });
+
+  await page.setViewportSize({ width: 320, height: 360 });
+  await page.goto(`${emptyHousehold}/meals?date=${monday}&density=wall`);
+  await pressEnabled(launch(page));
+
+  const review = dialog(page);
+  const close = review.getByRole("button", { name: "Close", exact: true });
+  const selection = review.getByRole("button", { name: "Review selection" });
+  const retry = review.getByRole("button", { name: "Retry review" });
+  const add = review.getByRole("checkbox", { name: /^Add 2 limes, .*December 14.*Line 1$/ });
+  const pantry = review.getByRole("checkbox", {
+    name: /^In pantry, 2 limes, .*December 14.*Line 2$/,
+  });
+  await review.getByRole("combobox", { name: "Destination list" }).selectOption(groceriesId);
+  await add.press("Space");
+  await pantry.press("Space");
+
+  await pressEnabled(selection);
+  await preparing.promise;
+  try {
+    await expect(selection).toBeDisabled();
+    await expect(selection).toBeFocused();
+    await expect(close).toBeDisabled();
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(review).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(selection).toBeFocused();
+  } finally {
+    release.resolve();
+  }
+
+  await expect(review.getByRole("alert")).toHaveText(/Couldn’t check your selection/);
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expectNoHorizontalOverflow(page);
+  await expect(add).toBeChecked();
+  await expect(pantry).toBeChecked();
+
+  failPreparation = false;
+  await pressEnabled(retry);
+  await expect(review.getByRole("button", { name: "Add 1 item" })).toBeFocused();
+  const back = review.getByRole("button", { name: "Back to ingredients" });
+  await back.focus();
+  await expect(
+    await request.post(`${listUrl}/items`, { data: { id: "active-c", text: "2 limes" } }),
+  ).toBeOK();
+  await expect(review.getByRole("alert")).toHaveText(/destination changed/);
+  await expect(back).toBeFocused();
+  await expect(review.getByRole("button", { name: "Load latest review" })).toBeInViewport({
+    ratio: 1,
+  });
+  await expectNoHorizontalOverflow(page);
+});
+
 test("retries the exact weekly request after a lost receipt and a peer plan change @pg", async ({
   page,
   request,
@@ -274,7 +352,7 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
     await route.abort();
   });
 
-  await review.getByRole("button", { name: "Add 2 items" }).click();
+  await pressEnabled(review.getByRole("button", { name: "Add 2 items" }));
   await expect(review.getByRole("alert")).toHaveText(/Couldn’t confirm/);
   expect(readList(await (await request.get(listUrl)).json()).items).toHaveLength(4);
   await page.keyboard.press("Escape");

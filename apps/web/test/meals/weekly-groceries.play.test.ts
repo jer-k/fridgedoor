@@ -2,7 +2,7 @@ import { assert, expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { HttpClient } from "effect/http";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { WeeklyGroceries } from "../../src/meals/weekly-groceries.ts";
 import {
   firstLime,
@@ -47,7 +47,7 @@ it.effect(
           reviews.some(({ pantryExcludedIds }) => pantryExcludedIds.includes(secondLime)),
         ).toBe(true);
 
-        yield* play.click(button("Add 2 items"));
+        yield* play.fire(button("Add 2 items"), "click", { pointerType: "" });
         yield* play.expect(HtmlLocator.role("alert")).toHaveText(/Couldn’t confirm/);
         const sent = commits[0];
         assert.isDefined(sent);
@@ -58,7 +58,9 @@ it.effect(
         state.snapshot = { ...state.snapshot, reviewVersion: "c".repeat(64), ingredients: [] };
         yield* play.click(button("Retry add"));
         expect(commits).toEqual([sent, sent]);
+        play.root.send({ _tag: "ChangedConnectivity", online: false });
         yield* play.expect(HtmlLocator.role("status")).toHaveText("2 items added to Groceries.");
+        yield* play.expect(Locator.text("Reconnect to continue")).toBeAbsent();
       }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, http)));
     }).pipe(Effect.provide(TestHost.layer())),
 );
@@ -92,7 +94,7 @@ it.effect("requires a fresh selection after a commit conflict reorders a recipe"
         })),
       };
 
-      yield* play.click(button("Add 2 items"));
+      yield* play.fire(button("Add 2 items"), "click", { pointerType: "" });
       yield* play.expect(HtmlLocator.role("alert")).toHaveText(/destination changed/);
       yield* play.click(button("Load latest review"));
       yield* play.expect(HtmlLocator.role("status")).toHaveText(/2 choices cleared/);
@@ -104,7 +106,7 @@ it.effect("requires a fresh selection after a commit conflict reorders a recipe"
       yield* play.click(first);
       yield* play.click(button("Review selection"));
       state.reject = false;
-      yield* play.click(button("Add 2 items"));
+      yield* play.fire(button("Add 2 items"), "click", { pointerType: "" });
       expect(commits[1]?.selectedIds).toEqual([newId, soupLime]);
       expect(commits[1]?.pantryExcludedIds).toEqual([]);
       expect(commits[1]?.requestId).not.toBe(commits[0]?.requestId);
@@ -113,11 +115,13 @@ it.effect("requires a fresh selection after a commit conflict reorders a recipe"
 );
 
 it.effect(
-  "clears a failed prepare after a good read and explicitly closes an unconfirmed send",
+  "keeps a failed selection check actionable after a good read and guards rapid confirmation",
   () =>
     Effect.gen(function* () {
       const { state, commits, http } = weekFixture();
       const selection = button("Review selection");
+      const retry = button("Retry review");
+      const add = button("Add 1 item");
       const alert = HtmlLocator.role("alert");
       const dialog = HtmlLocator.role("dialog", { name: /weekly groceries/i });
 
@@ -130,13 +134,23 @@ it.effect(
 
         state.failPantryReview = true;
         yield* play.click(selection);
-        yield* play.expect(alert).toBeAbsent();
+        yield* play.expect(alert).toHaveText(/Couldn’t check your selection/);
+        yield* play.expect(retry).toBeFocused();
+        yield* play.expect(retry).toBeDisabled(false);
         expect(commits).toHaveLength(0);
 
         state.failPantryReview = false;
         state.loseResponse = true;
-        yield* play.click(selection);
-        yield* play.click(button("Add 1 item"));
+        yield* play.click(retry);
+        yield* play.expect(add).toBeFocused();
+        const confirmation = play.root.model()?.phase;
+        assert(confirmation?._tag === "Confirming");
+        play.root.send({ _tag: "ClickedSend", pointerAt: confirmation.checkedAt + 100 });
+        yield* play
+          .expect(Locator.text("Review the selected lines, then press Add again."))
+          .toExist();
+        expect(commits).toHaveLength(0);
+        yield* play.fire(add, "click", { pointerType: "" });
         yield* play.expect(alert).toHaveText(/Items may already be there/);
         yield* play.click(button("Close without confirming"));
         yield* play.expect(dialog).toBeAbsent();
