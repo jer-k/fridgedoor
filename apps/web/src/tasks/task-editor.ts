@@ -548,27 +548,31 @@ export const TaskEditorNoDeps = Html.component({
                           notice === null
                             ? null
                             : h.p.class("editor-error").attr("role", "alert").children(notice),
-                          h.div.class("editor-actions").children(
+                          h.div.class("editor-actions editor-action-groups").children(
                             task === null
                               ? null
-                              : ConfirmDelete(h, {
-                                  kind: "task",
-                                  name: task.title,
-                                  open: confirming,
-                                  busy: writeDisabled,
-                                  requested: TaskEditorMessage.RequestedOpenDeleteDialog(),
-                                  dismissed: TaskEditorMessage.RequestedCloseDeleteDialog(),
-                                  confirmed: TaskEditorMessage.ConfirmedDelete(),
-                                }),
-                            drawer
-                              .close(h.button.class("editor-button"))
-                              .disabled(busy)
-                              .children("Cancel"),
-                            h.button
-                              .class("editor-button editor-primary")
-                              .attr("type", "submit")
-                              .disabled(writeDisabled)
-                              .children(busy ? "Saving…" : "Save task"),
+                              : h.div.class("editor-destructive-actions").children(
+                                  ConfirmDelete(h, {
+                                    kind: "task",
+                                    name: task.title,
+                                    open: confirming,
+                                    busy: writeDisabled,
+                                    requested: TaskEditorMessage.RequestedOpenDeleteDialog(),
+                                    dismissed: TaskEditorMessage.RequestedCloseDeleteDialog(),
+                                    confirmed: TaskEditorMessage.ConfirmedDelete(),
+                                  }),
+                                ),
+                            h.div.class("editor-action-pair").children(
+                              drawer
+                                .close(h.button.class("editor-button"))
+                                .disabled(busy)
+                                .children("Cancel"),
+                              h.button
+                                .class("editor-button editor-primary")
+                                .attr("type", "submit")
+                                .disabled(writeDisabled)
+                                .children(busy ? "Saving…" : "Save task"),
+                            ),
                           ),
                         ),
                 ),

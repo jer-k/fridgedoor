@@ -616,7 +616,7 @@ function removalConfirmation(
               ),
             failure !== null &&
               h.p.class("event-editor-error").attr("role", "alert").children(removalError(failure)),
-            h.div.class("event-editor-actions").children(
+            h.div.class("editor-confirm-actions").children(
               dialog
                 .initialFocus(dialog.close(h.button.class("calendar-action")))
                 .disabled(saving)
@@ -951,6 +951,14 @@ export const LocalEventEditorNoDeps = Html.component({
     );
 
     const calendar = localCalendars.find(({ value }) => value.id === draft.calendarId);
+
+    const removalOptions =
+      calendar === undefined
+        ? []
+        : EventRemovalScope.literals.filter((option) =>
+            removalAvailable(option, original, recurrenceId),
+          );
+
     const choosingScope = recurrenceId !== undefined && scope === null;
     const confirmingRemoval = removal?.open === true;
     const removalFocusId = h.id("event-removal-confirmation");
@@ -1073,11 +1081,10 @@ export const LocalEventEditorNoDeps = Html.component({
                     !confirmingRemoval &&
                       notice !== null &&
                       h.p.class("event-editor-error").attr("role", "alert").children(notice),
-                    h.div.class("event-editor-actions").children(
-                      calendar !== undefined &&
-                        EventRemovalScope.literals
-                          .filter((option) => removalAvailable(option, original, recurrenceId))
-                          .map((option) =>
+                    h.div.class("editor-action-groups").children(
+                      removalOptions.length > 0 &&
+                        h.div.class("editor-destructive-actions").children(
+                          removalOptions.map((option) =>
                             h.button
                               .class("calendar-action event-editor-remove")
                               .attrs({
@@ -1093,25 +1100,28 @@ export const LocalEventEditorNoDeps = Html.component({
                               .on("click", Message.ChoseRemoval({ scope: option }))
                               .children(removalCopy[option].action),
                           ),
-                      drawer
-                        .close(h.button.class("calendar-action"))
-                        .attrs({
-                          id: h.id("close-event-editor"),
-                          "data-final-focus": focusEditorClose ? removalFocusId : undefined,
-                        })
-                        .disabled(saving)
-                        .children("Cancel"),
-                      h.button
-                        .class("calendar-action event-editor-save")
-                        .attr("type", "submit")
-                        .disabled(
-                          saving ||
-                            choosingScope ||
-                            uid === null ||
-                            calendar === undefined ||
-                            freezesSave(failure),
-                        )
-                        .children(saving && !confirmingRemoval ? "Saving…" : "Save event"),
+                        ),
+                      h.div.class("editor-action-pair").children(
+                        drawer
+                          .close(h.button.class("calendar-action"))
+                          .attrs({
+                            id: h.id("close-event-editor"),
+                            "data-final-focus": focusEditorClose ? removalFocusId : undefined,
+                          })
+                          .disabled(saving)
+                          .children("Cancel"),
+                        h.button
+                          .class("calendar-action event-editor-save")
+                          .attr("type", "submit")
+                          .disabled(
+                            saving ||
+                              choosingScope ||
+                              uid === null ||
+                              calendar === undefined ||
+                              freezesSave(failure),
+                          )
+                          .children(saving && !confirmingRemoval ? "Saving…" : "Save event"),
+                      ),
                     ),
                   ),
               ),

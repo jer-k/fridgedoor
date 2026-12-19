@@ -97,7 +97,7 @@ test("cancels the selected moved occurrence with its original key", async ({
   page,
   request,
   calendar,
-}) => {
+}, testInfo) => {
   const uid = allocateAppEventUid();
   const recurrenceId = date("2026-12-11");
   const start = date(day);
@@ -112,14 +112,35 @@ test("cancels the selected moved occurrence with its original key", async ({
     },
     overrides: [moved],
   });
-  await page.goto(calendar.pageUrl);
+  const wall = testInfo.project.name.includes("wall");
+
+  await page.goto(`${calendar.pageUrl}${wall ? "&density=wall" : ""}`);
   const editor = await openEditor(page, "Moved bike ride");
   await expect(editor.getByRole("button", { name: "Delete entire series" })).toBeEnabled();
+
+  const [cancel, save] = await Promise.all([
+    editor.getByRole("button", { name: "Cancel", exact: true }).boundingBox(),
+    editor.getByRole("button", { name: "Save event" }).boundingBox(),
+  ]);
+
+  expect(save).toMatchObject({ y: cancel?.y });
+
   await editor.getByRole("button", { name: "Cancel this occurrence" }).click();
 
   const confirm = page.getByRole("dialog", { name: "Cancel this occurrence?" });
+  const back = confirm.getByRole("button", { name: "Back to edit" });
+  const remove = confirm.getByRole("button", { name: "Cancel occurrence", exact: true });
+
   await expect(confirm.getByText("Moved bike ride", { exact: false })).toBeVisible();
-  await confirm.getByRole("button", { name: "Cancel occurrence", exact: true }).click();
+  await expect(back).toBeFocused();
+
+  for (const action of [back, remove]) {
+    const bounds = await action.boundingBox();
+    expect(bounds?.width).toBeGreaterThanOrEqual(wall ? 56 : 44);
+    expect(bounds?.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+  }
+
+  await remove.click();
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Moved bike ride/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Daily bike ride/ })).toBeVisible();

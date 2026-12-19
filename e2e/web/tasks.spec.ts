@@ -382,10 +382,16 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await edit.getByRole("button", { name: "Save task" }).tap();
   await page.getByRole("button", { name: updated, exact: true }).tap();
   await edit.getByRole("button", { name: "Delete task" }).tap();
-  await page
-    .getByRole("alertdialog", { name: "Delete task?" })
-    .getByRole("button", { name: "Confirm delete" })
-    .tap();
+  const confirm = page.getByRole("alertdialog", { name: "Delete task?" });
+
+  await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await expect(page.locator(".editor-backdrop:visible")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  const deleteTask = edit.getByRole("button", { name: "Delete task" });
+
+  await expect(deleteTask).toBeFocused();
+  await deleteTask.tap();
+  await confirm.getByRole("button", { name: "Confirm delete" }).tap();
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("button", { name: updated, exact: true })).toHaveCount(0);
 
@@ -428,10 +434,11 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await page.getByRole("button", { name: "Views", exact: true }).tap();
   await page.getByRole("menuitem", { name: "Edit view" }).tap();
   await settings.getByRole("button", { name: "Delete view" }).tap();
-  await page
-    .getByRole("alertdialog", { name: "Delete view?" })
-    .getByRole("button", { name: "Confirm delete" })
-    .tap();
+  const deleteView = page.getByRole("alertdialog", { name: "Delete view?" });
+
+  await expect(deleteView.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(page.locator(".editor-backdrop:visible")).toHaveCount(2);
+  await deleteView.getByRole("button", { name: "Confirm delete" }).tap();
   await expect(settings).toHaveCount(0);
   await expect(page.getByRole("tab", { name: renamed, exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "By person" })).toHaveAttribute(

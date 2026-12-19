@@ -854,6 +854,51 @@ body {
   margin-block-start: 1rem;
 }
 
+.editor-action-groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.25rem;
+}
+
+.editor-destructive-actions,
+.editor-action-pair,
+.editor-confirm-actions {
+  display: flex;
+  max-inline-size: 100%;
+  gap: 0.5rem;
+}
+
+.editor-destructive-actions {
+  flex-wrap: wrap;
+  margin-inline-end: auto;
+}
+
+.editor-action-pair {
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.editor-confirm-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+:is(.editor-destructive-actions, .editor-action-pair, .editor-confirm-actions)
+  :is(.editor-button, .calendar-action) {
+  box-sizing: border-box;
+  min-inline-size: var(--fd-orchard-target-size);
+  max-inline-size: 100%;
+  min-block-size: max(var(--task-target, 0px), var(--fd-orchard-target-size));
+  overflow-wrap: break-word;
+}
+
+.task-delete-confirmation {
+  overflow-wrap: anywhere;
+}
+
 .editor-button,
 .editor-chip {
   min-inline-size: 44px;
