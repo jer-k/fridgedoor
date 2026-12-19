@@ -397,7 +397,7 @@ for (const { dialect, database } of databases) {
             const { displays } = yield* HttpApiClient.make(FridgedoorApi);
             const sql = yield* SqlClient.SqlClient;
             const params = { id: SecureRandom.uuidV4Unsafe() };
-            const saved = customTodayWidgets.filter(({ id }) => id !== "agenda");
+            const saved = customTodayWidgets.filter(({ id }) => id !== "announcements");
             yield* sql`INSERT INTO ${sql(todayLayoutsTable)} (id, version, widgets)
                      VALUES (${params.id}, 4, ${JSON.stringify(saved)})`;
 
@@ -406,7 +406,10 @@ for (const { dialect, database } of databases) {
               id: params.id,
               version: 4,
               customized: true,
-              widgets: [...saved, ...defaultTodayWidgets.filter(({ id }) => id === "agenda")],
+              widgets: [
+                ...saved,
+                ...defaultTodayWidgets.filter(({ id }) => id === "announcements"),
+              ],
             });
             assert.deepEqual(
               yield* displays.updateTodayLayout({ params, payload: layout }),
@@ -510,7 +513,7 @@ for (const { dialect, database } of databases) {
             { version: 0, widgets: [...customTodayWidgets, first] },
             {
               version: 0,
-              widgets: [{ ...first, id: "announcements" }, ...customTodayWidgets.slice(1)],
+              widgets: [{ ...first, id: "unknown-widget" }, ...customTodayWidgets.slice(1)],
             },
             {
               version: 0,

@@ -116,6 +116,7 @@ widgets. Use it to populate an editor.
 | `countdown`      | Next countdown                   | `standard`   |
 | `agenda`         | Today’s agenda                   | `standard`   |
 | `chores`         | Chore progress                   | `standard`   |
+| `announcements`  | Shared household announcements   | `standard`   |
 
 Each widget has `id`, `visible`, and `size`. For a custom layout, `standard`
 occupies one column and `wide` spans the full row where there is room for two
