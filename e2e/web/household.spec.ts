@@ -634,11 +634,26 @@ test.describe("Today dashboard", () => {
     const overview = page.locator(".today-overview");
     const calendarPanel = page.getByRole("region", { name: "On the calendar" });
     const date = "Wednesday, December 2, 2026";
+    const dateButton = calendarPanel.getByRole("button", { name: date });
+    const ada = overview.getByRole("radio", { name: "Ada" });
 
     await expectOrchardBeside(overview, today);
     await expect(overview.getByText(date, { exact: true })).toBeHidden();
     await expect(calendarPanel.getByRole("heading", { level: 3, name: date })).toBeVisible();
-    await expect(calendarPanel.getByRole("button", { name: date })).toBeVisible();
+    await expect(dateButton).toBeVisible();
+    await expect(dateButton.getByText("Today", { exact: true })).toBeHidden();
+    const [buttonBox, dateBox] = await Promise.all([
+      dateButton.boundingBox(),
+      dateButton.getByText(date, { exact: true }).boundingBox(),
+    ]);
+    expect(
+      Math.abs(dateBox!.y + dateBox!.height / 2 - (buttonBox!.y + buttonBox!.height / 2)),
+    ).toBeLessThan(1);
+    expect(
+      await ada.evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
+      ),
+    ).toBeGreaterThan(10);
     await expect(calendarPanel).toHaveCSS("border-top-width", "1px");
     await expect(calendarPanel.getByRole("region", { name: "Agenda" })).toHaveCSS(
       "border-top-width",

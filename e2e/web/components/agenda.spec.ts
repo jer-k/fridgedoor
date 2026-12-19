@@ -22,6 +22,17 @@ test("aligns event titles and keeps touch targets usable on a narrow phone", asy
   expect((await workshop.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   expect((await sale.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
+  for (const clock of ["9:30 AM", "11:00 AM"]) {
+    const label = workshop.getByText(clock, { exact: true });
+    const lines = await label.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    });
+
+    expect(lines).toBe(1);
+  }
+
   const workshopTitle = await workshop.getByText("Pottery workshop", { exact: true }).boundingBox();
   const saleTitle = await sale.getByText("Library book sale", { exact: true }).boundingBox();
   expect(workshopTitle?.x).toBe(saleTitle?.x);
@@ -49,8 +60,18 @@ test("roves across wall Agenda days and activates a continuation with the keyboa
 
   await expect(agenda).toHaveCSS("font-size", "22px");
   await expect(sunday).toHaveAttribute("aria-current", "date");
-  expect((await sunday.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await expect(sunday.getByText("Today", { exact: true })).toBeVisible();
+  const [buttonBox, dateBox] = await Promise.all([
+    sunday.boundingBox(),
+    sunday.getByText("Sunday, October 18, 2026", { exact: true }).boundingBox(),
+  ]);
+  expect(
+    Math.abs(dateBox!.y + dateBox!.height / 2 - (buttonBox!.y + buttonBox!.height / 2)),
+  ).toBeLessThan(1);
+  expect(buttonBox?.height).toBeGreaterThanOrEqual(56);
   expect((await secondTrain.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await expect(firstTrain.getByText("10:30 PM", { exact: true })).toBeVisible();
+  await expect(secondTrain.getByText("7:15 AM", { exact: true })).toBeVisible();
 
   await sunday.focus();
   await page.keyboard.press("ArrowRight");

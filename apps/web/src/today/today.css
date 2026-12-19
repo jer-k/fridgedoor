@@ -310,11 +310,6 @@
 }
 
 @container today (max-width: 30rem) {
-  .today-dashboard[data-density="standard"] .fd-member-picker-option {
-    padding-inline: 0.375em;
-    gap: 0.3em;
-  }
-
   .today-hero .fd-up-next-card,
   .today-hero .today-action {
     font-size: var(--fd-orchard-touch-text);
