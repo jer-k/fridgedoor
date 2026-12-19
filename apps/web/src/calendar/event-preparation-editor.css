@@ -18,6 +18,11 @@
   min-inline-size: 0;
 }
 
+.event-preparation-editor form p {
+  color: var(--fd-orchard-muted);
+  overflow-wrap: anywhere;
+}
+
 .event-preparation-editor select {
   inline-size: 100%;
   min-block-size: var(--fd-orchard-target-size);

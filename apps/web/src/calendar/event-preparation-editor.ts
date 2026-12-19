@@ -291,6 +291,7 @@ export const EventPreparationEditorNoDeps = Html.component({
     const { members } = h.props;
     const heading = h.id("preparation-heading");
     const input = h.id("preparation-slot");
+    const summary = h.id("preparation-selection");
     const picked = draft === null ? "" : choiceKey(draft.choice);
     const options = eligible?.choices ?? [];
     const hasPicked = draft !== null && options.some((item) => choiceKey(item) === picked);
@@ -304,6 +305,18 @@ export const EventPreparationEditorNoDeps = Html.component({
       (!current?.canLink || !sameRevisions(draft.base, current) || (aligned && !hasPicked));
 
     const review = staleDraft || issue !== null;
+    const canSubmit = !busy && !review && aligned && hasPicked;
+
+    const selection =
+      canSubmit &&
+      draft !== null &&
+      members.some(
+        ({ id, version }) =>
+          id === draft.choice.target.memberId && version === draft.choice.target.memberVersion,
+      )
+        ? draft.choice
+        : null;
+
     const outOfSync = current?.canLink && eligible !== null && !sameRevisions(current, eligible);
 
     const loadFailed =
@@ -382,10 +395,13 @@ export const EventPreparationEditorNoDeps = Html.component({
                     .children(optionLabel(choice)),
                 ),
               ),
+            selection !== null &&
+              h.p.id(summary).attr("dir", "auto").children(optionLabel(selection)),
             action
               .attrs({
                 type: "submit",
-                "aria-disabled": busy || review || !aligned || !hasPicked ? "true" : undefined,
+                "aria-describedby": selection === null ? undefined : summary,
+                "aria-disabled": canSubmit ? undefined : "true",
               })
               .children("Link chore"),
           ),

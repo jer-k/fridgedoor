@@ -147,6 +147,18 @@ test("protects a preparation selection through a conflict and retries an uncerta
   const url = await seed(request, emptyHousehold, 3);
   const prepUrl = `${url}/preparation`;
 
+  const sameTitle = {
+    id: "second-bag",
+    title: task.title,
+    assignees: [jules.id],
+    completion: "each",
+    partsOfDay: [],
+    position: 3,
+    schedule: OnceSchedule.make({}),
+  } satisfies TaskDetails & { readonly id: string };
+
+  await expect(await request.post(`${emptyHousehold}/api/tasks`, { data: sameTitle })).toBeOK();
+
   const recurrence = await addEvent(
     request,
     emptyHousehold,
@@ -181,7 +193,11 @@ test("protects a preparation selection through a conflict and retries an uncerta
   const choice = region.getByRole("combobox", { name: "Personal chore" });
   const save = region.getByRole("button", { name: "Link chore" });
   await travel.fill("35");
+  await expect(save).not.toHaveAttribute("aria-describedby");
+  await choice.selectOption({ label: "Pack swim bag · Jules" });
+  await expect(save).toHaveAccessibleDescription("Pack swim bag · Jules");
   await choice.selectOption({ label: "Pack swim bag · Robin" });
+  await expect(save).toHaveAccessibleDescription("Pack swim bag · Robin");
   expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const chosen = await choice.inputValue();
   await save.press("Enter");
@@ -190,9 +206,11 @@ test("protects a preparation selection through a conflict and retries an uncerta
   await expect(travel).toHaveValue("35");
   await expect(region.getByText(another.title, { exact: true })).toBeVisible();
   await expect(save).toBeDisabled();
+  await expect(save).not.toHaveAttribute("aria-describedby");
 
   await region.getByRole("button", { name: "Review latest preparation" }).tap();
   await expect(choice).toHaveValue(chosen);
+  await expect(save).toHaveAccessibleDescription("Pack swim bag · Robin");
   await save.press("Enter");
   await expect(region.getByRole("alert")).toContainText("couldn’t be confirmed");
   await region.getByRole("button", { name: "Retry preparation change" }).tap();
