@@ -19,17 +19,39 @@ const name = text.check(Schema.isMaxLength(200));
 
 const ingredients = Schema.Array(ListItemText).check(Schema.isMaxLength(100));
 
+const instructions = Schema.Array(text.check(Schema.isMaxLength(2000))).check(
+  Schema.isMaxLength(100),
+);
+
+const prepMinutes = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1440 }));
+
+const portions = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }));
+
 /** Client-assigned meal identifier, stable across retries and safe to use in a URL path. */
 export const MealId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/));
 
-/** Full meal replacement. Omitted ingredient lines are equivalent to an empty list. */
-export const MealDetails = Schema.Struct({ name, ingredients: Schema.optionalKey(ingredients) });
+/** Meal write. Omit ingredients to empty them. Omit recipe fields to preserve them on update. */
+export const MealDetails = Schema.Struct({
+  name,
+  ingredients: Schema.optionalKey(ingredients),
+  instructions: Schema.optionalKey(instructions),
+  prepMinutes: Schema.optionalKey(Schema.NullOr(prepMinutes)),
+  portions: Schema.optionalKey(Schema.NullOr(portions)),
+});
 
 /** Decoded details for a meal create or update. */
 export type MealDetails = typeof MealDetails.Type;
 
-/** Reusable meal with its own opaque revision and ordered, unparsed ingredient lines. */
-export const Meal = Schema.Struct({ id: MealId, name, ingredients, version });
+/** Versioned reusable meal with optional recipe details and ordered, unparsed ingredient lines. */
+export const Meal = Schema.Struct({
+  id: MealId,
+  name,
+  ingredients,
+  instructions: Schema.optionalKey(instructions),
+  prepMinutes: Schema.optionalKey(prepMinutes),
+  portions: Schema.optionalKey(portions),
+  version,
+});
 
 /** Decoded meal as returned by the library and by dinners referencing it. */
 export type Meal = typeof Meal.Type;

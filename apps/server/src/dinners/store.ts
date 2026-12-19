@@ -7,23 +7,60 @@ import {
   type DinnerWrite,
   type MealDetails,
 } from "@fridgedoor/domain/dinners";
-import { Array as Arr, Context, Effect, Layer, Order, Schema } from "effect";
+import { Array as Arr, Context, Effect, Layer, Order, Schema, type Types } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, type Statement } from "effect/sql";
 import { Temporal } from "temporal-polyfill";
 import { dinnersTable, mealsTable } from "../migrations/index.ts";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 
+const mealContent = Meal.mapFields(({ id: _id, version: _version, ...fields }) => fields);
+
+type MealContent = typeof mealContent.Type;
+
+const recipeKeys = ["instructions", "prepMinutes", "portions"] as const;
+
+const recipeFields = Schema.Array(Schema.Literals(recipeKeys));
+
 const mealData = Schema.fromJsonString(
   Schema.Struct({
-    name: Meal.fields.name,
-    ingredients: Meal.fields.ingredients,
+    ...mealContent.fields,
+    writtenRecipeFields: Schema.optionalKey(recipeFields),
   }),
 );
 
 const decodeMealData = Schema.decodeEffect(mealData);
 
 const encodeMealData = Schema.encodeEffect(mealData);
+
+const sameMealContent = Schema.toEquivalence(mealContent);
+
+const sameRecipeFields = Schema.toEquivalence(recipeFields);
+
+const suppliedRecipeFields = (details: MealDetails) =>
+  recipeKeys.filter((field) => Object.hasOwn(details, field));
+
+const mergeMealDetails = (details: MealDetails, current?: MealContent): MealContent => {
+  const content: Types.Mutable<MealContent> = {
+    name: details.name,
+    ingredients: details.ingredients ?? [],
+  };
+
+  const instructions = details.instructions ?? current?.instructions;
+
+  const prepMinutes =
+    details.prepMinutes === undefined ? current?.prepMinutes : details.prepMinutes;
+
+  const portions = details.portions === undefined ? current?.portions : details.portions;
+
+  if (instructions?.length) content.instructions = instructions;
+
+  if (prepMinutes != null) content.prepMinutes = prepMinutes;
+
+  if (portions != null) content.portions = portions;
+
+  return content;
+};
 
 interface Revision {
   readonly version: string;
@@ -47,7 +84,28 @@ const matchesWrite = (row: Revision, expected: string | null) =>
   row.version === expected || row.previous_version === expected;
 
 const readMeal = Effect.fn(function* (id: string, data: string, version: string) {
-  return { id, ...(yield* decodeMealData(data)), version };
+  const { writtenRecipeFields: _writtenRecipeFields, ...content } = yield* decodeMealData(data);
+
+  return { id, ...content, version };
+});
+
+/** Match the applied revision and recipe field presence before comparing the saved values. */
+const replayMeal = Effect.fn(function* (
+  row: MealRow,
+  details: MealDetails,
+  expected: string | null,
+) {
+  const { writtenRecipeFields, ...content } = yield* decodeMealData(row.data);
+
+  if (
+    row.previous_version !== expected ||
+    !sameRecipeFields(writtenRecipeFields ?? [], suppliedRecipeFields(details)) ||
+    !sameMealContent(content, mergeMealDetails(details, expected === null ? undefined : content))
+  ) {
+    return yield* new Conflict({ id: row.id });
+  }
+
+  return { id: row.id, ...content, version: row.version };
 });
 
 const readDinner = Effect.fn(function* (
@@ -109,49 +167,78 @@ const makeDinnerStore = Effect.gen(function* () {
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
   );
 
-  const writeMeal = Effect.fn(
-    function* (id: string, details: MealDetails, expected: string | null) {
+  const persistMeal = Effect.fn(function* (statement: Statement.Statement<{ id: string }>) {
+    const [written] = yield* statement;
+
+    if (written !== undefined) yield* notify;
+
+    return written;
+  }, sql.withTransaction);
+
+  const createMeal = Effect.fn(
+    function* (id: string, details: MealDetails) {
+      const content = mergeMealDetails(details);
+
       const data = yield* encodeMealData({
-        name: details.name,
-        ingredients: details.ingredients ?? [],
+        ...content,
+        writtenRecipeFields: suppliedRecipeFields(details),
       });
 
       const version = SecureRandom.uuidV4Unsafe();
 
-      const [written] =
-        expected === null
-          ? yield* sql<MealRow>`
-          INSERT INTO ${meals} (id, data, version) VALUES (${id}, ${data}, ${version})
-          ON CONFLICT (id) DO NOTHING RETURNING id, data, version, previous_version
-        `
-          : yield* sql<MealRow>`
-          UPDATE ${meals} SET data = ${data}, previous_version = version, version = ${version}
-          WHERE id = ${id} AND version = ${expected} AND data <> ${data}
-          RETURNING id, data, version, previous_version
-        `;
+      const written = yield* persistMeal(sql<{ id: string }>`
+        INSERT INTO ${meals} (id, data, version) VALUES (${id}, ${data}, ${version})
+        ON CONFLICT (id) DO NOTHING RETURNING id
+      `);
 
-      if (written !== undefined) {
-        yield* notify;
+      if (written !== undefined) return { id, ...content, version };
 
-        return yield* readMeal(id, written.data, written.version);
-      }
+      const [current] = yield* mealById(id);
 
+      if (current === undefined)
+        return yield* Effect.die(new Error(`Meal ${id} could not be read after create`));
+
+      return yield* replayMeal(current, details, null);
+    },
+    Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
+  );
+
+  const writeMeal = Effect.fn(
+    function* (id: string, details: MealDetails, expected: string) {
       const [current] = yield* mealById(id);
 
       if (current === undefined) return yield* new NotFound({ id });
 
-      if (current.data !== data || !matchesWrite(current, expected)) {
-        return yield* new Conflict({ id });
-      }
+      if (current.version !== expected) return yield* replayMeal(current, details, expected);
 
-      return yield* readMeal(id, current.data, current.version);
+      const meal = yield* readMeal(id, current.data, current.version);
+      const content = mergeMealDetails(details, meal);
+
+      if (sameMealContent(meal, content)) return meal;
+
+      const data = yield* encodeMealData({
+        ...content,
+        writtenRecipeFields: suppliedRecipeFields(details),
+      });
+
+      const version = SecureRandom.uuidV4Unsafe();
+
+      const written = yield* persistMeal(sql<{ id: string }>`
+        UPDATE ${meals} SET data = ${data}, previous_version = version, version = ${version}
+        WHERE id = ${id} AND version = ${expected}
+        RETURNING id
+      `);
+
+      if (written !== undefined) return { id, ...content, version };
+
+      const [latest] = yield* mealById(id);
+
+      if (latest === undefined) return yield* new NotFound({ id });
+
+      return yield* replayMeal(latest, details, expected);
     },
-    sql.withTransaction,
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
   );
-
-  const createMeal = (id: string, details: MealDetails) =>
-    writeMeal(id, details, null).pipe(Effect.catchTag("NotFound", Effect.die));
 
   const listDinners = Effect.fn(
     function* (from: string, to: string) {
