@@ -448,6 +448,9 @@ test.describe("Meals planner", () => {
       "/tasks?view=by-person&density=wall",
     );
     await expect(newMeal).toHaveCSS("min-height", "56px");
+    const dinnerPlan = page.getByRole("region", { name: "Dinner plan" });
+
+    await expect(dinnerPlan.getByRole("listitem")).toHaveCount(7);
     await newMeal.tap();
     const create = page.getByRole("dialog", { name: "New meal" });
 
