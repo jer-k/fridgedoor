@@ -841,6 +841,19 @@ body {
   font: inherit;
 }
 
+:is(
+    .editor-field,
+    .event-editor-field,
+    .event-preparation-editor,
+    .display-settings-field,
+    .weather-settings,
+    .lists-form
+  )
+  select:not([multiple], [size]) {
+  block-size: max(2em, var(--fd-orchard-target-size));
+  padding-block: 0;
+}
+
 .editor-choices,
 .editor-actions {
   display: flex;

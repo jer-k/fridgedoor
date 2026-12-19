@@ -182,6 +182,7 @@ test("protects a preparation selection through a conflict and retries an uncerta
   const save = region.getByRole("button", { name: "Link chore" });
   await travel.fill("35");
   await choice.selectOption({ label: "Pack swim bag · Robin" });
+  expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const chosen = await choice.inputValue();
   await save.press("Enter");
   await expect(region.getByRole("alert")).toContainText("changed");

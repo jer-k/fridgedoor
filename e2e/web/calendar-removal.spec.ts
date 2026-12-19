@@ -118,6 +118,9 @@ test("cancels the selected moved occurrence with its original key", async ({
   const editor = await openEditor(page, "Moved bike ride");
   await expect(editor.getByRole("button", { name: "Delete entire series" })).toBeEnabled();
 
+  const scope = editor.getByRole("combobox", { name: "Apply changes to" });
+  expect((await scope.boundingBox())?.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+
   const [cancel, save] = await Promise.all([
     editor.getByRole("button", { name: "Cancel", exact: true }).boundingBox(),
     editor.getByRole("button", { name: "Save event" }).boundingBox(),

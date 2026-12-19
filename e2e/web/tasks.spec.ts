@@ -366,7 +366,10 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await expect(task.getByRole("alert")).toHaveText("Enter a title.");
   await task.getByRole("textbox", { name: "Title" }).fill(title);
   await task.getByRole("button", { name: "Laundry" }).tap();
-  await task.getByRole("combobox", { name: "Repeat" }).selectOption("daily");
+  const repeat = task.getByRole("combobox", { name: "Repeat" });
+
+  expect((await repeat.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await repeat.selectOption("daily");
   await task.getByRole("combobox", { name: "Time of day" }).selectOption("parts");
   await task.getByRole("button", { name: "Evening" }).tap();
   await task.getByRole("button", { name: "Save task" }).tap();
