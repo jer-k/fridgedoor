@@ -101,7 +101,12 @@ const ManagePrivatePhotos = Mount.make(
                       ? "Photos are stored here. Approve playback to display them with the current settings."
                       : "Choose photos to use on this display.";
 
-        if (status.textContent !== feedback) status.textContent = feedback;
+        const message =
+          checking && !busy && !removed && !allowed && collection !== null
+            ? "Checking playback permission. You can remove local photos here."
+            : feedback;
+
+        if (status.textContent !== message) status.textContent = message;
       };
 
       panel.append(heading, description, actions, status, error);
@@ -285,6 +290,8 @@ const ManagePrivatePhotos = Mount.make(
       let space: ApprovalTarget = null;
 
       const sameTarget = (start: ApprovalTarget, end: ApprovalTarget) => {
+        if (start === null && end === null) return false;
+
         if (
           start !== null &&
           end !== null &&

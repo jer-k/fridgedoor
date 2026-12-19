@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 
 function settings(page: Page) {
   const panel = page.getByRole("region", { name: "Photo screensaver" });
@@ -223,11 +223,7 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   }
 });
 
-test("keeps private playback local and falls back on stale permission, revocation and eviction", async ({
-  page,
-  request,
-  context,
-}, info) => {
+async function configurePrivateDisplay(page: Page, request: APIRequestContext) {
   const now = Date.parse("2026-12-12T18:00:00Z");
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1000);
@@ -242,43 +238,11 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(configured).toBeOK();
 
   const { id, version } = await configured.json();
-  let allowed = true;
-  let reportedVersion = version;
-  let holdNext: PromiseWithResolvers<void> | null = null;
-  let held = false;
-  let failChecks = false;
-  const delayed = Promise.withResolvers<void>();
-  const staleReply = Promise.withResolvers<void>();
 
-  await context.route(`**${endpoint}/capability`, async (route) => {
-    if (failChecks) {
-      await route.abort();
+  return { now, endpoint, id, version };
+}
 
-      return;
-    }
-
-    const privatePhotosAllowed = allowed;
-    const reported = reportedVersion;
-    const pending = holdNext;
-    holdNext = null;
-
-    if (pending !== null) {
-      held = true;
-      await pending.promise;
-    }
-
-    try {
-      await route.fulfill({
-        headers: { "Cache-Control": "no-store" },
-        json: { id, version: reported, enabled: true, privatePhotosAllowed },
-      });
-    } catch (error) {
-      if (pending === null) throw error;
-    } finally {
-      if (pending === delayed) staleReply.resolve();
-    }
-  });
-
+async function privatePhotoFixture(page: Page, info: TestInfo) {
   const outgoingWrites: string[] = [];
   const outgoingMediaUrls: string[] = [];
   page.on("request", (entry) => {
@@ -360,6 +324,82 @@ test("keeps private playback local and falls back on stale permission, revocatio
         }),
     );
 
+  return {
+    panel,
+    choose,
+    approve,
+    remove,
+    privatePhoto,
+    bundled,
+    path,
+    select,
+    goIdle,
+    recheck,
+    localApproval,
+    outgoingWrites,
+    outgoingMediaUrls,
+  };
+}
+
+test("keeps private playback local and falls back on stale permission, revocation and eviction", async ({
+  page,
+  request,
+  context,
+}, info) => {
+  const { now, endpoint, id, version } = await configurePrivateDisplay(page, request);
+  let allowed = true;
+  let reportedVersion = version;
+  let holdNext: PromiseWithResolvers<void> | null = null;
+  let held = false;
+  let failChecks = false;
+  const delayed = Promise.withResolvers<void>();
+  const staleReply = Promise.withResolvers<void>();
+
+  await context.route(`**${endpoint}/capability`, async (route) => {
+    if (failChecks) {
+      await route.abort();
+
+      return;
+    }
+
+    const privatePhotosAllowed = allowed;
+    const reported = reportedVersion;
+    const pending = holdNext;
+    holdNext = null;
+
+    if (pending !== null) {
+      held = true;
+      await pending.promise;
+    }
+
+    try {
+      await route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: { id, version: reported, enabled: true, privatePhotosAllowed },
+      });
+    } catch (error) {
+      if (pending === null) throw error;
+    } finally {
+      if (pending === delayed) staleReply.resolve();
+    }
+  });
+
+  const {
+    panel,
+    choose,
+    approve,
+    remove,
+    privatePhoto,
+    bundled,
+    path,
+    select,
+    goIdle,
+    recheck,
+    localApproval,
+    outgoingWrites,
+    outgoingMediaUrls,
+  } = await privatePhotoFixture(page, info);
+
   const firstPicker = page.waitForEvent("filechooser");
   await expect(choose).toBeEnabled();
   await choose.press("Enter");
@@ -388,6 +428,8 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await page.goto("/settings");
   await approve.click();
   await expect(panel.getByRole("status")).toContainText("playback is approved");
+  await approve.press("Space");
+  await expect(panel.getByRole("alert")).toBeHidden();
   await goIdle();
   await expect(privatePhoto).toBeVisible();
   await expect(privatePhoto).toHaveAttribute("width", "1600");
@@ -402,7 +444,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(bundled).toBeVisible();
   expect(await localApproval()).toBe(version);
   failChecks = false;
-  await recheck();
+  await page.clock.runFor(11_000);
   await expect(privatePhoto).toBeVisible();
 
   held = false;
@@ -608,6 +650,106 @@ test("keeps private playback local and falls back on stale permission, revocatio
     await expect.poll(localApproval).toBe(reportedVersion);
   } finally {
     await other.close();
+  }
+
+  expect(outgoingWrites).toEqual([]);
+  expect(outgoingMediaUrls).toEqual([]);
+});
+
+test("removes approved photos when Settings opens during a stalled check or a disconnect", async ({
+  page,
+  request,
+  context,
+}, info) => {
+  const { endpoint, id, version } = await configurePrivateDisplay(page, request);
+  const capability = `**${endpoint}/capability`;
+
+  await context.route(capability, (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { id, version, enabled: true, privatePhotosAllowed: true },
+    }),
+  );
+
+  const {
+    panel,
+    choose,
+    approve,
+    remove,
+    privatePhoto,
+    bundled,
+    select,
+    goIdle,
+    localApproval,
+    outgoingWrites,
+    outgoingMediaUrls,
+  } = await privatePhotoFixture(page, info);
+
+  const storeApproved = async () => {
+    await select();
+    await approve.click();
+    await expect.poll(localApproval).toBe(version);
+  };
+
+  const settingsLink = page.getByRole("navigation").getByRole("link", { name: "Settings" });
+
+  const removeAndCheck = async () => {
+    await expect(remove).toBeEnabled();
+    await expect(choose).toBeDisabled();
+    await expect(approve).toBeDisabled();
+    await remove.click();
+    await expect.poll(localApproval).toBeUndefined();
+    await expect(panel.getByRole("status")).toContainText("removed from this browser");
+  };
+
+  await storeApproved();
+  await page.goto("/lists");
+  const pending = Promise.withResolvers<void>();
+
+  await page.route(capability, async (route) => {
+    await pending.promise;
+    await route.fallback();
+  });
+
+  try {
+    const checking = page.waitForRequest(capability);
+    await settingsLink.click();
+    await checking;
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    await removeAndCheck();
+  } finally {
+    pending.resolve();
+  }
+
+  await expect(choose).toBeEnabled();
+  await expect(approve).toBeDisabled();
+  await page.unroute(capability);
+  expect(await localApproval()).toBeUndefined();
+  await goIdle();
+  await expect(bundled).toBeVisible();
+  await expect(privatePhoto).toBeHidden();
+
+  for (const offline of [false, true]) {
+    await page.goto("/settings");
+    await storeApproved();
+    await page.route("**/api/changes", (route) => route.abort());
+    await page.goto("/lists");
+    await expect(page.getByText("Reconnecting to the household…")).toBeVisible();
+    await page.route("**/api/**", (route) => route.abort());
+
+    try {
+      if (offline) {
+        await context.setOffline(true);
+        await expect(page.getByText("Offline. Your drafts are still here.")).toBeVisible();
+      }
+
+      await settingsLink.click();
+      await removeAndCheck();
+    } finally {
+      await context.setOffline(false);
+      await page.unroute("**/api/**");
+      await page.unroute("**/api/changes");
+    }
   }
 
   expect(outgoingWrites).toEqual([]);

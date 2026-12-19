@@ -232,10 +232,10 @@ export function observePrivatePhotos(
       publish({ ...access, capability: null, checking: false });
     };
 
-    const refresh = (urgent = true) => {
+    const refresh = (mode: "check" | "poll" | "local" = "check") => {
       if (lifetime.signal.aborted) return;
 
-      const clear = urgent || (lease !== null && !leaseIsFresh());
+      const clear = mode !== "poll" || (lease !== null && !leaseIsFresh());
 
       if (clear) clearLease();
 
@@ -247,9 +247,19 @@ export function observePrivatePhotos(
         try {
           const before = await readPhotos(signal);
           signal.throwIfAborted();
+
+          if (settings) {
+            publish({
+              ...access,
+              storage: before,
+              storageUnavailable: before.collection === "invalid",
+            });
+          }
+
           const start = photoTime();
 
           const response =
+            mode !== "local" &&
             service !== undefined &&
             id !== null &&
             eligible() &&
@@ -282,7 +292,13 @@ export function observePrivatePhotos(
               : null;
 
           clearLease();
-          poll = capability?.privatePhotosAllowed === true && (settings || collection !== null);
+          poll =
+            capability === null
+              ? mode !== "local" &&
+                collection !== "invalid" &&
+                collection?.displayId === id &&
+                collection.approvedVersion !== null
+              : capability.privatePhotosAllowed && (settings || collection !== null);
 
           if (capability !== null) lease = { capability, start };
 
@@ -342,6 +358,12 @@ export function observePrivatePhotos(
 
     const recheck = () => refresh();
 
+    const disconnect = () => {
+      invalidate();
+
+      if (settings) refresh("local");
+    };
+
     const storageChanged = ({ key }: StorageEvent) => {
       if (key === null || key === displayIdStorageKey) recheck();
     };
@@ -377,19 +399,19 @@ export function observePrivatePhotos(
     );
     view.addEventListener("focus", recheck, options);
     view.addEventListener("online", recheck, options);
-    view.addEventListener("offline", invalidate, options);
+    view.addEventListener("offline", disconnect, options);
     view.addEventListener("storage", storageChanged, options);
     channel?.addEventListener("message", recheck, options);
 
     const refreshWhileAllowed = () => {
-      if (poll && !checks.pending() && eligible()) refresh(false);
+      if (poll && !checks.pending() && eligible()) refresh("poll");
     };
 
     const interval = view.setInterval(refreshWhileAllowed, checkEveryMs);
 
     if (service !== undefined) {
       yield* Stream.runForEach(service.changes, (event) =>
-        Effect.sync(event === "disconnected" ? invalidate : recheck),
+        Effect.sync(event === "disconnected" ? disconnect : recheck),
       ).pipe(Effect.forkScoped);
     }
 
