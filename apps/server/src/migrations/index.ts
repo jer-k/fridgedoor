@@ -48,6 +48,8 @@ export const nightSchedulesTable = "fridgedoor_display_night_schedules";
 
 export const todayLayoutsTable = "fridgedoor_display_today_layouts";
 
+export const displayAppearancesTable = "fridgedoor_display_appearances";
+
 export const weatherSettingsTable = "fridgedoor_weather_settings";
 
 export const eventTravelTable = "fridgedoor_event_travel";
@@ -515,4 +517,15 @@ export const migrations = {
     )`;
   }),
   "24_announcements": migrateAnnouncements,
+
+  "25_display_appearance": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    yield* sql`CREATE TABLE ${sql(displayAppearancesTable)} (
+      id TEXT NOT NULL PRIMARY KEY,
+      version INTEGER NOT NULL CHECK (version BETWEEN 1 AND 2147483647),
+      color_scheme TEXT NOT NULL CHECK (color_scheme IN ('system', 'light', 'dark')),
+      palette TEXT NOT NULL CHECK (palette IN ('orchard', 'cider', 'plum', 'slate'))
+    )`;
+  }),
 };

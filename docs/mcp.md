@@ -44,7 +44,7 @@ forward the caller's credentials.
 
 ## Tool contract
 
-The server exposes 98 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 100 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -82,7 +82,8 @@ Reuse an operation's ID, revision and original arguments when documented.
 with an `operationId`. `departure_preparation_set_completion` requires an
 `operationId`. Timer starts use the timer ID, and timer transitions use the
 observed revision. Dinner writes preserve the date, body and revision on
-retry. Announcement creation reuses the ID and original text. Edits, pin
+retry. Display appearance writes reuse the display ID, appearance revision,
+scheme and palette. See [displays](displays.md). Announcement creation reuses the ID and original text. Edits, pin
 changes and deletion reuse the original arguments and version. See
 [announcements](announcements.md), [lists](lists.md), [dinners](dinners.md), [task completions](task-completions.md),
 [departure preparation](departure-preparation.md) and [timers](kitchen-timers.md).
@@ -109,7 +110,7 @@ configured aliases.
 | Departure preparation          | `departure_preparation_get`, `departure_preparation_choices`, `departure_preparation_list`, `departure_preparation_change`, `departure_preparation_set_completion`                                                                                                                                 |
 | Dinners                        | `dinners_list`, `dinners_get`, `dinners_set`                                                                                                                                                                                                                                                       |
 | Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update`                                                                                                                                                                                                                                          |
-| Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`                                                                                                                                          |
+| Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`, `displays_get_appearance`, `displays_set_appearance`                                                                                    |
 | Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                    |
 | ICS feed aliases               | `ics_feed_aliases_list`                                                                                                                                                                                                                                                                            |
 | Kitchen timers                 | `kitchen_timers_list`, `kitchen_timers_get`, `kitchen_timers_start`, `kitchen_timers_pause`, `kitchen_timers_resume`, `kitchen_timers_cancel`, `kitchen_timers_dismiss`                                                                                                                            |

@@ -2,16 +2,20 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict } from "@fridgedoor/domain/shared";
+import type { Change } from "@fridgedoor/domain/changes";
 import {
+  defaultDisplayAppearance,
   defaultDisplayDetails,
   defaultNightSchedule,
   defaultTodayWidgets,
+  type DisplayAppearanceWrite,
 } from "@fridgedoor/domain/displays";
-import { Effect, Layer, Result, Stream } from "effect";
+import { Effect, Layer, Option, Queue, Result, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql";
+import { TestClock } from "effect/testing";
 import { apiLayer } from "../../src/api.ts";
 import { todayLayoutsTable } from "../../src/migrations/index.ts";
 import { layerUrl } from "../../src/node/database.ts";
@@ -48,6 +52,8 @@ const databases = [
 const launchToday = { launch: "today", density: "wall", wallIdleReturn: true, version: 0 } as const;
 
 const overnight = { version: 0, enabled: true, start: "21:30", end: "06:45" };
+
+const darkPlum = { version: 0, colorScheme: "dark", palette: "plum" } as const;
 
 const customTodayWidgets = defaultTodayWidgets.toReversed().map(({ id, visible, size }) => ({
   id,
@@ -573,6 +579,173 @@ for (const { dialect, database } of databases) {
             { signal: "changed", version: 2, customized: false },
           ]);
         }),
+      );
+
+      it.effect("versions appearance separately from launch, night schedule and Today layout", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const other = { id: SecureRandom.uuidV4Unsafe() };
+          const preferences = yield* displays.update({ params, payload: launchToday });
+          const schedule = yield* displays.updateNightSchedule({ params, payload: overnight });
+
+          const layout = yield* displays.updateTodayLayout({
+            params,
+            payload: { version: 0, widgets: customTodayWidgets },
+          });
+
+          assert.deepEqual(yield* displays.getAppearance({ params }), {
+            id: params.id,
+            version: 0,
+            colorScheme: "system",
+            palette: "orchard",
+          });
+
+          const create = { params, payload: darkPlum };
+          const first = yield* displays.updateAppearance(create);
+          assert.deepEqual(first, { ...darkPlum, id: params.id, version: 1 });
+          assert.deepEqual(yield* displays.updateAppearance(create), first);
+
+          const restore = { params, payload: { ...defaultDisplayAppearance, version: 1 } };
+          const second = yield* displays.updateAppearance(restore);
+          assert.deepEqual(second, { id: params.id, version: 2, ...defaultDisplayAppearance });
+          assert.deepEqual(yield* displays.updateAppearance(restore), second);
+          assert.deepEqual(yield* displays.updateAppearance({ params, payload: second }), second);
+          assert.instanceOf(
+            yield* displays
+              .updateAppearance({ params, payload: { ...defaultDisplayAppearance, version: 0 } })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+
+          assert.deepEqual(yield* displays.get({ params }), preferences);
+          assert.deepEqual(yield* displays.getNightSchedule({ params }), schedule);
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), layout);
+          yield* displays.updateTodayLayout({
+            params,
+            payload: { version: layout.version, widgets: null },
+          });
+          assert.deepEqual(yield* displays.getAppearance({ params }), second);
+          assert.deepEqual(yield* displays.getAppearance({ params: other }), {
+            id: other.id,
+            version: 0,
+            ...defaultDisplayAppearance,
+          });
+        }),
+      );
+
+      it.effect("allows only one competing appearance write per revision", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+
+          const write = (payload: typeof DisplayAppearanceWrite.Type) =>
+            displays.updateAppearance({ params, payload }).pipe(Effect.result);
+
+          for (const [version, left, right] of [
+            [0, "cider", "slate"],
+            [1, "orchard", "plum"],
+          ] as const) {
+            const results = yield* Effect.all(
+              [
+                write({ version, colorScheme: "light", palette: left }),
+                write({ version, colorScheme: "dark", palette: right }),
+              ],
+              { concurrency: 2 },
+            );
+
+            const [updated] = results.filter(Result.isSuccess);
+            const [rejected] = results.filter(Result.isFailure);
+
+            assert.isDefined(updated);
+            assert.instanceOf(rejected?.failure, Conflict);
+            assert.equal(updated.success.version, version + 1);
+            assert.deepEqual(yield* displays.getAppearance({ params }), updated.success);
+          }
+
+          assert.equal((yield* displays.get({ params })).version, 0);
+          assert.equal((yield* displays.getNightSchedule({ params })).version, 0);
+        }),
+      );
+
+      it.effect(
+        "validates appearance IDs and full payloads and returns stale conflicts over HTTP",
+        () =>
+          Effect.gen(function* () {
+            const http = yield* HttpClient.HttpClient;
+            const path = `/api/displays/${SecureRandom.uuidV4Unsafe()}/appearance`;
+            const request = HttpClientRequest.put(path);
+
+            assert.equal((yield* http.get("/api/displays/browser/appearance")).status, 400);
+
+            for (const payload of [
+              { ...darkPlum, colorScheme: "auto" },
+              { ...darkPlum, palette: "#abcdef" },
+              { ...darkPlum, version: -1 },
+              { ...darkPlum, version: 0.5 },
+              { ...darkPlum, version: 2_147_483_648 },
+              { version: 0, colorScheme: "dark" },
+              { version: 0, palette: "plum" },
+              defaultDisplayAppearance,
+            ]) {
+              const response = yield* http.execute(
+                request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)),
+              );
+
+              assert.equal(response.status, 400);
+            }
+
+            const write = (payload: typeof DisplayAppearanceWrite.Type) =>
+              http.execute(request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)));
+
+            assert.equal((yield* write(darkPlum)).status, 200);
+            assert.equal((yield* write({ ...darkPlum, palette: "orchard" })).status, 409);
+          }),
+      );
+
+      it.effect(
+        "signals committed appearance changes and stays silent for retries and conflicts",
+        () =>
+          Effect.gen(function* () {
+            const { displays, changes } = yield* HttpApiClient.make(FridgedoorApi);
+            const params = { id: SecureRandom.uuidV4Unsafe() };
+            const stream = yield* changes.stream();
+            const signals = yield* Queue.unbounded<typeof Change.Type>();
+            const next = Queue.take(signals);
+
+            yield* Stream.runForEach(stream, (signal) => Queue.offer(signals, signal)).pipe(
+              Effect.forkScoped,
+            );
+            assert.equal(yield* next, "ready");
+
+            const create = { params, payload: darkPlum };
+            const first = yield* displays.updateAppearance(create);
+            assert.equal(yield* next, "changed");
+            assert.deepEqual(yield* displays.getAppearance({ params }), first);
+
+            assert.deepEqual(yield* displays.updateAppearance(create), first);
+            assert.deepEqual(yield* displays.updateAppearance({ params, payload: first }), first);
+            assert.instanceOf(
+              yield* displays
+                .updateAppearance({ params, payload: { ...darkPlum, colorScheme: "light" } })
+                .pipe(Effect.flip),
+              Conflict,
+            );
+
+            const unexpected = yield* TestClock.withLive(
+              next.pipe(Effect.timeoutOption("150 millis")),
+            );
+
+            assert.isTrue(Option.isNone(unexpected));
+
+            const second = yield* displays.updateAppearance({
+              params,
+              payload: { ...first, colorScheme: "light" },
+            });
+
+            assert.equal(yield* next, "changed");
+            assert.deepEqual(yield* displays.getAppearance({ params }), second);
+          }),
       );
     },
   );

@@ -22,6 +22,7 @@ import {
 import { DinnersHandlers, MealsHandlers } from "./dinners/api.ts";
 import { DinnerStore } from "./dinners/store.ts";
 import { DisplaysHandlers } from "./displays/api.ts";
+import { DisplayAppearanceStore } from "./displays/appearance.ts";
 import { NightScheduleStore } from "./displays/night-schedules.ts";
 import { DisplayStore } from "./displays/store.ts";
 import { TodayLayoutStore } from "./displays/today-layouts.ts";
@@ -80,6 +81,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(ListStore.layer),
   Layer.provide(DinnerStore.layer),
   Layer.provide([DisplayStore.layer, NightScheduleStore.layer, TodayLayoutStore.layer]),
+  Layer.provide(DisplayAppearanceStore.layer),
   Layer.provide(CountdownStore.layer),
   Layer.provide(WeatherService.layer),
   Layer.provide(KitchenTimerStore.layer),

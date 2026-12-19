@@ -173,6 +173,19 @@ describe.each([
         yield* call("displays_set_today_layout", { id: displayId, version: 1, widgets: null }),
         { ...todayLayout, version: 2 },
       );
+
+      const id = crypto.randomUUID();
+      assert.deepEqual(yield* call("displays_get_appearance", { id }), {
+        id,
+        version: 0,
+        colorScheme: "system",
+        palette: "orchard",
+      });
+      const appearance = { id, version: 0, colorScheme: "dark", palette: "slate" };
+      const saved = { ...appearance, version: 1 };
+      assert.deepEqual(yield* call("displays_set_appearance", appearance), saved);
+      assert.deepEqual(yield* call("displays_set_appearance", appearance), saved);
+      assert.deepEqual(yield* call("displays_get_appearance", { id }), saved);
       yield* call("ics_feed_aliases_list");
       yield* call("google_status");
       yield* call("weather_get");
@@ -316,6 +329,22 @@ describe.each([
         { id, version: 1, widgets: [...widgets.slice(1), ...widgets.slice(1, 2)] },
         /unique Today widget IDs/,
       );
+
+      const appearance = { id, version: 0, colorScheme: "light", palette: "cider" };
+      yield* call(
+        "displays_set_appearance",
+        { ...appearance, palette: "custom" },
+        /Invalid parameters.*palette/,
+      );
+      yield* call("displays_set_appearance", appearance);
+
+      const conflict = yield* call(
+        "displays_set_appearance",
+        { ...appearance, colorScheme: "dark" },
+        /Conflict:.*displays_get_appearance/,
+      );
+
+      assert.deepInclude(conflict.structuredContent, { code: "Conflict", id });
 
       yield* clock.setTime(Date.parse("2032-01-01T09:00:00Z"));
       yield* call("tasks_create", {
