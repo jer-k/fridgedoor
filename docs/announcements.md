@@ -68,3 +68,6 @@ When loading fails, Today marks the last loaded notes as possibly out of date.
 Open the list and choose **Retry loading** to refresh them.
 While offline, you can type a draft and send it after reconnecting. When
 a change cannot be confirmed, **Retry change** resends the same request.
+If another client hides Announcements for this display, an open dialog
+stays usable until you close it. Show the widget in **Customize Today** to
+bring the card and its shortcuts back.

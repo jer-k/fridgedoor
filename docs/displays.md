@@ -32,6 +32,32 @@ If someone updates the same display while you edit, Settings shows the saved
 choices beside your draft. Choose **Use saved appearance** to discard the
 draft, or **Keep my choices** to review and save it against the new revision.
 
+## Customize Today
+
+Open **Customize Today** in the Today header. Use the drag handles or the
+up and down buttons to reorder widgets. **Show** controls visibility.
+**Standard** uses one column and **Wide** spans two where there is room.
+On a narrow display, every widget takes the full row. The first custom save
+switches Today to a grid for this browser profile in both standard and wall
+mode.
+
+**Restore defaults** stages the original arrangement. Choose **Save layout**
+to apply it, or **Discard and close** to leave the saved layout as it was.
+If another tab or a direct client saves while you are editing, choose **Use
+saved layout** to start over or **Keep my edits** to review and save your draft
+against the latest revision.
+If a stored layout can’t be read, choose **Restore defaults**, then
+**Save layout** before making a new customization.
+
+Widgets that depend on household data appear when that data is available.
+In a custom layout, **Up next** can appear in either mode. Hiding it keeps the
+event in the agenda when the agenda is shown. Hiding **Kitchen timers** removes
+the regular timer controls from the layout, while finished timer alerts still
+appear in the header and on the dim clock.
+Hiding **Announcements** removes its card and posting shortcut from Today.
+If someone changes the layout while either dialog is open, you can keep
+working in that dialog until you close it.
+
 ## Direct API access
 
 Copy the **Display ID** shown in Settings to manage that browser from a
@@ -154,7 +180,8 @@ sizes and invalid IDs or bodies return `400`. Saved layouts that predate a
 new widget gain it at the end with its catalog visibility and size upon read.
 Their existing order and revision are preserved. An older server omits
 unrecognized stored widgets from its response and keeps them in their
-original slots on edits. An explicit reset clears them too. If this server cannot read a stored layout, including an unsupported value
+original slots on edits. An explicit reset clears them too. If this server
+cannot read a stored layout, including an unsupported value
 on a known widget, it returns defaults with the stored revision. Reset at
 that revision before saving a new layout.
 

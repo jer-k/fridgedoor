@@ -175,6 +175,10 @@ function action(
 
 export const TodayAnnouncementsNoDeps = Html.component({
   name: "TodayAnnouncements",
+  props: Schema.Struct({
+    hidden: Schema.optional(Schema.Boolean),
+    dialogId: Schema.optional(Schema.String),
+  }),
   restore: false,
   model: Schema.Struct({
     panel: Schema.NullOr(Panel),
@@ -428,8 +432,10 @@ export const TodayAnnouncementsNoDeps = Html.component({
                   : "This announcement changed elsewhere. Review the current version."
             : "";
 
+    const hidden = h.props.hidden === true;
+
     return Dialog(h, {
-      props: { open: panel !== null, disablePointerDismissal: true },
+      props: { id: h.props.dialogId, open: panel !== null, disablePointerDismissal: true },
       onEmit: {
         RequestedOpen: ({ triggerId }) => Message.OpenedDialog({ post: triggerId === postId }),
         RequestedClose: ({ reason }) => Message.RequestedClose({ reason }),
@@ -441,30 +447,32 @@ export const TodayAnnouncementsNoDeps = Html.component({
         );
 
         return h.section
-          .class("today-announcements")
+          .class(hidden ? "today-announcements-hidden" : "today-announcements")
           .attrs({
-            "aria-labelledby": headingId,
+            "aria-labelledby": hidden ? undefined : headingId,
             "data-compact": preview.length === 0 ? "" : undefined,
             "data-prevent-idle": panel !== null || saving ? "" : undefined,
           })
           .children(
-            h.header
-              .class("today-announcements-header")
-              .children(
-                h.h2.id(headingId).children("Announcements"),
-                h.div
-                  .class("today-announcements-actions")
-                  .children(
-                    (showListTrigger ? post : dialog.finalFocus(post)).children("Post"),
-                    (showListTrigger || panel !== null) &&
-                      dialog
-                        .trigger(h.button.class("announcement-button announcement-view"))
-                        .children(
-                          notes.length > 0 ? `View all (${notes.length})` : "View announcements",
-                        ),
-                  ),
-              ),
-            readFailed &&
+            !hidden &&
+              h.header
+                .class("today-announcements-header")
+                .children(
+                  h.h2.id(headingId).children("Announcements"),
+                  h.div
+                    .class("today-announcements-actions")
+                    .children(
+                      (showListTrigger ? post : dialog.finalFocus(post)).children("Post"),
+                      (showListTrigger || panel !== null) &&
+                        dialog
+                          .trigger(h.button.class("announcement-button announcement-view"))
+                          .children(
+                            notes.length > 0 ? `View all (${notes.length})` : "View announcements",
+                          ),
+                    ),
+                ),
+            !hidden &&
+              readFailed &&
               h.p
                 .class("announcements-status today-announcements-status")
                 .attr("role", "status")
@@ -473,7 +481,8 @@ export const TodayAnnouncementsNoDeps = Html.component({
                     ? "Couldn’t load announcements."
                     : "Announcements may be out of date.",
                 ),
-            preview.length > 0 &&
+            !hidden &&
+              preview.length > 0 &&
               h.ul
                 .class("today-announcements-preview")
                 .children(
@@ -509,6 +518,9 @@ export const TodayAnnouncementsNoDeps = Html.component({
                     .class("announcements-status")
                     .attr("role", "status")
                     .children(
+                      hidden &&
+                        "Announcements are hidden on this display. You can finish here before closing.",
+                      hidden && (saving || !online || status !== "") && " ",
                       saving ? "Saving…" : !online ? "Offline. Reconnect to send changes." : status,
                     ),
                   feedbackText !== "" &&

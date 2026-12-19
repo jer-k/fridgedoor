@@ -3,6 +3,7 @@ import {
   DisplayPreferences,
   type DisplayWrite,
   type NightScheduleWrite,
+  type TodayLayoutWrite,
 } from "@fridgedoor/domain/displays";
 import { Context, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -185,7 +186,44 @@ const make = Effect.gen(function* () {
         ),
   );
 
-  return { get, save, getNightSchedule, saveNightSchedule, changes };
+  const getTodayLayout = ensureDisplayId.pipe(
+    Effect.flatMap((id) =>
+      api.displays.getTodayLayout({ params: { id } }).pipe(
+        Effect.timeout("5 seconds"),
+        Effect.mapError(serverUnavailable),
+        Effect.filterOrFail(
+          (layout) => layout.id === id && readDisplayId() === id,
+          () => new DisplayReadFailed({ reason: "storage" }),
+        ),
+      ),
+    ),
+  );
+
+  const saveTodayLayout = (id: string, payload: typeof TodayLayoutWrite.Type) =>
+    Effect.suspend(() =>
+      readDisplayId() === id
+        ? api.displays.updateTodayLayout({ params: { id }, payload }).pipe(
+            Effect.timeout("5 seconds"),
+            Effect.filterOrFail(
+              (layout) => layout.id === id && readDisplayId() === id,
+              () => new DisplayReadFailed({ reason: "storage" }),
+            ),
+            Effect.mapError((error) =>
+              Predicate.isTagged("Conflict")(error) ? error : serverUnavailable(),
+            ),
+          )
+        : Effect.fail(new DisplayReadFailed({ reason: "storage" })),
+    );
+
+  return {
+    get,
+    save,
+    getNightSchedule,
+    saveNightSchedule,
+    getTodayLayout,
+    saveTodayLayout,
+    changes,
+  };
 });
 
 export class DisplayClient extends Context.Service<DisplayClient, Effect.Success<typeof make>>()(

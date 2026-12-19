@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { expect, it } from "@effect/vitest";
-import { defaultDisplayAppearance, defaultDisplayDetails } from "@fridgedoor/domain/displays";
+import {
+  defaultDisplayAppearance,
+  defaultDisplayDetails,
+  defaultTodayWidgets,
+} from "@fridgedoor/domain/displays";
 import { Effect, Scheduler } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -52,7 +56,11 @@ function host(url: string, response: Effect.Effect<Response>) {
         if (url.pathname.startsWith("/api/displays/")) {
           calls.push(url.pathname);
 
-          return HttpClientResponse.fromWeb(request, yield* response);
+          const body = url.pathname.endsWith("/today-layout")
+            ? Response.json({ id, version: 0, customized: false, widgets: defaultTodayWidgets })
+            : yield* response;
+
+          return HttpClientResponse.fromWeb(request, body);
         }
 
         return HttpClientResponse.fromWeb(request, Response.json([]));
@@ -106,7 +114,11 @@ it.effect("opens the saved home page and keeps the explicit task view and layout
     const { router, calls } = yield* host("/?view=by-time-of-day&density=standard", response);
 
     expect(router.location().url).toBe("/today?view=by-time-of-day");
-    expect(calls.toSorted()).toEqual([`/api/displays/${id}`, appearancePath]);
+    expect(calls.toSorted()).toEqual([
+      `/api/displays/${id}`,
+      appearancePath,
+      `/api/displays/${id}/today-layout`,
+    ]);
   }),
 );
 

@@ -90,3 +90,42 @@ it.effect(
       );
     }),
 );
+
+it.effect("shows the finished timer alert even when the regular widget is hidden", () =>
+  Effect.gen(function* () {
+    const http = HttpClient.make((request) =>
+      Effect.sync(() =>
+        HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            serverNowMs,
+            timers: [
+              {
+                id: timerId,
+                name: "Oven",
+                durationMs: 3000,
+                version,
+                state: "running",
+                remainingMs: 3000,
+                deadlineMs: serverNowMs + 3000,
+              },
+            ],
+          }),
+        ),
+      ),
+    ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(KitchenTimers, { alertsOnly: true });
+      const open = HtmlLocator.role("button", { name: "1 timer finished · Kitchen timers" });
+
+      yield* play.expect(open).toBeAbsent();
+      yield* TestClock.adjust("3 seconds");
+      yield* play.expect(open).toHaveText("1 timer finished");
+      yield* play.click(open);
+      yield* play.expect(HtmlLocator.role("button", { name: "Dismiss Oven" })).toExist();
+    }).pipe(
+      Effect.provide(Layer.mergeAll(Layer.succeed(HttpClient.HttpClient, http), TestHost.layer())),
+    );
+  }),
+);

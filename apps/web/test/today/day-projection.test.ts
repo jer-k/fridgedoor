@@ -133,3 +133,12 @@ it("drops out-of-day results after rollover and distinguishes an empty day from 
     remaining: [],
   });
 });
+
+it("keeps the upcoming event in the agenda when Up next is hidden", () => {
+  const now = "2026-12-02T09:00:00Z";
+  const event = timed("Library visit", "2026-12-02T10:00:00Z", "2026-12-02T11:00:00Z");
+  const schedule = projectToday([event], now, todayRange(now, "UTC"), false);
+
+  expect(schedule.hero).toBeNull();
+  expect(schedule.remaining).toEqual([event]);
+});

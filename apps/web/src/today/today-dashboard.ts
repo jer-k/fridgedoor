@@ -7,6 +7,7 @@ import {
   eventDetails,
 } from "#components/calendar-details";
 import { ChoreProgressCard } from "#components/chore-progress-card";
+import { DashboardGrid } from "#components/dashboard-grid";
 import { MemberAvatar } from "#components/member-avatar";
 import { MemberPicker, MemberPickerEvents } from "#components/member-picker";
 import { UpNextCard } from "#components/up-next-card";
@@ -22,6 +23,7 @@ import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
 import { type Departure, type StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id } from "@fridgedoor/domain/shared";
+import { TodayWidgets, type TodayWidgetId } from "@fridgedoor/domain/displays";
 import { type Member } from "@fridgedoor/domain/members";
 import {
   type VersionedTaskOccurrence,
@@ -217,8 +219,10 @@ function showsChoreSlot(slotMemberId: string | null, memberId: string | null, ro
     : slotMemberId === memberId;
 }
 
-const sameOccurrence = (event: Occurrence, selection: typeof Selection.cases.Occurrence.Type) =>
-  event.event.calendarId === selection.calendarId && event.id === selection.occurrenceId;
+const sameOccurrence = (
+  event: Occurrence,
+  selection: Pick<typeof Selection.cases.Occurrence.Type, "calendarId" | "occurrenceId">,
+) => event.event.calendarId === selection.calendarId && event.id === selection.occurrenceId;
 
 const matchesCalendarOwner = (
   ownerId: string | null | undefined,
@@ -287,6 +291,7 @@ function todayCalendar(
     readonly timeZone: string;
     readonly density?: "wall" | undefined;
     readonly memberId?: string | undefined;
+    readonly widgets?: typeof TodayWidgets.Type | undefined;
   },
   {
     calendars,
@@ -306,7 +311,7 @@ function todayCalendar(
   )
     return null;
 
-  const { timeZone, density, memberId } = props;
+  const { timeZone, density, memberId, widgets } = props;
   const range = todayRange(now, timeZone);
   const rosterById = new Map(members.value.map((member) => [member.id, member]));
   const calendarsById = new Map(calendars.value.map((calendar) => [calendar.value.id, calendar]));
@@ -318,7 +323,22 @@ function todayCalendar(
   });
 
   const all = occurrencesOnDay(visible, range);
-  const schedule = density === "wall" ? projectToday(all, now, range) : null;
+  const wall = density === "wall";
+  const showHero = widgets === undefined ? wall : widgetShown(widgets, "up-next");
+  const schedule = wall || showHero ? projectToday(all, now, range, showHero) : null;
+  const hero = schedule?.hero ?? null;
+
+  const agenda = wall
+    ? (schedule?.remaining ?? all)
+    : hero === null
+      ? all
+      : all.filter(
+          (occurrence) =>
+            !sameOccurrence(occurrence, {
+              calendarId: hero.event.calendarId,
+              occurrenceId: hero.id,
+            }),
+        );
 
   return {
     now,
@@ -328,9 +348,9 @@ function todayCalendar(
     calendars: calendars.value,
     members: members.value,
     all,
-    hero: schedule?.hero ?? null,
-    agenda: schedule?.remaining ?? all,
-    finished: schedule?.status === "finished",
+    hero,
+    agenda: widgetShown(widgets, "agenda") ? agenda : [],
+    finished: wall && schedule?.status === "finished",
   };
 }
 
@@ -362,6 +382,10 @@ function visibleSelection(
   return occurrence === undefined ? null : { selection, occurrence };
 }
 
+function widgetShown(widgets: typeof TodayWidgets.Type | undefined, id: typeof TodayWidgetId.Type) {
+  return widgets === undefined || widgets.some((widget) => widget.id === id && widget.visible);
+}
+
 export const TodayDashboardNoDeps = Html.component({
   name: "TodayDashboard",
   props: Schema.Struct({
@@ -373,6 +397,10 @@ export const TodayDashboardNoDeps = Html.component({
     taskBoardHref: Schema.optional(Schema.String),
     showKitchenTimers: Schema.optional(Schema.Boolean),
     showAnnouncements: Schema.optional(Schema.Boolean),
+    showLayoutEditor: Schema.optional(Schema.Boolean),
+    loadingLayout: Schema.optional(Schema.Boolean),
+    focusAfterTimers: Schema.optional(Schema.String),
+    widgets: Schema.optional(TodayWidgets),
   }),
   model: Schema.Struct({
     visible: Schema.Boolean,
@@ -385,7 +413,7 @@ export const TodayDashboardNoDeps = Html.component({
   }),
   message: Message,
   events: TodayFilterEvents,
-  slots: ["kitchenTimers", "announcements"],
+  slots: ["kitchenTimers", "announcements", "layoutEditor", "layoutFeedback"],
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
@@ -606,7 +634,9 @@ export const TodayDashboardNoDeps = Html.component({
     h,
     { now, day, selection: storedSelection, pendingChores, overdueChoreRefresh, choreError },
   ) => {
-    const { timeZone, locale, density, taskViewId, taskBoardHref } = h.props;
+    const { timeZone, locale, density, taskViewId, taskBoardHref, widgets, loadingLayout } =
+      h.props;
+
     const memberId = h.props.memberId ?? null;
     const { calendars, members, occurrences, dinner, preparation } = h.queries;
     const chores = h.queries.chores;
@@ -751,11 +781,9 @@ export const TodayDashboardNoDeps = Html.component({
         locale,
       );
 
-    const withTonight = (agenda: View.Content<typeof Message.Type>) =>
-      h.div.class("today-agenda-stack").children(
-        departure !== undefined &&
-          now !== null &&
-          TodayDeparture(h, {
+    const departureCard =
+      departure !== undefined && now !== null
+        ? TodayDeparture(h, {
             departure,
             checklist: preparationForDeparture(
               departure,
@@ -768,27 +796,23 @@ export const TodayDashboardNoDeps = Html.component({
             timeZone,
             members: roster ?? [],
             taskBoardHref,
-          }),
-        tonight,
-        countdown,
-        agenda,
-      );
+          })
+        : null;
+
+    const withTonight = (agenda: View.Content<typeof Message.Type>) =>
+      h.div.class("today-agenda-stack").children(departureCard, tonight, countdown, agenda);
+
+    const choresWidget = h.div.key("today-chores").class("today-chores").children(choresCard);
 
     const supportingCards = (agenda: View.Content<typeof Message.Type>) =>
       h.div
         .key("today-supporting")
         .class("today-supporting")
-        .children(
-          withTonight(agenda),
-          h.div.key("today-chores").class("today-chores").children(choresCard),
-        );
-
-    const calendarFeedback = (agenda: View.Content<typeof Message.Type>) =>
-      h.div.class("today-calendar").children(supportingCards(agenda));
+        .children(withTonight(agenda), choresWidget);
 
     const calendar = () => {
       if (AsyncResult.isFailure(members)) {
-        const retryMembers = h.div.class("today-feedback").children(
+        const feedback = h.div.class("today-feedback").children(
           h.p.attr("role", "alert").children("Couldn’t load household members."),
           h.button
             .class("today-action")
@@ -802,14 +826,16 @@ export const TodayDashboardNoDeps = Html.component({
               .children("Show everyone"),
         );
 
-        return memberId !== null && (roster === undefined || !hasMember(roster, memberId))
-          ? withTonight(retryMembers)
-          : calendarFeedback(retryMembers);
+        return {
+          feedback,
+          blockedMember:
+            memberId !== null && (roster === undefined || !hasMember(roster, memberId)),
+        };
       }
 
       if (AsyncResult.isFailure(occurrences) || AsyncResult.isFailure(calendars)) {
-        return calendarFeedback(
-          h.div
+        return {
+          feedback: h.div
             .class("today-feedback")
             .children(
               h.p.attr("role", "alert").children("Couldn’t load today’s calendar."),
@@ -818,15 +844,18 @@ export const TodayDashboardNoDeps = Html.component({
                 .on("click", Message.ClickedRetry())
                 .children("Try again"),
             ),
-        );
+        };
       }
 
       const data = todayCalendar(now, h.props, h.queries);
 
       if (data === null) {
-        return calendarFeedback(
-          h.p.class("today-feedback").attr("role", "status").children("Loading today’s calendar…"),
-        );
+        return {
+          loading: h.p
+            .class("today-feedback")
+            .attr("role", "status")
+            .children("Loading today’s calendar…"),
+        };
       }
 
       const { all, hero, rosterById, calendarsById } = data;
@@ -881,80 +910,133 @@ export const TodayDashboardNoDeps = Html.component({
             ? "Today’s events have finished."
             : "No other events today.";
 
-      return h.div.class("today-calendar").children(
-        hero !== null &&
-          heroTriggerId !== undefined &&
-          h.div.class("today-hero").children(
-            h.div.class("today-hero-copy").children(
-              UpNextCard(h, {
-                occurrence: hero,
-                now: Date.parse(data.now),
-                timeZone,
-                locale,
-                owner: heroOwnerId == null ? undefined : rosterById.get(heroOwnerId),
-              }),
-              DialogTrigger(h, {
-                element: h.button.key(heroTriggerId).id(heroTriggerId).class("today-action"),
-                props: { popupId, open: triggerId === heroTriggerId },
-                onPress: Message.PressedEvent({
-                  day,
-                  calendarId: hero.event.calendarId,
-                  occurrenceId: hero.id,
-                }),
-              }).children("View event details"),
-            ),
-            OrchardIllustration(h),
-          ),
-        supportingCards(
-          h.section
-            .class("today-agenda")
-            .attr("aria-labelledby", "today-agenda-heading")
-            .children(
-              h.h2
-                .attr("id", "today-agenda-heading")
-                .children(wall ? "Remaining today" : "On the calendar"),
-              Agenda(h, {
-                headingLevel: 3,
-                props: {
-                  occurrences: data.agenda,
-                  calendars: data.calendars,
-                  members: data.members,
-                  range: data.range.dates,
-                  now: data.now,
-                  zone: timeZone,
+      const upNext =
+        hero !== null && heroTriggerId !== undefined
+          ? h.div.class(widgets === undefined ? "today-hero" : "today-widget-hero").children(
+              h.div.class("today-hero-copy").children(
+                UpNextCard(h, {
+                  occurrence: hero,
+                  now: Date.parse(data.now),
+                  timeZone,
                   locale,
-                  labels: { empty },
-                  ...(daySelected && { selectedDay: day }),
-                  ...(agendaSelected && { selectedOccurrence: selection }),
-                },
-                onEmit: {
-                  PressedDay: Message.PressedAgendaDay,
-                  PressedOccurrence: Message.PressedEvent,
-                },
-                detailTriggerId,
-                detailsPopup: { id: popupId, triggerId },
-                renderOwner: (member) =>
-                  h.span
-                    .class("today-agenda-member")
-                    .children(
-                      MemberAvatar(h, { member, size: "compact", decorative: true }),
-                      h.bdi.children(member.name.trim()),
-                    ),
-              }),
-            ),
-        ),
-        CalendarDetails(h, details, Message.ClosedDetails(), triggerId),
-      );
+                  owner: heroOwnerId == null ? undefined : rosterById.get(heroOwnerId),
+                }),
+                DialogTrigger(h, {
+                  element: h.button.key(heroTriggerId).id(heroTriggerId).class("today-action"),
+                  props: { popupId, open: triggerId === heroTriggerId },
+                  onPress: Message.PressedEvent({
+                    day,
+                    calendarId: hero.event.calendarId,
+                    occurrenceId: hero.id,
+                  }),
+                }).children("View event details"),
+              ),
+              widgets === undefined && OrchardIllustration(h),
+            )
+          : null;
+
+      const agenda = h.section
+        .class("today-agenda")
+        .attr("aria-labelledby", "today-agenda-heading")
+        .children(
+          h.h2
+            .attr("id", "today-agenda-heading")
+            .children(wall ? "Remaining today" : "On the calendar"),
+          Agenda(h, {
+            headingLevel: 3,
+            props: {
+              occurrences: data.agenda,
+              calendars: data.calendars,
+              members: data.members,
+              range: data.range.dates,
+              now: data.now,
+              zone: timeZone,
+              locale,
+              labels: { empty },
+              ...(daySelected && { selectedDay: day }),
+              ...(agendaSelected && { selectedOccurrence: selection }),
+            },
+            onEmit: {
+              PressedDay: Message.PressedAgendaDay,
+              PressedOccurrence: Message.PressedEvent,
+            },
+            detailTriggerId,
+            detailsPopup: { id: popupId, triggerId },
+            renderOwner: (member) =>
+              h.span
+                .class("today-agenda-member")
+                .children(
+                  MemberAvatar(h, { member, size: "compact", decorative: true }),
+                  h.bdi.children(member.name.trim()),
+                ),
+          }),
+        );
+
+      return {
+        upNext,
+        agenda,
+        details: CalendarDetails(h, details, Message.ClosedDetails(), triggerId),
+      };
     };
+
+    const schedule = calendar();
+    const agenda = schedule.feedback ?? schedule.loading ?? schedule.agenda;
+
+    const weather =
+      now && weatherSettings?.canConfigure && weatherSettings.location !== null
+        ? TodayWeather(h, {
+            props: { now, locale, version: weatherSettings.version },
+            onEmit: { DetectedNewerWeather: () => Message.DetectedNewerWeather() },
+          })
+        : null;
+
+    const timers = h.props.showKitchenTimers && h.slots.kitchenTimers;
+    const timersInHeader = widgets === undefined || !widgetShown(widgets, "kitchen-timers");
+    const announcements = h.props.showAnnouncements && h.slots.announcements;
+    const announcementsInGrid = widgets !== undefined && widgetShown(widgets, "announcements");
+
+    const widgetContent = {
+      weather,
+      "kitchen-timers": timers,
+      "up-next": schedule.upNext,
+      departure: departureCard,
+      tonight,
+      countdown,
+      agenda,
+      chores: schedule.blockedMember ? null : choresWidget,
+      announcements,
+    } satisfies Readonly<
+      Record<
+        typeof TodayWidgetId.Type,
+        | View.Content<typeof Message.Type, GetWeather | SetPreparationCompletion>
+        | false
+        | null
+        | undefined
+      >
+    >;
+
+    const visibleWidgets = widgets?.flatMap(({ id, size, visible }) => {
+      const content = widgetContent[id];
+
+      return visible && content ? [{ id, span: size === "wide" ? 2 : 1, content }] : [];
+    });
 
     return h.section
       .class("today-dashboard")
-      .attr("data-density", density ?? "standard")
+      .attrs({
+        "data-density": density ?? "standard",
+        "data-custom-layout": widgets === undefined ? undefined : "",
+      })
       .attr("data-prevent-idle", pendingChores.length > 0 ? "" : undefined)
       .children(
         h.header.class("today-overview").children(
           h.div.class("today-overview-copy").children(
-            h.h1("Today"),
+            h.h1
+              .attrs({
+                tabindex: h.props.focusAfterTimers === undefined ? undefined : "-1",
+                "data-final-focus": h.props.focusAfterTimers,
+              })
+              .children("Today"),
             range &&
               h.time
                 .class("today-overview-date")
@@ -965,25 +1047,53 @@ export const TodayDashboardNoDeps = Html.component({
                 .class("today-clock")
                 .attrs({ datetime: now, "aria-live": "off" })
                 .children(clockLabel),
-            now &&
-              weatherSettings?.canConfigure &&
-              weatherSettings.location !== null &&
-              TodayWeather(h, {
-                props: { now, locale, version: weatherSettings.version },
-                onEmit: { DetectedNewerWeather: () => Message.DetectedNewerWeather() },
-              }),
-            h.props.showKitchenTimers && h.slots.kitchenTimers,
+            !loadingLayout && widgets === undefined && weather,
+            timersInHeader && timers,
           ),
           !wall && OrchardIllustration(h),
-          roster &&
-            roster.length > 0 &&
-            MemberPicker(h, {
-              props: { members: roster, value: memberId },
-              onEmit: { PickedMember: Message.PickedMember },
-            }),
+          h.div.class("today-overview-controls").children(
+            roster &&
+              roster.length > 0 &&
+              MemberPicker(h, {
+                props: { members: roster, value: memberId },
+                onEmit: { PickedMember: Message.PickedMember },
+              }),
+            h.props.showLayoutEditor && h.slots.layoutEditor,
+          ),
         ),
-        calendar(),
-        h.props.showAnnouncements && h.slots.announcements,
+        h.props.showLayoutEditor && h.slots.layoutFeedback,
+        !loadingLayout &&
+          (visibleWidgets === undefined
+            ? h.div
+                .class("today-calendar")
+                .children(
+                  schedule.upNext,
+                  schedule.blockedMember ? withTonight(agenda) : supportingCards(agenda),
+                )
+            : [
+                !widgetShown(widgets, "agenda") && schedule.feedback,
+                visibleWidgets.length > 0
+                  ? h.div
+                      .class("today-custom-widgets")
+                      .children(
+                        DashboardGrid<typeof Message.Type, GetWeather | SetPreparationCompletion>(
+                          h,
+                          visibleWidgets,
+                        ),
+                        h.p
+                          .class("today-feedback")
+                          .children("No enabled widgets have content right now."),
+                      )
+                  : h.p
+                      .class("today-feedback")
+                      .children(
+                        widgets?.some(({ visible }) => visible)
+                          ? "No enabled widgets have content right now."
+                          : "No widgets to show. Use Customize Today to show widgets again.",
+                      ),
+              ]),
+        !announcementsInGrid && announcements,
+        schedule.details,
       );
   },
 });

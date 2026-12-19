@@ -126,6 +126,8 @@ it.effect(
         }),
         save: () => Effect.never,
         saveNightSchedule: () => Effect.never,
+        getTodayLayout: Effect.never,
+        saveTodayLayout: () => Effect.never,
         changes: Stream.empty,
       });
 
