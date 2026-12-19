@@ -58,6 +58,8 @@ Meal responses contain `id`, `name`, `ingredients` and `version`, plus any saved
 
 Cleared recipe fields are omitted from responses. Names and text dinners accept up to 200 UTF-16 code units. Ingredients accept up to 100 single lines of 500 UTF-16 code units each. Every name, dinner text, ingredient line and instruction step must contain non-whitespace text. Ingredient lines and instruction steps are stored in order with their spacing intact, including duplicates.
 
+Older clients can edit meals through a server that supports recipes. Before rolling back to a server that predates recipes, back up the database. Editing a meal on that older server replaces the saved details and can erase its recipe.
+
 ## Conflicts and retries
 
 Retry an unconfirmed write with the original ID or date, body and revision. An identical replay of the latest applied write succeeds and keeps the same revision. Preserve which recipe fields you supplied when replaying a meal write. A write using the current revision with identical content also keeps that revision. The response resolves any meal reference against the current library. Subsequent edits can make a replay stale.

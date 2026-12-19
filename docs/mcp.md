@@ -103,7 +103,9 @@ data include `members_list`, `calendars_list`, `calendar_events_list`,
 `kitchen_timers_list` and `announcements_list`. Detailed list reads return all items and aisles, and
 template reads return all captured lines. Calendar, departure and task
 occurrence reads accept time windows, and a day or window can still contain
-many rows. `dinners_list` is limited to 31 dates. Feed aliases return all
+many rows. `dinners_list` is limited to 31 dates. It and `meals_list` include
+complete cooking instructions when saved. Use `meals_get` for a single recipe.
+Feed aliases return all
 configured aliases.
 
 ### Tools by area

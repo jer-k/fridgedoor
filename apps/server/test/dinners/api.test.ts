@@ -133,11 +133,13 @@ describe.each([
       const { id, ...original } = tacos;
       const version = "00000000-0000-4000-8000-000000000001";
 
+      const previous = "00000000-0000-4000-8000-000000000002";
+
       yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
 
-        yield* sql`INSERT INTO ${sql(mealsTable)} (id, data, version)
-          VALUES (${id}, ${JSON.stringify(original)}, ${version})`;
+        yield* sql`INSERT INTO ${sql(mealsTable)} (id, data, version, previous_version)
+          VALUES (${id}, ${JSON.stringify(original)}, ${version}, ${previous})`;
       }).pipe(Effect.provide(layerUrl(database)));
 
       yield* Effect.gen(function* () {
@@ -145,6 +147,10 @@ describe.each([
         const legacy = { ...tacos, version };
 
         assert.deepEqual(yield* api.meals.get({ params }), legacy);
+        assert.deepEqual(
+          yield* api.meals.update({ params, payload: { ...original, version: previous } }),
+          legacy,
+        );
         assert.deepEqual(
           yield* api.meals.update({ params, payload: { ...original, version } }),
           legacy,
@@ -157,7 +163,13 @@ describe.each([
         };
 
         const payload = { ...original, ...recipe, version };
-        const enriched = yield* api.meals.update({ params, payload });
+
+        const [enriched, concurrent] = yield* Effect.all(
+          [api.meals.update({ params, payload }), api.meals.update({ params, payload })],
+          { concurrency: "unbounded" },
+        );
+
+        assert.deepEqual(concurrent, enriched);
 
         assert.notEqual(enriched.version, version);
         assert.deepEqual(enriched, { ...legacy, ...recipe, version: enriched.version });
