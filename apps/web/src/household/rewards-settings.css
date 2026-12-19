@@ -144,3 +144,38 @@
     }
   }
 }
+
+.settings-panel.rewards-settings,
+.editor-panel.rewards-confirm {
+  container-type: inline-size;
+}
+
+@container (width < 28em) {
+  .rewards-list .rewards-actions .editor-primary {
+    flex-basis: 100%;
+  }
+
+  .rewards-actions .editor-button {
+    flex-grow: 1;
+  }
+}
+
+@container (width < 12em) {
+  .rewards-settings :is(.rewards-card, .rewards-goal-progress),
+  .rewards-confirm .rewards-celebration {
+    padding-inline: 0.375rem;
+  }
+
+  :is(.rewards-settings, .rewards-confirm) .editor-button {
+    padding-inline: 0.375rem;
+  }
+
+  :is(.rewards-settings, .rewards-confirm) h2 {
+    font-size: 1.125em;
+  }
+
+  .rewards-confirm .rewards-celebration {
+    display: grid;
+    gap: 0.25rem;
+  }
+}

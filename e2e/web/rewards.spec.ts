@@ -254,6 +254,7 @@ test("requires a fresh confirmation after a second tap and a change during a dis
   expect(await (await request.get(history)).json()).toEqual([]);
   await page.route(history, async (route) => {
     if (route.request().method() === "POST") return route.abort();
+
     return route.continue();
   });
   await spend.tap();
@@ -285,7 +286,11 @@ test("keeps a reviewed price pinned across a peer edit and refuses a recreated m
   page.on("request", (r) => {
     if (r.method() === "POST" && r.url() === url) attempts++;
   });
-  await page.goto(origin + "/settings");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(origin + "/settings?density=wall");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "24px";
+  });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Manage rewards").press("Enter");
   const review = button("Review redemption");
@@ -294,6 +299,26 @@ test("keeps a reviewed price pinned across a peer edit and refuses a recreated m
   await expect(review).toBeEnabled();
   await review.press("Enter");
   await expect(spend).toBeEnabled();
+
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  for (const label of [review, dialog.getByRole("heading"), spend]) {
+    const brokenWords = await label.evaluate((element) => {
+      const text = element.firstChild!;
+      const range = document.createRange();
+
+      return Array.from((text.textContent ?? "").matchAll(/\S+/gu)).flatMap((word) => {
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+
+        return range.getClientRects().length > 1 ? [word[0]] : [];
+      });
+    });
+
+    expect(brokenWords).toEqual([]);
+  }
+
+  await expect(spend).toHaveCSS("min-height", "56px");
 
   const price = async (starCost: number) => {
     const [entry] = Schema.decodeUnknownSync(Schema.Array(Reward))(

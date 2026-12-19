@@ -1,3 +1,4 @@
+import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
 import {
   RewardCreate,
@@ -104,7 +105,7 @@ export function rewardsFixture() {
 
             return respond(
               state.catalogReadFailed
-                ? Response.json({ _tag: "DatabaseUnavailable" }, { status: 503 })
+                ? Response.json(new DatabaseUnavailable(), { status: 503 })
                 : Response.json(state.catalog),
             );
           }
@@ -222,7 +223,7 @@ export function rewardsFixture() {
 
           return respond(
             state.loseResponse
-              ? Response.json({ _tag: "DatabaseUnavailable" }, { status: 503 })
+              ? Response.json(new DatabaseUnavailable(), { status: 503 })
               : Response.json(receipt),
           );
         }

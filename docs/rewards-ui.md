@@ -29,7 +29,11 @@ choose **Retry later** to close the dialog. **Resume redemption** in
 panel collapsed. New redemptions are paused until this request is resolved.
 Retrying resends the original confirmation and spends the stars if the
 first request never reached the server. The same request ID and reviewed
-versions return the original receipt if the stars were already spent. The same tab can recover the request
-after a reload when session storage is available.
+versions return the original receipt if the stars were already spent.
+
+The same tab can recover a pending request after leaving Settings or
+reloading when session storage is available. If your browser blocks session
+storage, resolve the request before leaving Settings. If you have already
+left, check redemption history before starting a new request.
 
 See [Member rewards API and spending rules](rewards.md).
