@@ -24,9 +24,11 @@ test("aligns event titles and keeps touch targets usable on a narrow phone", asy
 
   for (const clock of ["9:30 AM", "11:00 AM"]) {
     const label = workshop.getByText(clock, { exact: true });
+
     const lines = await label.evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);
+
       return range.getClientRects().length;
     });
 
@@ -61,10 +63,12 @@ test("roves across wall Agenda days and activates a continuation with the keyboa
   await expect(agenda).toHaveCSS("font-size", "22px");
   await expect(sunday).toHaveAttribute("aria-current", "date");
   await expect(sunday.getByText("Today", { exact: true })).toBeVisible();
+
   const [buttonBox, dateBox] = await Promise.all([
     sunday.boundingBox(),
     sunday.getByText("Sunday, October 18, 2026", { exact: true }).boundingBox(),
   ]);
+
   expect(
     Math.abs(dateBox!.y + dateBox!.height / 2 - (buttonBox!.y + buttonBox!.height / 2)),
   ).toBeLessThan(1);

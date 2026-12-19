@@ -642,10 +642,12 @@ test.describe("Today dashboard", () => {
     await expect(calendarPanel.getByRole("heading", { level: 3, name: date })).toBeVisible();
     await expect(dateButton).toBeVisible();
     await expect(dateButton.getByText("Today", { exact: true })).toBeHidden();
+
     const [buttonBox, dateBox] = await Promise.all([
       dateButton.boundingBox(),
       dateButton.getByText(date, { exact: true }).boundingBox(),
     ]);
+
     expect(
       Math.abs(dateBox!.y + dateBox!.height / 2 - (buttonBox!.y + buttonBox!.height / 2)),
     ).toBeLessThan(1);
