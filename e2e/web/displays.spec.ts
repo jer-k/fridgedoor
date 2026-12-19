@@ -287,6 +287,19 @@ isolatedTest(
     const rows = list.getByRole("listitem");
     await expect(rows).toHaveCount(9);
     await expect(rows.last()).toContainText("Announcements");
+    const weather = rows.first();
+
+    for (const target of [
+      weather.getByRole("button", { name: "Drag Weather" }),
+      weather.getByRole("button", { name: "Move Weather down" }),
+      weather.getByRole("combobox", { name: "Weather width" }),
+      weather.getByText("Show", { exact: true }),
+      save,
+    ]) {
+      const rect = await target.boundingBox();
+      expect(rect?.width).toBeGreaterThanOrEqual(56);
+      expect(rect?.height).toBeGreaterThanOrEqual(56);
+    }
 
     if (browserName === "chromium") {
       const handle = dialog.getByRole("button", { name: "Drag Weather" });
@@ -573,12 +586,53 @@ isolatedTest(
     const chores = dialog.getByRole("checkbox", { name: "Show Chores" });
 
     await open.tap();
-    await page.setViewportSize({ width: 320, height: 568 });
     const label = dialog.getByText("Announcements", { exact: true });
-    await expect(label).toBeVisible();
-    expect(await label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    const arrow = dialog.getByRole("button", { name: "Move Announcements up" });
+
+    for (const width of [609, 320]) {
+      await page.setViewportSize({ width, height: 568 });
+      await expect(label).toBeVisible();
+
+      const title = await label.evaluate((node) => {
+        const text = document.createRange();
+        text.selectNodeContents(node);
+
+        return {
+          fits: node.scrollWidth <= node.clientWidth,
+          lines: text.getClientRects().length,
+          bottom: text.getBoundingClientRect().bottom,
+        };
+      });
+
+      const move = await arrow.boundingBox();
+
+      if (!move) throw new Error("Expected the widget move button");
+      expect(title.fits).toBe(true);
+      expect(title.lines).toBe(1);
+      expect(title.bottom).toBeLessThan(move.y);
+    }
+
+    const restore = dialog.getByRole("button", { name: "Restore defaults" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+    const discard = dialog.getByRole("button", { name: "Discard and close" });
+    const save = dialog.getByRole("button", { name: "Save layout" });
+
+    for (const width of [385, 400]) {
+      await page.setViewportSize({ width, height: 568 });
+      expect((await close.boundingBox())?.y).toBe((await save.boundingBox())?.y);
+    }
 
     await tonight.uncheck();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const restoreBounds = await restore.boundingBox();
+    const discardBounds = await discard.boundingBox();
+    const saveBounds = await save.boundingBox();
+
+    if (restoreBounds === null || discardBounds === null || saveBounds === null)
+      throw new Error("Expected the layout actions");
+    expect(restoreBounds.y + restoreBounds.height).toBeLessThan(discardBounds.y);
+    expect(discardBounds.y).toBe(saveBounds.y);
+
     await expect(
       await request.put(endpoint, {
         data: {
@@ -591,7 +645,7 @@ isolatedTest(
     await expect(dialog.getByRole("alert")).toHaveText(/saved layout changed elsewhere/u);
     await expect(tonight).not.toBeChecked();
     await expect(chores).toBeChecked();
-    await expect(dialog.getByRole("button", { name: "Save layout" })).toBeDisabled();
+    await expect(save).toBeDisabled();
 
     await page.keyboard.press("Escape");
     const useSaved = dialog.getByRole("button", { name: "Use saved layout" });
@@ -599,9 +653,6 @@ isolatedTest(
 
     for (const height of [568, 500]) {
       await page.setViewportSize({ width: 320, height });
-      const discard = dialog.getByRole("button", { name: "Discard and close" });
-      const save = dialog.getByRole("button", { name: "Save layout" });
-
       const bounds = await dialog.boundingBox();
 
       if (bounds === null) throw new Error("Expected the layout dialog");
