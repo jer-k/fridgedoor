@@ -72,7 +72,14 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await expect(appearance(other).root).not.toHaveAttribute("data-palette");
 
     await page.route("**/api/changes", (route) => route.abort());
-    await page.route("**/api/displays/*/appearance", (route) => route.abort());
+    const appearanceUrl = `${endpoint}/appearance`;
+    await page.route(appearanceUrl, async (route) => {
+      const clicked = await page.evaluate(
+        () => document.documentElement.dataset["appearanceRetried"],
+      );
+
+      return clicked === "true" ? route.continue() : route.abort();
+    });
     await page.goto("/settings");
     await expect(settings.root).toHaveAttribute("data-theme", "dark");
     await expect(settings.root).toHaveAttribute("data-palette", "plum");
@@ -80,9 +87,26 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await expect(settings.panel.getByRole("alert")).toHaveText(
       "Couldn’t load the saved appearance.",
     );
-    await page.unroute("**/api/displays/*/appearance");
-    await settings.panel.getByRole("button", { name: "Retry loading appearance" }).click();
+    const retry = settings.panel.getByRole("button", { name: "Retry loading appearance" });
+    await expect(retry).toBeEnabled();
+    await retry.evaluate((button) => {
+      button.addEventListener(
+        "click",
+        () => {
+          document.documentElement.dataset["appearanceRetried"] = "true";
+        },
+        { once: true },
+      );
+    });
+
+    const recovered = page.waitForResponse(
+      (response) => response.request().method() === "GET" && response.url().endsWith(appearanceUrl),
+    );
+
+    await retry.click();
+    expect((await recovered).status()).toBe(200);
     await expect(settings.choice("Dark")).toBeEnabled();
+    await page.unroute(appearanceUrl);
     await page.unroute("**/api/changes");
     await settings.choice("System").click();
     await settings.save.click();
