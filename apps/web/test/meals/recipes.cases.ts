@@ -1,6 +1,9 @@
 import type { DinnerDay, Meal } from "@fridgedoor/domain/dinners";
 import { Effect, Layer, Stream, type Types } from "effect";
+import { HttpClient } from "effect/http";
+import { Router } from "effect/ui";
 import { Case } from "effect/ui/testing";
+import { weekFixture } from "./weekly-groceries.cases.ts";
 import { MealWrite } from "../../src/meals/meal-draft.ts";
 import { MealsPageNoDeps, RefreshMeals, SaveDinnerWrite } from "../../src/pages/meals.ts";
 import {
@@ -87,6 +90,8 @@ const fakeData = Layer.unwrap(
     };
 
     return Layer.mergeAll(
+      Router.memory({ routes: AppRoute, url: AppRoute.print(recipeLibraryProps.route) }),
+      Layer.succeed(HttpClient.HttpClient, weekFixture().http),
       RefreshMeals.layer,
       Layer.succeed(HouseholdChanges, Stream.never),
       ListMeals.toLayer(() => Effect.sync(() => Array.from(library.values()))),

@@ -291,7 +291,10 @@ it.effect(
             write: { version: updatedBeanTacos.version, details: { portions: 2 } },
           }),
         )
-        .keepPending(SaveDinnerWrite);
+        .resolve(SaveDinnerWrite, undefined)
+        .loaded("days", [])
+        .loaded("meals", [{ ...updatedBeanTacos, portions: 2 }])
+        .loaded("currentMeal", { ...updatedBeanTacos, portions: 2 });
 
       expect(story.model.recipeConflict).toBeNull();
     }),
@@ -333,6 +336,9 @@ it.effect("rebases only edits made after a lost create and a peer update", () =>
           }),
         }),
       )
-      .keepPending(SaveDinnerWrite);
+      .resolve(SaveDinnerWrite, undefined)
+      .loaded("days", [])
+      .loaded("meals", [{ ...updatedBeanTacos, portions: 2 }])
+      .loaded("currentMeal", { ...updatedBeanTacos, portions: 2 });
   }),
 );

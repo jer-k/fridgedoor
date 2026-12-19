@@ -18,7 +18,7 @@ export function EditorDialog<M>(
     readonly onClose: () => M;
     readonly content: (
       close: (label: string, disabled?: boolean) => View.Content<M>,
-    ) => View.Content<M>;
+    ) => View.Input<M>;
   },
 ) {
   const { id, title, triggerId, open, density, panelClass, onClose, content } = options;

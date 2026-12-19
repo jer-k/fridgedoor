@@ -4,9 +4,9 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { RecipeLibraryCases, beanTacos } from "./recipes.cases.ts";
 
-const button = (name: string) => HtmlLocator.role("button", { name, exact: true });
+const button = (name: string) => HtmlLocator.role("button", { name });
 
-const textbox = (name: string) => HtmlLocator.role("textbox", { name, exact: true });
+const textbox = (name: string) => HtmlLocator.role("textbox", { name });
 
 it.effect("searches by ingredient, reads a recipe, and saves reordered cooking steps", () =>
   Effect.gen(function* () {

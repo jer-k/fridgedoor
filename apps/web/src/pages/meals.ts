@@ -161,7 +161,7 @@ function ReloadableRead<A, E>(
   h: Html.H<Message>,
   result: AsyncResult.AsyncResult<A, E>,
   noun: string,
-  render: (value: A) => View.Content<Message>,
+  render: (value: A) => View.Input<Message>,
 ) {
   return AsyncResult.match(result, {
     onInitial: () => h.p.attr("role", "status").children(`Loading ${noun}…`),
