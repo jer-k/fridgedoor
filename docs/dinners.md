@@ -82,6 +82,10 @@ Today shows the household dinner for the display’s local date, including when 
 
 ## Weekly groceries
 
+**Review week’s groceries** in the Meals week header opens the seven dates
+shown by the planner and sends selected ingredient occurrences to a shared
+list. See [the weekly review flow](meal-groceries.md#review-a-week-in-meals).
+
 Review seven planned dinner dates against a named shared list, record pantry
 omissions and explicitly commit the approved ingredients through the
 [weekly groceries endpoints](meal-groceries.md#review-a-week-over-http).
