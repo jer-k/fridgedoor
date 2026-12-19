@@ -19,6 +19,20 @@ import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
 import { cloudflareMcpURL } from "../../playwright.config.ts";
 
+test("denies private photo permission on workerd", async ({ request }) => {
+  const id = crypto.randomUUID();
+  const capability = await request.get(`/api/displays/${id}/screensaver/capability`);
+
+  expect(capability.status()).toBe(200);
+  expect(capability.headers()["cache-control"]).toBe("no-store");
+  expect(await capability.json()).toEqual({
+    id,
+    version: 0,
+    enabled: false,
+    privatePhotosAllowed: false,
+  });
+});
+
 test("serves the SPA and allows task completion, undo and reordering without signing in on workerd", async ({
   request,
 }) => {

@@ -6,6 +6,7 @@ import { apiLayer } from "../api.ts";
 import { DatabaseLive } from "./database.ts";
 import { NodeIcsFeedAliases } from "./ics-feed-aliases.ts";
 import { IcsFeedHttpLive, IcsFeedPolicyLive } from "./ics-feed-network.ts";
+import { nodePrivatePhotos } from "./private-photos.ts";
 import { staticApp } from "./static-app.ts";
 import { NodeSyncScheduler } from "./sync-driver.ts";
 import { WeatherProviderNode } from "./weather-provider.ts";
@@ -17,5 +18,9 @@ const assets = staticApp(fileURLToPath(new URL("../../../web/dist/", import.meta
 export const NodeApp = HttpRouter.serve(
   Layer.merge(apiLayer(platform, WeatherProviderNode), assets),
 ).pipe(
-  Layer.provide([DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)), NodeIcsFeedAliases]),
+  Layer.provide([
+    DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)),
+    NodeIcsFeedAliases,
+    nodePrivatePhotos(),
+  ]),
 );

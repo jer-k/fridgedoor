@@ -89,6 +89,12 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
       idempotentHint: true,
       openWorldHint: false,
     });
+    assert.include(hints("displays_get_screensaver_capability"), {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
     assert.include(hints("displays_set_screensaver"), {
       readOnlyHint: false,
       destructiveHint: true,

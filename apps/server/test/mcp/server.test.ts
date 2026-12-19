@@ -261,11 +261,22 @@ describe.each([
         idleSeconds: 300,
         slideSeconds: 30,
       });
+      const capability = { id, version: 0, enabled: false, privatePhotosAllowed: false };
+      assert.deepEqual(yield* call("displays_get_screensaver_capability", { id }), capability);
       const screensaver = { id, version: 0, enabled: true, idleSeconds: 420, slideSeconds: 45 };
       const savedScreensaver = { ...screensaver, version: 1 };
       assert.deepEqual(yield* call("displays_set_screensaver", screensaver), savedScreensaver);
       assert.deepEqual(yield* call("displays_set_screensaver", screensaver), savedScreensaver);
       assert.deepEqual(yield* call("displays_get_screensaver", { id }), savedScreensaver);
+      assert.deepEqual(yield* call("displays_get_screensaver_capability", { id }), {
+        ...capability,
+        version: 1,
+        enabled: true,
+      });
+      assert.deepEqual(yield* call("displays_get_screensaver_capability", { id: displayId }), {
+        ...capability,
+        id: displayId,
+      });
       yield* call("ics_feed_aliases_list");
       yield* call("google_status");
       yield* call("weather_get");

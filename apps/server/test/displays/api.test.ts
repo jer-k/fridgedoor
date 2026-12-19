@@ -901,6 +901,8 @@ for (const { dialect, database } of databases) {
             { ...demoScreensaver, url: "https://example.test/photo.webp" },
             { ...demoScreensaver, media: [] },
             { ...demoScreensaver, source: "private" },
+            { ...demoScreensaver, privatePhotosAllowed: true },
+            { ...demoScreensaver, consent: true },
           ]) {
             const response = yield* http.execute(
               request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)),

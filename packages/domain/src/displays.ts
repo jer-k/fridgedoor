@@ -1,5 +1,11 @@
 import { Schema } from "effect";
-import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  HttpApiSchema,
+} from "effect/http-api";
 import { Conflict, DatabaseUnavailable } from "./shared.ts";
 
 /** Random UUID generated once by a browser installation or direct client. */
@@ -176,6 +182,19 @@ export const DisplayScreensaverWrite = Schema.Struct({
   ...screensaverFields,
 });
 
+/** Current screensaver revision and the operator's permission for device-local photos. */
+export const DisplayScreensaverCapability = Schema.Struct({
+  id: DisplayId,
+  version: DisplayVersion,
+  enabled: Schema.Boolean,
+  privatePhotosAllowed: Schema.Boolean,
+});
+
+/** Prevents browsers and intermediaries from caching a screensaver capability. */
+export class ScreensaverCapabilityResponsePolicy extends HttpApiMiddleware.Service<ScreensaverCapabilityResponsePolicy>()(
+  "fridgedoor/ScreensaverCapabilityResponsePolicy",
+) {}
+
 const params = { id: DisplayId };
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
@@ -231,6 +250,11 @@ export class DisplaysGroup extends HttpApiGroup.make("displays").add(
     success: DisplayScreensaver,
     error: unavailable,
   }),
+  HttpApiEndpoint.get("getScreensaverCapability", "/api/displays/:id/screensaver/capability", {
+    params,
+    success: DisplayScreensaverCapability,
+    error: unavailable,
+  }).middleware(ScreensaverCapabilityResponsePolicy),
   HttpApiEndpoint.put("updateScreensaver", "/api/displays/:id/screensaver", {
     params,
     payload: DisplayScreensaverWrite,
