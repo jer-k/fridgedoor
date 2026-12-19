@@ -600,6 +600,8 @@ body {
 }
 
 [data-part="task-menu-positioner"] {
+  inline-size: max-content;
+  max-inline-size: calc(100vi - 1rem);
   border: 0;
   padding: 0;
   background: transparent;
