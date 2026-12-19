@@ -44,7 +44,7 @@ export class ListTasks extends Query.Service<ListTasks>()("tasks/ListTasks", {
 export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
   "tasks/ListTaskOccurrences",
   {
-    args: TaskOccurrenceQuery.fields,
+    args: { ...TaskOccurrenceQuery.fields, zoneVersion: Schema.optional(Schema.Natural) },
     success: Schema.Array(VersionedTaskOccurrence),
     error: BoardReadFailed,
     staleTime: "30 seconds",
@@ -53,17 +53,18 @@ export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
   static readonly layer = this.toLayer(
     Effect.map(
       TasksApi,
-      (api) => (query) =>
-        api.tasks.occurrences({ query }).pipe(
-          Effect.timeout("8 seconds"),
-          Effect.mapError(() => new BoardReadFailed()),
-        ),
+      (api) =>
+        ({ zoneVersion: _version, ...query }) =>
+          api.tasks.occurrences({ query }).pipe(
+            Effect.timeout("8 seconds"),
+            Effect.mapError(() => new BoardReadFailed()),
+          ),
     ),
   );
 }
 
 export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTaskRoutine", {
-  args: TaskRoutineQuery.fields,
+  args: { ...TaskRoutineQuery.fields, zoneVersion: Schema.optional(Schema.Natural) },
   success: VersionedTaskRoutine,
   error: BoardReadFailed,
   staleTime: "30 seconds",
@@ -71,8 +72,9 @@ export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTa
   static readonly layer = this.toLayer(
     Effect.map(
       TasksApi,
-      (api) => (query) =>
-        api.tasks.routine({ query }).pipe(Effect.mapError(() => new BoardReadFailed())),
+      (api) =>
+        ({ zoneVersion: _version, ...query }) =>
+          api.tasks.routine({ query }).pipe(Effect.mapError(() => new BoardReadFailed())),
     ),
   );
 }

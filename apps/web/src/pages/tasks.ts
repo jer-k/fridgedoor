@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import { Command, Head, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
@@ -10,7 +11,11 @@ const TasksPageMessage = UiSchema.TaggedEnum({
 
 export const TasksPage = Html.component({
   name: "TasksPage",
-  props: Schema.Struct({ route: AppRoute.subset(["Tasks"]), timeZone: Schema.String }),
+  props: Schema.Struct({
+    route: AppRoute.subset(["Tasks"]),
+    timeZone: Schema.String,
+    zoneReview: Schema.optional(ZoneReview),
+  }),
   model: Schema.Struct({}),
   message: TasksPageMessage,
 }).make({
@@ -26,6 +31,7 @@ export const TasksPage = Html.component({
         viewId: h.props.route.search.view,
         density: h.props.route.search.density,
         timeZone: h.props.timeZone,
+        zoneReview: h.props.zoneReview,
         settingsHref: AppRoute.Settings.href({ search: h.props.route.search }),
         live: true,
         showRoutine: true,

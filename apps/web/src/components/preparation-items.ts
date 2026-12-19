@@ -1,3 +1,4 @@
+import { ZoneReview, zoneReviewBlocked } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import {
   GetDeparturePreparation,
@@ -162,6 +163,7 @@ const submit = (attempt: typeof Attempt.Type) =>
 const RefreshPreparation = Command.make("today/RefreshPreparation", {}, () =>
   Effect.all(
     [
+      GetDeparturePreparation.invalidate(),
       ListDeparturePreparation.invalidate(),
       ListDepartures.invalidate(),
       GetHouseholdTimeZone.invalidate(),
@@ -187,6 +189,7 @@ function preparationLabel({ progress }: typeof PreparationChecklist.Type) {
 export const PreparationItemsNoDeps = Html.component({
   name: "PreparationItems",
   props: Schema.Struct({
+    zoneReview: Schema.optional(ZoneReview),
     /** A failed refresh keeps the original operation mounted without exposing stale rows. */
     checklist: Schema.NullOr(PreparationChecklist),
     members: Schema.Array(Member),
@@ -199,7 +202,12 @@ export const PreparationItemsNoDeps = Html.component({
       Schema.Struct({ version: PreparationChange.fields.version, enabled: Schema.Boolean }),
     ),
   }),
-  model: Schema.Struct({ open: Schema.Boolean, saving: Schema.Boolean, outcome: Outcome }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    saving: Schema.Boolean,
+    outcome: Outcome,
+    attemptVersion: Schema.optional(Schema.Natural),
+  }),
   message: PreparationItemsMessage,
   events: Events,
   restore: false,
@@ -219,7 +227,11 @@ export const PreparationItemsNoDeps = Html.component({
         waiting ||
         saving ||
         Outcome.guards.Unconfirmed(outcome) ||
-        (Outcome.guards.TimeZoneChanged(outcome) && outcome.timeZone === timeZone)
+        (Outcome.guards.TimeZoneChanged(outcome) &&
+          zoneReviewBlocked(
+            { timeZone: outcome.timeZone, version: $.model.attemptVersion },
+            $.props,
+          ))
       )
         return $.model;
 
@@ -228,7 +240,11 @@ export const PreparationItemsNoDeps = Html.component({
 
       if (current === undefined || !sameSelection(current, selection)) return $.model;
 
-      return $.evolve({ saving: true, outcome: Outcome.Confirmed() }).run(submit(selection));
+      return $.evolve({
+        saving: true,
+        outcome: Outcome.Confirmed(),
+        attemptVersion: $.props.zoneReview?.version,
+      }).run(submit(selection));
     },
     ClickedRetryCompletion: ($) => {
       const { saving, outcome } = $.model;
@@ -262,14 +278,15 @@ export const PreparationItemsNoDeps = Html.component({
       return $.emit(Events.RequestedUnlink({ linkId, base }));
     },
   },
-  view: (h, { open, saving, outcome }) => {
+  view: (h, { open, saving, outcome, attemptVersion }) => {
     const { checklist, timeZone, members, canComplete, waiting, unlink, taskBoardHref, missing } =
       h.props;
 
     const uncertain = Outcome.guards.Unconfirmed(outcome);
 
     const timeZoneBlocked =
-      Outcome.guards.TimeZoneChanged(outcome) && outcome.timeZone === timeZone;
+      Outcome.guards.TimeZoneChanged(outcome) &&
+      zoneReviewBlocked({ timeZone: outcome.timeZone, version: attemptVersion }, h.props);
 
     const action = (
       label: string,
@@ -355,7 +372,6 @@ export const PreparationItemsNoDeps = Html.component({
                   "The household time zone changed. Review the refreshed checklist before trying again.",
                 ),
               timeZoneBlocked &&
-                taskBoardHref !== undefined &&
                 missing !== "departed" &&
                 action(
                   "Refresh time zone",

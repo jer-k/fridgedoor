@@ -1,3 +1,4 @@
+import { type ZoneReview } from "#domain/zone-review";
 import { type PreparationMissing, PreparationItemsNoDeps } from "#components/preparation-items";
 import { recurrenceKey } from "@fridgedoor/calendar/model";
 import { Departure } from "@fridgedoor/domain/calendar";
@@ -81,6 +82,7 @@ export function TodayDeparture<M>(
     checklist,
     displayedChecklist,
     isUpcoming,
+    zoneReview,
     preparationWaiting,
     preparationMissing,
     locale,
@@ -95,6 +97,7 @@ export function TodayDeparture<M>(
     readonly checklist: typeof PreparationChecklist.Type | undefined;
     readonly displayedChecklist: typeof PreparationChecklist.Type | undefined;
     readonly isUpcoming: boolean;
+    readonly zoneReview: typeof ZoneReview.Type | undefined;
     readonly preparationWaiting: boolean;
     readonly preparationMissing: typeof PreparationMissing.Type | undefined;
     readonly locale: string;
@@ -144,6 +147,7 @@ export function TodayDeparture<M>(
             members,
             taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href(),
             timeZone,
+            zoneReview,
             canComplete: isUpcoming && checklist !== undefined,
             waiting: preparationWaiting,
             missing: preparationMissing,

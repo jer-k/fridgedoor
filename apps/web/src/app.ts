@@ -70,12 +70,18 @@ export const AppNoDeps = Html.component({
                   ],
                 );
 
+              const zoneReview =
+                state.saved === null
+                  ? undefined
+                  : { version: state.saved.version, confirmed: !state.waiting && !state.failed };
               const content = AppRoute.match(route, {
                 Home: (route) => HomePage(h, { key: AppRoute.print(route), props: { route } }),
-                Today: (route) => timeZone !== null && TodayPage(h, { props: { route, timeZone } }),
+                Today: (route) =>
+                  timeZone !== null && TodayPage(h, { props: { route, timeZone, zoneReview } }),
                 Calendar: (route) =>
-                  timeZone !== null && CalendarPage(h, { props: { route, timeZone } }),
-                Tasks: (route) => timeZone !== null && TasksPage(h, { props: { route, timeZone } }),
+                  timeZone !== null && CalendarPage(h, { props: { route, timeZone, zoneReview } }),
+                Tasks: (route) =>
+                  timeZone !== null && TasksPage(h, { props: { route, timeZone, zoneReview } }),
                 Lists: (route) => ListsPage(h, { props: { route } }),
                 Meals: (route) => timeZone !== null && MealsPage(h, { props: { route, timeZone } }),
                 Settings: (route) =>

@@ -1,3 +1,4 @@
+import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
@@ -56,7 +57,7 @@ export const TaskRoutineMessage = UiSchema.TaggedEnum({
   LoadedMembers: { ids: Schema.Array(Id) },
   ClickedStepAction: StepAction.fields,
   FinishedWrite: { ...WriteScope.fields, issue: Schema.NullOr(WriteIssue) },
-  RejectedWriteTimeZone: WriteScope.fields,
+  RejectedWriteTimeZone: { ...WriteScope.fields, version: Schema.optional(Schema.Natural) },
   DismissedTimeZoneError: {},
   RequestedTimeZoneRefresh: {},
   RequestedRefresh: {},
@@ -180,6 +181,7 @@ const Routine = Html.component({
   name: "TaskRoutine",
   props: Schema.Struct({
     now: Schema.NullOr(Schema.Finite),
+    zoneReview: Schema.optional(ZoneReview),
     timeZone: TaskRoutineQuery.fields.timeZone,
     density: Schema.optional(Schema.Literal("wall")),
     disabled: Schema.Boolean,
@@ -189,7 +191,7 @@ const Routine = Html.component({
     memberId: Schema.NullOr(Id),
     pending: Schema.NullOr(WriteScope),
     error: Schema.NullOr(ScopedIssue),
-    rejectedTimeZone: Schema.NullOr(TaskRoutineQuery.fields.timeZone),
+    rejectedTimeZone: Schema.NullOr(RejectedZone),
   }),
   message: TaskRoutineMessage,
   restore: false,
@@ -213,7 +215,12 @@ const Routine = Html.component({
 
         const { timeZone, now } = props;
 
-        return { day: localDay(now, timeZone), timeZone, memberId: model.memberId };
+        return {
+          day: localDay(now, timeZone),
+          timeZone,
+          memberId: model.memberId,
+          zoneVersion: props.zoneReview?.version,
+        };
       },
     },
   },
@@ -251,7 +258,7 @@ export const TaskRoutineNoDeps = Routine.make({
         !open ||
         pending !== null ||
         action.timeZone !== timeZone ||
-        rejectedTimeZone === timeZone ||
+        zoneReviewBlocked(rejectedTimeZone, $.props) ||
         now === null ||
         memberId !== action.memberId ||
         localDay(now, timeZone) !== action.day
@@ -268,13 +275,14 @@ export const TaskRoutineNoDeps = Routine.make({
       )
         return $.model;
 
+      const version = $.props.zoneReview?.version;
       const scope = { day: action.day, memberId: action.memberId, timeZone };
 
       return $.evolve({ pending: scope, error: null, rejectedTimeZone: null }).run(
         WriteRoutineStep.make(action).pipe(
           Command.match({
             onSuccess: (message) => message,
-            onFailure: () => TaskRoutineMessage.RejectedWriteTimeZone(scope),
+            onFailure: () => TaskRoutineMessage.RejectedWriteTimeZone({ ...scope, version }),
           }),
           Command.afterRefetch("5 seconds"),
         ),
@@ -302,10 +310,14 @@ export const TaskRoutineNoDeps = Routine.make({
         ? $.model
         : $.evolve({
             pending: null,
-            rejectedTimeZone: message.memberId === $.model.memberId ? message.timeZone : null,
+            rejectedTimeZone:
+              message.memberId === $.model.memberId
+                ? { timeZone: message.timeZone, version: message.version }
+                : null,
           }).run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop), RefreshRoutine.make()),
     DismissedTimeZoneError: ($) =>
-      $.model.rejectedTimeZone === $.props.timeZone
+      zoneReviewBlocked($.model.rejectedTimeZone, $.props) ||
+      currentResult($.queries.routine) === undefined
         ? $.model
         : $.evolve({ rejectedTimeZone: null }),
     RequestedTimeZoneRefresh: ($) =>
@@ -337,7 +349,8 @@ export const TaskRoutineNoDeps = Routine.make({
     const loading = results.some((result) => AsyncResult.isInitial(result));
     const unavailable = results.some((result) => AsyncResult.isFailure(result));
     const busy = model.pending !== null || results.some((result) => result.waiting);
-    const timeZoneBlocked = model.rejectedTimeZone === timeZone;
+    const timeZoneBlocked =
+      zoneReviewBlocked(model.rejectedTimeZone, h.props) || currentResult(routine) === undefined;
     const stepBlocked = busy || timeZoneBlocked;
 
     const data = AsyncResult.isSuccess(routine) ? routine.value : undefined;

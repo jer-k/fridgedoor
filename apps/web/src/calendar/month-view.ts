@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarDetails, calendarDetailsId, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
@@ -59,6 +60,7 @@ export function calendarMonthLabel(date: string, locale: string) {
 
 /** Calendar page inputs, with the parent supplying the current clock and roster. */
 export const MonthViewProps = Schema.Struct({
+  zoneReview: Schema.optional(ZoneReview),
   date: CalendarDate,
   now: UtcDateTime,
   timeZone: TimeZone,
@@ -263,7 +265,7 @@ export const MonthViewNoDeps = Html.component({
     ClosedDetails: ($) =>
       $.evolve({
         selected: null,
-        returnToMonth: settledOccurrences($.queries.occurrences) === undefined,
+        returnToMonth: $.model.selected !== null && $.model.selected.timeZone !== $.props.timeZone,
       }),
     ClickedEditEvent: ($, target) =>
       $.evolve({ selected: null }).emit(MonthViewEvents.ClickedEditEvent(target)),
@@ -299,7 +301,7 @@ export const MonthViewNoDeps = Html.component({
     const result = h.queries.occurrences;
     const calendars = visibleCalendars(h.props);
     const selected = reconciledMonthDetails(storedSelection, h.props, result);
-    const pending = settledOccurrences(result) === undefined;
+    const pending = selected !== null && selected.timeZone !== timeZone;
 
     const occurrences = AsyncResult.isSuccess(result)
       ? result.value.filter(({ event }) => calendars.has(event.calendarId))
@@ -311,7 +313,7 @@ export const MonthViewNoDeps = Html.component({
     const travel = h.props.editable ? eventTravelEditor(h, occurrence, pending) : undefined;
 
     const preparation = h.props.editable
-      ? eventPreparationEditor(h, occurrence, timeZone, members, pending)
+      ? eventPreparationEditor(h, occurrence, timeZone, members, pending, h.props.zoneReview)
       : undefined;
 
     const detailTriggerId = (day: string, occurrenceId: string) =>

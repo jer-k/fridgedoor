@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { FirstRun } from "#components/first-run";
 import { ListMembers } from "#queries/list-members";
@@ -280,6 +281,7 @@ const Board = Html.component({
     timeZone: TaskOccurrenceQuery.fields.timeZone,
     live: Schema.Boolean,
     showRoutine: Schema.optional(Schema.Boolean),
+    zoneReview: Schema.optional(ZoneReview),
     settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
     initialError: Schema.optional(CompletionWriteError),
@@ -1498,6 +1500,7 @@ export const TaskBoardNoDeps = Board.make({
           h.props.showRoutine
             ? TaskRoutineNoDeps(h, {
                 props: {
+                  zoneReview: h.props.zoneReview,
                   now: !model.live || model.sampledTimeZone === timeZone ? model.now : null,
                   timeZone,
                   density,

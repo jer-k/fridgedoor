@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import {
   CalendarDetails,
   calendarDetailsId,
@@ -42,6 +43,7 @@ import {
 export const compactCalendarMedia = "(width < 720px)";
 
 const TimeViewProps = Schema.Struct({
+  zoneReview: Schema.optional(ZoneReview),
   route: CalendarRoute,
   date: CalendarDate,
   view: Schema.Literals(["day", "week"]),
@@ -302,12 +304,11 @@ export const CalendarTimeViewsNoDeps = Html.component({
             ),
           );
     },
-    ClosedDetails: ($) => {
-      const period = calendarPeriod($.props.date, $.props.dayCount);
-      const result = periodResult($.props, $.queries.occurrences, period, period.index);
-
-      return $.evolve({ selection: null, returnToGrid: settledOccurrences(result) === undefined });
-    },
+    ClosedDetails: ($) =>
+      $.evolve({
+        selection: null,
+        returnToGrid: $.model.selection !== null && $.model.selection.timeZone !== $.props.timeZone,
+      }),
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),
@@ -375,11 +376,18 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
     const selection = reconciledTimeDetails(model, h.props, period, activeResult);
     const event = selection?.snapshot;
-    const pending = settledOccurrences(activeResult) === undefined;
+    const pending = selection !== null && selection.timeZone !== timeZone;
 
     const calendar = event && calendarsById.get(event.event.calendarId);
     const travel = eventTravelEditor(h, event, pending);
-    const preparation = eventPreparationEditor(h, event, timeZone, members, pending);
+    const preparation = eventPreparationEditor(
+      h,
+      event,
+      timeZone,
+      members,
+      pending,
+      h.props.zoneReview,
+    );
     const openerId = selection === null ? undefined : triggerId(activeDay, selection.trigger);
 
     const dayItems =

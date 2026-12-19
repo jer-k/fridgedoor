@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { PreparationItemsNoDeps, preparationSlotDetails } from "#components/preparation-items";
 import {
@@ -149,6 +150,7 @@ export const EventPreparationEditorNoDeps = Html.component({
     timeZone: TimeZone,
     members: Schema.Array(Member),
     suspended: Schema.optional(Schema.Boolean),
+    zoneReview: Schema.optional(ZoneReview),
   }),
   model: Schema.Struct({
     draft: Schema.NullOr(Draft),
@@ -390,6 +392,7 @@ export const EventPreparationEditorNoDeps = Html.component({
           PreparationItemsNoDeps(h, {
             props: {
               checklist: current,
+              zoneReview: h.props.zoneReview,
               members,
               timeZone: h.props.timeZone,
               canComplete: !suspended && (current?.canLink ?? false),
@@ -495,6 +498,7 @@ export function eventPreparationEditor<M>(
   timeZone: string,
   members: ReadonlyArray<typeof Member.Type>,
   suspended: boolean,
+  zoneReview: typeof ZoneReview.Type | undefined,
 ) {
   if (occurrence === undefined) return undefined;
 
@@ -505,7 +509,7 @@ export function eventPreparationEditor<M>(
 
   return EventPreparationEditorNoDeps(h, {
     key: JSON.stringify([calendarId, uid]),
-    props: { params: { calendarId, uid }, timeZone, members, suspended },
+    props: { params: { calendarId, uid }, timeZone, members, suspended, zoneReview },
   });
 }
 

@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
 import {
@@ -137,6 +138,7 @@ const matchesEvent = (
 ) => occurrence.event.calendarId === selected.calendarId && occurrence.id === selected.occurrenceId;
 
 const DayAgendaProps = Schema.Struct({
+  zoneReview: Schema.optional(ZoneReview),
   date: CalendarDate,
   now: UtcDateTime,
   timeZone: Schema.String,
@@ -258,7 +260,8 @@ const DayAgenda = Html.component({
     ClosedDetails: ($) =>
       $.evolve({
         selection: null,
-        returnToAgenda: settledOccurrences($.queries.occurrences) === undefined,
+        returnToAgenda:
+          $.model.selection?._tag === "Event" && $.model.selection.timeZone !== $.props.timeZone,
       }),
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(EventEditorEvents.ClickedEditEvent(target)),
@@ -283,13 +286,20 @@ const DayAgenda = Html.component({
     const selection = reconciledAgendaDetails(storedSelection, h.props, result);
     const selected = selection?._tag === "Event" ? selection : undefined;
     const occurrence = selected?.snapshot;
-    const pending = settledOccurrences(result) === undefined;
+    const pending = selected !== undefined && selected.timeZone !== timeZone;
 
     const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
     const ownerId = calendar?.ownerId;
     const owner = ownerId == null ? ownerId : membersById.get(ownerId);
     const travel = eventTravelEditor(h, occurrence, pending);
-    const preparation = eventPreparationEditor(h, occurrence, timeZone, members, pending);
+    const preparation = eventPreparationEditor(
+      h,
+      occurrence,
+      timeZone,
+      members,
+      pending,
+      h.props.zoneReview,
+    );
 
     const details = selected
       ? eventDetails(h, selected.snapshot, locale, selected.timeZone, {
@@ -373,7 +383,11 @@ const DayAgenda = Html.component({
 /** Calendar route with query and household change services supplied by its caller. */
 export const CalendarPageNoDeps = Html.component({
   name: "CalendarPage",
-  props: Schema.Struct({ route: CalendarRoute, timeZone: Schema.String }),
+  props: Schema.Struct({
+    route: CalendarRoute,
+    zoneReview: Schema.optional(ZoneReview),
+    timeZone: Schema.String,
+  }),
   model: Schema.Struct({
     locale: Schema.String,
     visible: Schema.Boolean,
@@ -533,7 +547,7 @@ export const CalendarPageNoDeps = Html.component({
           );
       }
 
-      const display = { date, timeZone, locale, members: roster };
+      const display = { date, timeZone, locale, members: roster, zoneReview: h.props.zoneReview };
 
       if (calendarView === "month") {
         return MonthViewNoDeps(h, {

@@ -1,3 +1,4 @@
+import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
 import {
@@ -143,7 +144,11 @@ const Message = UiSchema.TaggedEnum({
   },
   SettledChoreRead: {},
   SavedChore: ChoreWriteScope,
-  FailedChoreWrite: { ...ChoreWriteScope, reason: CompletionWriteError },
+  FailedChoreWrite: {
+    ...ChoreWriteScope,
+    version: Schema.optional(Schema.Natural),
+    reason: CompletionWriteError,
+  },
   DismissedChoreError: {},
   DismissedChoreTimeZoneError: {},
   RequestedChoreTimeZoneRefresh: {},
@@ -421,6 +426,7 @@ export const TodayDashboardNoDeps = Html.component({
     timeZone: Schema.String,
     locale: Schema.String,
     density: Schema.optional(Schema.Literal("wall")),
+    zoneReview: Schema.optional(ZoneReview),
     memberId: Schema.optional(Id),
     taskViewId: Schema.optional(Schema.String),
     taskBoardHref: Schema.optional(Schema.String),
@@ -440,7 +446,7 @@ export const TodayDashboardNoDeps = Html.component({
     pendingChores: Schema.Array(Schema.String),
     overdueChoreRefresh: Schema.Boolean,
     choreError: Schema.NullOr(ChoreWriteFailure),
-    rejectedChoreTimeZone: Schema.NullOr(Schema.String),
+    rejectedChoreTimeZone: Schema.NullOr(RejectedZone),
   }),
   message: Message,
   events: TodayFilterEvents,
@@ -462,7 +468,10 @@ export const TodayDashboardNoDeps = Html.component({
     },
     chores: {
       query: ListTaskOccurrences,
-      args: todayQuery,
+      args: (context) => {
+        const query = todayQuery(context);
+        return query && { ...query, zoneVersion: context.props.zoneReview?.version };
+      },
       onChange: (result) => (result.waiting ? undefined : Message.SettledChoreRead()),
       dropPrevious: true,
     },
@@ -571,7 +580,7 @@ export const TodayDashboardNoDeps = Html.component({
 
       if (
         !AsyncResult.isSuccess(result) ||
-        rejectedChoreTimeZone === timeZone ||
+        zoneReviewBlocked(rejectedChoreTimeZone, $.props) ||
         (rejectedChoreTimeZone !== null && result.waiting) ||
         ($.model.overdueChoreRefresh && result.waiting) ||
         $.model.now === null ||
@@ -598,6 +607,7 @@ export const TodayDashboardNoDeps = Html.component({
 
       if (current === undefined || !sameObservation(current, observed)) return $.model;
 
+      const version = $.props.zoneReview?.version;
       const scope = { day, slotId, timeZone };
 
       return $.evolve({
@@ -614,7 +624,7 @@ export const TodayDashboardNoDeps = Html.component({
         }).pipe(
           Command.match({
             onSuccess: () => Message.SavedChore(scope),
-            onFailure: (reason) => Message.FailedChoreWrite({ ...scope, reason }),
+            onFailure: (reason) => Message.FailedChoreWrite({ ...scope, reason, version }),
           }),
           Command.afterRefetch("8 seconds"),
         ),
@@ -630,14 +640,16 @@ export const TodayDashboardNoDeps = Html.component({
             ? AsyncResult.isSuccess($.queries.chores) && $.queries.chores.waiting
             : $.model.overdueChoreRefresh,
       }),
-    FailedChoreWrite: ($, { day, slotId, timeZone, reason }) => {
+    FailedChoreWrite: ($, { day, slotId, timeZone, reason, version }) => {
       const pendingChores = $.model.pendingChores.filter((id) => id !== slotId);
 
       if (reason === "time-zone-changed")
         return $.evolve({
           pendingChores,
           rejectedChoreTimeZone:
-            $.model.rejectedChoreTimeZone === $.props.timeZone ? $.props.timeZone : timeZone,
+            ($.model.rejectedChoreTimeZone?.version ?? -1) > (version ?? -1)
+              ? $.model.rejectedChoreTimeZone
+              : { timeZone, version },
         }).run(
           RefreshHouseholdTimeZone.make().pipe(Command.asNoop),
           RefreshToday.make({ area: "all" }),
@@ -657,7 +669,9 @@ export const TodayDashboardNoDeps = Html.component({
     },
     DismissedChoreError: ($) => $.evolve({ choreError: null }),
     DismissedChoreTimeZoneError: ($) =>
-      $.model.rejectedChoreTimeZone === $.props.timeZone || $.queries.chores.waiting
+      zoneReviewBlocked($.model.rejectedChoreTimeZone, $.props) ||
+      !AsyncResult.isSuccess($.queries.chores) ||
+      $.queries.chores.waiting
         ? $.model
         : $.evolve({ rejectedChoreTimeZone: null }),
     RequestedChoreTimeZoneRefresh: ($) =>
@@ -754,7 +768,8 @@ export const TodayDashboardNoDeps = Html.component({
         actorVersion(roster, target.memberId),
       );
 
-    const choreTimeZoneBlocked = rejectedChoreTimeZone === timeZone;
+    const choreTimeZoneBlocked =
+      zoneReviewBlocked(rejectedChoreTimeZone, h.props) || !AsyncResult.isSuccess(chores);
 
     const choreTimeZoneError =
       rejectedChoreTimeZone !== null &&
@@ -940,6 +955,7 @@ export const TodayDashboardNoDeps = Html.component({
       displayedDeparture !== undefined
         ? TodayDeparture(h, {
             departure: displayedDeparture,
+            zoneReview: h.props.zoneReview,
             checklist: currentChecklist,
             displayedChecklist,
             isUpcoming,

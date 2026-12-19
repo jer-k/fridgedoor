@@ -1,3 +1,4 @@
+import { ZoneReview } from "#domain/zone-review";
 import { GetTodayLayout } from "#queries/get-today-layout";
 import type { TodayLayout } from "@fridgedoor/domain/displays";
 import { Id } from "@fridgedoor/domain/shared";
@@ -71,7 +72,11 @@ class ClearUnavailableMember extends Command.Service<ClearUnavailableMember>()(
 
 export const TodayPageNoDeps = Html.component({
   name: "TodayPage",
-  props: Schema.Struct({ route: TodayRoute, timeZone: Schema.String }),
+  props: Schema.Struct({
+    route: TodayRoute,
+    timeZone: Schema.String,
+    zoneReview: Schema.optional(ZoneReview),
+  }),
   model: Schema.Struct({
     locale: Schema.String,
     visible: Schema.NullOr(Schema.Boolean),
@@ -179,6 +184,7 @@ export const TodayPageNoDeps = Html.component({
       },
       props: {
         timeZone: h.props.timeZone,
+        zoneReview: h.props.zoneReview,
         locale,
         density,
         memberId: member,
