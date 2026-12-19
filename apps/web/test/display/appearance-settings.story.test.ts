@@ -66,3 +66,19 @@ it.effect("does not revive a reverted or remotely satisfied draft on the next up
     expect(story.model.draft).toBeNull();
   }),
 );
+
+it.effect("clears an unconfirmed draft once the saved choices arrive", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(AppearanceSettingsNoDeps, appearanceProps);
+
+    story
+      .loaded("appearance", orchardAppearance)
+      .send(Message.SelectedPalette({ palette: "plum" }))
+      .send(Message.SubmittedAppearance())
+      .resolve(SaveAppearance, Message.FinishedSave({ appearance: null, issue: "unconfirmed" }))
+      .loaded("appearance", { ...orchardAppearance, palette: "plum", version: 1 });
+
+    expect(story.model.draft).toBeNull();
+    expect(story.model.issue).toBeNull();
+  }),
+);

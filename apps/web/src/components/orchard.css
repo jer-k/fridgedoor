@@ -18,7 +18,7 @@
   color-scheme: light dark;
 }
 
-:where(:root, [data-palette]) {
+:where(:root, [data-theme="light"], [data-theme="dark"], [data-palette]) {
   --fd-orchard-canvas: light-dark(#f6f4e9, #24221e);
   --fd-orchard-surface: light-dark(#fffefa, #2d2a25);
   --fd-orchard-tint: light-dark(#efecdf, #39352e);

@@ -139,7 +139,6 @@ export const AppearanceSettingsNoDeps = Html.component({
         draft === null ||
         issue === "conflict" ||
         !AsyncResult.isSuccess(result) ||
-        result.waiting ||
         draft.version !== result.value.version ||
         !differs(draft, result.value)
       )
@@ -157,7 +156,6 @@ export const AppearanceSettingsNoDeps = Html.component({
       return saving ||
         draft === null ||
         !AsyncResult.isSuccess(result) ||
-        result.waiting ||
         result.value.version !== version
         ? $.model
         : $.evolve({ draft: { ...draft, version: result.value.version }, issue: null });
@@ -180,7 +178,7 @@ export const AppearanceSettingsNoDeps = Html.component({
     const pending = activeDraft(draft, saved);
     const choices = pending ?? saved ?? h.props.fallback;
     const editable = !saving && saved !== null;
-    const current = AsyncResult.isSuccess(result) && !result.waiting;
+    const current = AsyncResult.isSuccess(result);
 
     const conflict =
       !saving &&
@@ -281,7 +279,10 @@ export const AppearanceSettingsNoDeps = Html.component({
               h.button
                 .class("appearance-button appearance-save")
                 .attr("type", "submit")
-                .disabled(!current || saving || pending === null || conflict)
+                .attr(
+                  "aria-disabled",
+                  !current || saving || pending === null || conflict ? "true" : undefined,
+                )
                 .children("Save appearance"),
               !conflict &&
                 pending !== null &&

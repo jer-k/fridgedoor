@@ -200,3 +200,42 @@ test("keeps each palette preview legible in both schemes and fits narrow Setting
 
   expect(fits).toBe(true);
 });
+
+test("keeps Save focused and usable during a background appearance refresh", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/settings");
+  const settings = appearance(page);
+  await settings.choice("Plum").click();
+  await settings.save.focus();
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const match = "**/api/displays/*/appearance";
+
+  await page.route(match, async (route) => {
+    if (route.request().method() === "GET") {
+      started.resolve();
+      await release.promise;
+    }
+
+    await route.continue();
+  });
+
+  try {
+    const response = await request.put(`/api/displays/${crypto.randomUUID()}/appearance`, {
+      data: { version: 0, colorScheme: "light", palette: "cider" },
+    });
+
+    await expect(response).toBeOK();
+    await started.promise;
+    await expect(settings.save).toBeFocused();
+    await expect(settings.save).toBeEnabled();
+    await page.keyboard.press("Enter");
+    await expect(settings.root).toHaveAttribute("data-palette", "plum");
+    await expect(settings.save).toBeFocused();
+  } finally {
+    release.resolve();
+    await page.unroute(match);
+  }
+});

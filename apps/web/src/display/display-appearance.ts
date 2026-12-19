@@ -1,15 +1,17 @@
 import { DisplayAppearance, type DisplayAppearanceWrite } from "@fridgedoor/domain/displays";
 import { Context, Effect, Layer, Option, Predicate, Schema } from "effect";
 import { DisplaysApi } from "../services/api.ts";
-import { DisplayReadFailed, readDisplayId } from "./display-preferences.ts";
-
-const cacheKey = "fridgedoor.display-appearance";
+import {
+  appearanceCacheStorageKey,
+  DisplayReadFailed,
+  readDisplayId,
+} from "./display-preferences.ts";
 
 const decodeCached = Schema.decodeUnknownOption(Schema.fromJsonString(DisplayAppearance));
 
 export function readCachedAppearance(id: string) {
   try {
-    const cached = decodeCached(window.localStorage.getItem(cacheKey));
+    const cached = decodeCached(window.localStorage.getItem(appearanceCacheStorageKey));
 
     return Option.isSome(cached) && cached.value.id === id ? cached.value : null;
   } catch {
@@ -32,12 +34,12 @@ function rememberAppearance(appearance: typeof DisplayAppearance.Type, previousV
 
   try {
     if (appearance.version === 0) {
-      if (cached !== null) window.localStorage.removeItem(cacheKey);
+      if (cached !== null) window.localStorage.removeItem(appearanceCacheStorageKey);
     } else {
       const encoded = JSON.stringify(appearance);
 
-      if (window.localStorage.getItem(cacheKey) !== encoded)
-        window.localStorage.setItem(cacheKey, encoded);
+      if (window.localStorage.getItem(appearanceCacheStorageKey) !== encoded)
+        window.localStorage.setItem(appearanceCacheStorageKey, encoded);
     }
   } catch {
     return Effect.succeed(appearance);

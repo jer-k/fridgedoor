@@ -9,7 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DisplayAppearanceClient, readCachedAppearance } from "./display-appearance.ts";
-import { DisplayClient, ensureDisplayId } from "./display-preferences.ts";
+import { DisplayClient, ensureDisplayId, readDisplayId } from "./display-preferences.ts";
 
 const Message = UiSchema.TaggedEnum({
   ObservedDisplay: { id: Schema.NullOr(DisplayId), cached: Schema.NullOr(DisplayAppearance) },
@@ -45,7 +45,11 @@ export const DisplayAppearanceScope = Html.component({
     },
   },
 }).make({
-  init: () => ({ id: null, cached: null, resolved: false }),
+  init: () => {
+    const id = readDisplayId();
+
+    return { id, cached: id === null ? null : readCachedAppearance(id), resolved: false };
+  },
   subscriptions: () => [
     Subscription.make(
       "ObserveAppearanceDisplay",
@@ -73,8 +77,14 @@ export const DisplayAppearanceScope = Html.component({
     },
   },
   parts: (p, { id, cached, resolved }) => {
-    const saved = AsyncResult.getOrElse(p.queries.appearance, () => null);
-    const appearance = saved?.id === id ? saved : cached;
+    const result = p.queries.appearance;
+    const saved = AsyncResult.getOrElse(result, () => null);
+    const confirmed = AsyncResult.isSuccess(result) && !result.waiting;
+
+    const appearance =
+      saved?.id === id && (confirmed || cached === null || cached.version <= saved.version)
+        ? saved
+        : cached;
 
     return {
       id,

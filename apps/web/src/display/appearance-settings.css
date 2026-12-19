@@ -44,7 +44,7 @@
 .appearance-choice,
 .appearance-button {
   box-sizing: border-box;
-  min-block-size: var(--fd-orchard-touch-target);
+  min-block-size: var(--fd-orchard-target-size);
   border: 1px solid var(--fd-orchard-control-border);
   border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-surface);
@@ -87,11 +87,11 @@
 }
 
 .appearance-choice:has(:disabled),
-.appearance-button:disabled {
+.appearance-button:is(:disabled, [aria-disabled="true"]) {
   cursor: default;
 }
 
-.appearance-button:disabled {
+.appearance-button:is(:disabled, [aria-disabled="true"]) {
   background: var(--fd-orchard-tint);
   color: var(--fd-orchard-muted);
 }
@@ -167,7 +167,7 @@
   font-weight: 650;
 }
 
-.appearance-save:enabled {
+.appearance-save:not([aria-disabled="true"]) {
   border-color: var(--fd-orchard-accent);
   background: var(--fd-orchard-accent);
   color: var(--fd-orchard-on-accent);

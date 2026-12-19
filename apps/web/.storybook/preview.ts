@@ -66,7 +66,7 @@ const preview: Preview = {
       dataset: {
         theme: globals["theme"] === "system" ? undefined : globals["theme"],
         density: globals["density"],
-        orchard: /^(App|Household|Tasks)\//.test(title) ? "" : undefined,
+        orchard: /^(App|Display|Household|Tasks)\//.test(title) ? "" : undefined,
       },
     }),
   ],
