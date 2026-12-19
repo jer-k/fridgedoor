@@ -9,7 +9,7 @@ import {
   HouseholdTimeZoneSettingsNoDeps,
   SaveHouseholdTimeZone,
 } from "../../src/household/household-time-zone-settings.ts";
-import { HouseholdConnection } from "../../src/services/household-changes.ts";
+import { HouseholdChanges } from "../../src/services/household-changes.ts";
 
 export const TimeZoneExample = Html.component({
   name: "HouseholdTimeZoneExample",
@@ -70,10 +70,7 @@ export function timeZoneFixture(initial: HouseholdTimeZone | null) {
 
 const fixture = (setting: HouseholdTimeZone | null) =>
   Layer.suspend(() =>
-    Layer.mergeAll(
-      timeZoneFixture(setting).layer,
-      Layer.succeed(HouseholdConnection, Stream.never),
-    ),
+    Layer.mergeAll(timeZoneFixture(setting).layer, Layer.succeed(HouseholdChanges, Stream.never)),
   );
 
 export const HouseholdTimeZoneCases = Case.make(TimeZoneExample, {

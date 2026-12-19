@@ -1,11 +1,11 @@
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { HouseholdTimeZone } from "@fridgedoor/domain/household-time-zone";
-import { Layer, Option, Schema, Stream } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { HouseholdTimeZoneApi } from "../services/api.ts";
-import { HouseholdConnection } from "../services/household-changes.ts";
+import { HouseholdChanges } from "../services/household-changes.ts";
 
 export const HouseholdTimeZoneState = Schema.Struct({
   saved: Schema.NullOr(HouseholdTimeZone),
@@ -31,10 +31,16 @@ export const HouseholdTimeZoneScope = Html.component({
   update: {
     RequestedRefresh: ($) => $.run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop)),
   },
-  subscriptions: () => [
+  subscriptions: ({ queries: { setting } }) => [
+    AsyncResult.isFailure(setting) &&
+      !setting.waiting &&
+      Subscription.make(
+        "retry-household-time-zone",
+        Stream.fromEffect(Effect.as(Effect.sleep("30 seconds"), Message.RequestedRefresh())),
+      ),
     Subscription.make(
       "household-time-zone-changes",
-      Stream.unwrap(HouseholdConnection).pipe(Stream.as(Message.RequestedRefresh())),
+      Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.RequestedRefresh())),
     ),
     HtmlSubscription.onVisibility((visible) => (visible ? Message.RequestedRefresh() : undefined)),
     HtmlSubscription.onWindow("focus", Message.RequestedRefresh()),
@@ -59,5 +65,5 @@ export const HouseholdTimeZoneScope = Html.component({
 
 export const householdTimeZoneScopeLayer = GetHouseholdTimeZone.layer.pipe(
   Layer.provide(HouseholdTimeZoneApi.layer),
-  Layer.provideMerge(HouseholdConnection.layer),
+  Layer.provideMerge(HouseholdChanges.layer),
 );
