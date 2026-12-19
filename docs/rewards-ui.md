@@ -9,6 +9,8 @@ stars**. Award or remove stars through the existing **Review stars** panel.
 - Pick a **Reward goal** and choose **Set goal**, or use **Clear goal**.
   Reaching a goal leaves the stars available until someone confirms a
   redemption. An archived goal stays visible until it is changed or cleared.
+  If the goal or selected reward changes while you edit, choose **Discard
+  goal change**, then review the latest details.
 - Use **Add reward**, **Edit reward** or **Archive reward** in **Reward
   catalog**. Prices are whole stars. If the reward changes while you edit it,
   **Use latest version** keeps your entered name and cost for another review.
@@ -21,9 +23,12 @@ stars**. Award or remove stars through the existing **Review stars** panel.
   It identifies archived rewards, former members and prior memberships.
   Receipt times use the time zone supplied by Settings.
 
-If the connection drops during spending, use **Retry redemption**. The UI
-reuses the same request ID and reviewed versions so a recorded purchase
-returns the same receipt. The same tab can recover the request after a
-reload when session storage is available.
+If the connection drops during spending, use **Retry redemption**, or
+choose **Retry later** to close the dialog. **Resume redemption** in
+**Member rewards** reopens the original request, even with the rewards
+panel collapsed. New redemptions are paused until this request is resolved.
+A retry reuses the same request ID and reviewed versions so a recorded
+purchase returns the same receipt. The same tab can recover the request
+after a reload when session storage is available.
 
 See [Member rewards API and spending rules](rewards.md).

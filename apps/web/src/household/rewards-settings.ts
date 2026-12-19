@@ -12,7 +12,7 @@ import {
   RewardUpdate,
 } from "@fridgedoor/domain/rewards";
 import { Id, Version } from "@fridgedoor/domain/shared";
-import { DateTime, Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
+import { DateTime, Effect, Layer, Option, Predicate, Queue, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
@@ -20,6 +20,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { MembersApi, RewardsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { guardRewardConfirmationPress } from "./reward-confirmation-press.ts";
 import "./rewards-settings.css";
 
 const CatalogDraft = Schema.Struct({
@@ -48,7 +49,7 @@ const pendingKey = "fridgedoor.pending-reward-redemption";
 const Redemption = UiSchema.TaggedEnum({
   Reviewing: { review: Review },
   Sending: { review: Review },
-  Unconfirmed: { pending: Pending },
+  Unconfirmed: { pending: Pending, deferred: Schema.Boolean },
   Changed: { review: Review },
   Insufficient: { review: Review, available: Schema.Number },
   Conflict: { review: Review },
@@ -58,7 +59,8 @@ const Redemption = UiSchema.TaggedEnum({
 const GoalDraft = Schema.Struct({
   memberId: Id,
   incarnation: Version,
-  payload: RewardGoalWrite,
+  goalVersion: Version,
+  reward: Reward,
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -69,7 +71,7 @@ const Message = UiSchema.TaggedEnum({
   PickedGoal: { id: Schema.String },
   ResetGoalDraft: {},
   SavedGoal: {},
-  ClearedGoal: {},
+  ClearedGoal: { memberId: Id, incarnation: Version, goalVersion: Version },
   FinishedGoal: { issue: Schema.NullOr(Schema.String) },
   AddedReward: {},
   EditedReward: { id: Id },
@@ -82,7 +84,9 @@ const Message = UiSchema.TaggedEnum({
   ArchivedReward: {},
   FinishedCatalog: { issue: Schema.NullOr(Schema.String), createId: Schema.NullOr(Id) },
   ReviewedRedemption: { id: Id },
+  ResumedRedemption: {},
   ClosedRedemption: {},
+  IgnoredConfirmationPress: {},
   SpentStars: {},
   RetriedRedemption: {},
   RestoredRedemption: { pending: Schema.NullOr(Pending) },
@@ -91,11 +95,15 @@ const Message = UiSchema.TaggedEnum({
 
 type Message = typeof Message.Type;
 
+export { Message as RewardsSettingsMessage };
+
 const CatalogHeading = Html.ref("RewardCatalogHeading", "h3");
 
 const RewardName = Html.ref("RewardName", "input");
 
 const ArchiveHeading = Html.ref("ArchiveRewardHeading", "h4");
+
+const AccountHeading = Html.ref("RewardAccountHeading", "h3");
 
 const GoalSelect = Html.ref("RewardGoalSelect", "select");
 
@@ -185,7 +193,7 @@ class WriteCatalog extends Command.Service<WriteCatalog>()("household/WriteRewar
 class WriteGoal extends Command.Service<WriteGoal>()("household/WriteRewardGoal", {
   args: { memberId: Id, payload: RewardGoalWrite },
   success: Message,
-  invalidates: ({ memberId }) => [GetMemberRewards.entry({ memberId })],
+  invalidates: ({ memberId }) => [GetMemberRewards.entry({ memberId }), ListRewards],
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -202,7 +210,7 @@ class WriteGoal extends Command.Service<WriteGoal>()("household/WriteRewardGoal"
                     Predicate.isTagged(error, "Conflict") ||
                     Predicate.isTagged(error, "RewardReviewChanged") ||
                     Predicate.isTagged(error, "NotFound")
-                      ? "The goal or reward changed. Check the latest goal before saving."
+                      ? "The goal or reward changed. Choose Discard goal change and check the latest details."
                       : "Couldn’t confirm the goal change. Check the latest goal before trying again.",
                 }),
             }),
@@ -249,7 +257,7 @@ class RedeemReward extends Command.Service<RedeemReward>()("household/RedeemRewa
 
                   if (Predicate.isTagged(error, "Conflict")) return Redemption.Conflict({ review });
 
-                  return Redemption.Unconfirmed({ pending });
+                  return Redemption.Unconfirmed({ pending, deferred: false });
                 },
               }),
             );
@@ -262,77 +270,14 @@ class RedeemReward extends Command.Service<RedeemReward>()("household/RedeemRewa
   );
 }
 
-/** Require a press that started on this enabled button and suppress held activation keys. */
 const GuardSpendPress = Mount.makeStream("GuardSpendPress", {}, (button: HTMLButtonElement) =>
-  Stream.callback<never>(() =>
+  Stream.callback<Message>((queue) =>
     Effect.callback<never>((_, signal) => {
-      const view = button.ownerDocument.defaultView;
-
-      if (view === null) return;
-
-      const options = { capture: true, signal };
-      const readyAt = performance.now() + 500;
-      const enabled = () => button.getAttribute("aria-disabled") !== "true";
-      let pointer = false;
-      let space = false;
-
-      view.addEventListener(
-        "pointerdown",
-        (event) => {
-          if (event.isPrimary)
-            pointer = event.target === button && enabled() && performance.now() >= readyAt;
-        },
-        options,
-      );
-      view.addEventListener(
-        "pointercancel",
-        () => {
-          pointer = false;
-        },
-        options,
-      );
-      button.addEventListener(
-        "click",
-        (event) => {
-          if (event.detail === 0) return;
-
-          const startedHere = pointer;
-          pointer = false;
-
-          if (startedHere && event.detail === 1 && enabled()) return;
-
-          event.preventDefault();
-          event.stopImmediatePropagation();
-        },
-        options,
-      );
-      button.addEventListener(
-        "keydown",
-        (event) => {
-          if (event.key !== " " && event.key !== "Enter") return;
-
-          if (event.repeat || !enabled()) event.preventDefault();
-
-          if (event.key === " " && !event.repeat) space = enabled();
-        },
-        options,
-      );
-      button.addEventListener(
-        "keyup",
-        (event) => {
-          if (event.key !== " ") return;
-
-          if (!space || !enabled()) event.preventDefault();
-          space = false;
-        },
-        options,
-      );
-      button.addEventListener(
-        "blur",
-        () => {
-          space = false;
-        },
-        options,
+      guardRewardConfirmationPress(
+        button,
+        performance.now() + 500,
+        () => Queue.offerUnsafe(queue, Message.IgnoredConfirmationPress()),
+        signal,
       );
     }),
   ),
@@ -351,9 +296,14 @@ const Model = Schema.Struct({
   goalBusy: Schema.Boolean,
   goalIssue: Schema.NullOr(Schema.String),
   redemption: Schema.NullOr(Redemption),
+  reviewTriggerId: Schema.NullOr(Id),
+  confirmationPressIgnored: Schema.Boolean,
 });
 
 type Model = typeof Model.Type;
+
+const redemptionIsOpen = (redemption: Model["redemption"]) =>
+  redemption !== null && (!Redemption.guards.Unconfirmed(redemption) || !redemption.deferred);
 
 const settled = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
@@ -384,15 +334,12 @@ function goalIsCurrent(
   current: MemberRewards | undefined,
   rewards: readonly Reward[] | undefined,
 ) {
-  const { reward, goalVersion } = draft.payload;
-
   return (
     current !== undefined &&
     current.memberId === draft.memberId &&
     current.memberIncarnation === draft.incarnation &&
-    current.goalVersion === goalVersion &&
-    reward !== null &&
-    activeReward(rewards, reward.id)?.version === reward.version
+    current.goalVersion === draft.goalVersion &&
+    activeReward(rewards, draft.reward.id)?.version === draft.reward.version
   );
 }
 
@@ -450,6 +397,8 @@ export const RewardsSettingsNoDeps = Html.component({
       goalBusy: false,
       goalIssue: null,
       redemption: null,
+      reviewTriggerId: null,
+      confirmationPressIgnored: false,
     }).run(RestoreRedemption.make({})),
   subscriptions: ({ model }) => [
     model.open &&
@@ -462,7 +411,12 @@ export const RewardsSettingsNoDeps = Html.component({
     ToggledRewards: ($) => {
       const { open, draft, archive, goalDraft, catalogBusy, goalBusy, redemption } = $.model;
 
-      return draft || archive || goalDraft || catalogBusy || goalBusy || redemption
+      return draft ||
+        archive ||
+        goalDraft ||
+        catalogBusy ||
+        goalBusy ||
+        redemptionIsOpen(redemption)
         ? $.model
         : $.evolve({ open: !open, goalIssue: null, catalogIssue: null });
     },
@@ -484,10 +438,11 @@ export const RewardsSettingsNoDeps = Html.component({
         ? $.evolve({ memberId: id, goalIssue: null })
         : $.model,
     PickedGoal: ($, { id }) => {
-      const account = settled($.queries.account);
-      const reward = activeReward(settled($.queries.catalog), id);
+      const account = latest($.queries.account);
+      const reward = activeReward(latest($.queries.catalog), id);
 
-      if ($.model.goalBusy || account === undefined) return $.model;
+      if ($.model.goalBusy || account === undefined || account.memberId !== $.model.memberId)
+        return $.model;
 
       if (id === "") return $.evolve({ goalDraft: null, goalIssue: null });
 
@@ -498,10 +453,8 @@ export const RewardsSettingsNoDeps = Html.component({
         goalDraft: {
           memberId: account.memberId,
           incarnation: account.memberIncarnation,
-          payload: {
-            goalVersion: account.goalVersion,
-            reward: { id: reward.id, version: reward.version },
-          },
+          goalVersion: account.goalVersion,
+          reward,
         },
       });
     },
@@ -515,7 +468,9 @@ export const RewardsSettingsNoDeps = Html.component({
         : (members[0]?.id ?? null);
 
       return $.evolve({ goalDraft: null, goalIssue: null, memberId }).run(
-        HtmlCommand.focus(GoalSelect, () => Component.noop),
+        memberId === $.model.memberId && latest($.queries.account) !== undefined
+          ? HtmlCommand.focus(GoalSelect, () => Component.noop)
+          : HtmlCommand.focus(AccountHeading, () => Component.noop),
       );
     },
     SavedGoal: ($) => {
@@ -531,12 +486,16 @@ export const RewardsSettingsNoDeps = Html.component({
         return $.model;
 
       return $.evolve({ goalBusy: true }).run(
-        WriteGoal.make({ memberId: goalDraft.memberId, payload: goalDraft.payload }).pipe(
-          Command.afterRefetch("4 seconds"),
-        ),
+        WriteGoal.make({
+          memberId: goalDraft.memberId,
+          payload: {
+            goalVersion: goalDraft.goalVersion,
+            reward: { id: goalDraft.reward.id, version: goalDraft.reward.version },
+          },
+        }).pipe(Command.afterRefetch("4 seconds")),
       );
     },
-    ClearedGoal: ($) => {
+    ClearedGoal: ($, { memberId, incarnation, goalVersion }) => {
       const account = settled($.queries.account);
 
       if (
@@ -544,14 +503,17 @@ export const RewardsSettingsNoDeps = Html.component({
         $.model.goalDraft !== null ||
         $.model.goalIssue !== null ||
         account === undefined ||
+        account.memberId !== memberId ||
+        account.memberIncarnation !== incarnation ||
+        account.goalVersion !== goalVersion ||
         account.goal === null
       )
         return $.model;
 
       return $.evolve({ goalBusy: true }).run(
         WriteGoal.make({
-          memberId: account.memberId,
-          payload: { goalVersion: account.goalVersion, reward: null },
+          memberId,
+          payload: { goalVersion, reward: null },
         }).pipe(Command.afterRefetch("4 seconds")),
       );
     },
@@ -560,7 +522,11 @@ export const RewardsSettingsNoDeps = Html.component({
         goalBusy: false,
         goalIssue: issue,
         goalDraft: issue === null ? null : $.model.goalDraft,
-      }).run(HtmlCommand.focus(GoalSelect, () => Component.noop)),
+      }).run(
+        latest($.queries.account) === undefined
+          ? HtmlCommand.focus(AccountHeading, () => Component.noop)
+          : HtmlCommand.focus(GoalSelect, () => Component.noop),
+      ),
     AddedReward: ($) =>
       $.model.draft ||
       $.model.archive ||
@@ -709,16 +675,38 @@ export const RewardsSettingsNoDeps = Html.component({
       )
         return $.model;
 
-      return $.evolve({ redemption: Redemption.Reviewing({ review: { member, reward } }) });
+      return $.evolve({
+        redemption: Redemption.Reviewing({ review: { member, reward } }),
+        reviewTriggerId: id,
+        confirmationPressIgnored: false,
+      });
     },
     ClosedRedemption: ($) => {
       const { redemption } = $.model;
 
-      return redemption !== null &&
-        (Redemption.guards.Sending(redemption) || Redemption.guards.Unconfirmed(redemption))
-        ? $.model
-        : $.evolve({ redemption: null });
+      if (redemption === null || Redemption.guards.Sending(redemption)) return $.model;
+
+      return Redemption.guards.Unconfirmed(redemption)
+        ? $.evolve({
+            redemption: Redemption.Unconfirmed({ pending: redemption.pending, deferred: true }),
+            confirmationPressIgnored: false,
+          })
+        : $.evolve({ redemption: null, confirmationPressIgnored: false });
     },
+    ResumedRedemption: ($) => {
+      const { redemption } = $.model;
+
+      if (redemption === null || !Redemption.guards.Unconfirmed(redemption) || !redemption.deferred)
+        return $.model;
+
+      return $.evolve({
+        redemption: Redemption.Unconfirmed({ pending: redemption.pending, deferred: false }),
+        reviewTriggerId: null,
+        confirmationPressIgnored: false,
+      });
+    },
+    IgnoredConfirmationPress: ($) =>
+      redemptionIsOpen($.model.redemption) ? $.evolve({ confirmationPressIgnored: true }) : $.model,
     SpentStars: ($) => {
       const { redemption } = $.model;
 
@@ -729,27 +717,39 @@ export const RewardsSettingsNoDeps = Html.component({
       if (!reviewIsCurrent(review, settled($.queries.account), settled($.queries.catalog)))
         return $.model;
 
-      return $.evolve({ redemption: Redemption.Sending({ review }) }).run(
+      return $.evolve({
+        redemption: Redemption.Sending({ review }),
+        confirmationPressIgnored: false,
+      }).run(
         RedeemReward.make({ review, original: null }),
+        HtmlCommand.focus(RedemptionHeading, () => Component.noop),
       );
     },
     RetriedRedemption: ($) => {
       const { redemption } = $.model;
 
-      if (redemption === null || !Redemption.guards.Unconfirmed(redemption)) return $.model;
+      if (redemption === null || !Redemption.guards.Unconfirmed(redemption) || redemption.deferred)
+        return $.model;
 
       const { review, payload } = redemption.pending;
 
-      return $.evolve({ redemption: Redemption.Sending({ review }) }).run(
+      return $.evolve({
+        redemption: Redemption.Sending({ review }),
+        confirmationPressIgnored: false,
+      }).run(
         RedeemReward.make({ review, original: payload }),
+        HtmlCommand.focus(RedemptionHeading, () => Component.noop),
       );
     },
     RestoredRedemption: ($, { pending }) =>
       pending === null
         ? $.evolve({ restored: true })
-        : $.evolve({ restored: true, open: true, redemption: Redemption.Unconfirmed({ pending }) }),
+        : $.evolve({
+            restored: true,
+            redemption: Redemption.Unconfirmed({ pending, deferred: true }),
+          }),
     FinishedRedemption: ($, { result }) =>
-      $.evolve({ redemption: result }).run(
+      $.evolve({ redemption: result, confirmationPressIgnored: false }).run(
         HtmlCommand.focus(RedemptionHeading, () => Component.noop),
       ),
   },
@@ -806,22 +806,25 @@ function AccountView(h: RewardsH, model: Model) {
   const { account, members, catalog } = h.queries;
   const { memberId, goalDraft, goalBusy, goalIssue } = model;
   const active = (latest(catalog) ?? []).filter((reward) => !reward.archived);
-  const selected = goalDraft?.payload.reward?.id ?? "";
-
-  const selectedReward = activeReward(active, selected);
+  const selectedReward = goalDraft?.reward;
+  const selected = selectedReward?.id ?? "";
   const current = settled(account);
-  const ready = current !== undefined && settled(catalog) !== undefined;
+  const currentCatalog = settled(catalog);
 
   const canSave =
     !goalBusy &&
     goalIssue === null &&
     goalDraft !== null &&
-    goalIsCurrent(goalDraft, current, settled(catalog));
+    goalIsCurrent(goalDraft, current, currentCatalog);
 
-  const stale = ready && goalDraft !== null && !goalIsCurrent(goalDraft, current, settled(catalog));
+  const stale =
+    current !== undefined &&
+    currentCatalog !== undefined &&
+    goalDraft !== null &&
+    !goalIsCurrent(goalDraft, current, currentCatalog);
 
   return h.div.class("rewards-area").children(
-    h.h3("Member stars and goals"),
+    h.h3.ref(AccountHeading).attr("tabindex", "-1").children("Member stars and goals"),
     AsyncResult.match(members, {
       onInitial: () => status(h, "Loading members…"),
       onFailure: () => alert(h, "Couldn’t load household members."),
@@ -843,7 +846,10 @@ function AccountView(h: RewardsH, model: Model) {
       AsyncResult.match(account, {
         onInitial: () => status(h, "Loading member stars…"),
         onFailure: () => alert(h, "Couldn’t load this member’s stars and goal."),
-        onSuccess: ({ value: { memberName, balance, goal }, waiting }) =>
+        onSuccess: ({
+          value: { memberId, memberName, memberIncarnation, balance, goal, goalVersion },
+          waiting,
+        }) =>
           h.div
             .class("rewards-account")
             .attr("aria-busy", waiting ? "true" : undefined)
@@ -917,33 +923,46 @@ function AccountView(h: RewardsH, model: Model) {
                 h.p(
                   `Selected goal: ${selectedReward.name} · ${starLabel(selectedReward.starCost)}`,
                 ),
-              h.div
-                .class("rewards-actions")
-                .children(
-                  button(h, "Set goal", Message.SavedGoal(), !canSave).class("editor-primary"),
-                  goal !== null &&
-                    button(
-                      h,
-                      "Clear goal",
-                      Message.ClearedGoal(),
-                      waiting || goalBusy || goalDraft !== null || goalIssue !== null,
-                    ),
-                ),
+              h.div.class("rewards-actions").children(
+                button(h, "Set goal", Message.SavedGoal(), !canSave).class("editor-primary"),
+                (goal !== null || (goalBusy && goalDraft === null)) &&
+                  button(
+                    h,
+                    "Clear goal",
+                    Message.ClearedGoal({
+                      memberId,
+                      incarnation: memberIncarnation,
+                      goalVersion,
+                    }),
+                    waiting || goalBusy || goalDraft !== null || goalIssue !== null,
+                  ),
+              ),
             ),
       }),
     goalBusy && status(h, "Saving goal…"),
     goalIssue !== null
       ? alert(h, goalIssue)
-      : stale && alert(h, "The member, goal or reward has changed. Choose a reward again."),
+      : !goalBusy &&
+          stale &&
+          alert(
+            h,
+            "The member, goal or reward changed. Choose Discard goal change and select a reward again.",
+          ),
     (goalDraft !== null || goalIssue !== null) &&
       button(h, "Discard goal change", Message.ResetGoalDraft(), goalBusy),
   );
 }
 
-function CatalogView(h: RewardsH, model: Model) {
+function CatalogView(
+  h: RewardsH,
+  model: Model,
+  finalReviewId: string | undefined,
+  finalFocus: (element: ReturnType<typeof button>) => ReturnType<typeof button>,
+) {
   const { catalogBusy, draft, archive, catalogIssue, restored } = model;
   const rewards = settled(h.queries.catalog);
-  const account = settled(h.queries.account);
+  const account = latest(h.queries.account);
+  const accountReady = settled(h.queries.account) !== undefined;
   const editing = draft !== null || archive !== null || catalogBusy;
   const original = draft?.original;
   const current = original ? activeReward(rewards, original.id) : undefined;
@@ -1022,12 +1041,15 @@ function CatalogView(h: RewardsH, model: Model) {
             h.button
               .class("editor-button editor-primary")
               .attr("type", "submit")
-              .disabled(
-                !valid ||
-                  catalogBusy ||
-                  rewards === undefined ||
-                  editStale ||
-                  alreadyCreated === true,
+              .attr(
+                "aria-disabled",
+                ariaDisabled(
+                  !valid ||
+                    catalogBusy ||
+                    rewards === undefined ||
+                    editStale ||
+                    alreadyCreated === true,
+                ),
               )
               .children("Save reward"),
             button(h, "Cancel", Message.CanceledCatalog(), catalogBusy),
@@ -1073,7 +1095,20 @@ function CatalogView(h: RewardsH, model: Model) {
                       : starCost - account.balance.available + account.balance.shortfall;
 
                   const canRedeem =
-                    restored && account !== undefined && toGo <= 0 && rewards !== undefined;
+                    restored &&
+                    model.redemption === null &&
+                    accountReady &&
+                    toGo <= 0 &&
+                    rewards !== undefined;
+
+                  const review = button(
+                    h,
+                    "Review redemption",
+                    Message.ReviewedRedemption({ id }),
+                    !canRedeem,
+                  )
+                    .class("editor-primary")
+                    .attr("aria-haspopup", "dialog");
 
                   return h.li
                     .key(id)
@@ -1090,14 +1125,7 @@ function CatalogView(h: RewardsH, model: Model) {
                         h.div
                           .class("rewards-actions")
                           .children(
-                            button(
-                              h,
-                              "Review redemption",
-                              Message.ReviewedRedemption({ id }),
-                              !canRedeem,
-                            )
-                              .class("editor-primary")
-                              .attr("aria-haspopup", "dialog"),
+                            finalReviewId === id ? finalFocus(review) : review,
                             button(
                               h,
                               "Edit reward",
@@ -1208,6 +1236,7 @@ function HistoryView(h: RewardsH) {
 
 function RewardsView(h: RewardsH, model: Model) {
   const { open, redemption, draft, archive, goalDraft, catalogBusy, goalBusy } = model;
+
   const headingId = h.id("member-rewards");
   const panelId = h.id("member-rewards-panel");
   const wall = h.props.wall ? "wall" : undefined;
@@ -1215,6 +1244,18 @@ function RewardsView(h: RewardsH, model: Model) {
   const sending = redemption !== null && Redemption.guards.Sending(redemption);
   const unconfirmed = redemption !== null && Redemption.guards.Unconfirmed(redemption);
   const reviewing = redemption !== null && Redemption.guards.Reviewing(redemption);
+
+  const finalReviewId =
+    open && !unconfirmed && model.reviewTriggerId !== null
+      ? activeReward(latest(h.queries.catalog), model.reviewTriggerId)?.id
+      : undefined;
+
+  const panelToggle = button(
+    h,
+    open ? "Hide rewards" : "Manage rewards",
+    Message.ToggledRewards(),
+    draft !== null || archive !== null || goalDraft !== null || catalogBusy || goalBusy,
+  ).attrs({ "aria-expanded": String(open), "aria-controls": panelId });
 
   const review =
     redemption === null || confirmed
@@ -1227,12 +1268,25 @@ function RewardsView(h: RewardsH, model: Model) {
     reviewing &&
     reviewIsCurrent(redemption.review, settled(h.queries.account), settled(h.queries.catalog));
 
+  const checkingReview = h.queries.account.waiting || h.queries.catalog.waiting;
+
+  const reviewReadFailed =
+    AsyncResult.isFailure(h.queries.account) || AsyncResult.isFailure(h.queries.catalog);
+
+  const reviewStatus = checkingReview
+    ? "Checking the latest balance and reward…"
+    : reviewReadFailed
+      ? "Couldn’t check the latest balance and reward. Cancel and refresh rewards before trying again."
+      : !canSpend
+        ? "The balance or reward changed. Cancel and review the latest details."
+        : "";
+
   return h.section
     .class("settings-panel rewards-settings")
     .attrs({ "aria-labelledby": headingId, "data-density": wall })
     .children(
       Dialog(h, {
-        props: { open: redemption !== null, disablePointerDismissal: true },
+        props: { open: redemptionIsOpen(redemption), disablePointerDismissal: true },
         onEmit: {
           RequestedOpen: () => undefined,
           RequestedClose: () => Message.ClosedRedemption(),
@@ -1244,25 +1298,29 @@ function RewardsView(h: RewardsH, model: Model) {
               title: "Member rewards",
               headingId,
               level: 2,
-              action: dialog.finalFocus(
-                button(
-                  h,
-                  open ? "Hide rewards" : "Manage rewards",
-                  Message.ToggledRewards(),
-                  draft !== null ||
-                    archive !== null ||
-                    goalDraft !== null ||
-                    catalogBusy ||
-                    goalBusy,
-                ).attrs({ "aria-expanded": String(open), "aria-controls": panelId }),
-              ),
+              action:
+                unconfirmed || finalReviewId !== undefined
+                  ? panelToggle
+                  : dialog.finalFocus(panelToggle),
             }),
+            unconfirmed &&
+              h.div
+                .class("rewards-actions")
+                .children(
+                  dialog.finalFocus(
+                    button(h, "Resume redemption", Message.ResumedRedemption()).attr(
+                      "aria-haspopup",
+                      "dialog",
+                    ),
+                  ),
+                  h.p("Check this request before starting another redemption."),
+                ),
             h.div
               .class("rewards-layout")
               .attrs({ id: panelId, hidden: open ? undefined : "" })
               .children(
                 open && AccountView(h, model),
-                open && CatalogView(h, model),
+                open && CatalogView(h, model, finalReviewId, dialog.finalFocus),
                 open && HistoryView(h),
                 open &&
                   h.div
@@ -1291,17 +1349,9 @@ function RewardsView(h: RewardsH, model: Model) {
                           ` · ${starLabel(review.reward.starCost)}`,
                         ),
                     reviewing &&
-                      (canSpend
-                        ? h.p(
-                            `Available before spending: ${starLabel(redemption.review.member.balance.available)}.`,
-                          )
-                        : h.p
-                            .attr("role", "status")
-                            .children(
-                              h.queries.account.waiting || h.queries.catalog.waiting
-                                ? "Checking the latest balance and reward…"
-                                : "The balance or reward changed. Cancel and review the latest details.",
-                            )),
+                      h.p(
+                        `Available before spending: ${starLabel(redemption.review.member.balance.available)}.`,
+                      ),
                     sending && status(h, "Spending stars…"),
                     unconfirmed &&
                       alert(
@@ -1341,10 +1391,9 @@ function RewardsView(h: RewardsH, model: Model) {
                       .class("rewards-actions")
                       .children(
                         !sending &&
-                          !unconfirmed &&
                           dialog
                             .close(h.button.class("editor-button"))
-                            .children(confirmed ? "Done" : "Cancel"),
+                            .children(confirmed ? "Done" : unconfirmed ? "Retry later" : "Cancel"),
                         reviewing &&
                           button(h, "Spend stars", Message.SpentStars(), !canSpend)
                             .key("spend")
@@ -1356,6 +1405,16 @@ function RewardsView(h: RewardsH, model: Model) {
                             .class("editor-primary")
                             .onMount(GuardSpendPress({})),
                       ),
+                    status(
+                      h,
+                      reviewing && reviewStatus !== ""
+                        ? reviewStatus
+                        : model.confirmationPressIgnored
+                          ? unconfirmed
+                            ? "Press Retry redemption again to check the original request."
+                            : "Press Spend stars again to confirm."
+                          : "",
+                    ),
                   ),
               ),
             ),

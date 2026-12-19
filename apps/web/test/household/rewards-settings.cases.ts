@@ -66,6 +66,8 @@ const decodeRedemption = Schema.decodeUnknownSync(Schema.fromJsonString(RewardRe
 export function rewardsFixture() {
   const redemptions: string[] = [];
 
+  const goalWrites: (typeof RewardGoalWrite.Type)[] = [];
+
   const state = {
     member: account,
     catalog: [stargazing, retired],
@@ -73,10 +75,12 @@ export function rewardsFixture() {
     loseResponse: false,
     rejectRedemption: false,
     revision: 1,
+    beforeCatalogRead: Effect.void,
+    catalogReadFailed: false,
   };
 
   const client = HttpClient.make((request, url) =>
-    Effect.sync(() => {
+    Effect.gen(function* () {
       const respond = (response: Response) => HttpClientResponse.fromWeb(request, response);
 
       const body = Predicate.isTagged(request.body, "Uint8Array")
@@ -95,7 +99,15 @@ export function rewardsFixture() {
         case "/api/members":
           return respond(Response.json([ada]));
         case "/api/rewards": {
-          if (request.method === "GET") return respond(Response.json(state.catalog));
+          if (request.method === "GET") {
+            yield* state.beforeCatalogRead;
+
+            return respond(
+              state.catalogReadFailed
+                ? new Response(null, { status: 503 })
+                : Response.json(state.catalog),
+            );
+          }
 
           const reward = { ...decodeCreate(body), archived: false, version: nextVersion() };
           state.catalog = [...state.catalog, reward];
@@ -132,6 +144,19 @@ export function rewardsFixture() {
         case "/api/member-rewards/ada/goal": {
           const payload = decodeGoal(body);
           const reward = state.catalog.find(({ id }) => id === payload.reward?.id);
+
+          goalWrites.push(payload);
+
+          if (
+            payload.reward !== null &&
+            (reward === undefined || reward.archived || reward.version !== payload.reward.version)
+          )
+            return respond(
+              Response.json(
+                new RewardReviewChanged({ memberId: ada.id, rewardId: payload.reward.id }),
+                { status: 409 },
+              ),
+            );
 
           state.member = {
             ...state.member,
@@ -206,7 +231,7 @@ export function rewardsFixture() {
     }),
   ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-  return { state, redemptions, layer: Layer.succeed(HttpClient.HttpClient, client) };
+  return { state, redemptions, goalWrites, layer: Layer.succeed(HttpClient.HttpClient, client) };
 }
 
 export const RewardsSettingsCases = Case.make(RewardsSettings, {
