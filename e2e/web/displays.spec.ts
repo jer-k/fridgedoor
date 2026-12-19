@@ -579,11 +579,28 @@ isolatedTest(
     await expect(chores).toBeChecked();
     await expect(dialog.getByRole("button", { name: "Save layout" })).toBeDisabled();
 
-    await expect(dialog.getByRole("button", { name: "Discard and close" })).toBeInViewport({
-      ratio: 1,
-    });
-    await expect(dialog.getByRole("button", { name: "Save layout" })).toBeInViewport({ ratio: 1 });
-    await expect(dialog.getByRole("list", { name: "Widget order" })).toBeInViewport();
+    for (const height of [568, 500]) {
+      await page.setViewportSize({ width: 320, height });
+      const discard = dialog.getByRole("button", { name: "Discard and close" });
+      const save = dialog.getByRole("button", { name: "Save layout" });
+      await expect(discard).toBeInViewport({ ratio: 1 });
+      await expect(save).toBeInViewport({ ratio: 1 });
+
+      const bounds = await dialog.boundingBox();
+
+      if (bounds === null) throw new Error("Expected the layout dialog");
+
+      for (const action of [discard, save]) {
+        const rect = await action.boundingBox();
+
+        if (rect === null) throw new Error("Expected a layout action");
+
+        expect(rect.y + rect.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+      }
+
+      await expect(dialog.getByRole("list", { name: "Widget order" })).toBeInViewport();
+    }
+
     await dialog.getByRole("button", { name: "Use saved layout" }).tap();
     await expect(chores).not.toBeChecked();
     await dialog.getByRole("button", { name: "Close", exact: true }).tap();

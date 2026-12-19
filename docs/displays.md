@@ -49,6 +49,11 @@ against the latest revision.
 If a stored layout can’t be read, choose **Restore defaults**, then
 **Save layout** before making a new customization.
 
+Today keeps the last successful layout in memory for five minutes after you
+leave the page. If the layout cannot load and no copy is available, Today
+shows the default widgets, including any you normally hide. Choose **Retry
+layout** to reload your saved choices.
+
 Widgets that depend on household data appear when that data is available.
 In a custom layout, **Up next** can appear in either mode. Hiding it keeps the
 event in the agenda when the agenda is shown. Hiding **Kitchen timers** removes

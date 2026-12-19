@@ -475,28 +475,31 @@ export const TodayLayoutEditorNoDeps = Html.component({
                       ),
                   conflict &&
                     !saving &&
-                    h.div.class("today-layout-notice").children(
-                      h.p
-                        .attr("role", "alert")
-                        .children(
-                          differentDisplay
-                            ? "This browser is using a different display ID. Your edits belong to the previous display."
-                            : "The saved layout changed elsewhere.",
-                        ),
-                      h.div.class("editor-choices").children(
-                        h.button
-                          .class("editor-button")
-                          .on("click", Message.ClickedUseSaved())
-                          .children("Use saved layout"),
-                        !differentDisplay &&
-                          layout !== null &&
+                    h.div
+                      .key(String(layout?.version ?? "conflict"))
+                      .class("today-layout-notice")
+                      .children(
+                        h.p
+                          .attr("role", "alert")
+                          .children(
+                            differentDisplay
+                              ? "This browser is using a different display ID. Your edits belong to the previous display."
+                              : "The saved layout changed elsewhere.",
+                          ),
+                        h.div.class("editor-choices").children(
                           h.button
                             .class("editor-button")
-                            .disabled(!ready)
-                            .on("click", Message.ClickedKeepDraft({ version: layout.version }))
-                            .children("Keep my edits"),
+                            .on("click", Message.ClickedUseSaved())
+                            .children("Use saved layout"),
+                          !differentDisplay &&
+                            layout !== null &&
+                            h.button
+                              .class("editor-button")
+                              .disabled(!ready)
+                              .on("click", Message.ClickedKeepDraft({ version: layout.version }))
+                              .children("Keep my edits"),
+                        ),
                       ),
-                    ),
                   !conflict &&
                     issue === "unconfirmed" &&
                     h.p

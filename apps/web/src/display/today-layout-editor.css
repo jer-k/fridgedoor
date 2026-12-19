@@ -190,7 +190,9 @@
 }
 
 @media (max-height: 42rem) {
-  .today-layout-editor:has(.today-layout-footer .today-layout-notice) .today-layout-header p {
+  .today-layout-editor:has(.today-layout-footer .today-layout-notice) .today-layout-header p,
+  .today-layout-footer:has(.today-layout-notice .editor-choices) .today-layout-reset,
+  .today-layout-footer:has(.today-layout-notice .editor-choices) .today-layout-status {
     display: none;
   }
 }
