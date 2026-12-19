@@ -10,6 +10,10 @@ import {
 import { DisplayClient } from "./display/display-preferences.ts";
 import { DisplayScreensaverClient } from "./display/display-screensaver.ts";
 import { PrivatePhotoCapability } from "./display/private-photo-access.ts";
+import {
+  HouseholdTimeZoneScope,
+  householdTimeZoneScopeLayer,
+} from "./household/household-time-zone-scope.ts";
 import { HomePage } from "./pages/home.ts";
 import { ListsPage } from "./pages/lists.ts";
 import { MealsPage } from "./pages/meals.ts";
@@ -34,35 +38,73 @@ export const AppNoDeps = Html.component({
     ],
     view: (h, { route }) =>
       DisplayAppearanceScope(h, {
-        view: ({ id, appearance, unavailable }) => {
-          const content = AppRoute.match(route, {
-            Home: (route) => HomePage(h, { key: AppRoute.print(route), props: { route } }),
-            Today: (route) => TodayPage(h, { props: { route } }),
-            Calendar: (route) => CalendarPage(h, { props: { route } }),
-            Tasks: (route) => TasksPage(h, { props: { route } }),
-            Lists: (route) => ListsPage(h, { props: { route } }),
-            Meals: (route) => MealsPage(h, { props: { route } }),
-            Settings: (route) =>
-              SettingsPage(h, {
-                props: {
-                  wall: route.search.density === "wall",
-                  displayId: id,
-                  appearanceUnavailable: unavailable,
-                  appearance,
-                },
-              }),
-            NotFound: () =>
-              h.section(
-                h.h1("Page not found"),
-                h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
-              ),
-          });
+        view: ({ id, appearance, unavailable }) =>
+          HouseholdTimeZoneScope(h, {
+            view: ({ timeZone, state, retry }) => {
+              const needsTimeZone =
+                AppRoute.guards.Today(route) ||
+                AppRoute.guards.Calendar(route) ||
+                AppRoute.guards.Tasks(route) ||
+                AppRoute.guards.Meals(route);
 
-          return AppShell(h, { props: { route, appearance }, slots: { content } });
-        },
+              const showFeedback = needsTimeZone && (timeZone === null || state.failed);
+
+              const feedback = h.div
+                .class("household-time-zone-banner household-time-zone-feedback")
+                .attr("hidden", showFeedback ? undefined : "")
+                .children(
+                  showFeedback && [
+                    h.p
+                      .attr("role", "status")
+                      .children(
+                        state.failed
+                          ? timeZone === null
+                            ? "Couldn’t load the household time zone."
+                            : `Couldn’t refresh the household time zone. Showing dates in ${timeZone}.`
+                          : "Loading household time zone…",
+                      ),
+                    state.failed &&
+                      retry(h.button.class("editor-button").attr("type", "button"))
+                        .disabled(state.waiting)
+                        .children("Retry time zone"),
+                  ],
+                );
+
+              const content = AppRoute.match(route, {
+                Home: (route) => HomePage(h, { key: AppRoute.print(route), props: { route } }),
+                Today: (route) => timeZone !== null && TodayPage(h, { props: { route, timeZone } }),
+                Calendar: (route) =>
+                  timeZone !== null && CalendarPage(h, { props: { route, timeZone } }),
+                Tasks: (route) => timeZone !== null && TasksPage(h, { props: { route, timeZone } }),
+                Lists: (route) => ListsPage(h, { props: { route } }),
+                Meals: (route) => timeZone !== null && MealsPage(h, { props: { route, timeZone } }),
+                Settings: (route) =>
+                  SettingsPage(h, {
+                    props: {
+                      wall: route.search.density === "wall",
+                      displayId: id,
+                      appearanceUnavailable: unavailable,
+                      appearance,
+                      timeZone,
+                      householdTimeZone: state,
+                    },
+                  }),
+                NotFound: () =>
+                  h.section(
+                    h.h1("Page not found"),
+                    h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
+                  ),
+              });
+
+              return AppShell(h, {
+                props: { route, appearance },
+                slots: { content: [feedback, content] },
+              });
+            },
+          }),
       }),
   })
-  .pipe(Component.provide(displayAppearanceScopeLayer));
+  .pipe(Component.provide([displayAppearanceScopeLayer, householdTimeZoneScopeLayer]));
 
 export const App = AppNoDeps.pipe(
   Component.provide([

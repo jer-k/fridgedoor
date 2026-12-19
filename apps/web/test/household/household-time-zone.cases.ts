@@ -1,0 +1,83 @@
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
+import type { HouseholdTimeZone } from "@fridgedoor/domain/household-time-zone";
+import { Effect, Layer, Schema, Stream } from "effect";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
+import { HouseholdTimeZoneScope } from "../../src/household/household-time-zone-scope.ts";
+import {
+  HouseholdTimeZoneSettingsMessage as Message,
+  HouseholdTimeZoneSettingsNoDeps,
+  SaveHouseholdTimeZone,
+} from "../../src/household/household-time-zone-settings.ts";
+import { HouseholdConnection } from "../../src/services/household-changes.ts";
+
+export const TimeZoneExample = Html.component({
+  name: "HouseholdTimeZoneExample",
+  props: Schema.Struct({ density: Schema.optional(Schema.Literal("wall")) }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: {},
+  view: (h) =>
+    HouseholdTimeZoneScope(h, {
+      view: ({ state }) =>
+        h.div
+          .class("settings-page")
+          .attr("data-density", h.props.density)
+          .children(HouseholdTimeZoneSettingsNoDeps(h, { props: state })),
+    }),
+});
+
+export function timeZoneFixture(initial: HouseholdTimeZone | null) {
+  let saved = initial;
+  const writes: Array<HouseholdTimeZone> = [];
+  let lostResponse = false;
+
+  return {
+    writes,
+    set: (value: HouseholdTimeZone | null) => {
+      saved = value;
+    },
+    loseNextResponse: () => {
+      lostResponse = true;
+    },
+    layer: Layer.mergeAll(
+      GetHouseholdTimeZone.toLayer(() =>
+        Effect.suspend(() =>
+          saved === null ? Effect.fail("unavailable" as const) : Effect.succeed(saved),
+        ),
+      ),
+      SaveHouseholdTimeZone.toLayer((write) =>
+        Effect.sync(() => {
+          writes.push(write);
+
+          if (saved === null || saved.version !== write.version) return Message.RejectedTimeZone();
+          saved = { timeZone: write.timeZone, version: write.version + 1 };
+
+          if (lostResponse) {
+            lostResponse = false;
+
+            return Message.UnconfirmedTimeZone();
+          }
+
+          return Message.SavedTimeZone();
+        }),
+      ),
+    ),
+  };
+}
+
+const fixture = (setting: HouseholdTimeZone | null) =>
+  Layer.suspend(() =>
+    Layer.mergeAll(
+      timeZoneFixture(setting).layer,
+      Layer.succeed(HouseholdConnection, Stream.never),
+    ),
+  );
+
+export const HouseholdTimeZoneCases = Case.make(TimeZoneExample, {
+  Device: { props: {}, layer: fixture({ timeZone: null, version: 0 }) },
+  Configured: { props: {}, layer: fixture({ timeZone: "America/Los_Angeles", version: 1 }) },
+  Unavailable: { props: {}, layer: fixture(null) },
+});

@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
+import type { HouseholdTimeZone } from "@fridgedoor/domain/household-time-zone";
 import type { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
 import type { VersionedTaskOccurrence } from "@fridgedoor/domain/tasks";
 import {
@@ -36,6 +37,7 @@ function todayHttp(
     readSettings = () => ({ version: 0, unit: "celsius", location: null, canConfigure: false }),
     readWeather,
     readDepartures,
+    readTimeZone = () => ({ timeZone: null, version: 0 }),
     readTimers,
     readPreparation,
     openedChanges,
@@ -43,6 +45,7 @@ function todayHttp(
     readonly changes?: Stream.Stream<Uint8Array>;
     readonly readSettings?: () => typeof WeatherSettings.Type;
     readonly readWeather?: () => typeof HouseholdWeather.Type;
+    readonly readTimeZone?: () => HouseholdTimeZone | null;
     readonly readDepartures?: (members: ReadonlyArray<string>) => void;
     readonly readTimers?: () => Effect.Effect<typeof KitchenTimerList.Type> | void;
     readonly readPreparation?: (members: ReadonlyArray<string>) => void;
@@ -91,6 +94,12 @@ function todayHttp(
           const body = yield* Stream.toReadableStreamEffect(changes);
 
           return respond(new Response(body, { headers: { "content-type": "text/event-stream" } }));
+        }
+
+        case "/api/household/time-zone": {
+          const zone = readTimeZone();
+
+          return respond(zone === null ? new Response(null, { status: 503 }) : Response.json(zone));
         }
 
         case "/api/members":
@@ -630,4 +639,54 @@ it.effect("replaces a superseded timer read on household changes", () =>
       ),
     );
   }),
+);
+
+it.effect(
+  "updates the date and dinner from a peer change without waiting for another clock tick",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-11-01T07:30:20Z"));
+      const changes = yield* Queue.unbounded<Uint8Array>();
+
+      const notifyPeerChange = Queue.offer(
+        changes,
+        new TextEncoder().encode('data: "changed"\n\n'),
+      );
+
+      let setting: HouseholdTimeZone | null = null;
+      const todayDate = Locator.className("today-overview-date");
+      const dinner = HtmlLocator.role("link", { name: /Meal planner/ });
+      const retry = HtmlLocator.role("button", { name: "Retry time zone" });
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(AppNoDeps, Router.props(AppRoute));
+        yield* play.expect(todayDate).toBeAbsent();
+        yield* play.expect(HtmlLocator.role("link", { name: "Settings" })).toExist();
+        yield* play.expect(HtmlLocator.role("link", { name: "Lists" })).toExist();
+        setting = { timeZone: "Pacific/Honolulu", version: 1 };
+        yield* play.click(retry);
+        yield* play.expect(todayDate).toHaveAttribute("datetime", "2026-10-31");
+        yield* play.expect(dinner).toHaveAttribute("href", "/meals?date=2026-10-31");
+
+        setting = { timeZone: "America/New_York", version: 2 };
+        yield* notifyPeerChange;
+        yield* play.expect(todayDate).toHaveAttribute("datetime", "2026-11-01");
+        yield* play.expect(dinner).toHaveAttribute("href", "/meals?date=2026-11-01");
+
+        setting = null;
+        yield* notifyPeerChange;
+        yield* play.expect(retry).toExist();
+        yield* play.expect(todayDate).toHaveAttribute("datetime", "2026-11-01");
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, url: "/today" }),
+            todayHttp(Effect.succeed(household), () => {}, {
+              changes: Stream.fromQueue(changes),
+              readTimeZone: () => setting,
+            }),
+          ).pipe(Layer.provideMerge(TestHost.layer())),
+        ),
+      );
+    }),
 );

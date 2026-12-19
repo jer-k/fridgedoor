@@ -1,3 +1,4 @@
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
 import {
@@ -21,8 +22,9 @@ import { ListTaskOccurrences } from "#queries/task-board";
 import { ListDepartures } from "#queries/travel";
 import { GetWeather, GetWeatherSettings } from "#queries/weather";
 import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
-import { type Departure, type StoredCalendar } from "@fridgedoor/domain/calendar";
+import { Departure, type StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id } from "@fridgedoor/domain/shared";
+import { PreparationChecklist } from "@fridgedoor/domain/departure-preparation";
 import { TodayWidgets, type TodayWidgetId } from "@fridgedoor/domain/displays";
 import { type Member } from "@fridgedoor/domain/members";
 import {
@@ -96,15 +98,30 @@ const ChoreWriteFailure = Schema.Struct({
   reason: CompletionWriteError,
 });
 
+const choreWriteErrors = {
+  "time-zone-changed":
+    "The household time zone changed. Review today’s refreshed chores before trying again.",
+  conflict:
+    "The current chore state conflicts with this change. Check its status before trying again.",
+  unavailable: "Couldn’t confirm the chore change. Check its status before trying again.",
+};
+
 export const TodayFilterEvents = UiSchema.TaggedEnum({
   PickedMember: { memberId: MemberFilter },
   UnavailableMember: { memberId: Id },
+});
+
+const OpenPreparation = Schema.Struct({
+  departure: Departure,
+  checklist: PreparationChecklist,
 });
 
 const Message = UiSchema.TaggedEnum({
   ...calendarClockMessageFields,
   DetectedNewerWeather: {},
   ReceivedHouseholdChange: {},
+  OpenedPreparation: OpenPreparation.fields,
+  ClosedPreparation: {},
   PickedMember: { memberId: MemberFilter },
   UnavailableMember: { memberId: Id },
   UnavailableDetails: {},
@@ -112,6 +129,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedMembersRetry: {},
   ClickedChoresRetry: {},
   ToggledChore: {
+    timeZone: Schema.String,
     day: DayFields.day,
     target: TaskCompletionTarget,
     checked: Schema.Boolean,
@@ -156,6 +174,10 @@ export class RefreshToday extends Command.Service<RefreshToday>()("today/Refresh
 }) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
+
+const RefreshTodayTimeZone = Command.make("today/RefreshTimeZone", {}, () =>
+  GetHouseholdTimeZone.invalidate(),
+);
 
 export class WriteTodayChore extends Command.Service<WriteTodayChore>()("today/WriteTodayChore", {
   args: {
@@ -405,6 +427,7 @@ export const TodayDashboardNoDeps = Html.component({
   model: Schema.Struct({
     visible: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
+    openPreparation: Schema.NullOr(OpenPreparation),
     day: Schema.NullOr(DayFields.day),
     selection: Schema.NullOr(Selection),
     pendingChores: Schema.Array(Schema.String),
@@ -425,7 +448,8 @@ export const TodayDashboardNoDeps = Html.component({
     },
     dinner: {
       query: GetDinnerDay,
-      args: ({ model: { now, day } }) => (now === null || day === null ? undefined : { date: day }),
+      args: ({ model: { now }, props: { timeZone } }) =>
+        now === null ? undefined : { date: todayRange(now, timeZone).dates.from },
       dropPrevious: true,
     },
     chores: {
@@ -462,6 +486,7 @@ export const TodayDashboardNoDeps = Html.component({
     now: null,
     day: null,
     selection: null,
+    openPreparation: null,
     pendingChores: [],
     overdueChoreRefresh: false,
     choreError: null,
@@ -496,6 +521,11 @@ export const TodayDashboardNoDeps = Html.component({
         : next;
     },
     ReceivedHouseholdChange: ($) => $.run(RefreshToday.make({ area: "all" })),
+    OpenedPreparation: ($, { departure, checklist }) =>
+      $.evolve({
+        openPreparation: { departure, checklist },
+      }),
+    ClosedPreparation: ($) => $.evolve({ openPreparation: null }),
     DetectedNewerWeather: ($) => $.run(RefreshToday.make({ area: "weather" })),
     PickedMember: ($, { memberId }) => {
       const roster = AsyncResult.value($.queries.members);
@@ -523,7 +553,7 @@ export const TodayDashboardNoDeps = Html.component({
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
     ClickedMembersRetry: ($) => $.run(RefreshToday.make({ area: "members" })),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
-    ToggledChore: ($, { day, target, checked, observed }) => {
+    ToggledChore: ($, { day, target, checked, observed, timeZone }) => {
       const result = $.queries.chores;
       const { pendingChores, choreError } = $.model;
       const slotId = choreSlotId(target);
@@ -533,7 +563,9 @@ export const TodayDashboardNoDeps = Html.component({
       if (
         !AsyncResult.isSuccess(result) ||
         ($.model.overdueChoreRefresh && result.waiting) ||
-        $.model.day !== day ||
+        $.model.now === null ||
+        timeZone !== $.props.timeZone ||
+        todayRange($.model.now, $.props.timeZone).dates.from !== day ||
         pendingChores.includes(slotId) ||
         !showsChoreSlot(memberId, $.props.memberId ?? null, roster)
       )
@@ -559,7 +591,7 @@ export const TodayDashboardNoDeps = Html.component({
           slotId,
           target,
           status: checked ? "done" : "undo",
-          timeZone: $.props.timeZone,
+          timeZone,
           observed,
         }).pipe(
           Command.match({
@@ -580,8 +612,17 @@ export const TodayDashboardNoDeps = Html.component({
     FailedChoreWrite: ($, { day, slotId, reason }) => {
       const failed = $.evolve({
         pendingChores: $.model.pendingChores.filter((id) => id !== slotId),
-        choreError: $.model.day === day ? { slotId, reason } : $.model.choreError,
+        choreError:
+          $.model.now !== null && todayRange($.model.now, $.props.timeZone).dates.from === day
+            ? { slotId, reason }
+            : $.model.choreError,
       });
+
+      if (reason === "time-zone-changed")
+        return failed.run(
+          RefreshTodayTimeZone.make().pipe(Command.asNoop),
+          RefreshToday.make({ area: "all" }),
+        );
 
       return reason === "conflict" ? failed.run(RefreshToday.make({ area: "members" })) : failed;
     },
@@ -632,7 +673,14 @@ export const TodayDashboardNoDeps = Html.component({
   },
   view: (
     h,
-    { now, day, selection: storedSelection, pendingChores, overdueChoreRefresh, choreError },
+    {
+      now,
+      selection: storedSelection,
+      pendingChores,
+      overdueChoreRefresh,
+      choreError,
+      openPreparation,
+    },
   ) => {
     const { timeZone, locale, density, taskViewId, taskBoardHref, widgets, loadingLayout } =
       h.props;
@@ -642,6 +690,7 @@ export const TodayDashboardNoDeps = Html.component({
     const chores = h.queries.chores;
     const weatherSettings = AsyncResult.getOrElse(h.queries.weatherSettings, () => null);
     const range = now === null ? null : todayRange(now, timeZone);
+    const day = range?.dates.from ?? null;
     const departure = upcomingDeparture(now, h.props.memberId, h.queries);
 
     const wall = density === "wall";
@@ -700,13 +749,7 @@ export const TodayDashboardNoDeps = Html.component({
             .key("chore-write-error")
             .class("today-chore-message")
             .children(
-              h.p
-                .attr("role", "alert")
-                .children(
-                  choreError.reason === "conflict"
-                    ? "The current chore state conflicts with this change. Check its status before trying again."
-                    : "Couldn’t confirm the chore change. Check its status before trying again.",
-                ),
+              h.p.attr("role", "alert").children(choreWriteErrors[choreError.reason]),
               h.button
                 .class("today-action")
                 .on("click", Message.DismissedChoreError())
@@ -728,13 +771,24 @@ export const TodayDashboardNoDeps = Html.component({
             unfinishedFirst: wall,
             members: roster ?? [],
             completionAction: (target, occurrence) =>
-              JSON.stringify([range.dates.from, target, observeChore(target, occurrence)]),
+              JSON.stringify([
+                timeZone,
+                range.dates.from,
+                target,
+                observeChore(target, occurrence),
+              ]),
             onToggle: (target, checked, occurrence) => {
               const observed = observeChore(target, occurrence);
 
               return observed === undefined
                 ? undefined
-                : Message.ToggledChore({ day: range.dates.from, target, checked, observed });
+                : Message.ToggledChore({
+                    day: range.dates.from,
+                    target,
+                    checked,
+                    observed,
+                    timeZone,
+                  });
             },
             isPending: (target) => pendingChores.includes(choreSlotId(target)),
             readOnly: (target) =>
@@ -781,14 +835,29 @@ export const TodayDashboardNoDeps = Html.component({
         locale,
       );
 
+    const checklists = AsyncResult.getOrElse(preparation, () => []);
+
+    const nextChecklist =
+      departure === undefined ? undefined : preparationForDeparture(departure, checklists);
+
+    const isUpcoming =
+      openPreparation === null ||
+      (nextChecklist !== undefined &&
+        nextChecklist.departure.calendarId === openPreparation.checklist.departure.calendarId &&
+        nextChecklist.departure.uid === openPreparation.checklist.departure.uid &&
+        nextChecklist.departure.recurrenceKey ===
+          openPreparation.checklist.departure.recurrenceKey);
+
+    const displayedDeparture = isUpcoming ? departure : openPreparation?.departure;
+    const displayedChecklist = isUpcoming ? nextChecklist : openPreparation?.checklist;
+
     const departureCard =
-      departure !== undefined && now !== null
+      displayedDeparture !== undefined
         ? TodayDeparture(h, {
-            departure,
-            checklist: preparationForDeparture(
-              departure,
-              AsyncResult.getOrElse(preparation, () => []),
-            ),
+            departure: displayedDeparture,
+            checklist: isUpcoming ? nextChecklist : undefined,
+            displayedChecklist,
+            isUpcoming,
             preparationFailed: AsyncResult.isFailure(preparation),
             preparationWaiting: preparation.waiting || h.queries.departures.waiting,
             now,
@@ -796,6 +865,14 @@ export const TodayDashboardNoDeps = Html.component({
             timeZone,
             members: roster ?? [],
             taskBoardHref,
+            onOpened:
+              displayedChecklist === undefined
+                ? undefined
+                : Message.OpenedPreparation({
+                    departure: displayedDeparture,
+                    checklist: displayedChecklist,
+                  }),
+            onClosed: Message.ClosedPreparation(),
           })
         : null;
 

@@ -67,7 +67,7 @@ const RoutedMessage = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } })
 
 const RoutedCalendar = Html.component({
   name: "RoutedCalendar",
-  props: Schema.Struct({ route: AppRoute }),
+  props: Schema.Struct({ route: AppRoute, timeZone: Schema.optional(Schema.String) }),
   model: AppRoute,
   message: RoutedMessage,
 }).make({
@@ -77,7 +77,9 @@ const RoutedCalendar = Html.component({
     Router.subscription(AppRoute, model, (route) => RoutedMessage.ChangedRoute({ route })),
   ],
   view: (h, route) =>
-    AppRoute.guards.Calendar(route) ? CalendarPageNoDeps(h, { props: { route } }) : h.div(),
+    AppRoute.guards.Calendar(route)
+      ? CalendarPageNoDeps(h, { props: { route, timeZone: h.props.timeZone ?? timeZone } })
+      : h.div(),
 });
 
 const date = "2026-12-12";
@@ -1090,4 +1092,45 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
       ),
     );
   }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("retains a pinned date and an open event draft during a household zone change", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-12-12T02:30:00Z"));
+    const route = AppRoute.Calendar({ search });
+    const history = Router.memoryHistory(AppRoute.print(route));
+    const reads: Array<{ readonly from: string; readonly timeZone: string }> = [];
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(RoutedCalendar, { route, timeZone: "Pacific/Honolulu" });
+      const title = HtmlLocator.role("textbox", { name: "Title" });
+
+      yield* play.click(button("Add event"));
+      yield* play.type(title, "Keep this draft");
+
+      play.root.setProps({ route, timeZone: "Asia/Tokyo" });
+
+      yield* play.expect(title).toHaveValue("Keep this draft");
+      expect(history.current().url).toBe(AppRoute.print(route));
+      expect(reads.at(-1)).toEqual({ from: "2026-12-11T15:00:00Z", timeZone: "Asia/Tokyo" });
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          Router.memory({ routes: AppRoute, history }),
+          RefreshCalendar.layer,
+          editorLayer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          ListCalendars.toLayer(() => Effect.succeed(calendars)),
+          ListMembers.toLayer(() => Effect.succeed(household)),
+          ListEventOccurrences.toLayer(({ from, timeZone }) =>
+            Effect.sync(() => {
+              reads.push({ from, timeZone });
+
+              return [];
+            }),
+          ),
+        ).pipe(Layer.provideMerge(TestHost.layer())),
+      ),
+    );
+  }),
 );

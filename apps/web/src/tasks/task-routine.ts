@@ -1,3 +1,4 @@
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
@@ -88,7 +89,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
   {
     args: { ...StepAction.fields, timeZone: TaskRoutineQuery.fields.timeZone },
     success: TaskRoutineMessage,
-    invalidates: () => [...routineQueries, ListTaskOccurrences],
+    invalidates: () => [...routineQueries, ListTaskOccurrences, GetHouseholdTimeZone],
   },
 ) {
   static readonly layer = this.toLayer(
@@ -129,7 +130,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
               Effect.match({
                 onSuccess: () => null,
                 onFailure: (error) =>
-                  error === "changed" || error === "conflict"
+                  error === "changed" || error === "conflict" || error === "time-zone-changed"
                     ? ("changed" as const)
                     : ("unavailable" as const),
               }),
@@ -311,6 +312,7 @@ export const TaskRoutineNoDeps = Routine.make({
           type: "button",
           "data-completion-action": JSON.stringify([
             day,
+            timeZone,
             selected?.id,
             selected?.version,
             occurrence.id,

@@ -71,9 +71,8 @@ class ClearUnavailableMember extends Command.Service<ClearUnavailableMember>()(
 
 export const TodayPageNoDeps = Html.component({
   name: "TodayPage",
-  props: Schema.Struct({ route: TodayRoute }),
+  props: Schema.Struct({ route: TodayRoute, timeZone: Schema.String }),
   model: Schema.Struct({
-    timeZone: Schema.String,
     locale: Schema.String,
     visible: Schema.NullOr(Schema.Boolean),
   }),
@@ -101,9 +100,9 @@ export const TodayPageNoDeps = Html.component({
   },
 }).make({
   init: () => {
-    const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
+    const { locale } = Intl.DateTimeFormat().resolvedOptions();
 
-    return { timeZone, locale, visible: null };
+    return { locale, visible: null };
   },
   update: {
     ChangedVisibility: ($, { visible }) => {
@@ -136,7 +135,7 @@ export const TodayPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Today · fridgedoor")],
-  view: (h, { timeZone, locale }) => {
+  view: (h, { locale }) => {
     const { view, density, member } = h.props.route.search;
     const result = h.queries.layout;
     const layout = currentLayout(result);
@@ -179,7 +178,7 @@ export const TodayPageNoDeps = Html.component({
               ),
       },
       props: {
-        timeZone,
+        timeZone: h.props.timeZone,
         locale,
         density,
         memberId: member,

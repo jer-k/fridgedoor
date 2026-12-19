@@ -17,6 +17,8 @@ import { PrivatePhotoSettings } from "../display/private-photo-settings.ts";
 import { ScreensaverSettings } from "../display/screensaver-settings.ts";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { CountdownSettings } from "../countdowns/countdown-settings.ts";
+import { HouseholdTimeZoneSettings } from "../household/household-time-zone-settings.ts";
+import { HouseholdTimeZoneState } from "../household/household-time-zone-scope.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { SystemApi } from "../services/api.ts";
@@ -27,6 +29,8 @@ export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
   props: Schema.Struct({
     wall: Schema.optionalKey(Schema.Boolean),
+    timeZone: Schema.NullOr(Schema.String),
+    householdTimeZone: HouseholdTimeZoneState,
     displayId: Schema.optionalKey(Schema.NullOr(DisplayId)),
     appearanceUnavailable: Schema.optionalKey(Schema.Boolean),
     appearance: Schema.optionalKey(
@@ -48,8 +52,11 @@ export const SettingsPageNoDeps = Html.component({
     return page.children(
       h.h1("Settings"),
       HouseholdSettings(h, { props: { live: false } }),
-      RecognitionSettings(h, { props: { wall: h.props.wall === true } }),
-      CalendarSettings(h, { props: { live: true } }),
+      HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
+      RecognitionSettings(h, {
+        props: { wall: h.props.wall === true, timeZone: h.props.timeZone },
+      }),
+      CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
       CountdownSettings(h, { props: { locale } }),
       DisplaySettings(h, {}),
       AppearanceSettings(h, {

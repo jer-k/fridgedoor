@@ -1,3 +1,4 @@
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { PreparationItemsNoDeps, preparationSlotDetails } from "#components/preparation-items";
 import {
   GetDeparturePreparation,
@@ -26,9 +27,9 @@ const { eventVersion, travelVersion, version } = PreparationChange.fields;
 
 const Revisions = Schema.Struct({ eventVersion, travelVersion, version });
 
-const Draft = Schema.Struct({ choice: PreparationChoice, base: Revisions });
+const Draft = Schema.Struct({ choice: PreparationChoice, base: Revisions, timeZone: TimeZone });
 
-const Issue = Schema.Literals(["conflict", "unavailable", "unconfirmed"]);
+const Issue = Schema.Literals(["conflict", "time-zone-changed", "unavailable", "unconfirmed"]);
 
 const Message = UiSchema.TaggedEnum({
   ChangedSlot: { key: Schema.String },
@@ -61,7 +62,12 @@ export class ChangeEventPreparation extends Command.Service<ChangeEventPreparati
   {
     args: { params: GetDeparturePreparation.args, payload: PreparationChange },
     success: Message,
-    invalidates: () => [GetDeparturePreparation, ListPreparationChoices, ListDeparturePreparation],
+    invalidates: () => [
+      GetHouseholdTimeZone,
+      GetDeparturePreparation,
+      ListPreparationChoices,
+      ListDeparturePreparation,
+    ],
   },
 ) {
   static readonly layer = this.toLayer(
@@ -73,6 +79,9 @@ export class ChangeEventPreparation extends Command.Service<ChangeEventPreparati
           Effect.match({
             onSuccess: ({ version }) => Message.SucceededChange({ version }),
             onFailure: (error) => {
+              if (Predicate.isTagged(error, "HouseholdTimeZoneMismatch"))
+                return Message.FailedChange({ issue: "time-zone-changed" });
+
               if (Predicate.isTagged(error, "Conflict"))
                 return Message.FailedChange({ issue: "conflict" });
 
@@ -179,7 +188,10 @@ export const EventPreparationEditorNoDeps = Html.component({
       const choice = choices.choices.find((item) => choiceKey(item) === key);
 
       return $.evolve({
-        draft: choice === undefined ? null : { choice, base: revisions(choices) },
+        draft:
+          choice === undefined
+            ? null
+            : { choice, base: revisions(choices), timeZone: $.props.timeZone },
       });
     },
     SubmittedLink: ($) => {
@@ -192,6 +204,7 @@ export const EventPreparationEditorNoDeps = Html.component({
         draft === null ||
         saving ||
         issue !== null ||
+        draft.timeZone !== $.props.timeZone ||
         preparation.waiting ||
         choices.waiting ||
         !current?.canLink ||
@@ -254,7 +267,7 @@ export const EventPreparationEditorNoDeps = Html.component({
         eligible.choices.some((item) => choiceKey(item) === choiceKey(draft.choice));
 
       return $.evolve({
-        draft: canKeep ? { ...draft, base: revisions(eligible) } : null,
+        draft: canKeep ? { ...draft, base: revisions(eligible), timeZone: $.props.timeZone } : null,
         submitted: null,
         issue: null,
       });
@@ -302,7 +315,10 @@ export const EventPreparationEditorNoDeps = Html.component({
       draft !== null &&
       AsyncResult.isSuccess(preparation) &&
       !busy &&
-      (!current?.canLink || !sameRevisions(draft.base, current) || (aligned && !hasPicked));
+      (!current?.canLink ||
+        draft.timeZone !== h.props.timeZone ||
+        !sameRevisions(draft.base, current) ||
+        (aligned && !hasPicked));
 
     const review = staleDraft || issue !== null;
     const canSubmit = !busy && !review && aligned && hasPicked;
@@ -371,7 +387,11 @@ export const EventPreparationEditorNoDeps = Html.component({
                       enabled: !saving && !preparation.waiting && issue === null,
                     },
             },
-            onEmit: { RequestedUnlink: Message.ClickedUnlink },
+            onEmit: {
+              RequestedUnlink: Message.ClickedUnlink,
+              Opened: () => undefined,
+              Closed: () => undefined,
+            },
           }),
         current !== null && !current.canLink && h.p("The leave-by time has passed."),
         current?.canLink &&
@@ -415,6 +435,12 @@ export const EventPreparationEditorNoDeps = Html.component({
             .attr("role", "alert")
             .children(
               "The event or eligible chores changed. Review the latest preparation before saving.",
+            ),
+        issue === "time-zone-changed" &&
+          h.p
+            .attr("role", "alert")
+            .children(
+              "The household time zone changed. Review the latest preparation before saving.",
             ),
         issue === "unavailable" &&
           h.p

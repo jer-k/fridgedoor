@@ -6,7 +6,7 @@ import { GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { GetEventTravel } from "#queries/travel";
 import { monthWeeks } from "@fridgedoor/calendar/layout";
-import { TimeZone, UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
+import { TimeZone, UtcDateTime, Occurrence } from "@fridgedoor/calendar/model";
 import { monthAtPage, pageOfMonth, shiftMonth } from "@fridgedoor/calendar/paging";
 import { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id } from "@fridgedoor/domain/shared";
@@ -73,7 +73,15 @@ export const MonthViewEvents = UiSchema.TaggedEnum({
 
 const { day, calendarId, occurrenceId } = MonthGridEvents.cases.PressedOccurrence.fields;
 
-const Selection = Schema.Struct({ day, calendarId, occurrenceId, scope: Schema.String });
+const Selection = Schema.Struct({
+  day,
+  calendarId,
+  occurrenceId,
+  member: Schema.optional(Id),
+  date: CalendarDate,
+  timeZone: TimeZone,
+  snapshot: Occurrence,
+});
 
 const MonthViewMessage = UiSchema.TaggedEnum({
   PressedDay: { day },
@@ -137,9 +145,6 @@ const RetryOccurrences = Command.make(
   (query) => ListEventOccurrences.invalidate(query),
 );
 
-const selectionScope = ({ date, timeZone, locale, member }: Props) =>
-  JSON.stringify([date, timeZone, locale, member]);
-
 function visibleCalendars({ calendars, members, member }: Props) {
   const roster = new Set(members.map(({ id }) => id));
 
@@ -159,11 +164,15 @@ function selectedOccurrence(
   props: Props,
   occurrences: ReadonlyArray<Occurrence>,
 ) {
-  if (selected === null || selected.scope !== selectionScope(props)) return undefined;
+  if (selected === null || selected.member !== props.member) return undefined;
 
-  return occurrences.find(
+  if (selected.date !== props.date && selected.timeZone === props.timeZone) return undefined;
+
+  const occurrence = occurrences.find(
     ({ id, event }) => id === selected.occurrenceId && event.calendarId === selected.calendarId,
   );
+
+  return occurrence ?? (selected.timeZone !== props.timeZone ? selected.snapshot : undefined);
 }
 
 /** Mount with a stable key while its parent applies date and member changes. */
@@ -193,7 +202,7 @@ export const MonthViewNoDeps = Html.component({
 
       if (index < 0 || index > period.max || index === period.index) return $.model;
 
-      return $.evolve({ focus: null }).emit(
+      return $.evolve({ focus: null, selected: null }).emit(
         MonthViewEvents.RequestedMonthDate({ date: period.dateIn(index) }),
       );
     },
@@ -214,11 +223,20 @@ export const MonthViewNoDeps = Html.component({
       isCalendarDate(day) ? $.emit(MonthViewEvents.RequestedDateAgenda({ date: day })) : $.model,
     PressedOverflow: ($, { day }) =>
       isCalendarDate(day) ? $.emit(MonthViewEvents.RequestedDateAgenda({ date: day })) : $.model,
-    PressedOccurrence: ($, { day, calendarId, occurrenceId }) =>
-      $.evolve({
-        selected: { day, calendarId, occurrenceId, scope: selectionScope($.props) },
-        focus: null,
-      }),
+    PressedOccurrence: ($, { day, calendarId, occurrenceId }) => {
+      const snapshot = AsyncResult.getOrElse($.queries.occurrences, () => []).find(
+        ({ id, event }) => id === occurrenceId && event.calendarId === calendarId,
+      );
+
+      const { date, member, timeZone } = $.props;
+
+      return snapshot === undefined
+        ? $.model
+        : $.evolve({
+            selected: { day, calendarId, occurrenceId, date, member, timeZone, snapshot },
+            focus: null,
+          });
+    },
     ClosedDetails: ($) => $.evolve({ selected: null }),
     ClickedEditEvent: ($, target) =>
       $.evolve({ selected: null }).emit(MonthViewEvents.ClickedEditEvent(target)),
@@ -232,9 +250,9 @@ export const MonthViewNoDeps = Html.component({
 
     const selectionLost =
       selected !== null &&
-      (selected.scope !== selectionScope(props) ||
+      (selected.member !== props.member ||
         !visibleCalendars(props).has(selected.calendarId) ||
-        !selectedOccurrence(selected, props, AsyncResult.isSuccess(result) ? result.value : []));
+        (AsyncResult.isSuccess(result) && !selectedOccurrence(selected, props, result.value)));
 
     return [
       focus !== null &&

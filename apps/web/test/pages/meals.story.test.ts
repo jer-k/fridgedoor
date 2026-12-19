@@ -12,7 +12,7 @@ import { beanTacos, updatedBeanTacos } from "../meals/recipes.cases.ts";
 
 const date = "2026-11-01";
 
-const props = { route: AppRoute.Meals({ search: { date } }) };
+const props = { timeZone: "UTC", route: AppRoute.Meals({ search: { date } }) };
 
 const changedField = (
   field: "name" | "ingredientText" | "portions" | "prepMinutes",

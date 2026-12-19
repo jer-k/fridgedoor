@@ -33,7 +33,7 @@ const zone = HtmlLocator.role("combobox", { name: "Time zone" });
 it.effect("offers setup only after a nonempty catalog loads", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(IcsFeedSetupNoDeps, {
-      deviceTimeZone: "America/Los_Angeles",
+      defaultTimeZone: "America/Los_Angeles",
     });
 
     scene.loaded("members", []);
@@ -47,7 +47,7 @@ it.effect("offers setup only after a nonempty catalog loads", () =>
 it.effect("requires explicit feed and owner choices and repeats the same unconfirmed request", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(IcsFeedSetupNoDeps, {
-      deviceTimeZone: "America/Los_Angeles",
+      defaultTimeZone: "America/Los_Angeles",
     });
 
     const command = SubscribeIcsFeed.make({
@@ -93,7 +93,7 @@ it.effect("requires explicit feed and owner choices and repeats the same unconfi
 
 it.effect("keeps owner and time zone through conflicts and a disappearing catalog", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(IcsFeedSetupNoDeps, { deviceTimeZone: "UTC" });
+    const scene = yield* HtmlScene.make(IcsFeedSetupNoDeps, { defaultTimeZone: "UTC" });
 
     scene.loaded("aliases", [school, club]).loaded("members", [robin]);
     scene.click(open).resolve(HtmlCommand.Focus, { found: true });

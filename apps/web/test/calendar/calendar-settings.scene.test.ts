@@ -39,11 +39,11 @@ it.effect(
   "defaults to the device zone, validates the name and keeps the creation draft on reconnect",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true });
+      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true, timeZone: "UTC" });
 
       scene.loaded("calendars", []).loaded("members", [ada]);
       scene.click(button("Add calendar")).resolve(HtmlCommand.Focus, { found: true });
-      scene.expect(zone).toHaveValue(Intl.DateTimeFormat().resolvedOptions().timeZone);
+      scene.expect(zone).toHaveValue("UTC");
       scene.expect(owner).toHaveValue("");
       scene
         .click(button("Create calendar"))
@@ -82,7 +82,7 @@ it.effect(
   "keeps an owner selection and requires review before writing with refreshed metadata",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone: "UTC" });
 
       scene.loaded("calendars", [family]).loaded("members", [ada, kit]);
       scene.click(button("Change owner for Family")).resolve(HtmlCommand.Focus, { found: true });
@@ -131,7 +131,7 @@ it.effect(
 
 it.effect("keeps a removed owner selection visible and lets the user select No owner", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone: "UTC" });
     const owned = { ...family, ownerId: ada.id };
 
     scene.loaded("calendars", [owned]).loaded("members", [ada, kit]);
@@ -160,7 +160,7 @@ it.effect("keeps a removed owner selection visible and lets the user select No o
 
 it.effect("uses the Orchard accent for unsupported stored colours", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone: "UTC" });
 
     scene
       .loaded("members", [])
@@ -173,7 +173,7 @@ it.effect("uses the Orchard accent for unsupported stored colours", () =>
 
 it.effect("lists imported calendars with visible source and safe sync status", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone: "UTC" });
 
     const sync = {
       enabled: true,
@@ -237,7 +237,7 @@ it.effect(
   "allows a paused ICS subscription to refresh and retry without changing its settings",
   () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+      const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone: "UTC" });
 
       const sync = {
         enabled: false,
@@ -283,7 +283,7 @@ it.effect(
 
 it.effect("reports a failed refresh through a stale read and clears it after a newer sync", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true });
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true, timeZone: "UTC" });
 
     const sync = {
       enabled: true,
@@ -321,7 +321,7 @@ it.effect("reports a failed refresh through a stale read and clears it after a n
 
 it.effect("refreshes the calendar, occurrence and owner queries on household changes", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true });
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: true, timeZone: "UTC" });
 
     scene.loaded("calendars", []).loaded("members", []);
     scene
@@ -340,7 +340,7 @@ it.effect("refreshes the calendar, occurrence and owner queries on household cha
 
 it.effect("offers to close when another device already selected the same owner", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false });
+    const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone: "UTC" });
     scene.loaded("calendars", [family]).loaded("members", [ada, kit]);
     scene.click(button("Change owner for Family")).resolve(HtmlCommand.Focus, { found: true });
     scene.change(owner, { value: ada.id });

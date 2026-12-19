@@ -1,4 +1,4 @@
-import { DateString } from "@fridgedoor/calendar/model";
+import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Meal, type DinnerDay } from "@fridgedoor/domain/dinners";
 import { GetDinnerDay, GetMeal, ListDinnerDays, ListMeals } from "#queries/dinners";
@@ -269,14 +269,18 @@ function DinnerWeek(
   );
 }
 
+const mealToday = (now: string | null, timeZone: string) =>
+  now === null
+    ? null
+    : Temporal.Instant.from(now).toZonedDateTimeISO(timeZone).toPlainDate().toString();
+
 export const MealsPageNoDeps = Html.component({
   name: "MealsPage",
-  props: Schema.Struct({ route: MealsRoute }),
+  props: Schema.Struct({ route: MealsRoute, timeZone: Schema.String }),
   model: Schema.Struct({
-    timeZone: Schema.String,
     locale: Schema.String,
     visible: Schema.Boolean,
-    today: Schema.NullOr(DateString),
+    now: Schema.NullOr(UtcDateTime),
     draft: Schema.NullOr(MealDraft),
     recipeSearch: Schema.String,
     reading: Schema.NullOr(RecipeSelection),
@@ -293,7 +297,7 @@ export const MealsPageNoDeps = Html.component({
       query: ListDinnerDays,
       dropPrevious: true,
       args: ({ model, props }) => {
-        const date = props.route.search.date ?? model.today;
+        const date = props.route.search.date ?? mealToday(model.now, props.timeZone);
 
         if (date === null) return undefined;
 
@@ -329,13 +333,12 @@ export const MealsPageNoDeps = Html.component({
   },
 }).make({
   init: () => {
-    const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    const { locale } = Intl.DateTimeFormat().resolvedOptions();
 
     return {
       locale,
-      timeZone,
       visible: false,
-      today: null,
+      now: null,
       draft: null,
       recipeSearch: "",
       reading: null,
@@ -348,14 +351,7 @@ export const MealsPageNoDeps = Html.component({
   },
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
-    SampledCalendarClock: ($, { now }) =>
-      $.evolve({
-        visible: true,
-        today: Temporal.Instant.from(now)
-          .toZonedDateTimeISO($.model.timeZone)
-          .toPlainDate()
-          .toString(),
-      }),
+    SampledCalendarClock: ($, { now }) => $.evolve({ visible: true, now }),
     ReceivedDinnerChange: ($) => $.run(RefreshMeals.make({})),
     ClickedReloadMeals: ($) => $.run(RefreshMeals.make({})),
     PickedDinnerDate: ($, { date }) =>
@@ -659,7 +655,7 @@ export const MealsPageNoDeps = Html.component({
   view: (
     h,
     {
-      today,
+      now,
       locale,
       draft,
       ingredientReview,
@@ -674,6 +670,7 @@ export const MealsPageNoDeps = Html.component({
     const { date: selected, density } = h.props.route.search;
     const { days, meals, currentDinner, currentMeal } = h.queries;
 
+    const today = mealToday(now, h.props.timeZone);
     const date = selected ?? today;
     const week = date === null ? undefined : dinnerWeek(date);
 

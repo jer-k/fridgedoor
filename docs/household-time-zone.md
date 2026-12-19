@@ -39,3 +39,24 @@ completion history. The server supplies no default zone.
 
 Agents can use `household_time_zone_get` and `household_time_zone_update`
 with the same version and retry rules. [Household MCP](mcp.md)
+
+## In the app
+
+Open **Settings → Household time zone**. Choose an IANA time zone and
+select **Save time zone**. To restore per-device dates, choose **Use device
+time zone** and save. The panel shows the current household setting, or
+the zone this device uses when the setting is unset.
+
+Today, Calendar, Tasks and Meals follow the household zone as soon as the
+display receives it. Calendar and meal dates selected from the date
+navigator stay pinned. New calendars and ICS subscriptions start with the
+effective zone, and open drafts keep their original dates and zones.
+Household star review shows completion times in the effective zone. The
+night schedule and dimmed clock continue to follow the device clock.
+
+If another device saves while you are editing, review the current setting
+and select **Use current version** to keep your choice before saving. If
+the save response is lost, the panel checks the latest setting and can
+retry the same request. A failed first read pauses date-dependent pages
+until retry succeeds. After a successful read, a refresh failure leaves
+the last known zone visible with a retry control.

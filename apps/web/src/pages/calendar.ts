@@ -13,7 +13,7 @@ import { GetStoredEvent, ListCalendars, ListEventOccurrences } from "#queries/ca
 import { ListMembers } from "#queries/list-members";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { GetEventTravel } from "#queries/travel";
-import { UtcDateTime, type Occurrence } from "@fridgedoor/calendar/model";
+import { UtcDateTime, Occurrence } from "@fridgedoor/calendar/model";
 import { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
@@ -79,7 +79,10 @@ function calendarNavigation(date: string, locale: string, monthly: boolean, dayC
   };
 }
 
-const Selection = UiSchema.TaggedEnum({ Day: { day }, Event: eventFields });
+const Selection = UiSchema.TaggedEnum({
+  Day: { day },
+  Event: { ...eventFields, snapshot: Occurrence, timeZone: Schema.String },
+});
 
 const AgendaMessage = UiSchema.TaggedEnum({
   PressedDay: { day },
@@ -99,7 +102,12 @@ const PageMessage = UiSchema.TaggedEnum({
   PickedMember: { memberId: Schema.NullOr(Id) },
   PickedView: { view: HouseholdCalendarView },
   ChangedCalendarWidth: { compact: Schema.Boolean },
-  ClickedAddEvent: { day: CalendarDate, calendarId: Id, triggerId: Schema.String },
+  ClickedAddEvent: {
+    day: CalendarDate,
+    calendarId: Id,
+    triggerId: Schema.String,
+    timeZone: Schema.String,
+  },
   ClickedEditEvent: OpenEventEditor.fields,
   ClosedEventEditor: {},
 });
@@ -122,8 +130,10 @@ export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
-const matchesEvent = (occurrence: Occurrence, selected: typeof Selection.cases.Event.Type) =>
-  occurrence.event.calendarId === selected.calendarId && occurrence.id === selected.occurrenceId;
+const matchesEvent = (
+  occurrence: Occurrence,
+  selected: Pick<typeof Selection.cases.Event.Type, "calendarId" | "occurrenceId">,
+) => occurrence.event.calendarId === selected.calendarId && occurrence.id === selected.occurrenceId;
 
 const DayAgendaProps = Schema.Struct({
   date: CalendarDate,
@@ -176,6 +186,20 @@ function visibleDetails(
   return { selection: available ? selection : null, occurrence };
 }
 
+function agendaDetails(
+  selection: typeof Selection.Type | null,
+  { date, timeZone }: typeof DayAgendaProps.Type,
+  occurrences: ReadonlyArray<Occurrence>,
+) {
+  if (Selection.guards.Event(selection) && selection.timeZone !== timeZone)
+    return {
+      selection,
+      occurrence: occurrences.find((item) => matchesEvent(item, selection)) ?? selection.snapshot,
+    };
+
+  return visibleDetails(selection, date, occurrences);
+}
+
 function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
   return h.div
     .class("calendar-feedback")
@@ -217,7 +241,15 @@ const DayAgenda = Html.component({
   init: () => null,
   update: {
     PressedDay: (_, event) => Selection.Day(event),
-    PressedOccurrence: (_, event) => Selection.Event(event),
+    PressedOccurrence: ($, event) => {
+      const snapshot = AsyncResult.getOrElse($.queries.occurrences, () => []).find((item) =>
+        matchesEvent(item, event),
+      );
+
+      return snapshot === undefined
+        ? $.model
+        : Selection.Event({ ...event, snapshot, timeZone: $.props.timeZone });
+    },
     LostDetails: ($, { selection }) => (Equal.equals($.model, selection) ? null : $.model),
     ClosedDetails: () => null,
     ClickedEditEvent: ($, target) => $.set(null).emit(EventEditorEvents.ClickedEditEvent(target)),
@@ -230,7 +262,7 @@ const DayAgenda = Html.component({
       ? visibleDay(props, result.value).occurrences
       : [];
 
-    return visibleDetails(model, props.date, occurrences).selection === null
+    return agendaDetails(model, props, occurrences).selection === null
       ? [
           Subscription.make("lost-agenda-details", JSON.stringify(model), () =>
             Stream.succeed(AgendaMessage.LostDetails({ selection: model })),
@@ -242,20 +274,12 @@ const DayAgenda = Html.component({
     const { date, now, timeZone, locale, members } = h.props;
     const result = h.queries.occurrences;
 
-    if (!AsyncResult.isSuccess(result)) {
-      return CalendarFeedback(
-        h,
-        AsyncResult.isFailure(result) ? "Couldn’t load events for this date." : null,
-        AgendaMessage.ClickedRetry(),
-      );
-    }
-
     const { range, membersById, visibleCalendars, calendarsById, occurrences } = visibleDay(
       h.props,
-      result.value,
+      AsyncResult.isSuccess(result) ? result.value : [],
     );
 
-    const { selection, occurrence } = visibleDetails(storedSelection, date, occurrences);
+    const { selection, occurrence } = agendaDetails(storedSelection, h.props, occurrences);
     const selected = selection?._tag === "Event" ? selection : undefined;
 
     const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
@@ -281,25 +305,31 @@ const DayAgenda = Html.component({
           });
 
     return h.div(
-      Agenda(h, {
-        props: {
-          occurrences,
-          calendars: visibleCalendars,
-          members,
-          range: range.dates,
-          now,
-          zone: timeZone,
-          locale,
-          ...(selected && { selectedOccurrence: selected }),
-          ...(selection?._tag === "Day" && { selectedDay: date }),
-        },
-        onEmit: {
-          PressedDay: AgendaMessage.PressedDay,
-          PressedOccurrence: AgendaMessage.PressedOccurrence,
-        },
-        detailTriggerId,
-        detailsPopup: { id: calendarDetailsId(h), triggerId },
-      }),
+      AsyncResult.isSuccess(result)
+        ? Agenda(h, {
+            props: {
+              occurrences,
+              calendars: visibleCalendars,
+              members,
+              range: range.dates,
+              now,
+              zone: timeZone,
+              locale,
+              ...(selected && { selectedOccurrence: selected }),
+              ...(selection?._tag === "Day" && { selectedDay: date }),
+            },
+            onEmit: {
+              PressedDay: AgendaMessage.PressedDay,
+              PressedOccurrence: AgendaMessage.PressedOccurrence,
+            },
+            detailTriggerId,
+            detailsPopup: { id: calendarDetailsId(h), triggerId },
+          })
+        : CalendarFeedback(
+            h,
+            AsyncResult.isFailure(result) ? "Couldn’t load events for this date." : null,
+            AgendaMessage.ClickedRetry(),
+          ),
       CalendarDetails(
         h,
         details,
@@ -326,9 +356,8 @@ const DayAgenda = Html.component({
 /** Calendar route with query and household change services supplied by its caller. */
 export const CalendarPageNoDeps = Html.component({
   name: "CalendarPage",
-  props: Schema.Struct({ route: CalendarRoute }),
+  props: Schema.Struct({ route: CalendarRoute, timeZone: Schema.String }),
   model: Schema.Struct({
-    timeZone: Schema.String,
     locale: Schema.String,
     visible: Schema.Boolean,
     compact: Schema.Boolean,
@@ -343,9 +372,9 @@ export const CalendarPageNoDeps = Html.component({
   },
 }).make({
   init: () => {
-    const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
+    const { locale } = Intl.DateTimeFormat().resolvedOptions();
 
-    return { timeZone, locale, visible: false, compact: false, now: null, editor: null };
+    return { locale, visible: false, compact: false, now: null, editor: null };
   },
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
@@ -353,13 +382,13 @@ export const CalendarPageNoDeps = Html.component({
     SampledCalendarClock: ($, { now }) => $.evolve({ now, visible: true }),
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
-    ClickedAddEvent: ($, { day, calendarId, triggerId }) =>
-      $.model.editor === null
+    ClickedAddEvent: ($, { day, calendarId, triggerId, timeZone }) =>
+      $.model.editor === null && $.props.timeZone === timeZone
         ? $.evolve({
             editor: {
               initial: newEventDraft(day, calendarId),
               original: null,
-              zone: $.model.timeZone,
+              zone: timeZone,
               triggerId,
             },
           })
@@ -428,8 +457,8 @@ export const CalendarPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Calendar · fridgedoor")],
-  view: (h, { timeZone, locale, now, compact, editor }) => {
-    const { route } = h.props;
+  view: (h, { locale, now, compact, editor }) => {
+    const { route, timeZone } = h.props;
     const { date: requestedDate, member, density, calendarView = "agenda" } = route.search;
     const { calendars, members } = h.queries;
     const roster = Option.getOrUndefined(AsyncResult.value(members));
@@ -502,7 +531,7 @@ export const CalendarPageNoDeps = Html.component({
 
       return calendarView === "agenda"
         ? DayAgenda(h, {
-            key: JSON.stringify([date, member]),
+            key: JSON.stringify([requestedDate, member]),
             props: { ...display, now, member, calendars: visibleCalendars },
             onEmit: { ClickedEditEvent: PageMessage.ClickedEditEvent },
           })
@@ -536,6 +565,7 @@ export const CalendarPageNoDeps = Html.component({
               date !== undefined && defaultLocal !== undefined
                 ? PageMessage.ClickedAddEvent({
                     day: date,
+                    timeZone,
                     calendarId: defaultLocal.value.id,
                     triggerId: addTrigger,
                   })

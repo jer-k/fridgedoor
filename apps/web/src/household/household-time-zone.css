@@ -1,0 +1,37 @@
+.household-time-zone {
+  overflow-wrap: anywhere;
+}
+
+.household-time-zone-form,
+.household-time-zone-feedback {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.household-time-zone-form {
+  max-inline-size: 32rem;
+}
+
+.household-time-zone-form select {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.household-time-zone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.household-time-zone-feedback .editor-button {
+  min-block-size: max(44px, var(--fd-orchard-target-size));
+  justify-self: start;
+}
+
+.household-time-zone-banner {
+  margin-block-end: 1rem;
+}
+
+.household-time-zone-banner[hidden] {
+  display: none;
+}

@@ -79,6 +79,8 @@ export function TodayDeparture<M>(
   {
     departure,
     checklist,
+    displayedChecklist,
+    isUpcoming,
     preparationWaiting,
     preparationFailed,
     locale,
@@ -86,50 +88,63 @@ export function TodayDeparture<M>(
     now,
     members,
     taskBoardHref,
+    onOpened,
+    onClosed,
   }: {
     readonly departure: typeof Departure.Type;
     readonly checklist: typeof PreparationChecklist.Type | undefined;
+    readonly displayedChecklist: typeof PreparationChecklist.Type | undefined;
+    readonly isUpcoming: boolean;
     readonly preparationWaiting: boolean;
     readonly preparationFailed: boolean;
     readonly locale: string;
     readonly timeZone: string;
-    readonly now: string;
+    readonly now: string | null;
     readonly members: ReadonlyArray<typeof Member.Type>;
     readonly taskBoardHref: string | undefined;
+    readonly onOpened: M | undefined;
+    readonly onClosed: M;
   },
 ) {
   return h.div
     .key("leave-by")
     .class("today-departure")
-    .attrs({ role: "group", "aria-label": "Next departure" })
+    .attrs({ role: "group", "aria-label": isUpcoming ? "Next departure" : "Selected departure" })
     .children(
-      h.span
-        .class("today-departure-time")
-        .children(
-          h.strong.children(
-            "Leave by ",
-            h.time
-              .attr("datetime", departure.departureInstant)
-              .children(departureTime(departure.departureInstant, locale, timeZone)),
+      isUpcoming &&
+        now !== null &&
+        h.span
+          .class("today-departure-time")
+          .children(
+            h.strong.children(
+              "Leave by ",
+              h.time
+                .attr("datetime", departure.departureInstant)
+                .children(departureTime(departure.departureInstant, locale, timeZone)),
+            ),
+            h.span
+              .class("today-departure-duration")
+              .children(departureDuration(departure.departureInstant, now, locale)),
           ),
-          h.span
-            .class("today-departure-duration")
-            .children(departureDuration(departure.departureInstant, now, locale)),
-        ),
       h.bdi(departure.occurrence.event.title || "Untitled event"),
-      checklist !== undefined &&
+      displayedChecklist !== undefined &&
         PreparationItemsNoDeps(h, {
           key: JSON.stringify([
-            checklist.departure.calendarId,
-            checklist.departure.uid,
-            checklist.departure.recurrenceKey,
+            displayedChecklist.departure.calendarId,
+            displayedChecklist.departure.uid,
+            displayedChecklist.departure.recurrenceKey,
           ]),
+          onEmit: {
+            Opened: () => onOpened,
+            Closed: () => onClosed,
+            RequestedUnlink: () => undefined,
+          },
           props: {
-            checklist: preparationFailed ? null : checklist,
+            checklist: preparationFailed ? null : (checklist ?? null),
             members,
             taskBoardHref: taskBoardHref ?? AppRoute.Tasks.href(),
             timeZone,
-            canComplete: true,
+            canComplete: isUpcoming && checklist !== undefined,
             waiting: preparationWaiting,
           },
         }),

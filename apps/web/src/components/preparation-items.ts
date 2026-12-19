@@ -1,3 +1,4 @@
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import {
   GetDeparturePreparation,
   ListDeparturePreparation,
@@ -49,6 +50,7 @@ const Attempt = Schema.Struct({ ...Selection.fields, operationId: Schema.optiona
 const Outcome = UiSchema.TaggedEnum({
   Confirmed: {},
   Conflict: {},
+  TimeZoneChanged: {},
   Unavailable: {},
   Unconfirmed: { attempt: Schema.Struct({ ...Selection.fields, operationId }) },
 });
@@ -62,7 +64,7 @@ const Unlink = {
   }),
 };
 
-const Events = UiSchema.TaggedEnum({ RequestedUnlink: Unlink });
+const Events = UiSchema.TaggedEnum({ RequestedUnlink: Unlink, Opened: {}, Closed: {} });
 
 export const PreparationItemsMessage = UiSchema.TaggedEnum({
   OpenedPreparation: {},
@@ -81,6 +83,7 @@ export class SetPreparationCompletion extends Command.Service<SetPreparationComp
     args: Attempt.fields,
     success: PreparationItemsMessage,
     invalidates: ({ params: { calendarId, uid } }) => [
+      GetHouseholdTimeZone,
       GetDeparturePreparation.entry({ calendarId, uid }),
       ListDeparturePreparation,
       ListPreparationChoices,
@@ -105,6 +108,9 @@ export class SetPreparationCompletion extends Command.Service<SetPreparationComp
             Effect.match({
               onSuccess: () => Outcome.Confirmed(),
               onFailure: (error) => {
+                if (Predicate.isTagged(error, "HouseholdTimeZoneMismatch"))
+                  return Outcome.TimeZoneChanged();
+
                 if (Predicate.isTagged(error, "Conflict")) return Outcome.Conflict();
 
                 if (
@@ -182,8 +188,9 @@ export const PreparationItemsNoDeps = Html.component({
 }).make({
   init: () => ({ open: false, saving: false, outcome: Outcome.Confirmed() }),
   update: {
-    OpenedPreparation: ($) => $.evolve({ open: true }),
-    ClosedPreparation: ($) => $.evolve({ open: false }),
+    OpenedPreparation: ($) => $.evolve({ open: true }).emit(Events.Opened()),
+    ClosedPreparation: ($) =>
+      $.model.saving ? $.model : $.evolve({ open: false }).emit(Events.Closed()),
     ClickedCompletion: ($, { selection }) => {
       const { checklist, timeZone, canComplete, waiting } = $.props;
       const { saving, outcome } = $.model;
@@ -311,6 +318,12 @@ export const PreparationItemsNoDeps = Html.component({
             h.p
               .attr("role", "alert")
               .children("Preparation changed. Check the latest status before choosing again."),
+          Outcome.guards.TimeZoneChanged(outcome) &&
+            h.p
+              .attr("role", "alert")
+              .children(
+                "The household time zone changed. Review the refreshed checklist before trying again.",
+              ),
           Outcome.guards.Unavailable(outcome) &&
             h.p
               .attr("role", "alert")

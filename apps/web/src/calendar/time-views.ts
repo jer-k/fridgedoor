@@ -7,6 +7,7 @@ import {
   timeGridOccurrenceKey,
 } from "#components/time-grid";
 import { ListEventOccurrences } from "#queries/calendar";
+import { Occurrence } from "@fridgedoor/calendar/model";
 import { StoredCalendar, type OccurrenceQuery as QuerySchema } from "@fridgedoor/domain/calendar";
 import { Member } from "@fridgedoor/domain/members";
 import { Match, Schema, Stream } from "effect";
@@ -61,14 +62,21 @@ function matchesQuery(left: OccurrenceQuery, right: OccurrenceQuery) {
   );
 }
 
-const Selection = Schema.Struct({
+const SelectionFields = Schema.Struct({
   day: CalendarDate,
   trigger: Schema.String,
   occurrence: Schema.optional(Schema.String),
 });
 
+const Selection = Schema.Struct({
+  ...SelectionFields.fields,
+  snapshot: Schema.optional(Occurrence),
+  pinnedDate: Schema.optional(CalendarDate),
+  timeZone: Schema.String,
+});
+
 const Message = UiSchema.TaggedEnum({
-  SelectedDetails: Selection.fields,
+  SelectedDetails: SelectionFields.fields,
   SelectedListedEvent: { occurrence: Schema.String },
   ClosedDetails: {},
   ClickedEditEvent: OpenEventEditor.fields,
@@ -90,6 +98,30 @@ const targetKey = (day: string, minutes?: number) =>
   JSON.stringify(minutes === undefined ? [day] : [day, minutes]);
 
 const targetRef = (day: string, minutes?: number) => ActiveTarget.at(targetKey(day, minutes));
+
+const retainedAfterZoneChange = (selection: typeof Selection.Type | null, props: TimeViewProps) =>
+  selection?.snapshot !== undefined &&
+  selection.timeZone !== props.timeZone &&
+  selection.pinnedDate === props.route.search.date;
+
+function findEvent(
+  id: string | undefined,
+  props: TimeViewProps,
+  reads: ReadonlyArray<{
+    readonly args: OccurrenceQuery;
+    readonly result: AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown>;
+  }>,
+) {
+  if (id === undefined) return undefined;
+
+  const period = calendarPeriod(props.date, props.dayCount);
+  const query = periodQuery(props, period.dateAt(period.index), period.daysAt(period.index));
+  const result = reads.find(({ args }) => matchesQuery(args, query))?.result;
+
+  return result !== undefined && AsyncResult.isSuccess(result)
+    ? result.value.find((item) => calendarOccurrenceId(item) === id)
+    : undefined;
+}
 
 function selectDetails(event: typeof TimeGridEvents.Type) {
   return Match.valueTags(event, {
@@ -148,13 +180,35 @@ export const CalendarTimeViewsNoDeps = Html.component({
   ],
   update: {
     ChangedPeriod: ($, { index }) =>
-      index === $.model.index ? $.model : $.evolve({ index, selection: null }),
+      index === $.model.index
+        ? $.model
+        : $.evolve({
+            index,
+            selection: retainedAfterZoneChange($.model.selection, $.props)
+              ? $.model.selection
+              : null,
+          }),
     SelectedDetails: ($, { day, trigger, occurrence }) =>
-      $.evolve({ selection: { day, trigger, occurrence } }),
+      $.evolve({
+        selection: {
+          day,
+          trigger,
+          occurrence,
+          timeZone: $.props.timeZone,
+          pinnedDate: $.props.route.search.date,
+          snapshot: findEvent(occurrence, $.props, $.queries.occurrences),
+        },
+      }),
     SelectedListedEvent: ($, { occurrence }) =>
       $.model.selection === null
         ? $.model
-        : $.evolve({ selection: { ...$.model.selection, occurrence } }).run(
+        : $.evolve({
+            selection: {
+              ...$.model.selection,
+              occurrence,
+              snapshot: findEvent(occurrence, $.props, $.queries.occurrences),
+            },
+          }).run(
             HtmlCommand.Focus.make({ ref: DetailClose, options: { preventScroll: true } }).pipe(
               Command.asNoop,
             ),
@@ -206,7 +260,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
     ReceivedOccurrences: ($) => {
       const selection = $.model.selection;
 
-      if (selection?.occurrence === undefined) return $.model;
+      if (selection?.occurrence === undefined || retainedAfterZoneChange(selection, $.props))
+        return $.model;
 
       const period = calendarPeriod($.props.date, $.props.dayCount);
       const query = periodQuery($.props, period.dateAt(period.index), period.daysAt(period.index));
@@ -224,7 +279,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const { date, dayCount, view, locale, timeZone, calendars, members } = h.props;
     const period = calendarPeriod(date, dayCount);
     const activeDay = period.dateAt(period.index);
-    const selection = model.index === period.index ? model.selection : null;
+    const preserved = retainedAfterZoneChange(model.selection, h.props);
+    const selection = model.index === period.index || preserved ? model.selection : null;
     const triggerId = (startDay: string, key: string) => h.id(JSON.stringify([startDay, key]));
     const calendarsById = new Map(calendars.map((calendar) => [calendar.value.id, calendar]));
     const membersById = new Map(members.map((member) => [member.id, member]));
@@ -249,7 +305,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const event =
       selection?.occurrence === undefined
         ? undefined
-        : activeItems.find((item) => calendarOccurrenceId(item) === selection.occurrence);
+        : (activeItems.find((item) => calendarOccurrenceId(item) === selection.occurrence) ??
+          (preserved ? selection.snapshot : undefined));
 
     const calendar = event && calendarsById.get(event.event.calendarId);
     const travel = eventTravelEditor(h, event);

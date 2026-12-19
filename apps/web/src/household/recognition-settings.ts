@@ -130,30 +130,29 @@ function CompletionDetails(
   member: string,
   completedAt: string,
   partOfDay: TaskRecognition["partOfDay"],
+  timeZone: string | null,
 ) {
   const date = DateTime.make(completedAt);
 
-  return h.div
-    .class("recognition-details")
-    .children(
-      h.strong(title),
-      h.span(member),
-      h.span
-        .class("recognition-timestamp")
-        .children(
-          "Completed ",
-          Option.isSome(date)
-            ? h.time
-                .attr("datetime", completedAt)
-                .children(
-                  DateTime.formatLocal(date.value, { dateStyle: "medium", timeStyle: "short" }),
-                )
-            : "at an unavailable time",
-        ),
-      h.span
-        .class("recognition-timestamp")
-        .children(partOfDay === null ? "No set part of day" : partNames[partOfDay]),
-    );
+  return h.div.class("recognition-details").children(
+    h.strong(title),
+    h.span(member),
+    h.span.class("recognition-timestamp").children(
+      "Completed ",
+      Option.isSome(date) && timeZone !== null
+        ? h.time.attr("datetime", completedAt).children(
+            DateTime.format(date.value, {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone,
+            }),
+          )
+        : "at an unavailable time",
+    ),
+    h.span
+      .class("recognition-timestamp")
+      .children(partOfDay === null ? "No set part of day" : partNames[partOfDay]),
+  );
 }
 
 const stars = (count: number) => `${count} ${count === 1 ? "star" : "stars"}`;
@@ -194,7 +193,12 @@ function StarButton(
     .children(label);
 }
 
-function ReviewList(h: Html.H<typeof Message.Type>, data: RecognitionReview, waiting: boolean) {
+function ReviewList(
+  h: Html.H<typeof Message.Type>,
+  data: RecognitionReview,
+  waiting: boolean,
+  timeZone: string | null,
+) {
   const members = new Map(data.members.map((member) => [member.id, member.name]));
   const tasks = new Map(data.tasks.map((task) => [task.id, task.title]));
   const totals = new Map(data.members.map(({ id }) => [id, 0]));
@@ -250,6 +254,7 @@ function ReviewList(h: Html.H<typeof Message.Type>, data: RecognitionReview, wai
                       name ?? unavailableMember(memberId),
                       completedAt,
                       partOfDay,
+                      timeZone,
                     ),
                     h.p.class("recognition-credit").children(credit(record)),
                   ),
@@ -281,6 +286,7 @@ function SelectionDetails(
   phase: Phase,
   result: ReviewResult,
   current: TaskRecognition | undefined,
+  timeZone: string | null,
 ) {
   const { payload, taskTitle, memberName, completedAt } = selection;
 
@@ -292,7 +298,7 @@ function SelectionDetails(
       .ref(ReviewHeading)
       .attr("tabindex", "-1")
       .children(payload.starred ? "Award one star?" : "Remove this star?"),
-    CompletionDetails(h, taskTitle, memberName, completedAt, payload.partOfDay),
+    CompletionDetails(h, taskTitle, memberName, completedAt, payload.partOfDay, timeZone),
     current && h.p.class("recognition-credit").children(credit(current)),
     phase === "saving"
       ? h.p.attr("role", "status").children("Saving…")
@@ -313,7 +319,7 @@ function SelectionDetails(
 
 export const RecognitionSettingsNoDeps = Html.component({
   name: "RecognitionSettings",
-  props: Schema.Struct({ wall: Schema.Boolean }),
+  props: Schema.Struct({ wall: Schema.Boolean, timeZone: Schema.NullOr(Schema.String) }),
   model: Schema.Struct({ open: Schema.Boolean, selected: Schema.NullOr(Selection), phase: Phase }),
   message: Message,
   restore: false,
@@ -476,7 +482,8 @@ export const RecognitionSettingsNoDeps = Html.component({
                             .children(
                               "Personal tasks completed after the household server upgrade appear here.",
                             ),
-                        selected && SelectionDetails(h, selected, phase, review, current),
+                        selected &&
+                          SelectionDetails(h, selected, phase, review, current, h.props.timeZone),
                         AsyncResult.match(review, {
                           onInitial: () =>
                             h.p.attr("role", "status").children("Loading completions…"),
@@ -486,7 +493,7 @@ export const RecognitionSettingsNoDeps = Html.component({
                               .children("Couldn’t load completions, tasks, and members."),
                           onSuccess: ({ value, waiting }) =>
                             selected === null
-                              ? ReviewList(h, value, waiting)
+                              ? ReviewList(h, value, waiting, h.props.timeZone)
                               : waiting &&
                                 !busy &&
                                 h.p
