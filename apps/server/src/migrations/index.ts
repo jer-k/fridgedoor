@@ -2,6 +2,7 @@ import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { migrateAnnouncements } from "../announcements/migration.ts";
+import { migrateDisplayScreensavers } from "../displays/screensaver-migration.ts";
 import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
@@ -528,4 +529,5 @@ export const migrations = {
       palette TEXT NOT NULL CHECK (palette IN ('orchard', 'cider', 'plum', 'slate'))
     )`;
   }),
+  "26_display_screensavers": migrateDisplayScreensavers,
 };

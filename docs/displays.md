@@ -267,3 +267,51 @@ defaults until the first read succeeds or a previously confirmed appearance
 is available. Refetch the same display ID on `ready` and `changed`. Saving
 appearance uses only its own revision. The dim clock still follows its
 separate schedule.
+
+## Demo photo screensaver API
+
+`GET /api/displays/:id/screensaver` returns the settings for the built-in
+demo photo slideshow as `{ id, version, enabled, idleSeconds, slideSeconds }`.
+The settings have their own revision and can be saved before the display has
+launch settings. A display with no saved screensaver returns `version: 0`,
+`enabled: false`, `idleSeconds: 300` and `slideSeconds: 30`.
+
+Send all three settings and the expected screensaver revision to `PUT` on
+the same URL. Both timing fields are required even when disabled. Use
+whole seconds, from 120 through 3600 for `idleSeconds` and from 10 through
+120 for `slideSeconds`, inclusive.
+
+```sh
+curl --fail-with-body "$origin/api/displays/$id/screensaver"
+curl --fail-with-body -X PUT "$origin/api/displays/$id/screensaver" \
+  -H 'Content-Type: application/json' \
+  -d '{"version":0,"enabled":true,"idleSeconds":300,"slideSeconds":30}'
+```
+
+Both endpoints return the effective settings. The first save creates revision
+`1`, and subsequent changes increment it. A matching payload with the current
+or immediately preceding revision returns the current settings. Other revision
+mismatches return `409` `Conflict`. Refetch and review the settings before
+retrying with their revision. Invalid IDs, values, missing fields and extra
+fields return `400`. Database failures return `503` `DatabaseUnavailable`.
+Only commits that create or change screensaver settings signal
+`GET /api/changes`.
+
+The generated Effect client exposes `client.displays.getScreensaver({ params: { id } })`
+and `client.displays.updateScreensaver({ params: { id }, payload })`.
+`DisplayScreensaver`, `DisplayScreensaverWrite` and `defaultDisplayScreensaver`
+are exported from `@fridgedoor/domain/displays`. MCP uses
+`displays_get_screensaver` and `displays_set_screensaver`.
+
+### UI integration
+
+Scope the query and draft to the browser's Display ID and refetch on `ready`
+and `changed` from the household change stream. Use the off default until
+the settings are confirmed. Submit only the three settings and their own
+revision, and offer to review saved choices on conflict. A renderer should
+use the configured seconds for inactivity and slide rotation on eligible
+wall pages, honor the dim clock schedule and the existing idle blockers, and
+resume the same page when the user wakes the display. Choose the demo photos
+from assets bundled with the client. The API and MCP accept only slideshow
+settings. Any future private photos require separate consent on the device
+and stay local to it.

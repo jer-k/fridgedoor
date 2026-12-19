@@ -59,4 +59,25 @@ export const displayTools = [
     conflictAdvice:
       "Call displays_get_appearance for this ID, review the latest appearance and use its revision if you still intend to make the change.",
   }),
+  display("getScreensaver", "displays_get_screensaver", {
+    description:
+      "Read a display's demo photo screensaver settings and revision. A display without saved settings returns disabled with a 300-second idle delay and 30-second slide interval.",
+    fields: { id: displayId },
+  }),
+  display("updateScreensaver", "displays_set_screensaver", {
+    description:
+      "Replace a display's demo photo screensaver settings using its screensaver revision. Call displays_get_screensaver first, preserve choices the user did not ask to change and reuse the original arguments on retry.",
+    fields: {
+      id: displayId,
+      version: "Screensaver revision from displays_get_screensaver.",
+      enabled: "True to opt into the built-in demo photos, or false to turn the screensaver off.",
+      idleSeconds:
+        "Whole seconds of inactivity before showing the screensaver, from 120 to 3600 inclusive.",
+      slideSeconds: "Whole seconds per demo photo, from 10 to 120 inclusive.",
+    },
+    destructive: true,
+    idempotent: true,
+    conflictAdvice:
+      "Call displays_get_screensaver for this ID, review the latest settings and use their revision if you still intend to make the change.",
+  }),
 ];

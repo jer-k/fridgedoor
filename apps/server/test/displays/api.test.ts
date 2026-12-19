@@ -6,9 +6,11 @@ import type { Change } from "@fridgedoor/domain/changes";
 import {
   defaultDisplayAppearance,
   defaultDisplayDetails,
+  defaultDisplayScreensaver,
   defaultNightSchedule,
   defaultTodayWidgets,
   type DisplayAppearanceWrite,
+  type DisplayScreensaverWrite,
 } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Option, Queue, Result, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -54,6 +56,8 @@ const launchToday = { launch: "today", density: "wall", wallIdleReturn: true, ve
 const overnight = { version: 0, enabled: true, start: "21:30", end: "06:45" };
 
 const darkPlum = { version: 0, colorScheme: "dark", palette: "plum" } as const;
+
+const demoScreensaver = { version: 0, enabled: true, idleSeconds: 420, slideSeconds: 45 };
 
 const customTodayWidgets = defaultTodayWidgets.toReversed().map(({ id, visible, size }) => ({
   id,
@@ -746,6 +750,177 @@ for (const { dialect, database } of databases) {
             assert.equal(yield* next, "changed");
             assert.deepEqual(yield* displays.getAppearance({ params }), second);
           }),
+      );
+
+      it.effect("versions screensaver settings separately from other settings and displays", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const other = { id: SecureRandom.uuidV4Unsafe() };
+          const defaults = { version: 0, ...defaultDisplayScreensaver };
+
+          assert.deepEqual(yield* displays.getScreensaver({ params }), {
+            id: params.id,
+            ...defaults,
+          });
+          const first = yield* displays.updateScreensaver({ params, payload: demoScreensaver });
+          assert.deepEqual(first, { ...demoScreensaver, id: params.id, version: 1 });
+          assert.equal((yield* displays.get({ params })).version, 0);
+          assert.equal((yield* displays.getNightSchedule({ params })).version, 0);
+          assert.equal((yield* displays.getTodayLayout({ params })).version, 0);
+          assert.equal((yield* displays.getAppearance({ params })).version, 0);
+
+          const preferences = yield* displays.update({ params, payload: launchToday });
+          const schedule = yield* displays.updateNightSchedule({ params, payload: overnight });
+          const layout = yield* displays.updateTodayLayout({
+            params,
+            payload: { version: 0, widgets: customTodayWidgets },
+          });
+          const appearance = yield* displays.updateAppearance({ params, payload: darkPlum });
+
+          assert.deepEqual(yield* displays.getScreensaver({ params }), first);
+          assert.deepEqual(yield* displays.getScreensaver({ params: other }), {
+            id: other.id,
+            ...defaults,
+          });
+
+          const restore = { params, payload: { ...defaults, version: 1 } };
+          const second = yield* displays.updateScreensaver(restore);
+          assert.deepEqual(second, { id: params.id, ...defaults, version: 2 });
+          assert.deepEqual(yield* displays.updateScreensaver(restore), second);
+          assert.instanceOf(
+            yield* displays.updateScreensaver({ params, payload: defaults }).pipe(Effect.flip),
+            Conflict,
+          );
+
+          assert.deepEqual(yield* displays.get({ params }), preferences);
+          assert.deepEqual(yield* displays.getNightSchedule({ params }), schedule);
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), layout);
+          assert.deepEqual(yield* displays.getAppearance({ params }), appearance);
+        }),
+      );
+
+      it.effect("allows only one competing screensaver write per revision", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const write = (payload: typeof DisplayScreensaverWrite.Type) =>
+            displays.updateScreensaver({ params, payload }).pipe(Effect.result);
+
+          for (const [version, left, right] of [
+            [0, 330, 420],
+            [1, 520, 650],
+          ] as const) {
+            const results = yield* Effect.all(
+              [
+                write({ ...demoScreensaver, version, idleSeconds: left }),
+                write({ ...demoScreensaver, version, idleSeconds: right }),
+              ],
+              { concurrency: 2 },
+            );
+
+            const [updated] = results.filter(Result.isSuccess);
+            const [rejected] = results.filter(Result.isFailure);
+
+            assert.isDefined(updated);
+            assert.instanceOf(rejected?.failure, Conflict);
+            assert.equal(updated.success.version, version + 1);
+            assert.deepEqual(yield* displays.getScreensaver({ params }), updated.success);
+          }
+        }),
+      );
+
+      it.effect("rejects invalid screensaver settings and media fields over HTTP", () =>
+        Effect.gen(function* () {
+          const http = yield* HttpClient.HttpClient;
+          const id = SecureRandom.uuidV4Unsafe();
+          const path = `/api/displays/${id}/screensaver`;
+          const request = HttpClientRequest.put(path);
+
+          assert.equal((yield* http.get("/api/displays/browser/screensaver")).status, 400);
+
+          for (const payload of [
+            { ...demoScreensaver, enabled: "true" },
+            { ...demoScreensaver, idleSeconds: 119 },
+            { ...demoScreensaver, idleSeconds: 3601 },
+            { ...demoScreensaver, idleSeconds: 120.5 },
+            { ...demoScreensaver, slideSeconds: 9 },
+            { ...demoScreensaver, slideSeconds: 121 },
+            { ...demoScreensaver, slideSeconds: 10.5 },
+            { ...demoScreensaver, version: -1 },
+            { ...demoScreensaver, version: 0.5 },
+            { ...demoScreensaver, version: 2_147_483_648 },
+            { version: 0, enabled: false, idleSeconds: 300 },
+            { ...demoScreensaver, imageName: "photo.webp" },
+            { ...demoScreensaver, path: "/photos/demo.webp" },
+            { ...demoScreensaver, url: "https://example.test/photo.webp" },
+            { ...demoScreensaver, media: [] },
+            { ...demoScreensaver, source: "private" },
+          ]) {
+            const response = yield* http.execute(
+              request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)),
+            );
+            assert.equal(response.status, 400, JSON.stringify(payload));
+          }
+
+          const response = yield* http.get(path);
+          assert.deepEqual(yield* response.json, { id, version: 0, ...defaultDisplayScreensaver });
+
+          const write = (payload: typeof DisplayScreensaverWrite.Type) =>
+            http.execute(request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)));
+
+          const first = { ...demoScreensaver, idleSeconds: 120, slideSeconds: 10 };
+          const second = { ...demoScreensaver, version: 1, idleSeconds: 3600, slideSeconds: 120 };
+          assert.equal((yield* write(first)).status, 200);
+          assert.equal((yield* write(second)).status, 200);
+          assert.equal((yield* write(first)).status, 409);
+        }),
+      );
+
+      it.effect("signals only committed screensaver changes", () =>
+        Effect.gen(function* () {
+          const { displays, changes } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const stream = yield* changes.stream();
+          const signals = yield* Queue.unbounded<typeof Change.Type>();
+          const next = Queue.take(signals);
+
+          yield* Stream.runForEach(stream, (signal) => Queue.offer(signals, signal)).pipe(
+            Effect.forkScoped,
+          );
+          assert.equal(yield* next, "ready");
+
+          const create = { params, payload: demoScreensaver };
+          const first = yield* displays.updateScreensaver(create);
+          assert.equal(yield* next, "changed");
+          assert.deepEqual(yield* displays.getScreensaver({ params }), first);
+          assert.deepEqual(yield* displays.updateScreensaver(create), first);
+          assert.deepEqual(
+            yield* displays.updateScreensaver({
+              params,
+              payload: { ...demoScreensaver, version: 1 },
+            }),
+            first,
+          );
+          assert.instanceOf(
+            yield* displays
+              .updateScreensaver({ params, payload: { ...demoScreensaver, enabled: false } })
+              .pipe(Effect.flip),
+            Conflict,
+          );
+
+          const unexpected = yield* TestClock.withLive(
+            next.pipe(Effect.timeoutOption("150 millis")),
+          );
+          assert.isTrue(Option.isNone(unexpected));
+
+          const second = yield* displays.updateScreensaver({
+            params,
+            payload: { ...demoScreensaver, version: 1, enabled: false },
+          });
+          assert.equal(yield* next, "changed");
+          assert.deepEqual(yield* displays.getScreensaver({ params }), second);
+        }),
       );
     },
   );
