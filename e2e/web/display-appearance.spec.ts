@@ -140,6 +140,7 @@ test("preserves a pending draft through a stale write and a failed retry", async
   await page.unroute(match);
 
   await settings.panel.getByRole("button", { name: "Keep my choices" }).click();
+  await expect(settings.save).toBeFocused();
   await page.route(match, (route) =>
     route.request().method() === "PUT" ? route.abort() : route.continue(),
   );
@@ -218,14 +219,21 @@ test("keeps Save focused and usable during a background appearance refresh", asy
   await settings.save.focus();
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
+  const resumed = Promise.withResolvers<void>();
   const match = "**/api/displays/*/appearance";
 
   await page.route(match, async (route) => {
     if (route.request().method() === "GET") {
       started.resolve();
       await release.promise;
+      await route.continue();
+      resumed.resolve();
+
+      return;
     }
 
+    release.resolve();
+    await resumed.promise;
     await route.continue();
   });
 
@@ -240,6 +248,11 @@ test("keeps Save focused and usable during a background appearance refresh", asy
     await expect(settings.save).toBeEnabled();
     await page.keyboard.press("Enter");
     await expect(settings.root).toHaveAttribute("data-palette", "plum");
+    await expect(settings.save).toBeFocused();
+    await settings.choice("Plum").press("ArrowRight");
+    await expect(settings.choice("Slate")).toBeFocused();
+    await settings.choice("Slate").press("Enter");
+    await expect(settings.root).toHaveAttribute("data-palette", "slate");
     await expect(settings.save).toBeFocused();
   } finally {
     release.resolve();

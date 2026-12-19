@@ -8,10 +8,14 @@ import {
 } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Command, Component, Renderer, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { DisplayAppearanceClient } from "./display-appearance.ts";
 import "./appearance-settings.css";
+
+const SaveButton = Renderer.ref<HTMLButtonElement>("SaveAppearanceButton");
+
+const focusSave = HtmlCommand.focus(SaveButton, () => Component.noop);
 
 const Issue = Schema.Literals(["conflict", "unconfirmed"]);
 
@@ -146,9 +150,12 @@ export const AppearanceSettingsNoDeps = Html.component({
 
       const { id, ...payload } = draft;
 
-      return $.evolve({ saving: true, issue: null }).run(SaveAppearance.make({ id, payload }));
+      return $.evolve({ saving: true, issue: null }).run(
+        focusSave,
+        SaveAppearance.make({ id, payload }),
+      );
     },
-    ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }),
+    ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }).run(focusSave),
     ClickedKeepChoices: ($, { version }) => {
       const { draft, saving } = $.model;
       const result = $.queries.appearance;
@@ -158,7 +165,9 @@ export const AppearanceSettingsNoDeps = Html.component({
         !AsyncResult.isSuccess(result) ||
         result.value.version !== version
         ? $.model
-        : $.evolve({ draft: { ...draft, version: result.value.version }, issue: null });
+        : $.evolve({ draft: { ...draft, version: result.value.version }, issue: null }).run(
+            focusSave,
+          );
     },
     ClickedRetry: ($) =>
       $.props.id === null
@@ -277,6 +286,7 @@ export const AppearanceSettingsNoDeps = Html.component({
                 .children("Couldn’t confirm the save. Your choices are still here."),
             h.div.class("appearance-actions").children(
               h.button
+                .ref(SaveButton)
                 .class("appearance-button appearance-save")
                 .attr("type", "submit")
                 .attr(
