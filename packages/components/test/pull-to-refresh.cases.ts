@@ -80,16 +80,18 @@ export const PullToRefreshExample = Html.component({
               .children("Refresh pantry"),
             h.props.manualCompletion
               ? h.button
+                  .style({ minBlockSize: "44px", minInlineSize: "44px" })
                   .disabled(!model.refreshing)
                   .on("click", Message.FinishedRefresh())
                   .children("Finish refresh")
               : undefined,
             pullToRefresh
               .viewport(h.div)
+              .class("pantry-example")
               .style({
                 blockSize: "19rem",
                 paddingInline: "0.75rem",
-                paddingBlockStart: `calc(${h.props.threshold}px + 3em)`,
+                "--pantry-hold": `${h.props.threshold / 2}px`,
                 overflow: "auto",
               })
               .children(

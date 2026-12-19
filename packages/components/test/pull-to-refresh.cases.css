@@ -1,0 +1,9 @@
+.pantry-example:is([data-pulling], [data-refreshing]) > ul {
+  padding-block-start: calc(var(--pantry-hold) + 2.5em);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pantry-example[data-pulling] > ul {
+    padding-block-start: calc(var(--pull-to-refresh-offset, 0px) + 2.5em);
+  }
+}

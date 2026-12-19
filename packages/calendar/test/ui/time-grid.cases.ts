@@ -1,11 +1,10 @@
-import { Component, UiSchema } from "effect/ui";
+import { Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Clock, Effect, Layer, Schema } from "effect";
 import type { Occurrence } from "../../src/model-entry.ts";
 import { date, event, utc } from "../../src/testing.ts";
 import { TimeGrid, TimeGridProps } from "../../src/ui/time-grid.ts";
-import "./time-grid.cases.css";
 
 function timed(id: string, title: string, startInstant: string, endInstant: string): Occurrence {
   const start = utc(startInstant);
@@ -142,6 +141,28 @@ export const demos = [
   ]),
 ];
 
+interface WeekFrame {
+  addEventListener(type: "focusin", listener: () => void, options: { signal: AbortSignal }): void;
+  querySelector(selector: string): {
+    scrollIntoView(options: { block: "nearest"; inline: "nearest" }): void;
+  } | null;
+}
+
+/** The fixture scrolls the whole week, including partially visible keyboard targets. */
+const RevealWeekTarget = Mount.make("RevealWeekTarget", {}, (frame: WeekFrame) =>
+  Effect.callback<never>((_, signal) => {
+    frame.addEventListener(
+      "focusin",
+      () => {
+        frame
+          .querySelector("button:focus-visible")
+          ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      },
+      { signal },
+    );
+  }),
+);
+
 /** Consumer markup shared by the examples, demos and Scene. */
 export function TimeGridMarkup<M>(
   h: Html.Tags<M>,
@@ -160,9 +181,13 @@ export function TimeGridMarkup<M>(
   const showStrip =
     timeGrid.allDayEvents.length > 0 ||
     timeGrid.days.some(({ overflow }) => overflow !== undefined);
+
   const scrollWeek = scrollFullWeek && timeGrid.days.length === 7;
+
   const frame = scrollWeek
-    ? h.div.attrs({ role: "region", "aria-label": "Seven-day schedule", tabindex: "0" })
+    ? h.div
+        .attrs({ role: "region", "aria-label": "Seven-day schedule", tabindex: "0" })
+        .onMount(RevealWeekTarget({}))
     : h.div;
 
   return timeGrid
