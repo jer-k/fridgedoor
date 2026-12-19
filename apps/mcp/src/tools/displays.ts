@@ -36,6 +36,6 @@ export const displayTools = [
     destructive: true,
     idempotent: true,
     conflictAdvice:
-      "Call displays_get_today_layout with this display ID and review the current widget order, visibility and sizes before retrying with its version.",
+      "Call displays_get_today_layout with this display ID and review the current widget order, visibility and sizes before retrying with its version. If the same revision still conflicts, the saved layout may be unreadable. Ask before resetting with widgets: null, then use the returned revision.",
   }),
 ];

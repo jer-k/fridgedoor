@@ -267,7 +267,7 @@ describe.each([
       const staleLayout = yield* call(
         "displays_set_today_layout",
         { id, version: 0, widgets: null },
-        /Conflict:.*Call displays_get_today_layout/,
+        /Conflict:.*Call displays_get_today_layout.*Ask before resetting with widgets: null/,
       );
 
       assert.deepInclude(staleLayout.structuredContent, { code: "Conflict", id });

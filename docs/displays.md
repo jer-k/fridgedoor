@@ -141,9 +141,9 @@ sizes and invalid IDs or bodies return `400`. Saved layouts that predate a
 new widget gain it at the end with its catalog visibility and size upon read.
 Their existing order and revision are preserved. An older server omits
 unrecognized stored widgets from its response and keeps them in their
-original slots on edits. An explicit reset clears them too. If stored JSON is
-unreadable, a read returns defaults with the stored revision. Reset at that
-revision before saving a new layout.
+original slots on edits. An explicit reset clears them too. If this server cannot read a stored layout, including an unsupported value
+on a known widget, it returns defaults with the stored revision. Reset at
+that revision before saving a new layout.
 
 Send `widgets: null` to restore the current default arrangement.
 
