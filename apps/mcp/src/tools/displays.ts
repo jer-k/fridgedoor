@@ -2,6 +2,8 @@ import { area } from "../endpoint-tool.ts";
 
 const display = area("displays");
 
+const displayId = "Lowercase UUID v4 from Settings → Display on the target browser.";
+
 export const displayTools = [
   display("get", "displays_get", {
     description: "Read a display's preferences and revision by UUID v4 display ID.",
@@ -37,5 +39,24 @@ export const displayTools = [
     idempotent: true,
     conflictAdvice:
       "Call displays_get_today_layout with this display ID and review the current widget order, visibility and sizes before retrying with its version. If the same revision still conflicts, the saved layout may be unreadable. Ask before resetting with widgets: null, then use the returned revision.",
+  }),
+  display("getAppearance", "displays_get_appearance", {
+    description:
+      "Read a display's color scheme, Orchard palette and appearance revision. A display without saved appearance returns system, orchard and revision zero.",
+    fields: { id: displayId },
+  }),
+  display("updateAppearance", "displays_set_appearance", {
+    description:
+      "Replace a display's color scheme and Orchard palette using its appearance revision. Read with displays_get_appearance first and reuse the original arguments on retry.",
+    fields: {
+      id: displayId,
+      version: "Appearance revision from displays_get_appearance.",
+      colorScheme: "Follow the display's device preference with system, or choose light or dark.",
+      palette: "Choose orchard (default), cider, plum or slate.",
+    },
+    destructive: true,
+    idempotent: true,
+    conflictAdvice:
+      "Call displays_get_appearance for this ID, review the latest appearance and use its revision if you still intend to make the change.",
   }),
 ];

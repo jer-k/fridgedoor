@@ -169,3 +169,57 @@ The generated client exposes `client.displays.getTodayLayout({ params: { id } })
 and `client.displays.updateTodayLayout({ params: { id }, payload })`. The
 schemas and `defaultTodayWidgets` are exported from `@fridgedoor/domain/displays`.
 MCP clients can use `displays_get_today_layout` and `displays_set_today_layout`.
+
+## Appearance API
+
+`GET /api/displays/:id/appearance` reads a display's color scheme and Orchard
+palette. Appearance has its own revision and can be saved before the display
+has launch settings. A valid ID with no saved appearance returns
+`colorScheme: "system"`, `palette: "orchard"` and `version: 0`.
+
+Send both fields and the expected appearance revision to `PUT` on the same URL.
+
+```sh
+curl --fail-with-body "$origin/api/displays/$id/appearance"
+curl --fail-with-body -X PUT "$origin/api/displays/$id/appearance" \
+  -H 'Content-Type: application/json' \
+  -d '{"version":0,"colorScheme":"dark","palette":"plum"}'
+```
+
+Both endpoints return `id`, `version`, `colorScheme` and `palette`. The first
+save creates revision `1`. A change increments the revision. An identical
+write with the current or immediately preceding revision returns the current
+appearance. Other version mismatches return `409` `Conflict`. Read and review
+the latest appearance before retrying a conflicting change. Invalid IDs and
+payloads return `400`. Database failures return `503` `DatabaseUnavailable`.
+Commits that create or change appearance signal `GET /api/changes`. Retried,
+unchanged and rejected writes send no signal.
+
+The Effect client exposes `client.displays.getAppearance({ params: { id } })`
+and `client.displays.updateAppearance({ params: { id }, payload })`. The
+`DisplayAppearance`, `DisplayAppearanceWrite`, `DisplayColorScheme` and
+`DisplayPalette` schemas are exported from `@fridgedoor/domain/displays`.
+MCP clients use `displays_get_appearance` and `displays_set_appearance`.
+
+### UI integration
+
+The API stores the preference. Clients resolve `system` against the display's
+own device setting and follow changes to that setting. Apply `light` or `dark`
+through the Orchard container's `data-theme` attribute. For `system`, leave
+the attribute unset so the existing `color-scheme: light dark` rule applies.
+Map the palette IDs to Orchard color tokens in both schemes.
+
+| Palette ID | Label   | Color direction                     |
+| ---------- | ------- | ----------------------------------- |
+| `orchard`  | Orchard | Existing cream and evergreen colors |
+| `cider`    | Cider   | Warm amber accents                  |
+| `plum`     | Plum    | Violet accents                      |
+| `slate`    | Slate   | Cool blue accents                   |
+
+Keep Orchard typography, sizing and semantic warning colors. Choose accent
+and on-accent colors as a pair, and check text, interactive edges and focus
+rings against their surfaces in both schemes. Use the system and Orchard
+defaults until the first read succeeds or a previously confirmed appearance
+is available. Refetch the same display ID on `ready` and `changed`. Saving
+appearance uses only its own revision. The dim clock still follows its
+separate schedule.

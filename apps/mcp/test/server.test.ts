@@ -66,6 +66,13 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
       destructiveHint: true,
       idempotentHint: true,
     });
+    assert.include(hints("displays_get_appearance"), { readOnlyHint: true, openWorldHint: false });
+    assert.include(hints("displays_set_appearance"), {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    });
 
     for (const name of [
       "departure_preparation_set_completion",

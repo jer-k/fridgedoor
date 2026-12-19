@@ -126,6 +126,30 @@ export const TodayLayoutWrite = Schema.Struct({
   widgets: Schema.NullOr(completeTodayWidgets),
 });
 
+/** Whether a display follows its device's color scheme or chooses light or dark. */
+export const DisplayColorScheme = Schema.Literals(["system", "light", "dark"]);
+
+/** Named Orchard palettes available in both light and dark schemes. */
+export const DisplayPalette = Schema.Literals(["orchard", "cider", "plum", "slate"]);
+
+const appearanceFields = { colorScheme: DisplayColorScheme, palette: DisplayPalette };
+
+/** Appearance of a display that has never saved a choice. */
+export const defaultDisplayAppearance = { colorScheme: "system", palette: "orchard" } as const;
+
+/** A display's appearance and its independent revision. */
+export const DisplayAppearance = Schema.Struct({
+  id: DisplayId,
+  version: DisplayVersion,
+  ...appearanceFields,
+});
+
+/** Full appearance replacement with the expected appearance revision. */
+export const DisplayAppearanceWrite = Schema.Struct({
+  version: DisplayVersion,
+  ...appearanceFields,
+});
+
 const params = { id: DisplayId };
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
@@ -163,6 +187,17 @@ export class DisplaysGroup extends HttpApiGroup.make("displays").add(
     params,
     payload: TodayLayoutWrite,
     success: TodayLayout,
+    error: [Conflict.pipe(HttpApiSchema.status(409)), unavailable],
+  }),
+  HttpApiEndpoint.get("getAppearance", "/api/displays/:id/appearance", {
+    params,
+    success: DisplayAppearance,
+    error: unavailable,
+  }),
+  HttpApiEndpoint.put("updateAppearance", "/api/displays/:id/appearance", {
+    params,
+    payload: DisplayAppearanceWrite,
+    success: DisplayAppearance,
     error: [Conflict.pipe(HttpApiSchema.status(409)), unavailable],
   }),
 ) {}
