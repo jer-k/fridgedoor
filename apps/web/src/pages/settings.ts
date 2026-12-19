@@ -1,3 +1,4 @@
+import { RewardsSettings } from "../household/rewards-settings.ts";
 import { GetHealth } from "#queries/get-health";
 import {
   defaultDisplayAppearance,
@@ -55,6 +56,9 @@ export const SettingsPageNoDeps = Html.component({
       HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
       RecognitionSettings(h, {
         props: { wall: h.props.wall === true, timeZone: h.props.timeZone },
+      }),
+      RewardsSettings(h, {
+        props: { locale, wall: h.props.wall === true, timeZone: h.props.timeZone },
       }),
       CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
       CountdownSettings(h, { props: { locale } }),

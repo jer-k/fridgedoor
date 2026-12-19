@@ -348,7 +348,7 @@ const makeReward = Schema.decodeUnknownOption(RewardCreate);
 const props = Schema.Struct({
   wall: Schema.Boolean,
   locale: Schema.String,
-  timeZone: Schema.String,
+  timeZone: Schema.NullOr(Schema.String),
 });
 
 export const RewardsSettingsNoDeps = Html.component({
@@ -1160,12 +1160,15 @@ function HistoryView(h: RewardsH) {
   const names = new Map(members?.map(({ id, name }) => [id, name]));
   const rewards = new Map(catalog?.map((reward) => [reward.id, reward]));
 
-  const format = DateTime.format({
-    locale: h.props.locale,
-    timeZone: h.props.timeZone,
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const format =
+    h.props.timeZone === null
+      ? null
+      : DateTime.format({
+          locale: h.props.locale,
+          timeZone: h.props.timeZone,
+          dateStyle: "medium",
+          timeStyle: "short",
+        });
 
   return h.div.class("rewards-area").children(
     h.h3("Redemption history"),
@@ -1219,12 +1222,14 @@ function HistoryView(h: RewardsH) {
                     members !== undefined && currentName === undefined && "Former member · ",
                     previous && "Previous membership · ",
                     known.length > 1 && `Membership ${known.indexOf(memberIncarnation) + 1} · `,
-                    h.time.attr("datetime", redeemedAt).children(
-                      Option.match(instant, {
-                        onNone: () => redeemedAt,
-                        onSome: format,
-                      }),
-                    ),
+                    format === null
+                      ? "Time zone unavailable"
+                      : h.time.attr("datetime", redeemedAt).children(
+                          Option.match(instant, {
+                            onNone: () => redeemedAt,
+                            onSome: format,
+                          }),
+                        ),
                   ),
                 );
             }),
