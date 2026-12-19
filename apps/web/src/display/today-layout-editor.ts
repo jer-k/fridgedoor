@@ -368,38 +368,44 @@ export const TodayLayoutEditorNoDeps = Html.component({
                       "vertical",
                     )
                     .children(
-                      drag
-                        .handle(h.button.class("editor-button today-layout-handle"), id)
-                        .attrs({ type: "button", "aria-label": `Drag ${label}` })
-                        .disabled(locked)
-                        .children(h.span.attr("aria-hidden", "true").children("⠿")),
-                      h.strong.class("today-layout-name").children(label),
-                      h.div
-                        .class("today-layout-order")
-                        .children(
-                          move(-1, index === 0, "up", "↑"),
-                          move(1, index === widgets.length - 1, "down", "↓"),
-                        ),
-                      h.label.class("today-layout-visible").children(
-                        h.input
-                          .attrs({ type: "checkbox", "aria-label": `Show ${label}` })
-                          .checked(visible)
+                      h.div.class("today-layout-widget").children(
+                        drag
+                          .handle(h.button.class("editor-button today-layout-handle"), id)
+                          .attrs({ type: "button", "aria-label": `Drag ${label}` })
                           .disabled(locked)
-                          .on("change", Message.ToggledWidget({ id })),
-                        "Show",
+                          .children(h.span.attr("aria-hidden", "true").children("⠿")),
+                        h.strong.children(label),
                       ),
-                      h.select
-                        .class("today-layout-width")
-                        .attr("aria-label", `${label} width`)
-                        .value(size)
-                        .disabled(locked)
-                        .on("change", ({ value }) =>
-                          isSize(value) ? Message.PickedSize({ id, size: value }) : undefined,
-                        )
-                        .children(
-                          h.option.attr("value", "standard").children("Standard"),
-                          h.option.attr("value", "wide").children("Wide"),
+                      h.div.class("today-layout-controls").children(
+                        h.div
+                          .class("today-layout-order")
+                          .children(
+                            move(-1, index === 0, "up", "↑"),
+                            move(1, index === widgets.length - 1, "down", "↓"),
+                          ),
+                        h.div.class("today-layout-options").children(
+                          h.label.class("today-layout-visible").children(
+                            h.input
+                              .attrs({ type: "checkbox", "aria-label": `Show ${label}` })
+                              .checked(visible)
+                              .disabled(locked)
+                              .on("change", Message.ToggledWidget({ id })),
+                            "Show",
+                          ),
+                          h.select
+                            .class("today-layout-width")
+                            .attr("aria-label", `${label} width`)
+                            .value(size)
+                            .disabled(locked)
+                            .on("change", ({ value }) =>
+                              isSize(value) ? Message.PickedSize({ id, size: value }) : undefined,
+                            )
+                            .children(
+                              h.option.attr("value", "standard").children("Standard"),
+                              h.option.attr("value", "wide").children("Wide"),
+                            ),
                         ),
+                      ),
                     );
                 }),
               ),
@@ -542,16 +548,18 @@ export const TodayLayoutEditorNoDeps = Html.component({
                       })
                       .on("click", () => (canReset ? Message.ClickedRestoreDefaults() : undefined))
                       .children("Restore defaults"),
-                    h.button
-                      .class("editor-button")
-                      .attrs({ type: "button", "aria-disabled": saving ? "true" : undefined })
-                      .on("click", Message.DiscardedAndClosedEditor())
-                      .children(draft ? "Discard and close" : "Close"),
-                    h.button
-                      .class("editor-button editor-primary")
-                      .attrs({ type: "button", "aria-disabled": canSave ? undefined : "true" })
-                      .on("click", () => (canSave ? Message.ClickedSave() : undefined))
-                      .children("Save layout"),
+                    h.div.class("today-layout-save-actions").children(
+                      h.button
+                        .class("editor-button")
+                        .attrs({ type: "button", "aria-disabled": saving ? "true" : undefined })
+                        .on("click", Message.DiscardedAndClosedEditor())
+                        .children(draft ? "Discard and close" : "Close"),
+                      h.button
+                        .class("editor-button editor-primary")
+                        .attrs({ type: "button", "aria-disabled": canSave ? undefined : "true" })
+                        .on("click", () => (canSave ? Message.ClickedSave() : undefined))
+                        .children("Save layout"),
+                    ),
                   ),
                 ),
               ),
