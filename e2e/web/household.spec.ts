@@ -567,11 +567,13 @@ test.describe("Today dashboard", () => {
   }, testInfo) => {
     await page.clock.setFixedTime(new Date("2026-12-02T18:00:00Z"));
 
-    const member = await request.post(`${emptyHousehold}/api/members`, {
-      data: { id: "ada", name: "Ada", colour: "#27634c" },
-    });
+    for (const name of ["Ada", "Jules", "Robin"]) {
+      const member = await request.post(`${emptyHousehold}/api/members`, {
+        data: { id: name.toLowerCase(), name, colour: "#27634c" },
+      });
 
-    expect(member.status()).toBe(201);
+      expect(member.status()).toBe(201);
+    }
 
     const calendar = await request.post(`${emptyHousehold}/api/calendars`, {
       data: {
@@ -634,11 +636,28 @@ test.describe("Today dashboard", () => {
     const overview = page.locator(".today-overview");
     const calendarPanel = page.getByRole("region", { name: "On the calendar" });
     const date = "Wednesday, December 2, 2026";
+    const dateButton = calendarPanel.getByRole("button", { name: date });
+    const ada = overview.getByRole("radio", { name: "Ada" });
 
     await expectOrchardBeside(overview, today);
     await expect(overview.getByText(date, { exact: true })).toBeHidden();
     await expect(calendarPanel.getByRole("heading", { level: 3, name: date })).toBeVisible();
-    await expect(calendarPanel.getByRole("button", { name: date })).toBeVisible();
+    await expect(dateButton).toBeVisible();
+    await expect(dateButton.getByText("Today", { exact: true })).toBeHidden();
+
+    const [buttonBox, dateBox] = await Promise.all([
+      dateButton.boundingBox(),
+      dateButton.getByText(date, { exact: true }).boundingBox(),
+    ]);
+
+    expect(
+      Math.abs(dateBox!.y + dateBox!.height / 2 - (buttonBox!.y + buttonBox!.height / 2)),
+    ).toBeLessThan(1);
+    expect(
+      await ada.evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).paddingInlineEnd),
+      ),
+    ).toBeGreaterThan(10);
     await expect(calendarPanel).toHaveCSS("border-top-width", "1px");
     await expect(calendarPanel.getByRole("region", { name: "Agenda" })).toHaveCSS(
       "border-top-width",
@@ -649,10 +668,22 @@ test.describe("Today dashboard", () => {
     await expect(pickupRow.getByText("Ada", { exact: true })).toBeVisible();
 
     const initials = pickupRow.locator(".fd-member-avatar");
+    const filters = overview.getByRole("radio");
+
+    await expect(filters).toHaveCount(4);
+
+    const [everyoneTop, adaTop, julesTop, robinTop] = await filters.evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().top),
+    );
+
+    expect(adaTop).toBe(everyoneTop);
+    expect(robinTop).toBe(julesTop);
 
     if (testInfo.project.name.includes("phone portrait")) {
+      expect(julesTop).toBeGreaterThan(adaTop!);
       await expect(initials).toBeHidden();
     } else {
+      expect(julesTop).toBe(adaTop);
       await expect(initials).toBeVisible();
     }
 

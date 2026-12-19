@@ -1,4 +1,4 @@
-import { nowPosition } from "@fridgedoor/calendar/layout";
+import { nowPosition, type LayoutItem } from "@fridgedoor/calendar/layout";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import {
   Agenda as CalendarAgenda,
@@ -60,6 +60,30 @@ export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> 
 };
 
 const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
+
+/** Wrap at the calendar Agenda's range separator and leave each localized clock intact. */
+function agendaTimeContent<M>(
+  h: Html.H<M>,
+  time: string,
+  {
+    allDay,
+    continuesBefore,
+    continuesAfter,
+  }: Pick<LayoutItem, "allDay" | "continuesBefore" | "continuesAfter">,
+) {
+  if (allDay || (continuesBefore && continuesAfter)) return time;
+
+  const clock = (value: string) => h.span.class("fd-agenda-clock").children(value);
+  const separator = " – ";
+  const split = continuesBefore ? time.lastIndexOf(separator) : time.indexOf(separator);
+
+  if (split === -1) return clock(time);
+
+  const start = time.slice(0, split);
+  const end = time.slice(split + separator.length);
+
+  return [continuesBefore ? start : clock(start), separator, continuesAfter ? end : clock(end)];
+}
 
 /**
  * Draw fridgedoor's Agenda with the calendar package's native buttons and roving focus.
@@ -184,7 +208,7 @@ export function Agenda<M>(
                             item
                               .timePart(h.span)
                               .children(
-                                time,
+                                agendaTimeContent(h, time, item),
                                 nowLabel && h.span.class("fd-agenda-now").children(nowLabel),
                               ),
                             h.span.class("fd-agenda-marker").attr("aria-hidden", "true"),

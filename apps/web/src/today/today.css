@@ -310,9 +310,17 @@
 }
 
 @container today (max-width: 30rem) {
-  .today-dashboard[data-density="standard"] .fd-member-picker-option {
-    padding-inline: 0.375em;
-    gap: 0.3em;
+  .today-overview-controls .fd-member-picker {
+    display: block;
+    margin: calc(var(--fd-orchard-gap) / -4);
+    text-wrap: balance;
+  }
+
+  .today-overview-controls .fd-member-picker-option {
+    max-inline-size: calc(100% - var(--fd-orchard-gap) / 2);
+    margin: calc(var(--fd-orchard-gap) / 4);
+    vertical-align: middle;
+    text-wrap: wrap;
   }
 
   .today-hero .fd-up-next-card,
