@@ -124,7 +124,7 @@ export const AppShellNoDeps = Html.component({
           inert: idle.dimmed || idle.screensaver !== null ? "" : undefined,
         });
 
-        return h.div.children(
+        return (wall ? idle.screensaverShell(h.div) : h.div).children(
           appearance !== undefined &&
             h.span.attr("hidden", "").onMount(DocumentAppearance(appearance)),
           (idle.enabled ? idle.zone(app) : app).children(content),

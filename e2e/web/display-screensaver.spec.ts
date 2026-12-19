@@ -157,6 +157,38 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   await expect(page).toHaveURL(wall);
   await expect(calendarLink).toBeFocused();
 
+  await calendarLink.evaluate((link) => {
+    link.addEventListener("click", () => {
+      link.dataset["activations"] = String(Number(link.dataset["activations"] ?? 0) + 1);
+    });
+  });
+
+  await deadline("3");
+  await page.clock.runFor(121_000);
+  await expect(wake).toBeFocused();
+
+  const disable = async () => {
+    await expect(
+      await request.put(`${display}/screensaver`, {
+        data: { version: 1, enabled: false, idleSeconds: 120, slideSeconds: 10 },
+      }),
+    ).toBeOK();
+    await expect(region).toBeHidden();
+  };
+
+  if (browserName === "webkit") {
+    await page.keyboard.down("Enter");
+    await disable();
+    await expect(calendarLink).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(calendarLink).not.toHaveAttribute("data-activations", /.+/u);
+    await expect(page).toHaveURL(wall);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL("/calendar?density=wall");
+    await expect(calendarLink).toHaveAttribute("data-activations", "1");
+  }
+
   if (browserName === "chromium") {
     if (!calendar) throw new Error("Expected a visible Calendar link");
     const point = { x: calendar.x + calendar.width / 2, y: calendar.y + calendar.height / 2 };
@@ -166,25 +198,12 @@ test("rotates local wall images and uses the first touch or key only to wake", a
       input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
 
     try {
-      await deadline("3");
-      await page.clock.runFor(121_000);
-      await expect(wake).toBeFocused();
       await down();
       await input.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
       await expect(wake).toBeVisible();
       await down();
-      await expect(
-        await request.put(`${display}/screensaver`, {
-          data: { version: 1, enabled: false, idleSeconds: 120, slideSeconds: 10 },
-        }),
-      ).toBeOK();
-      await expect(region).toBeHidden();
+      await disable();
       await expect(calendarLink).toBeVisible();
-      await calendarLink.evaluate((link) => {
-        link.addEventListener("click", () => {
-          link.dataset["activations"] = String(Number(link.dataset["activations"] ?? 0) + 1);
-        });
-      });
       await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await page.clock.runFor(500);
       await expect(page).toHaveURL(wall);

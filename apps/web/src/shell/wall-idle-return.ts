@@ -18,7 +18,11 @@ import {
   wallIdleMinutes,
   wallIdleStorageKey,
 } from "../display/wall-idle-preference.ts";
-import { CaptureScreensaverWake, rememberScreensaverFocus } from "../display/demo-screensaver.ts";
+import {
+  CaptureScreensaverKeys,
+  CaptureScreensaverWake,
+  rememberScreensaverFocus,
+} from "../display/demo-screensaver.ts";
 import { DisplayScreensaverClient } from "../display/display-screensaver.ts";
 import { AppRoute } from "../routes.ts";
 import "../components/wall-night-clock.css";
@@ -551,6 +555,9 @@ export const WallIdleReturnNoDeps = Html.component({
         dimmed,
         screensaver,
         watchTimers,
+        screensaverShell: p.part("div", (shell) =>
+          shell.onMount(CaptureScreensaverKeys({}).pipe(Mount.map(() => Message.WokeDisplay()))),
+        ),
         screensaverWakeButton: p.part("button", (b) =>
           b
             .on("click", Message.WokeDisplay())

@@ -36,7 +36,53 @@ export function rememberScreensaverFocus(document: Document) {
 }
 
 /**
- * Consume the wake keystroke or touch. Cancel the native click at touchstart
+ * A peer can remove the slideshow mid-press. Keep ownership of just those
+ * keys on the wall shell until release, even after keyboard focus returns.
+ */
+export const CaptureScreensaverKeys = Mount.makeStream(
+  "CaptureScreensaverKeys",
+  {},
+  (shell: HTMLDivElement) =>
+    Stream.callback<void>((queue) =>
+      Effect.callback<never>((_, signal) => {
+        const target = shell.ownerDocument.defaultView;
+
+        if (target === null) return;
+
+        const held = new Set<string>();
+
+        const capture = (event: KeyboardEvent) => {
+          const key = event.code || event.key;
+          const released = event.type === "keyup";
+          const showing = shell.querySelector(":scope > .demo-screensaver") !== null;
+
+          if (!released && !event.repeat) held.delete(key);
+
+          if (!showing && !held.has(key)) return;
+
+          event.preventDefault();
+          event.stopImmediatePropagation();
+
+          if (released) {
+            held.delete(key);
+
+            if (showing) Queue.offerUnsafe(queue, undefined);
+          } else {
+            held.add(key);
+          }
+        };
+
+        const options = { capture: true, signal };
+
+        target.addEventListener("keydown", capture, options);
+        target.addEventListener("keyup", capture, options);
+        target.addEventListener("blur", () => held.clear(), { signal });
+      }),
+    ),
+);
+
+/**
+ * Cancel the native click at touchstart
  * because a peer or timer can remove the overlay before the finger lifts.
  */
 export const CaptureScreensaverWake = Mount.makeStream(
@@ -54,13 +100,6 @@ export const CaptureScreensaverWake = Mount.makeStream(
 
         if (app) focusBeforeScreensaver.delete(app);
 
-        const capture = (event: KeyboardEvent) => {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-
-          if (event.type === "keyup") Queue.offerUnsafe(queue, undefined);
-        };
-
         const touch = (event: TouchEvent) => {
           event.preventDefault();
 
@@ -70,17 +109,12 @@ export const CaptureScreensaverWake = Mount.makeStream(
 
         yield* Effect.acquireRelease(
           Effect.sync(() => {
-            target.addEventListener("keydown", capture, true);
-            target.addEventListener("keyup", capture, true);
             button.addEventListener("touchstart", touch, { passive: false });
             button.addEventListener("touchend", touch, { passive: false });
             button.focus({ preventScroll: true });
           }),
           () =>
             Effect.sync(() => {
-              target.removeEventListener("keydown", capture, true);
-              target.removeEventListener("keyup", capture, true);
-
               button.removeEventListener("touchstart", touch);
               button.removeEventListener("touchend", touch);
 
