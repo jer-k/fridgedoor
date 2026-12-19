@@ -1,10 +1,12 @@
 import { ListKitchenTimers } from "#queries/kitchen-timers";
+import { DisplayColorScheme, DisplayPalette } from "@fridgedoor/domain/displays";
 import { Predicate, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { AppRoute } from "../routes.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
+import { DocumentAppearance } from "./document-appearance.ts";
 import {
   isWallIdleView,
   wallIdleReturnLayer,
@@ -20,7 +22,12 @@ const RefreshTimersOnWake = Command.make("shell/RefreshTimersOnWake", {}, () =>
 
 export const AppShellNoDeps = Html.component({
   name: "AppShell",
-  props: Schema.Struct({ route: AppRoute }),
+  props: Schema.Struct({
+    route: AppRoute,
+    appearance: Schema.optionalKey(
+      Schema.Struct({ colorScheme: DisplayColorScheme, palette: DisplayPalette }),
+    ),
+  }),
   slots: ["content"],
   model: Schema.Struct({}),
   message: Message,
@@ -33,7 +40,7 @@ export const AppShellNoDeps = Html.component({
         : $.model,
   },
   view: (h) => {
-    const { route } = h.props;
+    const { route, appearance } = h.props;
 
     const { view, density: routeDensity } = Predicate.isTagged("NotFound")(route)
       ? {}
@@ -117,6 +124,8 @@ export const AppShellNoDeps = Html.component({
         });
 
         return h.div.children(
+          appearance !== undefined &&
+            h.span.attr("hidden", "").onMount(DocumentAppearance(appearance)),
           (idle.enabled ? idle.zone(app) : app).children(content),
           idle.dimmed &&
             h.div

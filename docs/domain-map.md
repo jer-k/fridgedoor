@@ -61,6 +61,10 @@ group is its endpoint count. There are 115 endpoints in 21 groups. The
 | Weather               | `weather.ts`. `weather` (3)                                                                          | `weather/`: `api.ts`, `service.ts` (`WeatherService`), `provider.ts`. `node/weather-provider.ts`                                                                                                      | `fridgedoor_weather_settings`                                                                                                                                                                                                 | `weather/`, `queries/weather.ts`                                                                                                                | [Weather](weather.md)                                                             |
 | System                | `health.ts`. `system` (1)                                                                            | `system/api.ts`                                                                                                                                                                                       |                                                                                                                                                                                                                               | `queries/get-health.ts`                                                                                                                         | [Architecture](architecture.md)                                                   |
 
+Display appearance is loaded through `queries/get-display-appearance.ts`.
+`display/display-appearance-scope.ts` scopes it to the browser’s display ID,
+and `shell/document-appearance.ts` applies it across app screens and dialogs.
+
 The Today page is not an area. `today/today-dashboard.ts` composes calendars,
 countdowns, meals, tasks, weather, travel and departure preparation.
 `pages/today.ts` adds kitchen timers.

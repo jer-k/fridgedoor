@@ -12,6 +12,8 @@ import { readLegacyWallIdleReturn, wallIdleStorageKey } from "./wall-idle-prefer
 
 export const displayIdStorageKey = "fridgedoor.display-id";
 
+export const appearanceCacheStorageKey = "fridgedoor.display-appearance";
+
 export const displayCacheStorageKey = "fridgedoor.display-preferences";
 
 const isDisplayId = Schema.is(DisplayId);
@@ -78,7 +80,7 @@ export class DisplayReadFailed extends Schema.TaggedError<
   reason: Schema.Literals(["storage", "server"]),
 }) {}
 
-const ensureDisplayId = Effect.try({
+export const ensureDisplayId = Effect.try({
   try: () => {
     const existing = readDisplayId();
 
@@ -171,7 +173,10 @@ const make = Effect.gen(function* () {
             Stream.fromEventListener<StorageEvent>(window, "storage").pipe(
               Stream.filter(
                 ({ key }) =>
-                  key === null || key === displayIdStorageKey || key === displayCacheStorageKey,
+                  key === null ||
+                  key === displayIdStorageKey ||
+                  key === displayCacheStorageKey ||
+                  key === appearanceCacheStorageKey,
               ),
               Stream.as("ready" as const),
             ),

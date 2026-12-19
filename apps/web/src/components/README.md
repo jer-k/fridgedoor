@@ -19,7 +19,10 @@ Colours follow the system preference. Set `data-theme="light"` or
 `data-density="wall"` to increase spacing, type and control sizes. A nested
 `data-density="standard"` restores standard density. The app sets wall
 density on its wall layout and Storybook exposes both settings in the toolbar.
-The Orchard canvas applies to Storybook's App, Household and Tasks groups.
+The Orchard canvas applies to Storybook's App, Display, Household and Tasks groups.
+Set `data-palette` to `cider`, `plum` or `slate` to change the accent and
+surfaces together. Omit it at the root for Orchard or set it to `orchard`
+on a preview to show the default palette inside another one.
 
 The normal Latin variable WOFF2 files come from `@fontsource-variable/figtree`
 and `@fontsource-variable/fraunces` version 5.3.1. Vite bundles them from

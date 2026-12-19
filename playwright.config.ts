@@ -38,6 +38,7 @@ const appSpecs = [
   "shopping-aisles.spec.ts",
   "task-recognition.spec.ts",
   "displays.spec.ts",
+  "display-appearance.spec.ts",
   "calendar-removal.spec.ts",
   "calendar-metadata.spec.ts",
   "calendar-travel.spec.ts",

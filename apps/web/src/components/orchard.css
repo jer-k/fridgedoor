@@ -18,7 +18,7 @@
   color-scheme: light dark;
 }
 
-:where(:root, [data-theme="light"], [data-theme="dark"]) {
+:where(:root, [data-theme="light"], [data-theme="dark"], [data-palette]) {
   --fd-orchard-canvas: light-dark(#f6f4e9, #24221e);
   --fd-orchard-surface: light-dark(#fffefa, #2d2a25);
   --fd-orchard-tint: light-dark(#efecdf, #39352e);
@@ -43,6 +43,45 @@
   --fd-orchard-wall-target: 56px;
   --fd-orchard-touch-text: 1rem;
   --fd-orchard-wall-text: 1.375rem;
+}
+
+[data-palette="cider"] {
+  --fd-orchard-canvas: light-dark(#fcf1df, #2a211b);
+  --fd-orchard-surface: light-dark(#fffaf1, #352a22);
+  --fd-orchard-tint: light-dark(#f4e4cb, #413227);
+  --fd-orchard-ink: light-dark(#302519, #f9ecdb);
+  --fd-orchard-muted: light-dark(#675440, #cfbba5);
+  --fd-orchard-line: light-dark(#ebdcc4, #544335);
+  --fd-orchard-accent-dark: #f2c078;
+  --fd-orchard-accent: light-dark(#78410f, var(--fd-orchard-accent-dark));
+  --fd-orchard-accent-surface: light-dark(#f5e3c5, #513824);
+  --fd-orchard-control-border: light-dark(#8b7156, #ac9277);
+}
+
+[data-palette="plum"] {
+  --fd-orchard-canvas: light-dark(#f5eef5, #282130);
+  --fd-orchard-surface: light-dark(#fffaff, #332a3d);
+  --fd-orchard-tint: light-dark(#eee2f0, #42354e);
+  --fd-orchard-ink: light-dark(#30243a, #f5ebf9);
+  --fd-orchard-muted: light-dark(#61516b, #c9b9d2);
+  --fd-orchard-line: light-dark(#e8dce9, #51425f);
+  --fd-orchard-accent-dark: #e1b8f4;
+  --fd-orchard-accent: light-dark(#673a7a, var(--fd-orchard-accent-dark));
+  --fd-orchard-accent-surface: light-dark(#efdef5, #50355e);
+  --fd-orchard-control-border: light-dark(#83708c, #a794b3);
+}
+
+[data-palette="slate"] {
+  --fd-orchard-canvas: light-dark(#edf2f6, #202631);
+  --fd-orchard-surface: light-dark(#f9fcff, #293341);
+  --fd-orchard-tint: light-dark(#dfe9f1, #354253);
+  --fd-orchard-ink: light-dark(#202c3b, #edf4fb);
+  --fd-orchard-muted: light-dark(#4a5b6d, #b9c8d8);
+  --fd-orchard-line: light-dark(#dbe4eb, #465566);
+  --fd-orchard-accent-dark: #acd2fb;
+  --fd-orchard-accent: light-dark(#2c507b, var(--fd-orchard-accent-dark));
+  --fd-orchard-accent-surface: light-dark(#dbe8f6, #304661);
+  --fd-orchard-control-border: light-dark(#6f8091, #8b9db0);
 }
 
 :where([data-theme="light"]) {

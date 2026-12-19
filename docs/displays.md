@@ -20,6 +20,18 @@ the same page. The dim clock takes priority over idle return during its schedule
 Settings stays available after waking, and the clock waits for dialogs, edits,
 drags and pending writes to finish.
 
+In **Settings → Appearance**, choose System, Light or Dark, then choose
+Orchard, Cider, Plum or Slate. The palette cards preview the selected color
+scheme. **Save appearance** applies both choices to this browser profile and
+other open tabs of the same installation. System follows each device’s
+current setting. A fresh display uses System and Orchard. If the server is
+unavailable, the app uses the most recently confirmed appearance for that
+display when available.
+
+If someone updates the same display while you edit, Settings shows the saved
+choices beside your draft. Choose **Use saved appearance** to discard the
+draft, or **Keep my choices** to review and save it against the new revision.
+
 ## Direct API access
 
 Copy the **Display ID** shown in Settings to manage that browser from a
