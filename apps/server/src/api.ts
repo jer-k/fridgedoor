@@ -35,6 +35,8 @@ import type { IcsFeedPolicy } from "./feeds/feed-policy.ts";
 import { GoogleCalendars } from "./feeds/google-calendars.ts";
 import { IcsSubscriptions } from "./feeds/ics-subscriptions.ts";
 import type { SyncScheduler } from "./feeds/sync-scheduler.ts";
+import { HouseholdTimeZoneHandlers } from "./household-time-zone/api.ts";
+import { HouseholdTimeZoneStore } from "./household-time-zone/store.ts";
 import { KitchenTimersHandlers } from "./kitchen-timers/api.ts";
 import { KitchenTimerStore } from "./kitchen-timers/store.ts";
 import { ListsHandlers, ListTemplatesHandlers } from "./lists/api.ts";
@@ -58,6 +60,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     EventsHandlers,
     DeparturePreparationHandlers,
     MembersHandlers,
+    HouseholdTimeZoneHandlers,
     GoogleHandlers,
     CalDavHandlers,
     TasksHandlers,
@@ -96,6 +99,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(WeatherService.layer),
   Layer.provide(KitchenTimerStore.layer),
   Layer.provide(AnnouncementStore.layer),
+  Layer.provide(HouseholdTimeZoneStore.layer),
 );
 
 type ApiPlatform =

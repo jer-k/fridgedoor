@@ -6,6 +6,9 @@ const view = area("taskViews");
 
 const recognition = area("taskRecognition");
 
+const boardTimeZone =
+  "Use the zone from household_time_zone_get. If it returns null, use the chosen device zone.";
+
 const guard = {
   guard:
     "Optional observed task, slot and actor guard. Reuse its operation ID and original arguments on retry.",
@@ -40,6 +43,7 @@ export const taskTools = [
     fields: {
       from: "Inclusive start instant with explicit offset.",
       to: "Exclusive end instant with explicit offset.",
+      timeZone: boardTimeZone,
       members: "Optional member filter of up to 200 IDs.",
     },
     output: "occurrences",
@@ -47,17 +51,26 @@ export const taskTools = [
   task("routine", "tasks_routine", {
     description:
       "Read a member's routine for one local date, including steps and the current completion guards.",
+    fields: { timeZone: boardTimeZone },
   }),
   task("complete", "tasks_complete", {
     description:
       "Mark an occurrence slot done or skipped using the board time zone. Use the occurrence key and slot from a current board read.",
-    fields: { ...guard, partOfDay: "Slot's part of day, or null for an anytime slot." },
+    fields: {
+      ...guard,
+      timeZone: boardTimeZone,
+      partOfDay: "Slot's part of day, or null for an anytime slot.",
+    },
     destructive: true,
   }),
   task("undo", "tasks_undo", {
     description:
       "Undo an occurrence slot in the board time zone. An after-completion cycle cannot be undone once a later cycle has activity.",
-    fields: { ...guard, partOfDay: "Slot's part of day. Omit it for an anytime slot." },
+    fields: {
+      ...guard,
+      timeZone: boardTimeZone,
+      partOfDay: "Slot's part of day. Omit it for an anytime slot.",
+    },
     conflictAdvice:
       "Refresh the chore and slot. If a later after-completion cycle has activity, the earlier cycle cannot be undone.",
   }),

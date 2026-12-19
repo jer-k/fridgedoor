@@ -19,6 +19,12 @@ into `actorVersion`. Send `actorVersion: null` when the shared write has no
 member. A named member may receive shared credit even when they are outside the
 task's assignees.
 
+Read the [household time zone](household-time-zone.md) before constructing
+the board's date range or writing a completion. With a configured zone, a
+new write from a stale board zone returns HTTP 409
+`HouseholdTimeZoneMismatch`. Refresh both the setting and the board.
+An exact guarded retry can still return success after the zone changes.
+
 Both completion endpoints accept the same optional `guard` query parameter.
 Use a URL-encoded JSON object with all four fields. The generated `HttpApi`
 client accepts the object directly in `query.guard`.

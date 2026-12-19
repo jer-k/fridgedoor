@@ -3,7 +3,7 @@ import { UtcValue } from "@fridgedoor/calendar/model";
 import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
 import { Announcement } from "@fridgedoor/domain/announcements";
 import { Meal, WeekGroceriesReceipt, WeekGroceriesReview } from "@fridgedoor/domain/dinners";
-import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
+import { AfterCompletionSchedule, OnceSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
 import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
 import { McpClient, type McpSchema, McpTest } from "effect/ai";
@@ -79,6 +79,73 @@ describe.each([
   { dialect: "SQLite", pg: undefined },
   ...(pg === undefined ? [] : [{ dialect: "Postgres", pg }]),
 ])("MCP household HTTP integration on $dialect", ({ pg }) => {
+  it.effect("lets MCP clients discover, revise and clear the household board time zone", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* apiTransport(pg);
+
+      const client = yield* McpTest.makeClient(registrations(baseUrl).pipe(Layer.provide(layer)), {
+        protocols,
+      });
+
+      const get = client.callTool({ name: "household_time_zone_get", arguments: {} });
+
+      const update = (timeZone: string | null, version: number) =>
+        client.callTool({ name: "household_time_zone_update", arguments: { timeZone, version } });
+
+      const { tools } = yield* client.listTools();
+      const descriptor = tools.find(({ name }) => name === "household_time_zone_update");
+      assert.sameMembers(descriptor?.inputSchema.required ?? [], ["timeZone", "version"]);
+      assert.include(descriptor?.annotations, { destructiveHint: true, idempotentHint: true });
+
+      assert.deepEqual((yield* get).structuredContent, { timeZone: null, version: 0 });
+      const zone = "Pacific/Auckland";
+      const saved = yield* update(zone, 0);
+      assert.isFalse(saved.isError);
+      assert.deepEqual(saved.structuredContent, { timeZone: zone, version: 1 });
+      assert.deepEqual((yield* get).structuredContent, saved.structuredContent);
+      assert.deepEqual((yield* update(zone, 0)).structuredContent, saved.structuredContent);
+      const conflict = yield* update(null, 0);
+      assert.isTrue(conflict.isError);
+      assert.include(conflict.structuredContent, { code: "Conflict" });
+      assert.include(JSON.stringify(conflict.structuredContent), "household_time_zone_get");
+
+      const created = yield* client.callTool({
+        name: "tasks_create",
+        arguments: {
+          id: "plants",
+          title: "Water plants",
+          completion: "any",
+          position: 0,
+          assignees: [],
+          partsOfDay: [],
+          schedule: OnceSchedule.make({}),
+        },
+      });
+
+      assert.isFalse(created.isError);
+
+      const rejected = yield* client.callTool({
+        name: "tasks_complete",
+        arguments: {
+          taskId: "plants",
+          occurrenceKey: "once",
+          partOfDay: null,
+          status: "done",
+          timeZone: "UTC",
+        },
+      });
+
+      assert.isTrue(rejected.isError);
+      assert.include(rejected.structuredContent, {
+        code: "HouseholdTimeZoneMismatch",
+        timeZone: zone,
+      });
+      assert.include(JSON.stringify(rejected.structuredContent), "household_time_zone_get");
+
+      assert.deepEqual((yield* update(null, 1)).structuredContent, { timeZone: null, version: 2 });
+    }),
+  );
+
   it.effect("lists public tools and validates successful results across household areas", () =>
     Effect.gen(function* () {
       const { layer } = yield* apiTransport(pg);

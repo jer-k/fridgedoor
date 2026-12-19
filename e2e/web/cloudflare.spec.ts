@@ -19,6 +19,26 @@ import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
 import { cloudflareMcpURL } from "../../playwright.config.ts";
 
+test("serves and validates the household time zone without caching on workerd", async ({
+  request,
+}) => {
+  const path = "/api/household/time-zone";
+  const initial = { timeZone: null, version: 0 };
+  const read = await request.get(path);
+  expect(read.status()).toBe(200);
+  expect(read.headers()["cache-control"]).toBe("no-store");
+  expect(await read.json()).toEqual(initial);
+
+  const noop = await request.put(path, { data: initial });
+  expect(noop.status()).toBe(200);
+  expect(noop.headers()["cache-control"]).toBe("no-store");
+  expect(await noop.json()).toEqual(initial);
+
+  const invalid = await request.put(path, { data: { ...initial, timeZone: "+05:00" } });
+  expect(invalid.status()).toBe(400);
+  expect(invalid.headers()["cache-control"]).toBe("no-store");
+});
+
 test("denies private photo permission on workerd", async ({ request }) => {
   const id = crypto.randomUUID();
   const capability = await request.get(`/api/displays/${id}/screensaver/capability`);

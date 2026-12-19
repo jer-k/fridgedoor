@@ -10,7 +10,8 @@ import {
 import { Effect, Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { OccurrenceQuery } from "./calendar.ts";
-import { Conflict, Id, NotFound, Version } from "./shared.ts";
+import { HouseholdTimeZoneMismatch } from "./household-time-zone.ts";
+import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
 
 /** Named times of day used by routines and task views. */
 export const PartOfDay = Schema.Literals(["morning", "afternoon", "evening"]);
@@ -279,6 +280,12 @@ const taskParams = { taskId: Id };
 
 const viewParams = { viewId: Id };
 
+const completionErrors = [
+  ...TaskErrors,
+  HouseholdTimeZoneMismatch.pipe(HttpApiSchema.status(409)),
+  DatabaseUnavailable.pipe(HttpApiSchema.status(503)),
+] as const;
+
 const completionQuery = {
   timeZone: TimeZone,
   guard: Schema.optionalKey(
@@ -337,7 +344,7 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
     query: completionQuery,
     payload: TaskCompletion,
     success: TaskCompletion,
-    error: TaskErrors,
+    error: completionErrors,
   }),
   HttpApiEndpoint.delete("undo", "/api/task-completions", {
     query: {
@@ -348,7 +355,7 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
       ...completionQuery,
     },
     success: HttpApiSchema.NoContent,
-    error: TaskErrors,
+    error: completionErrors,
   }),
 ) {}
 

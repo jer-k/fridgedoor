@@ -5,7 +5,8 @@ description: Find household members, calendars and lists, and manage shared anno
 
 - Call `members_list`, `calendars_list` and `lists_list` to resolve names to IDs.
 - For Today layout changes, use the Display ID shown in the target browser’s Display settings. Read `displays_get_today_layout` before calling `displays_set_today_layout`. Pass back the revision and all widget IDs in the desired order, including hidden widgets. Pass `widgets: null` to restore the default.
-- Use the household board's IANA time zone for date ranges and task completions. Calendars show their own time zones in `calendars_list`. The board zone lives in the browser. Reuse a zone the user or earlier context supplied. Ask the user for their household time zone if none is known. Do not infer it from server time.
+- Call `household_time_zone_get` first for board dates, queries and actions. If it returns null, use the chosen device's zone or ask the user for it. Calendars show their own time zones in `calendars_list`.
+- If asked to change the shared zone, pass the observed version and an IANA name to `household_time_zone_update`. Pass null to restore device-local behavior. Retry with the original arguments. Refetch and review after a conflict.
 - Use `calendar_occurrences_list` for expanded events. ICS, Google and CalDAV events are read-only. Choose a local calendar for event writes.
 - Call `announcements_list` for pinned and unpinned household notes. Create a note with a fresh ID and reuse the ID and original text on retry. Use the observed version for text edits, pin changes and deletion. Reuse the original arguments when retrying a write.
 - For display appearance, get the Display ID from Settings on the target browser. Call `displays_get_appearance` first, then pass its appearance revision and both the color scheme and palette to `displays_set_appearance`. Reuse the original arguments when retrying the same write.

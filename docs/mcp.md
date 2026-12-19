@@ -44,7 +44,7 @@ forward the caller's credentials.
 
 ## Tool contract
 
-The server exposes 105 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 107 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -56,9 +56,12 @@ JSON in `structuredContent`. Array and union roots are wrapped in named
 fields, such as `{ calendars: [...] }` or `{ weather: {...} }`.
 An HTTP 204 returns `{ ok: true }`.
 
-The board's IANA time zone defines household-local dates, chore slots and
-day boundaries. Check the tool's date format and range semantics. Calendar
-and occurrence reads have their own time-zone fields.
+Call `household_time_zone_get` before computing household-local dates or
+making board queries and actions. Use its configured IANA zone for day
+boundaries, chore slots and departure preparation. If the setting is null,
+use the chosen device's zone or ask the user for that zone if needed.
+Calendar and occurrence reads use their explicit time-zone fields.
+[Household time zone](household-time-zone.md)
 
 Domain and transport failures set `isError` and return a text block with
 the error code, available detail and recovery guidance. `structuredContent`
@@ -67,16 +70,13 @@ ID or schema issues with field paths when available. Code-mode clients may
 throw. After a conflict, refetch and review the current state. Tool descriptions
 and annotations identify reads, destructive writes and idempotent operations.
 
-### Known gaps
-
-The board time zone lives in the browser. Reuse a time zone supplied by the
-user or earlier context. If none is available, ask the user for their household
-time zone. Server time cannot establish it. A household time zone setting
-in the API would let agents retrieve it directly.
-
 ### Retries and result size
 
 Reuse an operation's ID, revision and original arguments when documented.
+`household_time_zone_update` takes the observed version and the desired zone
+or null. Retry with both original fields. After `HouseholdTimeZoneMismatch`,
+read the current setting and refresh the affected board or checklist before
+making a new change.
 `lists_add_items` uses a stable `requestId`, item IDs and ordered payload.
 `tasks_complete` and `tasks_undo` accept the optional completion `guard`
 with an `operationId`. `departure_preparation_set_completion` requires an
@@ -133,6 +133,7 @@ named list. Feed aliases return all configured aliases.
 | Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update` ([recipe fields](dinners.md#meal-library))                                                                                                                                                                                                           |
 | Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`, `displays_get_appearance`, `displays_set_appearance`, `displays_get_screensaver`, `displays_set_screensaver`, `displays_get_screensaver_capability` |
 | Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                                |
+| Household time zone            | `household_time_zone_get`, `household_time_zone_update`                                                                                                                                                                                                                                                        |
 | ICS feed aliases               | `ics_feed_aliases_list`                                                                                                                                                                                                                                                                                        |
 | Kitchen timers                 | `kitchen_timers_list`, `kitchen_timers_get`, `kitchen_timers_start`, `kitchen_timers_pause`, `kitchen_timers_resume`, `kitchen_timers_cancel`, `kitchen_timers_dismiss`                                                                                                                                        |
 | Lists                          | `lists_list`, `lists_create`, `lists_get`, `lists_update`, `lists_delete`, `lists_add_item`, `lists_add_items`, `lists_update_item`, `lists_delete_item`, `lists_get_grouped`, `lists_create_aisle`, `lists_update_aisle`, `lists_delete_aisle`, `lists_reorder_aisles`, `lists_assign_item_aisle`             |

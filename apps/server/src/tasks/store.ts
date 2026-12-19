@@ -23,6 +23,7 @@ import {
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
+import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
 import {
   membersTable,
   taskAssigneesTable,
@@ -634,6 +635,8 @@ const makeTaskStore = Effect.gen(function* () {
             );
 
       if (guard !== undefined && operation === undefined) return false;
+
+      yield* requireHouseholdTimeZone(sql, zone);
 
       const record = Effect.fnUntraced(function* (changed: boolean) {
         if (changed || operation !== undefined) {

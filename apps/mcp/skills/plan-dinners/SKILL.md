@@ -3,7 +3,7 @@ name: plan-dinners
 description: Plan a week of dinners, save reusable recipes and add reviewed ingredients to a shared list.
 ---
 
-1. Call `dinners_list` with the first household-local date and the date after the last day (both YYYY-MM-DD). Use `meals_list` to find reusable meals.
+1. If you need to derive household-local dates from the current instant, read `household_time_zone_get` and use the chosen device's zone only when it returns null. Call `dinners_list` with the first household-local date and the date after the last day (both YYYY-MM-DD). Use `meals_list` to find reusable meals.
 2. Call `dinners_set` with each date and its observed slot revision. Set a meal reference, free text or null to clear a slot.
 3. Use `lists_list` to choose a named destination. Call `dinners_review_week_groceries` with the start date, list ID and an empty `pantryExcludedIds` array.
 4. Show planned dates, any text dinners or meals without ingredients, and each ingredient group's `count` and `activeMatchCount`. Keep the quantities and wording as returned. Show every source by date and line, including repeats. Ask which individual lines the user already has and run the review again with those source IDs in `pantryExcludedIds`.

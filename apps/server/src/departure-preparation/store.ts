@@ -34,6 +34,7 @@ import {
 } from "../migrations/index.ts";
 import { preparationLinks } from "./links.ts";
 import { occurrenceRange } from "../tasks/occurrences.ts";
+import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
 import { TaskReorderHook, TaskStore } from "../tasks/store.ts";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 
@@ -493,6 +494,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
     const { taskId, memberId, partOfDay } = target;
     const stale = new Conflict({ id: taskId });
     const task = yield* lockTargetTask(target);
+    yield* requireHouseholdTimeZone(sql, timeZone);
 
     const now = yield* instantNow;
     const to = Temporal.Instant.from(departure.departureInstant);

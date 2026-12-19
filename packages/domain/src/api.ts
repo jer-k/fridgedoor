@@ -9,6 +9,7 @@ import { DinnersGroup, MealsGroup } from "./dinners.ts";
 import { DisplaysGroup } from "./displays.ts";
 import { GoogleGroup } from "./google.ts";
 import { SystemGroup } from "./health.ts";
+import { HouseholdTimeZoneGroup } from "./household-time-zone.ts";
 import { IcsFeedAliasesGroup } from "./ics-feed-aliases.ts";
 import { KitchenTimersGroup } from "./kitchen-timers.ts";
 import { ListsGroup, ListTemplatesGroup } from "./lists.ts";
@@ -22,6 +23,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
   ChangesGroup,
   MembersGroup,
+  HouseholdTimeZoneGroup,
   CalendarsGroup,
   IcsFeedAliasesGroup,
   EventsGroup,

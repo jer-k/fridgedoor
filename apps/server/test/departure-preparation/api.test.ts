@@ -4,6 +4,7 @@ import { CalendarStore, RemoteInstance, RemoteMaster } from "@fridgedoor/calenda
 import { calendar, date, event, floating, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { allocateAppEventUid } from "@fridgedoor/domain/calendar";
+import { HouseholdTimeZoneMismatch } from "@fridgedoor/domain/household-time-zone";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import {
   PreparationLink,
@@ -209,6 +210,47 @@ for (const database of databases) {
   );
 
   layer(server, { buildPerTest: true, excludeTestServices: true })(database.name, (it) => {
+    it.effect(
+      "fences new links and check-offs while preserving exact retries across a zone change",
+      () =>
+        Effect.gen(function* () {
+          const { departurePreparation, householdTimeZone } = yield* client;
+          const { choices, choice } = yield* seed();
+          const payload = link(choices, choice.target);
+
+          const initial = yield* householdTimeZone.update({
+            payload: { timeZone: "America/Los_Angeles", version: 0 },
+          });
+
+          assert.instanceOf(
+            yield* departurePreparation.change({ params, payload }).pipe(Effect.flip),
+            HouseholdTimeZoneMismatch,
+          );
+          const utcSetting = yield* householdTimeZone.update({ payload: { ...initial, ...zone } });
+          const linked = yield* departurePreparation.change({ params, payload });
+          const done = completionRequest(yield* readChecklist, "done");
+          const completed = yield* departurePreparation.setCompletion(done);
+          const undo = completionRequest(yield* readChecklist, "pending");
+
+          yield* householdTimeZone.update({
+            payload: { ...utcSetting, timeZone: "America/Los_Angeles" },
+          });
+          assert.deepEqual(yield* departurePreparation.change({ params, payload }), linked);
+          assert.deepEqual(yield* departurePreparation.setCompletion(done), completed);
+          assert.instanceOf(
+            yield* departurePreparation.setCompletion(undo).pipe(Effect.flip),
+            HouseholdTimeZoneMismatch,
+          );
+
+          const undone = yield* departurePreparation.setCompletion({
+            ...undo,
+            payload: { ...undo.payload, timeZone: "America/Los_Angeles" },
+          });
+
+          assert.equal(undone.status, "pending");
+        }),
+    );
+
     it.effect("accepts links just before leave-by and allows replay and unlink after it", () =>
       Effect.gen(function* () {
         const { departurePreparation } = yield* client;
