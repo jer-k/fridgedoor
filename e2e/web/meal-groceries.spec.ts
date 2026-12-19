@@ -97,9 +97,51 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
   emptyHousehold,
 }) => {
   const { groceriesUrl, marketUrl } = await seed(request, emptyHousehold);
+  await expect(
+    await request.post(`${emptyHousehold}/api/meals`, {
+      data: {
+        id: "wholemeal-pancakes",
+        name: "Wholemeal pancakes with roasted pears, blueberries, toasted hazelnuts, cinnamon mascarpone and maple syrup",
+        ingredients: [],
+      },
+    }),
+  ).toBeOK();
 
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(`${emptyHousehold}/meals?date=${date}`);
+
+  const editMeals = page
+    .getByRole("region", { name: "Saved meals" })
+    .getByRole("button", { name: /^Edit meal /u });
+
+  await expect(editMeals).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+
+  const targets = await editMeals.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      const title = button.previousElementSibling!.getBoundingClientRect();
+
+      return {
+        x: box.x,
+        width: box.width,
+        height: box.height,
+        lines: label.getClientRects().length,
+        gap: box.left - title.right,
+      };
+    }),
+  );
+
+  for (const target of targets) {
+    expect(target.x).toBeCloseTo(targets[0]!.x);
+    expect(target.width).toBeCloseTo(targets[0]!.width);
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.lines).toBe(1);
+    expect(target.gap).toBeGreaterThanOrEqual(8);
+  }
 
   const open = launcher(page);
   const dialog = reviewDialog(page);
