@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { Conflict, DatabaseUnavailable } from "./shared.ts";
 
 /** Random UUID generated once by a browser installation or direct client. */
@@ -150,6 +150,32 @@ export const DisplayAppearanceWrite = Schema.Struct({
   ...appearanceFields,
 });
 
+const screensaverFields = {
+  enabled: Schema.Boolean,
+  idleSeconds: Schema.Int.check(Schema.isBetween({ minimum: 120, maximum: 3600 })),
+  slideSeconds: Schema.Int.check(Schema.isBetween({ minimum: 10, maximum: 120 })),
+};
+
+/** Demo photo screensaver settings returned before the first save. */
+export const defaultDisplayScreensaver = {
+  enabled: false,
+  idleSeconds: 300,
+  slideSeconds: 30,
+} as const;
+
+/** A display's demo photo screensaver settings and their independent revision. */
+export const DisplayScreensaver = Schema.Struct({
+  id: DisplayId,
+  version: DisplayVersion,
+  ...screensaverFields,
+});
+
+/** Full replacement of the demo photo screensaver settings at the expected revision. */
+export const DisplayScreensaverWrite = Schema.Struct({
+  version: DisplayVersion,
+  ...screensaverFields,
+});
+
 const params = { id: DisplayId };
 
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
@@ -200,4 +226,15 @@ export class DisplaysGroup extends HttpApiGroup.make("displays").add(
     success: DisplayAppearance,
     error: [Conflict.pipe(HttpApiSchema.status(409)), unavailable],
   }),
+  HttpApiEndpoint.get("getScreensaver", "/api/displays/:id/screensaver", {
+    params,
+    success: DisplayScreensaver,
+    error: unavailable,
+  }),
+  HttpApiEndpoint.put("updateScreensaver", "/api/displays/:id/screensaver", {
+    params,
+    payload: DisplayScreensaverWrite,
+    success: DisplayScreensaver,
+    error: [Conflict.pipe(HttpApiSchema.status(409)), unavailable],
+  }).annotate(HttpApi.PayloadParseOptions, { onExcessProperty: "error", reportInput: false }),
 ) {}

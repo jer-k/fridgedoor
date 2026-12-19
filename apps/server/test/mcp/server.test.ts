@@ -186,6 +186,18 @@ describe.each([
       assert.deepEqual(yield* call("displays_set_appearance", appearance), saved);
       assert.deepEqual(yield* call("displays_set_appearance", appearance), saved);
       assert.deepEqual(yield* call("displays_get_appearance", { id }), saved);
+      assert.deepEqual(yield* call("displays_get_screensaver", { id }), {
+        id,
+        version: 0,
+        enabled: false,
+        idleSeconds: 300,
+        slideSeconds: 30,
+      });
+      const screensaver = { id, version: 0, enabled: true, idleSeconds: 420, slideSeconds: 45 };
+      const savedScreensaver = { ...screensaver, version: 1 };
+      assert.deepEqual(yield* call("displays_set_screensaver", screensaver), savedScreensaver);
+      assert.deepEqual(yield* call("displays_set_screensaver", screensaver), savedScreensaver);
+      assert.deepEqual(yield* call("displays_get_screensaver", { id }), savedScreensaver);
       yield* call("ics_feed_aliases_list");
       yield* call("google_status");
       yield* call("weather_get");
@@ -345,6 +357,27 @@ describe.each([
       );
 
       assert.deepInclude(conflict.structuredContent, { code: "Conflict", id });
+
+      const screensaver = { id, version: 0, enabled: true, idleSeconds: 300, slideSeconds: 30 };
+      yield* call(
+        "displays_set_screensaver",
+        { ...screensaver, idleSeconds: 119, slideSeconds: 121 },
+        /Invalid parameters.*idleSeconds.*slideSeconds/,
+      );
+      yield* call(
+        "displays_set_screensaver",
+        { ...screensaver, source: "private" },
+        /Invalid parameters.*source/,
+      );
+      yield* call("displays_set_screensaver", screensaver);
+
+      const staleScreensaver = yield* call(
+        "displays_set_screensaver",
+        { ...screensaver, enabled: false },
+        /Conflict:.*displays_get_screensaver/,
+      );
+
+      assert.deepInclude(staleScreensaver.structuredContent, { code: "Conflict", id });
 
       yield* clock.setTime(Date.parse("2032-01-01T09:00:00Z"));
       yield* call("tasks_create", {
