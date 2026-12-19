@@ -83,10 +83,13 @@ test("keeps the title clear of both task actions in a narrow app-shell column", 
   const row = page.getByRole("listitem").filter({
     has: page.getByRole("button", { name: "Mark Brush teeth done for Ada", exact: true }),
   });
+
   const title = await row.getByRole("button", { name: "Brush teeth", exact: true }).boundingBox();
+
   const toggle = await row
     .getByRole("button", { name: "Mark Brush teeth done for Ada" })
     .boundingBox();
+
   const actions = await row
     .getByRole("button", { name: "Actions for Brush teeth for Ada" })
     .boundingBox();
