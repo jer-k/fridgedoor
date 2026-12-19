@@ -269,6 +269,36 @@ const makeDinnerStore = Effect.gen(function* () {
     return yield* readDinner(date, row);
   }, Effect.orDie);
 
+  /** Read the seven date slots, including references whose library entry is unavailable. */
+  const readGroceriesWeek = Effect.fn(function* (dates: readonly [string, ...string[]]) {
+    const [from] = dates;
+    const through = dates.at(-1) ?? from;
+    const rows = yield* dinnerRows(sql`WHERE d.date >= ${from} AND d.date <= ${through}`);
+    const byDate = new Map(rows.map((row) => [row.date, row]));
+
+    return yield* Effect.forEach(dates, (date) =>
+      Effect.gen(function* () {
+        const row = byDate.get(date);
+
+        if (row && row.meal_id !== null && (row.meal_data === null || row.meal_version === null)) {
+          return {
+            date,
+            version: row.version,
+            dinner: { kind: "missingMeal", mealId: row.meal_id } as const,
+          };
+        }
+
+        return yield* readDinner(date, row);
+      }),
+    );
+  }, Effect.orDie);
+
+  /** Keep planning rows, including absent dates, stable until the current write transaction ends. */
+  const lockGroceriesPlan = sql.onDialectOrElse({
+    pg: () => sql`LOCK TABLE ${dinners}, ${meals} IN SHARE MODE`.pipe(Effect.asVoid, Effect.orDie),
+    orElse: () => Effect.void,
+  });
+
   const setDinner = Effect.fn(
     function* (date: string, { dinner, version: expected }: DinnerWrite) {
       if (expected === null && dinner === null) {
@@ -326,7 +356,17 @@ const makeDinnerStore = Effect.gen(function* () {
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
   );
 
-  return { getDinner, listDinners, setDinner, createMeal, getMeal, listMeals, writeMeal };
+  return {
+    getDinner,
+    listDinners,
+    setDinner,
+    createMeal,
+    getMeal,
+    listMeals,
+    writeMeal,
+    readGroceriesWeek,
+    lockGroceriesPlan,
+  };
 });
 
 export class DinnerStore extends Context.Service<

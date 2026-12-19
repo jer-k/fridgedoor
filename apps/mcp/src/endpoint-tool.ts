@@ -29,6 +29,7 @@ interface Metadata {
   readonly fields?: Readonly<Record<string, string>>;
   readonly output?: string;
   readonly payloadField?: string;
+  readonly readOnly?: boolean;
   readonly destructive?: boolean;
   readonly idempotent?: boolean;
   readonly openWorld?: boolean;
@@ -166,7 +167,7 @@ export function endpointTool(
 ) {
   const input = deriveInput(endpoint, metadata);
   const output = deriveOutput(endpoint, metadata.output);
-  const readonly = endpoint.method === "GET";
+  const readonly = metadata.readOnly ?? endpoint.method === "GET";
 
   const tool = Tool.make(name, {
     description: metadata.description,

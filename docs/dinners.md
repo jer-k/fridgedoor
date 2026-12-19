@@ -79,3 +79,9 @@ For ingredient review, add the action alongside Edit dinner in `DinnerWeek` in `
 ## Tonight on Today
 
 Today shows the household dinner for the display’s local date, including when a person filter is active. It reads the date slot directly, updates after dinner or meal edits on another device, and advances at local midnight or when the display wakes. Select Tonight to open that date in Meals with the current task view and display density.
+
+## Weekly groceries
+
+Review seven planned dinner dates against a named shared list, record pantry
+omissions and explicitly commit the approved ingredients through the
+[weekly groceries endpoints](meal-groceries.md#review-a-week-over-http).

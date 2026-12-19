@@ -44,7 +44,7 @@ forward the caller's credentials.
 
 ## Tool contract
 
-The server exposes 102 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 104 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -95,6 +95,14 @@ updates. Retry with the original arguments, including which recipe fields
 you supplied. On an update conflict, call `meals_get` and review the current
 recipe before changing it. See [recipe fields and clearing](dinners.md#meal-library).
 
+`dinners_review_week_groceries` returns exact-text groups with source counts,
+active match counts and individually selectable dated sources.
+`dinners_commit_week_groceries` adds up to 700 confirmed sources in one
+transaction, one item per source. For an unconfirmed commit, keep the
+original household-wide request ID and every argument, including array order. After a
+stale review, start fresh with empty pantry exclusions and confirm each
+omission and selection again. [Weekly groceries](meal-groceries.md#review-a-week-over-http)
+
 The household endpoints expose filters and date ranges where available,
 with no cursor pagination. Unpaged collections that can grow with household
 data include `members_list`, `calendars_list`, `calendar_events_list`,
@@ -105,8 +113,8 @@ template reads return all captured lines. Calendar, departure and task
 occurrence reads accept time windows, and a day or window can still contain
 many rows. `dinners_list` is limited to 31 dates. It and `meals_list` include
 complete cooking instructions when saved. Use `meals_get` for a single recipe.
-Feed aliases return all
-configured aliases.
+Weekly grocery reviews return seven dates and at most 700 dated lines for a
+named list. Feed aliases return all configured aliases.
 
 ### Tools by area
 
@@ -117,7 +125,7 @@ configured aliases.
 | Events, occurrences and travel | `calendar_events_list`, `calendar_events_get`, `calendar_events_create`, `calendar_events_update`, `calendar_events_delete`, `calendar_events_remove_local`, `calendar_events_edit`, `calendar_travel_get`, `calendar_travel_set`, `calendar_occurrences_list`, `calendar_departures_list`         |
 | Countdowns                     | `countdowns_list`, `countdowns_get`, `countdowns_create`, `countdowns_update`, `countdowns_delete`                                                                                                                                                                                                 |
 | Departure preparation          | `departure_preparation_get`, `departure_preparation_choices`, `departure_preparation_list`, `departure_preparation_change`, `departure_preparation_set_completion`                                                                                                                                 |
-| Dinners                        | `dinners_list`, `dinners_get`, `dinners_set`                                                                                                                                                                                                                                                       |
+| Dinners                        | `dinners_list`, `dinners_get`, `dinners_set`, `dinners_review_week_groceries`, `dinners_commit_week_groceries`                                                                                                                                                                                     |
 | Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update` ([recipe fields](dinners.md#meal-library))                                                                                                                                                                                               |
 | Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`, `displays_get_appearance`, `displays_set_appearance`, `displays_get_screensaver`, `displays_set_screensaver`                            |
 | Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                    |

@@ -20,6 +20,8 @@ import {
   PreparationLinksFollowReorders,
 } from "./departure-preparation/store.ts";
 import { DinnersHandlers, MealsHandlers } from "./dinners/api.ts";
+import { WeekGroceriesService } from "./dinners/groceries-service.ts";
+import { WeekGroceriesStore } from "./dinners/groceries-store.ts";
 import { DinnerStore } from "./dinners/store.ts";
 import { DisplaysHandlers } from "./displays/api.ts";
 import { DisplayAppearanceStore } from "./displays/appearance.ts";
@@ -79,6 +81,8 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(TravelService.layer),
   Layer.provide(TaskStore.layer),
   Layer.provide(PreparationLinksFollowReorders),
+  Layer.provide(WeekGroceriesService.layer),
+  Layer.provide(WeekGroceriesStore.layer),
   Layer.provide(ListStore.layer),
   Layer.provide(DinnerStore.layer),
   Layer.provide([

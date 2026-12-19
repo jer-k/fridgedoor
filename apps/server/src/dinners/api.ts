@@ -1,6 +1,7 @@
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
+import { WeekGroceriesService } from "./groceries-service.ts";
 import { DinnerStore } from "./store.ts";
 
 export const DinnersHandlers = HttpApiBuilder.group(
@@ -8,11 +9,14 @@ export const DinnersHandlers = HttpApiBuilder.group(
   "dinners",
   Effect.fn(function* (handlers) {
     const store = yield* DinnerStore;
+    const groceries = yield* WeekGroceriesService;
 
     return handlers
       .handle("list", ({ query }) => store.listDinners(query.from, query.to))
       .handle("get", ({ params }) => store.getDinner(params.date))
-      .handle("set", ({ params, payload }) => store.setDinner(params.date, payload));
+      .handle("set", ({ params, payload }) => store.setDinner(params.date, payload))
+      .handle("reviewWeekGroceries", ({ payload }) => groceries.review(payload))
+      .handle("commitWeekGroceries", ({ payload }) => groceries.commit(payload));
   }),
 );
 

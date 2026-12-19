@@ -9,6 +9,7 @@ import {
   type ListTemplate,
   type NewListItem,
   type SharedList,
+  type SharedListDetail,
 } from "@fridgedoor/domain/lists";
 import { Array, Context, Effect, Layer, Order, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
@@ -86,6 +87,9 @@ const readItem = ({ id, text, checked, version }: ItemRow): ListItem => ({
 });
 
 const decodeBatchResult = Schema.decodeEffect(Schema.fromJsonString(AddListItemsResult));
+
+/** Durable Object SQLite allows 100 bound values per statement. Each row uses six. */
+const reviewedInsertChunkSize = 16;
 
 const makeListStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -333,6 +337,42 @@ const makeListStore = Effect.gen(function* () {
 
     return result;
   }, write);
+
+  /** Build entries under the list write lock and insert every entry in order. */
+  const addReviewedItems = <E>(
+    listId: string,
+    review: (list: typeof SharedListDetail.Type) => Effect.Effect<readonly NewListItem[], E>,
+  ) =>
+    write(
+      Effect.gen(function* () {
+        yield* lockList(listId);
+        const entries = yield* get(listId).pipe(Effect.flatMap(review));
+        const firstPosition = yield* nextPosition(listId);
+
+        const rows = entries.map(({ id, text }, index) => ({
+          list_id: listId,
+          id,
+          text,
+          original_text: text,
+          position: firstPosition + index,
+          version: SecureRandom.uuidV4Unsafe(),
+        }));
+
+        for (const chunk of Array.chunksOf(rows, reviewedInsertChunkSize)) {
+          const inserted = yield* sql<{ id: string }>`
+            INSERT INTO ${items} ${sql.insert(chunk)}
+            ON CONFLICT (list_id, id) DO NOTHING RETURNING id
+          `;
+
+          const insertedIds = new Set(inserted.map(({ id }) => id));
+          const conflict = chunk.find(({ id }) => !insertedIds.delete(id));
+
+          if (conflict) return yield* new Conflict({ id: conflict.id });
+        }
+
+        if (rows.length > 0) yield* notify;
+      }),
+    );
 
   const addItems = Effect.fn(function* (listId: string, request: AddListItems) {
     const canonical = JSON.stringify([
@@ -735,6 +775,7 @@ const makeListStore = Effect.gen(function* () {
     remove,
     addItem,
     addItems,
+    addReviewedItems,
     updateItem,
     removeItem,
     getGrouped,

@@ -59,6 +59,16 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
       destructiveHint: false,
       idempotentHint: true,
     });
+    assert.include(hints("dinners_review_week_groceries"), {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+    assert.include(hints("dinners_commit_week_groceries"), {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
     assert.include(hints("calendar_events_remove_local"), { destructiveHint: true });
     assert.include(hints("calendars_delete"), { destructiveHint: true });
     assert.include(hints("displays_set_today_layout"), {

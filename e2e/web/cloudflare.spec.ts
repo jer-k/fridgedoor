@@ -3,6 +3,11 @@ import {
   PreparationCompletion,
   PreparationLink,
 } from "../../packages/domain/src/departure-preparation.ts";
+import type {
+  WeekGroceriesReceipt,
+  WeekGroceriesReview,
+} from "../../packages/domain/src/dinners.ts";
+import type { SharedListDetail } from "../../packages/domain/src/lists.ts";
 import {
   OnceSchedule,
   RepeatingSchedule,
@@ -506,6 +511,68 @@ test("replaces a dated dinner with a reusable meal and replays the change on wor
   const saved = await updated.json();
   expect(saved).toMatchObject({ date: "2026-12-10", dinner: { kind: "meal", meal } });
   expect(await (await request.put(slot, { data })).json()).toEqual(saved);
+});
+
+test("reviews, commits and replays weekly groceries across insert groups on workerd", async ({
+  request,
+}) => {
+  const start = "2035-01-01";
+  const listId = crypto.randomUUID();
+  const mealId = crypto.randomUUID();
+  const ingredients = Array.from({ length: 17 }, (_, index) => `Ingredient ${index + 1}`);
+  const list = await request.post("/api/lists", { data: { id: listId, name: "Groceries" } });
+
+  const meal = await request.post("/api/meals", {
+    data: { id: mealId, name: "Stew", ingredients },
+  });
+
+  await expect(list).toBeOK();
+  await expect(meal).toBeOK();
+
+  const slot = `/api/dinners/${start}`;
+  const { version } = await (await request.get(slot)).json();
+  const planned = await request.put(slot, { data: { version, dinner: { kind: "meal", mealId } } });
+  await expect(planned).toBeOK();
+
+  const reviewRequest = { start, listId, pantryExcludedIds: [] };
+
+  const reviewResponse = await request.post("/api/dinner-groceries/review", {
+    data: reviewRequest,
+  });
+
+  await expect(reviewResponse).toBeOK();
+  const review: WeekGroceriesReview = await reviewResponse.json();
+
+  const sources = review.ingredients.flatMap(({ text, sources }) =>
+    sources.map(({ id }) => ({ id, text })),
+  );
+
+  expect(sources.map(({ text }) => text)).toEqual(ingredients);
+  const selected = sources.toReversed();
+
+  const data = {
+    ...reviewRequest,
+    requestId: crypto.randomUUID(),
+    reviewVersion: review.reviewVersion,
+    selectedIds: selected.map(({ id }) => id),
+  };
+
+  const commit = () => request.post("/api/dinner-groceries/commit", { data });
+  const committed = await commit();
+  await expect(committed).toBeOK();
+  const receipt: WeekGroceriesReceipt = await committed.json();
+  expect(receipt.listId).toBe(listId);
+  expect(receipt.added.map(({ ingredientId }) => ingredientId)).toEqual(data.selectedIds);
+
+  const replay = await commit();
+  await expect(replay).toBeOK();
+  expect(await replay.json()).toEqual(receipt);
+
+  const saved = await request.get(`/api/lists/${listId}`);
+  await expect(saved).toBeOK();
+  const { items }: typeof SharedListDetail.Type = await saved.json();
+  expect(items.map(({ id }) => id)).toEqual(receipt.added.map(({ itemId }) => itemId));
+  expect(items.map(({ text }) => text)).toEqual(selected.map(({ text }) => text));
 });
 
 test("guards countdown edits and replays deletes on workerd", async ({ request }) => {
