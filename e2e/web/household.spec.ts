@@ -1968,11 +1968,33 @@ test.describe("Calendar month view", () => {
     const january = month.getByRole("grid", { name: "January 2027" });
     const brunch = december.getByRole("button", { name: /^New Year brunch,/ });
     const monthRadio = page.getByRole("radio", { name: "Month", exact: true });
+    const views = page.getByRole("radiogroup", { name: "Calendar view" }).getByRole("radio");
 
     await expect(monthRadio).toBeChecked();
     await page.setViewportSize({ width: 320, height: 640 });
     await expect(brunch).toBeVisible();
     await expectNoPageOverflow(page);
+    await expect(views).toHaveText(["Agenda", "Day", "Week", "Month"]);
+    await page.evaluate(() => document.fonts.ready);
+
+    const narrowViews = await views.evaluateAll((radios) =>
+      radios.map((radio) => {
+        const { top, left, width, height } = radio.getBoundingClientRect();
+
+        return { top, left, width, height };
+      }),
+    );
+
+    expect(new Set(narrowViews.map(({ top }) => top)).size).toBe(2);
+    expect(narrowViews[0]?.top).toBe(narrowViews[1]?.top);
+    expect(narrowViews[2]?.top).toBe(narrowViews[3]?.top);
+    expect(narrowViews[0]?.left).toBe(narrowViews[2]?.left);
+    expect(narrowViews[1]?.left).toBe(narrowViews[3]?.left);
+
+    for (const { width, height } of narrowViews) {
+      expect(width).toBeGreaterThanOrEqual(56);
+      expect(height).toBeGreaterThanOrEqual(56);
+    }
 
     for (const name of [
       "Thursday, December 31, 2026",
@@ -1986,6 +2008,13 @@ test.describe("Calendar month view", () => {
     }
 
     await page.setViewportSize({ width: 1000, height: 900 });
+
+    const wideViewRows = await views.evaluateAll((radios) =>
+      radios.map((radio) => radio.getBoundingClientRect().top),
+    );
+
+    expect(new Set(wideViewRows).size).toBe(1);
+
     await expect(december.getByRole("button", { name: /^November market,/ })).toBeVisible();
     await expect(brunch).toBeVisible();
 
