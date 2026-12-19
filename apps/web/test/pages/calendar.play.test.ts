@@ -1323,3 +1323,43 @@ it.effect("keeps a selected preparation chore for review after a peer changes th
     );
   }),
 );
+
+it.effect.each(["day", "week"] as const)(
+  "keeps the %s schedule actionable after a household time zone change",
+  (calendarView) =>
+    Effect.gen(function* () {
+      const route = AppRoute.Calendar({ search: { ...search, calendarView } });
+      const updated = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+      const first = timed("Morning practice", `${date}T16:00:00Z`, `${date}T17:00:00Z`);
+      const next = timed("Afternoon practice", `${date}T18:00:00Z`, `${date}T19:00:00Z`);
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, { route, timeZone: "UTC" });
+        yield* play.expect(button(/Morning practice/u)).toExist();
+        yield* play.click(
+          button(calendarDateLabel(date, Intl.DateTimeFormat().resolvedOptions().locale)),
+        );
+        yield* play.expect(Locator.inside(dayDialog, button("Morning practice"))).toExist();
+        play.root.setProps({ route, timeZone: "America/New_York" });
+        yield* Deferred.succeed(updated, [next]);
+        const listed = Locator.inside(dayDialog, button("Afternoon practice"));
+        yield* play.expect(listed).toHaveAttributes({ disabled: false });
+        yield* play.click(listed);
+        yield* play.expect(HtmlLocator.role("dialog", { name: "Afternoon practice" })).toExist();
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, url: AppRoute.print(route) }),
+            RefreshCalendar.layer,
+            editorLayer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed(calendars)),
+            ListMembers.toLayer(() => Effect.succeed(household)),
+            ListEventOccurrences.toLayer(({ timeZone }) =>
+              timeZone === "UTC" ? Effect.succeed([first]) : Deferred.await(updated),
+            ),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(Layer.merge(TestHost.layer(), TestMediaQueries.layer))),
+);

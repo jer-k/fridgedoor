@@ -151,7 +151,8 @@ function reconciledTimeDetails(
 
   if (model.index !== period.index && !retained) return null;
 
-  if (selection.occurrence === undefined) return selection;
+  if (selection.occurrence === undefined)
+    return changedZone ? { ...selection, timeZone: props.timeZone } : selection;
 
   if (changedZone && !retained) return null;
 
@@ -284,9 +285,11 @@ export const CalendarTimeViewsNoDeps = Html.component({
       const period = calendarPeriod($.props.date, $.props.dayCount);
       const result = periodResult($.props, $.queries.occurrences, period, period.index);
 
-      const snapshot = settledOccurrences(result)?.find(
-        (item) => calendarOccurrenceId(item) === occurrence,
-      );
+      const snapshot =
+        result &&
+        AsyncResult.getOrElse(result, () => []).find(
+          (item) => calendarOccurrenceId(item) === occurrence,
+        );
 
       return $.model.selection === null || snapshot === undefined
         ? $.model
@@ -422,7 +425,6 @@ export const CalendarTimeViewsNoDeps = Html.component({
                         h.button
                           .class("calendar-action")
                           .attr("type", "button")
-                          .disabled(pending)
                           .on("click", Message.SelectedListedEvent({ occurrence: id }))
                           .children(item.event.title.trim() || "Untitled event"),
                       );
