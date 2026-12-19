@@ -372,6 +372,7 @@ export const TodayDashboardNoDeps = Html.component({
     taskViewId: Schema.optional(Schema.String),
     taskBoardHref: Schema.optional(Schema.String),
     showKitchenTimers: Schema.optional(Schema.Boolean),
+    showAnnouncements: Schema.optional(Schema.Boolean),
   }),
   model: Schema.Struct({
     visible: Schema.Boolean,
@@ -384,7 +385,7 @@ export const TodayDashboardNoDeps = Html.component({
   }),
   message: Message,
   events: TodayFilterEvents,
-  slots: ["kitchenTimers"],
+  slots: ["kitchenTimers", "announcements"],
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
@@ -982,6 +983,7 @@ export const TodayDashboardNoDeps = Html.component({
             }),
         ),
         calendar(),
+        h.props.showAnnouncements && h.slots.announcements,
       );
   },
 });

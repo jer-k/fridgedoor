@@ -52,3 +52,19 @@ requests and rejected writes leave the stream unchanged.
 The [MCP tools](mcp.md#tools-by-area) use the same contract. The
 `announcements_list` tool returns an `announcements` array in its result
 object. Successful deletion returns `{ "ok": true }`.
+
+## On Today
+
+Use **Post** to share a note. Today previews up to two pinned
+notes, or one note when there are no pins. **View all** opens the full list
+with Edit, Pin or Unpin, and Remove controls. Remove asks for confirmation.
+
+Open drafts stay in place while other devices post or edit. When the note
+you are editing changes, **Use current text** replaces the editor text with
+the displayed version. If you made changes, **Keep my draft** keeps your text
+and lets you save it against the version you reviewed. If the note was
+deleted while you were editing, you can keep your draft as a new post.
+When loading fails, Today marks the last loaded notes as possibly out of date.
+Open the list and choose **Retry loading** to refresh them.
+While offline, you can type a draft and send it after reconnecting. When
+a change cannot be confirmed, **Retry change** resends the same request.

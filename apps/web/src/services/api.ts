@@ -96,6 +96,14 @@ export class CountdownsApi extends Context.Service<CountdownsApi, AreaClient<"co
   static readonly layer = Layer.effect(this, areaClient("countdowns"));
 }
 
+/** Shared household announcements. */
+export class AnnouncementsApi extends Context.Service<
+  AnnouncementsApi,
+  AreaClient<"announcements">
+>()("fridgedoor/AnnouncementsApi") {
+  static readonly layer = Layer.effect(this, areaClient("announcements"));
+}
+
 /** Kitchen timers. */
 export class KitchenTimersApi extends Context.Service<
   KitchenTimersApi,

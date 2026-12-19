@@ -45,6 +45,7 @@ const appSpecs = [
   "kitchen-timers.spec.ts",
   "departure-preparation.spec.ts",
   "countdowns.spec.ts",
+  "announcements.spec.ts",
   "tonight.spec.ts",
   "meal-groceries.spec.ts",
 ];
