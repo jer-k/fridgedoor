@@ -31,6 +31,7 @@ export interface ViewSwitcherOptions<M> {
 
 /**
  * Draw an Orchard radio group that follows the surrounding density and reading direction.
+ * The four-view layout wraps in pairs based on the space available to the group.
  * Set `data-density="wall"` on the surrounding region for larger text and touch targets.
  *
  * @example
@@ -50,15 +51,23 @@ export function ViewSwitcher<M>(h: Html.H<M>, options: ViewSwitcherOptions<M>) {
     key: options.key,
     props: { value: options.value, items: availableItems },
     onEmit: { Picked: ({ value }) => options.onPick(value) },
-    view: (group) =>
-      group
-        .root(h.div.class("fd-view-switcher").attr("aria-label", label))
-        .children(
-          availableItems.map(({ value }) =>
-            group
-              .radio({ element: h.button.class("fd-view-switcher-radio"), value })
-              .children(labels[value]),
-          ),
-        ),
+    view: (group) => {
+      const radios = availableItems.map(({ value }) =>
+        group
+          .radio({ element: h.button.class("fd-view-switcher-radio"), value })
+          .children(labels[value]),
+      );
+
+      const root = group.root(h.div.class("fd-view-switcher").attr("aria-label", label));
+
+      return root.children(
+        radios.length === 4
+          ? [
+              h.div.class("fd-view-switcher-pair").children(radios.slice(0, 2)),
+              h.div.class("fd-view-switcher-pair").children(radios.slice(2)),
+            ]
+          : radios,
+      );
+    },
   });
 }

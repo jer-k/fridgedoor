@@ -10,6 +10,14 @@
   background: var(--fd-orchard-surface);
 }
 
+.fd-view-switcher-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  inline-size: min-content;
+  flex: 1 0 auto;
+  gap: inherit;
+}
+
 .fd-view-switcher-radio {
   flex: 1 0 auto;
   box-sizing: border-box;
@@ -21,6 +29,7 @@
   color: var(--fd-orchard-ink);
   background: transparent;
   font: 600 var(--fd-orchard-text-size) / 1.25 var(--fd-orchard-font);
+  white-space: nowrap;
   cursor: pointer;
 }
 
