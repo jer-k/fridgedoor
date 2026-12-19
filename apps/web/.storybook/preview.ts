@@ -3,6 +3,8 @@ import "../src/styles.css";
 import "@fridgedoor/calendar/ui/base.css";
 import "@fridgedoor/calendar/ui/default.css";
 import "../../../packages/calendar/test/ui/month-demo.cases.css";
+import "../../../packages/calendar/test/ui/time-grid.cases.css";
+import pullExample from "../../../packages/components/test/pull-to-refresh.cases.css?inline";
 import marqueeBase from "@fridgedoor/components/marquee/base.css?inline";
 import pagerBase from "@fridgedoor/components/pager/base.css?inline";
 import swipeActionsBase from "@fridgedoor/components/swipe-actions/base.css?inline";
@@ -39,7 +41,7 @@ const componentStyles = styleLayers({
     lightbox: lightboxBase,
     "dashboard-grid": dashboardGridBase,
     "overflow-group": overflowGroupBase,
-    "pull-to-refresh": pullToRefreshBase,
+    "pull-to-refresh": [pullToRefreshBase, pullExample].join("\n"),
     "flip-clock": flipClockBase,
   },
   themes: {

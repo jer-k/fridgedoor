@@ -23,7 +23,9 @@ const meta: Meta<Args> = {
   component: headlessStory(TimeGrid, (h, timeGrid, { globals }) =>
     h.div
       .style({ display: "grid", height: "min(90dvh, 1000px)" })
-      .children(TimeGridMarkup(h, timeGrid, globals["density"] === "wall" ? "wall" : "standard")),
+      .children(
+        TimeGridMarkup(h, timeGrid, globals["density"] === "wall" ? "wall" : "standard", true),
+      ),
   ),
   args: { clock: "Monday 10:15" },
   parameters: {

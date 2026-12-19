@@ -54,6 +54,8 @@ const workbenchDefaults = [
 
 const workbenchFixtures = [
   "../../packages/calendar/test/ui/month-demo.cases.css",
+  "../../packages/calendar/test/ui/time-grid.cases.css",
+  "../../packages/components/test/pull-to-refresh.cases.css",
   "/test/workbench/photo-demos.css",
   "../../packages/components/test/carousel.cases.css",
   "../../packages/components/test/overflow-group.cases.css",

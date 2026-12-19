@@ -18,7 +18,7 @@ const OrchardMiniMonthExample = Html.component({
     RequestedMonth: ($, { month }) => $.evolve({ month }),
   },
   view: (h, model) =>
-    h.main(
+    h.main.class("orchard-mini-month-example").children(
       MiniMonth(h, {
         props: { ...h.props, ...model },
         onEmit: {
