@@ -54,6 +54,7 @@ export const displayTools = [
       colorScheme: "Follow the display's device preference with system, or choose light or dark.",
       palette: "Choose orchard (default), cider, plum or slate.",
     },
+    destructive: true,
     idempotent: true,
     conflictAdvice:
       "Call displays_get_appearance for this ID, review the latest appearance and use its revision if you still intend to make the change.",

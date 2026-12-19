@@ -83,7 +83,8 @@ with an `operationId`. `departure_preparation_set_completion` requires an
 `operationId`. Timer starts use the timer ID, and timer transitions use the
 observed revision. Dinner writes preserve the date, body and revision on
 retry. Display appearance writes reuse the display ID, appearance revision,
-scheme and palette. See [displays](displays.md). Announcement creation reuses the ID and original text. Edits, pin
+scheme and palette. See [displays](displays.md). Announcement creation
+reuses the ID and original text. Edits, pin
 changes and deletion reuse the original arguments and version. See
 [announcements](announcements.md), [lists](lists.md), [dinners](dinners.md), [task completions](task-completions.md),
 [departure preparation](departure-preparation.md) and [timers](kitchen-timers.md).

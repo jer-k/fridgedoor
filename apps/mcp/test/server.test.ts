@@ -69,7 +69,7 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
     assert.include(hints("displays_get_appearance"), { readOnlyHint: true, openWorldHint: false });
     assert.include(hints("displays_set_appearance"), {
       readOnlyHint: false,
-      destructiveHint: false,
+      destructiveHint: true,
       idempotentHint: true,
       openWorldHint: false,
     });
