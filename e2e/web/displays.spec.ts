@@ -300,6 +300,16 @@ isolatedTest(
       try {
         const start = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
         const end = { x: start.x, y: target.y + target.height * 0.8 };
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        await page.mouse.move(end.x, end.y, { steps: 5 });
+        await expect(handle).toHaveAttribute("aria-pressed", "true");
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+        await expect(dialog).toBeVisible();
+        await expect(rows.first()).toContainText("Weather");
+        await expect(save).toBeDisabled();
+
         await session.send("Input.dispatchTouchEvent", {
           type: "touchStart",
           touchPoints: [start],
