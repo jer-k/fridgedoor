@@ -380,6 +380,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
     const calendar = event && calendarsById.get(event.event.calendarId);
     const travel = eventTravelEditor(h, event, pending);
+
     const preparation = eventPreparationEditor(
       h,
       event,
@@ -388,6 +389,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
       pending,
       h.props.zoneReview,
     );
+
     const openerId = selection === null ? undefined : triggerId(activeDay, selection.trigger);
 
     const dayItems =

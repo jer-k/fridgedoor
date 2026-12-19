@@ -17,7 +17,9 @@ export function zoneReviewBlocked(
   }: { readonly timeZone: string; readonly zoneReview?: typeof ZoneReview.Type | undefined },
 ) {
   if (rejected === null) return false;
+
   if (zoneReview === undefined || rejected.version === undefined)
     return rejected.timeZone === timeZone;
+
   return !zoneReview.confirmed || zoneReview.version <= rejected.version;
 }

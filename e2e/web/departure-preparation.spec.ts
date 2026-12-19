@@ -801,4 +801,69 @@ for (const surface of ["Today", "Calendar"] as const) {
       release.resolve();
     }
   });
+  test(`${surface} requires a fresh check-off after a rejected zone is restored`, async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const url = await seed(request, emptyHousehold, 1);
+    const prepUrl = `${url}/preparation`;
+    await link(request, prepUrl, task.id);
+    await page.clock.install({ time: evening.epochMilliseconds - 1000 });
+    await page.clock.pauseAt(evening.epochMilliseconds);
+    const ready = page.waitForResponse(`${emptyHousehold}/api/changes`);
+    const today = surface === "Today";
+    const path = today ? "/today" : `/calendar?date=${date}&calendarView=agenda`;
+    await page.goto(emptyHousehold + path);
+    await ready;
+    await page.getByRole("button", { name: today ? "Prep: 0/1 done" : /Swim lesson/u }).tap();
+    await page.clock.runFor(34);
+    const panel = page.getByRole(today ? "dialog" : "region", { name: "Departure preparation" });
+    const complete = panel.getByRole("button", { name: "Check off Pack swim bag · Robin" });
+    await expect(complete).toBeEnabled();
+
+    const hold = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const completion = `${prepUrl}/*/completion`;
+    const setting = `${emptyHousehold}/api/household/time-zone`;
+    const writes: string[] = [];
+    await page.route(completion, async (route) => {
+      const body = Schema.decodeUnknownSync(PreparationCompletion)(route.request().postDataJSON());
+      writes.push(body.operationId);
+      started.resolve();
+      await hold.promise;
+      await route.continue();
+    });
+    const denied = page.waitForResponse(completion);
+
+    try {
+      await complete.tap();
+      await started.promise;
+      const switched = page.waitForResponse((r) => r.url() === setting && r.ok());
+      await expect(
+        await request.put(setting, { data: { timeZone: "America/Denver", version: 0 } }),
+      ).toBeOK();
+      await switched;
+    } finally {
+      hold.resolve();
+    }
+
+    expect((await denied).status()).toBe(409);
+    const alert = panel.getByText(/household time zone changed/i);
+    await expect(alert).toBeVisible();
+    await expect(complete).toBeEnabled();
+    const reset = page.waitForResponse((r) => r.url() === setting && r.ok());
+    await expect(await request.put(setting, { data: { timeZone: null, version: 1 } })).toBeOK();
+    await reset;
+    await expect(page.getByRole("button", { name: "Refresh time zone" })).toHaveCount(0);
+    await expect(alert).toBeVisible();
+    await expect(complete).toBeEnabled();
+    expect(writes).toHaveLength(1);
+    const accepted = page.waitForResponse(completion);
+    await complete.tap();
+    expect((await accepted).status()).toBe(200);
+    await expect(panel.getByRole("button", { name: "Undo Pack swim bag · Robin" })).toBeEnabled();
+    expect(writes).toHaveLength(2);
+    expect(writes[1]).not.toBe(writes[0]);
+  });
 }

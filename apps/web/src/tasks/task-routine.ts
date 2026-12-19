@@ -349,8 +349,10 @@ export const TaskRoutineNoDeps = Routine.make({
     const loading = results.some((result) => AsyncResult.isInitial(result));
     const unavailable = results.some((result) => AsyncResult.isFailure(result));
     const busy = model.pending !== null || results.some((result) => result.waiting);
+
     const timeZoneBlocked =
       zoneReviewBlocked(model.rejectedTimeZone, h.props) || currentResult(routine) === undefined;
+
     const stepBlocked = busy || timeZoneBlocked;
 
     const data = AsyncResult.isSuccess(routine) ? routine.value : undefined;

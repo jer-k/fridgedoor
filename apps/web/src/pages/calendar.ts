@@ -292,6 +292,7 @@ const DayAgenda = Html.component({
     const ownerId = calendar?.ownerId;
     const owner = ownerId == null ? ownerId : membersById.get(ownerId);
     const travel = eventTravelEditor(h, occurrence, pending);
+
     const preparation = eventPreparationEditor(
       h,
       occurrence,

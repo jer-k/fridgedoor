@@ -290,12 +290,18 @@ test("keeps a rejected Today check-off visible when the new zone has already mov
   await expect(page.getByText(/household time zone changed/i)).toBeVisible();
   await expect(toggle).not.toBeChecked();
   expect(zones).toEqual(["Pacific/Honolulu"]);
+  const returned = page.waitForResponse(`${origin}/api/dinners/2032-03-14`);
+  await setZone(request, origin, null, 1);
+  await returned;
+  await expect(toggle).toBeEnabled();
+  await expect(page.getByText(/household time zone changed/i)).toBeVisible();
+  expect(zones).toEqual(["Pacific/Honolulu"]);
   const saved = page.waitForResponse((r) => r.url().includes("/api/task-completions?") && r.ok());
   await toggle.tap();
   await saved;
   await expect(page.getByText(/household time zone changed/i)).toBeHidden();
   await expect(toggle).toHaveCount(0);
-  expect(zones).toEqual(["Pacific/Honolulu", eastern]);
+  expect(zones).toEqual(["Pacific/Honolulu", "Pacific/Honolulu"]);
 });
 
 test("reports a stale routine check-off for the same person even when their new day is empty", async ({
@@ -338,6 +344,9 @@ test("reports a stale routine check-off for the same person even when their new 
   await rejected;
   await expect(alert).toContainText(/time zone changed/i);
   await expect(empty).toBeVisible();
+  await setZone(request, origin, eastern, 2);
+  await expect(mark).toBeEnabled();
+  await expect(alert).toContainText(/time zone changed/i);
   await dialog.getByRole("button", { name: "Change person" }).tap();
   await dialog.getByRole("button", { name: "Max", exact: true }).tap();
   await expect(empty).toBeVisible();

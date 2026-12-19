@@ -55,8 +55,14 @@ Household star review shows completion times in the effective zone. The
 night schedule and dimmed clock continue to follow the device clock.
 
 If another device saves while you are editing, review the current setting
-and select **Keep my choice** to keep your choice before saving. If
+and select **Keep my choice** before saving over the newer version. If
 the save response is lost, the panel checks the latest setting and can
 retry the same request. A failed first read pauses date-dependent pages
-until retry succeeds. The app also retries failed reads after 30 seconds. After a successful read, a refresh failure leaves
-the last known zone visible with a retry control.
+until retry succeeds. The app also retries failed reads after 30 seconds.
+After a successful read, a refresh failure leaves the last known zone
+visible with a retry control.
+
+A time-zone rejection leaves a notice while the app checks the saved
+revision and reloads the relevant chores or checklist. Even if a peer has
+already switched the zone back, review the refreshed day and check off
+the chore again. The app never repeats a rejected action automatically.

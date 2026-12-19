@@ -470,6 +470,7 @@ export const TodayDashboardNoDeps = Html.component({
       query: ListTaskOccurrences,
       args: (context) => {
         const query = todayQuery(context);
+
         return query && { ...query, zoneVersion: context.props.zoneReview?.version };
       },
       onChange: (result) => (result.waiting ? undefined : Message.SettledChoreRead()),

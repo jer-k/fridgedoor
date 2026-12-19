@@ -74,6 +74,7 @@ export const AppNoDeps = Html.component({
                 state.saved === null
                   ? undefined
                   : { version: state.saved.version, confirmed: !state.waiting && !state.failed };
+
               const content = AppRoute.match(route, {
                 Home: (route) => HomePage(h, { key: AppRoute.print(route), props: { route } }),
                 Today: (route) =>
