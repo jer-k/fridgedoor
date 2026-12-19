@@ -2039,6 +2039,32 @@ test.describe("Wall idle return", () => {
       .getByRole("link", { name })
       .press("Enter");
 
+  async function trackIdleDeadlines(page: Page) {
+    await page.addInitScript((idleMs) => {
+      document.addEventListener(
+        "readystatechange",
+        () => {
+          const browser: Window = window;
+          const schedule = browser.setTimeout.bind(browser);
+          let idleDeadlines = 0;
+
+          browser.setTimeout = (callback, delay, ...args) => {
+            const timer = schedule(callback, delay, ...args);
+
+            if (delay === idleMs)
+              document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
+
+            return timer;
+          };
+        },
+        { once: true },
+      );
+    }, idleMs);
+  }
+
+  const readIdleDeadlines = async (page: Page) =>
+    Number(await page.locator("html").getAttribute("data-e2e-idle-deadlines"));
+
   async function enable(page: Page, origin: string) {
     await page.goto(`${origin}/settings${search}`);
     await expect(preference(page)).toBeEnabled();
@@ -2109,8 +2135,13 @@ test.describe("Wall idle return", () => {
     await page.clock.fastForward(idleMs + 1_000);
     await expect(page).toHaveURL(normal);
 
+    await trackIdleDeadlines(page);
     await page.goto(tasks);
     await expect(page.getByRole("button", { name: "Water the plants", exact: true })).toBeVisible();
+    await test.step("Wait for the wall Tasks idle deadline", async () => {
+      await expect(page.locator("[data-idle-zone]")).toBeVisible();
+      await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(0);
+    });
     await page.clock.runFor(500);
     await page.clock.fastForward(idleMs + 1_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
@@ -2383,26 +2414,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
-    await page.addInitScript((idleMs) => {
-      document.addEventListener(
-        "readystatechange",
-        () => {
-          const browser: Window = window;
-          const schedule = browser.setTimeout.bind(browser);
-          let idleDeadlines = 0;
-
-          browser.setTimeout = (callback, delay, ...args) => {
-            const timer = schedule(callback, delay, ...args);
-
-            if (delay === idleMs)
-              document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
-
-            return timer;
-          };
-        },
-        { once: true },
-      );
-    }, idleMs);
+    await trackIdleDeadlines(page);
     await enable(page, emptyHousehold);
     const tasks = `${emptyHousehold}/tasks${search}`;
     await openPage(page, "Tasks");
@@ -2417,9 +2429,6 @@ test.describe("Wall idle return", () => {
     const actions = page.getByRole("button", { name: "Actions for Water the plants for Ada" });
     const idleZone = page.locator("[data-idle-zone]");
 
-    const readIdleDeadlines = async () =>
-      Number(await page.locator("html").getAttribute("data-e2e-idle-deadlines"));
-
     let deadlinesWhileHeld: number;
 
     try {
@@ -2432,7 +2441,7 @@ test.describe("Wall idle return", () => {
       await page.clock.fastForward(idleMs + 1_000);
       await expect(page).toHaveURL(tasks);
       await expect(idleZone).toHaveCount(0);
-      deadlinesWhileHeld = await readIdleDeadlines();
+      deadlinesWhileHeld = await readIdleDeadlines(page);
     } finally {
       heldCompletion.resolve();
     }
@@ -2441,7 +2450,7 @@ test.describe("Wall idle return", () => {
     await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
     await test.step("Wait for the restarted idle deadline", async () => {
       await expect(idleZone).toBeVisible();
-      await expect.poll(readIdleDeadlines).toBeGreaterThan(deadlinesWhileHeld);
+      await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
     });
     await page.clock.fastForward(idleMs - 1_000);
     await expect(page).toHaveURL(tasks);
