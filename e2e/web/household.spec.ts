@@ -32,6 +32,45 @@ async function expectNoPageOverflow(page: Page) {
   ).toBeLessThanOrEqual(0);
 }
 
+async function expectCompactNavigation(navigation: Locator) {
+  const links = navigation.getByRole("link");
+  await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]);
+  await expect(navigation).toHaveCSS("position", "fixed");
+  await expect(navigation).toHaveCSS("bottom", "0px");
+  await navigation.evaluate(async () => {
+    await document.fonts.ready;
+  });
+
+  const boxes = await links.evaluateAll((anchors) =>
+    anchors.map((anchor) => {
+      const { x, y, width, height } = anchor.getBoundingClientRect();
+
+      return { x, y, width, height, tabIndex: anchor.tabIndex };
+    }),
+  );
+
+  for (const [index, box] of boxes.entries()) {
+    const link = links.nth(index);
+    await expect(link).toBeInViewport({ ratio: 1 });
+    await expect(link).toHaveCSS("font-size", "16px");
+    expect(box.tabIndex).toBe(0);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y).toBe(boxes[index < 3 ? 0 : 3]!.y);
+
+    if (index < 3) {
+      const below = boxes[index + 3]!;
+      expect(below.x).toBe(box.x);
+      expect(below.y - box.y - box.height).toBeGreaterThanOrEqual(4);
+    }
+
+    if (index % 3 !== 0) {
+      const previous = boxes[index - 1]!;
+      expect(box.x - previous.x - previous.width).toBeGreaterThanOrEqual(4);
+    }
+  }
+}
+
 test.describe("Shared lists", () => {
   test("holds the initial list and its draft when an earlier list arrives", async ({
     page,
@@ -93,28 +132,7 @@ test.describe("Shared lists", () => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.goto(`${emptyHousehold}/tasks?view=by-person`);
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
-    const links = navigation.getByRole("link");
-
-    await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]);
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-    });
-
-    const targets = await links.evaluateAll((elements) =>
-      elements.map((element) => {
-        const { width, height, top } = element.getBoundingClientRect();
-
-        return { width, height, top, fontSize: getComputedStyle(element).fontSize };
-      }),
-    );
-
-    for (const { width, height, top, fontSize } of targets) {
-      expect(width).toBeGreaterThanOrEqual(44);
-      expect(height).toBeGreaterThanOrEqual(44);
-      expect(top).toBe(targets[0]?.top);
-      expect(fontSize).toBe("16px");
-    }
-
+    await expectCompactNavigation(navigation);
     await expectNoPageOverflow(page);
     await navigation.getByRole("link", { name: "Lists" }).tap();
     await expect(page).toHaveURL(`${emptyHousehold}/lists?view=by-person`);
@@ -328,21 +346,11 @@ test.describe("Meals planner", () => {
     await page.goto(`${emptyHousehold}/meals?view=by-person&date=${date}`);
 
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
-    const links = await navigation.getByRole("link").all();
-    const mealsLink = navigation.getByRole("link", { name: "Meals" });
-
-    await expect(mealsLink).toHaveAttribute("aria-current", "page");
-    const top = await mealsLink.evaluate((link) => link.getBoundingClientRect().top);
-
-    for (const link of links) {
-      await expect(link).toBeInViewport({ ratio: 1 });
-      await expect(link).toHaveCSS("font-size", "16px");
-      const bounds = await link.boundingBox();
-
-      expect(bounds).toMatchObject({ y: top });
-      expect(bounds?.width).toBeGreaterThanOrEqual(44);
-      expect(bounds?.height).toBeGreaterThanOrEqual(44);
-    }
+    await expect(navigation.getByRole("link", { name: "Meals" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expectCompactNavigation(navigation);
 
     const plan = page.getByRole("region", { name: "Dinner plan" });
 
@@ -1381,22 +1389,7 @@ test.describe("Calendar Agenda route", () => {
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
     const calendarLink = navigation.getByRole("link", { name: "Calendar" });
     await expect(calendarLink).toHaveAttribute("aria-current", "page");
-    await expect(navigation).toHaveCSS("position", "fixed");
-    await expect(navigation).toHaveCSS("bottom", "0px");
-    const calendarTop = await calendarLink.evaluate((link) => link.getBoundingClientRect().top);
-
-    for (const name of ["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]) {
-      const link = navigation.getByRole("link", { name, exact: true });
-
-      await expect(link).toBeInViewport({ ratio: 1 });
-      const bounds = await link.boundingBox();
-
-      expect(bounds!.y).toBe(calendarTop);
-      expect(bounds!.width).toBeGreaterThanOrEqual(44);
-      expect(bounds!.height).toBeGreaterThanOrEqual(44);
-      await expect(link).toHaveCSS("font-size", "16px");
-    }
-
+    await expectCompactNavigation(navigation);
     await expectNoPageOverflow(page);
 
     await page.goto(`${emptyHousehold}/?view=by-person&density=wall`);
