@@ -681,11 +681,15 @@ it.effect(
 
         setting = { timeZone: "America/New_York", version: 2 };
         yield* notifyPeerChange;
+        yield* Effect.yieldNow;
+        yield* TestHost.settle;
         yield* play.expect(todayDate).toHaveAttribute("datetime", "2026-11-01");
         yield* play.expect(dinner).toHaveAttribute("href", "/meals?date=2026-11-01");
 
         setting = null;
         yield* notifyPeerChange;
+        yield* Effect.yieldNow;
+        yield* TestHost.settle;
         yield* play.expect(retry).toExist();
         yield* play.expect(todayDate).toHaveAttribute("datetime", "2026-11-01");
       }).pipe(

@@ -290,8 +290,11 @@ test("keeps a rejected Today check-off visible when the new zone has already mov
   await expect(page.getByText(/household time zone changed/i)).toBeVisible();
   await expect(toggle).not.toBeChecked();
   expect(zones).toEqual(["Pacific/Honolulu"]);
+  const saved = page.waitForResponse((r) => r.url().includes("/api/task-completions?") && r.ok());
   await toggle.tap();
-  await expect(toggle).toBeChecked();
+  await saved;
+  await expect(page.getByText(/household time zone changed/i)).toBeHidden();
+  await expect(toggle).toHaveCount(0);
   expect(zones).toEqual(["Pacific/Honolulu", eastern]);
 });
 

@@ -238,6 +238,7 @@ it.effect.each(["Asia/Tokyo", "America/Los_Angeles", null] as const)(
   (timeZone) =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(CalendarSettingsNoDeps, { live: false, timeZone });
+      scene.loaded("members", []);
       const lastSyncAt = "2026-12-10T20:00:00Z";
 
       scene.loaded("calendars", [

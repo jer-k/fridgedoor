@@ -160,6 +160,7 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
       yield* Deferred.fail(write, "time-zone-changed");
       yield* play.expect(alert).toHaveText(/household time zone changed/);
       yield* play.click(mark);
+      yield* play.expectIgnored();
       expect(writes).toBe(1);
 
       play.root.setProps({ ...props, now: null, timeZone: "America/New_York" });

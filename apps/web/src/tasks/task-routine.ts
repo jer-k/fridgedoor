@@ -227,7 +227,9 @@ export const TaskRoutineNoDeps = Routine.make({
         ? $.model
         : $.evolve({ open: true }).run(RefreshRoutine.make()),
     RequestedClose: ($) =>
-      $.model.pending ? $.model : $.evolve({ open: false, memberId: null, error: null }),
+      $.model.pending
+        ? $.model
+        : $.evolve({ open: false, memberId: null, error: null, rejectedTimeZone: null }),
     PickedMember: ($, { memberId }) =>
       !$.model.open ||
       $.model.memberId !== null ||
@@ -236,11 +238,11 @@ export const TaskRoutineNoDeps = Routine.make({
         ? $.model
         : $.evolve({ memberId, error: null }),
     ClickedChangeMember: ($) =>
-      $.model.pending ? $.model : $.evolve({ memberId: null, error: null }),
+      $.model.pending ? $.model : $.evolve({ memberId: null, error: null, rejectedTimeZone: null }),
     LoadedMembers: ($, { ids }) =>
       $.model.memberId === null || ids.includes($.model.memberId)
         ? $.model
-        : $.evolve({ memberId: null, error: null }),
+        : $.evolve({ memberId: null, error: null, rejectedTimeZone: null }),
     ClickedStepAction: ($, { _tag, ...action }) => {
       const { now, timeZone } = $.props;
       const { open, memberId, pending, rejectedTimeZone } = $.model;
@@ -268,7 +270,7 @@ export const TaskRoutineNoDeps = Routine.make({
 
       const scope = { day: action.day, memberId: action.memberId, timeZone };
 
-      return $.evolve({ pending: scope, error: null }).run(
+      return $.evolve({ pending: scope, error: null, rejectedTimeZone: null }).run(
         WriteRoutineStep.make(action).pipe(
           Command.match({
             onSuccess: (message) => message,
@@ -298,10 +300,10 @@ export const TaskRoutineNoDeps = Routine.make({
     RejectedWriteTimeZone: ($, message) =>
       $.model.pending === null || !sameWriteScope($.model.pending, message)
         ? $.model
-        : $.evolve({ pending: null, rejectedTimeZone: message.timeZone }).run(
-            RefreshHouseholdTimeZone.make().pipe(Command.asNoop),
-            RefreshRoutine.make(),
-          ),
+        : $.evolve({
+            pending: null,
+            rejectedTimeZone: message.memberId === $.model.memberId ? message.timeZone : null,
+          }).run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop), RefreshRoutine.make()),
     DismissedTimeZoneError: ($) =>
       $.model.rejectedTimeZone === $.props.timeZone
         ? $.model

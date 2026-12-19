@@ -602,6 +602,7 @@ export const TodayDashboardNoDeps = Html.component({
 
       return $.evolve({
         pendingChores: [...pendingChores, slotId],
+        rejectedChoreTimeZone: null,
         choreError: choreError?.slotId === slotId ? null : choreError,
       }).run(
         WriteTodayChore.make({

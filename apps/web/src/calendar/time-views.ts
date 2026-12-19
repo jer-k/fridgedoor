@@ -466,7 +466,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const root = h.div.class("calendar-time-views").attrs({
       role: "region",
       "aria-label": view === "week" ? "Calendar week" : "Calendar day",
-      tabindex: -1,
+      tabindex: "-1",
       "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
     });
 

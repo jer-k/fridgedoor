@@ -315,7 +315,7 @@ const DayAgenda = Html.component({
     const root = h.div.attrs({
       role: "region",
       "aria-label": "Calendar agenda",
-      tabindex: -1,
+      tabindex: "-1",
       "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
     });
 

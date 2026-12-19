@@ -335,7 +335,7 @@ export const MonthViewNoDeps = Html.component({
     const root = h.div.class("calendar-month-view").attrs({
       role: "region",
       "aria-label": "Calendar month",
-      tabindex: -1,
+      tabindex: "-1",
       "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
     });
 
