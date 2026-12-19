@@ -104,6 +104,7 @@ function todayHttp(
           if (readWeather === undefined) return yield* Effect.die("Unexpected forecast request");
 
           return respond(Response.json(readWeather()));
+        case "/api/announcements":
         case "/api/countdowns":
           return respond(Response.json([]));
         case "/api/calendars":
@@ -156,6 +157,7 @@ it.effect("starts from a Today member link and follows browser back and forward"
       yield* play.expect(person("Ada")).toHaveAttribute("aria-checked", "true");
       yield* play.expect(chore("Chore for ada")).toExist();
       yield* play.expect(chore("Chore for everyone")).toBeAbsent();
+      yield* play.expect(HtmlLocator.role("button", { name: "Post announcement" })).toExist();
       yield* play
         .expect(HtmlLocator.role("button", { name: "Kitchen timers" }))
         .toHaveText("Kitchen timersNo timers");

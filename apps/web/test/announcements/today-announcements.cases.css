@@ -1,0 +1,5 @@
+.announcements-example {
+  container: today / inline-size;
+  max-inline-size: 44rem;
+  margin-inline: auto;
+}
