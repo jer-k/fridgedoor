@@ -27,8 +27,9 @@ If the connection drops during spending, use **Retry redemption**, or
 choose **Retry later** to close the dialog. **Resume redemption** in
 **Member rewards** reopens the original request, even with the rewards
 panel collapsed. New redemptions are paused until this request is resolved.
-A retry reuses the same request ID and reviewed versions so a recorded
-purchase returns the same receipt. The same tab can recover the request
+Retrying resends the original confirmation and spends the stars if the
+first request never reached the server. The same request ID and reviewed
+versions return the original receipt if the stars were already spent. The same tab can recover the request
 after a reload when session storage is available.
 
 See [Member rewards API and spending rules](rewards.md).

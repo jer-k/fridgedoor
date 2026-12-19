@@ -79,6 +79,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   const goal = page.getByRole("combobox", { name: "Reward goal" });
   await expect(goal).toContainText(title);
   await goal.selectOption({ index: 1 });
+  await expect(button("Set goal")).toBeEnabled();
   await button("Set goal").press("Enter");
   await expect(button("Clear goal")).toBeEnabled();
   const review = button("Review redemption");
@@ -135,11 +136,15 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   const time = page.getByRole("list", { name: "Redemption history" }).locator("time");
   await expect(time).toHaveAttribute("datetime", receipt.redeemedAt);
   await expect(time).toHaveText(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: zone,
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(receipt.redeemedAt)),
+    await page.evaluate(
+      ({ zone, instant }) =>
+        new Intl.DateTimeFormat("en-US", {
+          timeZone: zone,
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(new Date(instant)),
+      { zone, instant: receipt.redeemedAt },
+    ),
   );
   expect(await (await request.get(`${origin}/api/member-rewards/ada`)).json()).toMatchObject({
     balance: { earned: 1, spent: 1, available: 0, shortfall: 0 },
@@ -160,12 +165,9 @@ test("requires a fresh confirmation after a second tap and a change during a dis
   const history = `${origin}/api/reward-redemptions`;
   const writes: string[] = [];
   page.on("request", (r) => {
-    if (r.method() === "POST" && r.url() === history) writes.push(r.url());
+    if (r.method() === "POST" && r.url() === history) writes.push(r.postData() ?? "");
   });
   await page.setViewportSize({ width: 390, height: 740 });
-  const now = Date.now();
-  await page.clock.install({ time: now });
-  await page.clock.pauseAt(now + 1000);
   await page.goto(`${origin}/settings`);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Manage rewards").press("Enter");
@@ -200,6 +202,9 @@ test("requires a fresh confirmation after a second tap and a change during a dis
       await button(name).evaluate((el, { x, y }) => el === document.elementFromPoint(x, y), point),
     ).toBe(true);
 
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
   await atPoint("Review redemption");
   await page.touchscreen.tap(point.x, point.y);
   await expect(spend).toBeEnabled();
@@ -247,9 +252,22 @@ test("requires a fresh confirmation after a second tap and a change during a dis
   }
 
   expect(await (await request.get(history)).json()).toEqual([]);
+  await page.route(history, async (route) => {
+    if (route.request().method() === "POST") return route.abort();
+    return route.continue();
+  });
   await spend.tap();
-  await expect(page.getByText("Reward redeemed", { exact: true })).toBeVisible();
+  const retry = button("Retry redemption");
+  await expect(retry).toBeEnabled();
+  await expect(page.getByRole("dialog")).toContainText("Retrying will spend the stars");
   expect(writes).toHaveLength(1);
+  expect(await (await request.get(history)).json()).toEqual([]);
+  await page.unroute(history);
+  await retry.press("Enter");
+  await expect(page.getByText("Reward redeemed", { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toBeTruthy();
+  expect(writes[1]).toBe(writes[0]);
   expect(await (await request.get(history)).json()).toHaveLength(1);
 });
 

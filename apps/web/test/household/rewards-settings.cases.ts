@@ -104,7 +104,7 @@ export function rewardsFixture() {
 
             return respond(
               state.catalogReadFailed
-                ? new Response(null, { status: 503 })
+                ? Response.json({ _tag: "DatabaseUnavailable" }, { status: 503 })
                 : Response.json(state.catalog),
             );
           }
@@ -221,7 +221,7 @@ export function rewardsFixture() {
           state.history = [receipt, ...state.history];
 
           return respond(
-            state.loseResponse ? new Response(null, { status: 503 }) : Response.json(receipt),
+            state.loseResponse ? Response.json({ _tag: "DatabaseUnavailable" }, { status: 503 }) : Response.json(receipt),
           );
         }
 

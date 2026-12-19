@@ -51,7 +51,7 @@ const Redemption = UiSchema.TaggedEnum({
   Sending: { review: Review },
   Unconfirmed: { pending: Pending, deferred: Schema.Boolean },
   Changed: { review: Review },
-  Insufficient: { review: Review, available: Schema.Number },
+  Insufficient: { review: Review, available: Schema.Finite },
   Conflict: { review: Review },
   Confirmed: { receipt: RewardReceipt },
 });
@@ -759,7 +759,7 @@ export const RewardsSettingsNoDeps = Html.component({
 type RewardsH = Html.H<Message> & {
   readonly props: typeof props.Type;
   readonly queries: {
-    readonly members: AsyncResult.AsyncResult<readonly Member[], unknown>;
+    readonly members: AsyncResult.AsyncResult<readonly (typeof Member.Type)[], unknown>;
     readonly catalog: AsyncResult.AsyncResult<readonly Reward[], unknown>;
     readonly account: AsyncResult.AsyncResult<MemberRewards, unknown>;
     readonly accounts: ReadonlyArray<{
@@ -883,8 +883,8 @@ function AccountView(h: RewardsH, model: Model) {
                       h.progress
                         .attrs({
                           "aria-label": "Reward goal progress",
-                          max: goal.reward.starCost,
-                          value: Math.max(0, goal.reward.starCost - goal.starsToGo),
+                          max: String(goal.reward.starCost),
+                          value: String(Math.max(0, goal.reward.starCost - goal.starsToGo)),
                         })
                         .children(
                           goal.starsToGo === 0
@@ -1013,7 +1013,7 @@ function CatalogView(
               "Reward name",
               h.input
                 .ref(RewardName)
-                .attrs({ required: true, maxlength: 120 })
+                .attrs({ required: "", maxlength: "120" })
                 .value(draft.name)
                 .disabled(catalogBusy)
                 .on("input", ({ value }) => Message.ChangedName({ value })),
@@ -1021,7 +1021,7 @@ function CatalogView(
             h.label.class("editor-field").children(
               "Star cost",
               h.input
-                .attrs({ required: true, type: "number", min: 1, max: 2147483647, step: 1 })
+                .attrs({ required: "", type: "number", min: "1", max: "2147483647", step: "1" })
                 .value(draft.cost)
                 .disabled(catalogBusy)
                 .on("input", ({ value }) => Message.ChangedCost({ value })),
@@ -1260,7 +1260,7 @@ function RewardsView(h: RewardsH, model: Model) {
     open ? "Hide rewards" : "Manage rewards",
     Message.ToggledRewards(),
     draft !== null || archive !== null || goalDraft !== null || catalogBusy || goalBusy,
-  ).attrs({ "aria-expanded": String(open), "aria-controls": panelId });
+  ).attrs({ "aria-expanded": open ? "true" : "false", "aria-controls": panelId });
 
   const review =
     redemption === null || confirmed
@@ -1361,7 +1361,7 @@ function RewardsView(h: RewardsH, model: Model) {
                     unconfirmed &&
                       alert(
                         h,
-                        "Couldn’t confirm the redemption. Retry to check the original request.",
+                        "Couldn’t confirm the redemption. Retrying will spend the stars if the first request didn’t go through. They won’t be spent twice.",
                       ),
                     redemption !== null &&
                       Redemption.guards.Changed(redemption) &&
@@ -1416,7 +1416,7 @@ function RewardsView(h: RewardsH, model: Model) {
                         ? reviewStatus
                         : model.confirmationPressIgnored
                           ? unconfirmed
-                            ? "Press Retry redemption again to check the original request."
+                            ? "Press Retry redemption again to resend the same request."
                             : "Press Spend stars again to confirm."
                           : "",
                     ),
