@@ -315,3 +315,19 @@ resume the same page when the user wakes the display. Choose the demo photos
 from assets bundled with the client. The API and MCP accept only slideshow
 settings. Any future private photos require separate consent on the device
 and stay local to it.
+
+Open **Settings → Photo screensaver** to enable the slideshow and set its
+two timings. Settings apply to this browser's Display ID. Edits take effect
+after saving. If a peer changes the settings while a draft is open, review
+the saved values and choose which set to keep before saving again.
+
+The slideshow runs on wall pages outside Settings. A scheduled dim clock
+takes priority during its local window. On other pages, an enabled idle
+return takes the display to Today first. Open dialogs, pending work and
+unacknowledged kitchen timers defer the slideshow. A hidden tab stops
+rotation and starts a fresh idle interval when visible again. Tap or press
+a key to wake on the same page. Slides change without animation.
+
+The bundled images are synthetic illustrations. The Orchard illustration
+is shared with Today. The lake and desert images were drawn procedurally
+for the slideshow.

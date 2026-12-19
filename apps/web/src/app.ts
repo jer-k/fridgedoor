@@ -8,6 +8,7 @@ import {
   displayAppearanceScopeLayer,
 } from "./display/display-appearance-scope.ts";
 import { DisplayClient } from "./display/display-preferences.ts";
+import { DisplayScreensaverClient } from "./display/display-screensaver.ts";
 import { HomePage } from "./pages/home.ts";
 import { ListsPage } from "./pages/lists.ts";
 import { MealsPage } from "./pages/meals.ts";
@@ -62,4 +63,6 @@ export const AppNoDeps = Html.component({
   })
   .pipe(Component.provide(displayAppearanceScopeLayer));
 
-export const App = AppNoDeps.pipe(Component.provide(DisplayClient.layer));
+export const App = AppNoDeps.pipe(
+  Component.provide([DisplayClient.layer, DisplayScreensaverClient.layer]),
+);

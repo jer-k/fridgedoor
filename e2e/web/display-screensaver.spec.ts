@@ -1,0 +1,133 @@
+import { expect, test, type Page } from "@playwright/test";
+
+function settings(page: Page) {
+  const panel = page.getByRole("region", { name: "Photo screensaver" });
+
+  return {
+    panel,
+    toggle: panel.getByRole("switch", { name: "Enable demo slideshow" }),
+    idle: panel.getByRole("spinbutton", { name: "Start after (seconds)" }),
+    slide: panel.getByRole("spinbutton", { name: "Show each image for (seconds)" }),
+    save: panel.getByRole("button", { name: "Save screensaver" }),
+  };
+}
+
+async function displayUrl(page: Page) {
+  const display = page.getByRole("region", { name: "Display", exact: true });
+  const id = await display.getByText(/^[0-9a-f-]{36}$/u).innerText();
+
+  return `/api/displays/${id}`;
+}
+
+test("reviews live per-display settings before saving a pending change", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/settings");
+  const form = settings(page);
+  await expect(form.toggle).toBeEnabled();
+  await expect(form.toggle).not.toBeChecked();
+  await expect(form.idle).toHaveValue("300");
+  await expect(form.slide).toHaveValue("30");
+
+  await form.toggle.tap();
+  await form.idle.fill("119");
+  await expect(form.idle).toHaveAttribute("aria-invalid", "true");
+  await expect(form.save).toBeDisabled();
+  await form.idle.fill("120");
+  await form.slide.fill("10");
+
+  const endpoint = `${await displayUrl(page)}/screensaver`;
+  await expect(
+    await request.put(endpoint, {
+      data: { version: 0, enabled: false, idleSeconds: 600, slideSeconds: 60 },
+    }),
+  ).toBeOK();
+
+  await expect(form.panel.getByRole("alert")).toContainText("starts after 600 seconds");
+  await expect(form.idle).toHaveValue("120");
+  await expect(form.save).toBeDisabled();
+  await form.panel.getByRole("button", { name: "Keep my changes" }).tap();
+  await form.save.tap();
+  await expect(form.save).toBeDisabled();
+  await expect(form.toggle).toBeChecked();
+  await expect
+    .poll(async () => (await request.get(endpoint)).json())
+    .toMatchObject({
+      version: 2,
+      enabled: true,
+      idleSeconds: 120,
+      slideSeconds: 10,
+    });
+});
+
+test("rotates local wall images and uses the first touch or key only to wake", async ({
+  page,
+  request,
+}) => {
+  const now = Date.parse("2026-12-12T18:00:00Z");
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await page.goto("/settings");
+  const display = await displayUrl(page);
+  await expect(
+    await request.put(`${display}/screensaver`, {
+      data: { version: 0, enabled: true, idleSeconds: 120, slideSeconds: 10 },
+    }),
+  ).toBeOK();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const browser: Window = window;
+    const schedule = browser.setTimeout.bind(browser);
+    let idleDeadlines = 0;
+
+    browser.setTimeout = (callback, delay, ...args) => {
+      const timer = schedule(callback, delay, ...args);
+
+      if (delay !== undefined && delay >= 119_000 && delay <= 120_000)
+        document.documentElement.dataset["e2ePhotoIdleDeadlines"] = String(++idleDeadlines);
+
+      return timer;
+    };
+  });
+
+  const wall = "/tasks?density=wall";
+  await page.goto(wall);
+  const region = page.getByRole("region", { name: "Photo screensaver" });
+  const heading = page.getByRole("heading", { name: "Tasks", level: 1 });
+
+  const deadline = (value: string) =>
+    expect(page.locator("html")).toHaveAttribute("data-e2e-photo-idle-deadlines", value);
+
+  await expect(heading).toBeVisible();
+
+  const calendar = await page.getByRole("link", { name: "Calendar" }).boundingBox();
+
+  expect(calendar).not.toBeNull();
+  await deadline("1");
+  await page.clock.runFor(119_000);
+  await expect(region).toBeHidden();
+  await page.clock.runFor(2_000);
+  const first = region.getByRole("img", { name: "A still lake beneath pink dawn light" });
+  const wake = region.getByRole("button", { name: "Wake display" });
+  await expect(first).toBeVisible();
+  expect(new URL((await first.getAttribute("src")) ?? "", page.url()).origin).toBe(
+    new URL(page.url()).origin,
+  );
+  await expect(wake).toBeFocused();
+  await page.clock.runFor(11_000);
+  await expect(region.getByRole("img", { name: /desert hills/u })).toBeVisible();
+
+  await wake.tap({ position: { x: (calendar?.x ?? 0) + 5, y: (calendar?.y ?? 0) + 5 } });
+  await expect(region).toBeHidden();
+  await expect(heading).toBeVisible();
+  await expect(page).toHaveURL(wall);
+  await deadline("2");
+  await page.clock.runFor(121_000);
+  await expect(wake).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(region).toBeHidden();
+  await expect(heading).toBeVisible();
+  await expect(page).toHaveURL(wall);
+});

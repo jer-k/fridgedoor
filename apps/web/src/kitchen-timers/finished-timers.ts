@@ -52,7 +52,10 @@ const sampleAtDeadline = (deadline: number) =>
 
 export const FinishedTimersNoDeps = Html.component({
   name: "FinishedTimers",
-  props: Schema.Struct({ refreshOnHouseholdChange: Schema.Boolean }),
+  props: Schema.Struct({
+    refreshOnHouseholdChange: Schema.Boolean,
+    screensaverGuard: Schema.optionalKey(Schema.Boolean),
+  }),
   model: Schema.Struct({ now: Schema.Finite }),
   message: Message,
   restore: false,
@@ -84,6 +87,14 @@ export const FinishedTimersNoDeps = Html.component({
   view: (h, { now }) => {
     const snapshot = AsyncResult.getOrElse(h.queries.timers, () => null);
     const finished = timerDisplay(snapshot, now).filter(({ state }) => state === "expired").length;
+
+    if (h.props.screensaverGuard === true) {
+      return h.span.attrs({
+        hidden: "",
+        "data-screensaver-timers":
+          AsyncResult.isSuccess(h.queries.timers) && finished === 0 ? "clear" : "blocked",
+      });
+    }
 
     return finished === 0
       ? h.text("")

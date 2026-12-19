@@ -1,0 +1,190 @@
+// @vitest-environment happy-dom
+import { expect, it } from "@effect/vitest";
+import type { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
+import { Clock, Effect, Scheduler, Schema, Stream } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { TestClock } from "effect/testing";
+import { Router } from "effect/ui";
+import { BrowserHost, Html } from "effect/ui/html";
+import { setImmediate } from "node:timers/promises";
+import { vi } from "vitest";
+import { DisplayClient, displayIdStorageKey } from "../../src/display/display-preferences.ts";
+import { DisplayScreensaverClient } from "../../src/display/display-screensaver.ts";
+import { AppRoute } from "../../src/routes.ts";
+import { AppShell } from "../../src/shell/app-shell.ts";
+
+const id = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
+
+const tasks = AppRoute.Tasks({ search: { density: "wall" } });
+
+const settle = Effect.promise(() => setImmediate());
+
+const advance = (ms: number) => TestClock.adjust(ms).pipe(Effect.andThen(settle));
+
+const Shell = Html.component({
+  name: "ScreensaverShell",
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: {},
+  view: (h) => AppShell(h, { props: { route: tasks }, slots: { content: h.h1("Household") } }),
+});
+
+const mount = Effect.fnUntraced(function* (
+  timers: typeof KitchenTimerList.Type.timers,
+  scheduleEnabled: boolean,
+) {
+  localStorage.setItem(displayIdStorageKey, id);
+
+  const root = document.createElement("div");
+
+  document.body.append(root);
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      localStorage.removeItem(displayIdStorageKey);
+      root.remove();
+    }),
+  );
+
+  const started = yield* Clock.monotonicTimeNanos;
+
+  const http = HttpClient.make((request, url) =>
+    url.pathname === "/api/kitchen-timers"
+      ? Effect.map(Clock.monotonicTimeNanos, (now) =>
+          HttpClientResponse.fromWeb(
+            request,
+            Response.json({
+              serverNowMs: Number((now - started) / 1_000_000n),
+              timers,
+            }),
+          ),
+        )
+      : Effect.never,
+  ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
+  yield* BrowserHost.mountEffect(Shell, {}, root, { head: false }).pipe(
+    Effect.provideService(HttpClient.HttpClient, http),
+    Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
+    Effect.provideService(DisplayClient, {
+      get: Effect.succeed({
+        id,
+        version: 0,
+        launch: "tasks",
+        density: "standard",
+        wallIdleReturn: false,
+      }),
+      getNightSchedule: Effect.succeed({
+        id,
+        version: 1,
+        enabled: scheduleEnabled,
+        start: "22:00",
+        end: "07:00",
+      }),
+      save: () => Effect.never,
+      saveNightSchedule: () => Effect.never,
+      changes: Stream.empty,
+    }),
+    Effect.provideService(DisplayScreensaverClient, {
+      get: () =>
+        Effect.succeed({ id, version: 1, enabled: true, idleSeconds: 120, slideSeconds: 10 }),
+      save: () => Effect.never,
+    }),
+  );
+
+  yield* settle;
+
+  return {
+    root,
+    image: () => root.querySelector(".demo-screensaver img:not([hidden])"),
+    dimmed: () => root.querySelector(".wall-night-wake") !== null,
+  };
+});
+
+const router = Router.memory({ routes: AppRoute, url: AppRoute.print(tasks) });
+
+it.effect("rotates photos, consumes the wake key and gives the dim clock priority", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(new Date(2026, 11, 12, 21, 57).getTime());
+
+    const route = yield* Router.Router;
+    const shell = yield* mount([], true);
+    const content = shell.root.querySelector("h1");
+
+    yield* advance(119_999);
+    expect(shell.image()).toBeNull();
+    yield* advance(1);
+    expect(shell.image()?.getAttribute("alt")).toContain("lake");
+    expect(shell.root.querySelector(".app")?.hasAttribute("inert")).toBe(true);
+    yield* advance(10_000);
+    expect(shell.image()?.getAttribute("alt")).toContain("desert");
+
+    const key = new KeyboardEvent("keyup", { key: "Enter", bubbles: true, cancelable: true });
+
+    window.dispatchEvent(key);
+    yield* settle;
+    expect(key.defaultPrevented).toBe(true);
+    expect(shell.image()).toBeNull();
+    expect(route.location().url).toBe(AppRoute.print(tasks));
+    expect(shell.root.querySelector("h1")).toBe(content);
+
+    yield* advance(50_000);
+    yield* advance(120_000);
+    expect(shell.image()).toBeNull();
+    expect(shell.dimmed()).toBe(true);
+  }).pipe(Effect.provide(router)),
+);
+
+it.effect(
+  "stops a slideshow for expired timers and waits through hidden tabs and pending work",
+  () =>
+    Effect.gen(function* () {
+      const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+
+      yield* Effect.addFinalizer(() => Effect.sync(() => visibility.mockRestore()));
+
+      const shell = yield* mount(
+        [
+          {
+            id: "bread",
+            name: "Bread",
+            durationMs: 390_000,
+            version: id,
+            state: "running",
+            deadlineMs: 390_000,
+            remainingMs: 390_000,
+          },
+        ],
+        false,
+      );
+
+      const blocker = document.createElement("div");
+
+      blocker.setAttribute("data-prevent-idle", "");
+      shell.root.append(blocker);
+      yield* settle;
+      yield* advance(120_000);
+      expect(shell.image()).toBeNull();
+      blocker.remove();
+      yield* settle;
+      yield* advance(120_000);
+      expect(shell.image()).not.toBeNull();
+
+      visibility.mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      yield* settle;
+      expect(shell.image()).toBeNull();
+      yield* advance(20_000);
+
+      visibility.mockReturnValue("visible");
+      document.dispatchEvent(new Event("visibilitychange"));
+      yield* settle;
+      yield* advance(120_000);
+      expect(shell.image()).not.toBeNull();
+      yield* advance(10_000);
+      expect(shell.image()).toBeNull();
+      expect(shell.root.querySelector(".app")?.hasAttribute("inert")).toBe(false);
+      yield* advance(120_000);
+      expect(shell.image()).toBeNull();
+    }).pipe(Effect.provide(router)),
+);

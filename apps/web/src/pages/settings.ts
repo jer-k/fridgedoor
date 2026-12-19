@@ -13,6 +13,7 @@ import webPackage from "../../package.json" with { type: "json" };
 import { AppearanceSettings } from "../display/appearance-settings.ts";
 import { DisplaySettings } from "../display/display-settings.ts";
 import { NightScheduleSettings } from "../display/night-schedule-settings.ts";
+import { ScreensaverSettings } from "../display/screensaver-settings.ts";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { CountdownSettings } from "../countdowns/countdown-settings.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
@@ -59,6 +60,13 @@ export const SettingsPageNoDeps = Html.component({
         },
       }),
       NightScheduleSettings(h, {}),
+      ScreensaverSettings(h, {
+        key: h.props.displayId ?? "loading-screensaver",
+        props: {
+          id: h.props.displayId ?? null,
+          unavailable: h.props.appearanceUnavailable === true,
+        },
+      }),
       WeatherSettings(h, {}),
       h.section.class("settings-panel").children(
         h.h2("About"),

@@ -1,0 +1,99 @@
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Mount, Subscription, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import orchard from "../today/orchard-landscape.svg?url";
+import desert from "./demo-photos/desert-at-dusk.jpg";
+import lake from "./demo-photos/lake-at-dawn.jpg";
+import "./demo-screensaver.css";
+
+const slides = [
+  { src: lake, alt: "A still lake beneath pink dawn light" },
+  { src: desert, alt: "Warm sunset over layers of desert hills" },
+  { src: orchard, alt: "An orchard with fruit trees and a winding path" },
+] as const;
+
+const Message = UiSchema.TaggedEnum({ ElapsedSlideTime: {} });
+
+/** Consume the entire wake keystroke before the covered page can receive input. */
+export const CaptureScreensaverWake = Mount.makeStream(
+  "CaptureScreensaverWake",
+  {},
+  (button: HTMLButtonElement) =>
+    Stream.callback<void>(
+      Effect.fnUntraced(function* (queue) {
+        const target = button.ownerDocument.defaultView;
+
+        if (target === null) return;
+
+        const previous = button.ownerDocument.activeElement;
+
+        const capture = (event: KeyboardEvent) => {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+
+          if (event.type === "keyup") Queue.offerUnsafe(queue, undefined);
+        };
+
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            target.addEventListener("keydown", capture, true);
+            target.addEventListener("keyup", capture, true);
+            button.focus({ preventScroll: true });
+          }),
+          () =>
+            Effect.sync(() => {
+              target.removeEventListener("keydown", capture, true);
+              target.removeEventListener("keyup", capture, true);
+
+              if (!(previous instanceof HTMLElement) || previous === button) return;
+
+              target.queueMicrotask(() => {
+                const { activeElement, body } = button.ownerDocument;
+
+                if (
+                  (activeElement === body || activeElement === button) &&
+                  previous.isConnected &&
+                  previous.closest("[inert]") === null
+                )
+                  previous.focus({ preventScroll: true });
+              });
+            }),
+        );
+      }),
+    ),
+);
+
+export const DemoScreensaver = Html.component({
+  name: "DemoScreensaver",
+  props: Schema.Struct({ slideSeconds: Schema.Int.check(Schema.isGreaterThan(0)) }),
+  slots: ["wake"],
+  model: Schema.Struct({ index: Schema.Natural }),
+  message: Message,
+  restore: false,
+}).make({
+  init: () => ({ index: 0 }),
+  subscriptions: ({ props }) => [
+    Subscription.make("RotateDemoImage", props.slideSeconds, (seconds) =>
+      Stream.fromEffectRepeat(Effect.sleep(seconds * 1000)).pipe(
+        Stream.as(Message.ElapsedSlideTime()),
+      ),
+    ),
+  ],
+  update: {
+    ElapsedSlideTime: ($) => $.evolve({ index: ($.model.index + 1) % slides.length }),
+  },
+  view: (h, { index }) =>
+    h.section
+      .class("demo-screensaver")
+      .attr("aria-label", "Photo screensaver")
+      .children(
+        slides.map(({ src, alt }, position) =>
+          h.img.attrs({
+            src,
+            alt,
+            hidden: position === index ? undefined : "",
+          }),
+        ),
+        h.slots.wake,
+      ),
+});
