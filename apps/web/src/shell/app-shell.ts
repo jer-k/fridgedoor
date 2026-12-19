@@ -67,7 +67,7 @@ export const AppShellNoDeps = Html.component({
     const content = [
       h.nav
         .class("app-nav")
-        .attr("aria-label", "Main navigation")
+        .attrs({ "aria-label": "Main navigation", "data-density": density })
         .children(
           h.img
             .class("app-mark")

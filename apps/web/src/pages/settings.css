@@ -1,0 +1,22 @@
+.settings-page[data-density="wall"] {
+  font-size: var(--fd-orchard-text-size);
+  overflow-wrap: anywhere;
+}
+
+.settings-page[data-density="wall"] .editor-panel {
+  font-size: var(--fd-orchard-text-size);
+}
+
+.settings-page[data-density="wall"] :is(.editor-button, .editor-field :is(input, select)) {
+  min-block-size: var(--fd-orchard-target-size);
+}
+
+.settings-page[data-density="wall"] .editor-button {
+  min-inline-size: var(--fd-orchard-target-size);
+}
+
+@media (max-width: 24rem) {
+  .settings-page[data-density="wall"] .appearance-schemes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -15,7 +15,7 @@
 
 .weather-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9rem, 9em)), 1fr));
   gap: 0.75rem;
 }
 
@@ -28,7 +28,7 @@
 .weather-settings :is(input, select, button) {
   box-sizing: border-box;
   min-inline-size: 0;
-  min-block-size: var(--fd-orchard-touch-target);
+  min-block-size: var(--fd-orchard-target-size);
   padding-inline: 0.625rem;
   border: 1px solid var(--fd-orchard-control-border);
   border-radius: var(--fd-orchard-control-radius);
