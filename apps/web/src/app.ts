@@ -3,6 +3,10 @@ import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { AppShell } from "./shell/app-shell.ts";
 import { CalendarPage } from "./pages/calendar.ts";
+import {
+  DisplayAppearanceScope,
+  displayAppearanceScopeLayer,
+} from "./display/display-appearance-scope.ts";
 import { DisplayClient } from "./display/display-preferences.ts";
 import { HomePage } from "./pages/home.ts";
 import { ListsPage } from "./pages/lists.ts";
@@ -19,33 +23,43 @@ export const AppNoDeps = Html.component({
   props: Schema.Struct({ route: AppRoute }),
   model: Schema.Struct({ route: AppRoute }),
   message: AppMessage,
-}).make({
-  init: ({ props }) => ({ route: props.route }),
-  update: { ChangedRoute: ($, { route }) => $.evolve({ route }) },
-  subscriptions: ({ model }) => [
-    Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
-  ],
-  view: (h, { route }) => {
-    const content = AppRoute.match(route, {
-      Home: (route) => HomePage(h, { key: AppRoute.print(route), props: { route } }),
-      Today: (route) => TodayPage(h, { props: { route } }),
-      Calendar: (route) => CalendarPage(h, { props: { route } }),
-      Tasks: (route) => TasksPage(h, { props: { route } }),
-      Lists: (route) => ListsPage(h, { props: { route } }),
-      Meals: (route) => MealsPage(h, { props: { route } }),
-      Settings: (route) => SettingsPage(h, { props: { wall: route.search.density === "wall" } }),
-      NotFound: () =>
-        h.section(
-          h.h1("Page not found"),
-          h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
-        ),
-    });
+})
+  .make({
+    init: ({ props }) => ({ route: props.route }),
+    update: { ChangedRoute: ($, { route }) => $.evolve({ route }) },
+    subscriptions: ({ model }) => [
+      Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route })),
+    ],
+    view: (h, { route }) =>
+      DisplayAppearanceScope(h, {
+        view: ({ id, appearance, unavailable }) => {
+          const content = AppRoute.match(route, {
+            Home: (route) => HomePage(h, { key: AppRoute.print(route), props: { route } }),
+            Today: (route) => TodayPage(h, { props: { route } }),
+            Calendar: (route) => CalendarPage(h, { props: { route } }),
+            Tasks: (route) => TasksPage(h, { props: { route } }),
+            Lists: (route) => ListsPage(h, { props: { route } }),
+            Meals: (route) => MealsPage(h, { props: { route } }),
+            Settings: (route) =>
+              SettingsPage(h, {
+                props: {
+                  wall: route.search.density === "wall",
+                  displayId: id,
+                  appearanceUnavailable: unavailable,
+                  appearance,
+                },
+              }),
+            NotFound: () =>
+              h.section(
+                h.h1("Page not found"),
+                h.a.attr("href", AppRoute.Tasks.href()).children("Open tasks"),
+              ),
+          });
 
-    return AppShell(h, {
-      props: { route },
-      slots: { content },
-    });
-  },
-});
+          return AppShell(h, { props: { route, appearance }, slots: { content } });
+        },
+      }),
+  })
+  .pipe(Component.provide(displayAppearanceScopeLayer));
 
 export const App = AppNoDeps.pipe(Component.provide(DisplayClient.layer));

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it } from "@effect/vitest";
-import { defaultDisplayDetails } from "@fridgedoor/domain/displays";
+import { defaultDisplayAppearance, defaultDisplayDetails } from "@fridgedoor/domain/displays";
 import { Effect, Scheduler } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -17,6 +17,8 @@ import { AppRoute } from "../../src/routes.ts";
 import { household, savedViews } from "../tasks/board-fixtures.ts";
 
 const id = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
+
+const appearancePath = `/api/displays/${id}/appearance`;
 
 const settle = Effect.promise(() => setImmediate());
 
@@ -36,6 +38,15 @@ function host(url: string, response: Effect.Effect<Response>) {
 
         if (url.pathname === "/api/task-views") {
           return HttpClientResponse.fromWeb(request, Response.json(savedViews));
+        }
+
+        if (url.pathname === appearancePath) {
+          calls.push(url.pathname);
+
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({ id, version: 0, ...defaultDisplayAppearance }),
+          );
         }
 
         if (url.pathname.startsWith("/api/displays/")) {
@@ -95,7 +106,7 @@ it.effect("opens the saved home page and keeps the explicit task view and layout
     const { router, calls } = yield* host("/?view=by-time-of-day&density=standard", response);
 
     expect(router.location().url).toBe("/today?view=by-time-of-day");
-    expect(calls).toEqual([`/api/displays/${id}`]);
+    expect(calls.toSorted()).toEqual([`/api/displays/${id}`, appearancePath]);
   }),
 );
 
@@ -106,7 +117,7 @@ it.effect("preserves a dated, filtered Calendar deep link without resolving home
     const { router, calls } = yield* host(url, Effect.never);
 
     expect(router.location().url).toBe(url);
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([appearancePath]);
   }),
 );
 

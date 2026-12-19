@@ -3,6 +3,7 @@
 
 :root {
   font-family: system-ui, sans-serif;
+  accent-color: var(--fd-orchard-accent);
 }
 
 body {

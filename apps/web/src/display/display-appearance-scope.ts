@@ -1,0 +1,89 @@
+import { GetDisplayAppearance } from "#queries/get-display-appearance";
+import {
+  DisplayAppearance,
+  DisplayId,
+  defaultDisplayAppearance,
+} from "@fridgedoor/domain/displays";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Subscription, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { DisplayAppearanceClient, readCachedAppearance } from "./display-appearance.ts";
+import { DisplayClient, ensureDisplayId } from "./display-preferences.ts";
+
+const Message = UiSchema.TaggedEnum({
+  ObservedDisplay: { id: Schema.NullOr(DisplayId), cached: Schema.NullOr(DisplayAppearance) },
+});
+
+const RefreshAppearance = Command.make(
+  "display/RefreshAppearance",
+  { args: { id: DisplayId } },
+  ({ id }) => GetDisplayAppearance.invalidate({ id }),
+);
+
+const ObserveDisplay = ensureDisplayId.pipe(
+  Effect.match({
+    onFailure: () => Message.ObservedDisplay({ id: null, cached: null }),
+    onSuccess: (id) => Message.ObservedDisplay({ id, cached: readCachedAppearance(id) }),
+  }),
+);
+
+export const DisplayAppearanceScope = Html.component({
+  name: "DisplayAppearanceScope",
+  model: Schema.Struct({
+    id: Schema.NullOr(DisplayId),
+    cached: Schema.NullOr(DisplayAppearance),
+    resolved: Schema.Boolean,
+  }),
+  message: Message,
+  restore: false,
+  queries: {
+    appearance: {
+      query: GetDisplayAppearance,
+      args: ({ model }) => (model.id === null ? undefined : { id: model.id }),
+      dropPrevious: true,
+    },
+  },
+}).make({
+  init: () => ({ id: null, cached: null, resolved: false }),
+  subscriptions: () => [
+    Subscription.make(
+      "ObserveAppearanceDisplay",
+      Stream.unwrap(
+        Effect.map(
+          Effect.serviceOption(DisplayClient),
+          Option.match({
+            onNone: () => Stream.empty,
+            onSome: (client) =>
+              Stream.concat(Stream.succeed("ready"), client.changes).pipe(
+                Stream.mapEffect(() => ObserveDisplay),
+              ),
+          }),
+        ),
+      ),
+    ),
+  ],
+  update: {
+    ObservedDisplay: ($, { id, cached }) => {
+      const next = $.evolve({ id, cached, resolved: true });
+
+      return id !== null && id === $.model.id
+        ? next.run(RefreshAppearance.make({ id }).pipe(Command.asNoop))
+        : next;
+    },
+  },
+  parts: (p, { id, cached, resolved }) => {
+    const saved = AsyncResult.getOrElse(p.queries.appearance, () => null);
+    const appearance = saved?.id === id ? saved : cached;
+
+    return {
+      id,
+      unavailable: resolved && id === null,
+      appearance: appearance ?? defaultDisplayAppearance,
+    };
+  },
+});
+
+export const displayAppearanceScopeLayer = GetDisplayAppearance.layer.pipe(
+  Layer.provide(DisplayAppearanceClient.layer),
+);

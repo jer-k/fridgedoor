@@ -78,7 +78,7 @@ export class DisplayReadFailed extends Schema.TaggedError<
   reason: Schema.Literals(["storage", "server"]),
 }) {}
 
-const ensureDisplayId = Effect.try({
+export const ensureDisplayId = Effect.try({
   try: () => {
     const existing = readDisplayId();
 

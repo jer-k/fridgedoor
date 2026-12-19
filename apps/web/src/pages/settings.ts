@@ -1,9 +1,16 @@
 import { GetHealth } from "#queries/get-health";
+import {
+  defaultDisplayAppearance,
+  DisplayColorScheme,
+  DisplayId,
+  DisplayPalette,
+} from "@fridgedoor/domain/displays";
 import { Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, Head } from "effect/ui";
 import { Html } from "effect/ui/html";
 import webPackage from "../../package.json" with { type: "json" };
+import { AppearanceSettings } from "../display/appearance-settings.ts";
 import { DisplaySettings } from "../display/display-settings.ts";
 import { NightScheduleSettings } from "../display/night-schedule-settings.ts";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
@@ -15,7 +22,14 @@ import { WeatherSettings } from "../weather/weather-settings.ts";
 
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
-  props: Schema.Struct({ wall: Schema.optionalKey(Schema.Boolean) }),
+  props: Schema.Struct({
+    wall: Schema.optionalKey(Schema.Boolean),
+    displayId: Schema.optionalKey(Schema.NullOr(DisplayId)),
+    appearanceUnavailable: Schema.optionalKey(Schema.Boolean),
+    appearance: Schema.optionalKey(
+      Schema.Struct({ colorScheme: DisplayColorScheme, palette: DisplayPalette }),
+    ),
+  }),
   model: Schema.Struct({ locale: Schema.String }),
   message: Schema.Never,
   queries: { health: { query: GetHealth, args: () => ({}) } },
@@ -31,6 +45,14 @@ export const SettingsPageNoDeps = Html.component({
       CalendarSettings(h, { props: { live: true } }),
       CountdownSettings(h, { props: { locale } }),
       DisplaySettings(h, {}),
+      AppearanceSettings(h, {
+        key: h.props.displayId ?? "loading-appearance",
+        props: {
+          id: h.props.displayId ?? null,
+          unavailable: h.props.appearanceUnavailable === true,
+          fallback: h.props.appearance ?? defaultDisplayAppearance,
+        },
+      }),
       NightScheduleSettings(h, {}),
       WeatherSettings(h, {}),
       h.section.class("settings-panel").children(
