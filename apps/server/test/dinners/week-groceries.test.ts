@@ -547,7 +547,7 @@ if (pg !== undefined) {
       Effect.gen(function* () {
         const url = yield* isolatedPostgresUrl(pg);
 
-        const blocker = ListStore.layer.pipe(
+        const blocker = Layer.fresh(ListStore.layer).pipe(
           Layer.provide(
             Layer.succeed(HouseholdChanges, { notify: Effect.void, changes: Stream.empty }),
           ),
