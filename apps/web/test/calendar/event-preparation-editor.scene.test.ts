@@ -8,6 +8,7 @@ import {
 } from "@fridgedoor/domain/departure-preparation";
 import { Effect } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { Story } from "effect/ui/testing";
 import {
   ChangeEventPreparation,
@@ -168,4 +169,28 @@ it.effect("requires review when the selected chore changes during an unlink", ()
     scene.click(review).expect(choice).toHaveValue("");
     scene.expect(alert).toBeAbsent();
   }),
+);
+
+it.effect(
+  "keeps the selected chore in place while checking eligibility without describing a stale action",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* afterUnlink(confirmed);
+      const summary = Locator.inside(Locator.tag("form"), Locator.tag("p"));
+      const eligible = choices(confirmed, [selected]);
+
+      scene.expect(summary).toHaveText("Pack bag · Robin");
+      scene.loaded("choices", eligible, { waiting: true });
+      scene.expect(summary).toHaveText("Pack bag · Robin");
+      scene.expect(link).toHaveAttribute("aria-disabled", "true");
+      scene.expect(link).toHaveAttribute("aria-describedby", false);
+      scene.loaded("choices", eligible);
+      scene.expect(link).toHaveAttribute("aria-disabled", false);
+      scene.expect(summary).toHaveText("Pack bag · Robin");
+
+      scene.loaded("choices", choices(confirmed, []));
+      scene.expect(summary).toBeAbsent();
+      scene.expect(link).toHaveAttribute("aria-disabled", "true");
+      scene.expect(link).toHaveAttribute("aria-describedby", false);
+    }),
 );

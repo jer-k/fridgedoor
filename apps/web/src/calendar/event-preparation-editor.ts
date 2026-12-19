@@ -308,8 +308,11 @@ export const EventPreparationEditorNoDeps = Html.component({
     const canSubmit = !busy && !review && aligned && hasPicked;
 
     const selection =
-      canSubmit &&
       draft !== null &&
+      !review &&
+      aligned &&
+      sameRevisions(draft.base, current) &&
+      hasPicked &&
       members.some(
         ({ id, version }) =>
           id === draft.choice.target.memberId && version === draft.choice.target.memberVersion,
@@ -400,7 +403,7 @@ export const EventPreparationEditorNoDeps = Html.component({
             action
               .attrs({
                 type: "submit",
-                "aria-describedby": selection === null ? undefined : summary,
+                "aria-describedby": selection !== null && canSubmit ? summary : undefined,
                 "aria-disabled": canSubmit ? undefined : "true",
               })
               .children("Link chore"),
