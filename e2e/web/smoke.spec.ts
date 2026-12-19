@@ -81,7 +81,10 @@ test("keeps phone navigation links separate and clears the end of the page @phon
     if (columns === 2) {
       const clock = page.getByRole("region", { name: "Dim clock" });
       const toggle = clock.getByRole("switch", { name: "Enable dim clock" });
+      await expect(toggle).toBeEnabled();
+      await expect(toggle).not.toBeChecked();
       await toggle.press("Space");
+      await expect(toggle).toBeChecked();
       const save = clock.getByRole("button", { name: "Save schedule" });
       await expect(save).toBeEnabled();
 
