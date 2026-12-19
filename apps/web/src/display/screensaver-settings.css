@@ -12,7 +12,8 @@
 }
 
 .display-settings-field.screensaver-timing {
-  align-content: start;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   margin: 0;
 }
 

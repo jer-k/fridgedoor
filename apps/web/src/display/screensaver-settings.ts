@@ -315,7 +315,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
               .class("screensaver-settings-timings")
               .children(
                 timing("idleSeconds", "Start after (seconds)", 120, 3600, invalidIdle),
-                timing("slideSeconds", "Show each image for (seconds)", 10, 120, invalidSlide),
+                timing("slideSeconds", "Change every (seconds)", 10, 120, invalidSlide),
               ),
             !saving &&
               conflict &&

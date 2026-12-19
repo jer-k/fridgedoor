@@ -7,7 +7,7 @@ function settings(page: Page) {
     panel,
     toggle: panel.getByRole("switch", { name: "Enable demo slideshow" }),
     idle: panel.getByRole("spinbutton", { name: "Start after (seconds)" }),
-    slide: panel.getByRole("spinbutton", { name: "Show each image for (seconds)" }),
+    slide: panel.getByRole("spinbutton", { name: "Change every (seconds)" }),
     save: panel.getByRole("button", { name: "Save screensaver" }),
   };
 }
@@ -132,6 +132,7 @@ test("rotates local wall images and uses the first touch or key only to wake", a
     new URL(page.url()).origin,
   );
   await expect(wake).toBeFocused();
+  await expect(wake).toHaveCSS("outline-style", "none");
   await expect(wake.getByText("Wake display")).toHaveCSS("outline-color", "rgb(255, 255, 255)");
   await expect(wake.getByText("Wake display")).toHaveCSS("outline-width", "2px");
   await expect(wake.getByText("Wake display")).toHaveCSS(

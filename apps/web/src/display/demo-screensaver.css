@@ -41,6 +41,10 @@ body:has(.app[inert] ~ .demo-screensaver) {
   padding: 0.75rem 1rem;
 }
 
+.demo-screensaver-wake:focus-visible {
+  outline: none;
+}
+
 .demo-screensaver-wake:focus-visible span {
   outline: 2px solid white;
   outline-offset: 0;
