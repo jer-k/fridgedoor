@@ -693,6 +693,11 @@ body {
   font-weight: 700;
 }
 
+[data-task-board] [data-part="task-title"]:focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
 .editor-backdrop,
 .editor-viewport {
   position: fixed;
