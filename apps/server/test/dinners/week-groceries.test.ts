@@ -3,10 +3,10 @@ import { assert, describe, it } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { InvalidWeekGroceries, WeekGroceriesChanged } from "@fridgedoor/domain/dinners";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
-import { Effect, Layer, Result, Stream } from "effect";
-import { FetchHttpClient, HttpRouter } from "effect/http";
+import { Effect, Fiber, Layer, Result, Schedule, Stream } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { Migrator } from "effect/sql";
+import { Migrator, SqlClient } from "effect/sql";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -457,6 +457,25 @@ describe.each([
           selectedIds,
         };
 
+        const overLimit = Array.from({ length: 701 }, (_, index) =>
+          lineId(`2032-01-0${Math.floor(index / 100) + 1}`, repeated.version, (index % 100) + 1),
+        );
+
+        const http = yield* HttpClient.HttpClient;
+
+        for (const request of [
+          HttpClientRequest.post("/api/dinner-groceries/review").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ ...reviewRequest, pantryExcludedIds: overLimit }),
+          ),
+          HttpClientRequest.post("/api/dinner-groceries/commit").pipe(
+            HttpClientRequest.bodyJsonUnsafe({ ...payload, selectedIds: overLimit }),
+          ),
+        ]) {
+          const rejected = yield* http.execute(request);
+          assert.equal(rejected.status, 400);
+          assert.equal(yield* rejected.text, "");
+        }
+
         assert.deepEqual(
           yield* Effect.flip(
             dinners.commitWeekGroceries({
@@ -520,3 +539,104 @@ describe.each([
     }),
   );
 });
+
+if (pg !== undefined) {
+  it.live(
+    "holds the Postgres dinner plan lock through weekly grocery commit",
+    () =>
+      Effect.gen(function* () {
+        const url = yield* isolatedPostgresUrl(pg);
+
+        const blocker = ListStore.layer.pipe(
+          Layer.provide(
+            Layer.succeed(HouseholdChanges, { notify: Effect.void, changes: Stream.empty }),
+          ),
+          Layer.provideMerge(clientLayer(url)),
+        );
+
+        yield* Effect.gen(function* () {
+          const { dinners, meals, lists } = yield* client;
+          const listStore = yield* ListStore;
+          const sql = yield* SqlClient.SqlClient;
+          const soup = yield* meals.create({ payload: meal });
+          yield* lists.create({ payload: { id: listId, name: "Groceries" } });
+          yield* dinners.set({
+            params: { date: start },
+            payload: { version: null, dinner: mealDinner },
+          });
+
+          const { reviewVersion } = yield* dinners.reviewWeekGroceries({ payload: reviewRequest });
+          const ingredientId = lineId(start, soup.version, 1);
+          const date = "2032-01-07";
+          const dinner = { kind: "text", text: "Leftovers" } as const;
+
+          const waitForBlockedBackend = (blockerPid: number, failure: string) =>
+            sql<{ pid: number }>`
+              SELECT DISTINCT pid FROM pg_locks
+              WHERE NOT granted AND ${blockerPid} = ANY(pg_blocking_pids(pid))
+            `.pipe(
+              Effect.map((rows) => rows[0]?.pid),
+              Effect.repeat({
+                while: (pid) => pid === undefined,
+                schedule: Schedule.spaced("20 millis"),
+              }),
+              Effect.timeoutOrElse({
+                duration: "4 seconds",
+                orElse: () => Effect.die(new Error(failure)),
+              }),
+            );
+
+          const { commit, insert } = yield* sql.withTransaction(
+            Effect.gen(function* () {
+              yield* listStore.addReviewedItems(listId, () => Effect.succeed([]));
+              const [backend] = yield* sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`;
+              assert.isDefined(backend);
+
+              const commit = yield* dinners
+                .commitWeekGroceries({
+                  payload: {
+                    ...reviewRequest,
+                    requestId: "lock-plan",
+                    reviewVersion,
+                    selectedIds: [ingredientId],
+                  },
+                })
+                .pipe(Effect.forkScoped);
+
+              const commitPid = yield* waitForBlockedBackend(
+                backend.pid,
+                "Grocery commit did not wait for the destination lock",
+              );
+
+              assert.isDefined(commitPid);
+
+              const insert = yield* dinners
+                .set({
+                  params: { date },
+                  payload: { version: null, dinner },
+                })
+                .pipe(Effect.forkScoped);
+
+              yield* waitForBlockedBackend(
+                commitPid,
+                "Empty-slot dinner insert did not wait for the grocery commit",
+              );
+
+              return { commit, insert };
+            }),
+          );
+
+          const [receipt, saved] = yield* Effect.all([Fiber.join(commit), Fiber.join(insert)], {
+            concurrency: "unbounded",
+          }).pipe(Effect.timeout("4 seconds"));
+
+          assert.deepEqual(
+            receipt.added.map((item) => item.ingredientId),
+            [ingredientId],
+          );
+          assert.deepEqual(saved.dinner, dinner);
+        }).pipe(Effect.provide(blocker), Effect.provide(server(url)));
+      }),
+    15_000,
+  );
+}
