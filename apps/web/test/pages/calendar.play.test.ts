@@ -1324,12 +1324,13 @@ it.effect("keeps a selected preparation chore for review after a peer changes th
   }),
 );
 
-it.effect.each(["day", "week"] as const)(
+it.effect.each(["day", "week", "agenda"] as const)(
   "keeps the %s schedule actionable after a household time zone change",
   (calendarView) =>
     Effect.gen(function* () {
       const route = AppRoute.Calendar({ search: { ...search, calendarView } });
-      const updated = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+      const updated = yield* Deferred.make<ReadonlyArray<Occurrence>, CalendarReadFailed>();
+      let recovered = false;
       const first = timed("Morning practice", `${date}T16:00:00Z`, `${date}T17:00:00Z`);
       const next = timed("Afternoon practice", `${date}T18:00:00Z`, `${date}T19:00:00Z`);
 
@@ -1337,15 +1338,59 @@ it.effect.each(["day", "week"] as const)(
         const play = yield* HtmlPlay.make(RoutedCalendar, { route, timeZone: "UTC" });
         yield* play.expect(button(/Morning practice/u)).toExist();
         yield* play.click(
-          button(calendarDateLabel(date, Intl.DateTimeFormat().resolvedOptions().locale)),
+          calendarView === "agenda"
+            ? dayOpener
+            : button(calendarDateLabel(date, Intl.DateTimeFormat().resolvedOptions().locale)),
         );
-        yield* play.expect(Locator.inside(dayDialog, button("Morning practice"))).toExist();
+        yield* play
+          .expect(Locator.inside(dayDialog, Locator.text("1 scheduled · 0 all day")))
+          .toExist();
         play.root.setProps({ route, timeZone: "America/New_York" });
-        yield* Deferred.succeed(updated, [next]);
+        const empty = Locator.inside(dayDialog, Locator.text("0 scheduled · 0 all day"));
+        yield* play.expect(empty).toBeAbsent();
+        yield* play.expect(Locator.inside(dayDialog, Locator.text("Updating schedule…"))).toExist();
+        yield* Deferred.fail(updated, new CalendarReadFailed());
+        const retry = Locator.inside(dayDialog, button("Retry schedule"));
+        yield* play.expect(retry).toExist();
+        yield* play.expect(empty).toBeAbsent();
+        recovered = true;
+        yield* play.click(retry);
+        yield* play
+          .expect(Locator.inside(dayDialog, Locator.text("1 scheduled · 0 all day")))
+          .toExist();
+
+        if (calendarView === "agenda") {
+          yield* play.click(Locator.inside(dayDialog, button("Close")));
+          yield* play
+            .expect(HtmlLocator.role("region", { name: "Calendar agenda" }))
+            .toHaveAttributes({ "data-final-focus": /\S/u });
+          yield* play.click(dayOpener);
+          play.root.setProps({ route, timeZone: "Asia/Tokyo" });
+          yield* play.expect(dayDialog).toBeAbsent();
+          yield* play
+            .expect(HtmlLocator.role("region", { name: "Calendar agenda" }))
+            .toHaveAttributes({ "data-final-focus": /\S/u });
+
+          return;
+        }
+
+        play.root.setProps({ route, timeZone: "Asia/Tokyo" });
+        yield* play.expect(empty).toExist();
+        play.root.setProps({ route, timeZone: "America/New_York" });
         const listed = Locator.inside(dayDialog, button("Afternoon practice"));
         yield* play.expect(listed).toHaveAttributes({ disabled: false });
         yield* play.click(listed);
-        yield* play.expect(HtmlLocator.role("dialog", { name: "Afternoon practice" })).toExist();
+
+        const close = Locator.inside(
+          HtmlLocator.role("dialog", { name: "Afternoon practice" }),
+          button("Close"),
+        );
+
+        yield* play.expect(close).toBeFocused();
+        yield* play.click(close);
+        yield* play
+          .expect(HtmlLocator.role("region", { name: `Calendar ${calendarView}` }))
+          .toHaveAttributes({ "data-final-focus": /\S/u });
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -1356,7 +1401,13 @@ it.effect.each(["day", "week"] as const)(
             ListCalendars.toLayer(() => Effect.succeed(calendars)),
             ListMembers.toLayer(() => Effect.succeed(household)),
             ListEventOccurrences.toLayer(({ timeZone }) =>
-              timeZone === "UTC" ? Effect.succeed([first]) : Deferred.await(updated),
+              timeZone === "UTC"
+                ? Effect.succeed([first])
+                : timeZone === "Asia/Tokyo"
+                  ? Effect.succeed([])
+                  : recovered
+                    ? Effect.succeed([next])
+                    : Deferred.await(updated),
             ),
           ),
         ),

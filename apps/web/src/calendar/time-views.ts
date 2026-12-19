@@ -37,6 +37,7 @@ import { eventTravelEditor } from "./event-travel-editor.ts";
 import {
   occurrenceDay,
   occurrenceDetailsStatus,
+  scheduleStatus,
   settledOccurrences,
 } from "./occurrence-details.ts";
 
@@ -83,6 +84,7 @@ const SelectionFields = Schema.Struct({
 const Selection = Schema.Struct({
   ...SelectionFields.fields,
   snapshot: Schema.optional(Occurrence),
+  openerZone: Schema.String,
   pinnedDate: Schema.optional(CalendarDate),
   timeZone: Schema.String,
 });
@@ -274,6 +276,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
         selection: {
           day,
           trigger,
+          openerZone: $.props.timeZone,
           occurrence,
           timeZone: $.props.timeZone,
           pinnedDate: $.props.route.search.date,
@@ -310,7 +313,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
     ClosedDetails: ($) =>
       $.evolve({
         selection: null,
-        returnToGrid: $.model.selection !== null && $.model.selection.timeZone !== $.props.timeZone,
+        returnToGrid:
+          $.model.selection !== null && $.model.selection.openerZone !== $.props.timeZone,
       }),
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
@@ -411,7 +415,13 @@ export const CalendarTimeViewsNoDeps = Html.component({
               calendar?.ownerId == null ? calendar?.ownerId : membersById.get(calendar.ownerId),
           })
         : selection !== null && selection.occurrence === undefined
-          ? dayDetails(
+          ? (scheduleStatus(
+              h,
+              calendarDateLabel(selection.day, locale),
+              activeResult,
+              Message.ClickedRetry(),
+            ) ??
+            dayDetails(
               h,
               calendarDateLabel(selection.day, locale),
               dayItems,
@@ -430,7 +440,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
                       );
                     }),
                   ),
-            )
+            ))
           : null;
 
     const renderPeriod = (index: number) => {

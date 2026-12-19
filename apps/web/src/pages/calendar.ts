@@ -53,7 +53,11 @@ import {
   MonthViewNoDeps,
 } from "../calendar/month-view.ts";
 import { CalendarTimeViewsNoDeps, compactCalendarMedia } from "../calendar/time-views.ts";
-import { occurrenceDetailsStatus, settledOccurrences } from "../calendar/occurrence-details.ts";
+import {
+  occurrenceDetailsStatus,
+  scheduleStatus,
+  settledOccurrences,
+} from "../calendar/occurrence-details.ts";
 import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
 import { CalendarApi, DeparturePreparationApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -82,8 +86,13 @@ function calendarNavigation(date: string, locale: string, monthly: boolean, dayC
 }
 
 const Selection = UiSchema.TaggedEnum({
-  Day: { day },
-  Event: { ...eventFields, snapshot: Occurrence, timeZone: Schema.String },
+  Day: { day, openerZone: Schema.String },
+  Event: {
+    ...eventFields,
+    openerZone: Schema.String,
+    snapshot: Occurrence,
+    timeZone: Schema.String,
+  },
 });
 
 const AgendaMessage = UiSchema.TaggedEnum({
@@ -237,7 +246,11 @@ const DayAgenda = Html.component({
 }).make({
   init: () => ({ selection: null, returnToAgenda: false }),
   update: {
-    PressedDay: ($, event) => $.evolve({ selection: Selection.Day(event), returnToAgenda: false }),
+    PressedDay: ($, event) =>
+      $.evolve({
+        selection: Selection.Day({ ...event, openerZone: $.props.timeZone }),
+        returnToAgenda: false,
+      }),
     PressedOccurrence: ($, event) => {
       const snapshot = AsyncResult.getOrElse($.queries.occurrences, () => []).find((item) =>
         matchesEvent(item, event),
@@ -246,7 +259,12 @@ const DayAgenda = Html.component({
       return snapshot === undefined
         ? $.model
         : $.evolve({
-            selection: Selection.Event({ ...event, snapshot, timeZone: $.props.timeZone }),
+            selection: Selection.Event({
+              ...event,
+              openerZone: $.props.timeZone,
+              snapshot,
+              timeZone: $.props.timeZone,
+            }),
             returnToAgenda: false,
           });
     },
@@ -261,7 +279,7 @@ const DayAgenda = Html.component({
       $.evolve({
         selection: null,
         returnToAgenda:
-          $.model.selection?._tag === "Event" && $.model.selection.timeZone !== $.props.timeZone,
+          $.model.selection !== null && $.model.selection.openerZone !== $.props.timeZone,
       }),
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(EventEditorEvents.ClickedEditEvent(target)),
@@ -308,7 +326,12 @@ const DayAgenda = Html.component({
           owner,
         })
       : selection?._tag === "Day"
-        ? dayDetails(h, calendarDateLabel(date, locale), occurrences)
+        ? (scheduleStatus(
+            h,
+            calendarDateLabel(date, locale),
+            result,
+            AgendaMessage.ClickedRetry(),
+          ) ?? dayDetails(h, calendarDateLabel(date, locale), occurrences))
         : null;
 
     const detailTriggerId = (event: AgendaEvents) => agendaDetailTriggerId(h, event);

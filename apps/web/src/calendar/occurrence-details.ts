@@ -39,3 +39,28 @@ export function occurrenceDetailsStatus<M>(h: Html.H<M>, result: OccurrenceRead,
       )
     : h.p.attr("role", "status").children("Updating event details…");
 }
+
+/** A day summary needs its own recovery action while the calendar behind it is inert. */
+export function scheduleStatus<M>(
+  h: Html.H<M>,
+  dateLabel: string,
+  result: OccurrenceRead,
+  retry: M,
+) {
+  if (result && AsyncResult.isSuccess(result)) return null;
+
+  return {
+    title: `Schedule for ${dateLabel}`,
+    content:
+      result && !result.waiting && AsyncResult.isFailure(result)
+        ? h.div(
+            h.p.attr("role", "alert").children("Couldn’t refresh this schedule."),
+            h.button
+              .class("calendar-action")
+              .attr("type", "button")
+              .on("click", retry)
+              .children("Retry schedule"),
+          )
+        : h.p.attr("role", "status").children("Updating schedule…"),
+  };
+}
