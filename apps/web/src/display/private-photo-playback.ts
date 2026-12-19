@@ -78,11 +78,13 @@ function playPrivatePhotos(
         ({ capability, storage, checking }) => {
           const signal = pictures.start();
           const collection = storage?.collection ?? null;
+
           const approved = approvedCollection(
             collection === "invalid" ? null : collection,
             id,
             version,
           );
+
           const photo = approved?.photos[slide % approved.photos.length];
 
           if (
@@ -146,6 +148,7 @@ function playPrivatePhotos(
       }, slideSeconds * 1000);
 
       yield* Effect.addFinalizer(() => Effect.sync(() => view.clearInterval(timer)));
+
       return yield* Effect.never;
     }),
   );

@@ -177,6 +177,7 @@ const ManagePrivatePhotos = Mount.make(
         do {
           retry = false;
           const displayId = await waitForPermission(version, bounded);
+
           const saved = await write(displayId, bounded, () => {
             retry = access.checking();
 
@@ -229,6 +230,7 @@ const ManagePrivatePhotos = Mount.make(
           picker = undefined;
 
           const count = input.files?.length ?? 0;
+
           const files =
             event.isTrusted && input.files !== null && input.files.length <= photoLimit
               ? Array.from(input.files)
@@ -258,30 +260,109 @@ const ManagePrivatePhotos = Mount.make(
         options,
       );
 
+      const approvalTarget = () => {
+        const collection = state.storage?.collection;
+        const capability = access.current();
+
+        if (
+          busy ||
+          access.checking() ||
+          id === null ||
+          collection === "invalid" ||
+          collection?.displayId !== id ||
+          capability === null ||
+          collection.approvedVersion === capability.version ||
+          !allowsPrivatePhotos(capability, id, capability.version)
+        )
+          return null;
+
+        return { selection: collection.selection, version: capability.version };
+      };
+
+      type ApprovalTarget = ReturnType<typeof approvalTarget>;
+
+      let pointer: ApprovalTarget = null;
+      let space: ApprovalTarget = null;
+
+      const sameTarget = (start: ApprovalTarget, end: ApprovalTarget) => {
+        if (
+          start !== null &&
+          end !== null &&
+          start.selection === end.selection &&
+          start.version === end.version
+        )
+          return true;
+
+        error.textContent = "Review the photos and settings, then approve playback again.";
+
+        return false;
+      };
+
+      approve.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (event.isPrimary && event.isTrusted) pointer = approvalTarget();
+        },
+        options,
+      );
+      approve.addEventListener(
+        "pointercancel",
+        () => {
+          pointer = null;
+        },
+        options,
+      );
+      approve.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key !== " " && event.key !== "Enter") return;
+
+          if (event.repeat || !event.isTrusted) {
+            event.preventDefault();
+
+            return;
+          }
+
+          const target = approvalTarget();
+
+          if (event.key === " ") space = target;
+
+          if (target === null) event.preventDefault();
+        },
+        options,
+      );
+      approve.addEventListener(
+        "keyup",
+        (event) => {
+          if (event.key !== " ") return;
+
+          if (!sameTarget(space, approvalTarget())) event.preventDefault();
+          space = null;
+        },
+        options,
+      );
+
       approve.addEventListener(
         "click",
         (event) => {
-          const collection = state.storage?.collection;
-          const capability = access.current();
+          if (!event.isTrusted) return;
+          const target = approvalTarget();
 
-          if (
-            !event.isTrusted ||
-            busy ||
-            id === null ||
-            collection === "invalid" ||
-            collection?.displayId !== id ||
-            capability === null ||
-            collection.approvedVersion === capability.version ||
-            !allowsPrivatePhotos(capability, id, capability.version)
-          )
-            return;
+          if (event.detail !== 0) {
+            const start = pointer;
+            pointer = null;
+
+            if (!sameTarget(start, target)) return;
+          }
+
+          if (target === null) return;
 
           run(async (signal) => {
-            await writeAuthorized(capability.version, signal, (_, bounded, allowed) => {
+            await writeAuthorized(target.version, signal, (_, bounded, allowed) => {
               const latest = state.storage?.collection;
 
-              return latest && latest !== "invalid" && latest.selection === collection.selection
-                ? setPhotoApproval(bounded, latest, capability.version, allowed)
+              return latest && latest !== "invalid" && latest.selection === target.selection
+                ? setPhotoApproval(bounded, latest, target.version, allowed)
                 : Promise.resolve(false);
             });
           }, "Couldn’t approve private playback. Review the current settings and try again.");

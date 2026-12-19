@@ -74,6 +74,7 @@ export async function decodePhoto(photo: Blob | ArrayBuffer, signal: AbortSignal
   signal.throwIfAborted();
 
   const sizeInBytes = photo instanceof Blob ? photo.size : photo.byteLength;
+
   if (sizeInBytes > (stored ? storedBytes : inputBytes))
     throw new Error("Photo exceeds byte limit");
 

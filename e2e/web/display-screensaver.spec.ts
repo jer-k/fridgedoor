@@ -253,6 +253,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await context.route(`**${endpoint}/capability`, async (route) => {
     if (failChecks) {
       await route.abort();
+
       return;
     }
 
@@ -505,9 +506,11 @@ test("keeps private playback local and falls back on stale permission, revocatio
     const oldSelection = await oldPicker;
     await peer.bringToFront();
     const peerPanel = peer.getByRole("region", { name: "Private photos on this browser" });
+
     const peerRemove = peerPanel.getByRole("button", {
       name: "Remove private photos from this browser",
     });
+
     await peerRemove.click();
     await peer.getByRole("navigation").getByRole("link", { name: "Today" }).click();
     await expect(peerPanel).toHaveCount(0);
@@ -556,6 +559,56 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await (await detailedPicker).setFiles(detailPath);
   await expect(approve).toBeEnabled();
   expect(await localApproval()).toBeNull();
+
+  const other = await context.newPage();
+
+  try {
+    await other.goto("/settings");
+    const remote = other.getByRole("region", { name: "Private photos on this browser" });
+    const replace = remote.getByRole("button", { name: "Choose private photos" });
+    const peerApprove = remote.getByRole("button", { name: "Approve playback on this browser" });
+
+    const replacement = async () => {
+      await expect(replace).toBeEnabled();
+      const picked = other.waitForEvent("filechooser");
+      await replace.click();
+      await (await picked).setFiles(path);
+      await expect(peerApprove).toBeEnabled();
+      await page.bringToFront();
+      await recheck();
+      await expect(approve).toBeEnabled();
+    };
+
+    await page.bringToFront();
+    await expect(approve).toBeEnabled();
+    await approve.focus();
+    await page.keyboard.down("Space");
+    await replacement();
+    await expect(approve).toBeFocused();
+    await page.keyboard.up("Space");
+    await expect(panel.getByRole("alert")).toContainText("Review the photos");
+    expect(await localApproval()).toBeNull();
+    await approve.press("Space");
+    await expect.poll(localApproval).toBe(reportedVersion);
+    await replacement();
+    await approve.scrollIntoViewIfNeeded();
+    const bounds = await approve.boundingBox();
+
+    if (bounds === null) throw new Error("No approval button");
+
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    reportedVersion += 1;
+    await recheck();
+    await expect(approve).toBeEnabled();
+    await page.mouse.up();
+    await expect(panel.getByRole("alert")).toContainText("Review the photos");
+    expect(await localApproval()).toBeNull();
+    await approve.click();
+    await expect.poll(localApproval).toBe(reportedVersion);
+  } finally {
+    await other.close();
+  }
 
   expect(outgoingWrites).toEqual([]);
   expect(outgoingMediaUrls).toEqual([]);

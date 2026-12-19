@@ -169,6 +169,7 @@ export function withPhotoApproval(
     const request = store.get(collectionKey);
     request.onsuccess = () => {
       const current: unknown = request.result;
+
       const approved =
         !signal.aborted &&
         isCollection(current) &&

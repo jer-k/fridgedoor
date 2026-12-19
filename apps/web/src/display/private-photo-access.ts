@@ -180,10 +180,12 @@ export function observePrivatePhotos(
       storageUnavailable: false,
       checking: false,
     };
+
     let lease: {
       readonly capability: Capability;
       readonly start: ReturnType<typeof photoTime>;
     } | null = null;
+
     let lastFrame: ReturnType<typeof photoTime> | null = null;
     let watch: number | undefined;
     let pageActive = true;
@@ -270,6 +272,7 @@ export function observePrivatePhotos(
 
           const collection = storage.collection;
           const storageUnavailable = collection === "invalid";
+
           const capability =
             !storageUnavailable &&
             eligible() &&
@@ -291,6 +294,7 @@ export function observePrivatePhotos(
             allowsPrivatePhotos(capability, collection.displayId, collection.approvedVersion)
           ) {
             let checkedAt = performance.now();
+
             const monitor = () => {
               const now = photoTime();
               const verifyDisplay = now.monotonic - checkedAt >= 250;
