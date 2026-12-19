@@ -578,10 +578,12 @@ export const CalendarPageNoDeps = Html.component({
             }),
           }),
         roster !== undefined &&
-          MemberPicker(h, {
-            props: { members: roster, value: member ?? null },
-            onEmit: { PickedMember: PageMessage.PickedMember },
-          }),
+          h.div.class("fd-member-picker-container").children(
+            MemberPicker(h, {
+              props: { members: roster, value: member ?? null },
+              onEmit: { PickedMember: PageMessage.PickedMember },
+            }),
+          ),
         calendar(),
         editor !== null &&
           LocalEventEditorNoDeps(h, {

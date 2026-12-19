@@ -1,7 +1,7 @@
 .today-dashboard {
   --today-card-padding: clamp(0.875rem, 2cqi, 1.5rem);
 
-  container: today / inline-size;
+  container: today member-picker / inline-size;
   display: grid;
   gap: clamp(0.75rem, 1.5vw, 1.25rem);
   max-inline-size: 65rem;
@@ -310,19 +310,6 @@
 }
 
 @container today (max-width: 30rem) {
-  .today-overview-controls .fd-member-picker {
-    display: block;
-    margin: calc(var(--fd-orchard-gap) / -4);
-    text-wrap: balance;
-  }
-
-  .today-overview-controls .fd-member-picker-option {
-    max-inline-size: calc(100% - var(--fd-orchard-gap) / 2);
-    margin: calc(var(--fd-orchard-gap) / 4);
-    vertical-align: middle;
-    text-wrap: wrap;
-  }
-
   .today-hero .fd-up-next-card,
   .today-hero .today-action {
     font-size: var(--fd-orchard-touch-text);
