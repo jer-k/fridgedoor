@@ -20,7 +20,7 @@ export const announcementTools = [
     description: "Post an unpinned announcement for the household. Reuse the ID and text on retry.",
     fields: { id: "Fresh client-generated ID, preferably a UUID. Use each ID once.", text },
     conflictAdvice:
-      "Call announcements_list to check whether the ID is in use. Use a fresh ID for a new announcement.",
+      "Call announcements_list to check this ID. Deleted IDs stay reserved and do not appear in the list. If this was a retry, confirm before reposting. Use a fresh ID for a new announcement.",
     idempotent: true,
   }),
   announcement("update", "announcements_update", {
