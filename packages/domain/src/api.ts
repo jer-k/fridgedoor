@@ -14,6 +14,7 @@ import { IcsFeedAliasesGroup } from "./ics-feed-aliases.ts";
 import { KitchenTimersGroup } from "./kitchen-timers.ts";
 import { ListsGroup, ListTemplatesGroup } from "./lists.ts";
 import { MembersGroup } from "./members.ts";
+import { RewardsGroup } from "./rewards.ts";
 import { TaskRecognitionGroup } from "./task-recognition.ts";
 import { TasksGroup, TaskViewsGroup } from "./tasks.ts";
 import { WeatherGroup } from "./weather.ts";
@@ -33,6 +34,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   TasksGroup,
   TaskViewsGroup,
   TaskRecognitionGroup,
+  RewardsGroup,
   ListsGroup,
   ListTemplatesGroup,
   DinnersGroup,

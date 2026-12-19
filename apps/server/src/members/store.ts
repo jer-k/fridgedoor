@@ -5,6 +5,8 @@ import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError } from "effect/sql";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 import { membersTable } from "../migrations/index.ts";
+import { rewardAccountsTable } from "../rewards/migration.ts";
+import { reviseRewardBalances, rewardTransaction } from "../rewards/write.ts";
 
 interface MemberRow extends MemberDetails {
   readonly id: string;
@@ -15,6 +17,8 @@ const makeMemberStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { notify } = yield* HouseholdChanges;
   const members = sql(membersTable);
+  const accounts = sql(rewardAccountsTable);
+  const transact = rewardTransaction(sql);
 
   const list = () =>
     sql<MemberRow>`SELECT id, name, colour, version FROM ${members} ORDER BY id`.pipe(Effect.orDie);
@@ -31,8 +35,7 @@ const makeMemberStore = Effect.gen(function* () {
     Effect.catchTag("SqlError", Effect.die),
   );
 
-  const write = <A, E>(effect: Effect.Effect<A, E>) =>
-    sql.withTransaction(Effect.tap(effect, () => notify));
+  const write = <A, E>(effect: Effect.Effect<A, E>) => transact(Effect.tap(effect, () => notify));
 
   const create = Effect.fn(
     function* (id: string, details: MemberDetails) {
@@ -46,6 +49,10 @@ const makeMemberStore = Effect.gen(function* () {
     `;
 
       if (row === undefined) return yield* new Conflict({ id });
+
+      const incarnation = SecureRandom.uuidV4Unsafe();
+      yield* sql`INSERT INTO ${accounts} (member_id, incarnation, balance_version, goal_version)
+        VALUES (${id}, ${incarnation}, ${incarnation}, ${incarnation})`;
 
       return row;
     },
@@ -68,6 +75,8 @@ const makeMemberStore = Effect.gen(function* () {
 
         return yield* new Conflict({ id });
       }
+
+      yield* reviseRewardBalances(sql, sql`${id}`);
 
       return row;
     },

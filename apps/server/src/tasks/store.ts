@@ -33,6 +33,7 @@ import {
   tasksTable,
   taskViewsTable,
 } from "../migrations/index.ts";
+import { reviseRewardBalances, rewardTransaction } from "../rewards/write.ts";
 import {
   compareOccurrences,
   completionSlot,
@@ -51,6 +52,7 @@ import {
   type CompletionOperation,
   type SlotKey,
 } from "./slot-revisions.ts";
+import { liveRecognition } from "./recognition.ts";
 import { versionedTable, type VersionedRow } from "./versioned.ts";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 
@@ -183,7 +185,9 @@ const makeTaskStore = Effect.gen(function* () {
   const revisions = slotRevisions(sql);
   const onceSlotRevisions = sql(taskOnceSlotRevisionsTable);
   const recognition = sql(taskRecognitionTable);
+  const reviewableCompletions = liveRecognition(sql);
   const members = sql(membersTable);
+  const transact = rewardTransaction(sql);
 
   const memberKeyShare = sql.onDialectOrElse({
     pg: () => sql`FOR KEY SHARE OF m`,
@@ -203,6 +207,9 @@ const makeTaskStore = Effect.gen(function* () {
 
   const write = <A, E>(operation: Effect.Effect<A, E>) =>
     sql.withTransaction(Effect.tap(operation, () => notify));
+
+  const writeTask = <A, E>(operation: Effect.Effect<A, E>) =>
+    transact(Effect.tap(operation, () => notify));
 
   const taskRows = (filter: Statement.Fragment) => sql<TaskRow>`
     SELECT t.id, t.data, t.version, a.member_id
@@ -259,7 +266,7 @@ const makeTaskStore = Effect.gen(function* () {
 
       return yield* getTask(id);
     },
-    write,
+    writeTask,
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
   );
 
@@ -297,7 +304,7 @@ const makeTaskStore = Effect.gen(function* () {
 
       return yield* getTask(id);
     },
-    write,
+    writeTask,
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
   );
 
@@ -334,12 +341,22 @@ const makeTaskStore = Effect.gen(function* () {
         }
       }
     },
-    write,
+    writeTask,
     Effect.catchTags({ SqlError: Effect.die, SchemaError: Effect.die }),
   );
 
-  const removeTask = (id: string, version: string) =>
-    write(taskWrites.remove(id, version)).pipe(Effect.catchTag("SqlError", Effect.die));
+  const removeTask = Effect.fn(
+    function* (id: string, version: string) {
+      yield* reviseRewardBalances(
+        sql,
+        sql`SELECT member_id FROM ${recognition}
+        WHERE task_id = ${id} AND starred_at IS NOT NULL`,
+      );
+      yield* taskWrites.remove(id, version);
+    },
+    writeTask,
+    Effect.catchTag("SqlError", Effect.die),
+  );
 
   const occurrenceTaskFilter = (memberIds: ReadonlyArray<string> | undefined) =>
     memberIds === undefined
@@ -676,6 +693,14 @@ const makeTaskStore = Effect.gen(function* () {
           return yield* guard === undefined ? invalidCycle() : new Conflict({ id: taskId });
       }
 
+      const reviseSlotBalance = () =>
+        reviseRewardBalances(
+          sql,
+          sql`SELECT member_id FROM ${recognition}
+          WHERE task_id = ${taskId} AND occurrence_key = ${occurrenceKey}
+          AND part_of_day = ${part} AND member_id = ${slot} AND starred_at IS NOT NULL`,
+        );
+
       if (status === undefined) {
         if (
           isAfterCompletion(task.schedule) &&
@@ -690,6 +715,8 @@ const makeTaskStore = Effect.gen(function* () {
         }
 
         if (existing !== undefined) {
+          if (slot !== "" && existing.status === "done") yield* reviseSlotBalance();
+
           yield* sql`DELETE FROM ${completions} WHERE task_id = ${taskId}
             AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND slot = ${slot}`;
         }
@@ -734,6 +761,7 @@ const makeTaskStore = Effect.gen(function* () {
         ) VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot},
           ${SecureRandom.uuidV4Unsafe()}, ${SecureRandom.uuidV4Unsafe()})`;
       } else if (slot !== "" && existing?.status === "done") {
+        yield* reviseSlotBalance();
         yield* sql`DELETE FROM ${recognition} WHERE task_id = ${taskId}
           AND occurrence_key = ${occurrenceKey} AND part_of_day = ${part} AND member_id = ${slot}`;
       }
@@ -768,7 +796,7 @@ const makeTaskStore = Effect.gen(function* () {
         ? apply
         : apply.pipe(Effect.catchTag("NotFound", () => new Conflict({ id: target.taskId })));
     },
-    sql.withTransaction,
+    transact,
     Effect.catchTag("SqlError", Effect.die),
   );
 
@@ -811,9 +839,7 @@ const makeTaskStore = Effect.gen(function* () {
   const recognitionRows = (filter: Statement.Fragment) => sql<RecognitionRow>`
     SELECT r.task_id, r.occurrence_key, r.part_of_day, r.member_id, r.completion_version,
       r.recognition_version, r.previous_recognition_version, r.starred_at, c.at
-    FROM ${recognition} r JOIN ${completions} c ON c.task_id = r.task_id
-      AND c.occurrence_key = r.occurrence_key AND c.part_of_day = r.part_of_day AND c.slot = r.member_id
-    WHERE c.status = 'done' AND c.completed_by = r.member_id ${filter}
+    ${reviewableCompletions} ${filter}
   `;
 
   const listRecognition = ({ taskId, memberId }: TaskRecognitionQuery) =>
@@ -869,11 +895,12 @@ const makeTaskStore = Effect.gen(function* () {
       yield* sql`UPDATE ${recognition} AS r SET starred_at = ${starredAt},
         previous_recognition_version = recognition_version, recognition_version = ${version}
         WHERE ${target}`;
+      yield* reviseRewardBalances(sql, sql`${memberId}`);
       yield* notify;
 
       return readRecognition({ ...row, recognition_version: version, starred_at: starredAt });
     },
-    sql.withTransaction,
+    transact,
     Effect.catchTag("SqlError", () => new DatabaseUnavailable()),
   );
 

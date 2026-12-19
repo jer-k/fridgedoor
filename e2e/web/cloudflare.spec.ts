@@ -241,6 +241,125 @@ test.describe("shared workerd roster", () => {
     }
   });
 
+  test("spends one reviewed star across two workerd displays and replays after undo", async ({
+    request,
+  }) => {
+    const memberId = crypto.randomUUID();
+    const taskId = crypto.randomUUID();
+    const rewardId = crypto.randomUUID();
+    const memberPath = `/api/members/${memberId}`;
+    const taskPath = `/api/tasks/${taskId}`;
+    const accountPath = `/api/member-rewards/${memberId}`;
+    const rewardPath = `/api/rewards/${rewardId}`;
+    const redemptionPath = "/api/reward-redemptions";
+
+    const member = await request.post("/api/members", {
+      data: { id: memberId, name: "Ada", colour: "blue" },
+    });
+
+    expect(member.status()).toBe(201);
+    const { version: memberVersion } = await member.json();
+
+    let taskVersion: string | undefined;
+    let rewardVersion: string | undefined;
+
+    try {
+      const task = await request.post("/api/tasks", {
+        data: {
+          id: taskId,
+          title: "Water plants",
+          assignees: [memberId],
+          partsOfDay: [],
+          schedule: OnceSchedule.make({}),
+          completion: "each",
+          position: 0,
+        },
+      });
+
+      expect(task.status()).toBe(201);
+      taskVersion = (await task.json()).version;
+
+      const reward = await request.post("/api/rewards", {
+        data: { id: rewardId, name: "Choose a story", starCost: 1 },
+      });
+
+      expect(reward.status()).toBe(201);
+      rewardVersion = (await reward.json()).version;
+
+      const slot = { taskId, memberId, occurrenceKey: "once" };
+      const zone = { timeZone: "UTC" };
+      expect(
+        (
+          await request.put("/api/task-completions", {
+            params: zone,
+            data: { ...slot, partOfDay: null, status: "done" },
+          })
+        ).ok(),
+      ).toBe(true);
+
+      const [candidate] = await (
+        await request.get("/api/task-recognition", { params: { taskId } })
+      ).json();
+
+      expect(
+        (
+          await request.put("/api/task-recognition", {
+            data: { ...candidate, starred: true },
+          })
+        ).ok(),
+      ).toBe(true);
+
+      const { balance } = await (await request.get(accountPath)).json();
+
+      const reviewed = {
+        memberId,
+        rewardId,
+        rewardVersion,
+        balanceVersion: balance.version,
+        confirmed: true,
+      };
+
+      const redemptions = [
+        { ...reviewed, requestId: crypto.randomUUID() },
+        { ...reviewed, requestId: crypto.randomUUID() },
+      ];
+
+      const results = await Promise.all(
+        redemptions.map((data) => request.post(redemptionPath, { data })),
+      );
+
+      expect(results.map((response) => response.status()).sort()).toEqual([200, 409]);
+      const winner = results.findIndex((response) => response.ok());
+      const receipt = await results[winner]?.json();
+      expect(receipt).toMatchObject({ memberId, rewardId, starCost: 1 });
+
+      const undone = await request.delete("/api/task-completions", {
+        params: { ...zone, ...slot },
+      });
+
+      expect(undone.status()).toBe(204);
+      expect(await (await request.get(accountPath)).json()).toMatchObject({
+        balance: { earned: 0, spent: 1, available: 0, shortfall: 1 },
+      });
+      expect(
+        await (await request.post(redemptionPath, { data: redemptions[winner] })).json(),
+      ).toEqual(receipt);
+      expect(await (await request.get(redemptionPath, { params: { memberId } })).json()).toEqual([
+        receipt,
+      ]);
+    } finally {
+      if (rewardVersion !== undefined) {
+        await request.put(`${rewardPath}/archive`, { data: { version: rewardVersion } });
+      }
+
+      if (taskVersion !== undefined) {
+        await request.delete(taskPath, { params: { version: taskVersion } });
+      }
+
+      await request.delete(memberPath, { params: { version: memberVersion } });
+    }
+  });
+
   test("checks off and undoes canonical departure preparation over HTTP on workerd", async ({
     request,
   }) => {

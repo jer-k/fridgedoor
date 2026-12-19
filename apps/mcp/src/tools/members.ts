@@ -17,6 +17,7 @@ export const memberTools = [
     description: "Update a household member's name and colour using their current revision.",
   }),
   member("remove", "members_delete", {
-    description: "Delete a household member using their current revision.",
+    description:
+      "Delete a household member using their current revision. This ends their reward account and removes their stars. Redemption history remains.",
   }),
 ];
