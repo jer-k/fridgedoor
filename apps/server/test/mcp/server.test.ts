@@ -94,7 +94,7 @@ describe.each([
 
       const { tools } = yield* client.listTools();
       const descriptor = tools.find(({ name }) => name === "household_time_zone_update");
-      assert.sameMembers(descriptor?.inputSchema.required ?? [], ["timeZone", "version"]);
+      assert.sameMembers([...(descriptor?.inputSchema.required ?? [])], ["timeZone", "version"]);
       assert.include(descriptor?.annotations, { destructiveHint: true, idempotentHint: true });
 
       assert.deepEqual((yield* get).structuredContent, { timeZone: null, version: 0 });
