@@ -2,6 +2,7 @@ import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { migrateAnnouncements } from "../announcements/migration.ts";
+import { migrateWeekGroceriesReceipts } from "../dinners/groceries-migration.ts";
 import { migrateDisplayScreensavers } from "../displays/screensaver-migration.ts";
 import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
@@ -530,4 +531,5 @@ export const migrations = {
     )`;
   }),
   "26_display_screensavers": migrateDisplayScreensavers,
+  "27_week_groceries_receipts": migrateWeekGroceriesReceipts,
 };

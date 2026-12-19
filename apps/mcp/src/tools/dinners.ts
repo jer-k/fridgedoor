@@ -39,6 +39,34 @@ export const dinnerTools = [
     destructive: true,
     idempotent: true,
   }),
+  dinner("reviewWeekGroceries", "dinners_review_week_groceries", {
+    description:
+      "Review seven days of planned ingredients for a named shared list. Show the counts of dated lines and active exact matches for each text, then let the user choose each line individually.",
+    fields: {
+      start: "First of seven consecutive household-local dates (YYYY-MM-DD).",
+      listId: "The destination list ID from lists_list. Show the returned destination name.",
+      pantryExcludedIds:
+        "Source IDs of individual lines the user already has. Send [] for a fresh review, then review with only the source IDs the user excludes.",
+    },
+    readOnly: true,
+  }),
+  dinner("commitWeekGroceries", "dinners_commit_week_groceries", {
+    description:
+      "Atomically add one item per approved ingredient line, including repeated lines and lines with active exact matches. On an unconfirmed response retry the exact inputs with the same request ID.",
+    fields: {
+      start: "Start date used in the review.",
+      listId: "Confirmed destination ID from dinners_review_week_groceries.",
+      pantryExcludedIds: "The same excluded source IDs used in the confirmed review.",
+      reviewVersion: "Opaque review version returned by dinners_review_week_groceries.",
+      selectedIds:
+        "One to 700 confirmed source IDs in the desired list order. Select individual dated lines with pantryExcluded: false. An active exact match is only a review cue.",
+      requestId:
+        "A new household-wide ID for this commit. Preserve it and every field for retries.",
+    },
+    idempotent: true,
+    conflictAdvice:
+      "This request ID already belongs to a different committed request. Retry with the original arguments or review again and use a new ID for a new commit.",
+  }),
   meal("list", "meals_list", {
     description:
       "List reusable meals with ordered ingredients, optional recipe details and revisions.",

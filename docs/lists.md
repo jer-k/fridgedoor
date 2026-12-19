@@ -120,3 +120,8 @@ Type or paste up to 100 items, one per line. Blank lines are ignored and repeate
 With idle return enabled, a wall display stays on Lists while a draft or write is pending, even on a different list. The page refreshes on household changes and after reconnecting. Item and rename drafts stay in the open Lists page when you switch lists or retry a save. If a list was renamed elsewhere, review its current name before resubmitting your draft.
 
 If another device removes a list, its draft remains available to copy or discard for the rest of the current page visit. A different list can become active, but it never receives the removed list’s draft automatically.
+
+The [weekly dinner groceries contract](meal-groceries.md#review-a-week-over-http)
+uses the flat list and atomically adds up to 700 approved ingredient lines
+after revalidating the review. Each selected line creates its own list item.
+Weekly commits have their own household-wide request IDs and receipts.

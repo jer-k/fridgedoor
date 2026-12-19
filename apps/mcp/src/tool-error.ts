@@ -43,6 +43,10 @@ const advice = new Map(
     CalendarFeedUnavailable: "The calendar feed is unavailable. Try again later.",
     GoogleNotConfigured: "Google Calendar is disabled. Check the server configuration.",
     InvalidDinnerRange: "Use a half-open range of 1 to 31 local calendar days.",
+    InvalidWeekGroceries:
+      "Start a fresh review with seven valid dates and an empty pantryExcludedIds array. Confirm pantry omissions and selections using individual source IDs from that review.",
+    WeekGroceriesChanged:
+      "Start a fresh dinners_review_week_groceries call with pantryExcludedIds set to []. Review the current lines and matches with the user, then confirm any new pantry omissions, selections and destination.",
     InvalidPreparationRequest:
       "The preparation request is invalid. Refresh the preparation choices and revisions.",
     InvalidTaskRequest:
@@ -84,6 +88,8 @@ function publicFields(
       InvalidCalendarRequest: ({ message }) => ({ detail: message }),
       InvalidPreparationRequest: ({ message }) => ({ detail: message }),
       InvalidDinnerRange: ({ maxDays }) => ({ maxDays, detail: `Maximum range: ${maxDays} days` }),
+      InvalidWeekGroceries: ({ reason }) => ({ detail: `Invalid ${reason}` }),
+      WeekGroceriesChanged: ({ listId }) => ({ id: listId, detail: `List ID: ${listId}` }),
       SchemaError: (error) => ({ issues: decodeIssues(error), detail: error.message }),
       HttpClientError: ({ reason }) =>
         reason instanceof HttpClientError.DecodeError && Schema.isSchemaError(reason.cause)

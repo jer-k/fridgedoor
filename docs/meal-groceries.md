@@ -31,3 +31,73 @@ The server checks exact active text again during the atomic batch. If another de
 The planner passes the selected, versioned `Meal` and display density to `IngredientReview`. It keeps the same dialog instance while meal and dinner data refresh. Closing returns focus to **Add ingredients**, or to the dinner editor button if that action disappeared after a plan change. The dialog uses the same open markup that the wall idle controller recognizes.
 
 When a send is unconfirmed, **Retry add** sends the saved request to the original destination even if another device changes the meal or plan. A confirmed response reports the numbers added and skipped. **Close without confirming** discards the in-memory request, as does reloading or leaving the page. Items may already be saved, so check the original list before sending another batch.
+
+## Review a week over HTTP
+
+Choose the first household-local date and a destination from `GET /api/lists`.
+Call `dinners.reviewWeekGroceries({ payload })` or send
+`POST /api/dinner-groceries/review` with a JSON body.
+
+```json
+{
+  "start": "2026-12-14",
+  "listId": "groceries",
+  "pantryExcludedIds": []
+}
+```
+
+The review reads seven consecutive dates starting at `start`, including
+empty and cleared dates. The response contains `destination` with the named
+list and its version, an opaque `reviewVersion`, the ordered `days`, and
+`ingredients` in order of first appearance. Text dinners retain their text.
+An unavailable library reference is marked `missingMeal` with its ID. A
+linked meal with an empty recipe has `ingredientCount: 0`. These dates do
+not contribute ingredient lines.
+
+Each ingredient group preserves the original text, the total `count` of
+occurrences and a `sources` entry for every dated line. Each source gives an
+opaque `id`, its date, its one-based line in that meal and its
+`pantryExcluded` flag. Repeated lines and repeated meals each contribute
+their own sources. Differences in spacing, case, punctuation or quantity
+make separate groups. The review leaves quantities as written.
+
+`activeMatchCount` counts unchecked list items with exactly the group's text.
+Every source is still selectable, including when there are active matches.
+To record what the household already has, review again with the individual
+source IDs in `pantryExcludedIds`. The server flags those lines with
+`pantryExcluded: true`. Each ID is tied to the source date, meal revision
+and line. A recipe edit or a switch to another recipe invalidates the old
+source IDs for that date. Start a fresh review with an empty
+`pantryExcludedIds` array after a conflict or an invalid pantry ID, then
+confirm the current omissions.
+
+## Commit approved weekly groceries
+
+Show the user the list name and the proposed selection. Then call
+`dinners.commitWeekGroceries({ payload })` or send
+`POST /api/dinner-groceries/commit` with the same `start`, `listId`,
+`pantryExcludedIds`, and `reviewVersion`. Include a fresh household-wide
+`requestId` and 1–700 unique source IDs in `selectedIds`, in the desired
+list order. For example, if a recipe has three `2 eggs` lines and the
+household already has one, exclude that line and select the other two to
+add two separate `2 eggs` items.
+
+In one transaction the server checks all seven dinner slots, referenced
+meal revisions and the destination's name and flat items. It rejects the
+whole commit if the review changed. List aisle placement has no effect on
+weekly review. Each selected source creates one unchecked, unassigned item
+with the original text. A successful
+commit returns `{ "listId": "...", "added": [{ "ingredientId": "...", "itemId": "..." }] }`
+in selection order and publishes one household change.
+
+- `409 WeekGroceriesChanged` gives the destination's `listId`. Review again
+  from scratch and confirm the current omissions, selection and destination
+  before a new commit.
+- `400 InvalidWeekGroceries` reports an out-of-range week or invalid pantry
+  or selection IDs. An unknown or pantry-excluded selection rejects the
+  whole commit. `404 NotFound` reports a missing destination.
+- If the response is lost, retry the exact body, including both array orders
+  and the original `requestId`. The stored receipt is replayed even after
+  recipe or plan edits, list deletion, or a server restart. Receipts store
+  the result IDs and request digest. A committed ID reused with different
+  arguments gives `409 Conflict` with the request ID.

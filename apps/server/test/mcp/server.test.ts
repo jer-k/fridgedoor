@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { UtcValue } from "@fridgedoor/calendar/model";
 import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
 import { Announcement } from "@fridgedoor/domain/announcements";
-import { Meal } from "@fridgedoor/domain/dinners";
+import { Meal, WeekGroceriesReceipt, WeekGroceriesReview } from "@fridgedoor/domain/dinners";
 import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
 import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
@@ -152,7 +152,74 @@ describe.each([
       );
       yield* call("list_templates_list");
       yield* call("dinners_list", date);
-      yield* call("meals_create", { id: "soup", name: "Soup", ingredients: ["Rice"] });
+      yield* call("meals_create", {
+        id: "soup",
+        name: "Soup",
+        ingredients: ["Rice", "Rice", "Rice", "Beans"],
+      });
+      yield* call("dinners_set", {
+        date: date.from,
+        dinner: { kind: "meal", mealId: "soup" },
+        version: null,
+      });
+      const reviewArgs = { start: date.from, listId: "shop", pantryExcludedIds: [] };
+
+      const review = yield* Schema.decodeUnknownEffect(WeekGroceriesReview)(
+        yield* call("dinners_review_week_groceries", reviewArgs),
+      );
+
+      assert.deepEqual(
+        review.ingredients.map(({ text, count, activeMatchCount }) => [
+          text,
+          count,
+          activeMatchCount,
+        ]),
+        [
+          ["Rice", 3, 1],
+          ["Beans", 1, 0],
+        ],
+      );
+
+      const riceSources = review.ingredients
+        .filter(({ text }) => text === "Rice")
+        .flatMap(({ sources }) => sources.map(({ id }) => id));
+
+      const confirmedArgs = { ...reviewArgs, pantryExcludedIds: riceSources.slice(2) };
+
+      const confirmed = yield* Schema.decodeUnknownEffect(WeekGroceriesReview)(
+        yield* call("dinners_review_week_groceries", confirmedArgs),
+      );
+
+      assert.deepEqual(
+        confirmed.ingredients.flatMap(({ sources }) =>
+          sources.filter(({ pantryExcluded }) => pantryExcluded).map(({ id }) => id),
+        ),
+        confirmedArgs.pantryExcludedIds,
+      );
+
+      const groceryArgs = {
+        ...confirmedArgs,
+        reviewVersion: confirmed.reviewVersion,
+        requestId: "week-one",
+        selectedIds: riceSources.slice(0, 2),
+      };
+
+      const groceryReceipt = yield* call("dinners_commit_week_groceries", groceryArgs);
+      assert.deepEqual(
+        (yield* Schema.decodeUnknownEffect(WeekGroceriesReceipt)(groceryReceipt)).added.map(
+          ({ ingredientId }) => ingredientId,
+        ),
+        groceryArgs.selectedIds,
+      );
+      assert.deepEqual(yield* call("dinners_commit_week_groceries", groceryArgs), groceryReceipt);
+
+      const staleReview = yield* client.callTool({
+        name: "dinners_commit_week_groceries",
+        arguments: { ...groceryArgs, requestId: "week-two" },
+      });
+
+      assert.isTrue(staleReview.isError);
+      assert.include(staleReview.structuredContent, { code: "WeekGroceriesChanged", id: "shop" });
       yield* call("displays_get", { id: crypto.randomUUID() });
       const displayId = crypto.randomUUID();
 
