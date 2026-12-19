@@ -15,3 +15,68 @@ test("loads the app and reports a healthy database @pg", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
   await expect(page.getByText(`Connected · ${database}`, { exact: true })).toBeVisible();
 });
+
+test("keeps phone navigation links separate and clears the end of the page @phone", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  const links = navigation.getByRole("link");
+  await expect(links).toHaveText(["Today", "Calendar", "Tasks", "Lists", "Meals", "Settings"]);
+  await expect(navigation.getByRole("link", { name: "Settings" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const footer = page.getByText(/^App version /);
+
+  for (const [width, height, columns, fontSize] of [
+    [320, 568, 3, 16],
+    [390, 844, 6, 16],
+    [390, 844, 3, 24],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(async (size) => {
+      document.documentElement.style.fontSize = `${size}px`;
+      await document.fonts.ready;
+    }, fontSize);
+
+    const boxes = await links.evaluateAll((anchors) => {
+      const range = document.createRange();
+
+      return anchors.map((anchor) => {
+        const { left, right, top, width, height } = anchor.getBoundingClientRect();
+        range.selectNodeContents(anchor);
+        const text = range.getBoundingClientRect();
+        const textInset = Math.min(text.left - left, right - text.right);
+
+        return { left, right, top, width, height, textInset };
+      });
+    });
+
+    expect(new Set(boxes.map((box) => box.top)).size).toBe(6 / columns);
+
+    for (const [index, box] of boxes.entries()) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      expect(box.textInset).toBeGreaterThanOrEqual(1);
+
+      if (index % columns !== 0) {
+        const previous = boxes[index - 1]!;
+        expect(box.top).toBe(previous.top);
+        expect(box.left - previous.right).toBeGreaterThanOrEqual(4);
+      }
+    }
+
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        const bar = (await navigation.boundingBox())!;
+        const end = (await footer.boundingBox())!;
+
+        return bar.y - (end.y + end.height);
+      })
+      .toBeGreaterThanOrEqual(16);
+  }
+});

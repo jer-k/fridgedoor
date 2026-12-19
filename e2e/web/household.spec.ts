@@ -332,14 +332,18 @@ test.describe("Meals planner", () => {
     const mealsLink = navigation.getByRole("link", { name: "Meals" });
 
     await expect(mealsLink).toHaveAttribute("aria-current", "page");
-    const top = await mealsLink.evaluate((link) => link.getBoundingClientRect().top);
+    expect(links).toHaveLength(6);
+    const firstRow = await links[0]!.evaluate((link) => link.getBoundingClientRect().top);
+    const secondRow = await mealsLink.evaluate((link) => link.getBoundingClientRect().top);
 
-    for (const link of links) {
+    expect(secondRow - firstRow).toBeGreaterThanOrEqual(48);
+
+    for (const [index, link] of links.entries()) {
       await expect(link).toBeInViewport({ ratio: 1 });
       await expect(link).toHaveCSS("font-size", "16px");
       const bounds = await link.boundingBox();
 
-      expect(bounds).toMatchObject({ y: top });
+      expect(bounds).toMatchObject({ y: index < 3 ? firstRow : secondRow });
       expect(bounds?.width).toBeGreaterThanOrEqual(44);
       expect(bounds?.height).toBeGreaterThanOrEqual(44);
     }
