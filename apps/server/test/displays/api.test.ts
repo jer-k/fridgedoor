@@ -1,5 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node";
-import { assert, layer } from "@effect/vitest";
+import { assert, it as test, layer } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Conflict } from "@fridgedoor/domain/shared";
 import type { Change } from "@fridgedoor/domain/changes";
@@ -18,6 +18,9 @@ import { HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { apiLayer } from "../../src/api.ts";
 import { todayLayoutsTable } from "../../src/migrations/index.ts";
 import { layerUrl } from "../../src/node/database.ts";
@@ -66,6 +69,40 @@ const customTodayWidgets = defaultTodayWidgets.toReversed().map(({ id, visible, 
 }));
 
 for (const { dialect, database } of databases) {
+  test.effect(`replays a screensaver save after restarting on ${dialect}`, () =>
+    Effect.gen(function* () {
+      const directory = yield* Effect.acquireRelease(
+        Effect.promise(() => mkdtemp(join(tmpdir(), "fridgedoor-screensaver-"))),
+        (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
+      );
+      const url =
+        dialect === "postgres" && pg !== undefined
+          ? yield* isolatedPostgresUrl(pg)
+          : join(directory, "household.sqlite");
+      const server = () =>
+        serve.pipe(Layer.provide(layerUrl(url)), Layer.provideMerge(NodeHttpServer.layerTest));
+      const params = { id: SecureRandom.uuidV4Unsafe() };
+      const request = { params, payload: demoScreensaver };
+      const saved = yield* Effect.gen(function* () {
+        const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+        return yield* displays.updateScreensaver(request);
+      }).pipe(Effect.provide(server()));
+
+      yield* Effect.gen(function* () {
+        const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+        assert.equal(saved.version, 1);
+        assert.deepEqual(yield* displays.updateScreensaver(request), saved);
+        assert.instanceOf(
+          yield* displays
+            .updateScreensaver({ params, payload: { ...demoScreensaver, enabled: false } })
+            .pipe(Effect.flip),
+          Conflict,
+        );
+        assert.deepEqual(yield* displays.getScreensaver({ params }), saved);
+      }).pipe(Effect.provide(server()));
+    }),
+  );
+
   layer(serve.pipe(Layer.provideMerge(database), Layer.provideMerge(NodeHttpServer.layerTest)))(
     dialect,
     (it) => {
