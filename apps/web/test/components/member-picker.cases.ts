@@ -44,12 +44,16 @@ const MemberPickerExample = Html.component({
   init: ({ props }) => props.initialValue,
   update: (_, { memberId }) => memberId,
   view: (h, value) =>
-    h.div.attrs({ dir: h.props.direction, "data-density": h.props.density }).children(
-      MemberPicker(h, {
-        props: { members: h.props.members, value },
-        onEmit: { PickedMember: ({ memberId }) => MemberPickerEvents.PickedMember({ memberId }) },
-      }),
-    ),
+    h.div
+      .class("fd-member-picker-container")
+      .style({ padding: "0.375rem" })
+      .attrs({ dir: h.props.direction, "data-density": h.props.density })
+      .children(
+        MemberPicker(h, {
+          props: { members: h.props.members, value },
+          onEmit: { PickedMember: ({ memberId }) => MemberPickerEvents.PickedMember({ memberId }) },
+        }),
+      ),
 });
 
 export const MemberPickerCases = Case.make(MemberPickerExample, {

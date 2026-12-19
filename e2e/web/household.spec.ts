@@ -1349,6 +1349,12 @@ test.describe("Calendar Agenda route", () => {
       ).toBe(201);
     }
 
+    const robin = await request.post(`${api}/members`, {
+      data: { id: "robin", name: "Robin", colour: "#b77d50" },
+    });
+
+    expect(robin.status()).toBe(201);
+
     const sleepover = await request.post(`${api}/calendars/ada/events`, {
       data: {
         event: {
@@ -1390,6 +1396,19 @@ test.describe("Calendar Agenda route", () => {
     const calendarLink = navigation.getByRole("link", { name: "Calendar" });
     await expect(calendarLink).toHaveAttribute("aria-current", "page");
     await expectCompactNavigation(navigation);
+
+    const filters = page.getByRole("radiogroup", { name: "Filter by person" }).getByRole("radio");
+
+    await expect(filters).toHaveCount(4);
+
+    const [everyoneTop, adaTop, maxTop, robinTop] = await filters.evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().top),
+    );
+
+    expect(adaTop).toBe(everyoneTop);
+    expect(robinTop).toBe(maxTop);
+    expect(maxTop).toBeGreaterThan(adaTop!);
+
     await expectNoPageOverflow(page);
 
     await page.goto(`${emptyHousehold}/?view=by-person&density=wall`);

@@ -1,3 +1,8 @@
+.fd-member-picker-container {
+  container: member-picker / inline-size;
+  display: grid;
+}
+
 .fd-member-picker {
   display: flex;
   flex-wrap: wrap;
@@ -28,6 +33,21 @@
 
 .fd-member-picker-option:has(.fd-member-avatar) {
   padding-inline-start: 0.35em;
+}
+
+@container member-picker (max-width: 30rem) {
+  .fd-member-picker {
+    display: block;
+    margin: calc(var(--fd-orchard-gap) / -4);
+    text-wrap: balance;
+  }
+
+  .fd-member-picker-option {
+    max-inline-size: calc(100% - var(--fd-orchard-gap) / 2);
+    margin: calc(var(--fd-orchard-gap) / 4);
+    vertical-align: middle;
+    text-wrap: wrap;
+  }
 }
 
 .fd-member-picker-option[data-checked] {
