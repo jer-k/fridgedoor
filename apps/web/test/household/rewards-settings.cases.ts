@@ -221,7 +221,9 @@ export function rewardsFixture() {
           state.history = [receipt, ...state.history];
 
           return respond(
-            state.loseResponse ? Response.json({ _tag: "DatabaseUnavailable" }, { status: 503 }) : Response.json(receipt),
+            state.loseResponse
+              ? Response.json({ _tag: "DatabaseUnavailable" }, { status: 503 })
+              : Response.json(receipt),
           );
         }
 
