@@ -71,8 +71,10 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await page.goto(`${origin}/settings`);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Manage rewards").tap();
+  await expect(button("Add reward")).toBeEnabled();
   await button("Add reward").press("Enter");
   const title = "Choose a picnic spot beside the river";
+  await expect(page.getByLabel("Reward name", { exact: true })).toBeFocused();
   await page.getByLabel("Reward name", { exact: true }).fill(title);
   await page.getByLabel("Star cost", { exact: true }).fill("1");
   await button("Save reward").tap();
@@ -97,6 +99,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   const now = Date.now();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1000);
+  await expect(button("Spend stars")).toBeEnabled();
   await button("Spend stars").press("Enter");
   await expect(button("Retry redemption")).toBeEnabled();
   await expect(page.getByText("Reward redeemed", { exact: true })).toHaveCount(0);
