@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 
 function settings(page: Page) {
   const panel = page.getByRole("region", { name: "Photo screensaver" });
@@ -17,6 +19,29 @@ async function displayUrl(page: Page) {
   const id = await display.getByText(/^[0-9a-f-]{36}$/u).innerText();
 
   return `/api/displays/${id}`;
+}
+
+async function instrumentIdleDeadlines(page: Page) {
+  await page.addInitScript(() => {
+    document.addEventListener(
+      "readystatechange",
+      () => {
+        const browser: Window = window;
+        const schedule = browser.setTimeout.bind(browser);
+        let idleDeadlines = 0;
+
+        browser.setTimeout = (callback, delay, ...args) => {
+          const timer = schedule(callback, delay, ...args);
+
+          if (delay !== undefined && delay >= 119_000 && delay <= 120_000)
+            document.documentElement.dataset["e2ePhotoIdleDeadlines"] = String(++idleDeadlines);
+
+          return timer;
+        };
+      },
+      { once: true },
+    );
+  });
 }
 
 test("reviews live per-display settings before saving a pending change", async ({
@@ -85,26 +110,7 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   ).toBeOK();
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(() => {
-    document.addEventListener(
-      "readystatechange",
-      () => {
-        const browser: Window = window;
-        const schedule = browser.setTimeout.bind(browser);
-        let idleDeadlines = 0;
-
-        browser.setTimeout = (callback, delay, ...args) => {
-          const timer = schedule(callback, delay, ...args);
-
-          if (delay !== undefined && delay >= 119_000 && delay <= 120_000)
-            document.documentElement.dataset["e2ePhotoIdleDeadlines"] = String(++idleDeadlines);
-
-          return timer;
-        };
-      },
-      { once: true },
-    );
-  });
+  await instrumentIdleDeadlines(page);
 
   const wall = "/tasks?density=wall";
   await page.goto(wall);
@@ -215,4 +221,537 @@ test("rotates local wall images and uses the first touch or key only to wake", a
       await input.detach();
     }
   }
+});
+
+async function configurePrivateDisplay(page: Page, request: APIRequestContext) {
+  const now = Date.parse("2026-12-12T18:00:00Z");
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await instrumentIdleDeadlines(page);
+  await page.goto("/settings");
+  const endpoint = `${await displayUrl(page)}/screensaver`;
+
+  const configured = await request.put(endpoint, {
+    data: { version: 0, enabled: true, idleSeconds: 120, slideSeconds: 30 },
+  });
+
+  await expect(configured).toBeOK();
+
+  const { id, version } = await configured.json();
+
+  return { now, endpoint, id, version };
+}
+
+async function privatePhotoFixture(page: Page, info: TestInfo) {
+  const outgoingWrites: string[] = [];
+  const outgoingMediaUrls: string[] = [];
+  page.on("request", (entry) => {
+    if (entry.method() !== "GET") outgoingWrites.push(entry.url());
+
+    if (/synthetic-private|^(?:blob:|data:)/u.test(entry.url()))
+      outgoingMediaUrls.push(entry.url());
+  });
+
+  await page.reload();
+  const panel = page.getByRole("region", { name: "Private photos on this browser" });
+  const choose = panel.getByRole("button", { name: "Choose private photos" });
+  const approve = panel.getByRole("button", { name: "Approve playback on this browser" });
+  const remove = panel.getByRole("button", { name: "Remove private photos from this browser" });
+  const privatePhoto = page.getByRole("img", { name: "Private photo", exact: true });
+  const bundled = page.getByRole("img", { name: /still lake|desert hills|winding path/u });
+  const wall = "/tasks?density=wall";
+  const wake = page.getByRole("button", { name: "Wake display" });
+
+  const path = info.outputPath("synthetic-private.jpg");
+
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1800;
+    canvas.height = 1200;
+    const paint = canvas.getContext("2d");
+
+    if (paint === null) throw new Error("Canvas unavailable");
+    paint.fillStyle = "purple";
+    paint.fillRect(0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg"));
+
+    if (blob === null) throw new Error("Couldn’t make synthetic photo");
+
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, Buffer.from(bytes));
+
+  const select = async () => {
+    await expect(choose).toBeEnabled();
+    const picker = page.waitForEvent("filechooser");
+    await choose.click();
+    await (await picker).setFiles(path);
+    await expect(approve).toBeEnabled();
+  };
+
+  const goIdle = async () => {
+    await page.goto(wall);
+    await expect(page.locator("html")).toHaveAttribute("data-e2e-photo-idle-deadlines", "1");
+    await page.clock.runFor(121_000);
+    await expect(wake).toBeFocused();
+  };
+
+  const recheck = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+  const localApproval = () =>
+    page.evaluate(
+      () =>
+        new Promise<number | null | undefined>((resolve, reject) => {
+          const open = indexedDB.open("fridgedoor-private-photos", 1);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const database = open.result;
+            const transaction = database.transaction("screensaver");
+            const stored = transaction.objectStore("screensaver").get("photos");
+            transaction.oncomplete = () => {
+              database.close();
+              resolve(stored.result?.approvedVersion);
+            };
+
+            transaction.onabort = () => {
+              database.close();
+              reject(transaction.error);
+            };
+          };
+        }),
+    );
+
+  return {
+    panel,
+    choose,
+    approve,
+    remove,
+    privatePhoto,
+    bundled,
+    path,
+    select,
+    goIdle,
+    recheck,
+    localApproval,
+    outgoingWrites,
+    outgoingMediaUrls,
+  };
+}
+
+test("keeps private playback local and falls back on stale permission, revocation and eviction", async ({
+  page,
+  request,
+  context,
+}, info) => {
+  const { now, endpoint, id, version } = await configurePrivateDisplay(page, request);
+  let allowed = true;
+  let reportedVersion = version;
+  let holdNext: PromiseWithResolvers<void> | null = null;
+  let held = false;
+  let failChecks = false;
+  const delayed = Promise.withResolvers<void>();
+  const staleReply = Promise.withResolvers<void>();
+
+  await context.route(`**${endpoint}/capability`, async (route) => {
+    if (failChecks) {
+      await route.abort();
+
+      return;
+    }
+
+    const privatePhotosAllowed = allowed;
+    const reported = reportedVersion;
+    const pending = holdNext;
+    holdNext = null;
+
+    if (pending !== null) {
+      held = true;
+      await pending.promise;
+    }
+
+    try {
+      await route.fulfill({
+        headers: { "Cache-Control": "no-store" },
+        json: { id, version: reported, enabled: true, privatePhotosAllowed },
+      });
+    } catch (error) {
+      if (pending === null) throw error;
+    } finally {
+      if (pending === delayed) staleReply.resolve();
+    }
+  });
+
+  const {
+    panel,
+    choose,
+    approve,
+    remove,
+    privatePhoto,
+    bundled,
+    path,
+    select,
+    goIdle,
+    recheck,
+    localApproval,
+    outgoingWrites,
+    outgoingMediaUrls,
+  } = await privatePhotoFixture(page, info);
+
+  const firstPicker = page.waitForEvent("filechooser");
+  await expect(choose).toBeEnabled();
+  await choose.press("Enter");
+  const firstSelection = await firstPicker;
+  const heldImportCheck = Promise.withResolvers<void>();
+  holdNext = heldImportCheck;
+
+  try {
+    await firstSelection.setFiles(path);
+    await expect.poll(() => held).toBe(true);
+    await expect(panel).toBeVisible();
+    await expect(choose).toBeFocused();
+    await expect(choose).toBeDisabled();
+    await recheck();
+    await expect(approve).toBeEnabled();
+  } finally {
+    heldImportCheck.resolve();
+  }
+
+  await expect(panel.getByRole("status")).toContainText("Approve playback");
+  await expect(panel).not.toContainText("synthetic-private.jpg");
+  await goIdle();
+  await expect(bundled).toBeVisible();
+  await expect(privatePhoto).toBeHidden();
+
+  await page.goto("/settings");
+  await approve.click();
+  await expect(panel.getByRole("status")).toContainText("playback is approved");
+  await approve.press("Space");
+  await expect(panel.getByRole("alert")).toBeHidden();
+  await goIdle();
+  await expect(privatePhoto).toBeVisible();
+  await expect(privatePhoto).toHaveAttribute("width", "1600");
+  await expect(privatePhoto).not.toHaveAttribute("src");
+  await expect(bundled).toBeHidden();
+
+  failChecks = true;
+  const failure = page.waitForEvent("requestfailed", (req) => req.url().endsWith("/capability"));
+  await recheck();
+  await failure;
+  await expect(privatePhoto).toBeHidden();
+  await expect(bundled).toBeVisible();
+  expect(await localApproval()).toBe(version);
+  failChecks = false;
+  await page.clock.runFor(11_000);
+  await expect(privatePhoto).toBeVisible();
+
+  held = false;
+  holdNext = delayed;
+
+  try {
+    await recheck();
+    await expect.poll(() => held).toBe(true);
+    await expect(privatePhoto).toBeHidden();
+
+    allowed = false;
+    const denied = page.waitForResponse((response) => response.url().endsWith("/capability"));
+    await recheck();
+    await denied;
+    await expect.poll(localApproval).toBeNull();
+    await expect(bundled).toBeVisible();
+  } finally {
+    delayed.resolve();
+  }
+
+  await staleReply.promise;
+  await expect(privatePhoto).toBeHidden();
+  await expect(bundled).toBeVisible();
+  expect(await localApproval()).toBeNull();
+
+  await page.goto("/settings");
+  allowed = true;
+  await recheck();
+  await expect(approve).toBeEnabled();
+  await expect(panel.getByRole("status")).toContainText("Approve playback");
+  await approve.click();
+  await expect(panel.getByRole("status")).toContainText("playback is approved");
+  reportedVersion = version + 1;
+  await goIdle();
+  await expect.poll(localApproval).toBeNull();
+  await expect(bundled).toBeVisible();
+  await expect(privatePhoto).toBeHidden();
+
+  reportedVersion = version;
+  await page.goto("/settings");
+  await expect(approve).toBeEnabled();
+  await approve.click();
+  await expect(panel.getByRole("status")).toContainText("playback is approved");
+  await goIdle();
+  await expect(privatePhoto).toBeVisible();
+
+  const heldWakeCheck = Promise.withResolvers<void>();
+  held = false;
+  holdNext = heldWakeCheck;
+
+  try {
+    await page.clock.setSystemTime(now + 3_600_000);
+    await page.clock.runFor(50);
+    await expect.poll(() => held).toBe(true);
+    await expect(privatePhoto).toBeHidden();
+    await expect(bundled).toBeVisible();
+  } finally {
+    heldWakeCheck.resolve();
+  }
+
+  await expect(privatePhoto).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const deletion = indexedDB.deleteDatabase("fridgedoor-private-photos");
+        deletion.onsuccess = () => resolve();
+        deletion.onerror = () => reject(deletion.error);
+      }),
+  );
+  await page.clock.runFor(11_000);
+  await expect(privatePhoto).toBeHidden();
+  await expect(bundled).toBeVisible();
+  await expect(page.locator(".private-photo-slide")).toHaveAttribute("width", "0");
+
+  await page.goto("/settings");
+  await select();
+  await context.setOffline(true);
+
+  try {
+    await expect(approve).toBeDisabled();
+    await expect(remove).toBeEnabled();
+    await remove.click();
+    await expect(panel.getByRole("status")).toContainText("removed from this browser");
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await expect(choose).toBeEnabled();
+  await expect(approve).toBeDisabled();
+  await select();
+
+  const peer = await context.newPage();
+
+  try {
+    await peer.goto("/settings");
+    await page.bringToFront();
+    await recheck();
+    await expect(choose).toBeEnabled();
+    const oldPicker = page.waitForEvent("filechooser");
+    await choose.click();
+    const oldSelection = await oldPicker;
+    await peer.bringToFront();
+    const peerPanel = peer.getByRole("region", { name: "Private photos on this browser" });
+
+    const peerRemove = peerPanel.getByRole("button", {
+      name: "Remove private photos from this browser",
+    });
+
+    await peerRemove.click();
+    await peer.getByRole("navigation").getByRole("link", { name: "Today" }).click();
+    await expect(peerPanel).toHaveCount(0);
+    await expect.poll(localApproval).toBeUndefined();
+    await page.bringToFront();
+    await oldSelection.setFiles(path);
+    await expect(panel.getByRole("alert")).toContainText("Couldn’t save these photos");
+    expect(await localApproval()).toBeUndefined();
+  } finally {
+    await peer.close();
+  }
+
+  const detailed = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 1600;
+    const paint = canvas.getContext("2d");
+
+    if (paint === null) throw new Error("Canvas unavailable");
+
+    const pixels = paint.createImageData(canvas.width, canvas.height);
+    let noise = 1;
+
+    for (let offset = 0; offset < pixels.data.length; offset += 4) {
+      noise = Math.imul(noise, 1664525) + 1013904223;
+      pixels.data[offset] = (noise >>> 24) & 255;
+      pixels.data[offset + 1] = (noise >>> 16) & 255;
+      pixels.data[offset + 2] = (noise >>> 8) & 255;
+      pixels.data[offset + 3] = 255;
+    }
+
+    paint.putImageData(pixels, 0, 0);
+
+    return canvas.toDataURL("image/jpeg", 0.95).split(",")[1];
+  });
+
+  if (detailed === undefined) throw new Error("Couldn’t make detailed synthetic JPEG");
+
+  const detailedBytes = Buffer.from(detailed, "base64");
+  expect(detailedBytes.byteLength).toBeGreaterThan(512 * 1024);
+  const detailedPicker = page.waitForEvent("filechooser");
+  await expect(choose).toBeEnabled();
+  await choose.click();
+  const detailPath = info.outputPath("synthetic-private-detail.jpg");
+  await writeFile(detailPath, detailedBytes);
+  await (await detailedPicker).setFiles(detailPath);
+  await expect(approve).toBeEnabled();
+  expect(await localApproval()).toBeNull();
+
+  const other = await context.newPage();
+
+  try {
+    await other.goto("/settings");
+    const remote = other.getByRole("region", { name: "Private photos on this browser" });
+    const replace = remote.getByRole("button", { name: "Choose private photos" });
+    const peerApprove = remote.getByRole("button", { name: "Approve playback on this browser" });
+
+    const replacement = async () => {
+      await expect(replace).toBeEnabled();
+      const picked = other.waitForEvent("filechooser");
+      await replace.click();
+      await (await picked).setFiles(path);
+      await expect(peerApprove).toBeEnabled();
+      await page.bringToFront();
+      await recheck();
+      await expect(approve).toBeEnabled();
+    };
+
+    await page.bringToFront();
+    await expect(approve).toBeEnabled();
+    await approve.focus();
+    await page.keyboard.down("Space");
+    await replacement();
+    await expect(approve).toBeFocused();
+    await page.keyboard.up("Space");
+    await expect(panel.getByRole("alert")).toContainText("Review the photos");
+    expect(await localApproval()).toBeNull();
+    await approve.press("Space");
+    await expect.poll(localApproval).toBe(reportedVersion);
+    await replacement();
+    await approve.scrollIntoViewIfNeeded();
+    const bounds = await approve.boundingBox();
+
+    if (bounds === null) throw new Error("No approval button");
+
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.mouse.down();
+    reportedVersion += 1;
+    await recheck();
+    await expect(approve).toBeEnabled();
+    await page.mouse.up();
+    await expect(panel.getByRole("alert")).toContainText("Review the photos");
+    expect(await localApproval()).toBeNull();
+    await approve.click();
+    await expect.poll(localApproval).toBe(reportedVersion);
+  } finally {
+    await other.close();
+  }
+
+  expect(outgoingWrites).toEqual([]);
+  expect(outgoingMediaUrls).toEqual([]);
+});
+
+test("removes approved photos when Settings opens during a stalled check or a disconnect", async ({
+  page,
+  request,
+  context,
+}, info) => {
+  const { endpoint, id, version } = await configurePrivateDisplay(page, request);
+  const capability = `**${endpoint}/capability`;
+
+  await context.route(capability, (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { id, version, enabled: true, privatePhotosAllowed: true },
+    }),
+  );
+
+  const {
+    panel,
+    choose,
+    approve,
+    remove,
+    privatePhoto,
+    bundled,
+    select,
+    goIdle,
+    localApproval,
+    outgoingWrites,
+    outgoingMediaUrls,
+  } = await privatePhotoFixture(page, info);
+
+  const storeApproved = async () => {
+    await select();
+    await approve.click();
+    await expect.poll(localApproval).toBe(version);
+  };
+
+  const settingsLink = page.getByRole("navigation").getByRole("link", { name: "Settings" });
+
+  const removeAndCheck = async () => {
+    await expect(remove).toBeEnabled();
+    await expect(choose).toBeDisabled();
+    await expect(approve).toBeDisabled();
+    await remove.click();
+    await expect.poll(localApproval).toBeUndefined();
+    await expect(panel.getByRole("status")).toContainText("removed from this browser");
+  };
+
+  await storeApproved();
+  await page.goto("/lists");
+  const pending = Promise.withResolvers<void>();
+
+  await page.route(capability, async (route) => {
+    await pending.promise;
+    await route.fallback();
+  });
+
+  try {
+    const checking = page.waitForRequest(capability);
+    await settingsLink.click();
+    await checking;
+    expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+    await removeAndCheck();
+  } finally {
+    pending.resolve();
+  }
+
+  await expect(choose).toBeEnabled();
+  await expect(approve).toBeDisabled();
+  await page.unroute(capability);
+  expect(await localApproval()).toBeUndefined();
+  await goIdle();
+  await expect(bundled).toBeVisible();
+  await expect(privatePhoto).toBeHidden();
+
+  for (const offline of [false, true]) {
+    await page.goto("/settings");
+    await storeApproved();
+    await page.route("**/api/changes", (route) => route.abort());
+    await page.goto("/lists");
+    await expect(page.getByText("Reconnecting to the household…")).toBeVisible();
+    await page.route("**/api/**", (route) => route.abort());
+
+    try {
+      if (offline) {
+        await context.setOffline(true);
+        await expect(page.getByText("Offline. Your drafts are still here.")).toBeVisible();
+      }
+
+      await settingsLink.click();
+      await removeAndCheck();
+    } finally {
+      await context.setOffline(false);
+      await page.unroute("**/api/**");
+      await page.unroute("**/api/changes");
+    }
+  }
+
+  expect(outgoingWrites).toEqual([]);
+  expect(outgoingMediaUrls).toEqual([]);
 });

@@ -313,8 +313,7 @@ use the configured seconds for inactivity and slide rotation on eligible
 wall pages, honor the dim clock schedule and the existing idle blockers, and
 resume the same page when the user wakes the display. Choose the demo photos
 from assets bundled with the client. The API and MCP accept only slideshow
-settings. Any future private photos require separate consent on the device
-and stay local to it.
+settings. The browser-local controls below manage private photos separately.
 
 Open **Settings → Photo screensaver** to enable the slideshow and set its
 two timings. Settings apply to this browser's Display ID. Edits take effect
@@ -350,11 +349,40 @@ reconnect, and after household changes. If a read fails or the answer is stale,
 use only the bundled images.
 
 The capability reports operator permission even when the screensaver setting
-is disabled. Device-local playback is future work. A player needs separate
-consent and a fresh matching Display ID and screensaver revision with both
-booleans true. Private images, filenames, URLs, metadata, selection and
-consent belong on the device. The capability is read-only.
+is disabled. The capability is read-only. The player needs separate browser
+approval and a fresh matching Display ID and screensaver revision with both
+booleans true.
 
 The generated client exposes `client.displays.getScreensaverCapability({ params: { id } })`.
 `DisplayScreensaverCapability` is exported from `@fridgedoor/domain/displays`.
 MCP exposes the same read as `displays_get_screensaver_capability`.
+
+### Use private photos on this browser
+
+On an opted-in private Node install, save the slideshow as enabled, then
+open **Settings → Private photos on this browser**. Choose JPEGs from the
+device and select **Approve playback on this browser**. Replacing the selection
+requires approval again. Approval applies to this browser profile, site origin
+and the current Display ID and saved screensaver revision. If a peer changes
+either timing or turns the slideshow off and on again, approve the new settings
+locally before private playback resumes.
+
+The browser checks permission before showing private photos, when the page
+becomes visible, after reconnecting and after household updates. While the
+slideshow is active it checks at least every 10 seconds in a responsive,
+visible tab. A failed, expired, denied or mismatched check falls back to
+bundled images while the slideshow remains eligible. Observed operator
+revocation or a saved settings revision change clears the old approval.
+
+The browser stores up to six copies in IndexedDB. A JPEG can be up to 12 MiB,
+8,192 pixels per side and 24 megapixels. The browser decodes it and saves a
+new JPEG up to 1,600 pixels per side and 512 KiB, without its original metadata
+or filename. The app displays the copies on a canvas and sends no private
+photo data or approval to the server. Copies are accessible to this site's
+browser profile. They can be evicted by the browser, and clearing the site's
+browser data removes them.
+
+**Remove private photos from this browser** clears the collection and its
+approval even when permission is revoked or the app is offline. Open Settings
+while the app is loaded to reach this control offline. This does not remove
+the original files from the device.

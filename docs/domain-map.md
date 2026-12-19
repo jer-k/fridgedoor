@@ -69,9 +69,13 @@ and `shell/document-appearance.ts` applies it across app screens and dialogs.
 The capability read combines the screensaver revision and enabled state with
 the operator permission in `displays/private-photos.ts`. Only
 `node/private-photos.ts` supplies the opt-in.
-The Settings panel uses `display/screensaver-settings.ts` and
+The slideshow settings panel uses `display/screensaver-settings.ts` and
 `queries/get-display-screensaver.ts`. The wall idle controller in
 `shell/wall-idle-return.ts` selects when to show `display/demo-screensaver.ts`.
+`display/private-photo-settings.ts` and `display/private-photo-playback.ts`
+own the scoped browser controls and canvas. `display/private-photo-access.ts`
+checks operator permission and `display/private-photo-store.ts` keeps
+sanitized images and revision-specific approval in local IndexedDB.
 
 The Today page is not an area. `today/today-dashboard.ts` composes calendars,
 countdowns, meals, tasks, weather, travel and departure preparation.
