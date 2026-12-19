@@ -23,6 +23,38 @@
   justify-self: start;
 }
 
+.calendar-page[data-density="standard"] {
+  container: calendar-page / inline-size;
+}
+
+@container calendar-page (18rem <= width < 22rem) {
+  .calendar-page .fd-date-navigator {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .calendar-page .fd-date-navigator-label {
+    grid-column: span 2;
+    font-size: calc(1.25 * var(--fd-orchard-text-size));
+    text-wrap: balance;
+  }
+
+  .calendar-page .fd-date-navigator-controls {
+    display: contents;
+  }
+
+  .calendar-jump {
+    grid-column: span 3;
+    min-inline-size: 0;
+  }
+
+  .calendar-jump > .calendar-action {
+    inline-size: 100%;
+  }
+}
+
 .calendar-time-views {
   display: grid;
   gap: var(--fd-orchard-gap);
