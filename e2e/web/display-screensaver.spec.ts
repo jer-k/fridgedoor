@@ -71,6 +71,7 @@ test("reviews live per-display settings before saving a pending change", async (
 test("rotates local wall images and uses the first touch or key only to wake", async ({
   page,
   request,
+  browserName,
 }) => {
   const now = Date.parse("2026-12-12T18:00:00Z");
   await page.clock.install({ time: now });
@@ -155,4 +156,44 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   await expect(heading).toBeVisible();
   await expect(page).toHaveURL(wall);
   await expect(calendarLink).toBeFocused();
+
+  if (browserName === "chromium") {
+    if (!calendar) throw new Error("Expected a visible Calendar link");
+    const point = { x: calendar.x + calendar.width / 2, y: calendar.y + calendar.height / 2 };
+    const input = await page.context().newCDPSession(page);
+
+    const down = () =>
+      input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+
+    try {
+      await deadline("3");
+      await page.clock.runFor(121_000);
+      await expect(wake).toBeFocused();
+      await down();
+      await input.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+      await expect(wake).toBeVisible();
+      await down();
+      await expect(
+        await request.put(`${display}/screensaver`, {
+          data: { version: 1, enabled: false, idleSeconds: 120, slideSeconds: 10 },
+        }),
+      ).toBeOK();
+      await expect(region).toBeHidden();
+      await expect(calendarLink).toBeVisible();
+      await calendarLink.evaluate((link) => {
+        link.addEventListener("click", () => {
+          link.dataset["activations"] = String(Number(link.dataset["activations"] ?? 0) + 1);
+        });
+      });
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.clock.runFor(500);
+      await expect(page).toHaveURL(wall);
+      await expect(calendarLink).not.toHaveAttribute("data-activations", /.+/u);
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(page).toHaveURL("/calendar?density=wall");
+      await expect(calendarLink).toHaveAttribute("data-activations", "1");
+    } finally {
+      await input.detach();
+    }
+  }
 });

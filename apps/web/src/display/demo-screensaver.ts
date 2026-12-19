@@ -35,7 +35,10 @@ export function rememberScreensaverFocus(document: Document) {
   }
 }
 
-/** Consume the entire wake keystroke before the covered page can receive input. */
+/**
+ * Consume the wake keystroke or touch. Cancel the native click at touchstart
+ * because a peer or timer can remove the overlay before the finger lifts.
+ */
 export const CaptureScreensaverWake = Mount.makeStream(
   "CaptureScreensaverWake",
   {},
@@ -58,16 +61,28 @@ export const CaptureScreensaverWake = Mount.makeStream(
           if (event.type === "keyup") Queue.offerUnsafe(queue, undefined);
         };
 
+        const touch = (event: TouchEvent) => {
+          event.preventDefault();
+
+          if (event.type === "touchend" && event.touches.length === 0)
+            Queue.offerUnsafe(queue, undefined);
+        };
+
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             target.addEventListener("keydown", capture, true);
             target.addEventListener("keyup", capture, true);
+            button.addEventListener("touchstart", touch, { passive: false });
+            button.addEventListener("touchend", touch, { passive: false });
             button.focus({ preventScroll: true });
           }),
           () =>
             Effect.sync(() => {
               target.removeEventListener("keydown", capture, true);
               target.removeEventListener("keyup", capture, true);
+
+              button.removeEventListener("touchstart", touch);
+              button.removeEventListener("touchend", touch);
 
               if (previous === undefined) return;
 
