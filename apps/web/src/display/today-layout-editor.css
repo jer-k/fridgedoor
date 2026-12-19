@@ -102,8 +102,7 @@
 }
 
 .today-layout-editor .editor-button,
-.today-layout-visible,
-.today-layout-width {
+.today-layout-visible {
   min-inline-size: var(--fd-orchard-target-size);
   min-block-size: var(--fd-orchard-target-size);
 }
@@ -136,6 +135,7 @@
 }
 
 .today-layout-width {
+  block-size: max(2em, var(--fd-orchard-target-size));
   padding-inline: 0.375rem;
   border: 1px solid var(--fd-orchard-control-border);
   border-radius: 0.6rem;
@@ -202,6 +202,12 @@
 @media (max-width: 38rem) {
   .today-layout-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 22rem) {
+  .today-layout-save-actions .editor-button {
+    padding-inline: 0.375rem;
   }
 }
 
