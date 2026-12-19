@@ -48,7 +48,9 @@ test("reviews live per-display settings before saving a pending change", async (
   await expect(form.idle).toHaveValue("120");
   await expect(form.save).toBeDisabled();
   await form.panel.getByRole("button", { name: "Keep my changes" }).tap();
-  await form.save.tap();
+  await expect(form.save).toBeFocused();
+  await form.slide.press("Enter");
+  await expect(form.save).toBeFocused();
   await expect(form.save).toBeDisabled();
   await expect(form.toggle).toBeChecked();
   await expect
@@ -59,6 +61,11 @@ test("reviews live per-display settings before saving a pending change", async (
       idleSeconds: 120,
       slideSeconds: 10,
     });
+
+  await form.slide.fill("20");
+  await form.panel.getByRole("button", { name: "Discard changes" }).tap();
+  await expect(form.save).toBeFocused();
+  await expect(form.slide).toHaveValue("10");
 });
 
 test("rotates local wall images and uses the first touch or key only to wake", async ({
@@ -102,9 +109,12 @@ test("rotates local wall images and uses the first touch or key only to wake", a
 
   await expect(heading).toBeVisible();
 
-  const calendar = await page.getByRole("link", { name: "Calendar" }).boundingBox();
+  const calendarLink = page.getByRole("link", { name: "Calendar" });
+  const calendar = await calendarLink.boundingBox();
 
   expect(calendar).not.toBeNull();
+  await page.keyboard.press("Tab");
+  await calendarLink.focus();
   await deadline("1");
   await page.clock.runFor(119_000);
   await expect(region).toBeHidden();
@@ -116,6 +126,12 @@ test("rotates local wall images and uses the first touch or key only to wake", a
     new URL(page.url()).origin,
   );
   await expect(wake).toBeFocused();
+  await expect(wake.getByText("Wake display")).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+  await expect(wake.getByText("Wake display")).toHaveCSS("outline-width", "2px");
+  await expect(wake.getByText("Wake display")).toHaveCSS(
+    "box-shadow",
+    "rgb(23, 29, 33) 0px 0px 0px 4px",
+  );
   await page.clock.runFor(11_000);
   await expect(region.getByRole("img", { name: /desert hills/u })).toBeVisible();
 
@@ -123,11 +139,13 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   await expect(region).toBeHidden();
   await expect(heading).toBeVisible();
   await expect(page).toHaveURL(wall);
+  await expect(calendarLink).toBeFocused();
   await deadline("2");
   await page.clock.runFor(121_000);
   await expect(wake).toBeFocused();
-  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
   await expect(region).toBeHidden();
   await expect(heading).toBeVisible();
   await expect(page).toHaveURL(wall);
+  await expect(calendarLink).toBeFocused();
 });

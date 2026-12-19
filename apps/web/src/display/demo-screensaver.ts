@@ -14,6 +14,23 @@ const slides = [
 
 const Message = UiSchema.TaggedEnum({ ElapsedSlideTime: {} });
 
+const focusBeforeScreensaver = new WeakMap<Element, HTMLElement>();
+
+/** Remember focus before the shell makes the household page inert. */
+export function rememberScreensaverFocus(document: Document) {
+  const app = document.querySelector(".app");
+
+  if (app === null) return;
+
+  const focused = document.activeElement;
+
+  if (focused instanceof HTMLElement && app.contains(focused)) {
+    focusBeforeScreensaver.set(app, focused);
+  } else {
+    focusBeforeScreensaver.delete(app);
+  }
+}
+
 /** Consume the entire wake keystroke before the covered page can receive input. */
 export const CaptureScreensaverWake = Mount.makeStream(
   "CaptureScreensaverWake",
@@ -25,7 +42,10 @@ export const CaptureScreensaverWake = Mount.makeStream(
 
         if (target === null) return;
 
-        const previous = button.ownerDocument.activeElement;
+        const app = button.closest(".demo-screensaver")?.parentElement?.querySelector(".app");
+        const previous = app ? focusBeforeScreensaver.get(app) : undefined;
+
+        if (app) focusBeforeScreensaver.delete(app);
 
         const capture = (event: KeyboardEvent) => {
           event.preventDefault();
@@ -45,7 +65,7 @@ export const CaptureScreensaverWake = Mount.makeStream(
               target.removeEventListener("keydown", capture, true);
               target.removeEventListener("keyup", capture, true);
 
-              if (!(previous instanceof HTMLElement) || previous === button) return;
+              if (previous === undefined) return;
 
               target.queueMicrotask(() => {
                 const { activeElement, body } = button.ownerDocument;

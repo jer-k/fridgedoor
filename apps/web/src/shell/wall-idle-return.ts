@@ -18,7 +18,7 @@ import {
   wallIdleMinutes,
   wallIdleStorageKey,
 } from "../display/wall-idle-preference.ts";
-import { CaptureScreensaverWake } from "../display/demo-screensaver.ts";
+import { CaptureScreensaverWake, rememberScreensaverFocus } from "../display/demo-screensaver.ts";
 import { DisplayScreensaverClient } from "../display/display-screensaver.ts";
 import { AppRoute } from "../routes.ts";
 import "../components/wall-night-clock.css";
@@ -277,9 +277,7 @@ function observeNightWindow(key: string, schedule: typeof NightSchedule.Type) {
   );
 }
 
-function eligibleScreensaver(model: typeof Model.Type) {
-  const { availability, window } = model;
-
+function availableScreensaver(availability: typeof Availability.Type | null) {
   if (
     availability?.visible !== true ||
     availability.returnToToday ||
@@ -289,11 +287,30 @@ function eligibleScreensaver(model: typeof Model.Type) {
   )
     return null;
 
-  const scheduled = scheduledWindow(availability);
+  return availability.screensaver;
+}
 
-  return scheduled === null || (scheduled.key === window?.key && !window.active)
-    ? availability.screensaver
+function eligibleScreensaver(model: typeof Model.Type) {
+  const scheduled = scheduledWindow(model.availability);
+
+  return scheduled === null || (scheduled.key === model.window?.key && !model.window.active)
+    ? availableScreensaver(model.availability)
     : null;
+}
+
+function showingScreensaver(model: typeof Model.Type) {
+  if (
+    model.overlay !== "screensaver" ||
+    model.availability?.unblocked !== true ||
+    !model.availability.timersClear
+  )
+    return null;
+
+  const scheduled = scheduledWindow(model.availability);
+
+  return scheduled !== null && scheduled.key === model.window?.key && model.window.active
+    ? null
+    : availableScreensaver(model.availability);
 }
 
 function idleMode(model: typeof Model.Type) {
@@ -322,7 +339,11 @@ function idleSession(model: typeof Model.Type, route: typeof AppRoute.Type) {
     return null;
 
   const photo = mode === "screensaver" ? availability.screensaver : null;
-  const key = JSON.stringify([availability.sequence, mode, model.generation, photo]);
+  const key = JSON.stringify([
+    availability.sequence,
+    model.generation,
+    availableScreensaver(availability),
+  ]);
 
   const idleAfterMs = (photo?.idleSeconds ?? wallIdleMinutes * 60) * 1000;
 
@@ -369,21 +390,23 @@ class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallI
         const night =
           schedule !== null && schedule.id === readDisplayId() && isNightScheduled(schedule, now);
 
-        if (mode === "night") return done(night ? "night" : null);
+        if (night) return done("night");
+
+        if (mode === "night") return done(null);
 
         if (mode === "screensaver") {
           const returning =
             !isToday &&
             (readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) === true;
 
-          return done(
-            !night && !returning && screensaverId === readDisplayId() && timersClear()
-              ? "screensaver"
-              : null,
-          );
+          if (returning || screensaverId !== readDisplayId() || !timersClear()) return done(null);
+
+          rememberScreensaverFocus(document);
+
+          return done("screensaver");
         }
 
-        if (night || (readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) !== true)
+        if ((readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) !== true)
           return done(null);
 
         yield* router.replace(AppRoute.Today({ search: { view, density: "wall" } }));
@@ -438,25 +461,37 @@ export const WallIdleReturnNoDeps = Html.component({
     ObservedAvailability: ($, { _tag, ...availability }) => {
       if (wallOrigin($.props.route) !== availability.href) return $.model;
 
-      const { model, props } = $;
+      const { model } = $;
       const window = scheduledWindow(availability)?.key === model.window?.key ? model.window : null;
       const next = { ...model, availability, window };
-      const session = idleSession(next, props.route);
+      const previousPhotos = showingScreensaver(model);
+      const nextPhotos = showingScreensaver(next);
+      const sameVisit = availability.sequence === model.availability?.sequence;
+      const samePhotos =
+        previousPhotos !== null &&
+        nextPhotos !== null &&
+        previousPhotos.id === nextPhotos.id &&
+        previousPhotos.version === nextPhotos.version;
+      const stillDimmed = model.overlay === "night" && idleMode(next) === "night";
 
-      const overlay =
-        session?.key === idleSession(model, props.route)?.key && session?.mode === model.overlay
-          ? model.overlay
-          : null;
-
-      return $.evolve({ availability, window, overlay });
+      return $.evolve({
+        availability,
+        window,
+        overlay: sameVisit && (samePhotos || stillDimmed) ? model.overlay : null,
+      });
     },
     SampledNightWindow: ($, { key, active }) => {
       if (scheduledWindow($.model.availability)?.key !== key) return $.model;
 
       const window = { key, active };
-      const overlay = idleMode({ ...$.model, window }) === $.model.overlay ? $.model.overlay : null;
+      const mode = idleMode({ ...$.model, window });
+      const current = $.model.overlay;
 
-      return $.evolve({ window, overlay });
+      if (mode === "night" && current === "screensaver") {
+        return $.evolve({ window, overlay: "night" });
+      }
+
+      return $.evolve({ window, overlay: mode === current ? current : null });
     },
     BecameIdle: ($, { key }) => {
       const session = idleSession($.model, $.props.route);
@@ -491,13 +526,10 @@ export const WallIdleReturnNoDeps = Html.component({
     const session = idleSession(model, p.props.route);
     const dimmed = model.overlay === "night" && session?.mode === "night";
 
-    const screensaver =
-      model.overlay === "screensaver" && session?.mode === "screensaver"
-        ? session.availability.screensaver
-        : null;
+    const onRoute = model.availability?.href === wallOrigin(p.props.route);
+    const screensaver = onRoute ? showingScreensaver(model) : null;
 
-    const watchTimers =
-      model.availability?.href === wallOrigin(p.props.route) && eligibleScreensaver(model) !== null;
+    const watchTimers = onRoute && (screensaver !== null || eligibleScreensaver(model) !== null);
 
     const active = dimmed || screensaver !== null ? null : session;
 

@@ -7,6 +7,7 @@ import {
   ScreensaverMessage as Message,
   ScreensaverSettingsNoDeps,
 } from "../../src/display/screensaver-settings.ts";
+import { DisplayReadFailed } from "../../src/display/display-preferences.ts";
 import { defaultScreensaver, screensaverProps } from "./screensaver-settings.cases.ts";
 
 it.effect(
@@ -31,6 +32,7 @@ it.effect(
         .send(Message.EditedScreensaver({ slideSeconds: "10" }))
         .loaded("screensaver", { ...defaultScreensaver, version: 1, slideSeconds: 120 })
         .send(Message.SubmittedScreensaver())
+        .send(Message.ClickedUseSaved({ version: 0 }))
         .send(Message.ClickedKeepDraft({ version: 0 }))
         .send(Message.SubmittedScreensaver())
         .expectNone();
@@ -46,6 +48,7 @@ it.effect(
         .send(Message.ClickedKeepDraft({ version: 1 }))
         .resolve(HtmlCommand.Focus, { found: true })
         .send(Message.SubmittedScreensaver())
+        .resolve(HtmlCommand.Focus, { found: true })
         .expectExact(SaveScreensaver);
 
       expect(story.pending[0]?.command.args).toEqual({
@@ -61,6 +64,29 @@ it.effect(
 
       expect(story.model.draft?.version).toBe(1);
       expect(story.model.issue).toBe("conflict");
+
+      story
+        .send(Message.ClickedKeepDraft({ version: 2 }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .send(Message.SubmittedScreensaver())
+        .resolve(HtmlCommand.Focus, { found: true })
+        .loadFailed("screensaver", new DisplayReadFailed({ reason: "server" }))
+        .resolve(
+          SaveScreensaver,
+          Message.FinishedSave({
+            saved: {
+              ...defaultScreensaver,
+              version: 3,
+              enabled: true,
+              idleSeconds: 120,
+              slideSeconds: 10,
+            },
+            issue: null,
+          }),
+        )
+        .expectNone();
+
+      expect(story.model).toEqual({ draft: null, saving: false, issue: null });
     }),
 );
 

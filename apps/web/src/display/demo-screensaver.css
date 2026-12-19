@@ -1,4 +1,4 @@
-body:has(.demo-screensaver) {
+body:has(.app[inert] ~ .demo-screensaver) {
   overflow: hidden;
 }
 
@@ -42,5 +42,6 @@ body:has(.demo-screensaver) {
 
 .demo-screensaver-wake:focus-visible span {
   outline: 2px solid white;
-  outline-offset: 0.25rem;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px #171d21;
 }

@@ -35,7 +35,8 @@ export const ScreensaverMessage = UiSchema.TaggedEnum({
   SubmittedScreensaver: {},
   ReceivedScreensaver: {},
   RequestedRefresh: {},
-  ClickedUseSaved: {},
+  ClickedDiscardDraft: {},
+  ClickedUseSaved: { version },
   ClickedKeepDraft: { version },
   FinishedSave: { saved: Schema.NullOr(DisplayScreensaver), issue: Schema.NullOr(Issue) },
 });
@@ -50,6 +51,8 @@ export class SaveScreensaver extends Command.Service<SaveScreensaver>()("display
   args: { id: DisplayId, payload: DisplayScreensaverWrite },
   success: Message.cases.FinishedSave,
   invalidates: ({ id }) => [GetDisplayScreensaver.entry({ id })],
+  writes: ({ saved }) =>
+    saved === null ? [] : [GetDisplayScreensaver.set({ id: saved.id }, saved)],
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -180,17 +183,16 @@ export const ScreensaverSettingsNoDeps = Html.component({
     },
     SubmittedScreensaver: ($) => {
       const { draft, saving, issue } = $.model;
-      const result = $.queries.screensaver;
+      const saved = AsyncResult.getOrElse($.queries.screensaver, () => null);
 
       if (
         saving ||
         draft === null ||
         issue === "conflict" ||
-        !AsyncResult.isSuccess(result) ||
-        result.waiting ||
-        result.value.id !== $.props.id ||
-        result.value.version !== draft.version ||
-        matches(draft, result.value)
+        saved === null ||
+        saved.id !== $.props.id ||
+        saved.version !== draft.version ||
+        matches(draft, saved)
       )
         return $.model;
 
@@ -198,24 +200,28 @@ export const ScreensaverSettingsNoDeps = Html.component({
 
       return validWrite(payload)
         ? $.evolve({ saving: true, issue: null }).run(
-            SaveScreensaver.make({ id: result.value.id, payload }).pipe(
-              Command.afterRefetch("3 seconds"),
-            ),
+            focusSave,
+            SaveScreensaver.make({ id: saved.id, payload }),
           )
         : $.model;
     },
-    ClickedUseSaved: ($) =>
+    ClickedDiscardDraft: ($) =>
       $.model.saving ? $.model : $.evolve({ draft: null, issue: null }).run(focusSave),
+    ClickedUseSaved: ($, { version }) => {
+      const saved = AsyncResult.getOrElse($.queries.screensaver, () => null);
+
+      return !$.model.saving && saved?.id === $.props.id && saved.version === version
+        ? $.evolve({ draft: null, issue: null }).run(focusSave)
+        : $.model;
+    },
     ClickedKeepDraft: ($, { version }) => {
       const { draft, saving } = $.model;
-      const result = $.queries.screensaver;
+      const saved = AsyncResult.getOrElse($.queries.screensaver, () => null);
 
       return !saving &&
         draft !== null &&
-        AsyncResult.isSuccess(result) &&
-        !result.waiting &&
-        result.value.id === $.props.id &&
-        result.value.version === version &&
+        saved?.id === $.props.id &&
+        saved.version === version &&
         version !== draft.version
         ? $.evolve({ draft: { ...draft, version }, issue: null }).run(focusSave)
         : $.model;
@@ -230,21 +236,21 @@ export const ScreensaverSettingsNoDeps = Html.component({
         : $.evolve({ saving: false, issue });
     },
   },
-  view: (h, { draft, saving, issue }) => {
+  view: (h, { draft: pending, saving, issue }) => {
     const heading = h.id("heading");
     const description = h.id("description");
     const result = h.queries.screensaver;
     const saved = AsyncResult.getOrElse(result, () => null);
+    const draft = pending !== null && (saved === null || !matches(pending, saved)) ? pending : null;
     const values = draft ?? choices(saved ?? { version: 0, ...defaultDisplayScreensaver });
     const editable = !saving && saved !== null;
-    const current = AsyncResult.isSuccess(result) && !result.waiting;
 
     const conflict =
       draft !== null &&
       (issue === "conflict" || (saved !== null && draft.version !== saved.version));
 
     const latest =
-      current && draft !== null && saved !== null && draft.version !== saved.version ? saved : null;
+      draft !== null && saved !== null && draft.version !== saved.version ? saved : null;
 
     const invalidIdle = !validIdle(Number(values.idleSeconds));
     const invalidSlide = !validSlide(Number(values.slideSeconds));
@@ -332,7 +338,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
                       h.button
                         .class("display-settings-switch")
                         .attr("type", "button")
-                        .on("click", Message.ClickedUseSaved())
+                        .on("click", Message.ClickedUseSaved({ version: latest.version }))
                         .children("Use saved settings"),
                       h.button
                         .class("display-settings-switch")
@@ -348,7 +354,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
                 .attr("type", "submit")
                 .attr(
                   "aria-disabled",
-                  !editable || !current || draft === null || conflict || invalidIdle || invalidSlide
+                  !editable || draft === null || conflict || invalidIdle || invalidSlide
                     ? "true"
                     : undefined,
                 )
@@ -359,7 +365,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
                 h.button
                   .class("display-settings-switch")
                   .attr("type", "button")
-                  .on("click", Message.ClickedUseSaved())
+                  .on("click", Message.ClickedDiscardDraft())
                   .children("Discard changes"),
             ),
           ),
@@ -376,7 +382,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
               onInitial: () => h.p.attr("role", "status").children("Loading screensaver settings…"),
               onSuccess: () => null,
               onFailure: () =>
-                conflict
+                conflict && latest === null
                   ? null
                   : h.div
                       .class("screensaver-settings-feedback")
