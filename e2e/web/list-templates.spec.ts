@@ -73,6 +73,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   const templates = dialog.getByRole("combobox", { name: "Template" });
 
   await expect(templates.getByRole("option", { name: "Weekly shopping" })).toHaveCount(1);
+  expect((await templates.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const selected = await templates.inputValue();
   await expect(dialog.getByRole("listitem")).toHaveText(["Pears", "Pears"]);
   await expect(

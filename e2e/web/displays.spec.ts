@@ -24,6 +24,7 @@ test("starts from per-browser preferences and preserves explicit links and task 
   await expect(display.launch).toHaveValue("tasks");
   await expect(display.density).toHaveValue("standard");
 
+  expect((await display.launch.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await display.launch.selectOption("today");
   await expect(display.launch).toBeEnabled();
   await display.density.selectOption("wall");
