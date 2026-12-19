@@ -59,7 +59,7 @@
     flex: 1 1 32rem;
   }
 
-  .today-dashboard[data-density="wall"] .today-weather {
-    flex: 1 1 15rem;
+  .today-dashboard[data-density="wall"] .today-overview-copy .today-weather {
+    flex: 1 1 100%;
   }
 }

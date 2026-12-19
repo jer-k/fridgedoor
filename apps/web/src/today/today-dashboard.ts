@@ -990,6 +990,7 @@ export const TodayDashboardNoDeps = Html.component({
           })
         : null;
 
+    const headerWeather = !loadingLayout && widgets === undefined && weather;
     const timers = h.props.showKitchenTimers && h.slots.kitchenTimers;
     const timersInHeader = widgets === undefined || !widgetShown(widgets, "kitchen-timers");
     const announcements = h.props.showAnnouncements && h.slots.announcements;
@@ -1047,8 +1048,9 @@ export const TodayDashboardNoDeps = Html.component({
                 .class("today-clock")
                 .attrs({ datetime: now, "aria-live": "off" })
                 .children(clockLabel),
-            !loadingLayout && widgets === undefined && weather,
+            !wall && headerWeather,
             timersInHeader && timers,
+            wall && headerWeather,
           ),
           !wall && OrchardIllustration(h),
           h.div.class("today-overview-controls").children(
