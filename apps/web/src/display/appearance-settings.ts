@@ -20,7 +20,8 @@ export const AppearanceMessage = UiSchema.TaggedEnum({
   SelectedPalette: { palette: DisplayPalette },
   SubmittedAppearance: {},
   ClickedUseSaved: {},
-  ClickedKeepChoices: {},
+  ClickedKeepChoices: { version: DisplayAppearance.fields.version },
+  ReceivedAppearance: {},
   ClickedRetry: {},
   FinishedSave: { appearance: Schema.NullOr(DisplayAppearance), issue: Schema.NullOr(Issue) },
 });
@@ -89,11 +90,22 @@ export const AppearanceSettingsNoDeps = Html.component({
       query: GetDisplayAppearance,
       args: ({ props }) => (props.id === null ? undefined : { id: props.id }),
       dropPrevious: true,
+      onChange: (result) =>
+        AsyncResult.isSuccess(result) && !result.waiting
+          ? AppearanceMessage.ReceivedAppearance()
+          : undefined,
     },
   },
 }).make({
   init: () => ({ draft: null, saving: false, issue: null }),
   update: {
+    ReceivedAppearance: ($) => {
+      const saved = AsyncResult.getOrElse($.queries.appearance, () => null);
+
+      return $.model.draft !== null && saved !== null && !differs($.model.draft, saved)
+        ? $.evolve({ draft: null, issue: null })
+        : $.model;
+    },
     SelectedScheme: ($, { colorScheme }) => {
       const saved = AsyncResult.getOrElse($.queries.appearance, () => null);
       const pending = activeDraft($.model.draft, saved);
@@ -102,7 +114,7 @@ export const AppearanceSettingsNoDeps = Html.component({
       return $.model.saving || current === null
         ? $.model
         : $.evolve({
-            draft: { ...current, colorScheme },
+            draft: activeDraft({ ...current, colorScheme }, saved),
             issue: pending === null ? null : $.model.issue,
           });
     },
@@ -114,7 +126,7 @@ export const AppearanceSettingsNoDeps = Html.component({
       return $.model.saving || current === null
         ? $.model
         : $.evolve({
-            draft: { ...current, palette },
+            draft: activeDraft({ ...current, palette }, saved),
             issue: pending === null ? null : $.model.issue,
           });
     },
@@ -138,11 +150,15 @@ export const AppearanceSettingsNoDeps = Html.component({
       return $.evolve({ saving: true, issue: null }).run(SaveAppearance.make({ id, payload }));
     },
     ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }),
-    ClickedKeepChoices: ($) => {
+    ClickedKeepChoices: ($, { version }) => {
       const { draft, saving } = $.model;
       const result = $.queries.appearance;
 
-      return saving || draft === null || !AsyncResult.isSuccess(result) || result.waiting
+      return saving ||
+        draft === null ||
+        !AsyncResult.isSuccess(result) ||
+        result.waiting ||
+        result.value.version !== version
         ? $.model
         : $.evolve({ draft: { ...draft, version: result.value.version }, issue: null });
     },
@@ -231,31 +247,27 @@ export const AppearanceSettingsNoDeps = Html.component({
               ),
             ),
             conflict &&
-              h.div
-                .class("appearance-message")
-                .children(
-                  h.p
-                    .attr("role", "alert")
-                    .children(
-                      `Appearance changed elsewhere. Saved choices are ${schemeNames[saved.colorScheme]} and ${paletteNames[saved.palette]}.`,
-                    ),
-                  h.div
-                    .class("appearance-actions")
-                    .children(
-                      h.button
-                        .class("appearance-button")
-                        .attr("type", "button")
-                        .disabled(!current)
-                        .on("click", AppearanceMessage.ClickedUseSaved())
-                        .children("Use saved appearance"),
-                      h.button
-                        .class("appearance-button")
-                        .attr("type", "button")
-                        .disabled(!current)
-                        .on("click", AppearanceMessage.ClickedKeepChoices())
-                        .children("Keep my choices"),
-                    ),
+              h.div.class("appearance-message").children(
+                h.p
+                  .attr("role", "alert")
+                  .children(
+                    `Appearance changed elsewhere. Saved choices are ${schemeNames[saved.colorScheme]} and ${paletteNames[saved.palette]}.`,
+                  ),
+                h.div.class("appearance-actions").children(
+                  h.button
+                    .class("appearance-button")
+                    .attr("type", "button")
+                    .disabled(!current)
+                    .on("click", AppearanceMessage.ClickedUseSaved())
+                    .children("Use saved appearance"),
+                  h.button
+                    .class("appearance-button")
+                    .attr("type", "button")
+                    .disabled(!current)
+                    .on("click", AppearanceMessage.ClickedKeepChoices({ version: saved.version }))
+                    .children("Keep my choices"),
                 ),
+              ),
             !conflict &&
               pending !== null &&
               issue === "unconfirmed" &&

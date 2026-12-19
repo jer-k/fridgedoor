@@ -27,7 +27,10 @@ it.effect("requires review of a newer revision before resubmitting a draft", () 
     expect(story.model.draft).toMatchObject({ version: 0, colorScheme: "system", palette: "plum" });
 
     story
-      .send(Message.ClickedKeepChoices())
+      .send(Message.ClickedKeepChoices({ version: 0 }))
+      .send(Message.SubmittedAppearance())
+      .expectNone()
+      .send(Message.ClickedKeepChoices({ version: 1 }))
       .send(Message.SubmittedAppearance())
       .expectExact(SaveAppearance);
 
@@ -42,6 +45,24 @@ it.effect("requires review of a newer revision before resubmitting a draft", () 
 
     story.send(Message.ClickedUseSaved()).expectNone();
 
+    expect(story.model.draft).toBeNull();
+  }),
+);
+
+it.effect("does not revive a reverted or remotely satisfied draft on the next update", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(AppearanceSettingsNoDeps, appearanceProps);
+
+    story
+      .loaded("appearance", orchardAppearance)
+      .send(Message.SelectedScheme({ colorScheme: "dark" }))
+      .send(Message.SelectedScheme({ colorScheme: "system" }));
+    expect(story.model.draft).toBeNull();
+
+    story
+      .send(Message.SelectedPalette({ palette: "plum" }))
+      .loaded("appearance", { ...orchardAppearance, version: 1, palette: "plum" })
+      .loaded("appearance", { ...orchardAppearance, version: 2, palette: "cider" });
     expect(story.model.draft).toBeNull();
   }),
 );
