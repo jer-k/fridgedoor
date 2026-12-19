@@ -388,11 +388,9 @@ test("keeps private playback local and falls back on stale permission, revocatio
     panel,
     choose,
     approve,
-    remove,
     privatePhoto,
     bundled,
     path,
-    select,
     goIdle,
     recheck,
     localApproval,
@@ -519,7 +517,38 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(bundled).toBeVisible();
   await expect(page.locator(".private-photo-slide")).toHaveAttribute("width", "0");
 
-  await page.goto("/settings");
+  expect(outgoingWrites).toEqual([]);
+  expect(outgoingMediaUrls).toEqual([]);
+});
+
+test("removes private photos offline and requires fresh approval after replacement or a revision change", async ({
+  page,
+  request,
+  context,
+}, info) => {
+  const { endpoint, id, version } = await configurePrivateDisplay(page, request);
+  let reportedVersion = version;
+
+  await context.route(`**${endpoint}/capability`, (route) =>
+    route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { id, version: reportedVersion, enabled: true, privatePhotosAllowed: true },
+    }),
+  );
+
+  const {
+    panel,
+    choose,
+    approve,
+    remove,
+    path,
+    select,
+    recheck,
+    localApproval,
+    outgoingWrites,
+    outgoingMediaUrls,
+  } = await privatePhotoFixture(page, info);
+
   await select();
   await context.setOffline(true);
 
