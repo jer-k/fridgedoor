@@ -151,7 +151,7 @@ export function RecipeSearch(h: Html.H<Message>, search: string) {
     .children(
       "Search recipes",
       h.input
-        .attrs({ type: "search", placeholder: "Meal name or ingredient" })
+        .attrs({ type: "search", placeholder: "Name or ingredient" })
         .value(search)
         .on("input", ({ value }) => Message.SearchedRecipes({ search: value })),
     );

@@ -704,7 +704,7 @@ test.describe("Meals planner", () => {
     await expect(save).toBeInViewport();
     await peerEdit("Weekend tacos", 8);
     await expect(review).toBeFocused();
-    await expect(review).toBeInViewport();
+    await expect(review).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Enter");
     await expect(conflict).toBeFocused();
     expect(writes).toBe(0);

@@ -1,4 +1,6 @@
 import type { DinnerDay, Meal } from "@fridgedoor/domain/dinners";
+import { Effect } from "effect";
+import { Component, Mount } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { EditorDialog } from "#components/editor-dialog";
 import {
@@ -22,6 +24,19 @@ export const DinnerConflictPanel = Html.ref("DinnerConflictPanel", "div");
 export const RecipeConflictPanel = Html.ref("RecipeConflictPanel", "div");
 
 export const MealWriteFailure = Html.ref("MealWriteFailure", "p");
+
+/** A peer update inserts a review above the draft and can push the current control below the panel. */
+const KeepRecipeFocusVisible = Mount.make("KeepRecipeFocusVisible", {}, (notice: HTMLElement) =>
+  Effect.sync(() => {
+    const active = notice.ownerDocument.activeElement;
+
+    if (active !== null && notice.closest("form")?.contains(active)) {
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    return Component.noop;
+  }),
+);
 
 function DinnerFields(
   h: Html.H<Message>,
@@ -122,6 +137,7 @@ function RecipeConflict(
   return h.div
     .key("recipe-conflict")
     .class("meals-conflict recipe-conflict")
+    .onMount(KeepRecipeFocusVisible({}))
     .ref(RecipeConflictPanel)
     .attrs({
       id: h.id("recipe-conflict"),

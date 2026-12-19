@@ -116,6 +116,7 @@
 
 .editor-panel.recipe-panel {
   inline-size: min(100%, 54rem);
+  scroll-padding-block: 1rem;
 }
 
 .recipe-panel > h2 {
