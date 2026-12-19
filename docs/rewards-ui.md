@@ -1,0 +1,29 @@
+# Member rewards in Settings
+
+Open **Manage rewards** under **Member rewards**, just below **Household
+stars**. Award or remove stars through the existing **Review stars** panel.
+
+- Use **Member** to see that person’s earned, spent, available and shortfall
+  totals. Available stars are the ones they can spend. If spent stars exceed
+  earned stars, future stars first cover the shortfall.
+- Pick a **Reward goal** and choose **Set goal**, or use **Clear goal**.
+  Reaching a goal leaves the stars available until someone confirms a
+  redemption. An archived goal stays visible until it is changed or cleared.
+- Use **Add reward**, **Edit reward** or **Archive reward** in **Reward
+  catalog**. Prices are whole stars. If the reward changes while you edit it,
+  **Use latest version** keeps your entered name and cost for another review.
+  Archiving keeps the reward visible in the catalog and in past receipts.
+- Choose **Review redemption** to check the member, reward and cost. Choose
+  **Spend stars** in the separate confirmation to commit. If those details
+  change, close the review and check them again. A celebration appears when
+  the server confirms the receipt. It is static with reduced motion enabled.
+- **Redemption history** keeps the names and prices recorded at purchase.
+  It identifies archived rewards, former members and prior memberships.
+  Receipt times use the time zone supplied by Settings.
+
+If the connection drops during spending, use **Retry redemption**. The UI
+reuses the same request ID and reviewed versions so a recorded purchase
+returns the same receipt. The same tab can recover the request after a
+reload when session storage is available.
+
+See [Member rewards API and spending rules](rewards.md).
