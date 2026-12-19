@@ -10,15 +10,14 @@ const collectionKey = "photos";
 
 const revisionKey = "revision";
 
+/** WebKit can reject Blob writes in private browsing. Store only the resized JPEG bytes. */
 const PrivatePhotoCollection = Schema.Struct({
   displayId: DisplayId,
   selection: Schema.String,
   approvedVersion: Schema.NullOr(DisplayVersion),
   photos: Schema.Array(
-    Schema.instanceOf(Blob).check(
-      Schema.makeFilter(
-        (photo) => photo.type === "image/jpeg" && photo.size > 0 && photo.size <= storedBytes,
-      ),
+    Schema.instanceOf(ArrayBuffer).check(
+      Schema.makeFilter((photo) => photo.byteLength > 0 && photo.byteLength <= storedBytes),
     ),
   ).check(Schema.isMinLength(1), Schema.isMaxLength(photoLimit)),
 });
@@ -131,7 +130,7 @@ export function removePhotos(signal: AbortSignal) {
 export function replacePhotos(
   signal: AbortSignal,
   displayId: string,
-  photos: readonly Blob[],
+  photos: readonly ArrayBuffer[],
   expectedRevision: string | null,
   allowed: () => boolean,
 ) {

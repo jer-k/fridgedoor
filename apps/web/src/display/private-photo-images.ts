@@ -70,12 +70,14 @@ export function jpegDimensions(bytes: Uint8Array) {
 }
 
 /** Both imported and stored photos must pass byte and pixel checks before decoding. */
-export async function decodePhoto(blob: Blob, signal: AbortSignal, stored: boolean) {
+export async function decodePhoto(photo: Blob | ArrayBuffer, signal: AbortSignal, stored: boolean) {
   signal.throwIfAborted();
 
-  if (blob.size > (stored ? storedBytes : inputBytes)) throw new Error("Photo exceeds byte limit");
+  const sizeInBytes = photo instanceof Blob ? photo.size : photo.byteLength;
+  if (sizeInBytes > (stored ? storedBytes : inputBytes))
+    throw new Error("Photo exceeds byte limit");
 
-  const bytes = await blob.arrayBuffer();
+  const bytes = photo instanceof Blob ? await photo.arrayBuffer() : photo;
   signal.throwIfAborted();
 
   const size = jpegDimensions(new Uint8Array(bytes));
@@ -135,7 +137,7 @@ async function encodePhoto(
       throw new Error("Could not prepare photo");
     }
 
-    if (photo.size <= storedBytes) return photo;
+    if (photo.size <= storedBytes) return photo.arrayBuffer();
   }
 
   throw new Error("Could not prepare photo within the storage limit");
@@ -155,7 +157,7 @@ export async function preparePhotos(
   if (context === null) throw new Error("Canvas unavailable");
 
   try {
-    const photos: Blob[] = [];
+    const photos: ArrayBuffer[] = [];
 
     for (const file of files) {
       const image = await decodePhoto(file, signal, false);

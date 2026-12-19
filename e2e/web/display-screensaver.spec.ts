@@ -246,8 +246,16 @@ test("keeps private playback local and falls back on stale permission, revocatio
   let reportedVersion = version;
   let holdNext: PromiseWithResolvers<void> | null = null;
   let held = false;
+  let failChecks = false;
+  const delayed = Promise.withResolvers<void>();
+  const staleReply = Promise.withResolvers<void>();
 
   await context.route(`**${endpoint}/capability`, async (route) => {
+    if (failChecks) {
+      await route.abort();
+      return;
+    }
+
     const privatePhotosAllowed = allowed;
     const reported = reportedVersion;
     const pending = holdNext;
@@ -265,6 +273,8 @@ test("keeps private playback local and falls back on stale permission, revocatio
       });
     } catch (error) {
       if (pending === null) throw error;
+    } finally {
+      if (pending === delayed) staleReply.resolve();
     }
   });
 
@@ -383,7 +393,17 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(privatePhoto).not.toHaveAttribute("src");
   await expect(bundled).toBeHidden();
 
-  const delayed = Promise.withResolvers<void>();
+  failChecks = true;
+  const failure = page.waitForEvent("requestfailed", (req) => req.url().endsWith("/capability"));
+  await recheck();
+  await failure;
+  await expect(privatePhoto).toBeHidden();
+  await expect(bundled).toBeVisible();
+  expect(await localApproval()).toBe(version);
+  failChecks = false;
+  await recheck();
+  await expect(privatePhoto).toBeVisible();
+
   held = false;
   holdNext = delayed;
 
@@ -401,6 +421,11 @@ test("keeps private playback local and falls back on stale permission, revocatio
   } finally {
     delayed.resolve();
   }
+
+  await staleReply.promise;
+  await expect(privatePhoto).toBeHidden();
+  await expect(bundled).toBeVisible();
+  expect(await localApproval()).toBeNull();
 
   await page.goto("/settings");
   allowed = true;
@@ -526,13 +551,9 @@ test("keeps private playback local and falls back on stale permission, revocatio
   const detailedPicker = page.waitForEvent("filechooser");
   await expect(choose).toBeEnabled();
   await choose.click();
-  await (
-    await detailedPicker
-  ).setFiles({
-    name: "synthetic-private-detail.jpg",
-    mimeType: "image/jpeg",
-    buffer: detailedBytes,
-  });
+  const detailPath = info.outputPath("synthetic-private-detail.jpg");
+  await writeFile(detailPath, detailedBytes);
+  await (await detailedPicker).setFiles(detailPath);
   await expect(approve).toBeEnabled();
   expect(await localApproval()).toBeNull();
 

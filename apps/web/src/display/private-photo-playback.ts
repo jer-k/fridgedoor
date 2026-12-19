@@ -146,7 +146,7 @@ function playPrivatePhotos(
       }, slideSeconds * 1000);
 
       yield* Effect.addFinalizer(() => Effect.sync(() => view.clearInterval(timer)));
-      yield* Effect.never;
+      return yield* Effect.never;
     }),
   );
 }
