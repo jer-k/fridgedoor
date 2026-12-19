@@ -1,0 +1,107 @@
+import { it } from "@effect/vitest";
+import { Effect } from "effect";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
+import { RecipeLibraryCases, beanTacos } from "./recipes.cases.ts";
+
+const button = (name: string) => HtmlLocator.role("button", { name });
+
+const textbox = (name: string) => HtmlLocator.role("textbox", { name });
+
+it.effect("searches by ingredient, reads a recipe, and saves reordered cooking steps", () =>
+  Effect.gen(function* () {
+    const play = yield* HtmlPlay.fromCase(RecipeLibraryCases.household);
+    const reader = HtmlLocator.role("dialog", { name: beanTacos.name });
+    const editor = HtmlLocator.role("dialog", { name: "Edit meal" });
+    const viewRecipe = button(`View recipe for ${beanTacos.name}`);
+
+    yield* play.expect(button("View recipe for Tomato soup and toast")).toExist();
+    yield* play.type(HtmlLocator.role("searchbox", { name: "Search recipes" }), "corn tortillas");
+    yield* play.expect(button("View recipe for Tomato soup and toast")).toBeAbsent();
+    yield* play.click(viewRecipe);
+    yield* play.expect(reader).toExist();
+    yield* play
+      .expect(Locator.inside(reader, Locator.text("2 limes", { exact: true })))
+      .toHaveCount(2);
+    yield* play.expect(Locator.inside(reader, Locator.text("15 min", { exact: true }))).toExist();
+    yield* play.click(Locator.inside(reader, button("Edit meal")));
+    yield* play.expect(editor).toExist();
+    yield* play
+      .expect(textbox("Ingredients (optional)"))
+      .toHaveValue(beanTacos.ingredients.join("\n"));
+    yield* play.expect(textbox("Step 1")).toHaveValue(beanTacos.instructions?.[0] ?? "");
+    yield* play.click(button("Move step 2 up"));
+    yield* play.expect(textbox("Step 1")).toHaveValue("Toast the tortillas on both sides.");
+    yield* play.expect(button("Move step 1 up")).toBeFocused();
+    yield* play.click(button("Add step"));
+    yield* play.expect(textbox("Step 4")).toBeFocused();
+    yield* play.type(textbox("Step 4"), "Serve immediately.");
+    yield* play.click(button("Cancel"));
+    yield* play.expect(button("Keep draft")).toBeFocused();
+    yield* play.click(button("Keep draft"));
+    yield* play.expect(textbox("Step 4")).toHaveValue("Serve immediately.");
+    yield* play.type(textbox("Prep time (minutes)"), "0");
+    yield* play.click(button("Save meal"));
+    yield* play.expect(editor).toBeAbsent();
+
+    yield* play.click(viewRecipe);
+    yield* play.expect(Locator.inside(reader, Locator.text("0 min", { exact: true }))).toExist();
+    yield* play
+      .expect(Locator.inside(reader, Locator.text("Serve immediately.", { exact: true })))
+      .toExist();
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect(
+  "focuses the first invalid recipe field on submit and clears individual step errors",
+  () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(RecipeLibraryCases.household);
+      const name = textbox("Meal name");
+      const firstStep = textbox("Step 1");
+      const secondStep = textbox("Step 2");
+      const save = button("Save meal");
+
+      yield* play.click(button("New meal"));
+      yield* play.click(button("Add step"));
+      yield* play.click(button("Add step"));
+      yield* play.click(save);
+      yield* play.expect(name).toBeFocused();
+      yield* play.expect(name).toHaveAttribute("aria-invalid", "true");
+      yield* play.expect(firstStep).toHaveAttribute("aria-invalid", "true");
+      yield* play.expect(secondStep).toHaveAttribute("aria-invalid", "true");
+
+      yield* play.type(name, "Chickpea stew");
+      yield* play.expect(name).toBeFocused();
+      yield* play.expect(name).toHaveAttribute("aria-invalid", false);
+      yield* play.click(save);
+      yield* play.expect(firstStep).toBeFocused();
+      yield* play.expect(firstStep).toHaveAttribute("aria-describedby");
+      yield* play.type(firstStep, "Heat the chickpeas.");
+      yield* play.expect(firstStep).toBeFocused();
+      yield* play.expect(firstStep).toHaveAttribute("aria-invalid", false);
+      yield* play.expect(secondStep).toHaveAttribute("aria-invalid", "true");
+      yield* play.click(save);
+      yield* play.expect(secondStep).toBeFocused();
+      yield* play.type(secondStep, "Season and serve.");
+      yield* play.expect(secondStep).toHaveAttribute("aria-invalid", false);
+      yield* play
+        .expect(Locator.text("Check the highlighted recipe fields and try again."))
+        .toBeAbsent();
+      yield* play.click(save);
+      yield* play.expect(HtmlLocator.role("dialog", { name: "New meal" })).toBeAbsent();
+    }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("opens both grocery dialogs in a recipe household with no lists", () =>
+  Effect.gen(function* () {
+    const play = yield* HtmlPlay.fromCase(RecipeLibraryCases.household);
+    yield* play.click(button("Review week’s groceries"));
+    yield* play.expect(HtmlLocator.role("link", { name: "Lists" })).toExist();
+    yield* play.click(button("Close"));
+    yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent();
+    yield* play.click(HtmlLocator.role("button", { name: /^Add ingredients for /u }));
+    yield* play.expect(Locator.text("Create a list before adding ingredients.")).toExist();
+    yield* play.click(button("Close"));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
