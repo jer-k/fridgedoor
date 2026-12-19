@@ -374,11 +374,24 @@ test.describe("Meals planner", () => {
 
     await edit.press("Enter");
     await expect(input).toHaveValue("Leftovers");
+
+    const clearDinner = dialog.getByRole("button", { name: "Clear dinner" });
+    const saveDinner = dialog.getByRole("button", { name: "Save dinner" });
+
+    const [clear, cancel, save] = await Promise.all([
+      clearDinner.boundingBox(),
+      dialog.getByRole("button", { name: "Cancel", exact: true }).boundingBox(),
+      saveDinner.boundingBox(),
+    ]);
+
+    expect(save).toMatchObject({ y: cancel?.y });
+    expect(clear?.y).toBeLessThan(cancel?.y ?? 0);
+
     await input.fill("Soup and bread");
-    await dialog.getByRole("button", { name: "Save dinner" }).press("Enter");
+    await saveDinner.press("Enter");
     await expect(slot.getByText("Soup and bread", { exact: true })).toBeVisible();
     await edit.press("Enter");
-    await dialog.getByRole("button", { name: "Clear dinner" }).press("Enter");
+    await clearDinner.press("Enter");
     await expect(slot.getByText("No dinner planned")).toBeVisible();
     await expect(add).toBeFocused();
 

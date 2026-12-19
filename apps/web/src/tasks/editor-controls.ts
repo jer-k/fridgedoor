@@ -143,14 +143,22 @@ export function ConfirmDelete<Msg>(
               .viewport(h.div.class("editor-viewport"))
               .children(
                 alertDialog
-                  .popup(h.div.class("editor-panel"))
+                  .popup(
+                    h.div.class(
+                      kind === "task" ? "editor-panel task-delete-confirmation" : "editor-panel",
+                    ),
+                  )
                   .children(
                     alertDialog.title(h.h2).children(`Delete ${kind}?`),
                     alertDialog
                       .description(h.p)
                       .children(`“${name}” will be removed from the household board.`),
                     h.div
-                      .class("editor-actions")
+                      .class(
+                        kind === "task"
+                          ? "editor-actions editor-confirm-actions"
+                          : "editor-actions",
+                      )
                       .children(
                         alertDialog
                           .initialFocus(alertDialog.close(h.button.class("editor-button")))

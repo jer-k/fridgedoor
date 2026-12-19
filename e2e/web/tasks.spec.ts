@@ -382,10 +382,10 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await edit.getByRole("button", { name: "Save task" }).tap();
   await page.getByRole("button", { name: updated, exact: true }).tap();
   await edit.getByRole("button", { name: "Delete task" }).tap();
-  await page
-    .getByRole("alertdialog", { name: "Delete task?" })
-    .getByRole("button", { name: "Confirm delete" })
-    .tap();
+  const confirm = page.getByRole("alertdialog", { name: "Delete task?" });
+
+  await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await confirm.getByRole("button", { name: "Confirm delete" }).tap();
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("button", { name: updated, exact: true })).toHaveCount(0);
 

@@ -148,85 +148,92 @@ export function MealEditor(
       RequestedClose: () => Message.ClosedDinnerEditor(),
       Settled: () => undefined,
     },
-    view: (dialog) =>
-      draft === null
-        ? View.text("")
-        : (dialog.portal(h.div)?.children(
-            dialog.backdrop(h.div.class("editor-backdrop")),
-            dialog.viewport(h.div.class("editor-viewport")).children(
-              dialog
-                .popup(h.div.class("editor-panel meals-editor").attr("data-density", density))
-                .children(
-                  dialog.title(h.h2).children(title),
-                  h.form.on("submit", Message.SubmittedDinnerEditor()).children(
-                    h.fieldset
-                      .disabled(busy || status === "unconfirmed")
+    view: (dialog) => {
+      if (draft === null) return View.text("");
+
+      const dinner = MealDraft.guards.Dinner(draft);
+
+      const saveActions = [
+        dialog
+          .close(h.button.class("editor-button").attr("type", "button").disabled(busy))
+          .children(status === "unconfirmed" ? "Close" : "Cancel"),
+        status === "unconfirmed"
+          ? h.button
+              .class("editor-button editor-primary")
+              .attr("type", "button")
+              .on("click", Message.RetriedDinnerWrite())
+              .children("Retry save")
+          : h.button
+              .class("editor-button editor-primary")
+              .attr("type", "submit")
+              .disabled(!canEdit)
+              .children(dinner ? "Save dinner" : "Save meal"),
+      ];
+
+      return (
+        dialog.portal(h.div)?.children(
+          dialog.backdrop(h.div.class("editor-backdrop")),
+          dialog.viewport(h.div.class("editor-viewport")).children(
+            dialog
+              .popup(h.div.class("editor-panel meals-editor").attr("data-density", density))
+              .children(
+                dialog.title(h.h2).children(title),
+                h.form.on("submit", Message.SubmittedDinnerEditor()).children(
+                  h.fieldset
+                    .disabled(busy || status === "unconfirmed")
+                    .children(dinner ? DinnerFields(h, draft, meals) : MealFields(h, draft)),
+                  invalid &&
+                    h.p
+                      .class("editor-error")
+                      .attr("role", "alert")
                       .children(
-                        MealDraft.guards.Dinner(draft)
-                          ? DinnerFields(h, draft, meals)
-                          : MealFields(h, draft),
+                        dinner
+                          ? "Enter a dinner name between 1 and 200 characters."
+                          : "Enter a meal name between 1 and 200 characters. Use up to 100 ingredient lines, with at most 500 characters each.",
                       ),
-                    invalid &&
-                      h.p
-                        .class("editor-error")
-                        .attr("role", "alert")
-                        .children(
-                          MealDraft.guards.Dinner(draft)
-                            ? "Enter a dinner name between 1 and 200 characters."
-                            : "Enter a meal name between 1 and 200 characters. Use up to 100 ingredient lines, with at most 500 characters each.",
-                        ),
-                    status === "saving" && h.p.attr("role", "status").children("Saving…"),
-                    status === "unconfirmed" &&
-                      h.p
-                        .class("editor-error")
-                        .attr("role", "alert")
-                        .children(
-                          "The server didn’t confirm the save. Retry to send the same change.",
-                        ),
-                    status === "missing" &&
-                      h.p
-                        .class("editor-error")
-                        .attr("role", "alert")
-                        .children(
-                          MealDraft.guards.Dinner(draft)
-                            ? "That meal is unavailable. Check your meal selection."
-                            : "This saved meal is no longer available.",
-                        ),
-                    status === "conflict" && ConflictReview(h, current),
-                    h.div
-                      .key("actions")
-                      .class("editor-actions")
+                  status === "saving" && h.p.attr("role", "status").children("Saving…"),
+                  status === "unconfirmed" &&
+                    h.p
+                      .class("editor-error")
+                      .attr("role", "alert")
                       .children(
-                        MealDraft.guards.Dinner(draft) &&
-                          draft.hasDinner &&
-                          h.button
-                            .class("editor-button editor-danger")
-                            .attr("type", "button")
-                            .disabled(!canEdit)
-                            .on("click", Message.ClickedClearDinner())
-                            .children("Clear dinner"),
-                        dialog
-                          .close(
-                            h.button.class("editor-button").attr("type", "button").disabled(busy),
-                          )
-                          .children(status === "unconfirmed" ? "Close" : "Cancel"),
-                        status === "unconfirmed"
-                          ? h.button
-                              .class("editor-button editor-primary")
+                        "The server didn’t confirm the save. Retry to send the same change.",
+                      ),
+                  status === "missing" &&
+                    h.p
+                      .class("editor-error")
+                      .attr("role", "alert")
+                      .children(
+                        dinner
+                          ? "That meal is unavailable. Check your meal selection."
+                          : "This saved meal is no longer available.",
+                      ),
+                  status === "conflict" && ConflictReview(h, current),
+                  h.div
+                    .key("actions")
+                    .class(dinner ? "editor-actions editor-action-groups" : "editor-actions")
+                    .children(
+                      dinner &&
+                        draft.hasDinner &&
+                        h.div
+                          .class("editor-destructive-actions")
+                          .children(
+                            h.button
+                              .class("editor-button editor-danger")
                               .attr("type", "button")
-                              .on("click", Message.RetriedDinnerWrite())
-                              .children("Retry save")
-                          : h.button
-                              .class("editor-button editor-primary")
-                              .attr("type", "submit")
                               .disabled(!canEdit)
-                              .children(
-                                MealDraft.guards.Dinner(draft) ? "Save dinner" : "Save meal",
-                              ),
-                      ),
-                  ),
+                              .on("click", Message.ClickedClearDinner())
+                              .children("Clear dinner"),
+                          ),
+                      dinner
+                        ? h.div.class("editor-action-pair").children(saveActions)
+                        : saveActions,
+                    ),
                 ),
-            ),
-          ) ?? View.text("")),
+              ),
+          ),
+        ) ?? View.text("")
+      );
+    },
   });
 }

@@ -118,13 +118,6 @@
   color: var(--fd-orchard-warning);
 }
 
-.event-editor-actions {
-  display: flex;
-  justify-content: end;
-  flex-wrap: wrap;
-  gap: var(--fd-orchard-gap);
-}
-
 .calendar-action.event-editor-save {
   background: var(--fd-orchard-accent);
   color: var(--fd-orchard-on-accent);
