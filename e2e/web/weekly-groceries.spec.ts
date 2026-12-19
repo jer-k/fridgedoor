@@ -148,6 +148,7 @@ test("reviews repeated weekly lines at 320px and commits only approved sources",
       ).toBe(true);
       await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     } else {
+      await page.keyboard.down("Space");
       await page.keyboard.up("Space");
     }
   } finally {
@@ -392,6 +393,99 @@ test("keeps keyboard focus and recovery in the footer when a selection check fai
   await expectNoHorizontalOverflow(page);
 });
 
+test("rechecks a fresh press after the confirmation footer recovers or re-enables", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const listUrl = await seed(request, emptyHousehold);
+  const reviewUrl = `${emptyHousehold}/api/dinner-groceries/review`;
+  let commits = 0;
+
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/dinner-groceries/commit")) commits++;
+  });
+
+  const peerChange = async (id: string) => {
+    await expect(
+      await request.post(`${emptyHousehold}/api/lists`, { data: { id, name: id } }),
+    ).toBeOK();
+  };
+
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
+  await page.setViewportSize({ width: 320, height: 420 });
+  await page.goto(`${emptyHousehold}/meals?date=${monday}`);
+  await pressEnabled(launch(page));
+  const review = dialog(page);
+  const add = review.getByRole("button", { name: "Add 2 items" });
+  await review.getByRole("combobox", { name: "Destination list" }).selectOption(groceriesId);
+  await pressEnabled(review.getByRole("button", { name: "Add all without matches" }));
+  await pressEnabled(review.getByRole("button", { name: "Review selection" }));
+  await expect(add).toBeFocused();
+
+  const hold = async () => {
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      reviewUrl,
+      async (route) => {
+        await release.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+
+    return release.resolve;
+  };
+
+  await page.clock.fastForward(650);
+  const resume = await hold();
+  await peerChange("other");
+
+  try {
+    await expect(add).toBeDisabled();
+    await page.keyboard.down("Space");
+  } finally {
+    resume();
+  }
+
+  await expect(add).toBeEnabled();
+  await page.keyboard.up("Space");
+  await expect(add).toBeFocused();
+  expect(commits).toBe(0);
+
+  await page.route(reviewUrl, (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await peerChange("another");
+  const reload = review.getByRole("button", { name: "Retry loading" });
+  await expect(reload).toBeFocused();
+
+  const point = await reload.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  });
+
+  await pressEnabled(reload);
+  await expect(add).toBeFocused();
+  expect(
+    await add.evaluate(
+      (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
+      point,
+    ),
+  ).toBe(true);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.clock.fastForward(650);
+  await page.mouse.up();
+  await expect(review.getByText("Review the selected lines, then press Add again.")).toBeVisible();
+  expect(commits).toBe(0);
+  expect(readList(await (await request.get(listUrl)).json()).items).toHaveLength(2);
+  await add.press("Space");
+  await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
+  expect(commits).toBe(1);
+});
+
 test("retries the exact weekly request after a lost receipt and a peer plan change @pg", async ({
   page,
   request,
@@ -429,7 +523,7 @@ test("retries the exact weekly request after a lost receipt and a peer plan chan
   const dinnerUrl = `${emptyHousehold}/api/dinners/${monday}`;
   const { version } = readDinner(await (await request.get(dinnerUrl)).json());
   await expect(await request.put(dinnerUrl, { data: { version, dinner: null } })).toBeOK();
-  await review.getByRole("button", { name: "Retry add" }).click();
+  await pressEnabled(review.getByRole("button", { name: "Retry add" }));
   await expect(review.getByRole("status")).toHaveText("2 items added to Groceries.");
   expect(requests).toHaveLength(2);
   expect(requests[1]).toBe(requests[0]);

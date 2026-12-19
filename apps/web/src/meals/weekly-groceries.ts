@@ -9,7 +9,7 @@ import { calendarDateLabel, calendarPeriodLabel } from "#domain/day-range";
 import { GetIngredientDestination } from "#queries/ingredient-review";
 import { GetGroupedList, GetSharedList, ListSharedLists } from "#queries/lists";
 import { GetWeekGroceries } from "#queries/week-groceries";
-import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
+import { Effect, Layer, Option, Predicate, Queue, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -28,11 +28,10 @@ const Phase = UiSchema.TaggedEnum({
   Preparing: { retry: Schema.Boolean },
   Confirming: {
     payload: WeekGroceriesCommit,
-    checkedAt: Schema.Number,
     repeatedPress: Schema.Boolean,
   },
   Sending: { payload: WeekGroceriesCommit },
-  Unconfirmed: { payload: WeekGroceriesCommit },
+  Unconfirmed: { payload: WeekGroceriesCommit, repeatedPress: Schema.Boolean },
   Sent: { receipt: WeekGroceriesReceipt },
 });
 
@@ -60,15 +59,17 @@ const Message = UiSchema.TaggedEnum({
   SelectedUnmatched: {},
   ClearedSelection: {},
   ClickedReview: {},
-  PreparedReview: { payload: WeekGroceriesCommit, checkedAt: Schema.Number },
+  PreparedReview: { payload: WeekGroceriesCommit },
   FailedReview: { problem: Problem },
   ClickedBack: {},
-  ClickedSend: { pointerAt: Schema.NullOr(Schema.Number) },
-  RepeatedEnter: {},
+  ClickedSend: {},
+  RepeatedPress: {},
   FailedSend: { problem: Problem },
   UnconfirmedSend: {},
   ReceivedReceipt: { receipt: WeekGroceriesReceipt },
 });
+
+export { Message as WeeklyGroceriesMessage };
 
 type Message = typeof Message.Type;
 
@@ -122,7 +123,6 @@ class PrepareWeekGroceries extends Command.Service<PrepareWeekGroceries>()(
           }
 
           return Message.PreparedReview({
-            checkedAt: performance.now(),
             payload: {
               ...payload,
               selectedIds: choices.selectedIds,
@@ -287,19 +287,76 @@ function reviewProblem(
 }
 
 /**
- * Touch browsers can synthesize a click at the release point even after
- * Review has been replaced by Add. Cancel that click at the disabled target.
+ * A release can be retargeted after a review or retry is replaced by Add.
+ * Only accept a press begun on the enabled action, including across live reads.
+ * Keyboard and assistive clicks have no pointer and need no delay.
  */
-const GuardPendingReview = Mount.make("GuardPendingReview", {}, (button: HTMLButtonElement) =>
-  Effect.callback<never>((_, signal) => {
-    button.addEventListener(
-      "touchstart",
-      (event) => {
-        if (button.getAttribute("aria-disabled") === "true") event.preventDefault();
-      },
-      { passive: false, signal },
-    );
-  }),
+const GuardWeeklyPress = Mount.makeStream("GuardWeeklyPress", {}, (button: HTMLButtonElement) =>
+  Stream.callback<Message>((queue) =>
+    Effect.callback<never>((_, signal) => {
+      const view = button.ownerDocument.defaultView;
+
+      if (!view) return;
+
+      const options = { capture: true, signal };
+      const readyAt = performance.now() + confirmationPressDelayMs;
+      const enabled = () => button.getAttribute("aria-disabled") !== "true";
+      let pointer = false;
+      let space = false;
+
+      view.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (event.isPrimary)
+            pointer = event.target === button && enabled() && performance.now() >= readyAt;
+        },
+        options,
+      );
+      view.addEventListener(
+        "pointercancel",
+        () => {
+          pointer = false;
+        },
+        options,
+      );
+      view.addEventListener(
+        "click",
+        (event) => {
+          if (event.target !== button || event.detail === 0) return;
+          const startedHere = pointer;
+          pointer = false;
+
+          if (startedHere) return;
+
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          Queue.offerUnsafe(queue, Message.RepeatedPress());
+        },
+        options,
+      );
+      button.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key !== " " && event.key !== "Enter") return;
+
+          if (event.repeat || !enabled()) event.preventDefault();
+
+          if (event.key === " " && !event.repeat) space = enabled();
+        },
+        options,
+      );
+      button.addEventListener(
+        "keyup",
+        (event) => {
+          if (event.key !== " ") return;
+
+          if (!space) event.preventDefault();
+          space = false;
+        },
+        options,
+      );
+    }),
+  ),
 );
 
 const FocusReviewHeading = Mount.make(
@@ -310,15 +367,19 @@ const FocusReviewHeading = Mount.make(
       destination: Schema.Boolean,
       preparing: Schema.Boolean,
       confirming: Schema.Boolean,
+      recovering: Schema.Boolean,
     },
   },
   (heading: HTMLElement, _, changes) => {
     let wasPreparing = false;
+    let wasConfirming = false;
 
     return Stream.runForEach(changes, ({ destination, preparing, confirming }) =>
       Effect.sync(() => {
         const finishedPreparing = wasPreparing && !preparing;
+        const sameConfirmation = wasConfirming && confirming;
         wasPreparing = preparing;
+        wasConfirming = confirming;
 
         if (preparing) return;
 
@@ -327,13 +388,18 @@ const FocusReviewHeading = Mount.make(
         if (finishedPreparing || confirming) {
           const footer = panel?.querySelector(".weekly-groceries-footer");
 
-          if (!footer?.contains(heading.ownerDocument.activeElement)) {
+          const { activeElement, body } = heading.ownerDocument;
+
+          if (
+            !footer?.contains(activeElement) &&
+            (!sameConfirmation || activeElement === panel || activeElement === body)
+          ) {
             footer
               ?.querySelector<HTMLButtonElement>("[data-review-action]")
               ?.focus({ preventScroll: true });
           }
 
-          if (!confirming) return;
+          if (!confirming || sameConfirmation) return;
         } else {
           const select = destination ? panel?.querySelector("select") : undefined;
           (select ?? heading).focus();
@@ -360,15 +426,13 @@ function countLabel(count: number, unit: string) {
 function action(
   h: Html.H<Message>,
   label: string,
-  message: View.Handler<Message, Html.PointerPayload>,
+  message: Message,
   options: { primary?: boolean; disabled?: boolean } = {},
 ) {
   return h.button
     .attrs({ type: "button", "aria-disabled": options.disabled ? "true" : undefined })
     .class(options.primary ? "editor-button editor-primary" : "editor-button")
-    .on("click", (event) =>
-      options.disabled ? undefined : Predicate.isFunction(message) ? message(event) : message,
-    )
+    .on("click", () => (options.disabled ? undefined : message))
     .children(label);
 }
 
@@ -697,9 +761,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
         problem: null,
       }).run(PrepareWeekGroceries.make({ start, observed, choices: orderedChoices }));
     },
-    PreparedReview: ($, { payload, checkedAt }) =>
+    PreparedReview: ($, { payload }) =>
       Phase.guards.Preparing($.model.phase)
-        ? $.evolve({ phase: Phase.Confirming({ payload, checkedAt, repeatedPress: false }) })
+        ? $.evolve({ phase: Phase.Confirming({ payload, repeatedPress: false }) })
         : $.model,
     FailedReview: ($, { problem }) =>
       Phase.guards.Preparing($.model.phase)
@@ -712,8 +776,13 @@ export const WeeklyGroceriesNoDeps = Html.component({
       Phase.guards.Confirming($.model.phase)
         ? $.evolve({ phase: Phase.Editing(), destinationFocus: 0 })
         : $.model,
-    RepeatedEnter: ($) => $.model,
-    ClickedSend: ($, { pointerAt }) => {
+    RepeatedPress: ($) =>
+      Phase.guards.Confirming($.model.phase)
+        ? $.evolve({ phase: Phase.Confirming({ ...$.model.phase, repeatedPress: true }) })
+        : Phase.guards.Unconfirmed($.model.phase)
+          ? $.evolve({ phase: Phase.Unconfirmed({ ...$.model.phase, repeatedPress: true }) })
+          : $.model,
+    ClickedSend: ($) => {
       const { online, phase } = $.model;
 
       if (
@@ -726,13 +795,6 @@ export const WeeklyGroceriesNoDeps = Html.component({
         )
       )
         return $.model;
-
-      if (
-        Phase.guards.Confirming(phase) &&
-        pointerAt !== null &&
-        pointerAt - phase.checkedAt < confirmationPressDelayMs
-      )
-        return $.evolve({ phase: Phase.Confirming({ ...phase, repeatedPress: true }) });
 
       return $.evolve({ phase: Phase.Sending({ payload: phase.payload }) }).run(
         SendWeekGroceries.make({ payload: phase.payload }),
@@ -748,7 +810,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
         : $.model,
     UnconfirmedSend: ($) =>
       Phase.guards.Sending($.model.phase)
-        ? $.evolve({ phase: Phase.Unconfirmed({ payload: $.model.phase.payload }) })
+        ? $.evolve({
+            phase: Phase.Unconfirmed({ payload: $.model.phase.payload, repeatedPress: false }),
+          })
         : $.model,
     ReceivedReceipt: ($, { receipt }) =>
       Phase.guards.Sending($.model.phase) ? $.evolve({ phase: Phase.Sent({ receipt }) }) : $.model,
@@ -799,10 +863,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
         action(
           h,
           `Add ${countLabel(phase.payload.selectedIds.length, "item")}`,
-          ({ pointerType }) =>
-            Message.ClickedSend({ pointerAt: pointerType === "" ? null : performance.now() }),
+          Message.ClickedSend(),
           { primary: true, disabled: !ready },
-        );
+        ).onMount(GuardWeeklyPress({}));
 
     const footerAction = problem !== null && !preparing ? recovery : primaryAction;
 
@@ -858,6 +921,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
                                 destination: editing && destinationFocus > 0,
                                 preparing,
                                 confirming,
+                                recovering: confirming && problem !== null,
                               }),
                             ),
                           ),
@@ -977,7 +1041,9 @@ export const WeeklyGroceriesNoDeps = Html.component({
                           h.p
                             .attr("role", "alert")
                             .children(
-                              `Couldn’t confirm the add to ${listName}. Items may already be there. Retry the original send, or check the list before adding again.`,
+                              phase.repeatedPress
+                                ? `The add to ${listName} is still unconfirmed. No further action taken. Choose Retry add or Close without confirming again.`
+                                : `Couldn’t confirm the add to ${listName}. Items may already be there. Retry the original send, or check the list before adding again.`,
                             ),
                         Phase.guards.Sent(phase) &&
                           h.p
@@ -1003,23 +1069,18 @@ export const WeeklyGroceriesNoDeps = Html.component({
                           footerAction &&
                             footerAction
                               .key(confirming && problem === null ? "send" : "primary")
-                              .attr("data-review-action", "")
-                              .onMount(GuardPendingReview({}))
-                              .on(
-                                "keydown",
-                                ({ key, repeat }) =>
-                                  key === "Enter" && repeat ? Message.RepeatedEnter() : undefined,
-                                { preventDefault: true },
-                              ),
+                              .attr("data-review-action", ""),
                           Phase.guards.Unconfirmed(phase) &&
-                            action(h, "Close without confirming", Message.ClosedUnconfirmed()).key(
-                              "close-unconfirmed",
-                            ),
+                            action(h, "Close without confirming", Message.ClosedUnconfirmed())
+                              .key("close-unconfirmed")
+                              .onMount(GuardWeeklyPress({})),
                           Phase.guards.Unconfirmed(phase) &&
-                            action(h, "Retry add", Message.ClickedSend({ pointerAt: null }), {
+                            action(h, "Retry add", Message.ClickedSend(), {
                               primary: true,
                               disabled: !online,
-                            }).key("retry"),
+                            })
+                              .key("retry")
+                              .onMount(GuardWeeklyPress({})),
                         ),
                     ),
                   ),

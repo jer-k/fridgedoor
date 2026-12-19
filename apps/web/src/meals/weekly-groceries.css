@@ -229,6 +229,14 @@
     inline-size: 100%;
   }
 
+  .weekly-groceries-footer .editor-action-pair:not(:has([data-review-action])) {
+    inline-size: 100%;
+  }
+
+  .weekly-groceries-footer .editor-action-pair:not(:has([data-review-action])) .editor-button {
+    flex: 1 1 auto;
+  }
+
   .weekly-groceries-footer > .editor-button {
     inline-size: 100%;
   }

@@ -45,6 +45,9 @@ any matching line individually.
 
 Choose **Review selection** to see exactly what will go to the named list.
 The final **Add** button sends every approved line as a separate item.
+A held key or press from the previous step cannot submit the confirmation.
+Give the confirmation a moment to appear before tapping Add. If the check
+fails, **Retry review** checks the same selection without sending it.
 If another device changes the plan or list, the dialog footer shows how to
 recover while you scroll. **Load latest review** keeps choices for source
 lines that still exist and clears Add choices where active match counts

@@ -3,7 +3,7 @@ import { Effect, Layer } from "effect";
 import { HttpClient } from "effect/http";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { WeeklyGroceries } from "../../src/meals/weekly-groceries.ts";
+import { WeeklyGroceries, WeeklyGroceriesMessage } from "../../src/meals/weekly-groceries.ts";
 import {
   firstLime,
   secondLime,
@@ -12,7 +12,7 @@ import {
   weekProps,
 } from "./weekly-groceries.cases.ts";
 
-const button = (name: string) => HtmlLocator.role("button", { name, exact: true });
+const button = (name: string) => HtmlLocator.role("button", { name });
 
 const check = (name: RegExp) => HtmlLocator.role("checkbox", { name });
 
@@ -58,7 +58,7 @@ it.effect(
         state.snapshot = { ...state.snapshot, reviewVersion: "c".repeat(64), ingredients: [] };
         yield* play.click(button("Retry add"));
         expect(commits).toEqual([sent, sent]);
-        play.root.send({ _tag: "ChangedConnectivity", online: false });
+        play.root.send(WeeklyGroceriesMessage.ChangedConnectivity({ online: false }));
         yield* play.expect(HtmlLocator.role("status")).toHaveText("2 items added to Groceries.");
         yield* play.expect(Locator.text("Reconnect to continue")).toBeAbsent();
       }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, http)));
@@ -142,10 +142,8 @@ it.effect(
         state.failPantryReview = false;
         state.loseResponse = true;
         yield* play.click(retry);
-        yield* play.expect(add).toBeFocused();
-        const confirmation = play.root.model()?.phase;
-        assert(confirmation?._tag === "Confirming");
-        play.root.send({ _tag: "ClickedSend", pointerAt: confirmation.checkedAt + 100 });
+        yield* play.expect(add).toBeDisabled(false);
+        play.root.send(WeeklyGroceriesMessage.RepeatedPress());
         yield* play
           .expect(Locator.text("Review the selected lines, then press Add again."))
           .toExist();
