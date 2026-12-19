@@ -635,7 +635,7 @@ if (pg !== undefined) {
             [ingredientId],
           );
           assert.deepEqual(saved.dinner, dinner);
-        }).pipe(Effect.provide(blocker), Effect.provide(server(url)));
+        }).pipe(Effect.provide([server(url), blocker]));
       }),
     15_000,
   );
