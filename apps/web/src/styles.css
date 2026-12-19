@@ -875,7 +875,7 @@ body {
 }
 
 .editor-action-pair {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: stretch;
   justify-content: flex-end;
   margin-inline-start: auto;

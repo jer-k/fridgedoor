@@ -484,27 +484,31 @@ export const TaskViewEditorNoDeps = Html.component({
                       notice === null
                         ? null
                         : h.p.class("editor-error").attr("role", "alert").children(notice),
-                      h.div.class("editor-actions").children(
+                      h.div.class("editor-actions editor-action-groups").children(
                         view === null
                           ? null
-                          : ConfirmDelete(h, {
-                              kind: "view",
-                              name: view.name,
-                              open: confirming,
-                              busy: writeDisabled,
-                              requested: TaskViewEditorMessage.RequestedOpenDeleteDialog(),
-                              dismissed: TaskViewEditorMessage.RequestedCloseDeleteDialog(),
-                              confirmed: TaskViewEditorMessage.ConfirmedDelete(),
-                            }),
-                        dialog
-                          .close(h.button.class("editor-button"))
-                          .disabled(busy)
-                          .children("Cancel"),
-                        h.button
-                          .class("editor-button editor-primary")
-                          .attr("type", "submit")
-                          .disabled(writeDisabled)
-                          .children(busy ? "Saving…" : "Save view"),
+                          : h.div.class("editor-destructive-actions").children(
+                              ConfirmDelete(h, {
+                                kind: "view",
+                                name: view.name,
+                                open: confirming,
+                                busy: writeDisabled,
+                                requested: TaskViewEditorMessage.RequestedOpenDeleteDialog(),
+                                dismissed: TaskViewEditorMessage.RequestedCloseDeleteDialog(),
+                                confirmed: TaskViewEditorMessage.ConfirmedDelete(),
+                              }),
+                            ),
+                        h.div.class("editor-action-pair").children(
+                          dialog
+                            .close(h.button.class("editor-button"))
+                            .disabled(busy)
+                            .children("Cancel"),
+                          h.button
+                            .class("editor-button editor-primary")
+                            .attr("type", "submit")
+                            .disabled(writeDisabled)
+                            .children(busy ? "Saving…" : "Save view"),
+                        ),
                       ),
                     ),
               ),
