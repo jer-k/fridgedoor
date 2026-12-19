@@ -40,6 +40,7 @@ const make = Effect.gen(function* () {
       { version, enabled, idleSeconds, slideSeconds }: typeof DisplayScreensaverWrite.Type,
     ) {
       const flag = enabled ? 1 : 0;
+
       const [row] =
         version === 0
           ? yield* sql<ScreensaverRow>`

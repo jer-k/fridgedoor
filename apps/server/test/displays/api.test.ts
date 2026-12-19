@@ -75,16 +75,21 @@ for (const { dialect, database } of databases) {
         Effect.promise(() => mkdtemp(join(tmpdir(), "fridgedoor-screensaver-"))),
         (path) => Effect.promise(() => rm(path, { recursive: true, force: true })),
       );
+
       const url =
         dialect === "postgres" && pg !== undefined
           ? yield* isolatedPostgresUrl(pg)
           : join(directory, "household.sqlite");
+
       const server = () =>
         serve.pipe(Layer.provide(layerUrl(url)), Layer.provideMerge(NodeHttpServer.layerTest));
+
       const params = { id: SecureRandom.uuidV4Unsafe() };
       const request = { params, payload: demoScreensaver };
+
       const saved = yield* Effect.gen(function* () {
         const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+
         return yield* displays.updateScreensaver(request);
       }).pipe(Effect.provide(server()));
 
@@ -809,10 +814,12 @@ for (const { dialect, database } of databases) {
 
           const preferences = yield* displays.update({ params, payload: launchToday });
           const schedule = yield* displays.updateNightSchedule({ params, payload: overnight });
+
           const layout = yield* displays.updateTodayLayout({
             params,
             payload: { version: 0, widgets: customTodayWidgets },
           });
+
           const appearance = yield* displays.updateAppearance({ params, payload: darkPlum });
 
           assert.deepEqual(yield* displays.getScreensaver({ params }), first);
@@ -841,6 +848,7 @@ for (const { dialect, database } of databases) {
         Effect.gen(function* () {
           const { displays } = yield* HttpApiClient.make(FridgedoorApi);
           const params = { id: SecureRandom.uuidV4Unsafe() };
+
           const write = (payload: typeof DisplayScreensaverWrite.Type) =>
             displays.updateScreensaver({ params, payload }).pipe(Effect.result);
 
@@ -897,6 +905,7 @@ for (const { dialect, database } of databases) {
             const response = yield* http.execute(
               request.pipe(HttpClientRequest.bodyJsonUnsafe(payload)),
             );
+
             assert.equal(response.status, 400, JSON.stringify(payload));
           }
 
@@ -949,12 +958,14 @@ for (const { dialect, database } of databases) {
           const unexpected = yield* TestClock.withLive(
             next.pipe(Effect.timeoutOption("150 millis")),
           );
+
           assert.isTrue(Option.isNone(unexpected));
 
           const second = yield* displays.updateScreensaver({
             params,
             payload: { ...demoScreensaver, version: 1, enabled: false },
           });
+
           assert.equal(yield* next, "changed");
           assert.deepEqual(yield* displays.getScreensaver({ params }), second);
         }),
