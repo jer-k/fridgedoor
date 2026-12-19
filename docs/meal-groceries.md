@@ -32,6 +32,33 @@ The planner passes the selected, versioned `Meal` and display density to `Ingred
 
 When a send is unconfirmed, **Retry add** sends the saved request to the original destination even if another device changes the meal or plan. A confirmed response reports the numbers added and skipped. **Close without confirming** discards the in-memory request, as does reloading or leaving the page. Items may already be saved, so check the original list before sending another batch.
 
+## Review a week in Meals
+
+From the week header, choose **Review week’s groceries**, then choose a
+destination list. The review shows all seven dinner dates, including gaps
+and meals without ingredient lines. Identical ingredient text shares a
+heading and an exact count of unchecked items already on the chosen list.
+Under that heading, each date, recipe and line number has its own **Add**
+and **In pantry** choices. **Add all without matches** selects lines with
+zero active matches and leaves pantry choices alone. You can still select
+any matching line individually.
+
+Choose **Review selection** to see exactly what will go to the named list.
+The final **Add** button sends every approved line as a separate item.
+If another device changes the plan or list, the dialog footer shows how to
+recover while you scroll. **Load latest review** keeps choices for source
+lines that still exist and clears Add choices where active match counts
+changed. If you choose another destination, mark the lines to add again.
+Pantry choices carry over for lines that still exist. If a read fails, use
+**Retry loading** to check the plan and list again. A successful send shows
+the receipt count and refreshes list data.
+
+If the send is unconfirmed, **Retry add** reuses the same destination,
+review version and request ID, even after other household changes. The
+open dialog keeps the draft while the display idles or the network
+disconnects. Closing an unconfirmed review explicitly discards that
+in-memory request. Check the original list before starting another send.
+
 ## Review a week over HTTP
 
 Choose the first household-local date and a destination from `GET /api/lists`.

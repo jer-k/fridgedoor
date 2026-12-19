@@ -25,6 +25,7 @@ import {
   writeDraft,
 } from "../meals/meal-draft.ts";
 import { MealEditor, mealEditorId } from "../meals/meal-editor.ts";
+import { WeeklyGroceries } from "../meals/weekly-groceries.ts";
 import { AppRoute, MealsRoute } from "../routes.ts";
 import { MealsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -493,21 +494,31 @@ export const MealsPageNoDeps = Html.component({
           .attr("aria-label", "Dinner plan")
           .children(
             week !== undefined &&
-              DateNavigator(h, {
-                label: calendarPeriodLabel(week.from, 7, locale),
-                previousLabel: "Previous week",
-                nextLabel: "Next week",
-                previousDisabled: week.period.index === 0,
-                nextDisabled: week.period.index === week.period.max,
-                todayDisabled: today === null || selected === undefined,
-                onPrevious: Message.PickedDinnerDate({
-                  date: week.period.dateIn(Math.max(0, week.period.index - 1)),
+              h.div.class("meals-week-header").children(
+                DateNavigator(h, {
+                  label: calendarPeriodLabel(week.from, 7, locale),
+                  previousLabel: "Previous week",
+                  nextLabel: "Next week",
+                  previousDisabled: week.period.index === 0,
+                  nextDisabled: week.period.index === week.period.max,
+                  todayDisabled: today === null || selected === undefined,
+                  onPrevious: Message.PickedDinnerDate({
+                    date: week.period.dateIn(Math.max(0, week.period.index - 1)),
+                  }),
+                  onNext: Message.PickedDinnerDate({
+                    date: week.period.dateIn(Math.min(week.period.max, week.period.index + 1)),
+                  }),
+                  onToday: Message.PickedDinnerDate({}),
                 }),
-                onNext: Message.PickedDinnerDate({
-                  date: week.period.dateIn(Math.min(week.period.max, week.period.index + 1)),
+                WeeklyGroceries(h, {
+                  props: {
+                    start: week.from,
+                    locale,
+                    view: h.props.route.search.view,
+                    density: density ?? "standard",
+                  },
                 }),
-                onToday: Message.PickedDinnerDate({}),
-              }),
+              ),
             ReloadableRead(h, days, "dinner plan", (value) =>
               DinnerWeek(h, value, locale, today, selected),
             ),
