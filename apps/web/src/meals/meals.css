@@ -89,13 +89,21 @@
 }
 
 .meal-library li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--fd-orchard-gap);
   border-block-start: 1px solid var(--fd-orchard-line);
   padding-block-start: 0.5rem;
+}
+
+.meal-library h3 {
   overflow-wrap: anywhere;
+}
+
+.meal-library .editor-button {
+  min-inline-size: var(--fd-orchard-target-size);
+  white-space: nowrap;
 }
 
 .meals-editor {
