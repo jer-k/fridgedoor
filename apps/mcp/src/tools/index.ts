@@ -2,6 +2,7 @@ import { Effect, Layer, Result, Schema } from "effect";
 import { McpSchema, McpServer, Toolkit } from "effect/ai";
 import { HouseholdApi } from "../api-client.ts";
 import { HouseholdToolError } from "../tool-error.ts";
+import { announcementTools } from "./announcements.ts";
 import { calendarTools } from "./calendars.ts";
 import { countdownTools } from "./countdowns.ts";
 import { preparationTools } from "./departure-preparation.ts";
@@ -15,6 +16,7 @@ import { taskTools } from "./tasks.ts";
 import { weatherTools } from "./weather.ts";
 
 export const tools = [
+  ...announcementTools,
   ...calendarTools,
   ...countdownTools,
   ...preparationTools,

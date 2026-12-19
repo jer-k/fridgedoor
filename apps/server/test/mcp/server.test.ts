@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 import { UtcValue } from "@fridgedoor/calendar/model";
 import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
+import { Announcement } from "@fridgedoor/domain/announcements";
 import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
 import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
@@ -176,6 +177,32 @@ describe.each([
       yield* call("google_status");
       yield* call("weather_get");
       yield* call("countdowns_create", { id: "party", name: "Party", date: date.from });
+      const decodeAnnouncement = Schema.decodeUnknownEffect(Announcement);
+      const announcement = { id: "demo-pool", text: "Pool opens at 10\nBring towels!" };
+      assert.deepEqual(yield* call("announcements_list"), { announcements: [] });
+      const posted = yield* decodeAnnouncement(yield* call("announcements_create", announcement));
+      assert.deepEqual(posted, { ...announcement, pinned: false, version: posted.version });
+      const edit = { announcementId: posted.id, version: posted.version, text: "Pool opens at 11" };
+      const edited = yield* decodeAnnouncement(yield* call("announcements_update", edit));
+
+      const pinned = yield* decodeAnnouncement(
+        yield* call("announcements_set_pinned", {
+          announcementId: edited.id,
+          version: edited.version,
+          pinned: true,
+        }),
+      );
+
+      assert.deepEqual(yield* call("announcements_list"), {
+        announcements: [{ ...pinned, text: edit.text, pinned: true }],
+      });
+      assert.deepEqual(
+        yield* call("announcements_delete", {
+          announcementId: pinned.id,
+          version: pinned.version,
+        }),
+        { ok: true },
+      );
       yield* call("kitchen_timers_start", {
         id: crypto.randomUUID(),
         name: "Rice",
@@ -208,6 +235,19 @@ describe.each([
 
         return result;
       }
+
+      const posted = yield* call("announcements_create", { id: "demo-pool", text: "Bring towels" });
+      const { version } = yield* Schema.decodeUnknownEffect(Announcement)(posted.structuredContent);
+      const edit = { announcementId: "demo-pool", version, text: "Bring a beach towel" };
+      yield* call("announcements_update", edit);
+
+      const stale = yield* call(
+        "announcements_set_pinned",
+        { announcementId: "demo-pool", version, pinned: true },
+        /Conflict:.*Call announcements_list and review/,
+      );
+
+      assert.deepInclude(stale.structuredContent, { code: "Conflict", id: "demo-pool" });
 
       const secretUrl = "https://feed.example/events?token=private-demo-value";
 

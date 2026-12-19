@@ -77,6 +77,21 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
       assert.include(hints(name), { destructiveHint: true }, name);
     }
 
+    assert.include(hints("announcements_list"), { readOnlyHint: true, destructiveHint: false });
+
+    for (const [name, destructive] of [
+      ["create", false],
+      ["update", true],
+      ["set_pinned", false],
+      ["delete", true],
+    ] as const) {
+      assert.include(hints(`announcements_${name}`), {
+        readOnlyHint: false,
+        destructiveHint: destructive,
+        idempotentHint: true,
+      });
+    }
+
     assert.include(hints("weather_get"), { readOnlyHint: true, openWorldHint: true });
   }),
 );
