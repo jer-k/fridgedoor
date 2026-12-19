@@ -567,11 +567,13 @@ test.describe("Today dashboard", () => {
   }, testInfo) => {
     await page.clock.setFixedTime(new Date("2026-12-02T18:00:00Z"));
 
-    const member = await request.post(`${emptyHousehold}/api/members`, {
-      data: { id: "ada", name: "Ada", colour: "#27634c" },
-    });
+    for (const name of ["Ada", "Jules", "Robin"]) {
+      const member = await request.post(`${emptyHousehold}/api/members`, {
+        data: { id: name.toLowerCase(), name, colour: "#27634c" },
+      });
 
-    expect(member.status()).toBe(201);
+      expect(member.status()).toBe(201);
+    }
 
     const calendar = await request.post(`${emptyHousehold}/api/calendars`, {
       data: {
@@ -666,10 +668,22 @@ test.describe("Today dashboard", () => {
     await expect(pickupRow.getByText("Ada", { exact: true })).toBeVisible();
 
     const initials = pickupRow.locator(".fd-member-avatar");
+    const filters = overview.getByRole("radio");
+
+    await expect(filters).toHaveCount(4);
+
+    const [everyoneTop, adaTop, julesTop, robinTop] = await filters.evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().top),
+    );
+
+    expect(adaTop).toBe(everyoneTop);
+    expect(robinTop).toBe(julesTop);
 
     if (testInfo.project.name.includes("phone portrait")) {
+      expect(julesTop).toBeGreaterThan(adaTop!);
       await expect(initials).toBeHidden();
     } else {
+      expect(julesTop).toBe(adaTop);
       await expect(initials).toBeVisible();
     }
 
