@@ -104,7 +104,8 @@ evidence in a `## Verification` section of the PR description, uploaded
 with `gh pr edit --body-file ... --attach ...` (GitHub CLI 2.99 or later).
 Keep the files outside the repository. Verify again after a push that
 changes behavior. A change with no runtime effect says so instead. See
-[Preview verification](docs/preview-verification.md).
+[Preview verification](docs/preview-verification.md). For UI changes,
+complete the [visual review](#visual-review-for-ui-changes) before marking ready.
 
 CI runs static checks, one Vitest job with both SQLite and Postgres, the
 Storybook package test and the Docker smoke test in `check.yml`. On PRs
@@ -310,6 +311,44 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   compatible with the installed Effect and TypeScript releases. Re-read the
   shipped guides on upgrade. The pnpm release-age exemption covers Effect
   packages.
+
+## Visual review for UI changes
+
+Before marking a PR ready, open the Preview screenshots at actual size and
+watch the changed flows. A control can fit its box and still look crowded.
+Review the component in its story when available **and** in the app. A
+page override can squeeze a well-spaced picker, and a tablet card can be
+narrower than a phone screen.
+
+- **Check the tightest fit.** Use the affected [viewports](e2e/support/viewports.ts)
+  and include 320px for phone layouts. Try both sides of a breakpoint,
+  light and dark themes, and realistic short, long and repeated labels.
+  Exercise relevant empty, loading, error and conflict states with demo data.
+- **Inspect the narrowest row.** Show its icons, drag handle and trailing
+  actions together. Check that the text and tap areas stay clear of each
+  other. A completion button can cover a task title even when the page
+  has no horizontal overflow.
+- **Look at the space around the content.** Compare visible space above and
+  below dates and labels, including single lines inside wrapping buttons.
+  Give text room at the end of a pill even when an avatar sits close to the
+  other edge. Compare related controls against their Orchard defaults.
+- **Reflow before shrinking.** Preserve Orchard touch targets (44px, 56px
+  on the wall). Keep times with their AM or PM, avoid splitting ordinary
+  words, and separate adjacent navigation labels. Move related actions to
+  a row together so Save stays beside Close.
+- **Try touch and keyboard.** Check that the primary action stands out,
+  selected and disabled states are distinct, and focus stays visible after
+  a live update. Keep fields and actions reachable when a sticky bar, dialog
+  or on-screen keyboard takes up space.
+- **Trace and recheck.** Compare the shared styles with the page overrides.
+  Fix the layer responsible and recheck other consumers of shared changes.
+  For repeatable layout failures, add a focused case or assertion for the
+  broken behavior, such as a label overlapping its move buttons.
+
+In the PR's `## Verification`, point out the tightest case and what you
+checked. For visual fixes, show the same example before and after at the
+same size. Fix visible regressions, recapture the affected states and
+state any gaps in coverage before marking ready.
 
 ## DevTools
 
