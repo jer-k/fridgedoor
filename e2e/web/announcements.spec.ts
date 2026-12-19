@@ -191,6 +191,8 @@ test("adopts remote text in an untouched editor and saves a removed note as a ne
   const notes = readAnnouncements(await (await request.get(collection)).json());
   expect(notes).toHaveLength(1);
   expect(notes[0]?.id).not.toBe(id);
+  await list.getByRole("button", { name: "Close" }).tap();
+  await expect(card.getByRole("button", { name: "View all (1)" })).toBeFocused();
 });
 
 test("keeps a draft editable offline and sends it after reconnecting", async ({

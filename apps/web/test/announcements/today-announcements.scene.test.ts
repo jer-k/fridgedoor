@@ -78,3 +78,47 @@ it.effect("keeps the edit draft when a refreshed note needs review", () =>
     scene.expect(field).toHaveValue(draft);
   }),
 );
+
+it.effect("keeps a conflict visible through an unrelated refresh and a failed read", () =>
+  Effect.gen(function* () {
+    const changedNote = {
+      ...pinnedNote,
+      text: "Library books go back Monday.",
+      version: "05a247c3-0936-45f9-917e-bc8cdd32e19c",
+    };
+
+    const scene = yield* HtmlScene.make(TodayAnnouncementsNoDeps, {});
+    const review = HtmlLocator.role("button", { name: "Use current text" });
+    const save = HtmlLocator.role("button", { name: "Save changes" });
+    const alert = HtmlLocator.role("alert");
+    const currentText = Locator.inside(HtmlLocator.role("dialog"), Locator.text(changedNote.text));
+
+    scene
+      .loaded("notes", [pinnedNote])
+      .childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null }))
+      .click(HtmlLocator.role("button", { name: "Edit" }))
+      .resolve(HtmlCommand.Focus, { found: true })
+      .loaded("notes", [changedNote]);
+    scene.expect(review).toHaveAttribute("aria-disabled", false);
+
+    scene.loaded("notes", [changedNote], { waiting: true });
+    scene.expect(alert).toHaveText(/changed elsewhere/);
+    scene.expect(currentText).toExist();
+    scene.expect(review).toHaveAttribute("aria-disabled", "true");
+    scene.expect(save).toHaveAttribute("aria-disabled", "true");
+
+    scene.loadFailed("notes", "unavailable");
+    scene.expect(alert).toHaveText(/changed elsewhere/);
+    scene.expect(currentText).toExist();
+    scene.expect(Locator.text("Announcements may be out of date.")).toExist();
+    scene.expect(review).toHaveAttribute("aria-disabled", "true");
+    scene.expect(save).toHaveAttribute("aria-disabled", "true");
+
+    scene.loaded("notes", [changedNote]);
+    scene.click(review).resolve(HtmlCommand.Focus, { found: true });
+    scene
+      .expect(HtmlLocator.role("textbox", { name: "Announcement" }))
+      .toHaveValue(changedNote.text);
+    scene.expect(save).toHaveAttribute("aria-disabled", false);
+  }),
+);

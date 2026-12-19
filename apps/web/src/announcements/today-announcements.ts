@@ -456,7 +456,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
                   .class("today-announcements-actions")
                   .children(
                     (showListTrigger ? post : dialog.finalFocus(post)).children("Post"),
-                    showListTrigger &&
+                    (showListTrigger || panel !== null) &&
                       dialog
                         .trigger(h.button.class("announcement-button announcement-view"))
                         .children(
@@ -554,6 +554,10 @@ export const TodayAnnouncementsNoDeps = Html.component({
                               ? "Loading announcements…"
                               : "No announcements yet.",
                           ),
+                        notes.length > 1 &&
+                          h.p(
+                            "Today shows up to two pinned notes, or one note when none are pinned.",
+                          ),
                         announcementList(h, notes, locked, !online || current === undefined),
                       ),
                   changed &&
@@ -564,6 +568,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
                       .class("announcements-notice")
                       .children(
                         latest !== undefined &&
+                          latest.version !== selected?.version &&
                           h.div(
                             h.strong("Current announcement"),
                             h.p
