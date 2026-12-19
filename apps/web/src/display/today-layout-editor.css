@@ -63,6 +63,11 @@
   scroll-margin: 0.625rem;
 }
 
+.today-layout-name {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
 .today-layout-row[data-dragging] {
   border-style: dashed;
 }

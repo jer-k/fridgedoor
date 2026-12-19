@@ -574,6 +574,10 @@ isolatedTest(
 
     await open.tap();
     await page.setViewportSize({ width: 320, height: 568 });
+    const label = dialog.getByText("Announcements", { exact: true });
+    await expect(label).toBeVisible();
+    expect(await label.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
     await tonight.uncheck();
     await expect(
       await request.put(endpoint, {
