@@ -44,7 +44,7 @@ forward the caller's credentials.
 
 ## Tool contract
 
-The server exposes 93 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 98 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -82,15 +82,17 @@ Reuse an operation's ID, revision and original arguments when documented.
 with an `operationId`. `departure_preparation_set_completion` requires an
 `operationId`. Timer starts use the timer ID, and timer transitions use the
 observed revision. Dinner writes preserve the date, body and revision on
-retry. See [lists](lists.md), [dinners](dinners.md), [task completions](task-completions.md),
+retry. Announcement creation reuses the ID and original text. Edits, pin
+changes and deletion reuse the original arguments and version. See
+[announcements](announcements.md), [lists](lists.md), [dinners](dinners.md), [task completions](task-completions.md),
 [departure preparation](departure-preparation.md) and [timers](kitchen-timers.md).
 
 The household endpoints expose filters and date ranges where available,
 with no cursor pagination. Unpaged collections that can grow with household
 data include `members_list`, `calendars_list`, `calendar_events_list`,
 `tasks_list`, `task_views_list`, `task_recognition_list`, `lists_list`,
-`list_templates_list`, `meals_list`, `countdowns_list` and
-`kitchen_timers_list`. Detailed list reads return all items and aisles, and
+`list_templates_list`, `meals_list`, `countdowns_list`,
+`kitchen_timers_list` and `announcements_list`. Detailed list reads return all items and aisles, and
 template reads return all captured lines. Calendar, departure and task
 occurrence reads accept time windows, and a day or window can still contain
 many rows. `dinners_list` is limited to 31 dates. Feed aliases return all
@@ -100,6 +102,7 @@ configured aliases.
 
 | Area                           | Tools                                                                                                                                                                                                                                                                                              |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Announcements                  | `announcements_list`, `announcements_create`, `announcements_update`, `announcements_set_pinned`, `announcements_delete`                                                                                                                                                                           |
 | Calendars                      | `calendars_list`, `calendars_get`, `calendars_create`, `calendars_update`, `calendars_delete`, `calendars_refresh`                                                                                                                                                                                 |
 | Events, occurrences and travel | `calendar_events_list`, `calendar_events_get`, `calendar_events_create`, `calendar_events_update`, `calendar_events_delete`, `calendar_events_remove_local`, `calendar_events_edit`, `calendar_travel_get`, `calendar_travel_set`, `calendar_occurrences_list`, `calendar_departures_list`         |
 | Countdowns                     | `countdowns_list`, `countdowns_get`, `countdowns_create`, `countdowns_update`, `countdowns_delete`                                                                                                                                                                                                 |
@@ -137,7 +140,7 @@ The calendar API returns source metadata and sync status with feed URLs omitted.
 Discover these with SEP-2640 `skills/list` and `skills/get`, and read
 each `SKILL.md` as a resource.
 
-- `household-basics` for member, calendar and list IDs, time zones and errors.
+- `household-basics` for member, calendar and list IDs, announcements, time zones and errors.
 - `plan-dinners` for planning dates and reviewing and sending meal ingredients.
 - `chores-check-in` for checking today's slots and completing or undoing them.
 

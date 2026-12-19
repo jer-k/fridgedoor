@@ -1,6 +1,7 @@
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+import { migrateAnnouncements } from "../announcements/migration.ts";
 import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
@@ -513,4 +514,5 @@ export const migrations = {
       widgets TEXT NOT NULL
     )`;
   }),
+  "24_announcements": migrateAnnouncements,
 };

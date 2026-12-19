@@ -84,6 +84,7 @@ export const defaultTodayWidgets = [
   { id: "countdown", visible: true, size: "standard" },
   { id: "agenda", visible: true, size: "standard" },
   { id: "chores", visible: true, size: "standard" },
+  { id: "announcements", visible: true, size: "standard" },
 ] as const;
 
 /** Stable ID for a configurable section of Today. */

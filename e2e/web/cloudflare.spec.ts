@@ -536,6 +536,35 @@ test("guards countdown edits and replays deletes on workerd", async ({ request }
   expect((await request.post(collection, { data: original })).status()).toBe(409);
 });
 
+test("persists pinned announcements and guards retries on workerd", async ({ request }) => {
+  const collection = "/api/announcements";
+  const note = { id: crypto.randomUUID(), text: "Pool opens at 10\nBring towels." };
+  const path = `${collection}/${note.id}`;
+  const response = await request.post(collection, { data: note });
+
+  expect(response.status()).toBe(201);
+  const created = await response.json();
+  expect(created).toMatchObject({ ...note, pinned: false });
+
+  const pin = { pinned: true, version: created.version };
+  const pinned = await request.put(`${path}/pin`, { data: pin });
+  expect(pinned.status()).toBe(200);
+  const saved = await pinned.json();
+  expect(saved).toMatchObject({ ...note, pinned: true });
+  expect(saved.version).not.toBe(created.version);
+  expect(await (await request.put(`${path}/pin`, { data: pin })).json()).toEqual(saved);
+  expect(await (await request.get(collection)).json()).toContainEqual(saved);
+
+  const stale = await request.put(path, { data: { version: created.version, text: note.text } });
+  expect(stale.status()).toBe(409);
+
+  const remove = () => request.delete(path, { params: { version: saved.version } });
+  expect((await remove()).status()).toBe(204);
+  expect((await remove()).status()).toBe(204);
+  expect((await request.post(collection, { data: note })).status()).toBe(409);
+  expect(await (await request.get(collection)).json()).not.toContainEqual(saved);
+});
+
 test("filters travel departures at the calendar and member ID limits", async ({ request }) => {
   const calendarId = crypto.randomUUID();
   const value = { id: calendarId, name: "Pool", colour: "blue", timeZone: "UTC" };
