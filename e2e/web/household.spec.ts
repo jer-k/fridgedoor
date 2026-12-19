@@ -2881,6 +2881,7 @@ test.describe("Calendar settings", () => {
 
     catalog = [alias];
     await page.reload();
+    await expect(add).toBeEnabled();
     await add.press("Enter");
     const setup = calendars.getByRole("form", { name: "Add ICS subscription" });
     const feed = setup.getByRole("combobox", { name: "Feed" });
@@ -2932,6 +2933,7 @@ test.describe("Calendar settings", () => {
 
     const calendars = page.getByRole("region", { name: "Calendars" });
     const add = calendars.getByRole("button", { name: "Add calendar" });
+    await expect(add).toBeEnabled();
     await add.press("Enter");
     const name = calendars.getByRole("textbox", { name: "Calendar name" });
     const zone = calendars.getByRole("combobox", { name: "Time zone" });
