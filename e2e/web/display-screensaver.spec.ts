@@ -85,18 +85,24 @@ test("rotates local wall images and uses the first touch or key only to wake", a
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
-    const browser: Window = window;
-    const schedule = browser.setTimeout.bind(browser);
-    let idleDeadlines = 0;
+    document.addEventListener(
+      "readystatechange",
+      () => {
+        const browser: Window = window;
+        const schedule = browser.setTimeout.bind(browser);
+        let idleDeadlines = 0;
 
-    browser.setTimeout = (callback, delay, ...args) => {
-      const timer = schedule(callback, delay, ...args);
+        browser.setTimeout = (callback, delay, ...args) => {
+          const timer = schedule(callback, delay, ...args);
 
-      if (delay !== undefined && delay >= 119_000 && delay <= 120_000)
-        document.documentElement.dataset["e2ePhotoIdleDeadlines"] = String(++idleDeadlines);
+          if (delay !== undefined && delay >= 119_000 && delay <= 120_000)
+            document.documentElement.dataset["e2ePhotoIdleDeadlines"] = String(++idleDeadlines);
 
-      return timer;
-    };
+          return timer;
+        };
+      },
+      { once: true },
+    );
   });
 
   const wall = "/tasks?density=wall";

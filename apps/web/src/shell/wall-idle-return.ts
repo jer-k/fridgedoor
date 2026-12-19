@@ -347,7 +347,7 @@ function idleSession(model: typeof Model.Type, route: typeof AppRoute.Type) {
 
   const idleAfterMs = (photo?.idleSeconds ?? wallIdleMinutes * 60) * 1000;
 
-  return { mode, key, availability, idleAfterMs };
+  return { mode, key, availability, idleAfterMs } as const;
 }
 
 class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallIdle", {

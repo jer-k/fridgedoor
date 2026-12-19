@@ -131,7 +131,7 @@ export const AppShellNoDeps = Html.component({
           idle.watchTimers &&
             FinishedTimers(h, {
               key: "screensaver-guard",
-              props: { refreshOnHouseholdChange: true, screensaverGuard: true },
+              props: { refreshOnHouseholdChange: !today, screensaverGuard: true },
             }),
           idle.screensaver !== null &&
             DemoScreensaver(h, {

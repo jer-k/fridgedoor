@@ -94,7 +94,7 @@ const mount = Effect.fnUntraced(function* (
         launch: "tasks",
         density: "standard",
         wallIdleReturn: idleReturn,
-      }),
+      } as const),
       getNightSchedule: Effect.succeed({
         id,
         version: 1,
