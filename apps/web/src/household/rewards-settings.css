@@ -1,0 +1,181 @@
+.rewards-settings,
+.rewards-confirm {
+  overflow-wrap: anywhere;
+}
+
+.rewards-settings[data-density="wall"],
+.rewards-confirm[data-density="wall"] {
+  --fd-orchard-target-size: var(--fd-orchard-wall-target);
+  font-size: var(--fd-orchard-wall-text);
+}
+
+:is(.rewards-settings, .rewards-confirm) .editor-button,
+.rewards-settings .editor-field :is(input, select) {
+  min-block-size: var(--fd-orchard-target-size, 44px);
+  min-inline-size: min(100%, var(--fd-orchard-target-size, 44px));
+}
+
+:is(.rewards-settings, .rewards-confirm)
+  :is(.editor-button[aria-disabled="true"], .editor-field :is(input, select):disabled) {
+  border-color: var(--fd-orchard-line);
+  background: var(--fd-orchard-tint);
+  color: var(--fd-orchard-muted);
+  cursor: default;
+}
+
+.rewards-settings :is(button, input, select):focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.rewards-layout,
+.rewards-area,
+.rewards-account,
+.rewards-card,
+.rewards-goal-progress,
+.rewards-list {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.rewards-layout[hidden] {
+  display: none;
+}
+
+.rewards-area {
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--fd-orchard-line);
+}
+
+.rewards-settings :is(h3, h4, p, dl, dd, ol, ul),
+.rewards-confirm :is(.rewards-celebration p, [role="status"]:empty) {
+  margin: 0;
+}
+
+.rewards-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rewards-confirm .rewards-actions {
+  margin-block-start: 1rem;
+}
+
+.rewards-settings :is(.rewards-card, .rewards-goal-progress),
+.rewards-celebration {
+  padding: 0.75rem;
+  border-radius: var(--fd-orchard-control-radius);
+  border: 1px solid var(--fd-orchard-line);
+  background: var(--fd-orchard-canvas);
+}
+
+.rewards-list {
+  list-style: none;
+  padding: 0;
+}
+
+.rewards-balance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 0.5rem;
+}
+
+.rewards-balance > div {
+  padding: 0.625rem;
+  background: var(--fd-orchard-tint);
+  border-radius: var(--fd-orchard-control-radius);
+}
+
+.rewards-balance > div:nth-child(3) {
+  color: var(--fd-orchard-accent);
+  background: var(--fd-orchard-accent-surface);
+}
+
+.rewards-balance dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.rewards-goal-progress progress {
+  inline-size: 100%;
+  accent-color: var(--fd-orchard-accent);
+}
+
+.rewards-muted {
+  color: var(--fd-orchard-muted);
+}
+
+.rewards-warning,
+:is(.rewards-settings, .rewards-confirm) [role="alert"] {
+  color: var(--fd-orchard-warning);
+}
+
+.rewards-celebration {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-block-start: 0.75rem;
+  color: var(--fd-orchard-accent);
+  background: var(--fd-orchard-accent-surface);
+}
+
+.rewards-celebration > span {
+  flex: none;
+  font-size: 1.35em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rewards-celebration > span {
+    animation: rewards-earned 380ms ease-out both;
+  }
+
+  @keyframes rewards-earned {
+    from {
+      opacity: 0.5;
+      transform: scale(0.65);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+.settings-panel.rewards-settings,
+.editor-panel.rewards-confirm {
+  container-type: inline-size;
+}
+
+@container (width < 28em) {
+  .rewards-list .rewards-actions .editor-primary {
+    flex-basis: 100%;
+  }
+
+  .rewards-actions .editor-button {
+    flex-grow: 1;
+  }
+}
+
+@container (width < 12em) {
+  .rewards-settings :is(.rewards-card, .rewards-goal-progress),
+  .rewards-confirm .rewards-celebration {
+    padding-inline: 0.375rem;
+  }
+
+  :is(.rewards-settings, .rewards-confirm) .editor-button {
+    padding-inline: 0.375rem;
+  }
+
+  :is(.rewards-settings, .rewards-confirm) h2 {
+    font-size: 1.125em;
+  }
+
+  .rewards-confirm .rewards-celebration {
+    display: grid;
+    gap: 0.25rem;
+  }
+}

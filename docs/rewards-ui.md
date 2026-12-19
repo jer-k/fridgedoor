@@ -1,0 +1,39 @@
+# Member rewards in Settings
+
+Open **Manage rewards** under **Member rewards**, just below **Household
+stars**. Award or remove stars through the existing **Review stars** panel.
+
+- Use **Member** to see that person’s earned, spent, available and shortfall
+  totals. Available stars are the ones they can spend. If spent stars exceed
+  earned stars, future stars first cover the shortfall.
+- Pick a **Reward goal** and choose **Set goal**, or use **Clear goal**.
+  Reaching a goal leaves the stars available until someone confirms a
+  redemption. An archived goal stays visible until it is changed or cleared.
+  If the goal or selected reward changes while you edit, choose **Discard
+  goal change**, then review the latest details.
+- Use **Add reward**, **Edit reward** or **Archive reward** in **Reward
+  catalog**. Prices are whole stars. If the reward changes while you edit it,
+  **Use latest version** keeps your entered name and cost for another review.
+  Archiving keeps the reward visible in the catalog and in past receipts.
+- Choose **Review redemption** to check the member, reward and cost. Choose
+  **Spend stars** in the separate confirmation to commit. If those details
+  change, close the review and check them again. A celebration appears when
+  the server confirms the receipt. It is static with reduced motion enabled.
+- **Redemption history** keeps the names and prices recorded at purchase.
+  It identifies archived rewards, former members and prior memberships.
+  Receipt times use the time zone supplied by Settings.
+
+If the connection drops during spending, use **Retry redemption**, or
+choose **Retry later** to close the dialog. **Resume redemption** in
+**Member rewards** reopens the original request, even with the rewards
+panel collapsed. New redemptions are paused until this request is resolved.
+Retrying resends the original confirmation and spends the stars if the
+first request never reached the server. The same request ID and reviewed
+versions return the original receipt if the stars were already spent.
+
+The same tab can recover a pending request after leaving Settings or
+reloading when session storage is available. If your browser blocks session
+storage, resolve the request before leaving Settings. If you have already
+left, check redemption history before starting a new request.
+
+See [Member rewards API and spending rules](rewards.md).

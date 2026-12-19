@@ -35,6 +35,7 @@ const appSpecs = [
   "tasks-onboarding.spec.ts",
   "household.spec.ts",
   "household-time-zone.spec.ts",
+  "rewards.spec.ts",
   "list-templates.spec.ts",
   "shopping-aisles.spec.ts",
   "task-recognition.spec.ts",

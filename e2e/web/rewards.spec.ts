@@ -1,0 +1,360 @@
+import { Member } from "../../packages/domain/src/members.ts";
+import { Reward, RewardReceipt } from "../../packages/domain/src/rewards.ts";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { Schema } from "effect";
+import { TaskRecognition } from "../../packages/domain/src/task-recognition.ts";
+import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { test } from "../support/isolated-household.ts";
+
+test.use({ locale: "en-US", timezoneId: "Pacific/Honolulu", hasTouch: true });
+
+const member = { id: "ada", name: "Ada Rose", colour: "#27634c" };
+
+const target = { taskId: "plants", occurrenceKey: "once", partOfDay: null, memberId: member.id };
+
+async function earn(request: APIRequestContext, origin: string) {
+  await expect(await request.post(`${origin}/api/members`, { data: member })).toBeOK();
+  await expect(
+    await request.post(`${origin}/api/tasks`, {
+      data: {
+        id: target.taskId,
+        title: "Water the plants",
+        assignees: [member.id],
+        completion: "each",
+        position: 0,
+        partsOfDay: [],
+        schedule: OnceSchedule.make({}),
+      },
+    }),
+  ).toBeOK();
+  await expect(
+    await request.put(`${origin}/api/task-completions?timeZone=Pacific%2FHonolulu`, {
+      data: { ...target, status: "done" },
+    }),
+  ).toBeOK();
+  const url = `${origin}/api/task-recognition`;
+
+  const [entry] = Schema.decodeUnknownSync(Schema.Array(TaskRecognition))(
+    await (await request.get(url)).json(),
+  );
+
+  if (entry === undefined) throw new Error("Expected personal completion");
+  const { completedAt: _time, starredAt: _star, ...review } = entry;
+  await expect(await request.put(url, { data: { ...review, starred: true } })).toBeOK();
+}
+
+test("saves a goal, confirms once and replays a lost reply without spending twice @pg", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await earn(request, origin);
+  const zone = "Asia/Tokyo";
+  await expect(
+    await request.put(origin + "/api/household/time-zone", {
+      data: { version: 0, timeZone: zone },
+    }),
+  ).toBeOK();
+  const history = `${origin}/api/reward-redemptions`;
+  const writes: Array<string | null> = [];
+  await page.route(history, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    writes.push(route.request().postData());
+
+    if (writes.length === 1) {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort();
+    } else await route.continue();
+  });
+  await page.goto(`${origin}/settings`);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Manage rewards").tap();
+  await expect(button("Add reward")).toBeEnabled();
+  await button("Add reward").press("Enter");
+  const title = "Choose a picnic spot beside the river";
+  await expect(page.getByLabel("Reward name", { exact: true })).toBeFocused();
+  await page.getByLabel("Reward name", { exact: true }).fill(title);
+  await page.getByLabel("Star cost", { exact: true }).fill("1");
+  await button("Save reward").tap();
+  const goal = page.getByRole("combobox", { name: "Reward goal" });
+  await expect(goal).toContainText(title);
+  await goal.selectOption({ index: 1 });
+  await expect(button("Set goal")).toBeEnabled();
+  await button("Set goal").press("Enter");
+  await expect(button("Clear goal")).toBeEnabled();
+  const review = button("Review redemption");
+  await expect(review).toBeEnabled();
+  await review.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Confirm redemption" });
+  await expect(dialog).toContainText(title);
+  await expect(dialog).toContainText(member.name);
+  await page.keyboard.press("Escape");
+  await expect(review).toBeFocused();
+  expect(writes).toHaveLength(0);
+  await review.tap();
+  await expect(dialog).toBeVisible();
+  expect(writes).toHaveLength(0);
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await expect(button("Spend stars")).toBeEnabled();
+  await button("Spend stars").press("Enter");
+  await expect(button("Retry redemption")).toBeEnabled();
+  await expect(page.getByText("Reward redeemed", { exact: true })).toHaveCount(0);
+  expect(await (await request.get(history)).json()).toHaveLength(1);
+  const retry = button("Retry redemption");
+  const box = await retry.boundingBox();
+
+  if (!box) throw new Error("Missing retry");
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(dialog.getByText(/Press Retry redemption again/)).toBeVisible();
+  expect(writes).toHaveLength(1);
+  await button("Retry later").press("Enter");
+  await expect(button("Resume redemption")).toBeVisible();
+  await expect(review).toBeDisabled();
+  await button("Hide rewards").press("Enter");
+  await page.reload();
+  await button("Resume redemption").press("Enter");
+  await expect(retry).toBeEnabled();
+  await page.clock.fastForward(680);
+  await retry.tap();
+  await expect(page.getByText("Reward redeemed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Reward redeemed" })).toBeFocused();
+  await expect(page.locator(".rewards-celebration span")).toHaveCSS("animation-name", "none");
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toBeTruthy();
+  expect(writes[1]).toBe(writes[0]);
+  expect(await (await request.get(history)).json()).toHaveLength(1);
+  await button("Done").press("Enter");
+
+  if (await button("Manage rewards").isVisible()) await button("Manage rewards").press("Enter");
+
+  const [receipt] = Schema.decodeUnknownSync(Schema.Array(RewardReceipt))(
+    await (await request.get(history)).json(),
+  );
+
+  if (!receipt) throw new Error("Missing receipt");
+  const time = page.getByRole("list", { name: "Redemption history" }).locator("time");
+  await expect(time).toHaveAttribute("datetime", receipt.redeemedAt);
+  await expect(time).toHaveText(
+    await page.evaluate(
+      ({ zone, instant }) =>
+        new Intl.DateTimeFormat("en-US", {
+          timeZone: zone,
+          dateStyle: "medium",
+          timeStyle: "short",
+        }).format(new Date(instant)),
+      { zone, instant: receipt.redeemedAt },
+    ),
+  );
+  expect(await (await request.get(`${origin}/api/member-rewards/ada`)).json()).toMatchObject({
+    balance: { earned: 1, spent: 1, available: 0, shortfall: 0 },
+  });
+});
+
+test("requires a fresh confirmation after a second tap and a change during a disabled press", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await earn(request, origin);
+  await expect(
+    await request.post(`${origin}/api/rewards`, {
+      data: { id: "picnic", name: "Picnic", starCost: 1 },
+    }),
+  ).toBeOK();
+  const history = `${origin}/api/reward-redemptions`;
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url() === history) writes.push(r.postData() ?? "");
+  });
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto(`${origin}/settings`);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Manage rewards").press("Enter");
+  const review = button("Review redemption");
+  const spend = button("Spend stars");
+  await expect(review).toBeEnabled();
+  await review.press("Enter");
+  await expect(spend).toBeEnabled();
+
+  const tapPoint = await spend.evaluate((el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+
+    return { x: left + width / 2, y: top + height / 2 };
+  });
+
+  await page.keyboard.press("Escape");
+  await expect(review).toBeFocused();
+  await review.evaluate((el, y) => {
+    const rect = el.getBoundingClientRect();
+    window.scrollBy({ top: rect.top + rect.height / 2 - y, behavior: "instant" });
+  }, tapPoint.y);
+
+  const point = await review.evaluate((el, point) => {
+    const box = el.getBoundingClientRect();
+    const x = Math.max(box.left + 5, Math.min(point.x, box.right - 5));
+
+    return { x, y: point.y };
+  }, tapPoint);
+
+  const atPoint = async (name: string) =>
+    expect(
+      await button(name).evaluate((el, { x, y }) => el === document.elementFromPoint(x, y), point),
+    ).toBe(true);
+
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await atPoint("Review redemption");
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(spend).toBeEnabled();
+  await atPoint("Spend stars");
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(page.getByText(/press .*again/i)).toBeVisible();
+  await page.clock.fastForward(650);
+  expect(writes).toHaveLength(0);
+
+  for (const input of ["Space", "pointer", "Enter"]) {
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      `${origin}/api/rewards`,
+      async (route) => {
+        await release.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await spend.focus();
+    await expect(
+      await request.post(`${origin}/api/lists`, { data: { id: input.toLowerCase(), name: input } }),
+    ).toBeOK();
+
+    try {
+      await expect(spend).toBeDisabled();
+
+      if (input !== "pointer") await page.keyboard.down(input);
+      else {
+        await spend.hover();
+        await page.mouse.down();
+      }
+    } finally {
+      release.resolve();
+    }
+
+    await expect(spend).toBeEnabled();
+
+    if (input !== "pointer") {
+      await page.keyboard.down(input);
+      await page.keyboard.up(input);
+    } else await page.mouse.up();
+    await expect(spend).toBeVisible();
+    expect(writes).toHaveLength(0);
+  }
+
+  expect(await (await request.get(history)).json()).toEqual([]);
+  await page.route(history, async (route) => {
+    if (route.request().method() === "POST") return route.abort();
+
+    return route.continue();
+  });
+  await spend.tap();
+  const retry = button("Retry redemption");
+  await expect(retry).toBeEnabled();
+  await expect(page.getByRole("dialog")).toContainText("Retrying will spend the stars");
+  expect(writes).toHaveLength(1);
+  expect(await (await request.get(history)).json()).toEqual([]);
+  await page.unroute(history);
+  await retry.press("Enter");
+  await expect(page.getByText("Reward redeemed", { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toBeTruthy();
+  expect(writes[1]).toBe(writes[0]);
+  expect(await (await request.get(history)).json()).toHaveLength(1);
+});
+
+test("keeps a reviewed price pinned across a peer edit and refuses a recreated membership", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await earn(request, origin);
+  const catalog = origin + "/api/rewards";
+  const reward = { id: "park", name: "Picnic", starCost: 1 };
+  await expect(await request.post(catalog, { data: reward })).toBeOK();
+  const url = origin + "/api/reward-redemptions";
+  let attempts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST" && r.url() === url) attempts++;
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(origin + "/settings?density=wall");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "24px";
+  });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Manage rewards").press("Enter");
+  const review = button("Review redemption");
+  const spend = button("Spend stars");
+  const dialog = page.getByRole("dialog", { name: "Confirm redemption" });
+  await expect(review).toBeEnabled();
+  await review.press("Enter");
+  await expect(spend).toBeEnabled();
+
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  for (const label of [review, dialog.getByRole("heading"), spend]) {
+    const brokenWords = await label.evaluate((element) => {
+      const text = element.firstChild!;
+      const range = document.createRange();
+
+      return Array.from((text.textContent ?? "").matchAll(/\S+/gu)).flatMap((word) => {
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+
+        return range.getClientRects().length > 1 ? [word[0]] : [];
+      });
+    });
+
+    expect(brokenWords).toEqual([]);
+  }
+
+  await expect(spend).toHaveCSS("min-height", "56px");
+
+  const price = async (starCost: number) => {
+    const [entry] = Schema.decodeUnknownSync(Schema.Array(Reward))(
+      await (await request.get(catalog)).json(),
+    );
+
+    if (!entry) throw new Error("Missing reward");
+    await expect(
+      await request.put(catalog + "/park", {
+        data: { name: entry.name, version: entry.version, starCost },
+      }),
+    ).toBeOK();
+  };
+
+  await price(2);
+  await expect(dialog).toContainText("balance or reward changed");
+  await expect(dialog).toContainText("Picnic · 1 star");
+  await expect(spend).toBeDisabled();
+  await spend.focus();
+  await page.keyboard.press("Enter");
+  await button("Cancel").press("Enter");
+  await price(1);
+  await expect(review).toBeEnabled();
+  await review.press("Enter");
+  await expect(spend).toBeEnabled();
+  const memberUrl = origin + "/api/members/" + member.id;
+  const { version } = Schema.decodeUnknownSync(Member)(await (await request.get(memberUrl)).json());
+  await expect(await request.delete(memberUrl, { params: { version } })).toBeOK();
+  await expect(await request.post(origin + "/api/members", { data: member })).toBeOK();
+  await expect(spend).toBeDisabled();
+  await expect(dialog).toContainText(/(changed|check the latest)/);
+  await button("Cancel").press("Enter");
+  await expect(review).toBeDisabled();
+  expect(attempts).toBe(0);
+  expect(await (await request.get(url)).json()).toEqual([]);
+});
