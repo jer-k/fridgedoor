@@ -708,6 +708,7 @@ test.describe("Meals planner", () => {
     await expect(review).toBeInViewport({ ratio: 1 });
     const longerName = "Weekend tacos with roasted vegetables, avocado, fresh herbs and lime";
 
+    await editor.evaluate((panel) => panel.style.setProperty("overflow-anchor", "none"));
     await peerEdit(longerName, 8);
     await expect(conflict.getByRole("heading", { name: longerName })).toBeVisible();
     await expect(review).toBeFocused();
