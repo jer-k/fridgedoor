@@ -324,18 +324,20 @@ narrower than a phone screen.
   and include 320px for phone layouts. Try both sides of a breakpoint,
   light and dark themes, and realistic short, long and repeated labels.
   Exercise relevant empty, loading, error and conflict states with demo data.
-- **Inspect the narrowest row.** Show its icons, drag handle and trailing
-  actions together. Check that the text and tap areas stay clear of each
-  other. A completion button can cover a task title even when the page
-  has no horizontal overflow.
+- **Inspect the narrowest row.** Compare a short name and a long one with
+  icons, drag handles and actions present. Check that “Edit meal” stays
+  readable beside a long recipe name and that tapping either end of the
+  label activates the button. Check for overlap inside the row. A completion
+  button can cover a task title even when the page has no horizontal overflow.
 - **Look at the space around the content.** Compare visible space above and
   below dates and labels, including single lines inside wrapping buttons.
   Give text room at the end of a pill even when an avatar sits close to the
   other edge. Compare related controls against their Orchard defaults.
 - **Reflow before shrinking.** Preserve Orchard touch targets (44px, 56px
   on the wall). Keep times with their AM or PM, avoid splitting ordinary
-  words, and separate adjacent navigation labels. Move related actions to
-  a row together so Save stays beside Close.
+  words, and separate adjacent navigation labels. Move related actions
+  together so Save stays beside Close. When a switcher wraps, balance its
+  rows so one option alone doesn't look more important than its peers.
 - **Try touch and keyboard.** Check that the primary action stands out,
   selected and disabled states are distinct, and focus stays visible after
   a live update. Keep fields and actions reachable when a sticky bar, dialog
