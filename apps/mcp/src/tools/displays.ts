@@ -33,6 +33,7 @@ export const displayTools = [
       widgets:
         "Ordered entries from displays_get_today_layout, each with id, visible and size (standard or wide). Include each ID once, even if hidden. Send null to restore the default layout.",
     },
+    destructive: true,
     idempotent: true,
     conflictAdvice:
       "Call displays_get_today_layout with this display ID and review the current widget order, visibility and sizes before retrying with its version.",
