@@ -415,6 +415,87 @@ for (const { dialect, database } of databases) {
           }),
       );
 
+      it.effect("keeps an unknown widget in place during edits and retries until reset", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const sql = yield* SqlClient.SqlClient;
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const future = { id: "future-widget", visible: false, size: "wide", extra: "preserve" };
+          const saved = [defaultTodayWidgets[0], future, ...defaultTodayWidgets.slice(1)];
+          const table = sql(todayLayoutsTable);
+          yield* sql`INSERT INTO ${table} (id, version, widgets)
+                     VALUES (${params.id}, 3, ${JSON.stringify(saved)})`;
+
+          const layout = yield* displays.getTodayLayout({ params });
+          assert.deepEqual(layout.widgets, defaultTodayWidgets);
+
+          const edit = {
+            params,
+            payload: { version: layout.version, widgets: customTodayWidgets },
+          };
+
+          const updated = yield* displays.updateTodayLayout(edit);
+          assert.equal(updated.version, 4);
+          assert.deepEqual(updated.widgets, customTodayWidgets);
+          assert.deepEqual(yield* displays.updateTodayLayout(edit), updated);
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), updated);
+
+          const stored = sql<{ readonly widgets: string }>`
+            SELECT widgets FROM ${table} WHERE id = ${params.id}
+          `;
+
+          assert.deepEqual(yield* stored, [
+            {
+              widgets: JSON.stringify([
+                customTodayWidgets[0],
+                future,
+                ...customTodayWidgets.slice(1),
+              ]),
+            },
+          ]);
+
+          const reset = yield* displays.updateTodayLayout({
+            params,
+            payload: { version: updated.version, widgets: null },
+          });
+
+          assert.isFalse(reset.customized);
+          assert.equal(reset.version, 5);
+          assert.deepEqual(yield* stored, [{ widgets: "null" }]);
+        }),
+      );
+
+      it.effect("recovers unreadable widget data only through a versioned reset", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const sql = yield* SqlClient.SqlClient;
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          yield* sql`INSERT INTO ${sql(todayLayoutsTable)} (id, version, widgets)
+                     VALUES (${params.id}, 3, 'invalid')`;
+          const layout = yield* displays.getTodayLayout({ params });
+          assert.deepEqual(layout, {
+            ...params,
+            version: 3,
+            customized: false,
+            widgets: defaultTodayWidgets,
+          });
+
+          for (const payload of [
+            { version: 2, widgets: null },
+            { version: 3, widgets: customTodayWidgets },
+          ]) {
+            assert.instanceOf(
+              yield* displays.updateTodayLayout({ params, payload }).pipe(Effect.flip),
+              Conflict,
+            );
+          }
+
+          const reset = { params, payload: { version: 3, widgets: null } };
+          assert.deepEqual(yield* displays.updateTodayLayout(reset), { ...layout, version: 4 });
+          assert.deepEqual(yield* displays.updateTodayLayout(reset), { ...layout, version: 4 });
+        }),
+      );
+
       it.effect("rejects invalid Today layout IDs, order and sizing over HTTP", () =>
         Effect.gen(function* () {
           const http = yield* HttpClient.HttpClient;

@@ -126,7 +126,12 @@ configured or an upcoming departure being available. When `customized` is
 false, render the existing responsive arrangement, including its header
 widgets and supporting columns. When `customized` is true, render visible,
 available widgets in the saved order. Hidden widgets retain their positions
-and sizes for when they are shown again.
+and sizes for when they are shown again. The default layout shows Up next
+only on a wall. Custom layouts can show it at either density. If it is hidden,
+keep that event in the agenda. Keep calendar and member recovery controls
+available even when the agenda is hidden. If a running client cannot decode
+a newer catalog, fall back to the last known layout or the default and reload
+before editing.
 
 Send `{ version, widgets }` to `PUT` on the same URL. Use the observed
 version and the full widget array to save a custom layout. Array order is
@@ -134,7 +139,11 @@ the widget order. Include every current ID exactly once, including those
 with `visible: false`. Unknown or duplicate IDs, missing widgets, unsupported
 sizes and invalid IDs or bodies return `400`. Saved layouts that predate a
 new widget gain it at the end with its catalog visibility and size upon read.
-Their existing order and revision are preserved.
+Their existing order and revision are preserved. An older server omits
+unrecognized stored widgets from its response and keeps them in their
+original slots on edits. An explicit reset clears them too. If stored JSON is
+unreadable, a read returns defaults with the stored revision. Reset at that
+revision before saving a new layout.
 
 Send `widgets: null` to restore the current default arrangement.
 
