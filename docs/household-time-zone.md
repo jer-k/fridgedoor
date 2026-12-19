@@ -6,6 +6,10 @@ independent version. New and upgraded databases start at
 time zone for the board. Devices with different zones can then show different
 local dates.
 
+For rolling upgrades, leave the setting null until all web clients support
+the household time zone. Older clients send their device zone and can receive
+a conflict when it differs from a newly configured zone.
+
 `PUT /api/household/time-zone` accepts the same shape. Send the last-read
 version and the desired IANA name, such as `"America/Los_Angeles"` or `"UTC"`.
 Send an explicit `null` to restore device-local behavior. Invalid names,

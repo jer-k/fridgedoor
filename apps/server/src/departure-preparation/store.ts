@@ -658,11 +658,6 @@ const makeDeparturePreparation = Effect.gen(function* () {
 
     if (slot === undefined) return yield* stale;
 
-    const atMs = yield* Clock.currentTimeMillis;
-    const departure = scope(event, Temporal.Instant.fromEpochMilliseconds(atMs));
-
-    if (isUnavailable(departure)) return yield* stale;
-
     const current = slotState(slot);
     const signature = completionRequestKey(linkId, request);
 
@@ -672,9 +667,13 @@ const makeDeparturePreparation = Effect.gen(function* () {
       return { linkId, ...current };
     }
 
+    yield* requireHouseholdTimeZone(sql, request.timeZone);
+    const atMs = yield* Clock.currentTimeMillis;
+    const departure = scope(event, Temporal.Instant.fromEpochMilliseconds(atMs));
     const previous = status === "done" ? "pending" : "done";
 
     if (
+      isUnavailable(departure) ||
       !departure.canLink ||
       observed.status !== previous ||
       current.status !== previous ||

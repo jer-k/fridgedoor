@@ -167,7 +167,7 @@ describe.each([
         assert.deepEqual(yield* householdTimeZone.get(), cleared);
         assert.instanceOf(yield* write(initial).pipe(Effect.flip), Conflict);
         assert.deepEqual(yield* displays.getAppearance({ params: { id: display.id } }), display);
-      }).pipe(Effect.provide(server(url)));
+      }).pipe(Effect.scoped, Effect.provide(server(url)));
     }),
   );
 

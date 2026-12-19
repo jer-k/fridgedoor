@@ -636,7 +636,7 @@ const makeTaskStore = Effect.gen(function* () {
 
       if (guard !== undefined && operation === undefined) return false;
 
-      yield* requireHouseholdTimeZone(sql, zone);
+      if (preparation === undefined) yield* requireHouseholdTimeZone(sql, zone);
 
       const record = Effect.fnUntraced(function* (changed: boolean) {
         if (changed || operation !== undefined) {
@@ -789,7 +789,7 @@ const makeTaskStore = Effect.gen(function* () {
     guard?: TaskCompletionGuard,
   ) => writeCompletion(target, zone, undefined, expectedPersonalSlot, guard);
 
-  /** The preparation store holds the task lock and checks the current association and slot before calling this. */
+  /** The preparation store locks the task, member and board zone before sampling the completion time. */
   const applyPreparationCompletion = (
     task: Task,
     {
