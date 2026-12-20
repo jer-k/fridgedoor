@@ -22,7 +22,7 @@ const componentUiTests = [
 
 const webUiTests = [
   sceneAndStoryTests,
-  "test/**/!(demo-screensaver|display-settings|draggable-week|home|month-view|paged-month|paged-week|rewards-settings|today-dashboard-focus|wall-idle-return).play.test.ts",
+  "test/**/!(demo-screensaver|display-settings|draggable-week|home|month-view|paged-month|paged-week|rewards-settings|today-dashboard-focus|time-views|wall-idle-return).play.test.ts",
 ];
 
 export default defineConfig({

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarReadFailed, GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
@@ -8,7 +9,6 @@ import { Effect, Layer } from "effect";
 import { Component, Router } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 import { HtmlLocator } from "effect/ui/html/testing";
-import { Window } from "happy-dom";
 import { vi } from "vitest";
 import {
   ChangeEventPreparation,
@@ -75,11 +75,6 @@ const Day = CalendarTimeViewsNoDeps.pipe(
 );
 
 const mountDay = Effect.gen(function* () {
-  const window = new Window();
-  const simulatedDocument: unknown = window.document;
-
-  // SAFETY: Happy DOM implements the document APIs used by the browser host and locators.
-  const document = simulatedDocument as Document;
   const style = document.createElement("style");
   const container = document.createElement("div");
   style.textContent =
@@ -88,11 +83,26 @@ const mountDay = Effect.gen(function* () {
   document.body.append(container);
 
   const width = vi.spyOn(window.HTMLElement.prototype, "clientWidth", "get").mockReturnValue(240);
+  const rect = new window.DOMRect(0, 0, 100, 60);
+
+  const bounds = vi
+    .spyOn(window.HTMLElement.prototype, "getBoundingClientRect")
+    .mockReturnValue(rect);
+
+  const layout = vi
+    .spyOn(window.HTMLElement.prototype, "getClientRects")
+    .mockReturnValue(
+      Object.assign([rect], { item: (index: number) => (index === 0 ? rect : null) }),
+    );
+
   const measurements = new Set<() => void>();
 
   class MeasuredResizeObserver extends window.ResizeObserver {
-    constructor(private readonly report: () => void) {
-      super();
+    readonly report: () => void;
+
+    constructor(callback: ResizeObserverCallback) {
+      super(callback);
+      this.report = () => callback([], this);
     }
 
     override observe(node?: Element) {
@@ -105,14 +115,15 @@ const mountDay = Effect.gen(function* () {
     }
   }
 
-  Object.defineProperty(window, "ResizeObserver", { value: MeasuredResizeObserver });
   vi.stubGlobal("ResizeObserver", MeasuredResizeObserver);
-  vi.stubGlobal("CSS", window.CSS);
   yield* Effect.addFinalizer(() =>
-    Effect.promise(async () => {
+    Effect.sync(() => {
+      bounds.mockRestore();
+      layout.mockRestore();
       width.mockRestore();
       vi.unstubAllGlobals();
-      await window.happyDOM.close();
+      style.remove();
+      container.remove();
     }),
   );
 

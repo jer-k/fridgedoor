@@ -51,6 +51,7 @@ import {
 export const compactCalendarMedia = "(width < 720px)";
 
 const TimeViewProps = Schema.Struct({
+  reviewId: Schema.optional(Schema.String),
   zoneReview: Schema.optional(ZoneReview),
   route: CalendarRoute,
   date: CalendarDate,
@@ -159,13 +160,15 @@ const TimeViewModel = Schema.Struct({
   engaged: Schema.NullOr(
     Schema.Struct({ day: CalendarDate, calendarId: Schema.String, occurrenceId: Schema.String }),
   ),
-  closingFocus: Schema.NullOr(Schema.Struct({ day: CalendarDate, key: Schema.String })),
+  closingFocus: Schema.NullOr(
+    Schema.Struct({ day: CalendarDate, key: Schema.String, review: Schema.Boolean }),
+  ),
   returnToGrid: Schema.Boolean,
 });
 
-function detailFocusTarget(selection: typeof Selection.Type | null, zone: string) {
+function detailFocusTarget(selection: typeof Selection.Type | null, zone: string, review = false) {
   return selection?.retargetFocus === true && selection.openerZone === zone
-    ? { day: selection.day, key: selection.trigger }
+    ? { day: selection.day, key: selection.trigger, review }
     : null;
 }
 
@@ -321,7 +324,11 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
       if (!occurrence || !calendar || !canReschedule(calendar, occurrence)) return $.model;
 
-      return $.evolve({ selection: null, returnToGrid: false }).emit(
+      return $.evolve({
+        selection: null,
+        closingFocus: detailFocusTarget($.model.selection, $.props.timeZone, true),
+        returnToGrid: false,
+      }).emit(
         Events.OpenedReview({
           occurrence,
           triggerId: trigger,
@@ -514,6 +521,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
         ? null
         : (detailFocusTarget(selection ?? model.selection, timeZone) ?? model.closingFocus);
 
+    const focusDialog = focusTarget?.review ? h.props.reviewId : calendarDetailsId(h);
+
     const dayItems =
       selection === null
         ? []
@@ -637,8 +646,13 @@ export const CalendarTimeViewsNoDeps = Html.component({
         pagedSchedule: true,
         ...(active && { focusRef: targetRef }),
         ...(active &&
-          focusTarget !== null && {
-            detailsFinalFocus: { ...focusTarget, dialogId: calendarDetailsId(h) },
+          focusTarget !== null &&
+          focusDialog !== undefined && {
+            detailsFinalFocus: {
+              day: focusTarget.day,
+              key: focusTarget.key,
+              dialogId: focusDialog,
+            },
           }),
         detailTriggerId: (key) => triggerId(startDay, key),
         onEmit: (event) =>

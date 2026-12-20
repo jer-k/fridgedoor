@@ -644,6 +644,7 @@ export const CalendarPageNoDeps = Html.component({
               route,
               view: calendarView,
               dayCount,
+              reviewId: returnToCalendar ? undefined : reviewId,
               calendars: visibleCalendars,
             },
             onEmit: {
