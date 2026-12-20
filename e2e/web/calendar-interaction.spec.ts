@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Schema } from "effect";
 import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { StoredEvent } from "../../packages/domain/src/calendar.ts";
+import { DeparturePreparation } from "../../packages/domain/src/departure-preparation.ts";
 import { test as base } from "../support/isolated-household.ts";
 
 const timeZone = "UTC";
@@ -289,11 +290,14 @@ test("stops a review when event and checklist replies span a peer edit", async (
   const travel = await request.put(schedule.eventUrl + "/travel", {
     data: { eventVersion: schedule.original.version, version: null, travelMinutes: 15 },
   });
+
   await expect(travel).toBeOK();
   const plan = await request.get(schedule.eventUrl + "/preparation");
   await expect(plan).toBeOK();
-  const checklist = await plan.json();
-  expect(checklist).toMatchObject({ _tag: "Available", eventVersion: schedule.original.version });
+  const checklist = Schema.decodeUnknownSync(DeparturePreparation)(await plan.json());
+  expect(checklist._tag).toBe("Available");
+  expect(checklist).toMatchObject({ eventVersion: schedule.original.version });
+
   const edit = await request.put(schedule.eventUrl, {
     data: {
       ...schedule.original,
@@ -303,6 +307,7 @@ test("stops a review when event and checklist replies span a peer edit", async (
       },
     },
   });
+
   await expect(edit).toBeOK();
   const release = Promise.withResolvers<void>();
   await page.route(schedule.eventUrl + "/preparation", async (route) => {
