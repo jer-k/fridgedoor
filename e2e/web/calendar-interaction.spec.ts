@@ -1,0 +1,184 @@
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { Schema } from "effect";
+import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
+import { StoredEvent } from "../../packages/domain/src/calendar.ts";
+import { test as base } from "../support/isolated-household.ts";
+
+const timeZone = "UTC";
+
+const day = "2026-12-08";
+
+const nextDay = "2026-12-09";
+
+const title = "Pottery class";
+
+const eventName = /, Pottery class$/u;
+
+const decodeEvent = Schema.decodeUnknownSync(StoredEvent);
+
+const zoned = (value: string) => ZonedValue.make({ value, timeZone });
+
+const test = base.extend<{
+  schedule: { pageUrl: string; eventUrl: string; original: typeof StoredEvent.Type };
+}>({
+  schedule: async ({ request, emptyHousehold }, use) => {
+    const calendarId = "home";
+    const uid = "pottery-class";
+    const calendars = `${emptyHousehold}/api/calendars`;
+    const events = `${calendars}/${calendarId}/events`;
+
+    await expect(
+      await request.post(calendars, {
+        data: {
+          value: { id: calendarId, name: "Home", colour: "#27634c", timeZone },
+          ownerId: null,
+          source: "local",
+        },
+      }),
+    ).toBeOK();
+
+    const created = await request.post(events, {
+      data: {
+        event: {
+          uid,
+          calendarId,
+          title,
+          start: zoned(`${day}T09:07:00`),
+          end: zoned(`${day}T10:23:00`),
+        },
+        overrides: [],
+      },
+    });
+
+    await expect(created).toBeOK();
+    await use({
+      pageUrl: `${emptyHousehold}/calendar?date=${day}`,
+      eventUrl: `${events}/${uid}`,
+      original: decodeEvent(await created.json()),
+    });
+  },
+});
+
+test.use({ timezoneId: timeZone, locale: "en-US" });
+
+async function readEvent(request: APIRequestContext, url: string) {
+  const response = await request.get(url);
+  await expect(response).toBeOK();
+
+  return decodeEvent(await response.json());
+}
+
+async function prepareResize(page: Page) {
+  await page.getByRole("button", { name: eventName }).press("Enter");
+  await page
+    .getByRole("dialog", { name: title, exact: true })
+    .getByRole("button", { name: "Move or resize", exact: true })
+    .press("Enter");
+  await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+  const review = page.getByRole("dialog", { name: "Resize event", exact: true });
+  await review.getByLabel("New end time", { exact: true }).fill("11:39");
+
+  return review;
+}
+
+test("reviews a Week drag before saving and undoes the move @pg", async ({
+  page,
+  request,
+  schedule,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(`${schedule.pageUrl}&calendarView=week`);
+
+  const week = page.getByRole("region", { name: "Calendar week", exact: true });
+
+  const source = week
+    .getByRole("group", { name: "Tuesday, December 8, 2026", exact: true })
+    .getByRole("button", { name: eventName });
+
+  const destination = week.getByRole("group", { name: "Wednesday, December 9, 2026", exact: true });
+  await source.scrollIntoViewIfNeeded();
+  const origin = await source.boundingBox();
+  const column = await destination.boundingBox();
+
+  if (!origin || !column) throw new Error("Expected the event and destination column in Week");
+
+  const y = origin.y + origin.height / 2;
+  await page.mouse.move(origin.x + origin.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(column.x + column.width / 2, y, { steps: 5 });
+  await page.mouse.up();
+
+  const review = page.getByRole("dialog", { name: "Move event", exact: true });
+  await expect(review.getByLabel("New start date", { exact: true })).toHaveValue(nextDay);
+  await expect(review.getByLabel("New start time", { exact: true })).toHaveValue("09:07");
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
+
+  await review.getByRole("button", { name: "Save change", exact: true }).click();
+  const saved = page.getByRole("dialog", { name: "Schedule saved", exact: true });
+  await expect(saved).toBeVisible();
+  expect((await readEvent(request, schedule.eventUrl)).value.event).toMatchObject({
+    start: zoned(`${nextDay}T09:07:00`),
+    end: zoned(`${nextDay}T10:23:00`),
+  });
+
+  await saved.getByRole("button", { name: "Undo", exact: true }).click();
+  const restored = page.getByRole("dialog", { name: "Original schedule restored", exact: true });
+  await restored.getByRole("button", { name: "Done", exact: true }).click();
+  expect((await readEvent(request, schedule.eventUrl)).value).toEqual(schedule.original.value);
+  await expect(source).toBeVisible();
+  await expect(destination.getByRole("button", { name: eventName })).toHaveCount(0);
+});
+
+test("cancels a Day resize and protects a peer's edit from Undo", async ({
+  page,
+  request,
+  schedule,
+}) => {
+  const dayUrl = `${schedule.pageUrl}&calendarView=day`;
+  await page.goto(dayUrl);
+  const cancelled = await prepareResize(page);
+  await cancelled.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(cancelled).toHaveCount(0);
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
+
+  const review = await prepareResize(page);
+  const save = review.getByRole("button", { name: "Save change", exact: true });
+  await expect(save).toBeEnabled();
+  await save.press("Enter");
+  const saved = page.getByRole("dialog", { name: "Schedule saved", exact: true });
+  const undo = saved.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeEnabled();
+  const resized = await readEvent(request, schedule.eventUrl);
+  expect(resized.value.event).toMatchObject({
+    start: schedule.original.value.event.start,
+    end: zoned(`${day}T11:39:00`),
+  });
+
+  const peerValue = {
+    ...resized.value,
+    event: { ...resized.value.event, title: "Pottery class with Robin" },
+  };
+
+  await page.route(schedule.eventUrl, async (route) => {
+    if (route.request().method() === "PUT")
+      await expect(
+        await request.put(schedule.eventUrl, {
+          data: { version: resized.version, value: peerValue },
+        }),
+      ).toBeOK();
+
+    await route.continue();
+  });
+
+  const [conflict] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.url() === schedule.eventUrl && response.request().method() === "PUT",
+    ),
+    undo.press("Enter"),
+  ]);
+
+  expect(conflict.status()).toBe(409);
+  await expect(saved.getByRole("alert")).toContainText("changed");
+  await expect(undo).toBeDisabled();
+  expect((await readEvent(request, schedule.eventUrl)).value).toEqual(peerValue);
+});
