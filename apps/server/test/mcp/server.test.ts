@@ -320,7 +320,8 @@ describe.each([
         source: "local",
         ownerId: null,
       });
-      yield* call("calendar_events_create", {
+
+      const meeting = yield* call("calendar_events_create", {
         calendarId: "home",
         event: {
           calendarId: "home",
@@ -330,8 +331,24 @@ describe.each([
         },
         overrides: [],
       });
+
       yield* call("calendar_occurrences_list", { ...range, calendars: ["home"] });
       yield* call("departure_preparation_get", { calendarId: "home", uid: "meeting" });
+
+      const replacement = {
+        ...Schema.decodeUnknownSync(Schema.JsonObject)(meeting),
+        calendarId: "home",
+        uid: "meeting",
+      };
+
+      const outdated = yield* client.callTool({
+        name: "calendar_events_update",
+        arguments: { ...replacement, reviewedPreparationVersion: "stale" },
+      });
+
+      assert.include(outdated.structuredContent, { code: "Conflict" });
+      assert.include(JSON.stringify(outdated.structuredContent), "departure_preparation_get");
+      yield* call("calendar_events_update", { ...replacement, reviewedPreparationVersion: null });
       yield* call("members_create", { id: "sam", name: "Sam", colour: "blue" });
       yield* call("task_views_list");
       yield* call("task_recognition_list");

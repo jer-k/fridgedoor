@@ -467,6 +467,14 @@ const makeDeparturePreparation = Effect.gen(function* () {
     if (event === undefined) return yield* new NotFound({ id: uid });
   });
 
+  /** Called inside the event write transaction. A link writer takes this same lock before changing the checklist. */
+  const requireReviewedVersion = Effect.fn(function* (key: EventKey, expected: string | null) {
+    yield* lockEvent(key);
+    const row = yield* readEventRow(key);
+
+    if (row.version !== expected) return yield* new Conflict({ id: key.uid });
+  });
+
   /** Serialize writes to this task and keep the selected member revision stable until commit. */
   const lockTargetTask = Effect.fn(function* (target: Target) {
     const { taskId, taskVersion, memberId, memberVersion } = target;
@@ -691,7 +699,7 @@ const makeDeparturePreparation = Effect.gen(function* () {
     return { linkId, status, slotVersion: version };
   }, transact);
 
-  return { get, choices, list, change, setCompletion };
+  return { get, choices, list, change, setCompletion, requireReviewedVersion };
 });
 
 export class DeparturePreparationStore extends Context.Service<

@@ -348,7 +348,10 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
   }),
   HttpApiEndpoint.put("update", "/api/calendars/:calendarId/events/:uid", {
     params: eventParams,
-    payload: StoredEvent,
+    payload: Schema.Struct({
+      ...StoredEvent.fields,
+      reviewedPreparationVersion: Schema.optionalKey(Schema.NullOr(Version)),
+    }),
     success: StoredEvent,
     error: CalendarMutationErrors,
   }),

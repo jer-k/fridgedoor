@@ -68,7 +68,13 @@ export const calendarTools = [
   }),
   event("update", "calendar_events_update", {
     description:
-      "Replace a local event master and its full set of overrides using its current revision. Keep the event calendar ID and UID unchanged.",
+      "Replace a local event master and its full set of overrides using its current revision. Keep the event calendar ID and UID unchanged. A replacement invalidates departure preparation links. Review them before writing.",
+    fields: {
+      reviewedPreparationVersion:
+        "Supply version from departure_preparation_get, including null when no revision exists or preparation is unavailable. Omit only for an unchecked replacement.",
+    },
+    conflictAdvice:
+      "Read calendar_events_get and departure_preparation_get again. Review the event and any lost links with the user before resubmitting.",
     destructive: true,
   }),
   event("remove", "calendar_events_delete", {

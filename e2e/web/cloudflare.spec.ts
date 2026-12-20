@@ -450,6 +450,8 @@ test.describe("shared workerd roster", () => {
 
       expect(linked.ok()).toBe(true);
       const { linkId } = await linked.json();
+      const replacement = { ...(await event.json()), reviewedPreparationVersion: null };
+      expect((await request.put(eventPath, { data: replacement })).status()).toBe(409);
       const completionPath = `${preparationPath}/${linkId}/completion`;
 
       const pending = PreparationCompletion.make({
@@ -555,6 +557,7 @@ test.describe("shared workerd roster", () => {
         ).ok(),
       ).toBe(true);
       expect(await (await request.get(preparationPath)).json()).toMatchObject({ items: [] });
+      expect(await request.put(eventPath, { data: replacement })).toBeOK();
     } finally {
       const calendarVersion = (await (await request.get(calendarPath)).json()).version;
       await request.delete(calendarPath, { params: { version: calendarVersion } });

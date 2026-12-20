@@ -11,6 +11,7 @@ import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { mapStoreErrors, requireSameId } from "./errors.ts";
 import { CalendarService } from "./service.ts";
+import { DeparturePreparationStore } from "../departure-preparation/store.ts";
 import { TravelService } from "../travel/service.ts";
 import { HouseholdCalendarStore } from "./store.ts";
 import { IcsByteLimit } from "../feeds/ics-subscriptions.ts";
@@ -87,6 +88,7 @@ export const EventsHandlers = HttpApiBuilder.group(
     const householdCalendars = yield* HouseholdCalendarStore;
     const calendars = yield* CalendarService;
     const travel = yield* TravelService;
+    const preparation = yield* DeparturePreparationStore;
 
     return handlers
       .handle("list", ({ params }) => store.listEvents(params.calendarId).pipe(mapStoreErrors))
@@ -109,6 +111,10 @@ export const EventsHandlers = HttpApiBuilder.group(
           Effect.gen(function* () {
             yield* requireSameId(payload.value.event.calendarId, params.calendarId);
             yield* requireSameId(payload.value.event.uid, params.uid);
+
+            if (payload.reviewedPreparationVersion !== undefined) {
+              yield* preparation.requireReviewedVersion(params, payload.reviewedPreparationVersion);
+            }
 
             return yield* store.updateEvent(payload.value, payload.version).pipe(mapStoreErrors);
           }),
