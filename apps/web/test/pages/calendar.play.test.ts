@@ -190,11 +190,14 @@ it.effect(
         yield* play.focus(maxWalk);
         yield* play.click(maxWalk);
         yield* play.expect(details).toExist();
+        yield* play.expect(maxWalk).toHaveAttribute("aria-expanded", "true");
+        yield* play.expect(Locator.inside(ada, walk)).toHaveAttribute("aria-expanded", "false");
         yield* play
           .expect(Locator.inside(details, Locator.text("Calendar: Max’s calendar")))
           .toExist();
-        yield* play.press("Escape");
-        yield* play.expect(maxWalk).toBeFocused();
+        yield* play.click(Locator.inside(details, button("Close")));
+        yield* play.expect(details).toBeAbsent();
+        yield* play.expect(maxWalk).toHaveAttribute("aria-expanded", "false");
 
         yield* play.click(person("Max"));
         yield* play.expect(ada).toBeAbsent();
