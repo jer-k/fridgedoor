@@ -279,7 +279,13 @@ function timedProposal(
   const template = originalEnd === undefined || isDateValue(originalEnd) ? start : originalEnd;
   const last = timedValueAt(template, lastInstant, zone);
 
-  if (!last) return Result.fail(outside);
+  if (
+    !last ||
+    (whole &&
+      (timedValueAt(template, requestedEnd, zone) === undefined ||
+        timedValueAt(start, requestedEnd, zone) === undefined))
+  )
+    return Result.fail(outside);
 
   const implicit =
     duration === undefined ? { ...details, start: first } : { ...details, start: first, duration };

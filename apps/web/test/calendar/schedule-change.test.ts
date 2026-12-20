@@ -371,14 +371,46 @@ it("moves a multi-day event by date without changing its implicit span", () => {
   ).toBe(47);
 });
 
-it("refuses a move that would push the end beyond the last supported year", () => {
-  const { selection, stored } = selected(master, master.start);
+it.each(["this", "all"] as const)(
+  "refuses a move that would push the end beyond the last supported year for %s",
+  (scope) => {
+    const { selection, stored } = selected(
+      { ...master, start: timed(master.start.value, "UTC") },
+      timed("2026-03-15T02:30:00", "UTC"),
+      "UTC",
+    );
+
+    expect(
+      proposedSchedule(
+        selection,
+        stored,
+        { day: "9999-12-31", clock: "23:55", resize: false },
+        scope,
+      ),
+    ).toEqual(Result.fail("Choose a date within the calendar’s range."));
+  },
+);
+
+it("checks the selected slot’s local end even if the UTC end still fits", () => {
+  const zone = "Asia/Tokyo";
+  const { selection, stored } = selected(
+    {
+      uid,
+      calendarId: "family",
+      title: "Train",
+      start: timed("2026-03-01T10:00:00", zone),
+      end: UtcValue.make({ value: "2026-03-01T02:00:00Z" }),
+      rrule: { freq: "WEEKLY" },
+    },
+    timed("2026-03-15T10:00:00", zone),
+    zone,
+  );
   expect(
     proposedSchedule(
       selection,
       stored,
       { day: "9999-12-31", clock: "23:55", resize: false },
-      "this",
+      "all",
     ),
   ).toEqual(Result.fail("Choose a date within the calendar’s range."));
 });

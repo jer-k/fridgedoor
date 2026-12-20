@@ -133,6 +133,7 @@ const PageMessage = UiSchema.TaggedEnum({
   ClosedEventEditor: {},
   OpenedReview: OpenScheduleReview.fields,
   ClosedReview: { changed: Schema.Boolean },
+  LostReviewOpener: {},
 });
 
 /** Refresh the calendar and the roster and calendar metadata it displays. */
@@ -477,16 +478,12 @@ export const CalendarPageNoDeps = Html.component({
       $.model.review === null && $.model.editor === null
         ? $.evolve({ review, returnToCalendar: false })
         : $.model,
+    LostReviewOpener: ($) =>
+      $.model.review === null ? $.model : $.evolve({ returnToCalendar: true }),
     ClosedReview: ($, { changed }) =>
       $.evolve({
         review: null,
-        returnToCalendar:
-          changed ||
-          $.model.review?.zone !== $.props.timeZone ||
-          ($.model.review?.dayCount !== 1 &&
-            $.model.review?.dayCount !== ($.model.compact ? 3 : 7)) ||
-          !AsyncResult.isSuccess($.queries.calendars) ||
-          !AsyncResult.isSuccess($.queries.members),
+        returnToCalendar: changed || $.model.returnToCalendar,
       }),
     ClosedEventEditor: ($) => $.evolve({ editor: null }),
     PickedDate: ($, { date }) =>
@@ -538,8 +535,15 @@ export const CalendarPageNoDeps = Html.component({
             ).pipe(Command.asNoop),
           ),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: ({ model, props, queries }) => [
     visibleCalendarClock,
+    model.review !== null &&
+      !model.returnToCalendar &&
+      (model.review.zone !== props.timeZone ||
+        (model.review.dayCount !== 1 && model.review.dayCount !== (model.compact ? 3 : 7)) ||
+        !AsyncResult.isSuccess(queries.calendars) ||
+        !AsyncResult.isSuccess(queries.members)) &&
+      Subscription.make("lost-schedule-opener", Stream.succeed(PageMessage.LostReviewOpener())),
     HtmlSubscription.onMediaQuery(compactCalendarMedia, (compact) =>
       PageMessage.ChangedCalendarWidth({ compact }),
     ),

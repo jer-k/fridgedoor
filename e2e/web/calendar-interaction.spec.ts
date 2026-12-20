@@ -338,6 +338,19 @@ test("retains the review through rotation and a lost save reply followed by fail
 }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(schedule.pageUrl + "&calendarView=week");
+  const first = await prepareResize(page);
+
+  const days = page
+    .getByRole("region", { name: "Calendar schedule", includeHidden: true })
+    .first()
+    .getByRole("group", { includeHidden: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(days).toHaveCount(3);
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(days).toHaveCount(7);
+  await first.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
   const review = await prepareResize(page);
   const save = review.getByRole("button", { name: "Save change" });
   await expect(save).toBeEnabled();
