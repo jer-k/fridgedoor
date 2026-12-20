@@ -403,3 +403,28 @@ it.effect("requests a month on touch swipe and leaves the parent in control", ()
     );
   }),
 );
+
+it.effect("keeps confirmed totals during a background Month refresh", () =>
+  Effect.gen(function* () {
+    const refreshed = yield* Deferred.make<ReadonlyArray<Occurrence>>();
+    const waiting = yield* Deferred.make<void>();
+    const visit = allDay("Library visit", "2026-03-03", "2026-03-04");
+    let reads = 0;
+    const layer = ListEventOccurrences.toLayer(() =>
+      ++reads === 1
+        ? Effect.succeed([visit])
+        : Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Deferred.await(refreshed))),
+    );
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MonthViewNoDeps, props);
+      const total = button(`${dateLabel("2026-03-03")}, 1 event`);
+      yield* play.expect(total).toExist();
+      play.root.send({ _tag: "ClickedRetry" });
+      yield* Deferred.await(waiting);
+      yield* play.expect(total).toExist();
+      yield* play.expect(Locator.text("Events per day")).toExist();
+      yield* Deferred.succeed(refreshed, []);
+      yield* play.expect(total).toBeAbsent();
+    }).pipe(Effect.provide(Layer.mergeAll(TestHost.layer(), layer)));
+  }),
+);

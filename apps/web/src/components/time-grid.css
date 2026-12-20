@@ -447,6 +447,7 @@
 .fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] {
   --fd-calendar-hour-gutter: 3em;
   --fd-calendar-column-unit: 0px;
+  --fd-calendar-min-event-lane: var(--fd-time-grid-event-lane);
 
   block-size: 100%;
   border: 0;

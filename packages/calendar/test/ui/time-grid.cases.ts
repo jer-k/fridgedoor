@@ -254,7 +254,7 @@ export function TimeGridMarkup<M>(
                   ),
                 ),
               timeGrid.days.map(
-                ({ day, column, laneMeasure, slots, events, eventGroups,changeMarker,nowLine }) =>
+                ({ day, column, laneMeasure, slots, events, eventGroups, changeMarker, nowLine }) =>
                   column(h.div.key(day)).children(
                     laneMeasure?.(h.span),
                     slots.map(({ key, button }) => button(h.button.key(key))),
@@ -263,7 +263,8 @@ export function TimeGridMarkup<M>(
                       ...intervals.map((interval) => interval.part(h.span.key(interval.key))),
                       button(h.button.key(key)).children(label),
                     ]),
-                    changeMarker?.(h.div),nowLine?.(h.div),
+                    changeMarker?.(h.div),
+                    nowLine?.(h.div),
                   ),
               ),
             ),

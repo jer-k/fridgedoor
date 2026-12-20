@@ -361,7 +361,7 @@ export const MonthViewNoDeps = Html.component({
               zone: timeZone,
               locale,
               now,
-              showEventCounts: active && AsyncResult.isSuccess(result) && !result.waiting,
+              showEventCounts: active && AsyncResult.isSuccess(result),
               occurrences: active
                 ? occurrences.map((occurrence) => {
                     const colour = calendars.get(occurrence.event.calendarId)?.value.colour.trim();
