@@ -71,6 +71,22 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
       ? clockWithOffset
       : new Intl.DateTimeFormat(locale, clockOptions);
 
+  const clock = (formatter: Intl.DateTimeFormat, milliseconds: number) =>
+    formatter.formatToParts(milliseconds).map(({ type, value }, index, parts) => {
+      if (type === "timeZoneName") return h.span.class("fd-event-card-offset").children(value);
+
+      if (type !== "literal" || value !== " ") return value;
+
+      const before = parts[index - 1]?.type;
+      const after = parts[index + 1]?.type;
+
+      const joinsClock =
+        (before === "dayPeriod" && after === "hour") ||
+        (after === "dayPeriod" && (before === "minute" || before === "second"));
+
+      return joinsClock ? "\u00a0" : value;
+    });
+
   return h.p.class("fd-event-card-timing").children(
     sameDay &&
       h.time
@@ -83,12 +99,12 @@ function EventTiming<M>(h: Html.H<M>, { occurrence, locale, timeZone, labels }: 
         ),
     h.time
       .attrs({ datetime: startInstant, dir: "auto" })
-      .children(startClock.format(start.epochMilliseconds)),
+      .children(clock(startClock, start.epochMilliseconds)),
     !singleInstant && [
       " – ",
       h.time
         .attrs({ datetime: endInstant, dir: "auto" })
-        .children(clockWithOffset.format(end.epochMilliseconds)),
+        .children(clock(clockWithOffset, end.epochMilliseconds)),
     ],
   );
 }

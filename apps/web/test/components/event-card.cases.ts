@@ -118,6 +118,9 @@ export const EventCardCases = Case.make(EventCardExample, {
     },
   },
   wall: { props: { ...libraryVisit, density: "wall" } },
+  "fractional-offset": {
+    props: { ...libraryVisit, density: "wall", timeZone: "America/St_Johns" },
+  },
   rtl: {
     props: {
       ...display,
