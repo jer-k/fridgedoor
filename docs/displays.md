@@ -195,6 +195,16 @@ cannot read a stored layout, including an unsupported value
 on a known widget, it returns defaults with the stored revision. Reset at
 that revision before saving a new layout.
 
+The `rewards-progress` API and MCP settings can ship before the Today renderer.
+Browsers with the API-only release omit the row from **Customize Today** and
+preserve it on ordinary saves, including reorders. To show rewards progress,
+use a web release with the renderer and opt in for that display.
+
+Raw nine-widget `PUT` requests remain valid. Successful `GET` and `PUT`
+responses both include the added tenth entry. Older typed clients that
+validate the original nine-widget response must reload or upgrade before
+using either operation.
+
 Send `widgets: null` to restore the current default arrangement.
 
 ```sh

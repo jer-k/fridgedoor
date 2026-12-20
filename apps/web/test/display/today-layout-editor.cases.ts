@@ -30,11 +30,12 @@ const layouts = Layer.suspend(() => {
     GetTodayLayout.toLayer(() => Effect.sync(() => current)),
     SaveTodayLayout.toLayer(({ id, payload }) =>
       Effect.sync(() => {
+        const widgets = payload.widgets ?? defaultTodayWidgets;
         current = {
           id,
           version: payload.version + 1,
           customized: payload.widgets !== null,
-          widgets: payload.widgets ?? defaultTodayWidgets,
+          widgets: [...widgets, ...defaultTodayWidgets.slice(widgets.length)],
         };
 
         return current;

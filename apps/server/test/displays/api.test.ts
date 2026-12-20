@@ -11,6 +11,7 @@ import {
   defaultTodayWidgets,
   type DisplayAppearanceWrite,
   type DisplayScreensaverWrite,
+  type TodayLayoutWrite,
 } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Option, Queue, Result, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -522,32 +523,61 @@ for (const { dialect, database } of databases) {
 
       it.effect("keeps rewards opt-in and preserves its slot through legacy writes", () =>
         Effect.gen(function* () {
-          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
-          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const http = yield* HttpClient.HttpClient;
+          const sql = yield* SqlClient.SqlClient;
+          const id = SecureRandom.uuidV4Unsafe();
+          const path = `/api/displays/${id}/today-layout`;
           const legacy = defaultTodayWidgets.filter(({ id }) => id !== "rewards-progress");
           const rewardWidget = { id: "rewards-progress", visible: true, size: "wide" } as const;
-          const saveLegacy = { params, payload: { version: 0, widgets: legacy } };
-          const first = yield* displays.updateTodayLayout(saveLegacy);
-          assert.deepEqual(first.widgets, defaultTodayWidgets);
-          assert.deepEqual(yield* displays.updateTodayLayout(saveLegacy), first);
+          const table = sql(todayLayoutsTable);
+          yield* sql`INSERT INTO ${table} (id, version, widgets)
+                     VALUES (${id}, 4, ${JSON.stringify(legacy)})`;
 
-          const optedIn = yield* displays.updateTodayLayout({
-            params,
-            payload: { version: first.version, widgets: [rewardWidget, ...legacy] },
-          });
+          const put = (version: number, widgets: typeof TodayLayoutWrite.Type.widgets) =>
+            http.execute(
+              HttpClientRequest.put(path).pipe(
+                HttpClientRequest.bodyJsonUnsafe({ version, widgets }),
+              ),
+            );
 
-          const edit = {
-            params,
-            payload: { version: optedIn.version, widgets: legacy.toReversed() },
+          const existing = { id, version: 4, customized: true, widgets: defaultTodayWidgets };
+          assert.deepEqual(yield* (yield* http.get(path)).json, existing);
+
+          const reordered = legacy.toReversed();
+
+          const first = {
+            ...existing,
+            version: 5,
+            widgets: [...reordered, ...defaultTodayWidgets.slice(legacy.length)],
           };
 
-          const edited = yield* displays.updateTodayLayout(edit);
-          assert.deepEqual(edited.widgets, [rewardWidget, ...legacy.toReversed()]);
-          assert.deepEqual(yield* displays.updateTodayLayout(edit), edited);
-          assert.deepEqual(yield* displays.getTodayLayout({ params }), edited);
+          const firstSave = yield* put(4, reordered);
+          assert.equal(firstSave.status, 200);
+          assert.deepEqual(yield* firstSave.json, first);
+          assert.deepEqual(yield* (yield* put(4, reordered)).json, first);
 
-          const reset = { params, payload: { version: edited.version, widgets: null } };
-          assert.deepEqual((yield* displays.updateTodayLayout(reset)).widgets, defaultTodayWidgets);
+          const optedIn = [...reordered.slice(0, 1), rewardWidget, ...reordered.slice(1)];
+          const optIn = yield* put(5, optedIn);
+          assert.equal(optIn.status, 200);
+          assert.deepEqual(yield* optIn.json, { ...first, version: 6, widgets: optedIn });
+
+          const edited = {
+            ...first,
+            version: 7,
+            widgets: [defaultTodayWidgets[0], rewardWidget, ...legacy.slice(1)],
+          };
+
+          const legacySave = yield* put(6, legacy);
+          assert.equal(legacySave.status, 200);
+          assert.deepEqual(yield* legacySave.json, edited);
+          assert.deepEqual(yield* (yield* put(6, legacy)).json, edited);
+          assert.deepEqual(yield* (yield* http.get(path)).json, edited);
+
+          assert.deepEqual(yield* (yield* put(7, null)).json, {
+            ...existing,
+            version: 8,
+            customized: false,
+          });
         }),
       );
 

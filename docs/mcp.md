@@ -156,7 +156,10 @@ named list. Feed aliases return all configured aliases.
 | Rewards                        | `rewards_list`, `rewards_create`, `rewards_update`, `rewards_archive`, `rewards_get_member`, `rewards_set_goal`, `rewards_history`, `rewards_redeem`                                                                                                                                                           |
 | Weather                        | `weather_settings_get`, `weather_settings_set`, `weather_get`                                                                                                                                                                                                                                                  |
 
-Use `displays_set_today_layout` to make the opt-in `rewards-progress` widget visible.
+Use `displays_set_today_layout` to opt a display into `rewards-progress`.
+The setting is accepted as soon as the API ships. The card and editor row
+require a web release with the rewards progress renderer. Refresh older
+typed clients before reading or saving the expanded layout. See [Today layout API](displays.md#today-layout-api).
 
 ### Excluded API endpoints
 
