@@ -520,6 +520,37 @@ for (const { dialect, database } of databases) {
         }),
       );
 
+      it.effect("keeps rewards opt-in and preserves its slot through legacy writes", () =>
+        Effect.gen(function* () {
+          const { displays } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { id: SecureRandom.uuidV4Unsafe() };
+          const legacy = defaultTodayWidgets.filter(({ id }) => id !== "rewards-progress");
+          const rewardWidget = { id: "rewards-progress", visible: true, size: "wide" } as const;
+          const saveLegacy = { params, payload: { version: 0, widgets: legacy } };
+          const first = yield* displays.updateTodayLayout(saveLegacy);
+          assert.deepEqual(first.widgets, defaultTodayWidgets);
+          assert.deepEqual(yield* displays.updateTodayLayout(saveLegacy), first);
+
+          const optedIn = yield* displays.updateTodayLayout({
+            params,
+            payload: { version: first.version, widgets: [rewardWidget, ...legacy] },
+          });
+
+          const edit = {
+            params,
+            payload: { version: optedIn.version, widgets: legacy.toReversed() },
+          };
+
+          const edited = yield* displays.updateTodayLayout(edit);
+          assert.deepEqual(edited.widgets, [rewardWidget, ...legacy.toReversed()]);
+          assert.deepEqual(yield* displays.updateTodayLayout(edit), edited);
+          assert.deepEqual(yield* displays.getTodayLayout({ params }), edited);
+
+          const reset = { params, payload: { version: edited.version, widgets: null } };
+          assert.deepEqual((yield* displays.updateTodayLayout(reset)).widgets, defaultTodayWidgets);
+        }),
+      );
+
       it.effect("recovers unreadable widget data only through a versioned reset", () =>
         Effect.gen(function* () {
           const { displays } = yield* HttpApiClient.make(FridgedoorApi);

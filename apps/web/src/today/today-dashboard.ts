@@ -1185,6 +1185,7 @@ export const TodayDashboardNoDeps = Html.component({
       agenda,
       chores: schedule.blockedMember ? null : choresWidget,
       announcements,
+      "rewards-progress": null,
     } satisfies Readonly<
       Record<
         typeof TodayWidgetId.Type,

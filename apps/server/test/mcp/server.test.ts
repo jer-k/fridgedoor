@@ -444,12 +444,26 @@ describe.each([
       };
 
       assert.deepEqual(yield* call("displays_get_today_layout", { id: displayId }), todayLayout);
-      const widgets = defaultTodayWidgets.toReversed();
+
+      const widgets = defaultTodayWidgets
+        .toReversed()
+        .map((widget) =>
+          widget.id === "rewards-progress" ? { ...widget, visible: true } : widget,
+        );
+
       const setLayout = { id: displayId, version: 0, widgets };
       const customized = { ...todayLayout, version: 1, customized: true, widgets };
       assert.deepEqual(yield* call("displays_set_today_layout", setLayout), customized);
       assert.deepEqual(yield* call("displays_set_today_layout", setLayout), customized);
       assert.deepEqual(yield* call("displays_get_today_layout", { id: displayId }), customized);
+      assert.deepEqual(
+        yield* call("displays_set_today_layout", {
+          id: displayId,
+          version: 1,
+          widgets: widgets.filter(({ id }) => id !== "rewards-progress"),
+        }),
+        customized,
+      );
       assert.deepEqual(
         yield* call("displays_set_today_layout", { id: displayId, version: 1, widgets: null }),
         { ...todayLayout, version: 2 },

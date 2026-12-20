@@ -149,23 +149,25 @@ A new display starts at version `0` with `customized: false`. The `widgets`
 array always includes the current catalog in reading order, including hidden
 widgets. Use it to populate an editor.
 
-| Widget ID        | Today section                    | Default size |
-| ---------------- | -------------------------------- | ------------ |
-| `weather`        | Weather                          | `standard`   |
-| `kitchen-timers` | Kitchen timers                   | `standard`   |
-| `up-next`        | Next or current calendar event   | `wide`       |
-| `departure`      | Upcoming departure and checklist | `standard`   |
-| `tonight`        | Tonight’s dinner                 | `standard`   |
-| `countdown`      | Next countdown                   | `standard`   |
-| `agenda`         | Today’s agenda                   | `standard`   |
-| `chores`         | Chore progress                   | `standard`   |
-| `announcements`  | Shared household announcements   | `standard`   |
+| Widget ID          | Today section                      | Default size |
+| ------------------ | ---------------------------------- | ------------ |
+| `weather`          | Weather                            | `standard`   |
+| `kitchen-timers`   | Kitchen timers                     | `standard`   |
+| `up-next`          | Next or current calendar event     | `wide`       |
+| `departure`        | Upcoming departure and checklist   | `standard`   |
+| `tonight`          | Tonight’s dinner                   | `standard`   |
+| `countdown`        | Next countdown                     | `standard`   |
+| `agenda`           | Today’s agenda                     | `standard`   |
+| `chores`           | Chore progress                     | `standard`   |
+| `announcements`    | Shared household announcements     | `standard`   |
+| `rewards-progress` | Selected member’s rewards progress | `standard`   |
 
 Each widget has `id`, `visible`, and `size`. For a custom layout, `standard`
 occupies one column and `wide` spans the full row where there is room for two
 columns. On narrow screens, both sizes occupy the full row. The heading,
-date, clock and member filter belong to the page header. Every widget is
-visible by default, subject to existing conditions such as weather being
+date, clock and member filter belong to the page header. Rewards progress
+starts hidden and can be enabled per display. The other widgets start visible,
+subject to existing conditions such as weather being
 configured or an upcoming departure being available. When `customized` is
 false, render the existing responsive arrangement, including its header
 widgets and supporting columns. When `customized` is true, render visible,
@@ -180,8 +182,11 @@ before editing.
 Send `{ version, widgets }` to `PUT` on the same URL. Use the observed
 version and the full widget array to save a custom layout. Array order is
 the widget order. Include every current ID exactly once, including those
-with `visible: false`. Unknown or duplicate IDs, missing widgets, unsupported
-sizes and invalid IDs or bodies return `400`. Saved layouts that predate a
+with `visible: false`. A complete layout from before `rewards-progress`
+was added can omit it. The server preserves its visibility, size and slot,
+or appends it with the hidden default if the layout has never included it.
+Unknown or duplicate IDs, other missing widgets, unsupported sizes and
+invalid IDs or bodies return `400`. Saved layouts that predate a
 new widget gain it at the end with its catalog visibility and size upon read.
 Their existing order and revision are preserved. An older server omits
 unrecognized stored widgets from its response and keeps them in their

@@ -27,6 +27,7 @@ const labels: Readonly<Record<typeof TodayWidgetId.Type, string>> = {
   agenda: "Agenda",
   chores: "Chores",
   announcements: "Announcements",
+  "rewards-progress": "Rewards progress",
 };
 
 const isSize = Schema.is(TodayWidgetSize);
