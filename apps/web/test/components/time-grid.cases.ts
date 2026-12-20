@@ -2,7 +2,12 @@ import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calenda
 import { Clock, Effect, Layer, Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { TimeGrid, TimeGridEvents, TimeGridProps } from "../../src/components/time-grid.ts";
+import {
+  calendarOccurrenceId,
+  TimeGrid,
+  TimeGridEvents,
+  TimeGridProps,
+} from "../../src/components/time-grid.ts";
 
 function timed(id: string, title: string, startInstant: string, endInstant: string): Occurrence {
   const start = UtcValue.make({ value: startInstant });
@@ -73,22 +78,26 @@ const compactAppointments = [
   },
 ];
 
+const schoolCall = timed(
+  "call",
+  "Call the school office",
+  "2026-10-14T17:45:00Z",
+  "2026-10-14T18:15:00Z",
+);
+
 const compactSchedule = [
   ...compactAppointments,
   { occurrence: allDay("monday", "Reading challenge", "2026-10-12", "2026-10-13") },
   { occurrence: allDay("tuesday", "Reading challenge", "2026-10-13", "2026-10-14") },
+  { occurrence: allDay("trip", "Coast trip", "2026-10-14", "2026-10-17") },
   {
     occurrence: timed("pickup", "Package pickup", "2026-10-14T17:15:00Z", "2026-10-14T17:25:00Z"),
     colour: "#387268",
   },
-  {
-    occurrence: timed(
-      "call",
-      "Call the school office",
-      "2026-10-14T17:45:00Z",
-      "2026-10-14T18:15:00Z",
-    ),
-  },
+  { occurrence: schoolCall },
+  { occurrence: timed("tea", "Tea", "2026-10-14T18:30:00Z", "2026-10-14T18:45:00Z") },
+  { occurrence: timed("lunch", "Lunch", "2026-10-14T19:00:00Z", "2026-10-14T19:20:00Z") },
+  { occurrence: timed("choir", "Choir", "2026-10-14T19:30:00Z", "2026-10-14T19:54:00Z") },
 ];
 
 const householdWeek: TimeGridProps = {
@@ -135,6 +144,15 @@ const CaseProps = Schema.Struct({
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
   pagedSchedule: Schema.optionalKey(Schema.Boolean),
 });
+
+const resizeWeek = {
+  ...householdWeek,
+  startDay: "2026-10-13",
+  dayCount: 3,
+  pagedSchedule: true,
+  occurrences: [{ occurrence: schoolCall }],
+  editableOccurrenceIds: [calendarOccurrenceId(schoolCall)],
+} satisfies typeof CaseProps.Type;
 
 function status(
   press: typeof TimeGridEvents.Type | null,
@@ -237,6 +255,8 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     },
     layer: clock,
   },
+  "resize-week": { props: resizeWeek, layer: clock },
+  "resize-week-wall": { props: { ...resizeWeek, density: "wall" }, layer: clock },
   wall: {
     props: { ...householdWeek, density: "wall" },
     layer: clock,

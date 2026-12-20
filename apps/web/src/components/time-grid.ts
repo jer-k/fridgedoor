@@ -61,26 +61,20 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
       .attr("dir", "auto")
       .children(event.startTime);
 
-    const interval = h.span.attrs({ "data-part": "event-interval", "aria-hidden": "true" });
+    const interval = h.span
+      .attrs({ "data-part": "event-interval", "aria-hidden": "true" })
+      .children(
+        h.span
+          .attr("data-part", "event-label")
+          .children(title, h.span.attr("data-part", "event-label-time").children(start, time)),
+      );
 
     const button = event
       .button(opener(event.key, event.key))
       .attrs({
         title: `${event.time}, ${event.title}`,
-        "data-short": short ? "" : undefined,
       })
-      .children(
-        !timed
-          ? [title, !event.allDay && time]
-          : short
-            ? [
-                interval,
-                h.span
-                  .attrs({ "data-part": "short-event-label", "aria-hidden": "true" })
-                  .children(title, start, time),
-              ]
-            : interval.children(title, start, time),
-      );
+      .children(timed ? interval : [title, !event.allDay && time]);
 
     return short || event.eventBox === undefined
       ? button

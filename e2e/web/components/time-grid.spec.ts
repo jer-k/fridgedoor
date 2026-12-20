@@ -1,9 +1,28 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { workbenchURL } from "../../../playwright.config.ts";
 
 const wednesday = "Wednesday, October 14, 2026";
 
 const thursday = "Thursday, October 15, 2026";
+
+async function expectEventLabel(event: Locator, title: string, start: string) {
+  const titleLabel = event.getByText(title, { exact: true });
+  const clock = event.getByText(new RegExp(`^${start}(?: – |$)`, "u")).filter({ visible: true });
+
+  await expect(titleLabel).toBeVisible();
+  await expect(clock).toBeVisible();
+  expect(await clock.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+
+  const [target, heading, time] = await Promise.all([
+    event.boundingBox(),
+    titleLabel.boundingBox(),
+    clock.boundingBox(),
+  ]);
+
+  expect(heading!.width).toBeGreaterThanOrEqual(32);
+  expect(heading!.y).toBeGreaterThanOrEqual(target!.y);
+  expect(time!.y + time!.height).toBeLessThanOrEqual(target!.y + target!.height - 0.5);
+}
 
 test("reveals the entire now line on a narrow week at startup and from the far edge", async ({
   page,
@@ -112,9 +131,17 @@ test("a compact day puts a short event label inside a full-size target", async (
 
   expect(await intervalHeight(pickup)).toBeCloseTo(16);
   expect(await intervalHeight(call)).toBeCloseTo(48);
-  expect((await pickup.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await pickup.boundingBox())?.height).toBeCloseTo(48);
+  const label = pickup.getByText("Package pickup", { exact: true });
+  await expectEventLabel(pickup, "Package pickup", "10:15 AM");
+  await expect(pickup.locator('[data-part="event-label"]')).toHaveCSS(
+    "background-color",
+    await grid.evaluate((node) => getComputedStyle(node).backgroundColor),
+  );
+  const [labelBox, nextBox] = await Promise.all([label.boundingBox(), call.boundingBox()]);
+  expect(nextBox!.y - labelBox!.y - labelBox!.height).toBeGreaterThanOrEqual(2);
   await expect(pickup.getByText("10:15 AM – 10:25 AM", { exact: true })).toBeVisible();
-  await pickup.getByText("Package pickup", { exact: true }).tap();
+  await label.tap();
   await expect(page.locator("output")).toHaveText("Package pickup");
 });
 
@@ -131,7 +158,7 @@ for (const [width, height, fixture, target] of [
     const grid = page.getByRole("region", { name: "Week calendar", exact: true });
     const schedule = grid.getByRole("region", { name: "Calendar schedule" });
     const day = schedule.getByRole("group", { name: wednesday });
-    const group = day.getByRole("button", { name: `4 events, ${wednesday}` });
+    const group = day.getByRole("button", { name: /^4 events\b/u });
     const pickup = day.getByRole("button", { name: "10:15 AM – 10:25 AM, Package pickup" });
     const status = page.locator("output");
 
@@ -141,7 +168,6 @@ for (const [width, height, fixture, target] of [
     await expect(
       day.getByRole("button", { name: /Bike tune-up|Dentist|Garden club|Morning walk/u }),
     ).toHaveCount(0);
-    await expect(pickup.getByText("Package pickup", { exact: true })).toBeVisible();
     const bars = day.locator('[data-part="grouped-interval"]');
     await expect(bars).toHaveCount(4);
     expect(
@@ -158,13 +184,96 @@ for (const [width, height, fixture, target] of [
     await expect(group).toBeFocused();
     await group.press("Enter");
     await expect(status).toHaveText("2026-10-14");
-    await pickup.tap();
+    await expectEventLabel(pickup, "Package pickup", "10:15 AM");
+
+    const pickupTitle = pickup.getByText("Package pickup", { exact: true });
+    const call = day.getByRole("button", { name: /, Call the school office$/u });
+
+    const [pickupBox, titleBox, callBox] = await Promise.all([
+      pickup.boundingBox(),
+      pickupTitle.boundingBox(),
+      call.boundingBox(),
+    ]);
+
+    expect(pickupBox!.height).toBeCloseTo(target + 4);
+    expect(titleBox!.y + titleBox!.height).toBeLessThan(callBox!.y - 2);
+    await pickupTitle.tap();
     await expect(status).toHaveText("Package pickup");
 
+    for (const [title, start, duration] of [
+      ["Package pickup", "10:15 AM", 10],
+      ["Tea", "11:30 AM", 15],
+      ["Lunch", "12:00 PM", 20],
+      ["Choir", "12:30 PM", 24],
+      ["Call the school office", "10:45 AM", 30],
+    ] as const) {
+      const event = day.getByRole("button", { name: new RegExp(`, ${title}$`, "u") });
+
+      await expectEventLabel(event, title, start);
+
+      const interval = await event.locator('[data-part="event-interval"]').boundingBox();
+      expect(interval!.height).toBeCloseTo(((target + 4) * duration) / 30, 1);
+    }
+
     const repeats = grid.getByRole("button", { name: "All day, Reading challenge" });
+    const trip = grid.getByRole("button", { name: /, Coast trip$/u });
+    const firstDay = grid.getByRole("button", { name: wednesday, exact: true });
+    const lastDay = grid.getByRole("button", { name: "Friday, October 16, 2026", exact: true });
+
     await expect(repeats).toHaveCount(2);
-    await expect(repeats.first()).toHaveCSS("margin-inline-end", "1px");
-    await expect(repeats.last()).toHaveCSS("margin-inline-start", "1px");
+
+    const [firstRepeat, secondRepeat, span, spanStart, spanEnd] = await Promise.all([
+      repeats.first().boundingBox(),
+      repeats.last().boundingBox(),
+      trip.boundingBox(),
+      firstDay.boundingBox(),
+      lastDay.boundingBox(),
+    ]);
+
+    expect(secondRepeat!.x - firstRepeat!.x - firstRepeat!.width).toBeCloseTo(2);
+    expect(span!.x - spanStart!.x).toBeCloseTo(1);
+    expect(spanEnd!.x + spanEnd!.width - span!.x - span!.width).toBeCloseTo(1);
+  });
+}
+
+for (const [fixture, narrowWidth, wideWidth, target] of [
+  ["resize-week", 390, 680, 44],
+  ["resize-week-wall", 512, 820, 56],
+] as const) {
+  test(`resize preserves the event label in ${fixture}`, async ({ page }) => {
+    await page.setViewportSize({ width: narrowWidth, height: 844 });
+    await page.goto(`${workbenchURL}OrchardTimeGrid/${fixture}?bare`);
+
+    const grid = page.getByRole("region", { name: "Week calendar", exact: true });
+    const event = grid.getByRole("button", { name: /, Call the school office$/u });
+    const handle = grid.locator('[data-part="resize-handle"]');
+
+    await page.keyboard.press("Tab");
+    await event.focus();
+    await expect(event).toHaveCSS("outline-style", "solid");
+    expect((await event.boundingBox())?.width).toBeGreaterThanOrEqual(2 * target);
+    await expect(handle).toBeHidden();
+    await expectEventLabel(event, "Call the school office", "10:45 AM");
+
+    await event.press("Enter");
+    await expect(event).toHaveAttribute("aria-pressed", "true");
+    await expect(handle).toBeHidden();
+    await expectEventLabel(event, "Call the school office", "10:45 AM");
+
+    await page.setViewportSize({ width: wideWidth, height: 844 });
+    await expect(handle).toBeVisible();
+    await expectEventLabel(event, "Call the school office", "10:45 AM");
+
+    const [handleBox, labelBox] = await Promise.all([
+      handle.boundingBox(),
+      event.locator('[data-part="event-label"]').boundingBox(),
+    ]);
+
+    expect(handleBox!.width).toBe(target);
+    expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(handleBox!.x);
+    await page.keyboard.press("Tab");
+    await expect(handle).toBeFocused();
+    await expect(handle).toHaveCSS("z-index", "3");
   });
 }
 

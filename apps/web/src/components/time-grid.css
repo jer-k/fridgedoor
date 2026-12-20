@@ -1,7 +1,7 @@
 .fd-time-grid[data-calendar-root][data-view] {
   --fd-calendar-min-target-size: var(--fd-orchard-target-size);
   --fd-calendar-slot-height: calc(var(--fd-orchard-target-size) + 0.25rem);
-  --fd-time-grid-event-lane: max(var(--fd-calendar-target), 3.5em);
+  --fd-time-grid-event-lane: max(var(--fd-calendar-target), 3.5em + 14px);
 
   block-size: var(--fd-time-grid-height, min(75dvh, 48rem));
   max-inline-size: 100%;
@@ -139,7 +139,8 @@
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="all-day-strip"] [data-part="event"] {
-  margin-inline: 2px;
+  inline-size: calc(100% - 2px);
+  margin-inline: 1px;
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="day-column"] [data-part="event"] {
@@ -162,83 +163,20 @@
 }
 
 .fd-time-grid [data-part="event-interval"] {
+  --fd-time-grid-label-end-padding: 6px;
+
   container: fd-time-grid-interval / size;
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  padding-inline: 6px;
-  overflow: hidden;
-}
-
-.fd-time-grid[data-calendar-root][data-view] [data-part="event"][data-short] {
-  container: fd-time-grid-short / inline-size;
-}
-
-.fd-time-grid [data-short] [data-part="event-interval"] {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-}
-
-.fd-time-grid [data-part="short-event-label"] {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-block-size: 2em;
-  margin-block-start: min(
-    calc(var(--fd-calendar-interval-duration) * var(--fd-calendar-minute-height)),
-    calc(100% - 2em)
-  );
-  padding-inline: 7px;
-  line-height: 1.1;
-}
-
-.fd-time-grid[data-calendar-root][data-view]
-  [data-part="short-event-label"]
-  [data-part="event-time"] {
-  display: none;
-}
-
-@container fd-time-grid-short (min-width: 17em) {
-  .fd-time-grid [data-part="short-event-label"] {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: flex-start;
-    gap: 0.5em;
-    padding-block-start: 0.2em;
-  }
-
-  .fd-time-grid [data-part="short-event-label"] .fd-time-grid-event-start {
-    display: none;
-  }
-
-  .fd-time-grid[data-calendar-root][data-view]
-    [data-part="short-event-label"]
-    [data-part="event-time"] {
-    display: block;
-    flex: none;
-  }
-}
-
-.fd-time-grid :is([data-part="grouped-interval"], [data-part="timed-group"]) {
-  position: absolute;
-  inset-block-start: calc(var(--fd-calendar-minute) * var(--fd-calendar-minute-height));
+  flex: none;
+  padding-inline: 6px var(--fd-time-grid-label-end-padding);
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="grouped-interval"] {
-  inset-inline-start: calc(100% * var(--fd-calendar-event-left));
-  inline-size: calc(100% * var(--fd-calendar-event-width) - 2px);
   padding: 0;
-  pointer-events: none;
 }
 
 .fd-time-grid[data-calendar-root][data-view] button[data-part="timed-group"] {
-  display: grid;
   place-items: center;
-  inset-inline: 0;
-  min-block-size: var(--fd-calendar-target);
-  block-size: calc(var(--fd-calendar-duration) * var(--fd-calendar-minute-height));
   padding: 0.25em;
   background: transparent;
   color: var(--fd-orchard-accent);
@@ -270,15 +208,23 @@
   font-weight: 700;
 }
 
-.fd-time-grid[data-calendar-root][data-view]
-  [data-part="event-interval"]
-  :is([data-part="event-title"], [data-part="event-time"], .fd-time-grid-event-start) {
+.fd-time-grid [data-part="event-label"] {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.fd-time-grid [data-part="event-label-time"] {
+  min-inline-size: 0;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="event-label"] [data-part="event-time"] {
   display: none;
-  flex: none;
-  line-height: 1.1;
 }
 
 .fd-time-grid .fd-time-grid-event-start {
+  display: block;
+  overflow: hidden;
   color: var(--fd-orchard-muted);
   font-size: 0.8em;
   font-weight: 650;
@@ -286,15 +232,53 @@
   white-space: nowrap;
 }
 
-@container fd-time-grid-interval (min-width: 3.5em) and (min-height: 0.9em) {
-  .fd-time-grid[data-calendar-root][data-view]
-    [data-part="event-interval"]
-    .fd-time-grid-event-start {
-    display: block;
+@container fd-time-grid-interval (height < 1.8em) {
+  .fd-time-grid [data-part="event-label"] {
+    line-height: 1;
+  }
+
+  .fd-time-grid .fd-time-grid-event-start {
+    font-size: 0.75em;
   }
 }
 
-@container fd-time-grid-interval (min-width: 3.5em) and (min-height: 2.1em) {
+@container fd-time-grid-interval (height < 1.2em) {
+  .fd-time-grid [data-part="event-label"] {
+    position: absolute;
+    inset-block-start: calc(100% + 2px);
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    padding-inline: 6px var(--fd-time-grid-label-end-padding);
+    background: var(--fd-orchard-surface);
+  }
+}
+
+@container fd-time-grid-interval (height < 1.2em) and (width >= 17em) {
+  .fd-time-grid [data-part="event-label"] {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.5em;
+  }
+
+  .fd-time-grid [data-part="event-label-time"] {
+    flex: none;
+  }
+}
+
+@container fd-time-grid-interval (1.2em <= height < 1.8em) {
+  .fd-time-grid [data-part="event-label-time"] {
+    position: absolute;
+    inset-block-start: calc(100% + 2px);
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    padding-inline: 6px var(--fd-time-grid-label-end-padding);
+    background: var(--fd-orchard-surface);
+  }
+}
+
+@container fd-time-grid-interval (min-height: 2.1em) {
   .fd-time-grid[data-calendar-root][data-view]
     [data-part="event-interval"]
     [data-part="event-title"] {
@@ -315,16 +299,12 @@
   }
 }
 
-@container fd-time-grid-interval (min-width: 6.25em) and (min-height: 2.1em) {
-  .fd-time-grid[data-calendar-root][data-view]
-    [data-part="event-interval"]
-    .fd-time-grid-event-start {
+@container fd-time-grid-interval ((width >= 8.5em) and (height >= 1.8em)) or (width >= 17em) {
+  .fd-time-grid [data-part="event-label"] .fd-time-grid-event-start {
     display: none;
   }
 
-  .fd-time-grid[data-calendar-root][data-view]
-    [data-part="event-interval"]
-    [data-part="event-time"] {
+  .fd-time-grid[data-calendar-root][data-view] [data-part="event-label"] [data-part="event-time"] {
     display: block;
   }
 }
@@ -365,9 +345,13 @@
 }
 
 .fd-time-grid[data-calendar-root][data-view] :is(button, [data-part="scroller"]):focus-visible {
-  z-index: 1;
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: -3px;
+}
+
+.fd-time-grid[data-calendar-root][data-view]
+  :is(button, [data-part="scroller"]):not([data-part="resize-handle"]):focus-visible {
+  z-index: 1;
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="now-line"] {
@@ -379,8 +363,7 @@
 }
 
 .fd-time-grid[data-calendar-root][data-view] [data-part="resize-handle"] {
-  display: grid;
-  z-index: 1;
+  display: none;
   place-items: center;
   padding: 0;
   color: var(--fd-orchard-accent);
@@ -394,27 +377,42 @@
   border-block: 2px solid currentColor;
 }
 
-@container (min-width: 88px) {
-  .fd-time-grid
-    [data-part="event-box"]:is([data-selected], :focus-within)
-    [data-part="event-interval"] {
-    padding-inline-end: var(--fd-orchard-target-size);
+.fd-time-grid [data-part="event-box"] {
+  container-name: fd-time-grid-event-box;
+}
+
+@container fd-time-grid-event-box (width >= calc(3.5em + 52px)) {
+  .fd-time-grid[data-calendar-root][data-view]
+    [data-part="event-box"]:is(
+      [data-selected],
+      :has(> [data-part="event"]:focus-visible),
+      :has(> [data-part="resize-handle"]:focus)
+    ) {
+    & > [data-part="resize-handle"] {
+      display: grid;
+    }
+
+    & [data-part="event-interval"] {
+      --fd-time-grid-label-end-padding: var(--fd-calendar-target);
+    }
   }
 }
 
-@container (max-width: 111px) {
+@container fd-time-grid-event-box (width < calc(3.5em + 64px)) {
   :is([data-density="wall"], .app[data-wall])
-    .fd-time-grid
-    [data-part="event-box"]:is([data-selected], :focus-within)
-    > [data-part="resize-handle"] {
-    visibility: hidden;
-  }
+    .fd-time-grid[data-calendar-root][data-view]
+    [data-part="event-box"]:is(
+      [data-selected],
+      :has(> [data-part="event"]:focus-visible),
+      :has(> [data-part="resize-handle"]:focus)
+    ) {
+    & > [data-part="resize-handle"] {
+      display: none;
+    }
 
-  :is([data-density="wall"], .app[data-wall])
-    .fd-time-grid
-    [data-part="event-box"]:is([data-selected], :focus-within)
-    [data-part="event-interval"] {
-    padding-inline-end: 6px;
+    & [data-part="event-interval"] {
+      --fd-time-grid-label-end-padding: 6px;
+    }
   }
 }
 
