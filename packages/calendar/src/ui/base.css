@@ -371,6 +371,14 @@
 
 @container (min-width: 88px) {
   [data-calendar-root][data-calendar-change-enabled]
+    [data-part="event-box"]:has(> [data-part="event"][tabindex="0"])
+    > [data-part="resize-handle"] {
+    visibility: visible;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  [data-calendar-root][data-calendar-change-enabled]
     [data-part="event-box"]:is(
       [data-selected],
       :has(> [data-part="event"]:focus-visible),
@@ -378,6 +386,8 @@
     )
     > [data-part="resize-handle"] {
     visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
   }
 }
 

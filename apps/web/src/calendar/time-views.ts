@@ -102,6 +102,7 @@ const Message = UiSchema.TaggedEnum({
   RequestedReview: {
     occurrence: Schema.String,
     trigger: Schema.String,
+    source: Schema.optionalKey(Schema.Struct({ day: CalendarDate, key: Schema.String })),
     target: Schema.optionalKey(ScheduleTarget),
     resize: Schema.Boolean,
   },
@@ -161,14 +162,19 @@ const TimeViewModel = Schema.Struct({
     Schema.Struct({ day: CalendarDate, calendarId: Schema.String, occurrenceId: Schema.String }),
   ),
   closingFocus: Schema.NullOr(
-    Schema.Struct({ day: CalendarDate, key: Schema.String, review: Schema.Boolean }),
+    Schema.Struct({
+      day: CalendarDate,
+      key: Schema.String,
+      review: Schema.Boolean,
+      handle: Schema.Boolean,
+    }),
   ),
   returnToGrid: Schema.Boolean,
 });
 
 function detailFocusTarget(selection: typeof Selection.Type | null, zone: string, review = false) {
   return selection?.retargetFocus === true && selection.openerZone === zone
-    ? { day: selection.day, key: selection.trigger, review }
+    ? { day: selection.day, key: selection.trigger, review, handle: false }
     : null;
 }
 
@@ -230,13 +236,15 @@ function selectDetails(event: typeof TimeGridEvents.Type, opener: (key: string) 
     RequestedOccurrenceResize: (source) =>
       Message.RequestedReview({
         occurrence: JSON.stringify([source.calendarId, source.occurrenceId]),
-        trigger: opener(timeGridOccurrenceKey(source) + ":resize"),
+        trigger: opener(timeGridOccurrenceKey(source)),
+        source: { day: source.day, key: timeGridOccurrenceKey(source) },
         resize: true,
       }),
     RequestedOccurrenceChange: ({ source, change }) =>
       Message.RequestedReview({
         occurrence: JSON.stringify([source.calendarId, source.occurrenceId]),
         trigger: opener(timeGridOccurrenceKey(source)),
+        source: { day: source.day, key: timeGridOccurrenceKey(source) },
         resize: Predicate.isTagged(change, "ResizeTimed"),
         target: Predicate.isTagged(change, "MoveAllDay")
           ? { day: change.day, clock: "", resize: false }
@@ -310,7 +318,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
       : [Subscription.make("time-view-details", Stream.succeed(Message.ReconciledDetails()))];
   },
   update: {
-    RequestedReview: ($, { occurrence: id, target, trigger, resize }) => {
+    RequestedReview: ($, { occurrence: id, target, trigger, resize, source }) => {
       const period = calendarPeriod($.props.date, $.props.dayCount);
       const result = periodResult($.props, $.queries.occurrences, period, period.index);
 
@@ -326,7 +334,17 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
       return $.evolve({
         selection: null,
-        closingFocus: detailFocusTarget($.model.selection, $.props.timeZone, true),
+        engaged:
+          source && resize
+            ? {
+                day: source.day,
+                calendarId: occurrence.event.calendarId,
+                occurrenceId: occurrence.id,
+              }
+            : null,
+        closingFocus: source
+          ? { ...source, review: true, handle: resize }
+          : detailFocusTarget($.model.selection, $.props.timeZone, true),
         returnToGrid: false,
       }).emit(
         Events.OpenedReview({
@@ -651,6 +669,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
             detailsFinalFocus: {
               day: focusTarget.day,
               key: focusTarget.key,
+              handle: focusTarget.handle,
               dialogId: focusDialog,
             },
           }),

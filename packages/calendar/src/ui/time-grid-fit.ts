@@ -29,6 +29,7 @@ interface TimeColumn extends ColumnElement {
         disconnect(): void;
       };
       getComputedStyle(node: ColumnElement): {
+        readonly display: string;
         readonly inlineSize: string;
         readonly paddingInlineStart: string;
       };
@@ -72,13 +73,25 @@ export const ObserveTimeGridColumn = Mount.makeStream(
         };
 
         const recoverFocus = () => {
-          if (focused === undefined || node.contains(focused)) return;
+          if (focused === undefined) return;
+
+          if (
+            node.contains(focused) &&
+            (focused.dataset.part !== "resize-handle" ||
+              view.getComputedStyle(focused).display !== "none")
+          )
+            return;
 
           const key = focused.dataset.calendarTimedTarget;
+          const previous = focused;
           focused = undefined;
           const active = activeElement();
 
-          if (node.isConnected && key !== undefined && (active == null || active === body))
+          if (
+            node.isConnected &&
+            key !== undefined &&
+            (active == null || active === body || active === previous)
+          )
             Queue.offerUnsafe(queue, { key });
         };
 
@@ -91,6 +104,7 @@ export const ObserveTimeGridColumn = Mount.makeStream(
 
           if (Number.isFinite(rail) && minimum > 0 && node.clientWidth > 0)
             Queue.offerUnsafe(queue, { lanes: Math.max(0, node.clientWidth - rail) / minimum });
+          recoverFocus();
         };
 
         yield* Effect.acquireRelease(

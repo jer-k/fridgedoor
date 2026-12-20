@@ -32,6 +32,7 @@ export type TimeGridOptions<M> = View.Child.Options<
     readonly day: string;
     readonly key: string;
     readonly dialogId: string;
+    readonly handle?: boolean;
   };
   /** Assign stable dialog opener IDs to day, overflow, slot and occurrence buttons. */
   readonly detailTriggerId?: (key: string) => string;
@@ -51,11 +52,11 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
     const { day, events, eventGroups } = finalFocusDay;
     const { key } = detailsFinalFocus;
 
-    if (
-      events.some((event) => event.key === key) ||
-      grid.allDayEvents.some((event) => event.key === key)
-    )
-      return key;
+    const event = events.find((item) => item.key === key);
+
+    if (event) return detailsFinalFocus.handle && event.resizeHandle ? key + ":resize" : key;
+
+    if (grid.allDayEvents.some((item) => item.key === key)) return key;
 
     return (
       eventGroups.find(
@@ -113,6 +114,8 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
             h.button.attrs({
               "aria-haspopup": "dialog",
               id: detailTriggerId?.(`${event.key}:resize`),
+              "data-final-focus":
+                finalFocusKey === `${event.key}:resize` ? detailsFinalFocus?.dialogId : undefined,
             }),
           ),
         );

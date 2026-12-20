@@ -382,16 +382,16 @@
 }
 
 @container fd-time-grid-event-box (width >= calc(3.5em + 52px)) {
+  .fd-time-grid[data-calendar-root][data-view] [data-part="resize-handle"] {
+    display: grid;
+  }
+
   .fd-time-grid[data-calendar-root][data-view]
     [data-part="event-box"]:is(
       [data-selected],
       :has(> [data-part="event"]:focus-visible),
       :has(> [data-part="resize-handle"]:focus)
     ) {
-    & > [data-part="resize-handle"] {
-      display: grid;
-    }
-
     & [data-part="event-interval"] {
       --fd-time-grid-label-end-padding: var(--fd-calendar-target);
     }
@@ -401,15 +401,17 @@
 @container fd-time-grid-event-box (width < calc(3.5em + 64px)) {
   :is([data-density="wall"], .app[data-wall])
     .fd-time-grid[data-calendar-root][data-view]
+    [data-part="resize-handle"] {
+    display: none;
+  }
+
+  :is([data-density="wall"], .app[data-wall])
+    .fd-time-grid[data-calendar-root][data-view]
     [data-part="event-box"]:is(
       [data-selected],
       :has(> [data-part="event"]:focus-visible),
       :has(> [data-part="resize-handle"]:focus)
     ) {
-    & > [data-part="resize-handle"] {
-      display: none;
-    }
-
     & [data-part="event-interval"] {
       --fd-time-grid-label-end-padding: 6px;
     }

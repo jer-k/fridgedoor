@@ -384,6 +384,41 @@ test("returns to a live Week control after the reviewed group splits", async ({
   schedule,
   request,
 }) => {
+  const wide = { width: 1920, height: 1180 };
+  const narrow = { width: 820, height: 1180 };
+  await page.setViewportSize(wide);
+  await page.goto(schedule.pageUrl + "&calendarView=week");
+
+  const week = page.getByRole("region", {
+    name: "Calendar week",
+    exact: true,
+    includeHidden: true,
+  });
+
+  const event = week.getByRole("button", { name: eventName });
+  const handle = week.getByRole("button", { name: "Resize " + title, exact: true });
+  const dialog = page.getByRole("dialog");
+  const cancel = dialog.getByRole("button", { name: "Cancel" });
+  await event.focus();
+  await page.keyboard.press("Tab");
+  await expect(handle).toBeFocused();
+  await page.setViewportSize(narrow);
+  await expect(event).toBeFocused();
+  await expect(handle).toBeHidden();
+  await page.keyboard.press("Shift+Tab");
+  await expect(week.getByRole("region", { name: "Calendar schedule" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(event).toBeFocused();
+  await page.setViewportSize(wide);
+  await expect(handle).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(handle).toBeFocused();
+  await page.keyboard.press("Enter");
+  await cancel.press("Enter");
+  await expect(handle).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(cancel).toBeVisible();
+
   await expect(
     await request.post(schedule.eventUrl.slice(0, schedule.eventUrl.lastIndexOf("/")), {
       data: {
@@ -397,23 +432,18 @@ test("returns to a live Week control after the reviewed group splits", async ({
       },
     }),
   ).toBeOK();
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await page.goto(schedule.pageUrl + "&calendarView=week");
-
-  const week = page.getByRole("region", {
-    name: "Calendar week",
-    exact: true,
-    includeHidden: true,
-  });
-
+  await page.setViewportSize(narrow);
+  await expect(
+    week.getByRole("button", { name: /^2 events,/u, includeHidden: true }),
+  ).toBeVisible();
+  await cancel.press("Enter");
   const group = week.getByRole("button", { name: /^2 events,/u });
-  await group.press("Enter");
-  const dialog = page.getByRole("dialog");
+  await expect(group).toBeFocused();
+  await page.keyboard.press("Enter");
   await dialog.getByRole("button", { name: /Pottery class/u }).press("Enter");
   await dialog.getByRole("button", { name: "Move or resize" }).press("Enter");
-  const cancel = dialog.getByRole("button", { name: "Cancel" });
   await expect(cancel).toBeVisible();
-  await page.setViewportSize({ width: 1920, height: 1180 });
+  await page.setViewportSize(wide);
   await expect(week.getByRole("button", { name: eventName, includeHidden: true })).toBeVisible();
   await cancel.press("Enter");
   const header = week.getByRole("button", { name: "Tuesday, December 8, 2026", exact: true });
