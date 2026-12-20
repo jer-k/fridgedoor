@@ -20,7 +20,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { MembersApi, RewardsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import { guardRewardConfirmationPress } from "./reward-confirmation-press.ts";
+import { guardConfirmationPress } from "#components/confirmation-press";
 import "./rewards-settings.css";
 
 const CatalogDraft = Schema.Struct({
@@ -273,7 +273,7 @@ class RedeemReward extends Command.Service<RedeemReward>()("household/RedeemRewa
 const GuardSpendPress = Mount.makeStream("GuardSpendPress", {}, (button: HTMLButtonElement) =>
   Stream.callback<Message>((queue) =>
     Effect.callback<never>((_, signal) => {
-      guardRewardConfirmationPress(
+      guardConfirmationPress(
         button,
         performance.now() + 500,
         () => Queue.offerUnsafe(queue, Message.IgnoredConfirmationPress()),

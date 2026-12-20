@@ -11,7 +11,12 @@ import {
 import { DateNavigator } from "#components/date-navigator";
 import { MemberPicker } from "#components/member-picker";
 import { ViewSwitcher } from "#components/view-switcher";
-import { GetStoredEvent, ListCalendars, ListEventOccurrences } from "#queries/calendar";
+import {
+  CheckSeriesOccurrence,
+  GetStoredEvent,
+  ListCalendars,
+  ListEventOccurrences,
+} from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { GetEventTravel } from "#queries/travel";
@@ -133,6 +138,7 @@ export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
       ListMembers,
       ListEventOccurrences,
       GetStoredEvent,
+      CheckSeriesOccurrence,
       GetEventTravel,
       GetDeparturePreparation,
       ListPreparationChoices,

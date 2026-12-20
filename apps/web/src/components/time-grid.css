@@ -210,7 +210,13 @@
 }
 
 @container (min-width: 88px) {
-  .fd-time-grid [data-part="event-box"]:is([data-selected], :focus-within) > [data-part="event"] {
+  .fd-time-grid
+    [data-part="event-box"]:is(
+      [data-selected],
+      :has(> [data-part="event"]:focus-visible),
+      :has(> [data-part="resize-handle"]:focus)
+    )
+    > [data-part="event"] {
     padding-inline-end: var(--fd-orchard-target-size);
   }
 }
@@ -218,14 +224,22 @@
 @container (max-width: 111px) {
   :is([data-density="wall"], .app[data-wall])
     .fd-time-grid
-    [data-part="event-box"]:is([data-selected], :focus-within)
+    [data-part="event-box"]:is(
+      [data-selected],
+      :has(> [data-part="event"]:focus-visible),
+      :has(> [data-part="resize-handle"]:focus)
+    )
     > [data-part="resize-handle"] {
     visibility: hidden;
   }
 
   :is([data-density="wall"], .app[data-wall])
     .fd-time-grid
-    [data-part="event-box"]:is([data-selected], :focus-within)
+    [data-part="event-box"]:is(
+      [data-selected],
+      :has(> [data-part="event"]:focus-visible),
+      :has(> [data-part="resize-handle"]:focus)
+    )
     > [data-part="event"] {
     padding-inline-end: 0.35em;
   }

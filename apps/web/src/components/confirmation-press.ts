@@ -3,7 +3,7 @@
  * A fresh pointer press can still have a multi-click count in Chromium.
  * WebKit can blur the button between a valid touch release and its click.
  */
-export function guardRewardConfirmationPress(
+export function guardConfirmationPress(
   button: HTMLButtonElement,
   pointerReadyAt: number,
   onIgnored: () => void,

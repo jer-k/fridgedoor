@@ -646,6 +646,22 @@ display dates appear in the all-day strip. Pass `selectedDay`,
 `labels` object accepts `grid`, `scroll`, `allDay`, `scrollToNow` and
 `overflow` (the word after the localized `+N` count).
 
+Pass `editableOccurrenceIds` with the result of `calendarOccurrenceId` for each
+editable occurrence. Optionally key `editableOccurrenceVersions` by those IDs
+to cancel a pickup when a peer changes the source. Render the supplied
+`eventBox`, `resizeHandle`, all-day cells, change markers and live preview
+status with the buttons. Pointer movement snaps to quarter hours independently
+of the slot size. A 400 ms touch hold starts a pickup. Early movement remains
+available for scrolling. Escape cancels. A pointer on a target too small for
+direct manipulation opens the day's schedule through `PressedDay`.
+
+A drop emits `RequestedOccurrenceChange` with the original event target as
+`source` and a proposed `change`. A timed move supplies a new start, a resize
+an exclusive end (1440 means midnight), and a date-only move a new first day.
+Activating the resize control without dragging emits `RequestedOccurrenceResize`
+with the event target. The caller reviews dates, resolves time zones, chooses
+a recurrence scope and persists changes.
+
 | Event               | Payload                                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------------------- |
 | `PressedDay`        | `{ day }` from the adjoining date header.                                                            |

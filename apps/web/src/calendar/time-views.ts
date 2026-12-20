@@ -145,8 +145,17 @@ function periodResult(
 
 const TimeViewModel = Schema.Struct({
   index: Schema.Int,
-  review: Schema.NullOr(Schema.Struct({ ...ScheduleSelection.fields, trigger: Schema.String })),
+  review: Schema.NullOr(
+    Schema.Struct({
+      ...ScheduleSelection.fields,
+      zoneVersion: Schema.optional(Schema.Natural),
+      trigger: Schema.String,
+    }),
+  ),
   selection: Schema.NullOr(Selection),
+  engaged: Schema.NullOr(
+    Schema.Struct({ day: CalendarDate, calendarId: Schema.String, occurrenceId: Schema.String }),
+  ),
   returnFromReview: Schema.Boolean,
   returnToGrid: Schema.Boolean,
 });
@@ -265,6 +274,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
     index: calendarPeriod(props.date, props.dayCount).index,
     selection: null,
     review: null,
+    engaged: null,
     returnFromReview: false,
     returnToGrid: false,
   }),
@@ -306,6 +316,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
           trigger,
           calendar,
           zone: $.props.timeZone,
+          zoneVersion: $.props.zoneReview?.version,
           target: target ?? scheduleTarget(occurrence, $.props.timeZone, resize),
         },
       });
@@ -346,6 +357,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
         index: period.index,
         returnToGrid: false,
         returnFromReview: false,
+        engaged: null,
         selection: {
           day,
           trigger,
@@ -383,12 +395,20 @@ export const CalendarTimeViewsNoDeps = Html.component({
             ),
           );
     },
-    ClosedDetails: ($) =>
-      $.evolve({
+    ClosedDetails: ($) => {
+      const { selection } = $.model;
+      const item = selection?.snapshot;
+
+      return $.evolve({
         selection: null,
+        engaged:
+          selection && item
+            ? { day: selection.day, calendarId: item.event.calendarId, occurrenceId: item.id }
+            : null,
         returnToGrid:
           $.model.selection !== null && $.model.selection.openerZone !== $.props.timeZone,
-      }),
+      });
+    },
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),
@@ -565,11 +585,15 @@ export const CalendarTimeViewsNoDeps = Html.component({
             editableOccurrenceVersions: Object.fromEntries(
               editable.map((item) => [
                 calendarOccurrenceId(item),
-                calendarsById.get(item.event.calendarId)?.version ?? "",
+                JSON.stringify([
+                  calendarsById.get(item.event.calendarId)?.version,
+                  h.props.zoneReview?.version,
+                ]),
               ]),
             ),
           }),
           ...(active && { selectedDay: selection?.day ?? date }),
+          ...(active && !selection && model.engaged && { selectedOccurrence: model.engaged }),
           ...(active &&
             selection !== null &&
             !pending &&
@@ -641,8 +665,10 @@ export const CalendarTimeViewsNoDeps = Html.component({
         ScheduleReview(h, {
           props: {
             selection: review,
+            zoneConfirmed: h.props.zoneReview?.confirmed ?? true,
             current:
               timeZone === review.zone &&
+              review.zoneVersion === h.props.zoneReview?.version &&
               calendarsById.get(review.calendar.value.id)?.source === "local" &&
               calendarsById.get(review.calendar.value.id)?.ownerId === review.calendar.ownerId &&
               calendarsById.get(review.calendar.value.id)?.value.timeZone ===

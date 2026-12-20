@@ -5,6 +5,7 @@ import {
   Override,
   recurrenceKey,
   TimeValue,
+  type Event,
   type OccurrencePatch,
 } from "@fridgedoor/calendar/model";
 import type { EditSeries, StoredEvent } from "@fridgedoor/domain/calendar";
@@ -65,6 +66,7 @@ export function prepareSeriesEdit(
   draft: EventDraft,
   timeZone: string,
   newUid: string,
+  proposal?: Event,
 ): Result.Result<typeof EditSeries.Type, string> {
   const { event, overrides } = stored.value;
   const { recurrenceId } = selection;
@@ -77,7 +79,10 @@ export function prepareSeriesEdit(
   if (anchor === undefined)
     return Result.fail("This occurrence is no longer available for editing.");
 
-  const built = buildEvent(draft, event.uid, anchor.event, anchor.draft, timeZone);
+  const built =
+    proposal === undefined
+      ? buildEvent(draft, event.uid, anchor.event, anchor.draft, timeZone)
+      : Result.succeed(proposal);
 
   if (Result.isFailure(built)) return Result.fail(built.failure);
 
@@ -97,7 +102,8 @@ export function prepareSeriesEdit(
 
   if (!sameTimeValue(start, anchor.event.start)) patch.start = start;
 
-  if (end !== undefined && !sameTiming(draft, anchor.draft)) patch.end = end;
+  if (end !== undefined && (proposal !== undefined || !sameTiming(draft, anchor.draft)))
+    patch.end = end;
 
   if (
     Object.keys(patch).length === 0 &&

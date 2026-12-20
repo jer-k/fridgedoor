@@ -328,6 +328,7 @@
 
 [data-calendar-root][data-calendar-change-enabled] [data-part="resize-handle"] {
   position: absolute;
+  z-index: 3;
   inset-block-end: 0;
   inset-inline-end: 0;
   inline-size: var(--fd-calendar-target);
@@ -337,7 +338,11 @@
 
 @container (min-width: 88px) {
   [data-calendar-root][data-calendar-change-enabled]
-    [data-part="event-box"]:is([data-selected], :focus-within)
+    [data-part="event-box"]:is(
+      [data-selected],
+      :has(> [data-part="event"]:focus-visible),
+      :has(> [data-part="resize-handle"]:focus)
+    )
     > [data-part="resize-handle"] {
     visibility: visible;
   }

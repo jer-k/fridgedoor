@@ -121,7 +121,9 @@ test("reviews a Week drag before saving and undoes the move @pg", async ({
     end: zoned(`${nextDay}T10:23:00`),
   });
 
-  await saved.getByRole("button", { name: "Undo", exact: true }).click();
+  const undo = saved.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeEnabled();
+  await undo.press("Enter");
   const restored = page.getByRole("dialog", { name: "Original schedule restored", exact: true });
   await restored.getByRole("button", { name: "Done", exact: true }).click();
   expect((await readEvent(request, schedule.eventUrl)).value).toEqual(schedule.original.value);
@@ -181,4 +183,100 @@ test("cancels a Day resize and protects a peer's edit from Undo", async ({
   await expect(saved.getByRole("alert")).toContainText("changed");
   await expect(undo).toBeDisabled();
   expect((await readEvent(request, schedule.eventUrl)).value).toEqual(peerValue);
+});
+
+test("distinguishes opening, cancelling and holding an event on the grid", async ({
+  page,
+  request,
+  schedule,
+  browserName,
+}) => {
+  const now = Date.parse(day + "T12:00:00Z");
+  await page.clock.install({ time: now });
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(schedule.pageUrl + "&calendarView=week");
+  const source = page.getByRole("button", { name: eventName });
+  await source.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const bounds = await source.boundingBox();
+
+  if (!bounds) throw new Error("Missing class");
+  const x = bounds.x + bounds.width - 23;
+  const y = bounds.y + bounds.height - 20;
+  await page.mouse.click(x, y);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveAccessibleName(title);
+  await page.keyboard.press("Escape");
+  await expect(source).toBeFocused();
+  await page.mouse.move(bounds.x + 14, y);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 14, y + 42, { steps: 4 });
+  const status = page.getByRole("status").filter({ hasText: /Move to/u });
+  await expect(status).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(status).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await source.focus();
+  const handle = page.getByRole("button", { name: "Resize " + title, exact: true });
+  await expect(handle).toBeVisible();
+  await handle.evaluate((element) => {
+    element.style.transform = "scale(0.9998)";
+  });
+  const end = await handle.boundingBox();
+
+  if (!end) throw new Error("Missing resize handle");
+  await page.mouse.move(end.x + 20, end.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 20, end.y + 55, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog).toHaveAccessibleName("Resize event");
+  await expect(dialog.getByLabel("New end time")).toHaveValue("10:45");
+  await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+
+  if (browserName === "chromium") {
+    const touch = await page.context().newCDPSession(page);
+    const point = { x: bounds.x + 22, y: bounds.y + 32 };
+
+    const begin = () =>
+      touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+
+    const move = (dx: number, dy: number) =>
+      touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: point.x + dx, y: point.y + dy }],
+      });
+
+    const release = () =>
+      touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await begin();
+    await page.clock.runFor(420);
+    await expect(status).toBeVisible();
+    await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await expect(status).toHaveCount(0);
+    await begin();
+    await page.clock.runFor(420);
+    await move(bounds.width, 0);
+    await expect(status).toContainText("Wednesday");
+    await release();
+    await expect(dialog.getByLabel("New start date")).toHaveValue(nextDay);
+    await expect(dialog.getByLabel("New start time")).toHaveValue("09:07");
+    await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+    await page.clock.runFor(100);
+    await expect(dialog).toHaveCount(0);
+    const scroller = page.getByRole("region", { name: "Calendar schedule", exact: true });
+    const top = await scroller.evaluate((el) => el.scrollTop);
+    await begin();
+    await move(0, -25);
+    await move(0, -76);
+    await release();
+    await page.clock.runFor(420);
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(top);
+    await expect(dialog).toHaveCount(0);
+    await expect(status).toHaveCount(0);
+  }
+
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
 });

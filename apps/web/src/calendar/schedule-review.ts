@@ -1,3 +1,4 @@
+import { guardConfirmationPress } from "#components/confirmation-press";
 import {
   CheckSeriesOccurrence,
   GetStoredEvent,
@@ -12,9 +13,9 @@ import {
 import { GetEventTravel, ListDepartures } from "#queries/travel";
 import { Event } from "@fridgedoor/calendar/model";
 import { allocateAppEventUid, isEditableSeries, StoredEvent } from "@fridgedoor/domain/calendar";
-import { Effect, Layer, Result, Predicate, Schema, Stream } from "effect";
+import { Queue, Effect, Layer, Result, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
+import { Mount, Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { CalendarApi } from "../services/api.ts";
@@ -26,7 +27,7 @@ import {
   scheduleLabel,
   scheduleTarget,
 } from "./schedule-change.ts";
-import { seriesEditorZone, SeriesEditScope } from "./series-edit.ts";
+import { SeriesEditScope } from "./series-edit.ts";
 import "./schedule-review.css";
 
 const Snapshot = Schema.Struct({
@@ -99,7 +100,16 @@ export class SaveScheduleChange extends Command.Service<SaveScheduleChange>()(
 
           const validator = yield* load;
           const uid = scope === "following" ? allocateAppEventUid() : event.uid;
-          const edit = validator.prepareSeriesEdit(stored, occurrence, scope, draft, zone, uid);
+
+          const edit = validator.prepareSeriesEdit(
+            stored,
+            occurrence,
+            scope,
+            draft,
+            zone,
+            uid,
+            value,
+          );
 
           if (Result.isFailure(edit)) return yield* Effect.fail(edit.failure);
 
@@ -135,6 +145,7 @@ export class SaveScheduleChange extends Command.Service<SaveScheduleChange>()(
 const Props = Schema.Struct({
   selection: ScheduleSelection,
   current: Schema.Boolean,
+  zoneConfirmed: Schema.Boolean,
   triggerId: Schema.String,
   dialogId: Schema.String,
   locale: Schema.String,
@@ -145,6 +156,7 @@ const Model = Schema.Struct({
   target: ScheduleTarget,
   scope: SeriesEditScope,
   busy: Schema.Boolean,
+  ignored: Schema.Boolean,
   issue: Schema.NullOr(Schema.String),
   phase: Schema.Literals(["editing", "saved", "restored"]),
   undoVersion: Schema.NullOr(Schema.String),
@@ -157,11 +169,28 @@ const Message = UiSchema.TaggedEnum({
   ChangedScope: { scope: SeriesEditScope },
   AcknowledgedLinkLoss: { checked: Schema.Boolean },
   ClickedSave: {},
+  IgnoredPress: {},
   ClosedReview: {},
   ClickedRetry: {},
   FinishedWrite: { events: Schema.Array(StoredEvent) },
   FailedWrite: { issue: Schema.String },
 });
+
+const GuardSchedulePress = Mount.makeStream(
+  "GuardSchedulePress",
+  { args: { undo: Schema.Boolean } },
+  (button: HTMLButtonElement, { undo }) =>
+    Stream.callback<typeof Message.Type>((queue) =>
+      Effect.callback<never>((_, signal) => {
+        guardConfirmationPress(
+          button,
+          performance.now() + (undo ? 500 : 0),
+          () => Queue.offerUnsafe(queue, Message.IgnoredPress()),
+          signal,
+        );
+      }),
+    ),
+);
 
 const Events = UiSchema.TaggedEnum({ Closed: { changed: Schema.Boolean }, RequestedRetry: {} });
 
@@ -208,7 +237,7 @@ const Review = Html.component({
         return {
           stored,
           recurrenceId: props.selection.occurrence.recurrenceId,
-          timeZone: seriesEditorZone(stored.value.event, props.selection.zone),
+          timeZone: props.selection.zone,
         };
       },
       restore: false,
@@ -257,7 +286,22 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
 
   if (phase === "restored" || (phase === "saved" && undoVersion === null)) return null;
 
-  if (issue === stale || issue === unknown || !props.current) return issue ?? stale;
+  if (issue === stale || issue === unknown) return issue;
+
+  if (!props.current)
+    return "The household time zone or calendar changed. Close this review and check the latest schedule.";
+
+  if (!props.zoneConfirmed) return "Waiting for the household time zone.";
+
+  if (
+    AsyncResult.isSuccess(stored) &&
+    !stored.waiting &&
+    AsyncResult.isSuccess(preparation) &&
+    !preparation.waiting &&
+    Predicate.isTagged(preparation.value, "Available") &&
+    preparation.value.eventVersion !== stored.value.version
+  )
+    return stale;
 
   const latest = settled(queries);
 
@@ -297,6 +341,7 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
 export const ScheduleReviewNoDeps = Review.make({
   init: ({ props }) => ({
     snapshot: null,
+    ignored: false,
     target: props.selection.target,
     scope: "this" as const,
     busy: false,
@@ -316,10 +361,13 @@ export const ScheduleReviewNoDeps = Review.make({
     LoadedReview: ($, { stored, checklist, links }) =>
       $.model.snapshot ? $.model : $.evolve({ snapshot: { stored, checklist, links } }),
     ChangedTarget: ($, { day, clock, resize }) =>
-      $.model.busy
+      $.model.busy || $.model.issue === unknown || $.model.issue === stale
         ? $.model
         : $.evolve({ target: { day, clock, resize }, issue: null, acknowledged: false }),
-    ChangedScope: ($, { scope }) => ($.model.busy ? $.model : $.evolve({ scope, issue: null })),
+    ChangedScope: ($, { scope }) =>
+      $.model.busy || $.model.issue === unknown || $.model.issue === stale
+        ? $.model
+        : $.evolve({ scope, issue: null }),
     AcknowledgedLinkLoss: ($, { checked }) => $.evolve({ acknowledged: checked }),
     ClosedReview: ($) =>
       $.model.busy
@@ -328,6 +376,7 @@ export const ScheduleReviewNoDeps = Review.make({
             Events.Closed({ changed: $.model.phase !== "editing" || $.model.issue === unknown }),
           ),
     ClickedRetry: ($) => $.emit(Events.RequestedRetry()),
+    IgnoredPress: ($) => ($.model.busy ? $.model : $.evolve({ ignored: true })),
     ClickedSave: ($) => {
       const { snapshot, phase, busy, scope, target, acknowledged, undoVersion } = $.model;
 
@@ -340,7 +389,7 @@ export const ScheduleReviewNoDeps = Review.make({
       )
         return $.model;
 
-      return $.evolve({ busy: true, issue: null }).run(
+      return $.evolve({ busy: true, issue: null, ignored: false }).run(
         SaveScheduleChange.make({
           selection: $.props.selection,
           snapshot,
@@ -499,6 +548,16 @@ export const ScheduleReviewNoDeps = Review.make({
                   .class("calendar-action")
                   .on("click", Message.ClickedRetry())
                   .children("Retry review"),
+              model.ignored &&
+                !busy &&
+                !problem &&
+                h.p
+                  .attr("role", "status")
+                  .children(
+                    editing
+                      ? "Review the time, then press Save change again."
+                      : "To restore the original schedule, press Undo again.",
+                  ),
               h.div.class("schedule-actions").children(
                 dialog
                   .initialFocus(h.button.key("cancel").class("calendar-action"))
@@ -510,6 +569,7 @@ export const ScheduleReviewNoDeps = Review.make({
                     .key(phase)
                     .class("calendar-action schedule-submit")
                     .attr("aria-disabled", disabled ? "true" : "false")
+                    .onMount(GuardSchedulePress({ undo: !editing }))
                     .on("click", Message.ClickedSave())
                     .children(busy ? "Saving…" : editing ? "Save change" : "Undo"),
               ),

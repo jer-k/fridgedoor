@@ -183,7 +183,7 @@ export const TrackTimeGridPointer = Mount.makeStream(
           const minimum =
             header === null ? 44 : parseFloat(view.getComputedStyle(header).minBlockSize) || 44;
 
-          return width >= minimum && height >= minimum;
+          return width >= minimum - 0.5 && height >= minimum - 0.5;
         };
 
         const openedDenseGroup = (event: GridInput) => {
@@ -258,6 +258,15 @@ export const TrackTimeGridPointer = Mount.makeStream(
             day,
             Math.abs(offset) < tolerance ? 0 : offset,
           );
+
+          if (
+            change &&
+            operation === "resize" &&
+            item.move !== undefined &&
+            (day < item.move.day ||
+              (day === item.move.day && "minutes" in change && change.minutes <= item.move.minutes))
+          )
+            return null;
 
           return change && { source: item.source, revision: item.revision, change };
         };
@@ -512,13 +521,6 @@ export const TrackTimeGridPointer = Mount.makeStream(
             },
             { capture: true, signal },
           );
-          view.addEventListener(
-            "touchmove",
-            (event) => {
-              if (current.active && !current.cancelled && event.cancelable) event.preventDefault();
-            },
-            { capture: true, passive: false, signal },
-          );
           root.addEventListener(
             "contextmenu",
             (event) => {
@@ -530,13 +532,27 @@ export const TrackTimeGridPointer = Mount.makeStream(
           if (touch) timer = view.setTimeout(() => activate(current), holdMilliseconds);
         };
 
+        const preventHeldScroll = (event: GridInput) => {
+          if (pickup?.active && pickup.touch && !pickup.cancelled && event.cancelable)
+            event.preventDefault();
+        };
+
         yield* Effect.acquireRelease(
           Effect.sync(() => {
+            const mounted = new view.AbortController();
+            root.addEventListener("touchmove", preventHeldScroll, {
+              capture: true,
+              passive: false,
+              signal: mounted.signal,
+            });
             root.addEventListener("pointerdown", pressed);
             view.addEventListener("click", openedDenseGroup, true);
+
+            return mounted;
           }),
-          () =>
+          (mounted) =>
             Effect.sync(() => {
+              mounted.abort();
               reset();
               clickSuppression?.();
               root.removeEventListener("pointerdown", pressed);
