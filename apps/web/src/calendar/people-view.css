@@ -20,6 +20,7 @@
 
 .calendar-people-heading {
   display: flex;
+  align-self: stretch;
   align-items: baseline;
   gap: 0.45em;
   margin: 0;
@@ -110,6 +111,7 @@
 .calendar-people-conflict {
   color: var(--fd-orchard-warning);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .calendar-people-calendar-mark {
