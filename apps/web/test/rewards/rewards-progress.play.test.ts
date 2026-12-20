@@ -1,7 +1,7 @@
 import { RewardsReadFailed } from "#queries/rewards";
 import type { MemberRewards, Reward } from "@fridgedoor/domain/rewards";
 import { it } from "@effect/vitest";
-import { Deferred, Effect, Layer, Queue, Stream } from "effect";
+import { Deferred, Effect, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -55,20 +55,17 @@ it.effect("keeps one celebration through a held household refresh and expires it
       yield* play.expect(celebration).toBeAbsent();
     }).pipe(
       Effect.provide(
-        Layer.merge(
-          rewardsProgressReads(
-            () => beforeRead.pipe(Effect.map(() => account)),
-            Stream.fromQueue(changes),
-          ),
-          TestHost.layer(),
+        rewardsProgressReads(
+          () => beforeRead.pipe(Effect.map(() => account)),
+          Stream.fromQueue(changes),
         ),
       ),
     );
-  }),
+  }).pipe(Effect.provide(TestHost.layer())),
 );
 
 it.effect.each(["manual", "automatic"] as const)(
-  "announces failures and restores focus after a %s retry",
+  "announces failures and restores focus after retrying (%s)",
   (retry) =>
     Effect.gen(function* () {
       const changes = yield* Queue.unbounded<"ready">();
@@ -118,14 +115,13 @@ it.effect.each(["manual", "automatic"] as const)(
         yield* play.expect(accountRetry).toBeAbsent();
         yield* play.expect(heading).toBeFocused();
       }).pipe(
-        Effect.provide([
+        Effect.provide(
           rewardsProgressReads(
             () => readAccount,
             Stream.fromQueue(changes),
             () => readCatalog,
           ),
-          TestHost.layer(),
-        ]),
+        ),
       );
-    }),
+    }).pipe(Effect.provide(TestHost.layer())),
 );
