@@ -280,3 +280,48 @@ test("distinguishes opening, cancelling and holding an event on the grid", async
 
   expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
 });
+
+test("stops a review when event and checklist replies span a peer edit", async ({
+  page,
+  schedule,
+  request,
+}) => {
+  const travel = await request.put(schedule.eventUrl + "/travel", {
+    data: { eventVersion: schedule.original.version, version: null, travelMinutes: 15 },
+  });
+  await expect(travel).toBeOK();
+  const plan = await request.get(schedule.eventUrl + "/preparation");
+  await expect(plan).toBeOK();
+  const checklist = await plan.json();
+  expect(checklist).toMatchObject({ _tag: "Available", eventVersion: schedule.original.version });
+  const edit = await request.put(schedule.eventUrl, {
+    data: {
+      ...schedule.original,
+      value: {
+        ...schedule.original.value,
+        event: { ...schedule.original.value.event, location: "New studio" },
+      },
+    },
+  });
+  await expect(edit).toBeOK();
+  const release = Promise.withResolvers<void>();
+  await page.route(schedule.eventUrl + "/preparation", async (route) => {
+    await release.promise;
+    await route.fulfill({ response: plan });
+  });
+  await page.goto(schedule.pageUrl + "&calendarView=day");
+  const save = page.getByRole("button", { name: "Save change", exact: true });
+
+  try {
+    await prepareResize(page);
+    await expect(save).toBeDisabled();
+  } finally {
+    release.resolve();
+  }
+
+  await expect(page.getByRole("dialog", { name: "Resize event" }).getByRole("alert")).toContainText(
+    "checklist changed",
+  );
+  await expect(save).toBeDisabled();
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(decodeEvent(await edit.json()));
+});

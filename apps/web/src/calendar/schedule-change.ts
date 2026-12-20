@@ -157,7 +157,7 @@ function targetInstant(target: Target, zone: string) {
 function timedInterval(occurrence: TimedOccurrence, target: Target, zone: string) {
   const result = targetInstant(target, zone);
 
-  if (Result.isFailure(result)) return result;
+  if (Result.isFailure(result)) return Result.fail(result.failure);
 
   const before = Temporal.Instant.from(occurrence.startInstant);
   const after = Temporal.Instant.from(occurrence.endInstant);
