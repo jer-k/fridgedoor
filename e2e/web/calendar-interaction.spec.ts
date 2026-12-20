@@ -444,7 +444,23 @@ test("returns to a live Week control after the reviewed group splits", async ({
   await dialog.getByRole("button", { name: "Move or resize" }).press("Enter");
   await expect(cancel).toBeVisible();
   await page.setViewportSize(wide);
-  await expect(week.getByRole("button", { name: eventName, includeHidden: true })).toBeVisible();
+  const splitEvent = week.getByRole("button", { name: eventName, includeHidden: true });
+  await expect(splitEvent).toBeVisible();
+
+  const column = week.getByRole("group", {
+    name: "Tuesday, December 8, 2026",
+    includeHidden: true,
+  });
+
+  const geometry = await column.evaluate((node) => {
+    const probe = node.querySelector('[data-part="lane-measure"]');
+
+    if (!probe) throw new Error("Expected a measured Week lane");
+
+    return { width: node.clientWidth, lane: Number.parseFloat(getComputedStyle(probe).inlineSize) };
+  });
+
+  expect(geometry.width).toBeGreaterThanOrEqual(2 * geometry.lane + 17 / 7);
   await cancel.press("Enter");
   const header = week.getByRole("button", { name: "Tuesday, December 8, 2026", exact: true });
   await expect(header).toBeFocused();

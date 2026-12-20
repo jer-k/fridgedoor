@@ -116,6 +116,44 @@ test("overlapping cards and their slot rail stay tappable across a narrow schedu
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("a 320px wall Week keeps starts, groups and all-day overflow readable", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${workbenchURL}OrchardTimeGrid/narrow-week-wall?bare`);
+  const grid = page.getByRole("region", { name: "Week calendar", exact: true });
+  const day = grid.getByRole("group", { name: wednesday });
+  const group = day.getByRole("button", { name: /^4 events,/u });
+  const badge = group.getByText("4 events", { exact: true });
+  const overflow = grid.getByRole("button", { name: /^\+1 more, Wednesday/u });
+
+  await expect(badge).toBeVisible();
+  const [column, label] = await Promise.all([day.boundingBox(), badge.boundingBox()]);
+  expect(label!.x).toBeGreaterThanOrEqual(column!.x);
+  expect(label!.x + label!.width).toBeLessThanOrEqual(column!.x + column!.width);
+
+  for (const target of [badge, overflow]) {
+    expect(await target.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+  }
+
+  await overflow.scrollIntoViewIfNeeded();
+  await expect(overflow).toBeInViewport({ ratio: 0.98 });
+  await overflow.tap();
+  await expect(page.locator("output")).toHaveText("2026-10-14 · 1 more");
+  await badge.tap();
+  await expect(page.locator("output")).toHaveText("2026-10-14");
+
+  for (const [title, start] of [
+    ["Package pickup", "10:15 AM"],
+    ["Call the school office", "10:45 AM"],
+    ["Night bus", "10:15 PM"],
+  ] as const) {
+    await expectEventLabel(
+      day.getByRole("button", { name: new RegExp(`, ${title}$`, "u") }),
+      title,
+      start,
+    );
+  }
+});
+
 test("a compact day puts a short event label inside a full-size target", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto(`${workbenchURL}OrchardTimeGrid/compact-day?bare`);

@@ -8,9 +8,19 @@
   color: var(--fd-orchard-ink);
 }
 
+.calendar-page[data-density="standard"][data-calendar-view="week"] {
+  max-inline-size: 70rem;
+}
+
 .calendar-page[data-density="wall"] {
   max-inline-size: 88rem;
   padding-block-start: 0;
+}
+
+@media (max-width: 24rem) {
+  .calendar-page[data-density="wall"][data-calendar-view="week"] .calendar-time-views {
+    margin-inline: -0.75rem;
+  }
 }
 
 .calendar-page h1 {

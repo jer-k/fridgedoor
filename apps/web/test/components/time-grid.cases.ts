@@ -247,6 +247,22 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     },
     layer: clock,
   },
+  "narrow-week-wall": {
+    props: {
+      ...householdWeek,
+      density: "wall",
+      pagedSchedule: true,
+      startDay: "2026-10-13",
+      dayCount: 3,
+      occurrences: [
+        ...compactSchedule,
+        { occurrence: allDay("library", "Library", "2026-10-14", "2026-10-15") },
+        { occurrence: allDay("concert", "Concert", "2026-10-14", "2026-10-15") },
+        { occurrence: timed("night", "Night bus", "2026-10-15T05:15:00Z", "2026-10-15T05:45:00Z") },
+      ],
+    },
+    layer: clock,
+  },
   "compact-day": {
     props: {
       ...householdWeek,

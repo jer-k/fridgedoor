@@ -657,7 +657,7 @@ export const CalendarPageNoDeps = Html.component({
 
     return h.section
       .class("calendar-page")
-      .attr("data-density", density ?? "standard")
+      .attrs({ "data-density": density ?? "standard", "data-calendar-view": calendarView })
       .children(
         h.header.class("calendar-page-header").children(
           h.h1
