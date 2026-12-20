@@ -190,7 +190,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
       const { occurrence } = item;
       const colour = colours.get(identity(occurrence));
       const time = eventTime(item, eventClock, withOffset, labels?.allDay ?? "All day");
-      const title = occurrence.event.title;
+      const title = occurrence.event.title?.trim() || "Untitled event";
       const selected = selectedEvent === occurrenceKey(target);
       const source = sources[key];
 

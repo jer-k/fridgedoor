@@ -145,6 +145,7 @@ export class SaveScheduleChange extends Command.Service<SaveScheduleChange>()(
 const Props = Schema.Struct({
   selection: ScheduleSelection,
   current: Schema.Boolean,
+  calendarState: Schema.Literals(["checking", "failed", "ready"]),
   zoneConfirmed: Schema.Boolean,
   triggerId: Schema.String,
   dialogId: Schema.String,
@@ -287,6 +288,10 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
   if (phase === "restored" || (phase === "saved" && undoVersion === null)) return null;
 
   if (issue === stale || issue === unknown) return issue;
+
+  if (props.calendarState === "failed") return "Couldn’t check the event and checklist.";
+
+  if (props.calendarState === "checking") return "Checking the event and checklist…";
 
   if (!props.current)
     return "The household time zone or calendar changed. Close this review and check the latest schedule.";
@@ -439,13 +444,19 @@ export const ScheduleReviewNoDeps = Review.make({
     const targetChange = (field: "clock" | "day", value: string) =>
       Message.ChangedTarget({ ...target, [field]: value });
 
-    const title = editing
-      ? target.resize
-        ? "Resize event"
-        : "Move event"
-      : phase === "saved"
-        ? "Schedule saved"
-        : "Original schedule restored";
+    const uncertain = model.issue === unknown;
+
+    const title = uncertain
+      ? editing
+        ? "Save unconfirmed"
+        : "Undo unconfirmed"
+      : editing
+        ? target.resize
+          ? "Resize event"
+          : "Move event"
+        : phase === "saved"
+          ? "Schedule saved"
+          : "Original schedule restored";
 
     const frozen = busy || model.issue === unknown || model.issue === stale;
 
@@ -462,9 +473,12 @@ export const ScheduleReviewNoDeps = Review.make({
           dialog.viewport(h.div.class("calendar-viewport")).children(
             dialog.popup(h.div.class("calendar-details schedule-review")).children(
               dialog.title(h.h2.attr("aria-live", "polite")).children(title),
-              h.strong.attr("dir", "auto").children(occurrence.event.title || "Untitled event"),
+              h.strong
+                .attr("dir", "auto")
+                .children(occurrence.event.title?.trim() || "Untitled event"),
               h.p.children((phase === "restored" ? "Restored" : "Original") + " · " + current),
               editing &&
+                !uncertain &&
                 timed &&
                 h.label.class("event-editor-field").children(
                   "Change",
@@ -480,6 +494,7 @@ export const ScheduleReviewNoDeps = Review.make({
                     ),
                 ),
               editing &&
+                !uncertain &&
                 h.div.class("schedule-fields").children(
                   h.label.class("event-editor-field").children(
                     target.resize ? "New end date" : "New start date",
@@ -504,9 +519,15 @@ export const ScheduleReviewNoDeps = Review.make({
                 proposed !== current &&
                 h.p
                   .class("schedule-proposal")
-                  .children(h.strong.children(editing ? "Proposed · " : "Saved · "), proposed),
+                  .children(
+                    h.strong.children(
+                      editing ? "Proposed · " : uncertain ? "Before undo · " : "Saved · ",
+                    ),
+                    proposed,
+                  ),
               timed && h.p.children("Times in " + zone),
               editing &&
+                !uncertain &&
                 repeated &&
                 h.label.class("event-editor-field").children(
                   "Apply changes to",
@@ -523,10 +544,12 @@ export const ScheduleReviewNoDeps = Review.make({
                     ),
                 ),
               editing &&
+                !uncertain &&
                 repeated &&
                 scope === "following" &&
                 h.p.children("Splitting a series cannot be undone here."),
               editing &&
+                !uncertain &&
                 snapshot &&
                 snapshot.links.length > 0 &&
                 h.label.class("schedule-loss").children(
@@ -542,7 +565,15 @@ export const ScheduleReviewNoDeps = Review.make({
                 ),
               !busy &&
                 (model.issue ?? problem) &&
-                h.p.attr("role", "alert").children(model.issue ?? problem),
+                h.p
+                  .attr("role", "alert")
+                  .children(
+                    uncertain
+                      ? editing
+                        ? "The save could not be confirmed. Close and check the latest schedule before making another change."
+                        : "The undo could not be confirmed. Close and check whether the original schedule was restored."
+                      : (model.issue ?? problem),
+                  ),
               problem === "Couldn’t check the event and checklist." &&
                 h.button
                   .class("calendar-action")
@@ -555,7 +586,9 @@ export const ScheduleReviewNoDeps = Review.make({
                   .attr("role", "status")
                   .children(
                     editing
-                      ? "Review the time, then press Save change again."
+                      ? snapshot?.links.length && !model.acknowledged
+                        ? "Confirm removal of the preparation links before saving."
+                        : "Review the time, then press Save change again."
                       : "To restore the original schedule, press Undo again.",
                   ),
               h.div.class("schedule-actions").children(
@@ -563,8 +596,9 @@ export const ScheduleReviewNoDeps = Review.make({
                   .initialFocus(h.button.key("cancel").class("calendar-action"))
                   .attr("aria-disabled", busy ? "true" : "false")
                   .on("click", Message.ClosedReview())
-                  .children(editing ? "Cancel" : "Done"),
-                (editing || undoVersion !== null) &&
+                  .children(uncertain ? "Close" : editing ? "Cancel" : "Done"),
+                !uncertain &&
+                  (editing || undoVersion !== null) &&
                   h.button
                     .key(phase)
                     .class("calendar-action schedule-submit")

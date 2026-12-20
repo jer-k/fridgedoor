@@ -32,6 +32,7 @@ interface GridInput {
 interface PointerEvent extends GridInput {
   readonly pointerId: number;
   readonly pointerType: string;
+  readonly ctrlKey: boolean;
   readonly button: number;
   readonly clientX: number;
   readonly clientY: number;
@@ -434,7 +435,13 @@ export const TrackTimeGridPointer = Mount.makeStream(
         };
 
         const pressed = (event: PointerEvent) => {
-          if (event.button !== 0 || !event.isPrimary || event.defaultPrevented || pickup !== null)
+          if (
+            event.ctrlKey ||
+            event.button !== 0 ||
+            !event.isPrimary ||
+            event.defaultPrevented ||
+            pickup !== null
+          )
             return;
 
           const target = event.composedPath()[0];

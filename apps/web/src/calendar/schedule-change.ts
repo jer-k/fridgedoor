@@ -75,9 +75,12 @@ export function currentOneOff(
       ? timedValueAt(event.start, instant(event.start, zone), zone)
       : event.start;
 
-  return sameEvent(
-    { ...event, start, end: endAt(stored.value.event, event.start, zone) },
-    occurrence.event,
+  return (
+    start !== undefined &&
+    sameEvent(
+      { ...event, start, end: endAt(stored.value.event, event.start, zone) },
+      occurrence.event,
+    )
   );
 }
 
@@ -126,11 +129,24 @@ type Stored = typeof StoredEvent.Type;
 
 type Proposal = { readonly value: Event; readonly slot: TimeValue };
 
-function timedValueAt(template: TimedValue, at: Temporal.Instant, zone: string): TimedValue {
-  const utc = () => UtcValue.make({ value: at.toString({ smallestUnit: "second" }) });
+function timedValueAt(
+  template: TimedValue,
+  at: Temporal.Instant,
+  zone: string,
+): TimedValue | undefined {
+  const utcTime = at.toString({ smallestUnit: "second" });
+
+  if (utcTime.length !== 20) return undefined;
+  const utc = () => UtcValue.make({ value: utcTime });
 
   const local = (timeZone: string) =>
     at.toZonedDateTimeISO(timeZone).toPlainDateTime().toString({ smallestUnit: "second" });
+
+  if (
+    !Predicate.isTagged(template, "Utc") &&
+    !isTime(local(Predicate.isTagged(template, "Floating") ? zone : template.timeZone))
+  )
+    return undefined;
 
   const value = Match.valueTags(template, {
     Utc: utc,
@@ -231,6 +247,9 @@ function timedProposal(
       : start
     : timedValueAt(start, requestedStart, zone);
 
+  const outside = "Choose a date within the calendar’s range.";
+
+  if (!requestedSlot) return Result.fail(outside);
   let first = target.resize ? start : requestedSlot;
 
   if (series && requestedSlot._tag !== start._tag) return Result.fail(invalidSeriesTarget);
@@ -249,13 +268,18 @@ function timedProposal(
     if (at === undefined)
       return Result.fail("The first event falls in a clock change. Choose another time.");
 
-    first = timedValueAt(start, at, zone);
+    const shifted = timedValueAt(start, at, zone);
+
+    if (!shifted) return Result.fail(outside);
+    first = shifted;
   }
 
   const firstInstant = instant(first, zone);
   const lastInstant = firstInstant.add(requestedStart.until(requestedEnd));
   const template = originalEnd === undefined || isDateValue(originalEnd) ? start : originalEnd;
   const last = timedValueAt(template, lastInstant, zone);
+
+  if (!last) return Result.fail(outside);
 
   const implicit =
     duration === undefined ? { ...details, start: first } : { ...details, start: first, duration };

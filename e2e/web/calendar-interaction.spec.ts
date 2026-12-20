@@ -330,3 +330,38 @@ test("stops a review when event and checklist replies span a peer edit", async (
   await expect(save).toBeDisabled();
   expect(await readEvent(request, schedule.eventUrl)).toEqual(decodeEvent(await edit.json()));
 });
+
+test("retains the review through rotation and a lost save reply followed by failed calendar reads", async ({
+  page,
+  schedule,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(schedule.pageUrl + "&calendarView=week");
+  const review = await prepareResize(page);
+  const save = review.getByRole("button", { name: "Save change" });
+  await expect(save).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(review.getByLabel("New end time")).toHaveValue(/^11:39/u);
+  const calendarRead = Promise.withResolvers<void>();
+  let writes = 0;
+  await page.route(schedule.eventUrl, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    writes++;
+    await page.route("**/api/calendars", async (read) => {
+      await read.abort();
+      calendarRead.resolve();
+    });
+    await route.abort();
+  });
+  await save.press("Enter");
+  await calendarRead.promise;
+  const notice = page.getByRole("dialog", { name: "Save unconfirmed" });
+  await expect(notice.getByRole("alert")).toContainText("could not be confirmed");
+  await expect(notice.getByRole("button", { name: "Save change" })).toHaveCount(0);
+  await notice.getByRole("button", { name: "Close" }).press("Enter");
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
+  expect(writes).toBe(1);
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
+});

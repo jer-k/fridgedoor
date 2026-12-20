@@ -1,4 +1,4 @@
-import { SaveScheduleChange } from "../calendar/schedule-review.ts";
+import { ScheduleReview, SaveScheduleChange } from "../calendar/schedule-review.ts";
 import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
@@ -58,7 +58,11 @@ import {
   calendarMonthPeriod,
   MonthViewNoDeps,
 } from "../calendar/month-view.ts";
-import { CalendarTimeViewsNoDeps, compactCalendarMedia } from "../calendar/time-views.ts";
+import {
+  CalendarTimeViewsNoDeps,
+  OpenScheduleReview,
+  compactCalendarMedia,
+} from "../calendar/time-views.ts";
 import {
   occurrenceDetailsStatus,
   scheduleStatus,
@@ -127,6 +131,8 @@ const PageMessage = UiSchema.TaggedEnum({
   },
   ClickedEditEvent: OpenEventEditor.fields,
   ClosedEventEditor: {},
+  OpenedReview: OpenScheduleReview.fields,
+  ClosedReview: { changed: Schema.Boolean },
 });
 
 /** Refresh the calendar and the roster and calendar metadata it displays. */
@@ -425,6 +431,8 @@ export const CalendarPageNoDeps = Html.component({
     compact: Schema.Boolean,
     now: Schema.NullOr(UtcDateTime),
     editor: Schema.NullOr(OpenEventEditor),
+    review: Schema.NullOr(OpenScheduleReview),
+    returnToCalendar: Schema.Boolean,
   }),
   message: PageMessage,
   restore: false,
@@ -436,7 +444,15 @@ export const CalendarPageNoDeps = Html.component({
   init: () => {
     const { locale } = Intl.DateTimeFormat().resolvedOptions();
 
-    return { locale, visible: false, compact: false, now: null, editor: null };
+    return {
+      locale,
+      visible: false,
+      compact: false,
+      now: null,
+      editor: null,
+      review: null,
+      returnToCalendar: false,
+    };
   },
   update: {
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
@@ -457,6 +473,21 @@ export const CalendarPageNoDeps = Html.component({
         : $.model,
     ClickedEditEvent: ($, { _tag, ...editor }) =>
       $.model.editor === null ? $.evolve({ editor }) : $.model,
+    OpenedReview: ($, { _tag, ...review }) =>
+      $.model.review === null && $.model.editor === null
+        ? $.evolve({ review, returnToCalendar: false })
+        : $.model,
+    ClosedReview: ($, { changed }) =>
+      $.evolve({
+        review: null,
+        returnToCalendar:
+          changed ||
+          $.model.review?.zone !== $.props.timeZone ||
+          ($.model.review?.dayCount !== 1 &&
+            $.model.review?.dayCount !== ($.model.compact ? 3 : 7)) ||
+          !AsyncResult.isSuccess($.queries.calendars) ||
+          !AsyncResult.isSuccess($.queries.members),
+      }),
     ClosedEventEditor: ($) => $.evolve({ editor: null }),
     PickedDate: ($, { date }) =>
       date === $.props.route.search.date
@@ -519,7 +550,7 @@ export const CalendarPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Calendar · fridgedoor")],
-  view: (h, { locale, now, compact, editor }) => {
+  view: (h, { locale, now, compact, editor, review, returnToCalendar }) => {
     const { route, timeZone } = h.props;
     const { date: requestedDate, member, density, calendarView = "agenda" } = route.search;
     const { calendars, members } = h.queries;
@@ -553,6 +584,10 @@ export const CalendarPageNoDeps = Html.component({
       availableCalendars.find(({ source }) => source === "local");
 
     const addTrigger = h.id("add-event");
+    const reviewId = h.id("calendar-schedule-review");
+
+    const reviewedCalendar =
+      review && visibleCalendars.find(({ value }) => value.id === review.calendar.value.id);
 
     const calendar = () => {
       if (AsyncResult.isFailure(calendars) || AsyncResult.isFailure(members)) {
@@ -607,6 +642,7 @@ export const CalendarPageNoDeps = Html.component({
               calendars: visibleCalendars,
             },
             onEmit: {
+              OpenedReview: PageMessage.OpenedReview,
               ClickedRetry: () => PageMessage.ClickedRetry(),
               ClickedEditEvent: PageMessage.ClickedEditEvent,
             },
@@ -618,7 +654,9 @@ export const CalendarPageNoDeps = Html.component({
       .attr("data-density", density ?? "standard")
       .children(
         h.header.class("calendar-page-header").children(
-          h.h1("Calendar"),
+          h.h1
+            .attrs({ tabindex: "-1", "data-final-focus": returnToCalendar ? reviewId : undefined })
+            .children("Calendar"),
           h.button
             .class("calendar-action calendar-add-event")
             .attrs({ id: addTrigger, type: "button", "aria-haspopup": "dialog" })
@@ -677,6 +715,32 @@ export const CalendarPageNoDeps = Html.component({
             }),
           ),
         calendar(),
+        review !== null &&
+          ScheduleReview(h, {
+            props: {
+              selection: review,
+              zoneConfirmed: h.props.zoneReview?.confirmed ?? true,
+              calendarState:
+                calendars.waiting || members.waiting
+                  ? "checking"
+                  : !AsyncResult.isSuccess(calendars) || !AsyncResult.isSuccess(members)
+                    ? "failed"
+                    : "ready",
+              current:
+                timeZone === review.zone &&
+                review.zoneVersion === h.props.zoneReview?.version &&
+                reviewedCalendar?.source === "local" &&
+                reviewedCalendar.ownerId === review.calendar.ownerId &&
+                reviewedCalendar.value.timeZone === review.calendar.value.timeZone,
+              triggerId: review.triggerId,
+              dialogId: reviewId,
+              locale,
+            },
+            onEmit: {
+              Closed: PageMessage.ClosedReview,
+              RequestedRetry: () => PageMessage.ClickedRetry(),
+            },
+          }),
         editor !== null &&
           LocalEventEditorNoDeps(h, {
             props: { ...editor, calendars: availableCalendars, addTriggerId: addTrigger },

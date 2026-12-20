@@ -19,7 +19,7 @@ import {
   type ScheduleSelection,
 } from "../../src/calendar/schedule-change.ts";
 
-import { seriesOccurrence } from "../../src/calendar/series-edit-validator.ts";
+import { prepareSeriesEdit, seriesOccurrence } from "../../src/calendar/series-edit-validator.ts";
 
 const ny = "America/New_York";
 
@@ -167,7 +167,26 @@ it.each(["this", "following", "all"] as const)(
   (scope) => {
     const { selection, stored } = selected(master, timed("2026-03-08T02:30:00"));
     const target = { resize: true, day: "2026-03-08", clock: "05:00" };
-    const { value } = Result.getOrThrow(proposedSchedule(selection, stored, target, scope));
+
+    const { value, draft, zone } = Result.getOrThrow(
+      proposedSchedule(selection, stored, target, scope),
+    );
+
+    const prepared = Result.getOrThrow(
+      prepareSeriesEdit(
+        stored,
+        selection.occurrence,
+        scope,
+        draft,
+        zone,
+        "fridgedoor-11112222-1234-4abc-9abc-123456789abd",
+        value,
+      ),
+    );
+
+    expect(prepared.scope).toEqual(scope);
+    expect(prepared.patch?.end).toEqual(value.end);
+    expect(prepared.patch?.start).toEqual(scope === "this" ? value.start : undefined);
     const date = scope === "all" ? "2026-03-01" : target.day;
 
     expect(value.start).toEqual(timed(date + "T02:30:00"));
@@ -350,4 +369,16 @@ it("moves a multi-day event by date without changing its implicit span", () => {
     instant(occurrence.start, la).until(instant(occurrence.end, la), { largestUnit: "hours" })
       .hours,
   ).toBe(47);
+});
+
+it("refuses a move that would push the end beyond the last supported year", () => {
+  const { selection, stored } = selected(master, master.start);
+  expect(
+    proposedSchedule(
+      selection,
+      stored,
+      { day: "9999-12-31", clock: "23:55", resize: false },
+      "this",
+    ),
+  ).toEqual(Result.fail("Choose a date within the calendar’s range."));
 });
