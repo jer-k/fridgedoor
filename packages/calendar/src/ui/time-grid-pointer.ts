@@ -1,5 +1,3 @@
-/// <reference lib="dom" />
-
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount, UiSchema } from "effect/ui";
 import { DateString } from "../model-entry.ts";
@@ -17,6 +15,90 @@ export const TimeGridPointerResult = UiSchema.TaggedEnum({
   Dropped: { draft: Schema.NullOr(TimeGridChangeDraft) },
   OpenedDenseGroup: { day: DateString },
 });
+
+/** Structural browser ports keep the calendar's ES-only model and server consumers free of DOM globals. */
+interface GridInput {
+  readonly target: unknown;
+  readonly detail: number;
+  readonly key: string;
+  readonly defaultPrevented: boolean;
+  readonly cancelable: boolean;
+  composedPath(): readonly unknown[];
+  preventDefault(): void;
+  stopPropagation(): void;
+  stopImmediatePropagation(): void;
+}
+
+interface PointerEvent extends GridInput {
+  readonly pointerId: number;
+  readonly pointerType: string;
+  readonly button: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly isPrimary: boolean;
+}
+
+interface InputTarget {
+  addEventListener(
+    name: string,
+    listener: (event: PointerEvent) => void,
+    options?: boolean | { signal: unknown; passive?: boolean; capture?: boolean; once?: boolean },
+  ): void;
+  removeEventListener(
+    name: string,
+    listener: (event: PointerEvent) => void,
+    capture?: boolean,
+  ): void;
+}
+
+interface GridBox {
+  readonly dataset: Readonly<Record<string, string | undefined>>;
+  scrollTop: number;
+  scrollLeft: number;
+  closest(selector: string): GridBox | null;
+  querySelector(selector: string): GridBox | null;
+  querySelectorAll(selector: string): ArrayLike<GridBox>;
+  getBoundingClientRect(): {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+    width: number;
+    height: number;
+  };
+}
+
+interface InputScope {
+  abort(): void;
+  readonly signal: unknown;
+}
+
+interface GridWindow extends InputTarget {
+  readonly Element: new () => GridBox;
+  readonly ShadowRoot: new () => PointLookup;
+  readonly AbortController: new () => InputScope;
+  getComputedStyle(node: GridBox): { minBlockSize: string };
+  clearTimeout(timer?: number): void;
+  setTimeout(callback: () => void, delay: number): number;
+  requestAnimationFrame(callback: () => void): number;
+  cancelAnimationFrame(frame: number): void;
+}
+
+interface PointLookup {
+  elementFromPoint(x: number, y: number): GridBox | null;
+}
+
+interface GridRoot extends GridBox, InputTarget {
+  readonly ownerDocument: PointLookup & {
+    defaultView: GridWindow | null;
+    getSelection(): { removeAllRanges(): void } | null;
+  };
+  readonly isConnected: boolean;
+  getRootNode(): object;
+  hasPointerCapture?(pointerId: number): boolean;
+  setPointerCapture(pointerId: number): void;
+  releasePointerCapture(pointerId: number): void;
+}
 
 interface Pickup {
   readonly id: number;
@@ -40,7 +122,7 @@ const edgeZone = 28;
 
 const part = (name: string) => `[data-part="${name}"]`;
 
-function minuteAt(y: number, column: HTMLElement) {
+function minuteAt(y: number, column: GridBox) {
   const { height, top } = column.getBoundingClientRect();
 
   return ((y - top) * 1440) / height;
@@ -60,7 +142,7 @@ function edgeSpeed(point: number, start: number, end: number) {
 export const TrackTimeGridPointer = Mount.makeStream(
   "TrackTimeGridPointer",
   { args: { sources: Schema.Record(Schema.String, TimeGridChangeSource) } },
-  (root: HTMLElement, initial, changes) =>
+  (root: GridRoot, initial, changes) =>
     Stream.callback<typeof TimeGridPointerResult.Type>((queue) =>
       Effect.gen(function* () {
         const document = root.ownerDocument;
@@ -73,14 +155,14 @@ export const TrackTimeGridPointer = Mount.makeStream(
 
         let sources = initial.sources;
         let pickup: Pickup | null = null;
-        let listening: AbortController | undefined;
+        let listening: InputScope | undefined;
         let timer: number | undefined;
         let frame: number | undefined;
         let preview: typeof TimeGridChangeDraft.Type | null = null;
         let clickSuppression: (() => void) | undefined;
 
-        const closest = (element: Element | null, selector: string) => {
-          const match = element?.closest<HTMLElement>(selector);
+        const closest = (element: GridBox | null, selector: string) => {
+          const match = element?.closest(selector);
 
           return match?.closest("[data-calendar-root]") === root ? match : undefined;
         };
@@ -94,7 +176,7 @@ export const TrackTimeGridPointer = Mount.makeStream(
           );
         };
 
-        const fitsTarget = (target: HTMLElement) => {
+        const fitsTarget = (target: GridBox) => {
           const { width, height } = target.getBoundingClientRect();
           const header = root.querySelector(part("day-header"));
 
@@ -104,7 +186,7 @@ export const TrackTimeGridPointer = Mount.makeStream(
           return width >= minimum && height >= minimum;
         };
 
-        const openedDenseGroup = (event: MouseEvent) => {
+        const openedDenseGroup = (event: GridInput) => {
           const target = event.composedPath()[0];
 
           const button =
@@ -122,8 +204,8 @@ export const TrackTimeGridPointer = Mount.makeStream(
           emit(TimeGridPointerResult.OpenedDenseGroup({ day }));
         };
 
-        const allDayColumn = (strip: HTMLElement, x: number) =>
-          Array.from(strip.querySelectorAll<HTMLElement>(part("all-day-cell"))).find((column) => {
+        const allDayColumn = (strip: GridBox, x: number) =>
+          Array.from(strip.querySelectorAll(part("all-day-cell"))).find((column) => {
             const { left, right } = column.getBoundingClientRect();
 
             return left <= x && x < right;
@@ -184,8 +266,8 @@ export const TrackTimeGridPointer = Mount.makeStream(
           if (pickup?.active !== true || pickup.cancelled) return;
 
           const { point, item } = pickup;
-          const pane = root.querySelector<HTMLElement>(part(item.allDay ? "day-band" : "scroller"));
-          const horizontal = root.querySelector<HTMLElement>(part("frame"));
+          const pane = root.querySelector(part(item.allDay ? "day-band" : "scroller"));
+          const horizontal = root.querySelector(part("frame"));
 
           if (pane && horizontal) {
             const { top, bottom } = pane.getBoundingClientRect();
@@ -295,7 +377,7 @@ export const TrackTimeGridPointer = Mount.makeStream(
         const swallowClick = (id: number) => {
           clickSuppression?.();
 
-          const stop = new AbortController();
+          const stop = new view.AbortController();
 
           const clear = () => {
             stop.abort();
@@ -312,13 +394,7 @@ export const TrackTimeGridPointer = Mount.makeStream(
           view.addEventListener(
             "click",
             (event) => {
-              if (
-                event.detail === 0 ||
-                (event instanceof view.PointerEvent &&
-                  event.pointerId > 0 &&
-                  event.pointerId !== id)
-              )
-                return;
+              if (event.detail === 0 || (event.pointerId > 0 && event.pointerId !== id)) return;
 
               event.preventDefault();
               event.stopImmediatePropagation();
@@ -382,7 +458,7 @@ export const TrackTimeGridPointer = Mount.makeStream(
 
           const touch = event.pointerType === "touch";
 
-          const current = {
+          const current: Pickup = {
             id: event.pointerId,
             key,
             item,
@@ -397,7 +473,7 @@ export const TrackTimeGridPointer = Mount.makeStream(
           };
 
           pickup = current;
-          listening = new AbortController();
+          listening = new view.AbortController();
           const { signal } = listening;
 
           view.addEventListener("pointermove", moved, { capture: true, passive: false, signal });
@@ -457,14 +533,14 @@ export const TrackTimeGridPointer = Mount.makeStream(
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             root.addEventListener("pointerdown", pressed);
-            root.addEventListener("click", openedDenseGroup, true);
+            view.addEventListener("click", openedDenseGroup, true);
           }),
           () =>
             Effect.sync(() => {
               reset();
               clickSuppression?.();
               root.removeEventListener("pointerdown", pressed);
-              root.removeEventListener("click", openedDenseGroup, true);
+              view.removeEventListener("click", openedDenseGroup, true);
             }),
         );
 
