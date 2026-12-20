@@ -7,6 +7,7 @@ import type {
   WeekGroceriesReceipt,
   WeekGroceriesReview,
 } from "../../packages/domain/src/dinners.ts";
+import { defaultTodayWidgets } from "../../packages/domain/src/displays.ts";
 import type { SharedListDetail } from "../../packages/domain/src/lists.ts";
 import {
   OnceSchedule,
@@ -18,6 +19,31 @@ import { Effect, Layer, Schema } from "effect";
 import { McpClient, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
 import { cloudflareMcpURL } from "../../playwright.config.ts";
+
+test("keeps the optional rewards slot across legacy Today writes on workerd", async ({
+  request,
+}) => {
+  const id = crypto.randomUUID();
+  const path = `/api/displays/${id}/today-layout`;
+  const legacy = defaultTodayWidgets.filter((widget) => widget.id !== "rewards-progress");
+  const saved = { id, version: 0, customized: false, widgets: defaultTodayWidgets };
+  expect(await (await request.get(path)).json()).toEqual(saved);
+  const progress = { id: "rewards-progress", size: "wide", visible: true };
+  const updated = await request.put(path, { data: { version: 0, widgets: [progress, ...legacy] } });
+  expect(updated.status()).toBe(200);
+  const edit = { data: { version: 1, widgets: legacy.toReversed() } };
+
+  const expected = {
+    ...saved,
+    version: 2,
+    customized: true,
+    widgets: [progress, ...edit.data.widgets],
+  };
+
+  expect(await (await request.put(path, edit)).json()).toEqual(expected);
+  expect(await (await request.put(path, edit)).json()).toEqual(expected);
+  expect(await (await request.get(path)).json()).toEqual(expected);
+});
 
 test("serves and validates the household time zone without caching on workerd", async ({
   request,
