@@ -85,6 +85,8 @@ reusing an event UID, task ID or member ID cannot restore a link. An
 unchanged authoritative refresh preserves the links. Event and calendar
 deletion removes their links and leaves the chores intact.
 
+When replacing an event or undoing a replacement, [check the reviewed checklist revision](calendar-api.md#guard-departure-preparation-when-replacing-an-event) to avoid dropping a link added by another device.
+
 ## Check off or undo a linked slot
 
 Call `setCompletion` with

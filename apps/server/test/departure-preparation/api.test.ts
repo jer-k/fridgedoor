@@ -221,6 +221,34 @@ for (const database of databases) {
   );
 
   layer(server, { buildPerTest: true, excludeTestServices: true })(database.name, (it) => {
+    it.effect("restores a reviewed event and accepts a null checklist on a series", () =>
+      Effect.gen(function* () {
+        const { events } = yield* client;
+        const { created } = yield* seed();
+
+        const replace = (version: string, value: typeof created.value) =>
+          events.update({
+            params,
+            payload: { value, version, reviewedPreparationVersion: null },
+          });
+
+        const moved = yield* replace(created.version, {
+          event: { ...appointment, start: utc("2026-01-01T10:00:00Z") },
+          overrides: [],
+        });
+
+        const restored = yield* replace(moved.version, created.value);
+        assert.deepEqual(restored.value, created.value);
+
+        const series = yield* replace(restored.version, {
+          event: { ...appointment, rrule: { freq: "WEEKLY" } },
+          overrides: [],
+        });
+
+        assert.deepEqual((yield* replace(series.version, series.value)).value, series.value);
+      }),
+    );
+
     it.effect("checks the preparation revision on replacement and undo", () =>
       Effect.gen(function* () {
         const { departurePreparation, events } = yield* client;

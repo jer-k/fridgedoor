@@ -3,6 +3,7 @@ import { recurrenceKey } from "@fridgedoor/calendar/model";
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import {
   type CalendarUpdate,
+  type EventReplacement,
   type CalendarWrite,
   InvalidCalendarRequest,
   isEditableEvent,
@@ -14,6 +15,7 @@ import {
 import { Conflict } from "@fridgedoor/domain/shared";
 import { Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
+import { DeparturePreparationStore } from "../departure-preparation/store.ts";
 import { CalDavCalendars } from "../feeds/caldav-calendars.ts";
 import {
   mapCalDavCalendarErrors,
@@ -33,6 +35,7 @@ const makeCalendarService = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const store = yield* CalendarStore;
   const householdCalendars = yield* HouseholdCalendarStore;
+  const preparation = yield* DeparturePreparationStore;
   const subscriptions = yield* IcsSubscriptions;
   const google = yield* GoogleCalendars;
   const caldav = yield* CalDavCalendars;
@@ -119,6 +122,24 @@ const makeCalendarService = Effect.gen(function* () {
     return yield* subscriptions.refresh(calendarId).pipe(mapSubscriptionErrors);
   });
 
+  const replaceEvent = (
+    params: { readonly calendarId: string; readonly uid: string },
+    payload: typeof EventReplacement.Type,
+  ) =>
+    householdCalendars.writeEvents(
+      params.calendarId,
+      Effect.gen(function* () {
+        yield* requireSameId(payload.value.event.calendarId, params.calendarId);
+        yield* requireSameId(payload.value.event.uid, params.uid);
+
+        if (payload.reviewedPreparationVersion !== undefined) {
+          yield* preparation.requireReviewedVersion(params, payload.reviewedPreparationVersion);
+        }
+
+        return yield* store.updateEvent(payload.value, payload.version).pipe(mapStoreErrors);
+      }),
+    );
+
   const removeLocalEvent = (
     calendarId: string,
     uid: string,
@@ -200,7 +221,14 @@ const makeCalendarService = Effect.gen(function* () {
       }),
     );
 
-  return { createCalendar, updateCalendar, removeCalendar, refreshCalendar, removeLocalEvent };
+  return {
+    createCalendar,
+    updateCalendar,
+    removeCalendar,
+    refreshCalendar,
+    replaceEvent,
+    removeLocalEvent,
+  };
 });
 
 /**
