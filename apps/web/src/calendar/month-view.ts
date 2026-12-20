@@ -90,7 +90,7 @@ const Selection = Schema.Struct({
   snapshot: Occurrence,
 });
 
-const MonthViewMessage = UiSchema.TaggedEnum({
+export const MonthViewMessage = UiSchema.TaggedEnum({
   PressedDay: { day },
   PressedOverflow: { day },
   PressedOccurrence: { day, calendarId, occurrenceId },
