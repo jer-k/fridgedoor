@@ -33,3 +33,24 @@
     display: block;
   }
 }
+
+.time-grid-example-week[data-calendar-change-enabled] {
+  position: relative;
+
+  & [data-part="change-status"]:not(:empty) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    z-index: 4;
+    max-inline-size: 100%;
+    padding: 0.5em;
+    pointer-events: none;
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid currentColor;
+  }
+
+  & [data-part="change-marker"] {
+    border-block-start: 2px solid currentColor;
+  }
+}

@@ -170,13 +170,20 @@ export function TimeGridMarkup<M>(
   density: "wall" | "standard" = "standard",
   scrollFullWeek = false,
 ) {
-  const eventButton = (event: (typeof timeGrid.allDayEvents)[number]) =>
-    event
+  const eventButton = (event: (typeof timeGrid.allDayEvents)[number]) => {
+    const button = event
       .button(h.button.key(event.key))
       .children(
         event.allDay ? null : event.timePart(h.span).children(event.time),
         event.titlePart(h.span).children(event.title),
       );
+
+    return event.eventBox === undefined
+      ? button
+      : event
+          .eventBox(h.div.key(event.key))
+          .children(button, event.resizeHandle?.(h.button).children("↕"));
+  };
 
   const showStrip =
     timeGrid.allDayEvents.length > 0 ||
@@ -195,6 +202,7 @@ export function TimeGridMarkup<M>(
     .class(scrollWeek ? "time-grid-example-week" : undefined)
     .attr("data-density", density)
     .children(
+      timeGrid.previewStatus?.(h.div).children(timeGrid.previewLabel),
       timeGrid.scrollToNow(h.button).children(timeGrid.scrollToNowLabel),
       scrollWeek &&
         h.p
@@ -213,10 +221,13 @@ export function TimeGridMarkup<M>(
             showStrip &&
               timeGrid.allDayStrip(h.div).children(
                 timeGrid.allDayLabelPart(h.span).children(timeGrid.allDayLabel),
+                timeGrid.changeEnabled &&
+                  timeGrid.days.map(({ day, allDayCell }) => allDayCell(h.div.key(day))),
                 timeGrid.allDayEvents.map(eventButton),
                 timeGrid.days.map(({ day, overflow }) =>
                   overflow?.button(h.button.key(day)).children(overflow.label),
                 ),
+                timeGrid.allDayPreview?.(h.div),
               ),
           ),
           timeGrid.scroller(h.div).children(
@@ -228,10 +239,11 @@ export function TimeGridMarkup<M>(
                     labelPart(h.span.key(String(hour))).children(label),
                   ),
                 ),
-              timeGrid.days.map(({ day, column, slots, events, nowLine }) =>
+              timeGrid.days.map(({ day, column, slots, events, nowLine, changeMarker }) =>
                 column(h.div.key(day)).children(
                   slots.map(({ key, button }) => button(h.button.key(key))),
                   events.map(eventButton),
+                  changeMarker?.(h.div),
                   nowLine?.(h.div),
                 ),
               ),
