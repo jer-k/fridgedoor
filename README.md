@@ -80,6 +80,7 @@ including overlapping appointments.
 **People** shows one day in columns named for household members. Events follow their
 calendar’s owner. **Everyone** also shows ownerless calendars under **Shared / unassigned**.
 Within each column, all-day events come first and overlapping busy appointments are marked.
+During a repeated hour, clock labels include UTC offsets to distinguish the two times.
 On narrow screens the columns wrap into rows. Open a specific day with
 `/calendar?calendarView=people&date=2026-12-12`.
 

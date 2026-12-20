@@ -101,22 +101,30 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
     timeZone,
   });
 
+  const repeated = (value: Temporal.ZonedDateTime) => {
+    const local = value.toPlainDateTime();
+    const first = local.toZonedDateTime(timeZone, { disambiguation: "earlier" });
+    const last = local.toZonedDateTime(timeZone, { disambiguation: "later" });
+
+    return !first.equals(last);
+  };
+
   const time = ({ occurrence, continuesBefore, continuesAfter }: LayoutItem) => {
     if (!("startInstant" in occurrence))
       return continuesBefore || continuesAfter ? "All day · Continues" : "All day";
 
     const { startInstant, endInstant } = occurrence;
-    const start = Date.parse(startInstant);
-    const end = Date.parse(endInstant);
-    const startOffset = Temporal.Instant.from(startInstant).toZonedDateTimeISO(timeZone).offset;
-    const endOffset = Temporal.Instant.from(endInstant).toZonedDateTimeISO(timeZone).offset;
-    const formatter = startOffset === endOffset ? clock : offsetClock;
+    const start = Temporal.Instant.from(startInstant).toZonedDateTimeISO(timeZone);
+    const end = Temporal.Instant.from(endInstant).toZonedDateTimeISO(timeZone);
 
-    const clockPart = (instant: string, millis: number) =>
-      h.time
+    const clockPart = (instant: string, value: Temporal.ZonedDateTime) => {
+      const formatter = start.offset !== end.offset || repeated(value) ? offsetClock : clock;
+
+      return h.time
         .class("calendar-people-clock")
         .attr("datetime", instant)
-        .children(formatter.format(millis));
+        .children(formatter.format(value.epochMilliseconds));
+    };
 
     if (continuesBefore && continuesAfter) return "Continues all day";
 
@@ -124,7 +132,7 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
 
     if (continuesAfter) return ["From ", clockPart(startInstant, start), " · Continues"];
 
-    if (start === end) return clockPart(startInstant, start);
+    if (startInstant === endInstant) return clockPart(startInstant, start);
 
     return [clockPart(startInstant, start), " – ", clockPart(endInstant, end)];
   };

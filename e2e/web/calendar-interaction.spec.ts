@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Schema } from "effect";
-import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
+import { UtcValue, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { StoredEvent } from "../../packages/domain/src/calendar.ts";
 import { DeparturePreparation } from "../../packages/domain/src/departure-preparation.ts";
 import { test as base } from "../support/isolated-household.ts";
@@ -144,6 +144,80 @@ test("opens People at 320px wall density and 820px with touch and keyboard @phon
   await page.keyboard.press("Escape");
   await expect(rehearsalDetails).toHaveCount(0);
   await expect(rehearsal).toBeFocused();
+});
+
+test.describe("People during the repeated hour", () => {
+  test.use({ timezoneId: "America/Los_Angeles", locale: "en-US" });
+
+  test("opens each same-name check-in by its offset and returns focus on a narrow wall", async ({
+    page,
+    request,
+    emptyHousehold,
+    schedule,
+  }) => {
+    const date = "2026-11-01";
+    const name = "Night check-in";
+
+    const visits = [
+      ["08", "GMT-7"],
+      ["09", "GMT-8"],
+    ] as const;
+
+    for (const [hour] of visits) {
+      await expect(
+        await request.post(`${emptyHousehold}/api/calendars/home/events`, {
+          data: {
+            event: {
+              calendarId: "home",
+              uid: `visit-${hour}`,
+              title: name,
+              start: UtcValue.make({ value: `${date}T${hour}:10:00Z` }),
+              duration: "PT20M",
+            },
+            overrides: [],
+          },
+        }),
+      ).toBeOK();
+    }
+
+    await page.setViewportSize({ width: 320, height: 740 });
+    const url = new URL(schedule.pageUrl);
+    url.searchParams.set("date", date);
+    url.searchParams.set("density", "wall");
+    url.searchParams.set("calendarView", "people");
+    await page.goto(url.href);
+
+    const entries = page.getByRole("button", { name: /Night check-in/u });
+    await expect(entries).toHaveCount(2);
+    await expect(page.getByText(/Overlap/u)).toHaveCount(0);
+
+    for (const [hour, offset] of visits) {
+      const button = page.getByRole("button", {
+        name: `1:10 AM ${offset} – 1:30 AM ${offset} ${name} Home`,
+        exact: true,
+      });
+
+      await expect(button).toBeVisible();
+      expect(
+        await button.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().right <= document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+
+      if (hour === "08") await button.tap();
+      else await button.press("Enter");
+      const dialog = page.getByRole("dialog", { name, exact: true });
+      await expect(dialog).toContainText(offset);
+      await expect(dialog.getByText("1:10 AM", { exact: true })).toHaveAttribute(
+        "datetime",
+        `${date}T${hour}:10:00Z`,
+      );
+      await page.keyboard.press("Escape");
+      await expect(button).toBeFocused();
+    }
+  });
 });
 
 async function readEvent(request: APIRequestContext, url: string) {

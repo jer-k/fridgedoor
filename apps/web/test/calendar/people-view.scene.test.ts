@@ -82,11 +82,17 @@ it.effect("marks chained and nested conflicts using half-open busy intervals", (
 
 it.effect("uses actual instants through the fall-back hour and labels continued events", () =>
   Effect.gen(function* () {
+    const checkIn = (id: string, hour: string) => {
+      const visit = event(id, `${hour}:10`, `${hour}:30`);
+
+      return { ...visit, event: { ...visit.event, title: "Check-in" } };
+    };
+
     const scene = yield* HtmlScene.make(Schedule, {
       occurrences: [
         timed("Overnight trip", "2026-11-01T06:30:00Z", "2026-11-01T07:30:00Z"),
-        event("Early check-in", "08:10", "08:30"),
-        event("Late check-in", "09:10", "09:30"),
+        checkIn("early", "08"),
+        checkIn("late", "09"),
         event("Clock change", "08:45", "09:05"),
         timed("Night shift", "2026-11-02T07:30:00Z", "2026-11-02T08:30:00Z"),
       ],
@@ -95,8 +101,9 @@ it.effect("uses actual instants through the fall-back hour and labels continued 
     scene.expect(button(/Overnight trip/u)).toHaveText(/^Until 12:30 AM/u);
     scene.expect(button(/Night shift/u)).toHaveText(/^From 11:30 PM · Continues/u);
     scene.expect(button(/Clock change/u)).toHaveText(/1:45 AM GMT-7 – 1:05 AM GMT-8/u);
-    scene.expect(button(/Early check-in/u)).toHaveText(/^1:10 AM – 1:30 AM/u);
-    scene.expect(button(/Late check-in/u)).toHaveText(/^1:10 AM – 1:30 AM/u);
+    scene.expect(button(/1:10 AM GMT-7 – 1:30 AM GMT-7.*Check-in/u)).toExist();
+    scene.expect(button(/1:10 AM GMT-8 – 1:30 AM GMT-8.*Check-in/u)).toExist();
+    scene.expect(button(/GMT.*Night shift/u)).toBeAbsent();
     scene.expect(button(/Overlap/u)).toBeAbsent();
   }),
 );
