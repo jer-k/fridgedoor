@@ -737,6 +737,12 @@ Each day exposes `eventColumnCount`, the largest number of simultaneous timed
 event columns on that day, or zero on a day with no timed events. A consumer
 can use this count to reserve space for touch targets in a custom layout.
 
+Timed entries expose `startTime`, the localized start clock in the grid's
+zone, alongside the full `time` label. The `short` flag means the visible
+interval takes up less than two thirds of a slot. A wrapper can use these
+fields to place a compact label beside an interval while keeping the full
+time in the accessible name.
+
 Set `fitTimedEvents: true` to summarize clusters of overlapping appointments
 whose lanes are too narrow. Render each day's `laneMeasure` on a span inside
 its `column`. The measurement uses the column's width after subtracting
