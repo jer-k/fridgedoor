@@ -250,6 +250,8 @@ function timedProposal(
   const outside = "Choose a date within the calendar’s range.";
 
   if (!requestedSlot) return Result.fail(outside);
+
+  if (isDateValue(requestedSlot)) return Result.fail(invalidSeriesTarget);
   let first = target.resize ? start : requestedSlot;
 
   if (series && requestedSlot._tag !== start._tag) return Result.fail(invalidSeriesTarget);
@@ -281,21 +283,26 @@ function timedProposal(
 
   if (
     !last ||
-    (whole &&
-      (timedValueAt(template, requestedEnd, zone) === undefined ||
-        timedValueAt(start, requestedEnd, zone) === undefined))
+    timedValueAt(first, lastInstant, zone) === undefined ||
+    timedValueAt(requestedSlot, requestedEnd, zone) === undefined ||
+    (whole && timedValueAt(template, requestedEnd, zone) === undefined)
   )
     return Result.fail(outside);
 
   const implicit =
     duration === undefined ? { ...details, start: first } : { ...details, start: first, duration };
 
+  const nominalEnd = (at: Temporal.Instant) =>
+    duration === undefined
+      ? at
+      : at.toZonedDateTimeISO(seriesEditorZone(implicit, zone)).add(duration).toInstant();
+
   const value =
     !target.resize &&
     scope !== "this" &&
     end === undefined &&
-    instant(endAt(implicit, first, zone), zone).equals(lastInstant) &&
-    instant(endAt(implicit, requestedSlot, zone), zone).equals(requestedEnd)
+    nominalEnd(firstInstant).equals(lastInstant) &&
+    nominalEnd(requestedStart).equals(requestedEnd)
       ? implicit
       : { ...details, start: first, end: last };
 

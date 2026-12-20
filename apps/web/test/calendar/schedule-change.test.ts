@@ -391,28 +391,59 @@ it.each(["this", "all"] as const)(
   },
 );
 
-it("checks the selected slot’s local end even if the UTC end still fits", () => {
-  const zone = "Asia/Tokyo";
+it.each(["this", "following", "all", "one-off"] as const)(
+  "checks the local end for %s even if the UTC end still fits",
+  (scope) => {
+    const zone = "Asia/Tokyo";
 
-  const { selection, stored } = selected(
-    {
+    const event = {
       uid,
       calendarId: "family",
       title: "Train",
       start: timed("2026-03-01T10:00:00", zone),
       end: UtcValue.make({ value: "2026-03-01T02:00:00Z" }),
-      rrule: { freq: "WEEKLY" },
-    },
-    timed("2026-03-15T10:00:00", zone),
+    };
+
+    const { selection, stored } =
+      scope === "one-off"
+        ? selected(event, event.start, zone)
+        : selected(
+            { ...event, rrule: { freq: "WEEKLY" } },
+            timed("2026-03-15T10:00:00", zone),
+            zone,
+          );
+
+    const move = (clock: string) =>
+      proposedSchedule(
+        selection,
+        stored,
+        { day: "9999-12-31", clock, resize: false },
+        scope === "one-off" ? "this" : scope,
+      );
+
+    expect(Result.isSuccess(move("22:55"))).toBe(true);
+    expect(move("23:55")).toEqual(Result.fail("Choose a date within the calendar’s range."));
+  },
+);
+
+it("preserves a 23-hour move even when the nominal day would exceed year 9999", () => {
+  const zone = "Europe/Paris";
+  const start = timed("2026-03-28T10:00:00", zone);
+
+  const { selection, stored } = selected(
+    { uid, calendarId: "family", title: "Stopover", start, duration: "P1D" },
+    start,
     zone,
   );
 
-  expect(
+  const moved = Result.getOrThrow(
     proposedSchedule(
       selection,
       stored,
-      { day: "9999-12-31", clock: "23:55", resize: false },
-      "all",
+      { day: "9999-12-31", clock: "00:30", resize: false },
+      "this",
     ),
-  ).toEqual(Result.fail("Choose a date within the calendar’s range."));
+  );
+
+  expect(moved.value.end).toEqual(timed("9999-12-31T23:30:00", zone));
 });
