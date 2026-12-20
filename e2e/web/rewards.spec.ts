@@ -177,7 +177,7 @@ test("requires a fresh confirmation after a second tap and a change during a dis
   const review = button("Review redemption");
   const spend = button("Spend stars");
   await expect(review).toBeEnabled();
-  await review.press("Enter");
+  await review.tap();
   await expect(spend).toBeEnabled();
 
   const tapPoint = await spend.evaluate((el) => {
