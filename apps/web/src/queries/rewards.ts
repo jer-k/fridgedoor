@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { RewardsApi } from "../services/api.ts";
 
-class RewardsReadFailed extends Schema.TaggedError<
+export class RewardsReadFailed extends Schema.TaggedError<
   RewardsReadFailed,
   { readonly brand: unique symbol }
 >()("RewardsReadFailed", {}) {}

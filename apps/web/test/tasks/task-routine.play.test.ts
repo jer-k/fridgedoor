@@ -11,8 +11,10 @@ import {
   WriteRoutineStep,
 } from "../../src/tasks/task-routine.ts";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
+import { longReward } from "../rewards/rewards-progress.cases.ts";
 import {
   boardFake,
+  boardRewards,
   boardProps,
   chores,
   day,
@@ -47,6 +49,7 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
   > = [];
 
   const layers = Layer.mergeAll(
+    boardRewards,
     ListMembers.toLayer(() => Effect.succeed(household)),
     GetTaskRoutine.toLayer((query) => {
       const slot = {
@@ -173,6 +176,7 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
+          boardRewards,
           ListMembers.toLayer(() => Effect.succeed(household)),
           GetTaskRoutine.toLayer((query) => {
             const occurrence = exampleOccurrence("Brush teeth", { day: query.day });
@@ -217,5 +221,15 @@ it.effect("opens the opt-in dialog through TaskBoardNoDeps with synthetic servic
     yield* play.expect(HtmlLocator.role("dialog", { name: "Today’s routine" })).toExist();
     yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
     yield* play.expect(Locator.text("You have no personal steps today.")).toExist();
+    yield* play.expect(Locator.text("2 stars available")).toExist();
+    yield* play.click(HtmlLocator.role("button", { name: "Browse rewards" }));
+    yield* play
+      .expect(Locator.inside(HtmlLocator.role("list"), Locator.text(longReward.name)))
+      .toExist();
+
+    yield* play.click(HtmlLocator.role("button", { name: "Change person" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Max" }));
+    yield* play.expect(Locator.text(longReward.name)).toBeAbsent();
+    yield* play.expect(Locator.text("You don’t have a reward goal yet.")).toExist();
   }).pipe(Effect.provide(Layer.merge(boardFake(chores), TestHost.layer()))),
 );

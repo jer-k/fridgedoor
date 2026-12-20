@@ -450,7 +450,7 @@ export const TodayDashboardNoDeps = Html.component({
   }),
   message: Message,
   events: TodayFilterEvents,
-  slots: ["kitchenTimers", "announcements", "layoutEditor", "layoutFeedback"],
+  slots: ["kitchenTimers", "announcements", "rewardsProgress", "layoutEditor", "layoutFeedback"],
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
@@ -1185,7 +1185,10 @@ export const TodayDashboardNoDeps = Html.component({
       agenda,
       chores: schedule.blockedMember ? null : choresWidget,
       announcements,
-      "rewards-progress": null,
+      "rewards-progress":
+        memberId === null || (roster !== undefined && hasMember(roster, memberId))
+          ? h.slots.rewardsProgress
+          : null,
     } satisfies Readonly<
       Record<
         typeof TodayWidgetId.Type,

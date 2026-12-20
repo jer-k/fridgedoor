@@ -27,6 +27,7 @@ import {
 } from "../../src/tasks/task-routine.ts";
 import { DeleteTask, SaveTask } from "../../src/tasks/task-editor.ts";
 import { DeleteView, SaveView } from "../../src/tasks/task-view-editor.ts";
+import { progressAccount, rewardsProgressReads } from "../rewards/rewards-progress.cases.ts";
 
 export const day = "2026-12-01";
 
@@ -40,6 +41,20 @@ export const household: ReadonlyArray<typeof Member.Type> = [
   { id: "sam", name: "Sam", colour: "#167586", version: "1" },
   { id: "rosa", name: "Rosa", colour: "#b45334", version: "1" },
 ];
+
+export const boardRewards = rewardsProgressReads(({ memberId }) =>
+  Effect.succeed(
+    memberId === progressAccount.memberId
+      ? progressAccount
+      : {
+          ...progressAccount,
+          memberId,
+          memberName: household.find(({ id }) => id === memberId)?.name ?? memberId,
+          memberIncarnation: memberId,
+          goal: null,
+        },
+  ),
+);
 
 export const personView: TaskView = {
   id: "by-person",
@@ -208,6 +223,7 @@ export const boardFake = (
       const reject = (reason: string) => Effect.fail(EditorWriteError.Rejected({ reason }));
 
       return Layer.mergeAll(
+        boardRewards,
         ListMembers.toLayer(() => Effect.succeed(members)),
         ListTaskViews.toLayer(() => Effect.sync(() => currentViews)),
         ListTasks.toLayer(() => Effect.sync(() => tasks)),

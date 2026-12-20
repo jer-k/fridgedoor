@@ -10,6 +10,7 @@ import { TodayAnnouncements } from "../announcements/today-announcements.ts";
 import { DisplayClient, DisplayReadFailed, readDisplayId } from "../display/display-preferences.ts";
 import { TodayLayoutEditor } from "../display/today-layout-editor.ts";
 import { KitchenTimers } from "../kitchen-timers/kitchen-timers.ts";
+import { RewardsProgress } from "../rewards/rewards-progress.ts";
 import { AppRoute } from "../routes.ts";
 import { TodayDashboard, TodayFilterEvents } from "../today/today-dashboard.ts";
 
@@ -162,6 +163,12 @@ export const TodayPageNoDeps = Html.component({
       slots: {
         kitchenTimers,
         announcements,
+        rewardsProgress: widgets?.some(({ id, visible }) => id === "rewards-progress" && visible)
+          ? RewardsProgress(h, {
+              key: JSON.stringify(member ?? null),
+              props: { memberId: member ?? null, mode: "today", density },
+            })
+          : null,
         layoutEditor: TodayLayoutEditor(h, {
           props: {
             layout: editableLayout,

@@ -2,6 +2,7 @@ import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
+import { GetMemberRewards } from "#queries/rewards";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
 import { Id } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
@@ -18,6 +19,7 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
+import { RewardsProgressNoDeps, rewardsProgressLayer } from "../rewards/rewards-progress.ts";
 import { MembersApi, TasksApi } from "../services/api.ts";
 import { dayLabel, localDay } from "./board-time.ts";
 import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
@@ -107,7 +109,12 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
     args: StepAction.fields,
     success: TaskRoutineMessage,
     error: Schema.Literal("time-zone-changed"),
-    invalidates: () => [...routineQueries, ListTaskOccurrences, GetHouseholdTimeZone],
+    invalidates: () => [
+      ...routineQueries,
+      ListTaskOccurrences,
+      GetHouseholdTimeZone,
+      GetMemberRewards,
+    ],
   },
 ) {
   static readonly layer = this.toLayer(
@@ -595,6 +602,12 @@ export const TaskRoutineNoDeps = Routine.make({
                       : selected === undefined
                         ? personPicker()
                         : renderRoutine(),
+                  model.open &&
+                    selected !== undefined &&
+                    RewardsProgressNoDeps(h, {
+                      key: JSON.stringify([selected.id, selected.version]),
+                      props: { memberId: selected.id, mode: "routine", density },
+                    }),
                 ),
             ),
           ),
@@ -607,6 +620,7 @@ export const taskRoutineLayer = Layer.mergeAll(
   GetTaskRoutine.layer,
   RefreshRoutine.layer,
   WriteRoutineStep.layer,
+  rewardsProgressLayer,
 );
 
 export const TaskRoutine = TaskRoutineNoDeps.pipe(
