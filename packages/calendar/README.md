@@ -760,10 +760,11 @@ wall-clock range covered by its intervals. To translate the captions, set
 `labels.groupedEvents` with a `{count}` placeholder and
 `labels.groupedEventsA11y` with `{events}`, `{range}` and `{date}`.
 Use the `groupKey` in `PressedDay` to return dialog focus to that group button.
-If the group disappears while the dialog is open, use the matching day
-header as the fallback. If a focused event joins a group as the grid
-updates, focus moves to the group button. If a focused group disappears,
-focus moves to the day header.
+If an event dialog's opener joins a group, find the group whose `intervals`
+include the opener's key. Use the matching day header if the opener and its
+group are both absent. When a focused event or resize handle joins a group
+as the grid updates, focus moves to the group button. If a focused group
+disappears, focus moves to the day header.
 
 By default the grid never scrolls horizontally. Day columns share the available width
 equally, so horizontal gestures stay free for a Pager. A comfortable width

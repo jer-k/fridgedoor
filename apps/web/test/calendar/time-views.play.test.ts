@@ -1,0 +1,208 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
+import { CalendarReadFailed, GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
+import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
+import { GetEventTravel } from "#queries/travel";
+import { PreparationUnavailable } from "@fridgedoor/domain/departure-preparation";
+import { expect, it } from "@effect/vitest";
+import { Effect, Layer } from "effect";
+import { Component, Router } from "effect/ui";
+import { BrowserHost } from "effect/ui/html";
+import { HtmlLocator } from "effect/ui/html/testing";
+import { Window } from "happy-dom";
+import { vi } from "vitest";
+import {
+  ChangeEventPreparation,
+  RefreshEventPreparation,
+} from "../../src/calendar/event-preparation-editor.ts";
+import { SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
+import { CalendarTimeViewsNoDeps } from "../../src/calendar/time-views.ts";
+import { AppRoute } from "../../src/routes.ts";
+import { household } from "../tasks/board-fixtures.ts";
+import { timed } from "../today/today-fixtures.ts";
+
+const date = "2026-11-01";
+
+const props = {
+  date,
+  dayCount: 1,
+  view: "day",
+  route: AppRoute.Calendar({ search: { date, calendarView: "day" } }),
+  timeZone: "UTC",
+  locale: "en-US",
+  members: household,
+  calendars: [
+    {
+      value: { id: "family", name: "Family calendar", colour: "#27634c", timeZone: "UTC" },
+      ownerId: "ada",
+      source: "local",
+      version: "1",
+    },
+  ],
+} as const;
+
+const practice = timed("Practice", `${date}T09:00:00Z`, `${date}T10:00:00Z`);
+
+const overlapping = [
+  timed("Breakfast", `${date}T07:00:00Z`, `${date}T08:00:00Z`),
+  timed("Pick-up", `${date}T07:15:00Z`, `${date}T08:15:00Z`),
+  practice,
+  timed("Lesson", `${date}T09:15:00Z`, `${date}T10:15:00Z`),
+];
+
+const practiceButton = /, Practice$/u;
+
+const practiceGroup = /^2 events, 9:00\sAM/u;
+
+const Day = CalendarTimeViewsNoDeps.pipe(
+  Component.provide(
+    Layer.mergeAll(
+      Router.memory({ routes: AppRoute, url: AppRoute.print(props.route) }),
+      ListEventOccurrences.toLayer(({ members }) =>
+        Effect.succeed(members?.[0] === "max" ? [] : overlapping),
+      ),
+      GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      GetDeparturePreparation.toLayer(() =>
+        Effect.succeed(PreparationUnavailable.make({ reason: "noTravel" })),
+      ),
+      ListPreparationChoices.toLayer(() => Effect.die("Unexpected preparation choices read")),
+      ChangeEventPreparation.toLayer(() => Effect.die("Unexpected preparation change")),
+      SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation completion")),
+      RefreshEventPreparation.layer,
+      GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
+    ),
+  ),
+);
+
+const mountDay = Effect.gen(function* () {
+  const window = new Window();
+  const simulatedDocument: unknown = window.document;
+
+  // SAFETY: Happy DOM implements the document APIs used by the browser host and locators.
+  const document = simulatedDocument as Document;
+  const style = document.createElement("style");
+  const container = document.createElement("div");
+  style.textContent =
+    '[data-part="lane-measure"] { inline-size: 90px; padding-inline-start: 20px; }';
+  document.head.append(style);
+  document.body.append(container);
+
+  const width = vi.spyOn(window.HTMLElement.prototype, "clientWidth", "get").mockReturnValue(240);
+  const measurements = new Set<() => void>();
+
+  class MeasuredResizeObserver extends window.ResizeObserver {
+    constructor(private readonly report: () => void) {
+      super();
+    }
+
+    override observe(node?: Element) {
+      if (node?.matches(`[data-part="day-column"][data-calendar-day="${date}"]`))
+        measurements.add(this.report);
+    }
+
+    override disconnect() {
+      measurements.delete(this.report);
+    }
+  }
+
+  Object.defineProperty(window, "ResizeObserver", { value: MeasuredResizeObserver });
+  vi.stubGlobal("ResizeObserver", MeasuredResizeObserver);
+  vi.stubGlobal("CSS", window.CSS);
+  yield* Effect.addFinalizer(() =>
+    Effect.promise(async () => {
+      width.mockRestore();
+      vi.unstubAllGlobals();
+      await window.happyDOM.close();
+    }),
+  );
+
+  const root = yield* BrowserHost.mountEffect(Day, props, container, { head: false });
+
+  yield* Effect.promise(() => expect.poll(() => measurements.size).toBe(1));
+
+  const button = (name: string | RegExp, hidden = false) =>
+    HtmlLocator.getByRole(container, "button", { name, hidden });
+
+  const hasButton = (name: string | RegExp, hidden = false) =>
+    Effect.promise(() =>
+      expect
+        .poll(() => HtmlLocator.queryAllByRole(container, "button", { name, hidden }))
+        .toHaveLength(1),
+    );
+
+  const resize = (pixels: number) => {
+    width.mockReturnValue(pixels);
+    measurements.forEach((measure) => measure());
+  };
+
+  const hideEvents = () =>
+    root.setProps({
+      ...props,
+      route: AppRoute.Calendar({ search: { ...props.route.search, member: "max" } }),
+    });
+
+  return { document, button, hasButton, resize, hideEvents };
+});
+
+it.effect("returns event details focus to the opener, its new group, or the day header", () =>
+  Effect.gen(function* () {
+    const { document, button, hasButton, resize, hideEvents } = yield* mountDay;
+
+    const open = Effect.gen(function* () {
+      yield* hasButton(practiceButton);
+      const opener = button(practiceButton);
+      opener.focus();
+      opener.click();
+      yield* Effect.promise(() =>
+        expect
+          .poll(() => HtmlLocator.queryAllByRole(document, "dialog", { name: "Practice" }))
+          .toHaveLength(1),
+      );
+      const dialog = HtmlLocator.getByRole(document, "dialog", { name: "Practice" });
+      const close = HtmlLocator.getByRole(dialog, "button", { name: "Close" });
+      yield* Effect.promise(() => expect.poll(() => document.activeElement === close).toBe(true));
+
+      return { opener, close };
+    });
+
+    const ordinary = yield* open;
+    ordinary.close.click();
+    yield* Effect.promise(() =>
+      expect.poll(() => document.activeElement === ordinary.opener).toBe(true),
+    );
+
+    const regrouped = yield* open;
+    resize(110);
+    yield* hasButton(practiceGroup, true);
+    expect(regrouped.opener.isConnected).toBe(false);
+    const group = button(practiceGroup, true);
+    regrouped.close.click();
+    yield* Effect.promise(() => expect.poll(() => document.activeElement === group).toBe(true));
+
+    resize(240);
+    yield* open;
+    hideEvents();
+    yield* Effect.promise(() =>
+      expect
+        .poll(() => document.activeElement?.getAttribute("aria-label"))
+        .toBe("Sunday, November 1, 2026"),
+    );
+  }),
+);
+
+it.effect("moves focus from a resize handle to its group when overlap changes", () =>
+  Effect.gen(function* () {
+    const { document, button, hasButton, resize } = yield* mountDay;
+    yield* hasButton("Resize Practice");
+    const handle = button("Resize Practice");
+    expect(button(practiceButton).tabIndex).toBe(-1);
+    handle.focus();
+    expect(document.activeElement === handle).toBe(true);
+
+    resize(110);
+    yield* hasButton(practiceGroup);
+    const group = button(practiceGroup);
+    yield* Effect.promise(() => expect.poll(() => document.activeElement === group).toBe(true));
+    expect(group.tabIndex).toBe(0);
+  }),
+);

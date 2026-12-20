@@ -27,8 +27,8 @@ export type TimeGridOptions<M> = View.Child.Options<
   readonly pagedSchedule?: boolean;
   /** Attach a ref to each date header or slot for focus after the owning pager moves. */
   readonly focusRef?: (day: string, minutes?: number) => Renderer.Ref<HTMLButtonElement>;
-  /** Restore the grouped button or its day header when a live update has split the group. */
-  readonly groupFinalFocus?: {
+  /** Restore a dialog opener, the group containing it, or its day header. */
+  readonly detailsFinalFocus?: {
     readonly day: string;
     readonly key: string;
     readonly dialogId: string;
@@ -40,12 +40,35 @@ export type TimeGridOptions<M> = View.Child.Options<
 type GridParts = Component.Headless.Parts<typeof CalendarTimeGrid>;
 
 function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions<M>) {
-  const { pagedSchedule, focusRef, detailTriggerId, groupFinalFocus } = options;
+  const { pagedSchedule, focusRef, detailTriggerId, detailsFinalFocus } = options;
+  const { days } = grid;
+
+  const finalFocusDay = days.find(({ day }) => day === detailsFinalFocus?.day);
+
+  const finalFocusKey = (() => {
+    if (detailsFinalFocus === undefined || finalFocusDay === undefined) return undefined;
+
+    const { day, events, eventGroups } = finalFocusDay;
+    const { key } = detailsFinalFocus;
+
+    if (
+      events.some((event) => event.key === key) ||
+      grid.allDayEvents.some((event) => event.key === key)
+    )
+      return key;
+
+    return (
+      eventGroups.find(
+        (group) => group.key === key || group.intervals.some((item) => item.key === key),
+      )?.key ?? JSON.stringify([day])
+    );
+  })();
 
   const opener = (key: string, target: string) =>
     h.button.key(key).attrs({
       id: detailTriggerId?.(target),
       "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
+      "data-final-focus": target === finalFocusKey ? detailsFinalFocus?.dialogId : undefined,
     });
 
   const dateButton = (key: string, day: string, minutes?: number) => {
@@ -95,8 +118,6 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
         );
   };
 
-  const { days } = grid;
-
   const tracks = days.map(
     ({ eventColumnCount }) =>
       `minmax(calc(var(--fd-calendar-column-unit) + ${Math.max(1, eventColumnCount)} * var(--fd-time-grid-event-lane)), 1fr)`,
@@ -119,16 +140,8 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
               grid
                 .dayHeaders(h.div)
                 .children(
-                  days.map(({ day, header, label, eventGroups }) =>
-                    header(
-                      dateButton(day, day).attr(
-                        "data-final-focus",
-                        groupFinalFocus?.day === day &&
-                          !eventGroups.some(({ key }) => key === groupFinalFocus.key)
-                          ? groupFinalFocus.dialogId
-                          : undefined,
-                      ),
-                    ).children(label),
+                  days.map(({ day, header, label }) =>
+                    header(dateButton(day, day)).children(label),
                   ),
                 ),
               showAllDay &&
@@ -173,14 +186,7 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
                       events.map((event) => eventButton(event)),
                       eventGroups.flatMap(({ key, label, button, intervals }) => [
                         ...intervals.map((interval) => interval.part(h.span.key(interval.key))),
-                        button(
-                          opener(key, key).attr(
-                            "data-final-focus",
-                            groupFinalFocus?.key === key && groupFinalFocus.day === day
-                              ? groupFinalFocus.dialogId
-                              : undefined,
-                          ),
-                        ).children(h.span.children(label)),
+                        button(opener(key, key)).children(h.span.children(label)),
                       ]),
                       nowLine?.(h.div),
                       changeMarker?.(h.div),

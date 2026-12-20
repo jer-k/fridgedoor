@@ -204,6 +204,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
       const title = occurrence.event.title?.trim() || "Untitled event";
       const selected = selectedEvent === occurrenceKey(target);
       const source = sources[key];
+      const timedTarget = props.fitTimedEvents === true && !item.allDay ? key : undefined;
 
       const past =
         "endInstant" in occurrence
@@ -236,9 +237,13 @@ export const TimeGridNoDeps = TimeGridDef.make({
                   .attrs({
                     "data-part": "resize-handle",
                     "data-calendar-change-key": key,
+                    "data-calendar-timed-target": timedTarget,
                     "aria-label": `${labels?.resize ?? "Resize"} ${title}`,
                     type: "button",
                   })
+                  .on("focus", () =>
+                    timedTarget === undefined ? undefined : TimeGridMessage.FocusedTarget({ key }),
+                  )
                   .on("click", TimeGridMessage.PressedResize(target)),
               ),
         button: targetPart(
@@ -247,8 +252,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
           {
             "data-part": "event",
             "data-calendar-occurrence": identity(occurrence),
-            "data-calendar-timed-target":
-              props.fitTimedEvents === true && !item.allDay ? key : undefined,
+            "data-calendar-timed-target": timedTarget,
             "data-calendar-change-key": source?.move === undefined ? undefined : key,
             "data-calendar-density-day": interactive ? target.day : undefined,
             "data-all-day": flag(item.allDay),

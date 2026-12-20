@@ -85,7 +85,7 @@ function matchesQuery(left: OccurrenceQuery, right: OccurrenceQuery) {
 const SelectionFields = Schema.Struct({
   day: CalendarDate,
   trigger: Schema.String,
-  groupKey: Schema.optional(Schema.String),
+  retargetFocus: Schema.optional(Schema.Boolean),
   occurrence: Schema.optional(Schema.String),
 });
 
@@ -159,9 +159,15 @@ const TimeViewModel = Schema.Struct({
   engaged: Schema.NullOr(
     Schema.Struct({ day: CalendarDate, calendarId: Schema.String, occurrenceId: Schema.String }),
   ),
-  closingGroup: Schema.NullOr(Schema.Struct({ day: CalendarDate, key: Schema.String })),
+  closingFocus: Schema.NullOr(Schema.Struct({ day: CalendarDate, key: Schema.String })),
   returnToGrid: Schema.Boolean,
 });
+
+function detailFocusTarget(selection: typeof Selection.Type | null, zone: string) {
+  return selection?.retargetFocus === true && selection.openerZone === zone
+    ? { day: selection.day, key: selection.trigger }
+    : null;
+}
 
 function reconciledTimeDetails(
   model: typeof TimeViewModel.Type,
@@ -210,7 +216,7 @@ function reconciledTimeDetails(
     ...selection,
     day,
     trigger: day === selection.day ? selection.trigger : targetKey(day),
-    groupKey: day === selection.day ? selection.groupKey : undefined,
+    retargetFocus: day === selection.day ? selection.retargetFocus : undefined,
     snapshot,
     timeZone: props.timeZone,
   };
@@ -238,10 +244,19 @@ function selectDetails(event: typeof TimeGridEvents.Type, opener: (key: string) 
       const { day, calendarId, occurrenceId } = event;
       const occurrence = JSON.stringify([calendarId, occurrenceId]);
 
-      return Message.SelectedDetails({ day, occurrence, trigger: timeGridOccurrenceKey(event) });
+      return Message.SelectedDetails({
+        day,
+        occurrence,
+        trigger: timeGridOccurrenceKey(event),
+        retargetFocus: true,
+      });
     },
     PressedDay: ({ day, groupKey }) =>
-      Message.SelectedDetails({ day, trigger: groupKey ?? targetKey(day), groupKey }),
+      Message.SelectedDetails({
+        day,
+        trigger: groupKey ?? targetKey(day),
+        retargetFocus: groupKey !== undefined,
+      }),
     PressedSlot: ({ day, minutes }) =>
       Message.SelectedDetails({ day, trigger: targetKey(day, minutes) }),
     PressedOverflow: ({ day }) =>
@@ -279,7 +294,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
     index: calendarPeriod(props.date, props.dayCount).index,
     selection: null,
     engaged: null,
-    closingGroup: null,
+    closingFocus: null,
     returnToGrid: false,
   }),
   subscriptions: ({ model, props, queries }) => {
@@ -323,17 +338,24 @@ export const CalendarTimeViewsNoDeps = Html.component({
       const result = periodResult($.props, $.queries.occurrences, period, period.index);
       const selection = reconciledTimeDetails($.model, $.props, period, result);
 
+      const closingFocus =
+        selection === null && $.model.index === period.index
+          ? detailFocusTarget($.model.selection, $.props.timeZone)
+          : null;
+
       return $.model.index === period.index && Equal.equals($.model.selection, selection)
         ? $.model
         : $.evolve({
             index: period.index,
             selection,
-            closingGroup: null,
+            closingFocus,
             returnToGrid:
-              selection === null && ($.model.selection !== null || $.model.returnToGrid),
+              selection === null &&
+              closingFocus === null &&
+              ($.model.selection !== null || $.model.returnToGrid),
           });
     },
-    SelectedDetails: ($, { day, trigger, groupKey, occurrence }) => {
+    SelectedDetails: ($, { day, trigger, retargetFocus, occurrence }) => {
       const period = calendarPeriod($.props.date, $.props.dayCount);
       const result = periodResult($.props, $.queries.occurrences, period, period.index);
 
@@ -347,13 +369,13 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
       return $.evolve({
         index: period.index,
-        closingGroup: null,
+        closingFocus: null,
         returnToGrid: false,
         engaged: null,
         selection: {
           day,
           trigger,
-          groupKey,
+          retargetFocus,
           openerZone: $.props.timeZone,
           occurrence,
           timeZone: $.props.timeZone,
@@ -400,10 +422,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
           selection && item
             ? { day: selection.day, calendarId: item.event.calendarId, occurrenceId: item.id }
             : null,
-        closingGroup:
-          !returnToGrid && selection?.groupKey !== undefined
-            ? { day: selection.day, key: selection.groupKey }
-            : null,
+        closingFocus: detailFocusTarget(selection, $.props.timeZone),
         returnToGrid,
       });
     },
@@ -490,14 +509,10 @@ export const CalendarTimeViewsNoDeps = Html.component({
 
     const openerId = selection === null ? undefined : triggerId(activeDay, selection.trigger);
 
-    const groupFocusTarget =
+    const focusTarget =
       model.returnToGrid || model.index !== period.index
         ? null
-        : selection?.groupKey === undefined
-          ? model.closingGroup
-          : selection.openerZone === timeZone
-            ? { day: selection.day, key: selection.groupKey }
-            : null;
+        : (detailFocusTarget(selection ?? model.selection, timeZone) ?? model.closingFocus);
 
     const dayItems =
       selection === null
@@ -622,8 +637,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
         pagedSchedule: true,
         ...(active && { focusRef: targetRef }),
         ...(active &&
-          groupFocusTarget !== null && {
-            groupFinalFocus: { ...groupFocusTarget, dialogId: calendarDetailsId(h) },
+          focusTarget !== null && {
+            detailsFinalFocus: { ...focusTarget, dialogId: calendarDetailsId(h) },
           }),
         detailTriggerId: (key) => triggerId(startDay, key),
         onEmit: (event) =>
@@ -631,7 +646,9 @@ export const CalendarTimeViewsNoDeps = Html.component({
       });
     };
 
-    const restoreFocus = model.returnToGrid || (model.selection !== null && selection === null);
+    const restoreFocus =
+      model.returnToGrid ||
+      (model.selection !== null && selection === null && focusTarget === null);
 
     const root = h.div.class("calendar-time-views").attrs({
       role: "region",
