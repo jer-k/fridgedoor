@@ -27,6 +27,20 @@ const isKnown = Schema.is(TodayWidgetId);
 
 const encodeWidgets = Schema.encodeSync(Schema.fromJsonString(Schema.NullOr(TodayWidgets)));
 
+function completeWrite(
+  widgets: (typeof TodayLayoutWrite.Type)["widgets"],
+  current: (typeof TodayLayout.Type)["widgets"],
+) {
+  if (widgets === null || widgets.length === defaultTodayWidgets.length) return widgets;
+
+  const index = current.findIndex(({ id }) => id === "rewards-progress");
+  const rewards = current[index];
+
+  return rewards === undefined
+    ? widgets
+    : [...widgets.slice(0, index), rewards, ...widgets.slice(index)];
+}
+
 /** Keep newer widgets in their stored slots when an older server edits the rest. */
 function mergeWidgets(
   saved: typeof storedWidgets.Type,
@@ -92,11 +106,10 @@ const make = Effect.gen(function* () {
 
   const update = Effect.fnUntraced(
     function* (id: string, { version, widgets }: typeof TodayLayoutWrite.Type) {
-      const requested = encodeWidgets(widgets);
-
       const matches = (current: typeof TodayLayout.Type) =>
         (version === current.version || version === current.version - 1) &&
-        requested === encodeWidgets(current.customized ? current.widgets : null);
+        encodeWidgets(completeWrite(widgets, current.widgets)) ===
+          encodeWidgets(current.customized ? current.widgets : null);
 
       const { current, saved } = yield* read(id);
 
@@ -109,7 +122,8 @@ const make = Effect.gen(function* () {
 
       if (saved === undefined && widgets !== null) return yield* new Conflict({ id });
 
-      const encoded = mergeWidgets(saved ?? null, widgets);
+      const completed = completeWrite(widgets, current.widgets);
+      const encoded = mergeWidgets(saved ?? null, completed);
 
       const [written] =
         version === 0
@@ -125,7 +139,7 @@ const make = Effect.gen(function* () {
       if (written !== undefined) {
         yield* notify;
 
-        return layout(id, written.version, widgets);
+        return layout(id, written.version, completed);
       }
 
       const latest = yield* get(id);

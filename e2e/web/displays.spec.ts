@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { defaultTodayWidgets, type TodayWidgets } from "../../packages/domain/src/displays.ts";
+import {
+  defaultTodayWidgets,
+  type TodayLayout,
+  type TodayLayoutWrite,
+  type TodayWidgets,
+} from "../../packages/domain/src/displays.ts";
 import { Conflict, DatabaseUnavailable } from "../../packages/domain/src/shared.ts";
 import { contrast } from "../support/contrast.ts";
 import { test as isolatedTest } from "../support/isolated-household.ts";
@@ -425,6 +430,32 @@ isolatedTest(
 
     const reset: unknown = await (await request.get(endpoint)).json();
     expect(reset).toMatchObject({ version: 2, customized: false });
+
+    const rewards = { id: "rewards-progress", visible: true, size: "wide" } as const;
+    const [weatherWidget, timerWidget, ...rest] = defaultTodayWidgets;
+    const remaining = rest.filter(({ id }) => id !== rewards.id);
+    const staged = [weatherWidget, rewards, timerWidget, ...remaining];
+    await expect(await request.put(endpoint, { data: { version: 2, widgets: staged } })).toBeOK();
+
+    await page.reload();
+    await open.tap();
+    await expect(rows).toHaveCount(9);
+    await expect(dialog.getByRole("checkbox", { name: "Show Rewards progress" })).toHaveCount(0);
+    await expect(rows.nth(1)).toContainText("Kitchen timers");
+    await dialog.getByRole("button", { name: "Move Kitchen timers up" }).press("Enter");
+    await expect(rows.first()).toContainText("Kitchen timers");
+    await save.tap();
+    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(chores).toBeVisible();
+    await expect(agenda).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Rewards progress" })).toHaveCount(0);
+
+    const reordered: unknown = await (await request.get(endpoint)).json();
+    expect(reordered).toMatchObject({
+      version: 4,
+      widgets: [timerWidget, rewards, weatherWidget, ...remaining],
+    });
   },
 );
 
@@ -515,7 +546,14 @@ isolatedTest(
   async ({ page, request, emptyHousehold }) => {
     const id = "d41f6cfa-0b20-4cce-891e-51849a0db30b";
     const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
-    let current = { id, version: 4, customized: false, widgets: defaultTodayWidgets };
+
+    let current: typeof TodayLayout.Type = {
+      id,
+      version: 4,
+      customized: false,
+      widgets: defaultTodayWidgets,
+    };
+
     let unreadable = true;
     let readFails = false;
     const writes: unknown[] = [];
@@ -529,7 +567,7 @@ isolatedTest(
         return;
       }
 
-      const write = route.request().postDataJSON();
+      const write: typeof TodayLayoutWrite.Type = route.request().postDataJSON();
       writes.push(write);
 
       if (unreadable && write.widgets !== null) {
@@ -538,12 +576,13 @@ isolatedTest(
         return;
       }
 
+      const widgets = write.widgets ?? defaultTodayWidgets;
       unreadable = false;
       current = {
         id,
         version: current.version + 1,
         customized: write.widgets !== null,
-        widgets: write.widgets ?? defaultTodayWidgets,
+        widgets: [...widgets, ...defaultTodayWidgets.slice(widgets.length)],
       };
       readFails = current.customized;
       await route.fulfill({ json: current });

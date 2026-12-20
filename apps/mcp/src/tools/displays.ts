@@ -24,7 +24,8 @@ export const displayTools = [
     },
   }),
   display("getTodayLayout", "displays_get_today_layout", {
-    description: "Read a display’s effective Today widget order, visibility, sizes and revision.",
+    description:
+      "Read a display’s effective Today widget order, visibility, sizes and revision. The catalog includes rewards-progress, hidden by default. Older typed clients must reload or upgrade to read the expanded layout.",
     fields: { id: "UUID v4 Display ID shown in the target browser’s Display settings." },
   }),
   display("updateTodayLayout", "displays_set_today_layout", {
@@ -33,7 +34,7 @@ export const displayTools = [
     fields: {
       id: "UUID v4 Display ID shown in the target browser’s Display settings.",
       widgets:
-        "Ordered entries from displays_get_today_layout, each with id, visible and size (standard or wide). Include each ID once, even if hidden. Send null to restore the default layout.",
+        "Ordered entries from displays_get_today_layout, each with id, visible and size (standard or wide). Include each ID once, even if hidden. Set rewards-progress visible to opt in on a display with the renderer. Legacy nine-widget writes preserve that slot and return the expanded layout. Send null to restore the default layout.",
     },
     destructive: true,
     idempotent: true,

@@ -91,6 +91,7 @@ export const defaultTodayWidgets = [
   { id: "agenda", visible: true, size: "standard" },
   { id: "chores", visible: true, size: "standard" },
   { id: "announcements", visible: true, size: "standard" },
+  { id: "rewards-progress", visible: false, size: "standard" },
 ] as const;
 
 /** Stable ID for a configurable section of Today. */
@@ -126,10 +127,20 @@ export const TodayLayout = Schema.Struct({
   widgets: completeTodayWidgets,
 });
 
-/** Replace the full widget order or restore the default with null, using the observed revision. */
+const writableTodayWidgets = TodayWidgets.check(
+  Schema.isBetweenLength(defaultTodayWidgets.length - 1, defaultTodayWidgets.length),
+  Schema.makeFilter<ReadonlyArray<typeof TodayWidget.Type>>(
+    (widgets) =>
+      widgets.length === defaultTodayWidgets.length ||
+      widgets.every(({ id }) => id !== "rewards-progress"),
+    { expected: "all Today widget IDs, with rewards-progress optional for legacy clients" },
+  ),
+);
+
+/** Replace the widget order or restore the default with null, using the observed revision. */
 export const TodayLayoutWrite = Schema.Struct({
   version: DisplayVersion,
-  widgets: Schema.NullOr(completeTodayWidgets),
+  widgets: Schema.NullOr(writableTodayWidgets),
 });
 
 /** Whether a display follows its device's color scheme or chooses light or dark. */

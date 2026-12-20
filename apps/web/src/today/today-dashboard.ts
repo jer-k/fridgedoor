@@ -1185,6 +1185,7 @@ export const TodayDashboardNoDeps = Html.component({
       agenda,
       chores: schedule.blockedMember ? null : choresWidget,
       announcements,
+      "rewards-progress": null,
     } satisfies Readonly<
       Record<
         typeof TodayWidgetId.Type,
@@ -1269,7 +1270,7 @@ export const TodayDashboardNoDeps = Html.component({
                   : h.p
                       .class("today-feedback")
                       .children(
-                        widgets?.some(({ visible }) => visible)
+                        widgets?.some(({ id, visible }) => visible && id !== "rewards-progress")
                           ? "No enabled widgets have content right now."
                           : "No widgets to show. Use Customize Today to show widgets again.",
                       ),
