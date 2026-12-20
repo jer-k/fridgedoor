@@ -626,3 +626,60 @@ test("returns to a live Week control after the reviewed group splits", async ({
   await expect(dialog.getByRole("button", { name: /Pottery class/u })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /Library visit/u })).toBeVisible();
 });
+
+test("returns to the short Week event when a peer removes the reviewed resize handle", async ({
+  page,
+  schedule,
+  request,
+}) => {
+  const setEnd = async (stored: typeof StoredEvent.Type, clock: string) => {
+    const changed = await request.put(schedule.eventUrl, {
+      data: {
+        version: stored.version,
+        value: {
+          ...stored.value,
+          event: { ...stored.value.event, end: zoned(day + "T" + clock + ":00") },
+        },
+      },
+    });
+
+    await expect(changed).toBeOK();
+
+    return decodeEvent(await changed.json());
+  };
+
+  const original = await setEnd(schedule.original, "09:52");
+  const writes: string[] = [];
+
+  page.on("request", (req) => {
+    if (req.method() === "PUT") writes.push(req.url());
+  });
+
+  await page.setViewportSize({ width: 1920, height: 1180 });
+  await page.goto(schedule.pageUrl + "&calendarView=week");
+  const event = page.getByRole("button", { name: eventName });
+  await event.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Resize " + title })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const review = page.getByRole("dialog", { name: "Resize event" });
+  await expect(review.getByLabel("New end time")).toHaveValue(/^09:52/u);
+  await review.getByLabel("New end time").fill("10:00");
+  const save = review.getByRole("button", { name: "Save change" });
+  await expect(save).toBeEnabled();
+
+  const shortened = await setEnd(original, "09:17");
+  await expect(review.getByRole("alert")).toContainText("changed");
+  await expect(save).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Resize " + title, includeHidden: true }),
+  ).toHaveCount(0);
+  await review.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(event).toBeFocused();
+  await page.keyboard.press("Enter");
+  const details = page.getByRole("dialog", { name: title });
+  await expect(details).toContainText("9:07 AM");
+  await expect(details).toContainText("9:17 AM");
+  expect(writes).toEqual([]);
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(shortened);
+});

@@ -40,6 +40,12 @@ export type TimeGridOptions<M> = View.Child.Options<
 
 type GridParts = Component.Headless.Parts<typeof CalendarTimeGrid>;
 
+type GridEvent = GridParts["allDayEvents"][number] | GridParts["days"][number]["events"][number];
+
+function renderedEventBox(event: GridEvent) {
+  return "short" in event && event.short ? undefined : event.eventBox;
+}
+
 function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions<M>) {
   const { pagedSchedule, focusRef, detailTriggerId, detailsFinalFocus } = options;
   const { days } = grid;
@@ -54,7 +60,10 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
 
     const event = events.find((item) => item.key === key);
 
-    if (event) return detailsFinalFocus.handle && event.resizeHandle ? key + ":resize" : key;
+    if (event)
+      return detailsFinalFocus.handle && renderedEventBox(event) && event.resizeHandle
+        ? key + ":resize"
+        : key;
 
     if (grid.allDayEvents.some((item) => item.key === key)) return key;
 
@@ -78,11 +87,9 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
     return focusRef === undefined ? button : button.ref(focusRef(day, minutes));
   };
 
-  const eventButton = (
-    event: GridParts["allDayEvents"][number] | GridParts["days"][number]["events"][number],
-  ) => {
+  const eventButton = (event: GridEvent) => {
     const timed = "short" in event;
-    const short = timed && event.short;
+    const box = renderedEventBox(event);
     const title = event.titlePart(h.span).attr("dir", "auto").children(event.title);
     const time = event.timePart(h.span).attr("dir", "auto").children(event.time);
 
@@ -106,9 +113,9 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
       })
       .children(timed ? interval : [title, !event.allDay && time]);
 
-    return short || event.eventBox === undefined
+    return box === undefined
       ? button
-      : event.eventBox(h.div.key(event.key)).children(
+      : box(h.div.key(event.key)).children(
           button,
           event.resizeHandle?.(
             h.button.attrs({
