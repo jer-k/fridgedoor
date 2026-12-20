@@ -1,5 +1,7 @@
 import { ListMembers } from "#queries/list-members";
+import { GetMemberRewards } from "#queries/rewards";
 import { GetTaskRoutine } from "#queries/task-board";
+import type { MemberRewards } from "@fridgedoor/domain/rewards";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
@@ -14,6 +16,7 @@ import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import {
   longReward,
   progressAccount,
+  reachedAccount,
   rewardsProgressReads,
 } from "../rewards/rewards-progress.cases.ts";
 import {
@@ -245,4 +248,49 @@ it.effect("opens the opt-in dialog through TaskBoardNoDeps with synthetic servic
     yield* play.expect(Locator.text(longReward.name)).toBeAbsent();
     yield* play.expect(Locator.text("You don’t have a reward goal yet.")).toExist();
   }).pipe(Effect.provide(Layer.merge(boardFake(chores), TestHost.layer()))),
+);
+
+it.effect("reopens a routine with its goal already reached without celebrating", () =>
+  Effect.gen(function* () {
+    const latest = yield* Deferred.make<MemberRewards>();
+
+    let readAccount: Effect.Effect<MemberRewards> = Effect.succeed({
+      ...progressAccount,
+      balance: { ...progressAccount.balance, earned: 6, available: 4 },
+      goal: { reward: longReward, starsToGo: 1 },
+    });
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, showRoutine: true });
+      const routine = HtmlLocator.role("button", { name: "My routine" });
+      const ada = HtmlLocator.role("button", { name: "Ada" });
+      const rewards = HtmlLocator.role("region", { name: "Rewards progress" });
+      const starsToGo = Locator.text("1 star to go");
+      const announcement = Locator.inside(rewards, HtmlLocator.role("status"));
+
+      yield* play.click(routine);
+      yield* play.click(ada);
+      yield* play.expect(starsToGo).toExist();
+      yield* play.click(HtmlLocator.role("button", { name: "Close" }));
+      yield* play.expect(rewards).toBeAbsent();
+
+      readAccount = Deferred.await(latest);
+      yield* play.click(routine);
+      yield* play.click(ada);
+      yield* play.expect(Locator.text("Checking your stars…")).toExist();
+      yield* Deferred.succeed(latest, reachedAccount);
+
+      yield* play.expect(Locator.text("Goal reached!")).toExist();
+      yield* play.expect(Locator.attr("data-celebrating")).toBeAbsent();
+      yield* play.expect(announcement).toHaveText("");
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          boardFake(chores),
+          GetMemberRewards.toLayer(() => readAccount),
+          TestHost.layer(),
+        ),
+      ),
+    );
+  }),
 );

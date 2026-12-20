@@ -67,10 +67,11 @@ it.effect("keeps one celebration through a held household refresh and expires it
   }),
 );
 
-it.effect(
-  "keeps both failure retries focused while waiting and restores focus after recovery",
-  () =>
+it.effect.each(["manual", "automatic"] as const)(
+  "announces failures and restores focus after a %s retry",
+  (retry) =>
     Effect.gen(function* () {
+      const changes = yield* Queue.unbounded<"ready">();
       const accountReady = yield* Deferred.make<void>();
       const catalogReady = yield* Deferred.make<void>();
       const failure = Effect.fail(new RewardsReadFailed());
@@ -87,23 +88,32 @@ it.effect(
         const catalogRetry = HtmlLocator.role("button", { name: "Retry rewards catalog" });
         const browse = HtmlLocator.role("button", { name: "Hide rewards" });
         const heading = HtmlLocator.role("heading", { name: "Rewards progress" });
+        const alert = HtmlLocator.role("alert");
+        const accountError = Locator.and(alert, Locator.text("Couldn’t check your stars."));
+        const catalogError = Locator.and(alert, Locator.text("Couldn’t load available rewards."));
+        const reconnected = Queue.offer(changes, "ready").pipe(Effect.andThen(TestHost.settle));
 
         yield* play.click(HtmlLocator.role("button", { name: "Browse rewards" }));
-        yield* play.expect(catalogRetry).toExist();
+        yield* play.expect(accountError).toExist();
+        yield* play.expect(catalogError).toExist();
         yield* play.focus(catalogRetry);
         readCatalog = Deferred.await(catalogReady).pipe(Effect.as([longReward]));
-        yield* play.click(catalogRetry);
+        yield* retry === "manual" ? play.click(catalogRetry) : reconnected;
         yield* play.expect(catalogRetry).toHaveAttribute("aria-disabled", "true");
         yield* play.expect(catalogRetry).toBeFocused();
+        yield* play.expect(catalogError).toBeAbsent();
+        yield* play.expect(Locator.and(alert, Locator.text("Loading rewards…"))).toBeAbsent();
         yield* Deferred.succeed(catalogReady, undefined);
         yield* play.expect(catalogRetry).toBeAbsent();
         yield* play.expect(browse).toBeFocused();
 
         yield* play.focus(accountRetry);
         readAccount = Deferred.await(accountReady).pipe(Effect.as(progressAccount));
-        yield* play.click(accountRetry);
+        yield* retry === "manual" ? play.click(accountRetry) : reconnected;
         yield* play.expect(accountRetry).toHaveAttribute("aria-disabled", "true");
         yield* play.expect(accountRetry).toBeFocused();
+        yield* play.expect(alert).toBeAbsent();
+        yield* play.expect(Locator.text("Checking your stars…")).toExist();
         yield* Deferred.succeed(accountReady, undefined);
         yield* play.expect(accountRetry).toBeAbsent();
         yield* play.expect(heading).toBeFocused();
@@ -111,7 +121,7 @@ it.effect(
         Effect.provide([
           rewardsProgressReads(
             () => readAccount,
-            Stream.never,
+            Stream.fromQueue(changes),
             () => readCatalog,
           ),
           TestHost.layer(),

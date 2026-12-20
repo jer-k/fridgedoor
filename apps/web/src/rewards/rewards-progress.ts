@@ -246,11 +246,12 @@ export const RewardsProgressNoDeps = Html.component({
         return h.div
           .attr("aria-busy", catalogRead.waiting ? "true" : undefined)
           .children(
-            h.p(
-              catalogRead.waiting || AsyncResult.isInitial(catalogRead)
-                ? "Loading rewards…"
-                : "Couldn’t load available rewards.",
-            ),
+            catalogRead.waiting || AsyncResult.isInitial(catalogRead)
+              ? h.p("Loading rewards…")
+              : h.p
+                  .key("failure")
+                  .attr("role", "alert")
+                  .children("Couldn’t load available rewards."),
             AsyncResult.isFailure(catalogRead) &&
               retry("catalog", catalogRead.waiting, "Retry rewards catalog"),
           );
@@ -297,7 +298,9 @@ export const RewardsProgressNoDeps = Html.component({
         return h.div
           .attr("aria-busy", accountRead.waiting ? "true" : undefined)
           .children(
-            h.p(loading ? "Checking your stars…" : "Couldn’t check your stars."),
+            loading
+              ? h.p("Checking your stars…")
+              : h.p.key("failure").attr("role", "alert").children("Couldn’t check your stars."),
             AsyncResult.isFailure(accountRead) &&
               retry("account", accountRead.waiting, "Refresh rewards"),
           );
