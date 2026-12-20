@@ -1,6 +1,11 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, layer } from "@effect/vitest";
-import { CalendarStore, RemoteInstance, RemoteMaster } from "@fridgedoor/calendar/sql";
+import {
+  calendarTables,
+  CalendarStore,
+  RemoteInstance,
+  RemoteMaster,
+} from "@fridgedoor/calendar/sql";
 import { calendar, date, event, floating, utc, zoned } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { allocateAppEventUid } from "@fridgedoor/domain/calendar";
@@ -35,7 +40,12 @@ import { HttpClient, HttpClientRequest, HttpClientResponse, HttpRouter } from "e
 import { HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql";
 import { apiLayer } from "../../src/api.ts";
-import { householdTimeZoneTable, membersTable, tasksTable } from "../../src/migrations/index.ts";
+import {
+  departurePreparationTable,
+  householdTimeZoneTable,
+  membersTable,
+  tasksTable,
+} from "../../src/migrations/index.ts";
 import { layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
@@ -211,6 +221,84 @@ for (const database of databases) {
   );
 
   layer(server, { buildPerTest: true, excludeTestServices: true })(database.name, (it) => {
+    it.effect("restores a reviewed event and accepts a null checklist on a series", () =>
+      Effect.gen(function* () {
+        const { events } = yield* client;
+        const { created } = yield* seed();
+
+        const replace = (version: string, value: typeof created.value) =>
+          events.update({
+            params,
+            payload: { value, version, reviewedPreparationVersion: null },
+          });
+
+        const moved = yield* replace(created.version, {
+          event: { ...appointment, start: utc("2026-01-01T10:00:00Z") },
+          overrides: [],
+        });
+
+        const restored = yield* replace(moved.version, created.value);
+        assert.deepEqual(restored.value, created.value);
+
+        const series = yield* replace(restored.version, {
+          event: { ...appointment, rrule: { freq: "WEEKLY" } },
+          overrides: [],
+        });
+
+        assert.deepEqual((yield* replace(series.version, series.value)).value, series.value);
+      }),
+    );
+
+    it.effect("checks the preparation revision on replacement and undo", () =>
+      Effect.gen(function* () {
+        const { departurePreparation, events } = yield* client;
+        const { created, choices, choice } = yield* seed();
+
+        const moved = {
+          value: { event: { ...appointment, start: utc("2026-01-01T10:00:00Z") }, overrides: [] },
+          version: created.version,
+          reviewedPreparationVersion: choices.version,
+        };
+
+        assert.isNull(choices.version);
+
+        const linked = yield* departurePreparation.change({
+          params,
+          payload: link(choices, choice.target),
+        });
+
+        assert.instanceOf(
+          yield* events.update({ params, payload: moved }).pipe(Effect.flip),
+          Conflict,
+        );
+        assert.deepEqual(yield* events.get({ params }), created);
+        assert.lengthOf((yield* readChecklist).items, 1);
+
+        const saved = yield* events.update({
+          params,
+          payload: { ...moved, reviewedPreparationVersion: linked.version },
+        });
+
+        const next = yield* readChecklist;
+        assert.lengthOf(next.items, 0);
+        assert.isNull(next.version);
+
+        const undo = {
+          value: created.value,
+          version: saved.version,
+          reviewedPreparationVersion: null,
+        };
+
+        yield* departurePreparation.change({ params, payload: link(next, choice.target) });
+        assert.instanceOf(
+          yield* events.update({ params, payload: undo }).pipe(Effect.flip),
+          Conflict,
+        );
+        assert.deepEqual(yield* events.get({ params }), saved);
+        assert.lengthOf((yield* readChecklist).items, 1);
+      }),
+    );
+
     it.effect(
       "fences new links and check-offs while preserving exact retries across a zone change",
       () =>
@@ -298,6 +386,49 @@ for (const database of databases) {
     );
 
     if (database.name === "Postgres") {
+      it.effect("reviews the checklist after a competing writer releases the event lock", () =>
+        Effect.gen(function* () {
+          const { events } = yield* client;
+          const sql = yield* SqlClient.SqlClient;
+          const names = yield* calendarTables({ tablePrefix: prefix });
+          const linked = yield* linkedChecklist();
+          const original = yield* events.get({ params });
+
+          const response = yield* sql.withTransaction(
+            Effect.gen(function* () {
+              yield* sql`SELECT uid FROM ${sql(names.events)}
+                WHERE calendar_id = ${params.calendarId} AND uid = ${params.uid} FOR UPDATE`;
+
+              const request = yield* events
+                .update({
+                  params,
+                  payload: { ...original, reviewedPreparationVersion: linked.version },
+                })
+                .pipe(Effect.flip, Effect.forkScoped);
+
+              yield* sql<{ blocked: boolean }>`SELECT EXISTS (
+                SELECT 1 FROM pg_locks WHERE NOT granted
+                  AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+              ) AS blocked`.pipe(
+                Effect.repeat({
+                  until: ([row]) => row?.blocked === true,
+                  schedule: Schedule.spaced("10 millis"),
+                }),
+                Effect.timeout("3 seconds"),
+              );
+              yield* sql`UPDATE ${sql(departurePreparationTable)} SET version = ${SecureRandom.uuidV4Unsafe()}
+                WHERE namespace = ${prefix} AND calendar_id = ${params.calendarId} AND uid = ${params.uid}`;
+
+              return request;
+            }),
+          );
+
+          assert.instanceOf(yield* Fiber.join(response), Conflict);
+          assert.deepEqual(yield* events.get({ params }), original);
+          assert.notEqual((yield* readChecklist).version, linked.version);
+        }),
+      );
+
       for (const status of ["done", "pending"] as const) {
         it.effect(
           `rejects a change to ${status} that crosses leave-by waiting for the zone lock`,

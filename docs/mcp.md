@@ -44,6 +44,12 @@ forward the caller's credentials.
 
 ## Tool contract
 
+Before `calendar_events_update`, read `departure_preparation_get`. Pass its
+version as `reviewedPreparationVersion` or null for unavailable or unversioned
+preparation. Confirm the loss of any links. After a conflict, review both the
+event and the [checklist](calendar-api.md#guard-departure-preparation-when-replacing-an-event)
+again. Omitting the field skips this extra check.
+
 The server exposes 115 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an

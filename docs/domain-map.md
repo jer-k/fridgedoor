@@ -192,6 +192,7 @@ flowchart LR
   prep --> members
   prep --> travel
   prep --> calendars
+  calendars --> prep
   tasks --> calendars
   recognition[Task recognition] --> tasks
   rewards[Rewards] --> recognition
@@ -213,6 +214,7 @@ flowchart LR
 | Members                      | Tasks                            | Web                 | Member edits refresh `ListTasks` and `ListTaskOccurrences`                                                                                                                                                                             |
 | Tasks, task recognition      | Members                          | Web                 | `TaskBoard`, `TaskRoutine` and `RecognitionSettings` read members through `MembersApi`. `RecognitionSettings` also reads tasks through `TasksApi`                                                                                      |
 | Calendars, calendar feeds    | Members                          | Web                 | `CalendarSettings`, `IcsFeedSetup` and the calendar page read owners through `MembersApi`                                                                                                                                              |
+| Calendars                    | Departure preparation            | Server              | `CalendarService.replaceEvent` checks the reviewed checklist revision through `DeparturePreparationStore` inside the event write transaction.                                                                                          |
 | Calendars                    | Departure preparation            | Web                 | `MonthView`, `EventTravelEditor` and the calendar page edit an event's checklist through `DeparturePreparationApi`                                                                                                                     |
 | App shell                    | Kitchen timers, tasks, displays  | Web                 | `shell/app-shell.ts` and `shell/wall-idle-return.ts` compose `kitchen-timers/`, `tasks/` and `display/` for every page                                                                                                                 |
 | Tasks, departure preparation | Household time zone              | Server              | Task completions, new preparation links and checklist check-offs check the configured zone inside their write transaction                                                                                                              |

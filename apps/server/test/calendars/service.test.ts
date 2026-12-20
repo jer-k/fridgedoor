@@ -4,6 +4,11 @@ import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
+import {
+  DeparturePreparationStore,
+  PreparationLinksFollowReorders,
+} from "../../src/departure-preparation/store.ts";
+import { TaskStore } from "../../src/tasks/store.ts";
 import { CalDavCalendars } from "../../src/feeds/caldav-calendars.ts";
 import { CalendarService } from "../../src/calendars/service.ts";
 import { GoogleCalendars } from "../../src/feeds/google-calendars.ts";
@@ -25,6 +30,9 @@ const databases = [
 const services = (url: string) =>
   CalendarService.layer.pipe(
     Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
+    Layer.provide(DeparturePreparationStore.layer),
+    Layer.provide(TaskStore.layer),
+    Layer.provide(PreparationLinksFollowReorders),
     Layer.provideMerge([HouseholdCalendarStore.layer, MemberStore.layer]),
     Layer.provide([NodeSyncScheduler, IcsFeedPolicyLive, makeFakeFeed().layer]),
     Layer.provideMerge(layerUrl(url, "calendar_service_test_")),

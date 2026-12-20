@@ -24,6 +24,21 @@ curl -fsS "$event_url" |
   curl --fail-with-body -sS -X PUT -H 'Content-Type: application/json' --data-binary @- "$event_url"
 ```
 
+## Guard departure preparation when replacing an event
+
+Before a move, resize or undo, read the event and its
+[departure preparation](departure-preparation.md). Add `reviewedPreparationVersion`
+to the replacement alongside `value` and `version`. Use the checklist’s
+`version`, including null for a new checklist. Send null for unavailable
+preparation. Omitting the field preserves the original unchecked behavior.
+
+The event write locks the event before comparing the checklist revision, so
+a new or changed link can cause HTTP 409 even if the event version still
+matches. Read both resources again and confirm any loss of links before
+resubmitting. A successful replacement invalidates the links even when
+restoring earlier times. Chores and their completion records remain intact.
+Repeating events cannot have preparation links.
+
 ## Edit a repeating event
 
 Send a scoped patch to `POST /api/calendars/{calendarId}/events/{uid}/edit` with

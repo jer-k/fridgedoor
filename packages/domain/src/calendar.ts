@@ -80,6 +80,12 @@ export const Series = Schema.Struct({ event: Event, overrides: Schema.Array(Over
 /** Stored series with the revision token needed to update, edit or delete it. */
 export const StoredEvent = Schema.Struct({ value: Series, version: Version });
 
+/** Supply the reviewed checklist revision, null to require no revision, or omit to skip that check. */
+export const EventReplacement = Schema.Struct({
+  ...StoredEvent.fields,
+  reviewedPreparationVersion: Schema.optionalKey(Schema.NullOr(Version)),
+});
+
 const appEventUidPrefix = "fridgedoor-";
 
 const isUuidV4 = Schema.is(Schema.String.check(Schema.isUUID(4)));
@@ -348,7 +354,7 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
   }),
   HttpApiEndpoint.put("update", "/api/calendars/:calendarId/events/:uid", {
     params: eventParams,
-    payload: StoredEvent,
+    payload: EventReplacement,
     success: StoredEvent,
     error: CalendarMutationErrors,
   }),

@@ -103,17 +103,7 @@ export const EventsHandlers = HttpApiBuilder.group(
           }),
         ),
       )
-      .handle("update", ({ params, payload }) =>
-        householdCalendars.writeEvents(
-          params.calendarId,
-          Effect.gen(function* () {
-            yield* requireSameId(payload.value.event.calendarId, params.calendarId);
-            yield* requireSameId(payload.value.event.uid, params.uid);
-
-            return yield* store.updateEvent(payload.value, payload.version).pipe(mapStoreErrors);
-          }),
-        ),
-      )
+      .handle("update", ({ params, payload }) => calendars.replaceEvent(params, payload))
       .handle("remove", ({ params, query }) =>
         householdCalendars.writeEvents(
           params.calendarId,
