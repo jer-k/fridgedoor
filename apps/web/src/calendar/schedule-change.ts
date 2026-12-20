@@ -1,19 +1,28 @@
-import { DateString, Event, LocalDateTime, Occurrence, endAt } from "@fridgedoor/calendar/model";
+import {
+  DateString,
+  DateValue,
+  Event,
+  FloatingValue,
+  LocalDateTime,
+  Occurrence,
+  UtcValue,
+  ZonedValue,
+  endAt,
+  instant,
+  recurrenceKey,
+  type TimeValue,
+} from "@fridgedoor/calendar/model";
 import {
   StoredCalendar,
   StoredEvent,
+  isAppEventUid,
   isEditableSeries,
   isEligibleForLocalEditor,
   isLocalEditCalendar,
+  isRepeatPresetRule,
 } from "@fridgedoor/domain/calendar";
-import { Result, Schema } from "effect";
-import {
-  buildEvent,
-  draftFromEvent,
-  eventEditorZone,
-  matchesEditableOccurrence,
-  type EventDraft,
-} from "./event-draft.ts";
+import { Match, Predicate, Result, Schema } from "effect";
+import { draftFromEvent, matchesEditableOccurrence } from "./event-draft.ts";
 import { type SeriesEditScope, seriesEditorZone, seriesScheduleAnchor } from "./series-edit.ts";
 
 export const ScheduleTarget = Schema.Struct({
@@ -35,6 +44,8 @@ export type ScheduleSelection = typeof ScheduleSelection.Type;
 
 const sameEvent = Schema.toEquivalence(Event);
 
+const isDateValue = Predicate.isTagged("Date");
+
 export function canReschedule(
   calendar: typeof StoredCalendar.Type | undefined,
   occurrence: Occurrence,
@@ -42,7 +53,10 @@ export function canReschedule(
   return (
     calendar !== undefined &&
     isLocalEditCalendar(calendar, occurrence.event.calendarId) &&
-    isEligibleForLocalEditor(occurrence.event)
+    isEligibleForLocalEditor(occurrence.event) &&
+    (!occurrence.overridden || isAppEventUid(occurrence.uid)) &&
+    (occurrence.event.rrule === undefined ||
+      (isAppEventUid(occurrence.uid) && isRepeatPresetRule(occurrence.event.rrule)))
   );
 }
 
@@ -56,8 +70,13 @@ export function currentOneOff(
 
   const { duration: _duration, ...event } = stored.value.event;
 
+  const start =
+    "startInstant" in occurrence && !isDateValue(event.start)
+      ? timedValueAt(event.start, instant(event.start, zone), zone)
+      : event.start;
+
   return sameEvent(
-    { ...event, end: endAt(stored.value.event, event.start, zone) },
+    { ...event, start, end: endAt(stored.value.event, event.start, zone) },
     occurrence.event,
   );
 }
@@ -99,87 +118,230 @@ function resolve(local: Temporal.PlainDateTime, zone: string) {
   return early.equals(late) ? early.toInstant() : undefined;
 }
 
-function parts(local: Temporal.PlainDateTime) {
-  return { date: local.toPlainDate().toString(), time: clockOf(local) };
+type TimedValue = Exclude<TimeValue, { _tag: "Date" }>;
+
+type TimedOccurrence = Extract<Occurrence, { startInstant: string }>;
+
+type Stored = typeof StoredEvent.Type;
+
+type Proposal = { readonly value: Event; readonly slot: TimeValue };
+
+function timedValueAt(template: TimedValue, at: Temporal.Instant, zone: string): TimedValue {
+  const utc = () => UtcValue.make({ value: at.toString({ smallestUnit: "second" }) });
+
+  const local = (timeZone: string) =>
+    at.toZonedDateTimeISO(timeZone).toPlainDateTime().toString({ smallestUnit: "second" });
+
+  const value = Match.valueTags(template, {
+    Utc: utc,
+    Floating: () => FloatingValue.make({ value: local(zone) }),
+    ZonedDateTime: ({ timeZone }) => ZonedValue.make({ timeZone, value: local(timeZone) }),
+  });
+
+  return instant(value, zone).equals(at) ? value : utc();
 }
 
-function inZone(value: Temporal.Instant, zone: string) {
-  return value.toZonedDateTimeISO(zone).toPlainDateTime();
-}
-
-function timedDraft(
-  initial: EventDraft,
-  occurrence: Extract<Occurrence, { startInstant: string }>,
-  target: Target,
-  board: string,
-  zone: string,
-  whole: boolean,
-) {
+function targetInstant(target: Target, zone: string) {
   const value =
     target.day + "T" + (target.clock.length === 5 ? target.clock + ":00" : target.clock);
 
   if (!isTime(value)) return Result.fail("Choose a date and time.");
 
-  const instant = resolve(Temporal.PlainDateTime.from(value), board);
+  const at = resolve(Temporal.PlainDateTime.from(value), zone);
 
-  if (!instant)
-    return Result.fail("That time is skipped or repeated in " + board + ". Choose another time.");
+  return at === undefined
+    ? Result.fail("That time is skipped or repeated in " + zone + ". Choose another time.")
+    : Result.succeed(at);
+}
+
+function timedInterval(occurrence: TimedOccurrence, target: Target, zone: string) {
+  const result = targetInstant(target, zone);
+
+  if (Result.isFailure(result)) return result;
 
   const before = Temporal.Instant.from(occurrence.startInstant);
   const after = Temporal.Instant.from(occurrence.endInstant);
-  const start = target.resize ? before : instant;
-  const end = target.resize ? instant : start.add(before.until(after));
+  const at = result.success;
+  const start = target.resize ? before : at;
+  const end = target.resize ? at : start.add(before.until(after));
 
-  if (instant.equals(target.resize ? after : before))
+  if (at.equals(target.resize ? after : before))
     return Result.fail("Choose a different time or day.");
 
-  if (Temporal.Instant.compare(end, start) <= 0)
+  if (target.resize && Temporal.Instant.compare(end, start) <= 0)
     return Result.fail("Choose an end after the start.");
 
-  const next = inZone(start, zone);
-  let first = next;
-  let last = inZone(end, zone);
+  return Result.succeed({ start, end });
+}
 
-  if (whole) {
-    const original = inZone(before, zone);
-    const drift = original.toPlainDate().until(next.toPlainDate());
-    first = Temporal.PlainDate.from(initial.startDate)
-      .add(drift)
-      .toPlainDateTime(next.toPlainTime());
+const invalidSeriesTarget =
+  "This time would not occur in the revised series. Choose This event or another time.";
 
-    const anchor = resolve(first, zone);
+/** Presets inherit their clock and calendar fields from the revised master. */
+function seriesSlotMatches(start: TimeValue, candidate: TimeValue, rule: Event["rrule"]) {
+  const first = Temporal.PlainDate.from(start.value.slice(0, 10));
+  const selected = Temporal.PlainDate.from(candidate.value.slice(0, 10));
+  const days = first.until(selected).days;
 
-    if (!anchor)
+  if (days < 0 || start.value.slice(10) !== candidate.value.slice(10)) return false;
+
+  switch (rule?.freq) {
+    case "DAILY":
+      return true;
+    case "WEEKLY":
+      return days % 7 === 0;
+    case "MONTHLY":
+      return first.day === selected.day;
+    case "YEARLY":
+      return first.month === selected.month && first.day === selected.day;
+    default:
+      return false;
+  }
+}
+
+function hasOverrideAt(stored: Stored, start: TimeValue) {
+  const key = recurrenceKey(start);
+
+  return stored.value.overrides.some(({ recurrenceId }) => recurrenceKey(recurrenceId) === key);
+}
+
+function timedProposal(
+  base: Event,
+  originalEnd: TimeValue | undefined,
+  occurrence: TimedOccurrence,
+  target: Target,
+  zone: string,
+  scope: SeriesEditScope | "one-off",
+): Result.Result<Proposal, string> {
+  const { start, end, duration, ...details } = base;
+  const whole = scope === "all";
+  const series = whole || scope === "following";
+
+  if (isDateValue(start)) return Result.fail(invalidSeriesTarget);
+
+  const interval = timedInterval(occurrence, target, zone);
+
+  if (Result.isFailure(interval)) return Result.fail(interval.failure);
+
+  const { start: requestedStart, end: requestedEnd } = interval.success;
+
+  const requestedSlot = target.resize
+    ? whole
+      ? occurrence.recurrenceId
+      : start
+    : timedValueAt(start, requestedStart, zone);
+
+  let first = target.resize ? start : requestedSlot;
+
+  if (series && requestedSlot._tag !== start._tag) return Result.fail(invalidSeriesTarget);
+
+  if (whole && !target.resize) {
+    const from = Temporal.PlainDate.from(occurrence.recurrenceId.value.slice(0, 10));
+    const to = Temporal.PlainDate.from(requestedSlot.value.slice(0, 10));
+    const drift = from.until(to);
+    const date = Temporal.PlainDate.from(start.value.slice(0, 10)).add(drift).toString();
+    const local = date + requestedSlot.value.slice(10, 19);
+
+    if (!isTime(local)) return Result.fail(invalidSeriesTarget);
+
+    const at = resolve(Temporal.PlainDateTime.from(local), seriesEditorZone(base, zone));
+
+    if (at === undefined)
       return Result.fail("The first event falls in a clock change. Choose another time.");
 
-    last = inZone(anchor.add(start.until(end)), zone);
+    first = timedValueAt(start, at, zone);
   }
 
-  const a = parts(first);
-  const b = parts(last);
+  const firstInstant = instant(first, zone);
+  const lastInstant = firstInstant.add(requestedStart.until(requestedEnd));
+  const template = originalEnd === undefined || isDateValue(originalEnd) ? start : originalEnd;
+  const last = timedValueAt(template, lastInstant, zone);
 
-  return Result.succeed({
-    ...initial,
-    startDate: a.date,
-    startTime: a.time,
-    endDate: b.date,
-    endTime: b.time,
-  });
+  const implicit =
+    duration === undefined ? { ...details, start: first } : { ...details, start: first, duration };
+
+  const value =
+    !target.resize &&
+    scope !== "this" &&
+    end === undefined &&
+    instant(endAt(implicit, first, zone), zone).equals(lastInstant) &&
+    instant(endAt(implicit, requestedSlot, zone), zone).equals(requestedEnd)
+      ? implicit
+      : { ...details, start: first, end: last };
+
+  if (
+    !instant(requestedSlot, zone).equals(requestedStart) ||
+    !instant(endAt(value, requestedSlot, zone), zone).equals(requestedEnd) ||
+    (whole && !seriesSlotMatches(first, requestedSlot, value.rrule)) ||
+    (!whole && !firstInstant.equals(requestedStart))
+  ) {
+    return Result.fail(invalidSeriesTarget);
+  }
+
+  return Result.succeed({ value, slot: requestedSlot });
+}
+
+function allDayProposal(
+  base: Event,
+  occurrence: Extract<Occurrence, { start: { _tag: "Date" } }>,
+  target: Target,
+  zone: string,
+  whole: boolean,
+): Result.Result<Proposal, string> {
+  if (target.resize) return Result.fail("All-day events can only be moved here.");
+
+  const delta = Temporal.PlainDate.from(occurrence.start.value).until(target.day);
+
+  if (delta.days === 0) return Result.fail("Choose a different day.");
+
+  const shift = (day: string) => Temporal.PlainDate.from(day).add(delta).toString();
+  const start = shift(base.start.value);
+  const end = base.end === undefined ? undefined : shift(base.end.value);
+
+  const expectedEnd = shift(occurrence.end.value);
+
+  if (!isDate(start) || !isDate(expectedEnd) || (end !== undefined && !isDate(end)))
+    return Result.fail("Choose a date within the calendar’s range.");
+
+  const slot = DateValue.make({ value: target.day });
+  const first = DateValue.make({ value: start });
+
+  const value =
+    end === undefined
+      ? { ...base, start: first }
+      : { ...base, start: first, end: DateValue.make({ value: end }) };
+
+  if (
+    endAt(value, slot, zone).value !== expectedEnd ||
+    (whole && !seriesSlotMatches(first, slot, value.rrule)) ||
+    (!whole && start !== target.day)
+  ) {
+    return Result.fail(invalidSeriesTarget);
+  }
+
+  return Result.succeed({ value, slot });
 }
 
 export function proposedSchedule(
   selection: ScheduleSelection,
-  stored: typeof StoredEvent.Type,
+  stored: Stored,
   target: Target,
   scope: SeriesEditScope,
 ) {
-  const { occurrence, zone: board } = selection;
-  const event = stored.value.event;
+  const { occurrence, zone } = selection;
+  const { event, overrides } = stored.value;
   const repeating = isEditableSeries(stored);
 
-  const zone = repeating ? seriesEditorZone(event, board) : eventEditorZone(event, board);
+  if (
+    !repeating &&
+    (event.rrule !== undefined ||
+      event.rdates !== undefined ||
+      event.exdates !== undefined ||
+      overrides.length > 0)
+  )
+    return Result.fail("This repeating schedule can’t be moved or resized here.");
 
-  if (!repeating && !currentOneOff(stored, occurrence, board))
+  if (!repeating && !currentOneOff(stored, occurrence, zone))
     return Result.fail("This event changed. Reopen it to review the current time.");
 
   if (repeating && scope !== "this" && occurrence.overridden)
@@ -187,47 +349,68 @@ export function proposedSchedule(
       "For an edited occurrence, choose This event or edit the series from its original schedule.",
     );
 
+  if (
+    repeating &&
+    (event.uid !== occurrence.uid ||
+      event.calendarId !== occurrence.event.calendarId ||
+      (!occurrence.overridden &&
+        !seriesSlotMatches(event.start, occurrence.recurrenceId, event.rrule)))
+  )
+    return Result.fail("This event changed. Reopen it to review the current time.");
+
   if (!isDate(target.day)) return Result.fail("Choose a date.");
+
+  const series = repeating && scope !== "this";
+  const whole = repeating && scope === "all";
+  const single = repeating && scope === "this";
 
   const anchor =
     repeating && scope !== "this"
       ? seriesScheduleAnchor(stored, occurrence.recurrenceId, scope, zone)
       : undefined;
 
-  const base = anchor?.event ?? (repeating ? occurrence.event : event);
-  const initial = anchor?.draft ?? draftFromEvent(base, zone);
-  let draft: EventDraft;
+  const original = single
+    ? overrides.find(
+        (entry) => recurrenceKey(entry.recurrenceId) === recurrenceKey(occurrence.recurrenceId),
+      )?.patch
+    : undefined;
 
-  if ("startInstant" in occurrence) {
-    const result = timedDraft(
-      initial,
-      occurrence,
-      target,
-      board,
-      zone,
-      repeating && scope === "all",
-    );
+  const base =
+    anchor?.event ??
+    (single ? { ...occurrence.event, start: original?.start ?? occurrence.recurrenceId } : event);
 
-    if (Result.isFailure(result)) return Result.fail(result.failure);
+  const result =
+    "startInstant" in occurrence
+      ? timedProposal(
+          base,
+          original?.end ?? event.end,
+          occurrence,
+          target,
+          zone,
+          repeating ? scope : "one-off",
+        )
+      : allDayProposal(base, occurrence, target, zone, whole);
 
-    draft = result.success;
-  } else {
-    const delta = Temporal.PlainDate.from(occurrence.start.value).until(target.day);
+  if (Result.isFailure(result)) return Result.fail(result.failure);
 
-    if (delta.days === 0) return Result.fail("Choose a different day.");
+  const { value, slot } = result.success;
 
-    draft = {
-      ...initial,
-      startDate: Temporal.PlainDate.from(initial.startDate).add(delta).toString(),
-      endDate: Temporal.PlainDate.from(initial.endDate).add(delta).toString(),
-    };
-  }
+  if (series && hasOverrideAt(stored, slot)) return Result.fail(invalidSeriesTarget);
 
-  return Result.map(buildEvent(draft, event.uid, base, initial, zone), (value) => ({
-    value,
-    draft,
-    zone,
-  }));
+  if (
+    series &&
+    scope === "following" &&
+    recurrenceKey(event.start) !== recurrenceKey(occurrence.recurrenceId) &&
+    value.start.value.slice(0, 10) < occurrence.recurrenceId.value.slice(0, 10)
+  )
+    return Result.fail("Start on or after the original occurrence date, or choose another scope.");
+
+  const draft = {
+    ...draftFromEvent(value, zone),
+    repeat: anchor?.draft.repeat ?? null,
+  };
+
+  return Result.succeed({ value, draft, zone });
 }
 
 /** The full displayed interval, with the inclusive final day for date-only spans. */
@@ -257,24 +440,26 @@ export function scheduleLabel(
   let last = after;
 
   if (target !== undefined) {
-    const input =
-      target.day + "T" + (target.clock.length === 5 ? target.clock + ":00" : target.clock);
+    const result = targetInstant(target, zone);
 
-    if (!isTime(input)) return null;
-    const instant = resolve(Temporal.PlainDateTime.from(input), zone);
+    if (Result.isFailure(result)) return null;
 
-    if (!instant) return null;
-    first = target.resize ? before : instant;
-    last = target.resize ? instant : first.add(before.until(after));
+    const at = result.success;
+    first = target.resize ? before : at;
+    last = target.resize ? at : first.add(before.until(after));
 
-    if (Temporal.Instant.compare(first, last) >= 0) return null;
+    if (Temporal.Instant.compare(first, last) > 0 || (target.resize && first.equals(last)))
+      return null;
   }
 
   const a = first.toZonedDateTimeISO(zone);
   const b = last.toZonedDateTimeISO(zone);
   const offset = a.offset === b.offset;
+
   const showTime = (time: Temporal.ZonedDateTime) =>
     clockOf(time.toPlainDateTime()) + (offset ? "" : " UTC" + time.offset);
+
+  if (first.equals(last)) return date(a.toPlainDate()) + " · " + showTime(a);
 
   return (
     date(a.toPlainDate()) +
