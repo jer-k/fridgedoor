@@ -352,6 +352,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   let holdNext: PromiseWithResolvers<void> | null = null;
   let held = false;
   let failChecks = false;
+  const heldImportCheck = Promise.withResolvers<void>();
   const delayed = Promise.withResolvers<void>();
   const staleReply = Promise.withResolvers<void>();
 
@@ -365,7 +366,8 @@ test("keeps private playback local and falls back on stale permission, revocatio
     const privatePhotosAllowed = allowed;
     const reported = reportedVersion;
     const pending = holdNext;
-    holdNext = null;
+
+    if (pending !== heldImportCheck) holdNext = null;
 
     if (pending !== null) {
       held = true;
@@ -402,7 +404,6 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(choose).toBeEnabled();
   await choose.press("Enter");
   const firstSelection = await firstPicker;
-  const heldImportCheck = Promise.withResolvers<void>();
   holdNext = heldImportCheck;
 
   try {
@@ -411,6 +412,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
     await expect(panel).toBeVisible();
     await expect(choose).toBeFocused();
     await expect(choose).toBeDisabled();
+    holdNext = null;
     await recheck();
     await expect(approve).toBeEnabled();
   } finally {

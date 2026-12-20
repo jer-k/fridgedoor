@@ -1,0 +1,380 @@
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { Schema } from "effect";
+import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
+import { StoredEvent } from "../../packages/domain/src/calendar.ts";
+import { DeparturePreparation } from "../../packages/domain/src/departure-preparation.ts";
+import { test as base } from "../support/isolated-household.ts";
+
+const timeZone = "UTC";
+
+const day = "2026-12-08";
+
+const nextDay = "2026-12-09";
+
+const title = "Pottery class";
+
+const eventName = /, Pottery class$/u;
+
+const decodeEvent = Schema.decodeUnknownSync(StoredEvent);
+
+const zoned = (value: string) => ZonedValue.make({ value, timeZone });
+
+const test = base.extend<{
+  schedule: { pageUrl: string; eventUrl: string; original: typeof StoredEvent.Type };
+}>({
+  schedule: async ({ request, emptyHousehold }, use) => {
+    const calendarId = "home";
+    const uid = "pottery-class";
+    const calendars = `${emptyHousehold}/api/calendars`;
+    const events = `${calendars}/${calendarId}/events`;
+
+    await expect(
+      await request.post(calendars, {
+        data: {
+          value: { id: calendarId, name: "Home", colour: "#27634c", timeZone },
+          ownerId: null,
+          source: "local",
+        },
+      }),
+    ).toBeOK();
+
+    const created = await request.post(events, {
+      data: {
+        event: {
+          uid,
+          calendarId,
+          title,
+          start: zoned(`${day}T09:07:00`),
+          end: zoned(`${day}T10:23:00`),
+        },
+        overrides: [],
+      },
+    });
+
+    await expect(created).toBeOK();
+    await use({
+      pageUrl: `${emptyHousehold}/calendar?date=${day}`,
+      eventUrl: `${events}/${uid}`,
+      original: decodeEvent(await created.json()),
+    });
+  },
+});
+
+test.use({ timezoneId: timeZone, locale: "en-US" });
+
+async function readEvent(request: APIRequestContext, url: string) {
+  const response = await request.get(url);
+  await expect(response).toBeOK();
+
+  return decodeEvent(await response.json());
+}
+
+async function prepareResize(page: Page) {
+  await page.getByRole("button", { name: eventName }).press("Enter");
+  await page
+    .getByRole("dialog", { name: title, exact: true })
+    .getByRole("button", { name: "Move or resize", exact: true })
+    .press("Enter");
+  await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+  const review = page.getByRole("dialog", { name: "Resize event", exact: true });
+  await review.getByLabel("New end time", { exact: true }).fill("11:39");
+
+  return review;
+}
+
+test("reviews a Week drag before saving and undoes the move @pg", async ({
+  page,
+  request,
+  schedule,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(`${schedule.pageUrl}&calendarView=week`);
+
+  const week = page.getByRole("region", { name: "Calendar week", exact: true });
+
+  const source = week
+    .getByRole("group", { name: "Tuesday, December 8, 2026", exact: true })
+    .getByRole("button", { name: eventName });
+
+  const destination = week.getByRole("group", { name: "Wednesday, December 9, 2026", exact: true });
+  await source.scrollIntoViewIfNeeded();
+  const origin = await source.boundingBox();
+  const column = await destination.boundingBox();
+
+  if (!origin || !column) throw new Error("Expected the event and destination column in Week");
+
+  const y = origin.y + origin.height / 2;
+  await page.mouse.move(origin.x + origin.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(column.x + column.width / 2, y, { steps: 5 });
+  await page.mouse.up();
+
+  const review = page.getByRole("dialog", { name: "Move event", exact: true });
+  await expect(review.getByLabel("New start date", { exact: true })).toHaveValue(nextDay);
+  await expect(review.getByLabel("New start time", { exact: true })).toHaveValue("09:07");
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
+
+  await review.getByRole("button", { name: "Save change", exact: true }).click();
+  const saved = page.getByRole("dialog", { name: "Schedule saved", exact: true });
+  await expect(saved).toBeVisible();
+  expect((await readEvent(request, schedule.eventUrl)).value.event).toMatchObject({
+    start: zoned(`${nextDay}T09:07:00`),
+    end: zoned(`${nextDay}T10:23:00`),
+  });
+
+  const undo = saved.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeEnabled();
+  await undo.press("Enter");
+  const restored = page.getByRole("dialog", { name: "Original schedule restored", exact: true });
+  await restored.getByRole("button", { name: "Done", exact: true }).click();
+  expect((await readEvent(request, schedule.eventUrl)).value).toEqual(schedule.original.value);
+  await expect(source).toBeVisible();
+  await expect(destination.getByRole("button", { name: eventName })).toHaveCount(0);
+});
+
+test("cancels a Day resize and protects a peer's edit from Undo", async ({
+  page,
+  request,
+  schedule,
+}) => {
+  const dayUrl = `${schedule.pageUrl}&calendarView=day`;
+  await page.goto(dayUrl);
+  const cancelled = await prepareResize(page);
+  await cancelled.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(cancelled).toHaveCount(0);
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
+
+  const review = await prepareResize(page);
+  const save = review.getByRole("button", { name: "Save change", exact: true });
+  await expect(save).toBeEnabled();
+  await save.press("Enter");
+  const saved = page.getByRole("dialog", { name: "Schedule saved", exact: true });
+  const undo = saved.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeEnabled();
+  const resized = await readEvent(request, schedule.eventUrl);
+  expect(resized.value.event).toMatchObject({
+    start: schedule.original.value.event.start,
+    end: zoned(`${day}T11:39:00`),
+  });
+
+  const peerValue = {
+    ...resized.value,
+    event: { ...resized.value.event, title: "Pottery class with Robin" },
+  };
+
+  await page.route(schedule.eventUrl, async (route) => {
+    if (route.request().method() === "PUT")
+      await expect(
+        await request.put(schedule.eventUrl, {
+          data: { version: resized.version, value: peerValue },
+        }),
+      ).toBeOK();
+
+    await route.continue();
+  });
+
+  const [conflict] = await Promise.all([
+    page.waitForResponse(
+      (response) => response.url() === schedule.eventUrl && response.request().method() === "PUT",
+    ),
+    undo.press("Enter"),
+  ]);
+
+  expect(conflict.status()).toBe(409);
+  await expect(saved.getByRole("alert")).toContainText("changed");
+  await expect(undo).toBeDisabled();
+  expect((await readEvent(request, schedule.eventUrl)).value).toEqual(peerValue);
+});
+
+test("distinguishes opening, cancelling and holding an event on the grid", async ({
+  page,
+  request,
+  schedule,
+  browserName,
+}) => {
+  const now = Date.parse(day + "T12:00:00Z");
+  await page.clock.install({ time: now });
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(schedule.pageUrl + "&calendarView=week");
+  const source = page.getByRole("button", { name: eventName });
+  await source.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const bounds = await source.boundingBox();
+
+  if (!bounds) throw new Error("Missing class");
+  const x = bounds.x + bounds.width - 23;
+  const y = bounds.y + bounds.height - 20;
+  await page.mouse.click(x, y);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveAccessibleName(title);
+  await page.keyboard.press("Escape");
+  await expect(source).toBeFocused();
+  await page.mouse.move(bounds.x + 14, y);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 14, y + 42, { steps: 4 });
+  const status = page.getByRole("status").filter({ hasText: /Move to/u });
+  await expect(status).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(status).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await source.focus();
+  const handle = page.getByRole("button", { name: "Resize " + title, exact: true });
+  await expect(handle).toBeVisible();
+  await handle.evaluate((element) => {
+    element.style.transform = "scale(0.9998)";
+  });
+  const end = await handle.boundingBox();
+
+  if (!end) throw new Error("Missing resize handle");
+  await page.mouse.move(end.x + 20, end.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 20, end.y + 55, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog).toHaveAccessibleName("Resize event");
+  await expect(dialog.getByLabel("New end time")).toHaveValue("10:45");
+  await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+
+  if (browserName === "chromium") {
+    const touch = await page.context().newCDPSession(page);
+    const point = { x: bounds.x + 22, y: bounds.y + 32 };
+
+    const begin = () =>
+      touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+
+    const move = (dx: number, dy: number) =>
+      touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: point.x + dx, y: point.y + dy }],
+      });
+
+    const release = () =>
+      touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    await begin();
+    await page.clock.runFor(420);
+    await expect(status).toBeVisible();
+    await touch.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await expect(status).toHaveCount(0);
+    await begin();
+    await page.clock.runFor(420);
+    await move(bounds.width, 0);
+    await expect(status).toContainText("Wednesday");
+    await release();
+    await expect(dialog.getByLabel("New start date")).toHaveValue(nextDay);
+    await expect(dialog.getByLabel("New start time")).toHaveValue("09:07");
+    await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+    await page.clock.runFor(100);
+    await expect(dialog).toHaveCount(0);
+    const scroller = page.getByRole("region", { name: "Calendar schedule", exact: true });
+    const top = await scroller.evaluate((el) => el.scrollTop);
+    await begin();
+    await move(0, -25);
+    await move(0, -76);
+    await release();
+    await page.clock.runFor(420);
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(top);
+    await expect(dialog).toHaveCount(0);
+    await expect(status).toHaveCount(0);
+  }
+
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
+});
+
+test("stops a review when event and checklist replies span a peer edit", async ({
+  page,
+  schedule,
+  request,
+}) => {
+  const travel = await request.put(schedule.eventUrl + "/travel", {
+    data: { eventVersion: schedule.original.version, version: null, travelMinutes: 15 },
+  });
+
+  await expect(travel).toBeOK();
+  const plan = await request.get(schedule.eventUrl + "/preparation");
+  await expect(plan).toBeOK();
+  const checklist = Schema.decodeUnknownSync(DeparturePreparation)(await plan.json());
+  expect(checklist._tag).toBe("Available");
+  expect(checklist).toMatchObject({ eventVersion: schedule.original.version });
+
+  const edit = await request.put(schedule.eventUrl, {
+    data: {
+      ...schedule.original,
+      value: {
+        ...schedule.original.value,
+        event: { ...schedule.original.value.event, location: "New studio" },
+      },
+    },
+  });
+
+  await expect(edit).toBeOK();
+  const release = Promise.withResolvers<void>();
+  await page.route(schedule.eventUrl + "/preparation", async (route) => {
+    await release.promise;
+    await route.fulfill({ response: plan });
+  });
+  await page.goto(schedule.pageUrl + "&calendarView=day");
+  const save = page.getByRole("button", { name: "Save change", exact: true });
+
+  try {
+    await prepareResize(page);
+    await expect(save).toBeDisabled();
+  } finally {
+    release.resolve();
+  }
+
+  await expect(page.getByRole("dialog", { name: "Resize event" }).getByRole("alert")).toContainText(
+    "checklist changed",
+  );
+  await expect(save).toBeDisabled();
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(decodeEvent(await edit.json()));
+});
+
+test("retains the review through rotation and a lost save reply followed by failed calendar reads", async ({
+  page,
+  schedule,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(schedule.pageUrl + "&calendarView=week");
+  const first = await prepareResize(page);
+
+  const days = page
+    .getByRole("region", { name: "Calendar schedule", includeHidden: true })
+    .first()
+    .getByRole("group", { includeHidden: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(days).toHaveCount(3);
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect(days).toHaveCount(7);
+  await first.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
+  const review = await prepareResize(page);
+  const save = review.getByRole("button", { name: "Save change" });
+  await expect(save).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(review.getByLabel("New end time")).toHaveValue(/^11:39/u);
+  const calendarRead = Promise.withResolvers<void>();
+  let writes = 0;
+  await page.route(schedule.eventUrl, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    writes++;
+    await page.route("**/api/calendars", async (read) => {
+      await read.abort();
+      calendarRead.resolve();
+    });
+    await route.abort();
+  });
+  await save.press("Enter");
+  await calendarRead.promise;
+  const notice = page.getByRole("dialog", { name: "Save unconfirmed" });
+  await expect(notice.getByRole("alert")).toContainText("could not be confirmed");
+  await expect(notice.getByRole("button", { name: "Save change" })).toHaveCount(0);
+  await notice.getByRole("button", { name: "Close" }).press("Enter");
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
+  expect(writes).toBe(1);
+  expect(await readEvent(request, schedule.eventUrl)).toEqual(schedule.original);
+});

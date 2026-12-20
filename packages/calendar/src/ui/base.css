@@ -282,3 +282,87 @@
   block-size: 100%;
   min-inline-size: 0;
 }
+
+[data-calendar-root][data-calendar-change-enabled] {
+  position: relative;
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-calendar-change-key] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-calendar-density-day] {
+  min-inline-size: 0;
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-part="all-day-strip"] {
+  position: relative;
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-part="all-day-cell"] {
+  pointer-events: none;
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-part="event-box"] {
+  position: absolute;
+  inset-block-start: calc(var(--fd-calendar-minute) * var(--fd-calendar-minute-height));
+  --fd-calendar-event-area: (100% - var(--fd-calendar-column-unit));
+  inset-inline-start: calc(
+    var(--fd-calendar-column-unit) + var(--fd-calendar-event-area) * var(--fd-calendar-event-left)
+  );
+  inline-size: calc(var(--fd-calendar-event-area) * var(--fd-calendar-event-width));
+  block-size: max(
+    var(--fd-calendar-effective-slot-height),
+    calc(var(--fd-calendar-duration) * var(--fd-calendar-minute-height))
+  );
+  container-type: inline-size;
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-part="event-box"] > [data-part="event"] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-part="resize-handle"] {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  inline-size: var(--fd-calendar-target);
+  block-size: var(--fd-calendar-target);
+  visibility: hidden;
+}
+
+@container (min-width: 88px) {
+  [data-calendar-root][data-calendar-change-enabled]
+    [data-part="event-box"]:is(
+      [data-selected],
+      :has(> [data-part="event"]:focus-visible),
+      :has(> [data-part="resize-handle"]:focus)
+    )
+    > [data-part="resize-handle"] {
+    visibility: visible;
+  }
+}
+
+[data-calendar-root][data-calendar-change-enabled] [data-part="change-marker"] {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  pointer-events: none;
+}
+
+[data-calendar-root][data-calendar-change-enabled]
+  [data-part="day-column"]
+  [data-part="change-marker"] {
+  inset-block-start: calc(var(--fd-calendar-minute) * var(--fd-calendar-minute-height));
+}
+
+[data-calendar-root][data-calendar-change-enabled]
+  [data-part="all-day-strip"]
+  [data-part="change-marker"] {
+  inset-block: 0;
+}

@@ -10,6 +10,8 @@ import "./time-grid.css";
 
 export {
   calendarOccurrenceId,
+  TimeGridChange,
+  TimeGridChangeRequest,
   TimeGridEvents,
   TimeGridProps,
   timeGridOccurrenceKey,
@@ -46,13 +48,26 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
     return focusRef === undefined ? button : button.ref(focusRef(day, minutes));
   };
 
-  const eventButton = (event: GridParts["allDayEvents"][number]) =>
-    event
+  const eventButton = (event: GridParts["allDayEvents"][number]) => {
+    const button = event
       .button(opener(event.key, event.key))
       .children(
         event.titlePart(h.span).attr("dir", "auto").children(event.title),
         !event.allDay && event.timePart(h.span).children(event.time),
       );
+
+    return event.eventBox === undefined
+      ? button
+      : event.eventBox(h.div.key(event.key)).children(
+          button,
+          event.resizeHandle?.(
+            h.button.attrs({
+              "aria-haspopup": "dialog",
+              id: detailTriggerId?.(`${event.key}:resize`),
+            }),
+          ),
+        );
+  };
 
   const { days } = grid;
 
@@ -68,6 +83,7 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
     .root(h.section.class("fd-time-grid", pagedSchedule && "fd-time-grid--paged"))
     .children(
       grid.scrollToNow(h.button).children(grid.scrollToNowLabel),
+      grid.previewStatus?.(h.div).children(grid.previewLabel),
       grid.frame(h.div).children(
         grid
           .schedule(h.div)
@@ -84,12 +100,15 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
               showAllDay &&
                 grid.allDayStrip(h.div).children(
                   grid.allDayLabelPart(h.span).children(grid.allDayLabel),
+                  grid.changeEnabled &&
+                    days.map(({ day, allDayCell }) => allDayCell(h.div.key(day))),
                   grid.allDayEvents.map(eventButton),
                   days.map(({ day, overflow }) =>
                     overflow
                       ?.button(opener(day, JSON.stringify([day, "overflow"])))
                       .children(overflow.label),
                   ),
+                  grid.allDayPreview?.(h.div),
                 ),
             ),
             grid.scroller(h.div).children(
@@ -101,11 +120,12 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
                       labelPart(h.span.key(String(hour))).children(label),
                     ),
                   ),
-                days.map(({ day, column, slots, events, nowLine }) =>
+                days.map(({ day, column, slots, events, nowLine, changeMarker }) =>
                   column(h.div.key(day)).children(
                     slots.map(({ key, minutes, button }) => button(dateButton(key, day, minutes))),
                     events.map(eventButton),
                     nowLine?.(h.div),
+                    changeMarker?.(h.div),
                   ),
                 ),
               ),

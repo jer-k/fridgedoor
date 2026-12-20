@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it } from "@effect/vitest";
-import { guardRewardConfirmationPress } from "../../src/household/reward-confirmation-press.ts";
+import { guardConfirmationPress } from "../../src/components/confirmation-press.ts";
 
 const pointer = (target: HTMLElement, type: string) =>
   target.dispatchEvent(
@@ -28,12 +28,7 @@ function confirmation(pointerReadyAt = 0) {
   root.append(review, action);
   document.body.append(root);
   root.addEventListener("click", () => events.push("activated"), { capture: true });
-  guardRewardConfirmationPress(
-    action,
-    pointerReadyAt,
-    () => events.push("ignored"),
-    controller.signal,
-  );
+  guardConfirmationPress(action, pointerReadyAt, () => events.push("ignored"), controller.signal);
 
   return {
     review,

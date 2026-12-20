@@ -16,7 +16,7 @@ import { ListEventOccurrences } from "#queries/calendar";
 import { Occurrence } from "@fridgedoor/calendar/model";
 import { StoredCalendar, type OccurrenceQuery as QuerySchema } from "@fridgedoor/domain/calendar";
 import { Member } from "@fridgedoor/domain/members";
-import { Equal, Match, Schema, Stream } from "effect";
+import { Equal, Match, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
@@ -30,6 +30,13 @@ import {
   calendarPeriodLabel,
   occurrencesOnDay,
 } from "#domain/day-range";
+import {
+  canReschedule,
+  ScheduleSelection,
+  ScheduleTarget,
+  scheduleTarget,
+  gridTarget,
+} from "./schedule-change.ts";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
 import { eventPreparationEditor } from "./event-preparation-editor.ts";
@@ -90,6 +97,12 @@ const Selection = Schema.Struct({
 });
 
 const Message = UiSchema.TaggedEnum({
+  RequestedReview: {
+    occurrence: Schema.String,
+    trigger: Schema.String,
+    target: Schema.optionalKey(ScheduleTarget),
+    resize: Schema.Boolean,
+  },
   SelectedDetails: SelectionFields.fields,
   SelectedListedEvent: { occurrence: Schema.String },
   ClosedDetails: {},
@@ -101,7 +114,18 @@ const Message = UiSchema.TaggedEnum({
   ReconciledDetails: {},
 });
 
-const Events = UiSchema.TaggedEnum({ ClickedRetry: {}, ClickedEditEvent: OpenEventEditor.fields });
+export const OpenScheduleReview = Schema.Struct({
+  ...ScheduleSelection.fields,
+  zoneVersion: Schema.optional(Schema.Natural),
+  triggerId: Schema.String,
+  dayCount: Schema.Int,
+});
+
+const Events = UiSchema.TaggedEnum({
+  OpenedReview: OpenScheduleReview.fields,
+  ClickedRetry: {},
+  ClickedEditEvent: OpenEventEditor.fields,
+});
 
 const ActiveTarget = Renderer.ref<HTMLButtonElement>("CalendarTimeViewTarget");
 
@@ -131,6 +155,9 @@ function periodResult(
 const TimeViewModel = Schema.Struct({
   index: Schema.Int,
   selection: Schema.NullOr(Selection),
+  engaged: Schema.NullOr(
+    Schema.Struct({ day: CalendarDate, calendarId: Schema.String, occurrenceId: Schema.String }),
+  ),
   returnToGrid: Schema.Boolean,
 });
 
@@ -186,8 +213,23 @@ function reconciledTimeDetails(
   };
 }
 
-function selectDetails(event: typeof TimeGridEvents.Type) {
+function selectDetails(event: typeof TimeGridEvents.Type, opener: (key: string) => string) {
   return Match.valueTags(event, {
+    RequestedOccurrenceResize: (source) =>
+      Message.RequestedReview({
+        occurrence: JSON.stringify([source.calendarId, source.occurrenceId]),
+        trigger: opener(timeGridOccurrenceKey(source) + ":resize"),
+        resize: true,
+      }),
+    RequestedOccurrenceChange: ({ source, change }) =>
+      Message.RequestedReview({
+        occurrence: JSON.stringify([source.calendarId, source.occurrenceId]),
+        trigger: opener(timeGridOccurrenceKey(source)),
+        resize: Predicate.isTagged(change, "ResizeTimed"),
+        target: Predicate.isTagged(change, "MoveAllDay")
+          ? { day: change.day, clock: "", resize: false }
+          : gridTarget(change.day, change.minutes, Predicate.isTagged(change, "ResizeTimed")),
+      }),
     RequestedWeek: (request) => Message.RequestedWeek({ request }),
     PressedOccurrence: (event) => {
       const { day, calendarId, occurrenceId } = event;
@@ -232,6 +274,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
   init: ({ props }) => ({
     index: calendarPeriod(props.date, props.dayCount).index,
     selection: null,
+    engaged: null,
     returnToGrid: false,
   }),
   subscriptions: ({ model, props, queries }) => {
@@ -244,6 +287,32 @@ export const CalendarTimeViewsNoDeps = Html.component({
       : [Subscription.make("time-view-details", Stream.succeed(Message.ReconciledDetails()))];
   },
   update: {
+    RequestedReview: ($, { occurrence: id, target, trigger, resize }) => {
+      const period = calendarPeriod($.props.date, $.props.dayCount);
+      const result = periodResult($.props, $.queries.occurrences, period, period.index);
+
+      const occurrence =
+        result &&
+        AsyncResult.getOrElse(result, () => []).find((item) => calendarOccurrenceId(item) === id);
+
+      const calendar = $.props.calendars.find(
+        (item) => item.value.id === occurrence?.event.calendarId,
+      );
+
+      if (!occurrence || !calendar || !canReschedule(calendar, occurrence)) return $.model;
+
+      return $.evolve({ selection: null, returnToGrid: false }).emit(
+        Events.OpenedReview({
+          occurrence,
+          triggerId: trigger,
+          calendar,
+          dayCount: $.props.dayCount,
+          zone: $.props.timeZone,
+          zoneVersion: $.props.zoneReview?.version,
+          target: target ?? scheduleTarget(occurrence, $.props.timeZone, resize),
+        }),
+      );
+    },
     ReconciledDetails: ($) => {
       const period = calendarPeriod($.props.date, $.props.dayCount);
       const result = periodResult($.props, $.queries.occurrences, period, period.index);
@@ -273,6 +342,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
       return $.evolve({
         index: period.index,
         returnToGrid: false,
+        engaged: null,
         selection: {
           day,
           trigger,
@@ -310,12 +380,20 @@ export const CalendarTimeViewsNoDeps = Html.component({
             ),
           );
     },
-    ClosedDetails: ($) =>
-      $.evolve({
+    ClosedDetails: ($) => {
+      const { selection } = $.model;
+      const item = selection?.snapshot;
+
+      return $.evolve({
         selection: null,
+        engaged:
+          selection && item
+            ? { day: selection.day, calendarId: item.event.calendarId, occurrenceId: item.id }
+            : null,
         returnToGrid:
           $.model.selection !== null && $.model.selection.openerZone !== $.props.timeZone,
-      }),
+      });
+    },
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),
@@ -431,12 +509,36 @@ export const CalendarTimeViewsNoDeps = Html.component({
                     dayItems.map((item) => {
                       const id = calendarOccurrenceId(item);
 
+                      const owner = calendarsById.get(item.event.calendarId)?.ownerId;
+
+                      const name =
+                        owner == null
+                          ? "Shared"
+                          : (membersById.get(owner)?.name ?? "Unknown member");
+
+                      const start = scheduleTarget(item, timeZone, false);
+                      const end = scheduleTarget(item, timeZone, true);
+
+                      const timing =
+                        "startInstant" in item
+                          ? (start.day === selection.day ? start.clock : "Continues") +
+                            " – " +
+                            (end.day === selection.day ? end.clock : "continues")
+                          : "All day";
+
                       return h.li.key(id).children(
                         h.button
                           .class("calendar-action")
                           .attr("type", "button")
                           .on("click", Message.SelectedListedEvent({ occurrence: id }))
-                          .children(item.event.title.trim() || "Untitled event"),
+                          .children(
+                            h.strong
+                              .attr("dir", "auto")
+                              .children(item.event.title.trim() || "Untitled event"),
+                            h.span
+                              .class("schedule-owner")
+                              .children(timing + " · ", h.bdi.children(name)),
+                          ),
                       );
                     }),
                   ),
@@ -448,6 +550,12 @@ export const CalendarTimeViewsNoDeps = Html.component({
       const active = index === period.index;
       const occurrences = active ? activeItems : itemsAt(resultAt(index));
 
+      const editable = active
+        ? occurrences.filter((item) =>
+            canReschedule(calendarsById.get(item.event.calendarId), item),
+          )
+        : [];
+
       return TimeGrid(h, {
         key: startDay,
         props: {
@@ -457,7 +565,20 @@ export const CalendarTimeViewsNoDeps = Html.component({
           zone: timeZone,
           locale,
           pageNavigation: view === "week",
+          ...(active && {
+            editableOccurrenceIds: editable.map(calendarOccurrenceId),
+            editableOccurrenceVersions: Object.fromEntries(
+              editable.map((item) => [
+                calendarOccurrenceId(item),
+                JSON.stringify([
+                  calendarsById.get(item.event.calendarId)?.version,
+                  h.props.zoneReview?.version,
+                ]),
+              ]),
+            ),
+          }),
           ...(active && { selectedDay: selection?.day ?? date }),
+          ...(active && !selection && model.engaged && { selectedOccurrence: model.engaged }),
           ...(active &&
             selection !== null &&
             !pending &&
@@ -479,7 +600,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
         pagedSchedule: true,
         ...(active && { focusRef: targetRef }),
         detailTriggerId: (key) => triggerId(startDay, key),
-        onEmit: (event) => (active ? selectDetails(event) : undefined),
+        onEmit: (event) =>
+          active ? selectDetails(event, (key) => triggerId(startDay, key)) : undefined,
       });
     };
 
@@ -535,6 +657,22 @@ export const CalendarTimeViewsNoDeps = Html.component({
               props: { occurrence: event, calendar, timeZone, triggerId: openerId },
               onEmit: { ClickedEditEvent: Message.ClickedEditEvent },
             }),
+          !pending &&
+            event &&
+            canReschedule(calendar, event) &&
+            selection &&
+            h.button
+              .class("calendar-action")
+              .attrs({ type: "button", "aria-haspopup": "dialog" })
+              .on(
+                "click",
+                Message.RequestedReview({
+                  occurrence: calendarOccurrenceId(event),
+                  trigger: triggerId(activeDay, selection.trigger),
+                  resize: false,
+                }),
+              )
+              .children("startInstant" in event ? "Move or resize" : "Move event"),
           travel,
           preparation,
         ],

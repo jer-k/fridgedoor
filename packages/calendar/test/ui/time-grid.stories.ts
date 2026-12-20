@@ -1,5 +1,5 @@
 import { headlessStory, type Meta, type StoryObj } from "@fridgedoor/storybook-effect-ui";
-import { TimeGrid, type TimeGridProps } from "../../src/ui/time-grid.ts";
+import { calendarOccurrenceId, TimeGrid, type TimeGridProps } from "../../src/ui/time-grid.ts";
 import {
   demos,
   dense,
@@ -31,7 +31,11 @@ const meta: Meta<Args> = {
   parameters: {
     effect: {
       presets: {
-        Week: { ...emptyGrid, occurrences: demos },
+        Week: {
+          ...emptyGrid,
+          occurrences: demos,
+          editableOccurrenceIds: demos.map(({ occurrence }) => calendarOccurrenceId(occurrence)),
+        },
         "Busy day": { ...emptyGrid, view: "day", occurrences: dense },
         "Three days": multiDayGrid,
         "Fall back": foldGrid,

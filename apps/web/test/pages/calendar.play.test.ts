@@ -1,3 +1,4 @@
+import { SaveScheduleChange } from "../../src/calendar/schedule-review.ts";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import {
@@ -62,6 +63,7 @@ const eventEditorLayer = Layer.mergeAll(
   ),
   SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
   SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
+  SaveScheduleChange.toLayer(() => Effect.die("Unexpected schedule change")),
   SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
   RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),
 );
@@ -1091,6 +1093,7 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
           GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
           SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
+          SaveScheduleChange.toLayer(() => Effect.die("Unexpected schedule change")),
           SaveRepeatingEvent.toLayer(() => Effect.die("Unexpected series write")),
           RemoveLocalEvent.toLayer(() => Effect.die("Unexpected event removal")),
         ),
@@ -1194,7 +1197,7 @@ it.effect.each([
 
         const minutes = HtmlLocator.label("Travel minutes");
 
-        yield* play.click(button(/Morning practice/u));
+        yield* play.click(button(/^(?!Resize ).*Morning practice/u));
         yield* play.type(minutes, "25");
         play.root.setProps({ route, timeZone: newZone });
         yield* play.expect(timing(original.startInstant)).toHaveText(clock);
@@ -1216,7 +1219,7 @@ it.effect.each([
           .toHaveAttributes({ "data-final-focus": /\S/u });
 
         play.root.setProps({ route, timeZone: oldZone });
-        yield* play.expect(button(/Morning practice/u)).toExist();
+        yield* play.expect(button(/^(?!Resize ).*Morning practice/u)).toExist();
         yield* play.expect(dialog).toBeAbsent();
       }).pipe(
         Effect.provide(
@@ -1336,7 +1339,7 @@ it.effect.each(["day", "week", "agenda"] as const)(
 
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(RoutedCalendar, { route, timeZone: "UTC" });
-        yield* play.expect(button(/Morning practice/u)).toExist();
+        yield* play.expect(button(/^(?!Resize ).*Morning practice/u)).toExist();
         yield* play.click(
           calendarView === "agenda"
             ? dayOpener
@@ -1377,7 +1380,7 @@ it.effect.each(["day", "week", "agenda"] as const)(
         play.root.setProps({ route, timeZone: "Asia/Tokyo" });
         yield* play.expect(empty).toExist();
         play.root.setProps({ route, timeZone: "America/New_York" });
-        const listed = Locator.inside(dayDialog, button("Afternoon practice"));
+        const listed = Locator.inside(dayDialog, button(/Afternoon practice.*13:00.*14:00/u));
         yield* play.expect(listed).toHaveAttributes({ disabled: false });
         yield* play.click(listed);
 
