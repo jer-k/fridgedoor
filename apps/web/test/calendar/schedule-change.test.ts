@@ -393,6 +393,7 @@ it.each(["this", "all"] as const)(
 
 it("checks the selected slot’s local end even if the UTC end still fits", () => {
   const zone = "Asia/Tokyo";
+
   const { selection, stored } = selected(
     {
       uid,
@@ -405,6 +406,7 @@ it("checks the selected slot’s local end even if the UTC end still fits", () =
     timed("2026-03-15T10:00:00", zone),
     zone,
   );
+
   expect(
     proposedSchedule(
       selection,
