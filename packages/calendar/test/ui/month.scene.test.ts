@@ -3,7 +3,14 @@ import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { apiaMonth, denseMonth, emptyMonth, householdMonth, MonthMarkup } from "./month.cases.ts";
+import {
+  apiaMonth,
+  decemberMonth,
+  denseMonth,
+  emptyMonth,
+  householdMonth,
+  MonthMarkup,
+} from "./month.cases.ts";
 import { MonthGridEvents, MonthGridNoDeps, MonthGridProps } from "../../src/ui/month.ts";
 
 const options = {
@@ -66,6 +73,49 @@ it.effect("marks continuation segments across week rows", () =>
     scene
       .expect(Locator.attr("aria-label", "Coastal road trip, Continues, Sunday, November 8, 2026"))
       .toHaveAttribute("data-continues-before", "");
+  }),
+);
+
+it.effect("counts each occurrence on its local dates even when every event row is hidden", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(
+      MonthGridNoDeps,
+      { ...decemberMonth, showEventCounts: true, maxVisible: 0 },
+      options,
+    );
+
+    const friday = Locator.attr("aria-label", "Friday, December 18, 2026, 6 events");
+
+    scene.expect(friday).toHaveCount(1);
+    scene
+      .expect(Locator.attr("aria-label", "Saturday, December 19, 2026, 2 events"))
+      .toHaveCount(1);
+    scene.expect(Locator.attr("aria-label", "Tuesday, December 22, 2026, 1 event")).toHaveCount(1);
+    scene.expect(Locator.attr("aria-label", "Wednesday, December 16, 2026")).toHaveCount(1);
+    scene.expect(Locator.attr("data-part", "event")).toHaveCount(0);
+    scene.click(friday).emitted(MonthGridEvents.PressedDay({ day: "2026-12-18" }));
+  }),
+);
+
+it.effect("draws one band per week for a trip and leaves same-title occurrences separate", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(
+      MonthGridNoDeps,
+      { ...decemberMonth, maxVisible: 6 },
+      options,
+    );
+
+    scene.expect(Locator.attr("data-spans-days")).toHaveCount(2);
+    scene
+      .expect(Locator.attr("aria-label", "Family trip, All day, Thursday, December 17, 2026"))
+      .toHaveAttributes({ "data-spans-days": "", "data-continues-after": "" });
+    scene
+      .expect(Locator.attr("aria-label", "Family trip, Continues, Sunday, December 20, 2026"))
+      .toHaveAttributes({ "data-spans-days": "", "data-continues-before": "" });
+
+    const readings = scene.all(Locator.text("Reading challenge", { exact: true }));
+    expect(readings).toHaveLength(15);
+    expect(new Set(readings.map(({ attrs }) => attrs?.["data-calendar-occurrence"])).size).toBe(15);
   }),
 );
 

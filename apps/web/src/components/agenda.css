@@ -154,3 +154,139 @@
   padding: var(--fd-orchard-gap);
   color: var(--fd-orchard-muted);
 }
+
+.fd-agenda--timetable[data-view="agenda"] {
+  box-shadow: none;
+  line-height: 1.25;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="day-list"] {
+  grid-template-columns: minmax(min(5.5em, 35%), max-content) minmax(0, 1fr);
+  column-gap: calc(var(--fd-orchard-gap) / 2);
+}
+
+.fd-agenda--timetable[data-view="agenda"]
+  :is([data-part="day"], [data-part="event-list"], [data-part="event-row"]) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="day-heading"] {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="event-list"] {
+  gap: 0 normal;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="event-row"] {
+  border-block-start: 1px solid var(--fd-orchard-line);
+}
+
+.fd-agenda--timetable[data-view="agenda"] :is([data-part="day-button"], [data-part="event"]) {
+  padding: calc(var(--fd-orchard-gap) / 2);
+  border-color: transparent;
+  border-radius: 0;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="day-button"] time {
+  font: 610 1.4em / 1.15 var(--fd-orchard-heading-font);
+  letter-spacing: var(--fd-orchard-heading-spacing);
+  text-wrap: balance;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="day-button"]:not([data-selected]) {
+  background: transparent;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="event"] {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(min(5.5em, 35%), max-content) minmax(0, 1fr);
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  gap: normal;
+}
+
+.fd-agenda--timetable[data-view="agenda"]
+  :is([data-part="day-button"], [data-part="event"])[data-selected] {
+  border-color: var(--fd-orchard-control-border);
+  box-shadow: none;
+}
+
+.fd-agenda--timetable[data-view="agenda"] [data-part="event-time"] {
+  display: grid;
+  row-gap: 0.125em;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.fd-agenda--timetable[data-view="agenda"] .fd-agenda-clock {
+  white-space: nowrap;
+}
+
+.fd-agenda--timetable[data-view="agenda"] .fd-agenda-continuation {
+  inline-size: min-content;
+  min-inline-size: 100%;
+}
+
+.fd-agenda--timetable[data-view="agenda"] .fd-agenda-time-secondary {
+  color: var(--fd-orchard-muted);
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+.fd-agenda--timetable[data-view="agenda"] .fd-agenda-now {
+  font-size: 0.875em;
+}
+
+.fd-agenda--timetable[data-view="agenda"] .fd-agenda-details {
+  display: grid;
+  min-inline-size: 0;
+  row-gap: 0.125em;
+}
+
+.fd-agenda--timetable[data-view="agenda"] .fd-agenda-event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125em 0.6em;
+  color: var(--fd-orchard-muted);
+  font-size: 0.875em;
+}
+
+.fd-agenda--timetable[data-view="agenda"] :is(.fd-agenda-owner, .fd-agenda-location) {
+  margin: 0;
+  font-size: inherit;
+}
+
+.fd-agenda--timetable[data-view="agenda"] .fd-agenda-owner::before {
+  display: inline-block;
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  margin-inline-end: 0.4em;
+  border-radius: 50%;
+  background: var(--fd-calendar-event-color, var(--fd-orchard-muted));
+  vertical-align: 0.12em;
+  content: "";
+}
+
+@media (hover: hover) {
+  .fd-agenda--timetable[data-view="agenda"]
+    :is([data-part="day-button"], [data-part="event"]):hover {
+    background: var(--fd-orchard-tint);
+  }
+}
+
+@media (forced-colors: active) {
+  .fd-agenda--timetable[data-view="agenda"]
+    :is([data-part="day-button"], [data-part="event"])[data-selected] {
+    border-color: Highlight;
+  }
+
+  .fd-agenda--timetable[data-view="agenda"]
+    :is([data-part="day-button"], [data-part="event"]):focus-visible {
+    outline-color: Highlight;
+  }
+}

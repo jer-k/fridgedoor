@@ -49,6 +49,8 @@ export function agendaDetailTriggerId<M>(h: Html.H<M>, event: AgendaEvents) {
 
 /** Render an Agenda and forward its day and occurrence presses to the parent. */
 export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> & {
+  /** Use ruled schedule rows for the Calendar page. */
+  readonly timetable?: boolean;
   /** Match day headings to their surrounding section. Defaults to h2. */
   readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
   /** Optional decorative content for a known owner. Agenda includes the owner's name in the row label. */
@@ -61,7 +63,7 @@ export type AgendaOptions<M> = View.Child.Options<AgendaProps, AgendaEvents, M> 
 
 const hexColour = /^#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})$/iu;
 
-/** Wrap at the calendar Agenda's range separator and leave each localized clock intact. */
+/** Keep localized clocks intact and stack the two ends of a range in timetable rows. */
 function agendaTimeContent<M>(
   h: Html.H<M>,
   time: string,
@@ -70,10 +72,27 @@ function agendaTimeContent<M>(
     continuesBefore,
     continuesAfter,
   }: Pick<LayoutItem, "allDay" | "continuesBefore" | "continuesAfter">,
+  timetable: boolean,
+  continues: string,
 ) {
-  if (allDay || (continuesBefore && continuesAfter)) return time;
+  const continuation = (secondary: boolean) =>
+    h.span
+      .class("fd-agenda-continuation", secondary && "fd-agenda-time-secondary")
+      .children(continues);
 
-  const clock = (value: string) => h.span.class("fd-agenda-clock").children(value);
+  if (allDay) {
+    if (!continuesBefore && !continuesAfter) return time;
+
+    return timetable ? [time, continuation(true)] : `${time} · ${continues}`;
+  }
+
+  if (continuesBefore && continuesAfter) return timetable ? continuation(false) : time;
+
+  const clock = (value: string, secondary = false) =>
+    h[timetable ? "bdi" : "span"]
+      .class("fd-agenda-clock", secondary && "fd-agenda-time-secondary")
+      .children(value);
+
   const separator = " – ";
   const split = continuesBefore ? time.lastIndexOf(separator) : time.indexOf(separator);
 
@@ -81,6 +100,13 @@ function agendaTimeContent<M>(
 
   const start = time.slice(0, split);
   const end = time.slice(split + separator.length);
+
+  if (timetable) {
+    return [
+      continuesBefore ? continuation(false) : clock(start),
+      continuesAfter ? continuation(true) : clock(end, true),
+    ];
+  }
 
   return [continuesBefore ? start : clock(start), separator, continuesAfter ? end : clock(end)];
 }
@@ -100,10 +126,12 @@ export function Agenda<M>(
     detailTriggerId,
     detailsPopup,
     headingLevel = 2,
+    timetable = false,
   }: AgendaOptions<M>,
 ) {
   const { occurrences, calendars, members, ...display } = props;
   const { labels } = display;
+  const continues = labels?.continues ?? "Continues";
 
   const calendarsById = new Map(calendars?.map((calendar) => [calendar.value.id, calendar]));
   const membersById = new Map(members?.map((member) => [member.id, member]));
@@ -135,7 +163,7 @@ export function Agenda<M>(
     onEmit,
     onFailure,
     view: (agenda) =>
-      agenda.root(h.section.class("fd-agenda")).children(
+      agenda.root(h.section.class("fd-agenda", timetable && "fd-agenda--timetable")).children(
         agenda.days.length === 0
           ? agenda.empty(h.p).children(labels?.empty ?? "No events scheduled.")
           : agenda.list(h.ul).children(
@@ -153,7 +181,9 @@ export function Agenda<M>(
                           .attr("aria-label", isToday ? `${day.label}, ${today}` : day.label),
                         AgendaEvents.PressedDay({ day: day.day }),
                       ).children(
-                        h.time.attr("datetime", day.day).children(day.label),
+                        h.time
+                          .attrs({ datetime: day.day, dir: timetable ? "auto" : undefined })
+                          .children(day.label),
                         isToday &&
                           h.span
                             .class("fd-agenda-today")
@@ -178,7 +208,7 @@ export function Agenda<M>(
 
                       const time =
                         item.allDay && (item.continuesBefore || item.continuesAfter)
-                          ? `${item.time} · ${labels?.continues ?? "Continues"}`
+                          ? `${item.time} · ${continues}`
                           : item.time;
 
                       const nowLabel =
@@ -188,6 +218,35 @@ export function Agenda<M>(
                         now < Date.parse(occurrence.endInstant)
                           ? (labels?.now ?? "Now")
                           : undefined;
+
+                      const contentDirection = timetable ? "auto" : undefined;
+
+                      const titlePart = item
+                        .titlePart(h.span)
+                        .children(timetable ? h.bdi.children(title) : title);
+
+                      const locationPart =
+                        location &&
+                        h.span
+                          .class("fd-agenda-location")
+                          .attr("dir", contentDirection)
+                          .children(
+                            timetable && sourceName
+                              ? [
+                                  h.span.attr("aria-hidden", "true").children("·\u00a0"),
+                                  h.bdi.children(location),
+                                ]
+                              : location,
+                          );
+
+                      const ownerPart =
+                        sourceName &&
+                        h.span
+                          .class("fd-agenda-owner")
+                          .attrs({ "aria-hidden": "true", dir: contentDirection })
+                          .children(
+                            owner && ownerName ? (renderOwner?.(owner) ?? ownerName) : sourceName,
+                          );
 
                       return item.row(h.li.key(item.key)).children(
                         detailButton(
@@ -208,27 +267,29 @@ export function Agenda<M>(
                             item
                               .timePart(h.span)
                               .children(
-                                agendaTimeContent(h, time, item),
+                                agendaTimeContent(h, item.time, item, timetable, continues),
                                 nowLabel && h.span.class("fd-agenda-now").children(nowLabel),
                               ),
-                            h.span.class("fd-agenda-marker").attr("aria-hidden", "true"),
-                            h.span.class("fd-agenda-details").children(
-                              h.span
-                                .class("fd-agenda-event-copy")
-                                .children(
-                                  item.titlePart(h.span).children(title),
-                                  location && h.span.class("fd-agenda-location").children(location),
-                                ),
-                              sourceName &&
-                                h.span
-                                  .class("fd-agenda-owner")
-                                  .attr("aria-hidden", "true")
-                                  .children(
-                                    owner && ownerName
-                                      ? (renderOwner?.(owner) ?? ownerName)
-                                      : sourceName,
-                                  ),
-                            ),
+                            !timetable &&
+                              h.span.class("fd-agenda-marker").attr("aria-hidden", "true"),
+                            h.span
+                              .class("fd-agenda-details")
+                              .children(
+                                timetable
+                                  ? [
+                                      titlePart,
+                                      (ownerPart || locationPart) &&
+                                        h.span
+                                          .class("fd-agenda-event-meta")
+                                          .children(ownerPart, locationPart),
+                                    ]
+                                  : [
+                                      h.span
+                                        .class("fd-agenda-event-copy")
+                                        .children(titlePart, locationPart),
+                                      ownerPart,
+                                    ],
+                              ),
                           ),
                       );
                     }),

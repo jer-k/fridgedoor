@@ -1,7 +1,7 @@
 import { Mount } from "effect/ui";
 import { localDay, slotResolver } from "../layout-dates.ts";
 import { nowPosition } from "../layout.ts";
-import type { LayoutItem } from "../layout.ts";
+import type { DayColumn, LayoutItem } from "../layout.ts";
 import { dayKey, identity, occurrenceKey } from "./agenda-state.ts";
 import {
   TimeGridAxisRef,
@@ -21,6 +21,7 @@ import {
 } from "./time-grid-state.ts";
 import { TrackTimeGridPointer } from "./time-grid-pointer.ts";
 import { TimeGridChange } from "./time-grid-change.ts";
+import { MeasureTimeGridLanes } from "./time-grid-fit.ts";
 
 export { TimeGridChange, TimeGridChangeRequest } from "./time-grid-change.ts";
 
@@ -35,6 +36,16 @@ export {
 export { identity as calendarOccurrenceId } from "./agenda-state.ts";
 
 const flag = (condition: boolean) => (condition ? "" : undefined);
+
+function timedStyle(item: DayColumn) {
+  return {
+    "--fd-calendar-minute": String(item.top),
+    "--fd-calendar-duration": String(item.height),
+    "--fd-calendar-event-left": String(item.column / item.columnCount),
+    "--fd-calendar-event-width": String(item.columnSpan / item.columnCount),
+    "--fd-calendar-interval-duration": String(item.intervalHeight),
+  };
+}
 
 function eventTime(
   item: LayoutItem,
@@ -67,7 +78,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
   ...timeGridBehavior,
   parts: (p, model) => {
     const { props } = p;
-    const { days, step, strip } = gridOf(props);
+    const { days, step, strip } = gridOf(props, model.dayLaneFits);
     const { zone, locale, labels } = props;
     const interactive = props.editableOccurrenceIds !== undefined;
 
@@ -206,6 +217,10 @@ export const TimeGridNoDeps = TimeGridDef.make({
         occurrenceId: identity(occurrence),
         title,
         time,
+        startTime:
+          "startInstant" in occurrence
+            ? eventClock.format(Date.parse(occurrence.startInstant))
+            : undefined,
         allDay: item.allDay,
         eventBox:
           source?.resize === undefined
@@ -351,7 +366,8 @@ export const TimeGridNoDeps = TimeGridDef.make({
           })
           .on("click", TimeGridMessage.RequestedScrollToNow()),
       ),
-      days: days.map(({ day, slots, events, hiddenCount, overflowKey }, index) => {
+      days: days.map((entry, index) => {
+        const { day, slots, events, groups, eventColumnCount, hiddenCount, overflowKey } = entry;
         const date = Date.parse(day);
         const dateLabel = fullDate.format(date);
         const isToday = day === today;
@@ -370,10 +386,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
           day,
           label: shortDate.format(date),
           dateLabel,
-          eventColumnCount: events.reduce(
-            (count, { item }) => Math.max(count, item.columnCount),
-            0,
-          ),
+          eventColumnCount,
           allDayCell: p.part("div", (b) =>
             b
               .attrs({
@@ -427,9 +440,18 @@ export const TimeGridNoDeps = TimeGridDef.make({
               })
               .style({ "--fd-calendar-day-column": String(index + 2) });
 
-            return props.scrollToCurrentDay === true
-              ? column.ref(TimeGridColumnRef.at(day))
-              : column;
+            const located =
+              props.scrollToCurrentDay === true ? column.ref(TimeGridColumnRef.at(day)) : column;
+
+            return props.fitTimedEvents === true && eventColumnCount > 0
+              ? located.onMount(
+                  MeasureTimeGridLanes({}).pipe(
+                    Mount.map(({ lanes, focused }) =>
+                      TimeGridMessage.MeasuredEventLanes({ day, lanes, focused }),
+                    ),
+                  ),
+                )
+              : located;
           }),
           nowLine:
             !isToday || now === undefined
@@ -471,14 +493,45 @@ export const TimeGridNoDeps = TimeGridDef.make({
               { "--fd-calendar-minute": String(minutes) },
             ),
           })),
-          events: events.map((entry) =>
-            eventPart(entry, {
-              "--fd-calendar-minute": String(entry.item.top),
-              "--fd-calendar-duration": String(entry.item.height),
-              "--fd-calendar-event-left": String(entry.item.column / entry.item.columnCount),
-              "--fd-calendar-event-width": String(entry.item.columnSpan / entry.item.columnCount),
-            }),
-          ),
+          events: events.map((entry) => ({
+            ...eventPart(entry, timedStyle(entry.item)),
+            short: entry.item.intervalHeight < (step * 2) / 3,
+          })),
+          eventGroups: groups.map(({ key, minutes, end, members }) => {
+            const count = new Set(members.map(({ item }) => identity(item.occurrence))).size;
+            const label = `${new Intl.NumberFormat(locale).format(count)} ${count === 1 ? "event" : "events"}`;
+
+            return {
+              key,
+              label,
+              button: targetPart(
+                key,
+                TimeGridMessage.PressedDay({ day }),
+                {
+                  "data-part": "timed-group",
+                  "aria-label": `${label}, ${dateLabel}`,
+                },
+                {
+                  "--fd-calendar-minute": String(minutes),
+                  "--fd-calendar-duration": String(end - minutes),
+                },
+              ),
+              intervals: members.map(({ key, item }) => ({
+                key,
+                part: p.part("span", (b) =>
+                  b
+                    .attrs({
+                      "data-part": "grouped-interval",
+                      "aria-hidden": "true",
+                    })
+                    .style({
+                      ...timedStyle(item),
+                      "--fd-calendar-event-color": colours.get(identity(item.occurrence)),
+                    }),
+                ),
+              })),
+            };
+          }),
         };
       }),
     };

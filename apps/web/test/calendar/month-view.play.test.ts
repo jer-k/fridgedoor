@@ -114,9 +114,9 @@ it.effect(
       yield* play.expect(button(/^Grocery pickup,/)).toBeAbsent();
       yield* play.expect(Locator.attr("data-offset", "-1")).toHaveAttribute("inert", "");
       yield* play.expect(Locator.attr("data-offset", "1")).toHaveAttribute("inert", "");
-      yield* play.expect(overflow).toHaveText("+1");
+      yield* play.expect(overflow).toHaveText("+1 more");
       yield* play.click(overflow);
-      yield* play.click(button(dateLabel("2026-04-05")));
+      yield* play.click(button(`${dateLabel("2026-04-05")}, 1 event`));
 
       expect(play.root.emitted).toEqual([agendaDate("2026-03-16"), agendaDate("2026-04-05")]);
       play.root.setProps({ ...props, date: "2026-03-30", now: "2026-03-17T17:00:00Z" });
@@ -206,6 +206,10 @@ it.effect("drops old member results, closes their details and filters by current
       yield* play.expect(dialog).toExist();
       play.root.setProps({ ...props, member: "ada" });
       yield* play.expect(Locator.text("Loading events…")).toExist();
+      yield* play.expect(button(dateLabel("2026-03-03"))).toExist();
+      yield* play.expect(button(`${dateLabel("2026-03-03")}, 1 event`)).toBeAbsent();
+      yield* play.expect(Locator.className("fd-month-grid-date-count")).toBeAbsent();
+      yield* play.expect(Locator.text("Badges show daily event counts")).toBeAbsent();
       yield* play.expect(library).toBeAbsent();
       yield* play.expect(dialog).toBeAbsent();
 
@@ -239,6 +243,7 @@ it.effect("can retry a failed occurrence read while the date grid remains usable
     expect(play.root.emitted).toEqual([agendaDate("2026-03-03")]);
     yield* play.click(button("Try again"));
     yield* play.expect(button(/^Library visit,/)).toExist();
+    yield* play.expect(button(`${dateLabel("2026-03-03")}, 1 event`)).toExist();
     yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
     expect(calls).toBe(2);
   }).pipe(Effect.provide(Layer.mergeAll(TestHost.layer(), layer)));
@@ -281,12 +286,11 @@ it.effect("keeps focus across accepted grid page requests and a read-only event 
     expect(document.activeElement).toBe(march);
     root.setProps({ ...props, date: "2026-04-30" });
 
+    const aprilLabel = `${dateLabel("2026-04-30")}, 1 event`;
     yield* Effect.promise(() =>
-      expect
-        .poll(() => document.activeElement?.getAttribute("aria-label"))
-        .toBe(dateLabel("2026-04-30")),
+      expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe(aprilLabel),
     );
-    const april = HtmlLocator.getByRole(container, "button", { name: dateLabel("2026-04-30") });
+    const april = HtmlLocator.getByRole(container, "button", { name: aprilLabel });
     expect(april.tabIndex).toBe(0);
 
     const eventButton = HtmlLocator.getByRole(container, "button", { name: /^Morning swim,/ });

@@ -49,20 +49,20 @@ export const MonthGridNoDeps = MonthGridDef.make({
     const weekdayShort = new Intl.DateTimeFormat(locale, { ...dateOptions, weekday: "short" });
     const weekdayLong = new Intl.DateTimeFormat(locale, { ...dateOptions, weekday: "long" });
 
-    const time = new Intl.DateTimeFormat(locale, {
+    const clock = {
       timeZone: zone,
       hour: "numeric",
       minute: "2-digit",
-      timeZoneName: "shortOffset",
-    });
+    } as const;
+
+    const shortTime = new Intl.DateTimeFormat(locale, clock);
+    const time = new Intl.DateTimeFormat(locale, { ...clock, timeZoneName: "shortOffset" });
 
     const numbers = new Intl.NumberFormat(locale);
     const plurals = new Intl.PluralRules(locale);
-    const occurrences = props.occurrences.map(({ occurrence }) => occurrence);
 
-    const colours = new Map(
-      props.occurrences.map(({ occurrence, colour }) => [identity(occurrence), colour]),
-    );
+    const entries = new Map(props.occurrences.map((entry) => [identity(entry.occurrence), entry]));
+    const occurrences = Array.from(entries.values(), ({ occurrence }) => occurrence);
 
     const maxVisible = props.maxVisible ?? 2;
     const hasWeeks = props.showWeekNumbers === true;
@@ -137,6 +137,20 @@ export const MonthGridNoDeps = MonthGridDef.make({
           days: overflow.map(({ day, visible, hiddenCount }, column) => {
             const instant = Date.parse(day);
             const disabled = clampDisplayDay(day) !== day;
+            const dateLabel = fullDate.format(instant);
+            const total = visible.length + hiddenCount;
+
+            const eventCount =
+              props.showEventCounts && total > 0 && !disabled ? numbers.format(total) : undefined;
+
+            const eventCountLabel =
+              eventCount !== undefined
+                ? (
+                    labels?.eventCountLabel?.[plurals.select(total)] ??
+                    labels?.eventCountLabel?.other ??
+                    (total === 1 ? "{count} event" : "{count} events")
+                  ).replaceAll("{count}", eventCount)
+                : undefined;
 
             const state = {
               "data-today": flag(day === today),
@@ -157,6 +171,8 @@ export const MonthGridNoDeps = MonthGridDef.make({
             return {
               day,
               label: numbers.format(new Date(instant).getUTCDate()),
+              weekday: weekdayShort.format(instant),
+              eventCount,
               dayCell: p.part((b) =>
                 b.attrs({
                   "data-part": "day-cell",
@@ -172,7 +188,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
                     "data-part": "day-number",
                     type: "button",
                     tabindex: day === tabStop ? "0" : "-1",
-                    "aria-label": fullDate.format(instant),
+                    "aria-label": eventCountLabel ? `${dateLabel}, ${eventCountLabel}` : dateLabel,
                     "aria-current": day === today ? "date" : undefined,
                     "data-disabled": flag(disabled),
                     ...state,
@@ -201,6 +217,9 @@ export const MonthGridNoDeps = MonthGridDef.make({
                     props.selectedOccurrence !== undefined &&
                     key === occurrenceKey(props.selectedOccurrence);
 
+                  const spansDays =
+                    item.columnSpan > 1 || item.continuesBefore || item.continuesAfter;
+
                   const title = occurrence.event.title;
 
                   const timing = item.continuesBefore
@@ -214,6 +233,12 @@ export const MonthGridNoDeps = MonthGridDef.make({
                     occurrenceId: identity(occurrence),
                     title,
                     time: timing,
+                    startTime:
+                      !spansDays && "startInstant" in occurrence
+                        ? shortTime.format(Date.parse(occurrence.startInstant))
+                        : undefined,
+                    continuesBefore: item.continuesBefore,
+                    continuesAfter: item.continuesAfter,
                     event: p.part("button", (b) =>
                       b
                         .attrs({
@@ -221,14 +246,15 @@ export const MonthGridNoDeps = MonthGridDef.make({
                           "data-part": "event",
                           "data-calendar-occurrence": identity(occurrence),
                           "data-all-day": flag(item.allDay),
+                          "data-spans-days": flag(spansDays),
                           "data-selected": flag(isSelected),
                           "data-continues-before": flag(item.continuesBefore),
                           "data-continues-after": flag(item.continuesAfter),
-                          "aria-label": `${title}, ${timing}, ${fullDate.format(instant)}`,
+                          "aria-label": `${title}, ${timing}, ${dateLabel}`,
                           "aria-pressed": isSelected ? "true" : "false",
                         })
                         .style({
-                          "--fd-calendar-event-color": colours.get(identity(occurrence)),
+                          "--fd-calendar-event-color": entries.get(identity(occurrence))?.colour,
                           "--fd-calendar-event-span": String(item.columnSpan),
                           "--fd-calendar-event-row": String(item.lane + 2),
                         })
@@ -247,7 +273,7 @@ export const MonthGridNoDeps = MonthGridDef.make({
                           .attrs({
                             type: "button",
                             "data-part": "overflow-trigger",
-                            "aria-label": `${overflowLabel.replaceAll("{count}", count)}, ${fullDate.format(instant)}`,
+                            "aria-label": `${overflowLabel.replaceAll("{count}", count)}, ${dateLabel}`,
                           })
                           .style({ gridRow: String(overflowRow) })
                           .on("click", MonthGridMessage.PressedOverflow({ day })),

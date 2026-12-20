@@ -118,6 +118,7 @@ export const AppAgendaExample = Html.component({
     return h.main.attr("data-density", density).children(
       renderOwner && h.h2("Household plans"),
       Agenda(h, {
+        timetable: true,
         headingLevel: renderOwner ? 3 : 2,
         props,
         onEmit: (event) => event,

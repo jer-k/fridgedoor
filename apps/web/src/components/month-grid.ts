@@ -7,7 +7,6 @@ import { Schema } from "effect";
 import type { Renderer, View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import "@fridgedoor/calendar/ui/base.css";
-import { EventChip } from "./event-chip.ts";
 import "./month-grid.css";
 
 /** Calendar display, expanded occurrences and controlled selection. Omit density to inherit Orchard sizing. */
@@ -35,17 +34,25 @@ type MonthGridOptions<M> = View.Child.Options<MonthGridProps, MonthGridEvents, M
   };
   /** Assign IDs to event buttons that open a dialog so the dialog can restore focus. */
   readonly detailTriggerId?: (day: string, occurrenceId: string) => string;
-  readonly eventChips?: boolean;
+  readonly responsiveSchedule?: boolean;
 };
 
 /** Draw the Orchard grid with optional parent-owned date focus and event dialog triggers. */
 export function renderMonthGrid<M>(
   h: Html.H<M>,
-  { key, props, onEmit, onFailure, dayFocus, detailTriggerId, eventChips }: MonthGridOptions<M>,
+  {
+    key,
+    props,
+    onEmit,
+    onFailure,
+    dayFocus,
+    detailTriggerId,
+    responsiveSchedule,
+  }: MonthGridOptions<M>,
 ) {
   const { density, ...calendar } = props;
 
-  return CalendarMonthGrid(h, {
+  const grid = CalendarMonthGrid(h, {
     key,
     props: calendar,
     onEmit,
@@ -53,7 +60,10 @@ export function renderMonthGrid<M>(
     view: (monthGrid) =>
       monthGrid
         .root(h.div.class("fd-month-grid"))
-        .attr("data-density", density)
+        .attrs({
+          "data-density": density,
+          "data-responsive-schedule": responsiveSchedule ? "" : undefined,
+        })
         .children(
           monthGrid.header(h.div).children(
             monthGrid.weekNumberHeader?.(h.div).children(monthGrid.weekLabel),
@@ -64,26 +74,80 @@ export function renderMonthGrid<M>(
           monthGrid.weeks.map(({ key, weekRow, weekNumber, days }) =>
             weekRow(h.div.key(key)).children(
               weekNumber?.part(h.div).children(weekNumber.label),
-              days.map(({ day, dayCell, dayNumber, label, events, overflow }) =>
-                dayCell(h.div.key(day)).children(
-                  dayNumber(dayFocus?.day === day ? h.button.ref(dayFocus.ref) : h.button).children(
-                    h.span.class("fd-month-grid-date").children(label),
+              days.map(
+                ({ day, dayCell, dayNumber, label, weekday, eventCount, events, overflow }) =>
+                  dayCell(h.div.key(day)).children(
+                    dayNumber(
+                      dayFocus?.day === day ? h.button.ref(dayFocus.ref) : h.button,
+                    ).children(
+                      responsiveSchedule &&
+                        h.span
+                          .class("fd-month-grid-date-weekday")
+                          .attr("aria-hidden", "true")
+                          .children(weekday),
+                      h.span.class("fd-month-grid-date").children(label),
+                      responsiveSchedule &&
+                        eventCount !== undefined &&
+                        h.span
+                          .class("fd-month-grid-date-count")
+                          .attr("aria-hidden", "true")
+                          .children(eventCount),
+                    ),
+                    events.map(
+                      ({
+                        key: eventKey,
+                        event,
+                        occurrenceId,
+                        title,
+                        startTime,
+                        continuesBefore,
+                        continuesAfter,
+                      }) =>
+                        event(h.button.key(eventKey))
+                          .attrs({
+                            id: detailTriggerId?.(day, occurrenceId),
+                            "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
+                          })
+                          .children(
+                            responsiveSchedule
+                              ? [
+                                  startTime &&
+                                    h.span.class("fd-month-grid-event-time").children(startTime),
+                                  h.span
+                                    .class("fd-month-grid-event-title")
+                                    .children(
+                                      continuesBefore &&
+                                        h.span.attr("aria-hidden", "true").children("← "),
+                                      title,
+                                    ),
+                                  continuesAfter &&
+                                    h.span
+                                      .class("fd-month-grid-event-end")
+                                      .attr("aria-hidden", "true")
+                                      .children("→"),
+                                ]
+                              : title,
+                          ),
+                    ),
+                    overflow?.trigger(h.button).children(overflow.label),
                   ),
-                  events.map(({ key: eventKey, event, occurrenceId, title }) =>
-                    event(h.button.key(eventKey))
-                      .attrs({
-                        id: detailTriggerId?.(day, occurrenceId),
-                        "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
-                      })
-                      .children(eventChips ? EventChip(h, { title }) : title),
-                  ),
-                  overflow?.trigger(h.button).children(overflow.label),
-                ),
               ),
             ),
           ),
         ),
   });
+
+  return responsiveSchedule
+    ? h.div
+        .class("fd-month-schedule")
+        .attrs({ "data-density": density })
+        .children(
+          calendar.showEventCounts &&
+            calendar.occurrences.length > 0 &&
+            h.p.class("fd-month-grid-count-key").children("Badges show daily event counts"),
+          grid,
+        )
+    : grid;
 }
 
 /**

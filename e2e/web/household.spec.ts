@@ -2258,7 +2258,7 @@ test.describe("Calendar month view", () => {
     page,
     emptyHousehold,
   }) => {
-    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.setViewportSize({ width: 320, height: 640 });
     const decemberUrl = calendarUrl(emptyHousehold, "2026-12-31");
     await page.goto(decemberUrl);
 
@@ -2266,12 +2266,24 @@ test.describe("Calendar month view", () => {
     const december = month.getByRole("grid", { name: "December 2026" });
     const january = month.getByRole("grid", { name: "January 2027" });
     const brunch = december.getByRole("button", { name: /^New Year brunch,/ });
+    const brunchDate = december.getByRole("button", { name: "Friday, January 1, 2027, 1 event" });
+
+    const busyDateName = "Thursday, December 17, 2026, 3 events";
+    const busyDate = december.getByRole("button", { name: busyDateName });
+
+    const overflow = december.getByRole("button", {
+      name: "+1 more event, Thursday, December 17, 2026",
+    });
+
     const monthRadio = page.getByRole("radio", { name: "Month", exact: true });
     const views = page.getByRole("radiogroup", { name: "Calendar view" }).getByRole("radio");
 
     await expect(monthRadio).toBeChecked();
-    await page.setViewportSize({ width: 320, height: 640 });
-    await expect(brunch).toBeVisible();
+    await expect(brunchDate).toBeVisible();
+    await expect(month.getByText("Badges show daily event counts", { exact: true })).toBeVisible();
+    await expect(busyDate.getByText("3", { exact: true })).toBeVisible();
+    await expect(brunch).toBeHidden();
+    await expect(overflow).toBeHidden();
     await expectNoPageOverflow(page);
     await expect(views).toHaveText(["Agenda", "Day", "Week", "Month"]);
     await page.evaluate(() => document.fonts.ready);
@@ -2295,18 +2307,40 @@ test.describe("Calendar month view", () => {
       expect(height).toBeGreaterThanOrEqual(56);
     }
 
-    for (const name of [
-      "Thursday, December 31, 2026",
-      /^New Year brunch,/,
-      "+1 more event, Thursday, December 17, 2026",
-    ]) {
-      const box = await december.getByRole("button", { name, exact: true }).boundingBox();
+    const dates = await december
+      .getByRole("row")
+      .filter({ has: page.getByRole("button", { name: busyDateName }) })
+      .getByRole("button")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { top, left, right, width, height } = button.getBoundingClientRect();
 
-      expect(box?.width).toBeGreaterThanOrEqual(44);
-      expect(box?.height).toBeGreaterThanOrEqual(44);
+          return { top, left, right, width, height };
+        }),
+      );
+
+    expect(dates).toHaveLength(7);
+    expect(new Set(dates.slice(0, 4).map(({ top }) => top)).size).toBe(1);
+    expect(new Set(dates.slice(4).map(({ top }) => top)).size).toBe(1);
+    expect(dates[4]?.top).toBeGreaterThan(dates[0]?.top ?? 0);
+    expect(dates[4]?.left).toBe(dates[0]?.left);
+    expect(dates[6]?.right).toBe(dates[3]?.right);
+
+    for (const [index, { width, height }] of dates.entries()) {
+      expect(width).toBeGreaterThanOrEqual(56);
+      expect(height).toBeGreaterThanOrEqual(56);
+      expect(width).toBeCloseTo(dates[index < 4 ? 0 : 4]?.width ?? 0, 0);
     }
 
-    await page.setViewportSize({ width: 1000, height: 900 });
+    await december.getByRole("button", { name: "Thursday, December 31, 2026" }).press("ArrowRight");
+    await expect(brunchDate).toBeFocused();
+    await brunchDate.press("Enter");
+    await expect(page).toHaveURL(calendarUrl(emptyHousehold, "2027-01-01", "agenda"));
+    await expect(page.getByRole("button", { name: /New Year brunch/ })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(decemberUrl);
+
+    await page.setViewportSize({ width: 1600, height: 900 });
 
     const wideViewRows = await views.evaluateAll((radios) =>
       radios.map((radio) => radio.getBoundingClientRect().top),
@@ -2314,6 +2348,7 @@ test.describe("Calendar month view", () => {
 
     expect(new Set(wideViewRows).size).toBe(1);
 
+    await expect(month.getByText("Badges show daily event counts", { exact: true })).toBeHidden();
     await expect(december.getByRole("button", { name: /^November market,/ })).toBeVisible();
     await expect(brunch).toBeVisible();
 
@@ -2331,9 +2366,7 @@ test.describe("Calendar month view", () => {
 
     await page.goBack();
     await expect(page).toHaveURL(decemberUrl);
-    await december
-      .getByRole("button", { name: "+1 more event, Thursday, December 17, 2026" })
-      .click();
+    await overflow.click();
     const overflowUrl = calendarUrl(emptyHousehold, "2026-12-17", "agenda");
     await expect(page).toHaveURL(overflowUrl);
     await expect(page.getByRole("button", { name: /Grocery pickup/ })).toBeVisible();
@@ -2345,7 +2378,7 @@ test.describe("Calendar month view", () => {
     await expect(page.getByRole("radio", { name: "Agenda" })).toBeChecked();
     await page.goBack();
 
-    await december.getByRole("button", { name: "Friday, January 1, 2027", exact: true }).click();
+    await brunchDate.click();
     await expect(page).toHaveURL(calendarUrl(emptyHousehold, "2027-01-01", "agenda"));
     await expect(page.getByRole("button", { name: /New Year brunch/ })).toBeVisible();
   });
@@ -2365,13 +2398,22 @@ test.describe("Calendar month view", () => {
     const december = month.getByRole("grid", { name: "December 2026" });
     const january = month.getByRole("grid", { name: "January 2027" });
 
-    await expect(december.getByRole("button", { name: /^New Year brunch,/ })).toBeVisible();
+    await expect(
+      december.getByRole("button", { name: "Friday, January 1, 2027, 1 event" }),
+    ).toBeVisible();
+    await expect(
+      december
+        .getByRole("button", { name: "Thursday, December 17, 2026, 3 events" })
+        .getByText("3", { exact: true }),
+    ).toBeVisible();
     await december.scrollIntoViewIfNeeded();
     await expectNoPageOverflow(page);
     await drag(page, december, "touch", -0.41);
 
     await expect(page).toHaveURL(calendarUrl(emptyHousehold, "2027-01-31"));
-    await expect(january.getByRole("button", { name: /^New Year brunch,/ })).toBeVisible();
+    await expect(
+      january.getByRole("button", { name: "Friday, January 1, 2027, 1 event" }),
+    ).toBeVisible();
     await expect(page.getByRole("radio", { name: "Ada" })).toBeChecked();
     await expectNoPageOverflow(page);
 
@@ -3333,6 +3375,7 @@ test.describe("Local event editor", () => {
       ["week", "Pottery workshop"],
       ["month", "Family ceramics"],
     ] as const) {
+      if (view === "month") await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(url(emptyHousehold, view));
       const edit = await openEdit(page, title);
       await expect(edit.getByLabel("Start time")).toHaveValue("10:00");

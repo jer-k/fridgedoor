@@ -54,6 +54,43 @@ const appointments = [
   },
 ];
 
+const compactAppointments = [
+  {
+    occurrence: timed("repair", "Bike tune-up", "2026-10-14T16:10:00Z", "2026-10-14T16:55:00Z"),
+    colour: "#387268",
+  },
+  {
+    occurrence: timed("dentist", "Dentist", "2026-10-14T16:15:00Z", "2026-10-14T17:00:00Z"),
+    colour: "#a35d38",
+  },
+  {
+    occurrence: timed("garden", "Garden club", "2026-10-14T16:20:00Z", "2026-10-14T17:05:00Z"),
+    colour: "#82577e",
+  },
+  {
+    occurrence: timed("walk", "Morning walk", "2026-10-14T16:30:00Z", "2026-10-14T17:15:00Z"),
+    colour: "#52758b",
+  },
+];
+
+const compactSchedule = [
+  ...compactAppointments,
+  { occurrence: allDay("monday", "Reading challenge", "2026-10-12", "2026-10-13") },
+  { occurrence: allDay("tuesday", "Reading challenge", "2026-10-13", "2026-10-14") },
+  {
+    occurrence: timed("pickup", "Package pickup", "2026-10-14T17:15:00Z", "2026-10-14T17:25:00Z"),
+    colour: "#387268",
+  },
+  {
+    occurrence: timed(
+      "call",
+      "Call the school office",
+      "2026-10-14T17:45:00Z",
+      "2026-10-14T18:15:00Z",
+    ),
+  },
+];
+
 const householdWeek: TimeGridProps = {
   view: "week",
   startDay: "2026-10-12",
@@ -96,6 +133,7 @@ const clock = Layer.succeed(Clock.Clock, {
 const CaseProps = Schema.Struct({
   ...TimeGridProps.fields,
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
+  pagedSchedule: Schema.optionalKey(Schema.Boolean),
 });
 
 function status(
@@ -131,7 +169,7 @@ const TimeGridExample = Html.component({
   init: () => ({ press: null }),
   update: ($, press) => $.evolve({ press }).emit(press),
   view: (h, { press }) => {
-    const { density, ...props } = h.props;
+    const { density, pagedSchedule, ...props } = h.props;
 
     return h.main
       .attr("data-density", density)
@@ -143,6 +181,7 @@ const TimeGridExample = Html.component({
       })
       .children(
         TimeGrid(h, {
+          ...(pagedSchedule && { pagedSchedule }),
           props: {
             ...props,
             ...(press?._tag === "PressedDay" && { selectedDay: press.day }),
@@ -169,6 +208,33 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
   week: { props: householdWeek, layer: clock },
   narrow: {
     props: { ...householdWeek, startDay: "2026-10-13", dayCount: 3 },
+    layer: clock,
+  },
+  "compact-week": {
+    props: {
+      ...householdWeek,
+      pagedSchedule: true,
+      occurrences: compactSchedule,
+    },
+    layer: clock,
+  },
+  "compact-week-wall": {
+    props: {
+      ...householdWeek,
+      density: "wall",
+      pagedSchedule: true,
+      occurrences: compactSchedule,
+    },
+    layer: clock,
+  },
+  "compact-day": {
+    props: {
+      ...householdWeek,
+      view: "day",
+      startDay: "2026-10-14",
+      pagedSchedule: true,
+      occurrences: compactSchedule,
+    },
     layer: clock,
   },
   wall: {

@@ -370,6 +370,7 @@ const DayAgenda = Html.component({
     return root.children(
       AsyncResult.isSuccess(result)
         ? Agenda(h, {
+            timetable: true,
             props: {
               occurrences,
               calendars: visibleCalendars,

@@ -3,7 +3,14 @@ import { Command, Query, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Clock, Effect, Option, Queue, Schema, Stream } from "effect";
 import { addDays, dayIntervals, localDay, slotInstant, wallMinutes } from "../layout-dates.ts";
-import { allDayLanes, dayColumns, dayOverflow, nowPosition, type LayoutItem } from "../layout.ts";
+import {
+  allDayLanes,
+  dayColumns,
+  dayOverflow,
+  nowPosition,
+  type DayColumn,
+  type LayoutItem,
+} from "../layout.ts";
 import {
   TimeGridChangeRequest,
   TimeGridOccurrenceTarget as OccurrenceTarget,
@@ -45,6 +52,7 @@ export const TimeGridProps = Schema.Struct({
     Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 24 })),
   ),
   scrollToCurrentDay: Schema.optionalKey(Schema.Boolean),
+  fitTimedEvents: Schema.optionalKey(Schema.Boolean),
   maxAllDayLanes: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   selectedDay: Schema.optionalKey(DateString),
   selectedOccurrence: AgendaProps.fields.selectedOccurrence,
@@ -73,6 +81,7 @@ export const TimeGridModel = Schema.Struct({
   now: Schema.NullOr(Schema.Finite),
   clockKey: Schema.NullOr(Schema.String),
   tabStop: Schema.NullOr(Schema.String),
+  dayLaneFits: Schema.optionalKey(Schema.Record(Schema.String, Schema.Finite)),
   draft: Schema.optionalKey(Schema.NullOr(TimeGridChangeDraft)),
 });
 
@@ -101,6 +110,7 @@ export const TimeGridMessage = UiSchema.TaggedEnum({
   PressedOccurrence: OccurrenceTarget.fields,
   PressedOverflow: OverflowTarget.fields,
   FocusedTarget: { key: Schema.String },
+  MeasuredEventLanes: { day: DateString, lanes: Schema.Finite, focused: Schema.Boolean },
   PressedKey: { key: Schema.String, move: NavigationKey },
   Ticked: { clockKey: Schema.String, now: Schema.Finite },
   ReadScrollTime: { clockKey: Schema.String, now: Schema.Finite },
@@ -304,8 +314,57 @@ function overflowKey(day: string) {
   return JSON.stringify([day, "overflow"]);
 }
 
+interface TimedEvent {
+  readonly item: DayColumn;
+  readonly key: string;
+  readonly target: typeof OccurrenceTarget.Type;
+  readonly minutes: number;
+}
+
+function fitEvents(events: ReadonlyArray<TimedEvent>, day: string, lanes: number) {
+  const visible: Array<TimedEvent> = [];
+
+  const groups: Array<{
+    readonly key: string;
+    readonly minutes: number;
+    readonly members: ReadonlyArray<TimedEvent>;
+    readonly end: number;
+  }> = [];
+
+  let members: Array<TimedEvent> = [];
+  let end = 0;
+
+  const finish = () => {
+    const first = members[0];
+
+    if (first === undefined) return;
+
+    if (members.some(({ item }) => item.columnSpan * lanes < item.columnCount)) {
+      const minutes = first.minutes;
+      const key = JSON.stringify([day, "timed-group", minutes]);
+
+      groups.push({ key, minutes, members, end });
+    } else {
+      visible.push(...members);
+    }
+
+    members = [];
+  };
+
+  for (const event of events) {
+    if (event.minutes >= end) finish();
+
+    end = Math.max(end, event.minutes + event.item.height);
+    members.push(event);
+  }
+
+  finish();
+
+  return { visible, groups };
+}
+
 /** Derive the time grid's packed rectangles and keyboard order. */
-export function gridOf(props: TimeGridProps) {
+export function gridOf(props: TimeGridProps, dayLaneFits?: TimeGridModel["dayLaneFits"]) {
   const days = dates(props);
   const step = props.slotMinutes ?? 30;
   const occurrences = props.occurrences.map(({ occurrence }) => occurrence);
@@ -338,7 +397,7 @@ export function gridOf(props: TimeGridProps) {
 
       const segmentCounts = new Map<string, number>();
 
-      const events = dayColumns(timed, day, props.zone, { minHeight: step }).map((item) => {
+      const entries = dayColumns(timed, day, props.zone, { minHeight: step }).map((item) => {
         const target = occurrenceTarget(day, item.occurrence);
         const id = occurrenceKey(target);
         const segment = segmentCounts.get(id) ?? 0;
@@ -348,6 +407,11 @@ export function gridOf(props: TimeGridProps) {
         return { item, key: timeGridOccurrenceKey(press), target: press, minutes: item.top };
       });
 
+      const lanes = props.fitTimedEvents === true ? dayLaneFits?.[day] : undefined;
+
+      const { visible: events, groups } =
+        lanes === undefined ? { visible: entries, groups: [] } : fitEvents(entries, day, lanes);
+
       const hiddenCount = overflow[index]?.hiddenCount ?? 0;
 
       const beforeTimeline = [
@@ -356,12 +420,14 @@ export function gridOf(props: TimeGridProps) {
         ...(hiddenCount > 0 ? [{ key: overflowKey(day) }] : []),
       ];
 
-      const timeline = [...slots, ...events].sort((a, b) => a.minutes - b.minutes);
+      const timeline = [...slots, ...events, ...groups].sort((a, b) => a.minutes - b.minutes);
 
       return {
         day,
         slots,
         events,
+        groups,
+        eventColumnCount: entries.reduce((count, { item }) => Math.max(count, item.columnCount), 0),
         hiddenCount,
         overflowKey: overflowKey(day),
         targets: [...beforeTimeline.map(({ key }) => ({ key, minutes: undefined })), ...timeline],
@@ -370,8 +436,12 @@ export function gridOf(props: TimeGridProps) {
   };
 }
 
-function destination(props: TimeGridProps, key: string, move: typeof NavigationKey.Type) {
-  const { days, step } = gridOf(props);
+function destination(
+  { props, model }: Component.Update<TimeGridModel, TimeGridMessage, TimeGridEvents, TimeGridProps>,
+  key: string,
+  move: typeof NavigationKey.Type,
+) {
+  const { days, step } = gridOf(props, model.dayLaneFits);
   const group = days.findIndex(({ targets }) => targets.some((target) => target.key === key));
   const day = days[group];
 
@@ -572,6 +642,30 @@ export const timeGridBehavior: TimeGridBehavior = {
     PressedOverflow: ($, { day, hiddenCount }) =>
       $.emit(TimeGridEvents.PressedOverflow({ day, hiddenCount })),
     FocusedTarget: ($, { key }) => $.evolve({ tabStop: key }),
+    MeasuredEventLanes: ($, { day, lanes, focused }) => {
+      if ($.model.dayLaneFits?.[day] === lanes) return $.model;
+
+      const dayLaneFits = { ...$.model.dayLaneFits, [day]: lanes };
+      const measured = $.evolve({ dayLaneFits });
+      const { tabStop } = $.model;
+
+      if (!focused || tabStop === null) return measured;
+
+      const updated = gridOf($.props, dayLaneFits).days.find((column) => column.day === day);
+
+      if (updated?.targets.some(({ key }) => key === tabStop) === true) return measured;
+
+      const replacement =
+        updated?.groups.find(({ members }) => members.some(({ key }) => key === tabStop))?.key ??
+        dayKey(day);
+
+      return measured.evolve({ tabStop: replacement }).run(
+        HtmlCommand.Focus.make({
+          ref: TimeGridTargetRef.at(replacement),
+          options: { preventScroll: true },
+        }).pipe(Command.asNoop),
+      );
+    },
     PressedKey: ($, { key, move }) => {
       if (move === "PageUp" || move === "PageDown") {
         if ($.props.view !== "week" || $.props.pageNavigation !== true) return $.model;
@@ -581,7 +675,7 @@ export const timeGridBehavior: TimeGridBehavior = {
 
         if (clampDisplayDay(startDay) !== startDay) return $.model;
 
-        const source = gridOf($.props).days.find(({ targets }) =>
+        const source = gridOf($.props, $.model.dayLaneFits).days.find(({ targets }) =>
           targets.some((target) => target.key === key),
         );
 
@@ -597,7 +691,7 @@ export const timeGridBehavior: TimeGridBehavior = {
         );
       }
 
-      const target = destination($.props, key, move);
+      const target = destination($, key, move);
 
       return target === undefined || target === key
         ? $.model
