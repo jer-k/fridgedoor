@@ -1,4 +1,4 @@
-import { GetMemberRewards, ListRewards } from "#queries/rewards";
+import { GetMemberRewards, ListRewards, type RewardsReadFailed } from "#queries/rewards";
 import type { MemberRewards, Reward } from "@fridgedoor/domain/rewards";
 import { Effect, Layer, Stream } from "effect";
 import { Case } from "effect/ui/testing";
@@ -40,13 +40,15 @@ export const reachedAccount: MemberRewards = {
 };
 
 export const rewardsProgressReads = (
-  readAccount: (args: { memberId: string }) => Effect.Effect<MemberRewards>,
+  readAccount: (args: { memberId: string }) => Effect.Effect<MemberRewards, RewardsReadFailed>,
   changes: Stream.Stream<"ready" | "changed" | "disconnected"> = Stream.never,
+  readCatalog: () => Effect.Effect<ReadonlyArray<Reward>, RewardsReadFailed> = () =>
+    Effect.succeed([longReward, retiredReward]),
 ) =>
   Layer.mergeAll(
     RefreshRewardsProgress.layer,
     GetMemberRewards.toLayer(readAccount),
-    ListRewards.toLayer(() => Effect.succeed([longReward, retiredReward])),
+    ListRewards.toLayer(readCatalog),
     Layer.succeed(HouseholdConnection, changes),
   );
 

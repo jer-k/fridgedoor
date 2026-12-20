@@ -33,11 +33,14 @@ it.effect("celebrates a live goal crossing once and keeps an already reached goa
     scene.loaded("account", reachedAccount);
     scene.expect(celebrating).toExist();
     scene.loaded("account", reachedAccount, { waiting: true });
+    scene.expect(celebrating).toExist();
     scene.loaded("account", reachedAccount);
-    scene.expect(celebrating).toBeAbsent();
+    scene.expect(celebrating).toExist();
     scene.expect(goalReached).toExist();
 
-    scene.loaded("account", progressAccount).loaded("account", reachedAccount);
+    scene.loaded("account", progressAccount);
+    scene.expect(celebrating).toBeAbsent();
+    scene.loaded("account", reachedAccount);
     scene.expect(celebrating).toBeAbsent();
 
     const reloaded = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
@@ -100,6 +103,12 @@ it.effect("hides stale readings and skips celebrations across a failure or membe
     scene.expect(celebrating).toBeAbsent();
 
     scene.loaded("account", { ...reachedAccount, memberId: "max" });
+    scene.expect(goalReached).toBeAbsent();
+
+    scene.loaded("account", progressAccount).loaded("account", reachedAccount);
+    scene.expect(celebrating).toExist();
+    scene.loadFailed("account", new RewardsReadFailed());
+    scene.expect(celebrating).toBeAbsent();
     scene.expect(goalReached).toBeAbsent();
   }),
 );

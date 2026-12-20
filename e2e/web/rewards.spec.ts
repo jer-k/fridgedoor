@@ -184,6 +184,88 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   ).toHaveAttribute("value", "0");
 });
 
+test("keeps Mark done in place while the open rewards panel refreshes", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await earn(request, origin);
+  const step = "Pack lunch";
+  await expect(
+    await request.post(`${origin}/api/tasks`, {
+      data: {
+        id: "lunch",
+        title: step,
+        assignees: [member.id],
+        completion: "each",
+        position: 1,
+        partsOfDay: [],
+        schedule: OnceSchedule.make({}),
+      },
+    }),
+  ).toBeOK();
+
+  const rewards = [
+    { id: "picnic", name: "Choose a picnic spot beside the river", starCost: 2 },
+    { id: "campout", name: "Camp out in the backyard", starCost: 4 },
+    { id: "film", name: "Pick a film for movie night", starCost: 3 },
+  ];
+
+  for (const reward of rewards)
+    await expect(await request.post(`${origin}/api/rewards`, { data: reward })).toBeOK();
+
+  await page.setViewportSize({ width: 960, height: 960 });
+
+  const connected = page.waitForResponse(
+    (response) => response.url() === `${origin}/api/changes` && response.ok(),
+  );
+
+  await page.goto(`${origin}/tasks?view=by-time-of-day`);
+  await connected;
+  await page.getByRole("button", { name: "My routine" }).press("Enter");
+  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  await routine.getByRole("button", { name: member.name, exact: true }).press("Enter");
+  const mark = routine.getByRole("button", { name: `Mark ${step} done` });
+  const progress = routine.getByRole("region", { name: "Rewards progress" });
+  await progress.getByRole("button", { name: "Browse rewards" }).press("Enter");
+  const balance = progress.getByText("1 star available", { exact: true });
+  const price = progress.getByText("2 stars", { exact: true });
+  await expect(balance).toBeVisible();
+  await expect(price).toBeVisible();
+  await expect(mark).toBeEnabled();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const before = await mark.boundingBox();
+  expect(before).not.toBeNull();
+
+  const release = Promise.withResolvers<void>();
+
+  for (const path of ["/api/rewards", `/api/member-rewards/${member.id}`])
+    await page.route(origin + path, async (route) => {
+      await release.promise;
+      await route.continue();
+    });
+
+  try {
+    await expect(
+      await request.post(`${origin}/api/lists`, { data: { id: "camp", name: "Camping" } }),
+    ).toBeOK();
+    await expect(progress.getByText("Checking your stars…")).toBeVisible();
+    await expect(progress.getByText("Loading rewards…")).toBeVisible();
+    await expect(balance).toBeHidden();
+    await expect(price).toBeHidden();
+    await expect(progress.getByRole("button", { name: "Hide rewards" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(await mark.boundingBox()).toEqual(before);
+  } finally {
+    release.resolve();
+  }
+
+  await expect(balance).toBeVisible();
+  await expect(price).toBeVisible();
+});
+
 test("requires a fresh confirmation after a second tap and a change during a disabled press", async ({
   page,
   request,

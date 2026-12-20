@@ -11,7 +11,11 @@ import {
   WriteRoutineStep,
 } from "../../src/tasks/task-routine.ts";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
-import { longReward } from "../rewards/rewards-progress.cases.ts";
+import {
+  longReward,
+  progressAccount,
+  rewardsProgressReads,
+} from "../rewards/rewards-progress.cases.ts";
 import {
   boardFake,
   boardRewards,
@@ -48,8 +52,10 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     Pick<Parameters<typeof WriteRoutineStep.make>[0], "memberId" | "day" | "observed">
   > = [];
 
+  let beforeRewardsRead = Effect.void;
+
   const layers = Layer.mergeAll(
-    boardRewards,
+    rewardsProgressReads(() => beforeRewardsRead.pipe(Effect.as(progressAccount))),
     ListMembers.toLayer(() => Effect.succeed(household)),
     GetTaskRoutine.toLayer((query) => {
       const slot = {
@@ -131,9 +137,16 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     yield* TestHost.settle;
     expect(writes).toEqual([]);
 
+    const rewardsReady = yield* Deferred.make<void>();
+
+    yield* play.expect(Locator.text("2 stars available")).toExist();
+    beforeRewardsRead = Deferred.await(rewardsReady);
     yield* play.click(mark);
     yield* TestHost.settle;
     expect(writes).toEqual([{ day: nextDay, memberId: "ada", observed }]);
+    yield* play.expect(Locator.text("Checking your stars…")).toExist();
+    yield* play.expect(Locator.text("Saving your step…")).toBeAbsent();
+    yield* Deferred.succeed(rewardsReady, undefined);
   }).pipe(Effect.provide(layers));
 });
 

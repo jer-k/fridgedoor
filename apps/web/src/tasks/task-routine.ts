@@ -2,7 +2,6 @@ import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
-import { GetMemberRewards } from "#queries/rewards";
 import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
 import { Id } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
@@ -19,7 +18,11 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
-import { RewardsProgressNoDeps, rewardsProgressLayer } from "../rewards/rewards-progress.ts";
+import {
+  RefreshRewardsProgress,
+  RewardsProgressNoDeps,
+  rewardsProgressLayer,
+} from "../rewards/rewards-progress.ts";
 import { MembersApi, TasksApi } from "../services/api.ts";
 import { dayLabel, localDay } from "./board-time.ts";
 import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
@@ -109,12 +112,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
     args: StepAction.fields,
     success: TaskRoutineMessage,
     error: Schema.Literal("time-zone-changed"),
-    invalidates: () => [
-      ...routineQueries,
-      ListTaskOccurrences,
-      GetHouseholdTimeZone,
-      GetMemberRewards,
-    ],
+    invalidates: () => [...routineQueries, ListTaskOccurrences, GetHouseholdTimeZone],
   },
 ) {
   static readonly layer = this.toLayer(
@@ -310,7 +308,7 @@ export const TaskRoutineNoDeps = Routine.make({
       return $.evolve({
         pending: null,
         error: sameRoutine && issue !== null ? { memberId, day, issue } : null,
-      });
+      }).run(RefreshRewardsProgress.make());
     },
     RejectedWriteTimeZone: ($, message) =>
       $.model.pending === null || !sameWriteScope($.model.pending, message)
@@ -321,7 +319,11 @@ export const TaskRoutineNoDeps = Routine.make({
               message.memberId === $.model.memberId
                 ? { timeZone: message.timeZone, version: message.version }
                 : null,
-          }).run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop), RefreshRoutine.make()),
+          }).run(
+            RefreshHouseholdTimeZone.make().pipe(Command.asNoop),
+            RefreshRoutine.make(),
+            RefreshRewardsProgress.make(),
+          ),
     DismissedTimeZoneError: ($) =>
       zoneReviewBlocked($.model.rejectedTimeZone, $.props) ||
       currentResult($.queries.routine) === undefined

@@ -32,6 +32,24 @@
   gap: 0.45em;
 }
 
+.rewards-progress-read {
+  position: relative;
+}
+
+.rewards-progress-reading[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.rewards-progress-reading [data-celebrating] {
+  visibility: visible;
+}
+
+.rewards-progress-refreshing {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+}
+
 .rewards-progress progress {
   inline-size: 100%;
   accent-color: var(--fd-orchard-accent);
@@ -46,6 +64,11 @@
 
 .rewards-progress[data-density="wall"] .editor-button {
   min-block-size: var(--fd-orchard-wall-target, 56px);
+}
+
+.rewards-progress .editor-button[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: default;
 }
 
 .rewards-progress .editor-button:focus-visible {

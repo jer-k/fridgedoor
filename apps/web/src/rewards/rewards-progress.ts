@@ -4,20 +4,36 @@ import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
-import { Html, HtmlSubscription } from "effect/ui/html";
+import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { RewardsApi } from "../services/api.ts";
 import { HouseholdConnection } from "../services/household-changes.ts";
 import "./rewards-progress.css";
 
+const RetryArea = Schema.Literals(["account", "catalog"]);
+
 const Message = UiSchema.TaggedEnum({
   ObservedAccount: {},
+  ObservedCatalog: {},
+  EndedCelebration: { key: Schema.String },
   ToggledCatalog: {},
+  FocusedRetry: { area: RetryArea },
+  BlurredRetry: { area: RetryArea },
+  ClickedRetry: { area: RetryArea },
   RequestedRefresh: {},
   LostUpdates: {},
   ChangedConnectivity: { online: Schema.Boolean },
 });
 
 const GoalObservation = Schema.Struct({ key: Schema.String, reached: Schema.Boolean });
+
+const ProgressHeading = Html.ref("RewardsProgressHeading", "h2");
+
+const BrowseCatalog = Html.ref("BrowseRewardsCatalog", "button");
+
+const focusAfterRetry = (area: typeof RetryArea.Type) =>
+  area === "account"
+    ? HtmlCommand.focus(ProgressHeading, () => Component.noop, { preventScroll: true })
+    : HtmlCommand.focus(BrowseCatalog, () => Component.noop, { preventScroll: true });
 
 export class RefreshRewardsProgress extends Command.Service<RefreshRewardsProgress>()(
   "rewards/RefreshRewardsProgress",
@@ -28,8 +44,17 @@ export class RefreshRewardsProgress extends Command.Service<RefreshRewardsProgre
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
-const current = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
-  AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
+const canRetry = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
+  AsyncResult.isFailure(result) && !result.waiting;
+
+function matchingAccount(
+  result: AsyncResult.AsyncResult<MemberRewards, unknown>,
+  memberId: string | null,
+) {
+  return AsyncResult.isSuccess(result) && result.value.memberId === memberId
+    ? result.value
+    : undefined;
+}
 
 const stars = (count: number) => `${count} ${count === 1 ? "star" : "stars"}`;
 
@@ -62,7 +87,8 @@ export const RewardsProgressNoDeps = Html.component({
     browsing: Schema.Boolean,
     observed: Schema.NullOr(GoalObservation),
     celebrated: Schema.NullOr(Schema.String),
-    celebrating: Schema.Boolean,
+    celebrating: Schema.NullOr(Schema.String),
+    focusedRetry: Schema.NullOr(RetryArea),
   }),
   message: Message,
   restore: false,
@@ -78,6 +104,7 @@ export const RewardsProgressNoDeps = Html.component({
       query: ListRewards,
       dropPrevious: true,
       args: ({ model }) => (model.online && model.browsing ? {} : undefined),
+      onChange: () => Message.ObservedCatalog(),
     },
   },
 }).make({
@@ -86,53 +113,94 @@ export const RewardsProgressNoDeps = Html.component({
     browsing: false,
     observed: null,
     celebrated: null,
-    celebrating: false,
+    celebrating: null,
+    focusedRetry: null,
   }),
   update: {
     ObservedAccount: ($) => {
-      if ($.props.mode !== "routine") return $.model;
-
       const result = $.queries.account;
+      const account = $.model.online ? matchingAccount(result, $.props.memberId) : undefined;
 
-      if (result.waiting) return $.evolve({ celebrating: false });
-
-      const account = current(result);
-
-      const observed =
-        $.model.online && account?.memberId === $.props.memberId ? activeGoal(account) : null;
-
+      const goal = account === undefined || $.props.mode !== "routine" ? null : activeGoal(account);
       const previous = $.model.observed;
 
-      const celebrating =
-        observed !== null &&
-        observed.reached &&
+      const observed = result.waiting
+        ? goal !== null && previous?.key === goal.key
+          ? previous
+          : null
+        : goal;
+
+      const crossed =
+        !result.waiting &&
+        observed?.reached === true &&
         previous?.key === observed.key &&
         !previous.reached &&
         $.model.celebrated !== observed.key;
 
-      return $.evolve({
+      const next = $.evolve({
         observed,
-        celebrating,
-        celebrated: celebrating ? observed.key : $.model.celebrated,
+        celebrating:
+          observed?.reached && (crossed || $.model.celebrating === observed.key)
+            ? observed.key
+            : null,
+        celebrated: crossed ? observed.key : $.model.celebrated,
       });
+
+      return account !== undefined && $.model.focusedRetry === "account"
+        ? next.evolve({ focusedRetry: null }).run(focusAfterRetry("account"))
+        : next;
     },
-    ToggledCatalog: ($) =>
-      $.props.mode === "routine" ? $.evolve({ browsing: !$.model.browsing }) : $.model,
+    ObservedCatalog: ($) =>
+      $.model.focusedRetry === "catalog" && AsyncResult.isSuccess($.queries.catalog)
+        ? $.evolve({ focusedRetry: null }).run(focusAfterRetry("catalog"))
+        : $.model,
+    EndedCelebration: ($, { key }) =>
+      $.model.celebrating === key ? $.evolve({ celebrating: null }) : $.model,
+    ToggledCatalog: ($) => {
+      if ($.props.mode !== "routine") return $.model;
+
+      const next = $.evolve({ browsing: !$.model.browsing });
+
+      return $.model.focusedRetry === "catalog"
+        ? next.evolve({ focusedRetry: null }).run(focusAfterRetry("catalog"))
+        : next;
+    },
+    FocusedRetry: ($, { area }) => $.evolve({ focusedRetry: area }),
+    BlurredRetry: ($, { area }) =>
+      $.model.focusedRetry === area ? $.evolve({ focusedRetry: null }) : $.model,
+    ClickedRetry: ($, { area }) =>
+      $.model.online &&
+      $.props.memberId !== null &&
+      (area === "account" || ($.props.mode === "routine" && $.model.browsing)) &&
+      canRetry($.queries[area])
+        ? $.run(RefreshRewardsProgress.make())
+        : $.model,
     RequestedRefresh: ($) => ($.model.online ? $.run(RefreshRewardsProgress.make()) : $.model),
     LostUpdates: ($) =>
       $.model.online
-        ? $.evolve({ observed: null, celebrating: false }).run(RefreshRewardsProgress.make())
+        ? $.evolve({ observed: null, celebrating: null }).run(RefreshRewardsProgress.make())
         : $.model,
-    ChangedConnectivity: ($, { online }) =>
-      online === $.model.online
-        ? $.model
-        : $.evolve({ online, observed: null, celebrating: false }),
+    ChangedConnectivity: ($, { online }) => {
+      if (online === $.model.online) return $.model;
+
+      const next = $.evolve({ online, observed: null, celebrating: null, focusedRetry: null });
+
+      if (online || $.model.focusedRetry === null) return next;
+
+      return next.run(focusAfterRetry($.model.focusedRetry));
+    },
   },
   subscriptions: ({ model, props }) =>
     props.memberId === null
       ? []
       : [
           HtmlSubscription.onConnectivity((online) => Message.ChangedConnectivity({ online })),
+          model.celebrating !== null &&
+            Subscription.make("rewards-goal-celebration", model.celebrating, (key) =>
+              Stream.fromEffect(
+                Effect.sleep("5 seconds").pipe(Effect.as(Message.EndedCelebration({ key }))),
+              ),
+            ),
           model.online && HtmlSubscription.onWindow("focus", Message.RequestedRefresh()),
           model.online &&
             HtmlSubscription.onVisibility((visible) =>
@@ -150,54 +218,70 @@ export const RewardsProgressNoDeps = Html.component({
         ],
   view: (h, { online, browsing, celebrating }) => {
     const { density, memberId, mode } = h.props;
-    const reading = current(h.queries.account);
-    const account = online && reading?.memberId === memberId ? reading : undefined;
+    const { account: accountRead, catalog: catalogRead } = h.queries;
+    const account = online ? matchingAccount(accountRead, memberId) : undefined;
     const goal = account?.goal;
-    const reached = account !== undefined && activeGoal(account)?.reached === true;
+    const observation = account === undefined ? null : activeGoal(account);
+    const reached = observation?.reached === true;
+    const showCelebration = reached && celebrating === observation.key;
     const headingId = h.id("rewards-progress-heading");
     const catalogId = h.id("rewards-catalog");
     const heading = mode === "routine" ? h.h3 : h.h2;
 
-    const refresh = () =>
+    const retry = (area: typeof RetryArea.Type, waiting: boolean, label: string) =>
       h.button
         .class("editor-button")
-        .attr("type", "button")
-        .on("click", Message.RequestedRefresh())
-        .children("Refresh rewards");
+        .attrs({ type: "button", "aria-disabled": waiting ? "true" : undefined })
+        .on("focus", Message.FocusedRetry({ area }))
+        .on("blur", Message.BlurredRetry({ area }))
+        .on("click", Message.ClickedRetry({ area }))
+        .children(label);
+
+    const refreshing = (label: string) => h.p.class("rewards-progress-refreshing").children(label);
 
     const catalog = () => {
       if (!online) return h.p("Connect to see available rewards.");
 
-      const entries = current(h.queries.catalog);
-
-      if (entries === undefined)
-        return h.div(
-          h.p
-            .attr("role", "status")
-            .children(
-              h.queries.catalog.waiting || AsyncResult.isInitial(h.queries.catalog)
+      if (!AsyncResult.isSuccess(catalogRead))
+        return h.div
+          .attr("aria-busy", catalogRead.waiting ? "true" : undefined)
+          .children(
+            h.p(
+              catalogRead.waiting || AsyncResult.isInitial(catalogRead)
                 ? "Loading rewards…"
                 : "Couldn’t load available rewards.",
             ),
-          account !== undefined && AsyncResult.isFailure(h.queries.catalog) && refresh(),
-        );
+            AsyncResult.isFailure(catalogRead) &&
+              retry("catalog", catalogRead.waiting, "Retry rewards catalog"),
+          );
 
-      const available = entries.filter(({ archived }) => !archived);
+      const available = catalogRead.value.filter(({ archived }) => !archived);
 
-      return available.length === 0
-        ? h.p("There are no rewards available yet.")
-        : h.ul
-            .class("rewards-progress-catalog")
+      return h.div
+        .class("rewards-progress-read")
+        .attr("aria-busy", catalogRead.waiting ? "true" : undefined)
+        .children(
+          h.div
+            .class("rewards-progress-reading")
+            .attr("aria-hidden", catalogRead.waiting ? "true" : undefined)
             .children(
-              available.map((reward) =>
-                h.li
-                  .key(reward.id)
-                  .children(
-                    h.strong.attr("dir", "auto").children(reward.name),
-                    h.span(stars(reward.starCost)),
-                  ),
-              ),
-            );
+              available.length === 0
+                ? h.p("There are no rewards available yet.")
+                : h.ul
+                    .class("rewards-progress-catalog")
+                    .children(
+                      available.map((reward) =>
+                        h.li
+                          .key(reward.id)
+                          .children(
+                            h.strong.attr("dir", "auto").children(reward.name),
+                            h.span(stars(reward.starCost)),
+                          ),
+                      ),
+                    ),
+            ),
+          catalogRead.waiting && refreshing("Loading rewards…"),
+        );
     };
 
     const progress = () => {
@@ -208,57 +292,73 @@ export const RewardsProgressNoDeps = Html.component({
         return h.p.attr("role", "status").children("You’re offline. Connect to see your stars.");
 
       if (account === undefined) {
-        const loading = h.queries.account.waiting || AsyncResult.isInitial(h.queries.account);
+        const loading = accountRead.waiting || AsyncResult.isInitial(accountRead);
 
-        return h.div(
-          h.p
-            .attr("role", "status")
-            .children(loading ? "Checking your stars…" : "Couldn’t check your stars."),
-          !loading && refresh(),
-        );
+        return h.div
+          .attr("aria-busy", accountRead.waiting ? "true" : undefined)
+          .children(
+            h.p(loading ? "Checking your stars…" : "Couldn’t check your stars."),
+            AsyncResult.isFailure(accountRead) &&
+              retry("account", accountRead.waiting, "Refresh rewards"),
+          );
       }
 
-      return h.div.class("rewards-progress-account").children(
-        mode === "today" && h.p.attr("dir", "auto").children(account.memberName),
-        h.p(h.strong(`${stars(account.balance.available)} available`)),
-        account.balance.shortfall > 0 &&
-          h.p(`Your next ${stars(account.balance.shortfall)} will cover the shortfall.`),
-        goal == null
-          ? h.p("You don’t have a reward goal yet.")
-          : h.div.class("rewards-progress-goal").children(
-              h.p("Goal · ", h.strong.attr("dir", "auto").children(goal.reward.name)),
-              goal.reward.archived
-                ? h.p("This reward is no longer available.")
-                : [
-                    h.progress.attrs({
-                      "aria-label": "Stars toward your reward goal",
-                      max: String(goal.reward.starCost),
-                      value: String(Math.min(account.balance.available, goal.reward.starCost)),
-                    }),
-                    reached
-                      ? h.p
-                          .class("rewards-progress-reached")
-                          .attr("data-celebrating", celebrating ? "" : undefined)
-                          .children(
-                            h.span.attr("aria-hidden", "true").children("★"),
-                            " Goal reached!",
-                          )
-                      : h.p(`${stars(goal.starsToGo)} to go`),
-                  ],
+      return h.div
+        .class("rewards-progress-read")
+        .attr("aria-busy", accountRead.waiting ? "true" : undefined)
+        .children(
+          h.div
+            .class("rewards-progress-account", "rewards-progress-reading")
+            .attr("aria-hidden", accountRead.waiting ? "true" : undefined)
+            .children(
+              mode === "today" && h.p.attr("dir", "auto").children(account.memberName),
+              h.p(h.strong(`${stars(account.balance.available)} available`)),
+              account.balance.shortfall > 0 &&
+                h.p(`Your next ${stars(account.balance.shortfall)} will cover the shortfall.`),
+              goal == null
+                ? h.p("You don’t have a reward goal yet.")
+                : h.div.class("rewards-progress-goal").children(
+                    h.p("Goal · ", h.strong.attr("dir", "auto").children(goal.reward.name)),
+                    goal.reward.archived
+                      ? h.p("This reward is no longer available.")
+                      : [
+                          h.progress.attrs({
+                            "aria-label": "Stars toward your reward goal",
+                            max: String(goal.reward.starCost),
+                            value: String(
+                              Math.min(account.balance.available, goal.reward.starCost),
+                            ),
+                          }),
+                          reached
+                            ? h.p
+                                .class("rewards-progress-reached")
+                                .attr("data-celebrating", showCelebration ? "" : undefined)
+                                .children(
+                                  h.span.attr("aria-hidden", "true").children("★"),
+                                  " Goal reached!",
+                                )
+                            : h.p(`${stars(goal.starsToGo)} to go`),
+                        ],
+                  ),
             ),
-      );
+          accountRead.waiting && refreshing("Checking your stars…"),
+        );
     };
 
     return h.section
       .class("rewards-progress", mode === "today" && "today-rewards-progress")
       .attrs({ "aria-labelledby": headingId, "data-density": density })
       .children(
-        heading.attr("id", headingId).children("Rewards progress"),
+        heading
+          .ref(ProgressHeading)
+          .attrs({ id: headingId, tabindex: "-1" })
+          .children("Rewards progress"),
         progress(),
         mode === "routine" &&
           h.div.class("rewards-progress-browse").children(
             h.button
               .class("editor-button")
+              .ref(BrowseCatalog)
               .attrs({
                 type: "button",
                 "aria-expanded": browsing ? "true" : "false",
@@ -274,9 +374,7 @@ export const RewardsProgressNoDeps = Html.component({
           h.p
             .class("rewards-progress-announcement")
             .attr("role", "status")
-            .children(
-              reached && celebrating && goal != null ? `Goal reached! ${goal.reward.name}` : null,
-            ),
+            .children(showCelebration && goal != null ? `Goal reached! ${goal.reward.name}` : null),
       );
   },
 });
