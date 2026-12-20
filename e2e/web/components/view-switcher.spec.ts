@@ -13,7 +13,7 @@ test("supports touch on a phone and uses larger Orchard controls on a wall displ
   const week = group.getByRole("radio", { name: "Week" });
   const agenda = group.getByRole("radio", { name: "Agenda" });
 
-  await expect(radios).toHaveText(["Agenda", "Day", "Week", "Month"]);
+  await expect(radios).toHaveText(["Agenda", "Day", "Week", "Month", "People"]);
   await expect(week).toBeChecked();
   await expect(agenda).toHaveCSS("height", "44px");
   await agenda.tap();
@@ -33,7 +33,7 @@ test("tabs to the selection and follows the visual order of an RTL group", async
   const group = page.getByRole("radiogroup", { name: "Calendar view" });
   const agenda = group.getByRole("radio", { name: "Agenda" });
   const day = group.getByRole("radio", { name: "Day" });
-  const month = group.getByRole("radio", { name: "Month" });
+  const people = group.getByRole("radio", { name: "People" });
 
   await expect(group).toHaveCSS("direction", "rtl");
   await expect(agenda).toBeChecked();
@@ -50,7 +50,7 @@ test("tabs to the selection and follows the visual order of an RTL group", async
   await page.keyboard.press("ArrowRight");
   await expect(agenda).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(month).toBeFocused();
-  await expect(month).toBeChecked();
+  await expect(people).toBeFocused();
+  await expect(people).toBeChecked();
   await expect(group.getByRole("radio", { checked: true })).toHaveCount(1);
 });

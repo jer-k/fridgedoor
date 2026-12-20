@@ -13,9 +13,9 @@ describe("ViewSwitcher", () => {
       const play = yield* HtmlPlay.fromCase(ViewSwitcherCases.standard);
 
       yield* play.expect(HtmlLocator.role("radiogroup", { name: "Calendar view" })).toExist();
-      yield* play.expect(HtmlLocator.role("radio")).toHaveCount(4);
+      yield* play.expect(HtmlLocator.role("radio")).toHaveCount(5);
 
-      for (const name of ["Agenda", "Day", "Week", "Month"]) {
+      for (const name of ["Agenda", "Day", "Week", "Month", "People"]) {
         const checked = name === "Week";
         yield* play.expect(radio(name)).toHaveAttributes({
           "aria-checked": String(checked),

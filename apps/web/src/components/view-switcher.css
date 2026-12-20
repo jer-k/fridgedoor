@@ -10,11 +10,11 @@
   background: var(--fd-orchard-surface);
 }
 
-.fd-view-switcher-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(max-content, 1fr));
-  inline-size: min-content;
-  flex: 1 0 auto;
+.fd-view-switcher-row {
+  display: flex;
+  flex: 1 0 max-content;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
   gap: inherit;
 }
 
@@ -23,7 +23,7 @@
   box-sizing: border-box;
   min-inline-size: var(--fd-orchard-target-size);
   min-block-size: var(--fd-orchard-target-size);
-  padding: 0.25em 0.625em;
+  padding: 0.25em 0.5em;
   border: 2px solid transparent;
   border-radius: calc(var(--fd-orchard-control-radius) * 0.75);
   color: var(--fd-orchard-ink);

@@ -2285,7 +2285,7 @@ test.describe("Calendar month view", () => {
     await expect(brunch).toBeHidden();
     await expect(overflow).toBeHidden();
     await expectNoPageOverflow(page);
-    await expect(views).toHaveText(["Agenda", "Day", "Week", "Month"]);
+    await expect(views).toHaveText(["Agenda", "Day", "Week", "Month", "People"]);
     await page.evaluate(() => document.fonts.ready);
 
     const narrowViews = await views.evaluateAll((radios) =>
@@ -2298,9 +2298,9 @@ test.describe("Calendar month view", () => {
 
     expect(new Set(narrowViews.map(({ top }) => top)).size).toBe(2);
     expect(narrowViews[0]?.top).toBe(narrowViews[1]?.top);
-    expect(narrowViews[2]?.top).toBe(narrowViews[3]?.top);
-    expect(narrowViews[0]?.left).toBe(narrowViews[2]?.left);
-    expect(narrowViews[1]?.left).toBe(narrowViews[3]?.left);
+    expect(narrowViews[0]?.top).toBe(narrowViews[2]?.top);
+    expect(narrowViews[3]?.top).toBe(narrowViews[4]?.top);
+    expect(narrowViews[0]?.left).toBe(narrowViews[3]?.left);
 
     for (const { width, height } of narrowViews) {
       expect(width).toBeGreaterThanOrEqual(56);

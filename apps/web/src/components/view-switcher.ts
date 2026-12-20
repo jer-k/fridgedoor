@@ -4,14 +4,14 @@ import { makeRadioGroup } from "effect/ui/kit";
 import "./view-switcher.css";
 
 /** The calendar presentations in reading and keyboard navigation order. */
-export const CalendarView = Schema.Literals(["agenda", "day", "week", "month"]);
+export const CalendarView = Schema.Literals(["agenda", "day", "week", "month", "people"]);
 
 /** The presentation selected by the calendar's owner. */
 export type CalendarView = typeof CalendarView.Type;
 
 const CalendarViewGroup = makeRadioGroup({ value: CalendarView });
 
-const labels = { agenda: "Agenda", day: "Day", week: "Week", month: "Month" };
+const labels = { agenda: "Agenda", day: "Day", week: "Week", month: "Month", people: "People" };
 
 const items = CalendarView.literals.map((value) => ({ value }));
 
@@ -31,7 +31,7 @@ export interface ViewSwitcherOptions<M> {
 
 /**
  * Draw an Orchard radio group that follows the surrounding density and reading direction.
- * The four-view layout wraps in pairs based on the space available to the group.
+ * The four- and five-view layouts wrap in groups based on the available space.
  * Set `data-density="wall"` on the surrounding region for larger text and touch targets.
  *
  * @example
@@ -60,13 +60,13 @@ export function ViewSwitcher<M>(h: Html.H<M>, options: ViewSwitcherOptions<M>) {
 
       const root = group.root(h.div.class("fd-view-switcher").attr("aria-label", label));
 
+      if (radios.length !== 4 && radios.length !== 5) return root.children(radios);
+
+      const split = Math.ceil(radios.length / 2);
+
       return root.children(
-        radios.length === 4
-          ? [
-              h.div.class("fd-view-switcher-pair").children(radios.slice(0, 2)),
-              h.div.class("fd-view-switcher-pair").children(radios.slice(2)),
-            ]
-          : radios,
+        h.div.class("fd-view-switcher-row").children(radios.slice(0, split)),
+        h.div.class("fd-view-switcher-row").children(radios.slice(split)),
       );
     },
   });

@@ -10,7 +10,7 @@ const tasksSearch = {
   density: Schema.optional(Schema.Literal("wall")),
 };
 
-export const HouseholdCalendarView = Schema.Literals(["agenda", "day", "week", "month"]);
+export const HouseholdCalendarView = Schema.Literals(["agenda", "day", "week", "month", "people"]);
 
 export const AppRoute = Route.union({
   Home: Route.make("/", { search: { ...tasksSearch, density: Schema.optional(DisplayDensity) } }),
