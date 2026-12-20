@@ -1,53 +1,127 @@
 import { Effect, Queue, Stream } from "effect";
 import { Mount } from "effect/ui";
 
-interface TimeColumn {
-  readonly ownerDocument: {
-    readonly defaultView: {
-      readonly ResizeObserver?: new (report: () => void) => {
-        observe(node: TimeColumn): void;
-        disconnect(): void;
-      };
-      getComputedStyle(node: TimeColumn): { readonly fontSize: string };
-    } | null;
-  };
-  getBoundingClientRect(): { readonly width: number };
-  matches(selector: string): boolean;
+interface ColumnElement {
+  readonly clientWidth: number;
+  readonly isConnected: boolean;
+  readonly dataset: Readonly<Record<string, string | undefined>>;
+  contains(node: ColumnElement | null): boolean;
+  getRootNode(): { readonly activeElement?: ColumnElement | null };
+  querySelector(selector: string): ColumnElement | null;
 }
 
-/** Measure how many readable event lanes fit in a paged date column. */
-export const MeasureTimeGridLanes = Mount.makeStream(
-  "MeasureTimeGridLanes",
+interface ColumnFocus {
+  readonly target: ColumnElement | null;
+  readonly relatedTarget: ColumnElement | null;
+}
+
+interface TimeColumn extends ColumnElement {
+  readonly ownerDocument: {
+    readonly body: ColumnElement;
+    readonly defaultView: {
+      readonly Element: new () => ColumnElement;
+      readonly ResizeObserver?: new (report: () => void) => {
+        observe(node: ColumnElement, options?: { box: "border-box" }): void;
+        disconnect(): void;
+      };
+      readonly MutationObserver?: new (report: () => void) => {
+        observe(node: ColumnElement, options: { childList: true; subtree: true }): void;
+        disconnect(): void;
+      };
+      getComputedStyle(node: ColumnElement): {
+        readonly inlineSize: string;
+        readonly paddingInlineStart: string;
+      };
+    } | null;
+  };
+  addEventListener(type: "focusin" | "focusout", listener: (event: ColumnFocus) => void): void;
+  removeEventListener(type: "focusin" | "focusout", listener: (event: ColumnFocus) => void): void;
+}
+
+type ColumnObservation = { readonly lanes: number } | { readonly key: string };
+
+/** Observe available lane width and detect when a focused timed button is removed. */
+export const ObserveTimeGridColumn = Mount.makeStream(
+  "ObserveTimeGridColumn",
   { args: {} },
   (node: TimeColumn) =>
-    Stream.callback<{ readonly lanes: number; readonly focused: boolean }>((queue) =>
+    Stream.callback<ColumnObservation>((queue) =>
       Effect.gen(function* () {
-        const view = node.ownerDocument.defaultView;
-        const Observer = view?.ResizeObserver;
+        const { body, defaultView: view } = node.ownerDocument;
 
-        if (view == null || Observer === undefined) return;
+        if (view === null) return;
+
+        const probe = node.querySelector('[data-part="lane-measure"]');
+        const activeElement = () => node.getRootNode().activeElement;
+
+        const focusedEvent = (element: ColumnElement | null | undefined) =>
+          element instanceof view.Element &&
+          node.contains(element) &&
+          element.dataset.calendarTimedTarget
+            ? element
+            : undefined;
+
+        let focused = focusedEvent(activeElement());
+
+        const rememberFocus = ({ target }: ColumnFocus) => {
+          focused = focusedEvent(target);
+        };
+
+        const forgetFocus = ({ relatedTarget }: ColumnFocus) => {
+          if (relatedTarget !== null && relatedTarget !== body) focused = undefined;
+        };
+
+        const recoverFocus = () => {
+          if (focused === undefined || node.contains(focused)) return;
+
+          const key = focused.dataset.calendarTimedTarget;
+          focused = undefined;
+          const active = activeElement();
+
+          if (node.isConnected && key !== undefined && (active == null || active === body))
+            Queue.offerUnsafe(queue, { key });
+        };
 
         const measure = () => {
-          const { width } = node.getBoundingClientRect();
-          const font = Number.parseFloat(view.getComputedStyle(node).fontSize);
+          if (probe === null) return;
 
-          if (width <= 1 || !Number.isFinite(font) || font <= 0) return;
+          const style = view.getComputedStyle(probe);
+          const rail = Number.parseFloat(style.paddingInlineStart);
+          const minimum = Number.parseFloat(style.inlineSize);
 
-          Queue.offerUnsafe(queue, {
-            lanes: (width - 1) / Math.max(44, 3.5 * font + 14),
-            focused: node.matches(":focus-within"),
-          });
+          if (Number.isFinite(rail) && minimum > 0 && node.clientWidth > 0)
+            Queue.offerUnsafe(queue, { lanes: Math.max(0, node.clientWidth - rail) / minimum });
         };
 
         yield* Effect.acquireRelease(
           Effect.sync(() => {
-            const observer = new Observer(measure);
-            observer.observe(node);
-            measure();
+            const sizes =
+              view.ResizeObserver === undefined ? undefined : new view.ResizeObserver(measure);
 
-            return observer;
+            const children =
+              view.MutationObserver === undefined
+                ? undefined
+                : new view.MutationObserver(recoverFocus);
+
+            if (probe !== null) {
+              sizes?.observe(node);
+              sizes?.observe(probe, { box: "border-box" });
+              measure();
+            }
+
+            children?.observe(node, { childList: true, subtree: true });
+            node.addEventListener("focusin", rememberFocus);
+            node.addEventListener("focusout", forgetFocus);
+
+            return { sizes, children };
           }),
-          (observer) => Effect.sync(() => observer.disconnect()),
+          ({ sizes, children }) =>
+            Effect.sync(() => {
+              sizes?.disconnect();
+              children?.disconnect();
+              node.removeEventListener("focusin", rememberFocus);
+              node.removeEventListener("focusout", forgetFocus);
+            }),
         );
       }),
     ),

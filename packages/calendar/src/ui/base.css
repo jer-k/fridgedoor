@@ -204,6 +204,8 @@
     [data-part="time-slot"],
     [data-part="hour-label"],
     [data-part="now-line"],
+    [data-part="grouped-interval"],
+    [data-part="timed-group"],
     [data-part="day-column"] [data-part="event"]
   ) {
   position: absolute;
@@ -219,6 +221,37 @@
   inset-inline-start: 0;
   inline-size: calc(var(--fd-calendar-target) + 1px);
   block-size: var(--fd-calendar-effective-slot-height);
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="lane-measure"] {
+  position: absolute;
+  box-sizing: content-box;
+  inset: 0 auto auto 0;
+  inline-size: var(--fd-calendar-min-event-lane, var(--fd-calendar-target));
+  padding-inline-start: var(--fd-calendar-column-unit);
+  block-size: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="grouped-interval"] {
+  --fd-calendar-event-area: (100% - var(--fd-calendar-column-unit));
+  box-sizing: border-box;
+  inset-inline-start: calc(
+    var(--fd-calendar-column-unit) + var(--fd-calendar-event-area) * var(--fd-calendar-event-left)
+  );
+  inline-size: max(0px, calc(var(--fd-calendar-event-area) * var(--fd-calendar-event-width) - 2px));
+  block-size: max(
+    2px,
+    calc(var(--fd-calendar-interval-duration) * var(--fd-calendar-minute-height))
+  );
+  pointer-events: none;
+}
+
+[data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="timed-group"] {
+  inset-inline: var(--fd-calendar-column-unit) 0;
+  min-block-size: var(--fd-calendar-target);
+  block-size: calc(var(--fd-calendar-duration) * var(--fd-calendar-minute-height));
 }
 
 [data-calendar-root]:is([data-view="week"], [data-view="day"]) [data-part="event"] {

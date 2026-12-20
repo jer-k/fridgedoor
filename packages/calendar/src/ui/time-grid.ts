@@ -21,7 +21,7 @@ import {
 } from "./time-grid-state.ts";
 import { TrackTimeGridPointer } from "./time-grid-pointer.ts";
 import { TimeGridChange } from "./time-grid-change.ts";
-import { MeasureTimeGridLanes } from "./time-grid-fit.ts";
+import { ObserveTimeGridColumn } from "./time-grid-fit.ts";
 
 export { TimeGridChange, TimeGridChangeRequest } from "./time-grid-change.ts";
 
@@ -247,6 +247,8 @@ export const TimeGridNoDeps = TimeGridDef.make({
           {
             "data-part": "event",
             "data-calendar-occurrence": identity(occurrence),
+            "data-calendar-timed-target":
+              props.fitTimedEvents === true && !item.allDay ? key : undefined,
             "data-calendar-change-key": source?.move === undefined ? undefined : key,
             "data-calendar-density-day": interactive ? target.day : undefined,
             "data-all-day": flag(item.allDay),
@@ -443,16 +445,24 @@ export const TimeGridNoDeps = TimeGridDef.make({
             const located =
               props.scrollToCurrentDay === true ? column.ref(TimeGridColumnRef.at(day)) : column;
 
-            return props.fitTimedEvents === true && eventColumnCount > 0
+            return props.fitTimedEvents === true
               ? located.onMount(
-                  MeasureTimeGridLanes({}).pipe(
-                    Mount.map(({ lanes, focused }) =>
-                      TimeGridMessage.MeasuredEventLanes({ day, lanes, focused }),
+                  ObserveTimeGridColumn({}).pipe(
+                    Mount.map((result) =>
+                      "lanes" in result
+                        ? TimeGridMessage.MeasuredEventLanes({ day, lanes: result.lanes })
+                        : TimeGridMessage.RemovedFocusedEvent({ day, key: result.key }),
                     ),
                   ),
                 )
               : located;
           }),
+          laneMeasure:
+            props.fitTimedEvents === true
+              ? p.part("span", (b) =>
+                  b.attrs({ "data-part": "lane-measure", "aria-hidden": "true" }),
+                )
+              : undefined,
           nowLine:
             !isToday || now === undefined
               ? undefined
@@ -497,19 +507,38 @@ export const TimeGridNoDeps = TimeGridDef.make({
             ...eventPart(entry, timedStyle(entry.item)),
             short: entry.item.intervalHeight < (step * 2) / 3,
           })),
-          eventGroups: groups.map(({ key, minutes, end, members }) => {
-            const count = new Set(members.map(({ item }) => identity(item.occurrence))).size;
-            const label = `${new Intl.NumberFormat(locale).format(count)} ${count === 1 ? "event" : "events"}`;
+          eventGroups: groups.map(({ key, minutes, end, intervalEnd, members, count }) => {
+            const formattedCount = new Intl.NumberFormat(locale).format(count);
+
+            const label = (labels?.groupedEvents ?? "{count} events").replaceAll(
+              "{count}",
+              () => formattedCount,
+            );
+
+            const start = wallTime.format(minutes * 60_000);
+            const finish = wallTime.format(intervalEnd * 60_000);
+            const range = start === finish ? start : `${start} – ${finish}`;
+
+            const labelsByToken = new Map([
+              ["{events}", label],
+              ["{range}", range],
+              ["{date}", dateLabel],
+            ]);
+
+            const accessibleLabel = (
+              labels?.groupedEventsA11y ?? "{events}, {range}, {date}"
+            ).replace(/\{(?:events|range|date)\}/gu, (token) => labelsByToken.get(token) ?? token);
 
             return {
               key,
               label,
               button: targetPart(
                 key,
-                TimeGridMessage.PressedDay({ day }),
+                TimeGridMessage.PressedDay({ day, groupKey: key }),
                 {
                   "data-part": "timed-group",
-                  "aria-label": `${label}, ${dateLabel}`,
+                  "data-calendar-timed-target": key,
+                  "aria-label": accessibleLabel,
                 },
                 {
                   "--fd-calendar-minute": String(minutes),

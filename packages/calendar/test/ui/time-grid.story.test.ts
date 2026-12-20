@@ -3,7 +3,7 @@ import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import { emptyGrid, foldGrid, gapGrid } from "./time-grid.cases.ts";
+import { emptyGrid, foldGrid, gapGrid, groupedGrid } from "./time-grid.cases.ts";
 import {
   changeSource,
   gridOf,
@@ -23,10 +23,55 @@ import {
 import { TimeGridChange } from "../../src/ui/time-grid-change.ts";
 import { TimeGridPointerResult } from "../../src/ui/time-grid-pointer.ts";
 import { calendarOccurrenceId } from "../../src/ui/time-grid.ts";
+import { dayKey } from "../../src/ui/agenda-state.ts";
 
 const TimeGridStory = TimeGridDef.make({ ...timeGridBehavior, view: (h) => h.div });
 
 describe("TimeGrid update", () => {
+  it.effect("keeps a lone appointment visible even when its lane is too narrow", () =>
+    Effect.sync(() => {
+      const props = { ...groupedGrid, occurrences: groupedGrid.occurrences.slice(0, 1) };
+      const [day] = gridOf(props, { [props.startDay]: 0.5 }).days;
+
+      expect(day?.groups).toEqual([]);
+      expect(day?.events.map(({ item }) => item.occurrence.id)).toEqual(["market"]);
+    }),
+  );
+
+  it.effect("recovers keyboard focus after a live update groups or ungroups an event", () =>
+    Effect.gen(function* () {
+      const day = groupedGrid.startDay;
+      const lanes = 1.5;
+      const narrow = { [day]: lanes };
+      const single = { ...groupedGrid, occurrences: groupedGrid.occurrences.slice(0, 1) };
+      const event = gridOf(single, narrow).days[0]?.events[0];
+      const group = gridOf(groupedGrid, narrow).days[0]?.groups[0];
+
+      if (event === undefined || group === undefined) throw new Error("Expected the focus targets");
+
+      const s = yield* Story.make(TimeGridStory, single);
+
+      s.send(TimeGridMessage.MeasuredEventLanes({ day, lanes }))
+        .send(TimeGridMessage.FocusedTarget({ key: event.key }))
+        .props(groupedGrid)
+        .send(TimeGridMessage.RemovedFocusedEvent({ day, key: event.key }))
+        .check(({ pending }) =>
+          expect(pending[0]?.command.args).toMatchObject({
+            ref: { key: TimeGridTargetRef.at(group.key).key },
+          }),
+        )
+        .resolve(HtmlCommand.Focus, { found: true })
+        .props(single)
+        .send(TimeGridMessage.RemovedFocusedEvent({ day, key: group.key }))
+        .check(({ pending }) =>
+          expect(pending[0]?.command.args).toMatchObject({
+            ref: { key: TimeGridTargetRef.at(dayKey(day)).key },
+          }),
+        )
+        .resolve(HtmlCommand.Focus, { found: true });
+    }),
+  );
+
   it.effect("discards a dropped proposal after a live version change", () =>
     Effect.gen(function* () {
       const first = gridOf(foldGrid).days[0]?.events[0];
