@@ -152,6 +152,36 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   expect(await (await request.get(`${origin}/api/member-rewards/ada`)).json()).toMatchObject({
     balance: { earned: 1, spent: 1, available: 0, shortfall: 0 },
   });
+
+  await page.clock.resume();
+  await page.goto(`${origin}/today`);
+  await button("Customize Today").press("Enter");
+  const editor = page.getByRole("dialog", { name: "Customize Today" });
+  await editor.getByRole("checkbox", { name: "Show Rewards progress" }).check();
+  await editor.getByRole("button", { name: "Save layout" }).press("Enter");
+  await expect(editor.getByText("Layout saved for this display.")).toBeVisible();
+  await editor.getByRole("button", { name: "Close", exact: true }).press("Enter");
+
+  const today = page.getByRole("region", { name: "Rewards progress" });
+  await expect(today).toContainText("Choose a person");
+  await page.getByRole("radio", { name: member.name }).press("Space");
+  await expect(today).toContainText(member.name);
+  await expect(today).toContainText(title);
+  await expect(
+    today.getByRole("progressbar", { name: "Stars toward your reward goal" }),
+  ).toHaveAttribute("value", "0");
+  await expect(today.getByRole("button", { name: "Browse rewards" })).toHaveCount(0);
+
+  await page.goto(`${origin}/tasks?view=by-time-of-day`);
+  await button("My routine").press("Enter");
+  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  await routine.getByRole("button", { name: member.name, exact: true }).press("Enter");
+  const progress = routine.getByRole("region", { name: "Rewards progress" });
+  await expect(progress).toContainText(title);
+  await expect(progress).toContainText("0 stars available");
+  await expect(
+    progress.getByRole("progressbar", { name: "Stars toward your reward goal" }),
+  ).toHaveAttribute("value", "0");
 });
 
 test("requires a fresh confirmation after a second tap and a change during a disabled press", async ({

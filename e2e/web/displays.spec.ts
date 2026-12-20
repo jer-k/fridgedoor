@@ -306,13 +306,18 @@ isolatedTest(
     const dialog = page.getByRole("dialog", { name: "Customize Today" });
     const save = dialog.getByRole("button", { name: "Save layout" });
     const timers = page.getByRole("button", { name: "Kitchen timers", exact: true });
+    const rewards = page.getByRole("region", { name: "Rewards progress" });
+    const showRewards = dialog.getByRole("checkbox", { name: "Show Rewards progress" });
 
     await expect(timers).toBeVisible();
+    await expect(rewards).toHaveCount(0);
     await open.tap();
     const list = dialog.getByRole("list", { name: "Widget order" });
     const rows = list.getByRole("listitem");
-    await expect(rows).toHaveCount(9);
-    await expect(rows.last()).toContainText("Announcements");
+    await expect(rows).toHaveCount(10);
+    await expect(
+      rows.last().getByRole("checkbox", { name: "Show Rewards progress" }),
+    ).not.toBeChecked();
     const weather = rows.first();
 
     for (const target of [
@@ -368,6 +373,7 @@ isolatedTest(
     await expect(moveChores).toBeFocused();
     await dialog.getByRole("combobox", { name: "Chores width" }).selectOption("wide");
     await dialog.getByRole("checkbox", { name: "Show Kitchen timers" }).uncheck();
+    await showRewards.check();
 
     const before: unknown = await (await request.get(endpoint)).json();
     expect(before).toMatchObject({ version: 0, customized: false });
@@ -377,6 +383,7 @@ isolatedTest(
     await dialog.getByRole("button", { name: "Close", exact: true }).tap();
     await expect(open).toBeFocused();
     await expect(timers).toBeHidden();
+    await expect(rewards).toBeVisible();
 
     const chores = page.getByRole("heading", { name: "Chores", exact: true });
     const agenda = page.getByRole("heading", { name: "Remaining today", exact: true });
@@ -412,6 +419,7 @@ isolatedTest(
       await expect(
         fresh.getByRole("button", { name: "Kitchen timers", exact: true }),
       ).toBeVisible();
+      await expect(fresh.getByRole("region", { name: "Rewards progress" })).toHaveCount(0);
     } finally {
       await peer.close();
     }
@@ -420,6 +428,7 @@ isolatedTest(
     await open.tap();
     await expect(dialog.getByRole("combobox", { name: "Chores width" })).toHaveValue("wide");
     await expect(dialog.getByRole("checkbox", { name: "Show Kitchen timers" })).not.toBeChecked();
+    await expect(showRewards).toBeChecked();
 
     await dialog.getByRole("button", { name: "Restore defaults" }).tap();
     await expect(dialog.getByText("Default layout ready to save.")).toBeVisible();
@@ -427,35 +436,10 @@ isolatedTest(
     await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
     await dialog.getByRole("button", { name: "Close", exact: true }).tap();
     await expect(timers).toBeVisible();
+    await expect(rewards).toHaveCount(0);
 
     const reset: unknown = await (await request.get(endpoint)).json();
     expect(reset).toMatchObject({ version: 2, customized: false });
-
-    const rewards = { id: "rewards-progress", visible: true, size: "wide" } as const;
-    const [weatherWidget, timerWidget, ...rest] = defaultTodayWidgets;
-    const remaining = rest.filter(({ id }) => id !== rewards.id);
-    const staged = [weatherWidget, rewards, timerWidget, ...remaining];
-    await expect(await request.put(endpoint, { data: { version: 2, widgets: staged } })).toBeOK();
-
-    await page.reload();
-    await open.tap();
-    await expect(rows).toHaveCount(9);
-    await expect(dialog.getByRole("checkbox", { name: "Show Rewards progress" })).toHaveCount(0);
-    await expect(rows.nth(1)).toContainText("Kitchen timers");
-    await dialog.getByRole("button", { name: "Move Kitchen timers up" }).press("Enter");
-    await expect(rows.first()).toContainText("Kitchen timers");
-    await save.tap();
-    await expect(dialog.getByText("Layout saved for this display.")).toBeVisible();
-    await dialog.getByRole("button", { name: "Close", exact: true }).tap();
-    await expect(chores).toBeVisible();
-    await expect(agenda).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Rewards progress" })).toHaveCount(0);
-
-    const reordered: unknown = await (await request.get(endpoint)).json();
-    expect(reordered).toMatchObject({
-      version: 4,
-      widgets: [timerWidget, rewards, weatherWidget, ...remaining],
-    });
   },
 );
 

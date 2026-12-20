@@ -1273,7 +1273,7 @@ export const TodayDashboardNoDeps = Html.component({
                   : h.p
                       .class("today-feedback")
                       .children(
-                        widgets?.some(({ id, visible }) => visible && id !== "rewards-progress")
+                        widgets?.some(({ visible }) => visible)
                           ? "No enabled widgets have content right now."
                           : "No widgets to show. Use Customize Today to show widgets again.",
                       ),
