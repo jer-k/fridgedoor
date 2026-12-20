@@ -36,3 +36,51 @@ test("uses wall typography and displays imported markup literally", async ({ pag
   await expect(card.getByText('<img src="https://example.invalid/notice.png">')).toBeVisible();
   await expect(card.getByRole("img", { includeHidden: true })).toHaveCount(0);
 });
+
+test("keeps each clock and each UTC offset intact as event times wrap", async ({ page }) => {
+  for (const [example, offset, end] of [
+    ["wall", "GMT-7", "6:45 PM"],
+    ["fractional-offset", "GMT-2:30", "11:15 PM"],
+  ] as const) {
+    await page.goto(exampleURL + example + "?bare");
+    const card = page.getByRole("article");
+    await expect(card).toContainText(offset);
+    await page.evaluate(() => document.fonts.ready);
+
+    for (const [width, size] of [
+      [320, 16],
+      [320, 24],
+      [820, 16],
+    ] as const) {
+      await page.setViewportSize({ width, height: 740 });
+      await page.evaluate((px) => {
+        document.documentElement.style.fontSize = px + "px";
+      }, size);
+
+      for (const part of [offset, end]) {
+        const lines = await card.evaluate((node, label) => {
+          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+
+          while (walker.nextNode()) {
+            const text = walker.currentNode;
+            const index = text.textContent?.replaceAll(/\s/gu, " ").indexOf(label) ?? -1;
+
+            if (index < 0) continue;
+
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + label.length);
+
+            return new Set(Array.from(range.getClientRects(), (rect) => rect.top)).size;
+          }
+
+          throw new Error("Missing time label " + label);
+        }, part);
+
+        expect(lines, part + " at " + width + "px and root " + size + "px").toBe(1);
+      }
+
+      expect(await card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    }
+  }
+});

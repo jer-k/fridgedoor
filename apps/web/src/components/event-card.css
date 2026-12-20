@@ -36,6 +36,10 @@
   unicode-bidi: isolate;
 }
 
+.fd-event-card-offset {
+  white-space: nowrap;
+}
+
 .fd-event-card-date {
   display: block;
   color: var(--fd-orchard-ink);
