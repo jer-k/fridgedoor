@@ -8,6 +8,21 @@ import { defaultLayout } from "./today-layout-editor.cases.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
+it.effect("offers rewards progress as a hidden widget that can be opted into", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(TodayLayoutEditorNoDeps, {
+      layout: AsyncResult.success(defaultLayout),
+    });
+
+    const showRewards = HtmlLocator.role("checkbox", { name: "Show Rewards progress" });
+    scene.childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null }));
+    scene.expect(showRewards).toBeChecked(false);
+    scene.change(showRewards, { checked: true });
+    scene.expect(showRewards).toBeChecked();
+    scene.expect(button("Save layout")).toHaveAttribute("aria-disabled", false);
+  }),
+);
+
 it.effect("keeps a draft on live updates and requires an explicit choice before rebasing", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(TodayLayoutEditorNoDeps, {

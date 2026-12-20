@@ -450,7 +450,7 @@ export const TodayDashboardNoDeps = Html.component({
   }),
   message: Message,
   events: TodayFilterEvents,
-  slots: ["kitchenTimers", "announcements", "layoutEditor", "layoutFeedback"],
+  slots: ["kitchenTimers", "announcements", "rewardsProgress", "layoutEditor", "layoutFeedback"],
   restore: false,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },
@@ -1185,7 +1185,10 @@ export const TodayDashboardNoDeps = Html.component({
       agenda,
       chores: schedule.blockedMember ? null : choresWidget,
       announcements,
-      "rewards-progress": null,
+      "rewards-progress":
+        memberId === null || (roster !== undefined && hasMember(roster, memberId))
+          ? h.slots.rewardsProgress
+          : null,
     } satisfies Readonly<
       Record<
         typeof TodayWidgetId.Type,
@@ -1270,7 +1273,7 @@ export const TodayDashboardNoDeps = Html.component({
                   : h.p
                       .class("today-feedback")
                       .children(
-                        widgets?.some(({ id, visible }) => visible && id !== "rewards-progress")
+                        widgets?.some(({ visible }) => visible)
                           ? "No enabled widgets have content right now."
                           : "No widgets to show. Use Customize Today to show widgets again.",
                       ),

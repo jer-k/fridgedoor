@@ -18,6 +18,11 @@ import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { Dialog } from "effect/ui/kit";
 import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
+import {
+  RefreshRewardsProgress,
+  RewardsProgressNoDeps,
+  rewardsProgressLayer,
+} from "../rewards/rewards-progress.ts";
 import { MembersApi, TasksApi } from "../services/api.ts";
 import { dayLabel, localDay } from "./board-time.ts";
 import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
@@ -303,7 +308,7 @@ export const TaskRoutineNoDeps = Routine.make({
       return $.evolve({
         pending: null,
         error: sameRoutine && issue !== null ? { memberId, day, issue } : null,
-      });
+      }).run(RefreshRewardsProgress.make());
     },
     RejectedWriteTimeZone: ($, message) =>
       $.model.pending === null || !sameWriteScope($.model.pending, message)
@@ -314,7 +319,11 @@ export const TaskRoutineNoDeps = Routine.make({
               message.memberId === $.model.memberId
                 ? { timeZone: message.timeZone, version: message.version }
                 : null,
-          }).run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop), RefreshRoutine.make()),
+          }).run(
+            RefreshHouseholdTimeZone.make().pipe(Command.asNoop),
+            RefreshRoutine.make(),
+            RefreshRewardsProgress.make(),
+          ),
     DismissedTimeZoneError: ($) =>
       zoneReviewBlocked($.model.rejectedTimeZone, $.props) ||
       currentResult($.queries.routine) === undefined
@@ -595,6 +604,12 @@ export const TaskRoutineNoDeps = Routine.make({
                       : selected === undefined
                         ? personPicker()
                         : renderRoutine(),
+                  model.open &&
+                    selected !== undefined &&
+                    RewardsProgressNoDeps(h, {
+                      key: JSON.stringify([selected.id, selected.version]),
+                      props: { memberId: selected.id, mode: "routine", density },
+                    }),
                 ),
             ),
           ),
@@ -607,6 +622,7 @@ export const taskRoutineLayer = Layer.mergeAll(
   GetTaskRoutine.layer,
   RefreshRoutine.layer,
   WriteRoutineStep.layer,
+  rewardsProgressLayer,
 );
 
 export const TaskRoutine = TaskRoutineNoDeps.pipe(

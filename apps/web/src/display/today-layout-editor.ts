@@ -95,9 +95,6 @@ type Widgets = typeof TodayLayout.Type.widgets;
 
 const sameWidgets = Schema.toEquivalence(TodayWidgets);
 
-/** Save only editable widgets so the server retains the rewards slot during rollout. */
-const editableWidgets = (widgets: Widgets) => widgets.filter(({ id }) => id !== "rewards-progress");
-
 const sameRevision = (draft: typeof Draft.Type, saved: typeof TodayLayout.Type) =>
   draft.id === saved.id && draft.version === saved.version;
 
@@ -125,7 +122,7 @@ function editWidgets(
 
   if (base === null) return null;
 
-  const widgets = edit(editableWidgets(base.widgets ?? defaultTodayWidgets));
+  const widgets = edit(base.widgets ?? defaultTodayWidgets);
 
   return widgets === null ? null : { id: base.id, version: base.version, widgets };
 }
@@ -307,15 +304,13 @@ export const TodayLayoutEditorNoDeps = Html.component({
       layout.value.version >= draft.version &&
       (draft.widgets === null
         ? !layout.value.customized && layout.value.version > draft.version
-        : layout.value.customized &&
-          sameWidgets(draft.widgets, editableWidgets(layout.value.widgets))) &&
+        : layout.value.customized && sameWidgets(draft.widgets, layout.value.widgets)) &&
       Subscription.make("confirmed-layout", Stream.succeed(Message.SavedLayout())),
   ],
   view: (h, { open, draft, saving, saved, issue, moved, refusedClose }) => {
     const result = h.props.layout;
     const layout = Option.getOrNull(AsyncResult.value(result));
-    const draftOrSaved = draft === null ? layout?.widgets : (draft.widgets ?? defaultTodayWidgets);
-    const widgets = draftOrSaved && editableWidgets(draftOrSaved);
+    const widgets = draft === null ? layout?.widgets : (draft.widgets ?? defaultTodayWidgets);
     const ready = AsyncResult.isSuccess(result) && !result.waiting;
     const differentDisplay = draft !== null && layout !== null && draft.id !== layout.id;
 

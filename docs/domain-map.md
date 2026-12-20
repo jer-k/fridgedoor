@@ -81,9 +81,11 @@ sanitized images and revision-specific approval in local IndexedDB.
 
 The Today page is not an area. `today/today-dashboard.ts` composes calendars,
 countdowns, meals, tasks, weather, travel and departure preparation.
-`pages/today.ts` adds kitchen timers and announcements and reads the display layout
-from `queries/get-today-layout.ts`. `display/today-layout-editor.ts` edits the
-display’s widget order, visibility and size.
+`pages/today.ts` adds kitchen timers, announcements and the opt-in rewards
+progress widget. It reads the display layout from `queries/get-today-layout.ts`.
+`display/today-layout-editor.ts` edits the display’s widget order, visibility
+and size. My routine and the Today widget both use the read-only progress
+component in `rewards/` and the member account query in `queries/rewards.ts`.
 
 ## Shared pieces
 

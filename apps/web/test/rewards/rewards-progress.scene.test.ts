@@ -1,0 +1,139 @@
+import { RewardsReadFailed } from "#queries/rewards";
+import { it } from "@effect/vitest";
+import { Effect } from "effect";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
+import { RewardsProgressNoDeps } from "../../src/rewards/rewards-progress.ts";
+import {
+  longReward,
+  progressAccount,
+  reachedAccount,
+  retiredReward,
+} from "./rewards-progress.cases.ts";
+
+const routine = { memberId: "ada", mode: "routine" } as const;
+
+const browse = HtmlLocator.role("button", { name: "Browse rewards" });
+
+const celebrating = Locator.attr("data-celebrating");
+
+const progress = HtmlLocator.role("progressbar", { name: "Stars toward your reward goal" });
+
+const goalReached = Locator.text("Goal reached!");
+
+it.effect("celebrates a live goal crossing once and keeps an already reached goal static", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
+    scene.loaded("account", progressAccount);
+    scene.expect(progress).toHaveAttributes({ value: "2", max: "5" });
+    scene.expect(Locator.text("3 stars to go")).toExist();
+    scene.loaded("account", progressAccount, { waiting: true });
+    scene.expect(progress).toBeAbsent();
+
+    scene.loaded("account", reachedAccount);
+    scene.expect(celebrating).toExist();
+    scene.loaded("account", reachedAccount, { waiting: true });
+    scene.expect(celebrating).toExist();
+    scene.loaded("account", reachedAccount);
+    scene.expect(celebrating).toExist();
+    scene.expect(goalReached).toExist();
+
+    scene.loaded("account", progressAccount);
+    scene.expect(celebrating).toBeAbsent();
+    scene.loaded("account", reachedAccount);
+    scene.expect(celebrating).toBeAbsent();
+
+    const reloaded = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
+    reloaded.loaded("account", reachedAccount);
+    reloaded.expect(goalReached).toExist();
+    reloaded.expect(celebrating).toBeAbsent();
+  }),
+);
+
+it.effect("shows archived goals and shortfalls while browsing only active catalog entries", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
+    scene.loaded("account", {
+      ...progressAccount,
+      balance: { ...progressAccount.balance, earned: 1, available: 0, shortfall: 1 },
+      goal: { reward: retiredReward, starsToGo: 5 },
+    });
+    scene.expect(Locator.text("0 stars available")).toExist();
+    scene.expect(Locator.text("Your next 1 star will cover the shortfall.")).toExist();
+    scene.expect(Locator.text("This reward is no longer available.")).toExist();
+    scene.expect(progress).toBeAbsent();
+    scene.expect(goalReached).toBeAbsent();
+    scene.expect(Locator.text(longReward.name)).toBeAbsent();
+
+    scene.loaded("account", {
+      ...progressAccount,
+      balance: { ...progressAccount.balance, earned: 1, available: 0, shortfall: 1 },
+      goal: { reward: longReward, starsToGo: 6 },
+    });
+    scene.expect(progress).toHaveAttribute("value", "0");
+    scene.expect(Locator.text("6 stars to go")).toExist();
+
+    scene.click(browse).loaded("catalog", [longReward, retiredReward]);
+    const catalog = HtmlLocator.role("list");
+    scene.expect(Locator.inside(catalog, Locator.text(longReward.name))).toExist();
+    scene.expect(Locator.inside(catalog, Locator.text("5 stars"))).toExist();
+    scene.expect(Locator.inside(catalog, Locator.text(retiredReward.name))).toBeAbsent();
+    scene.expect(HtmlLocator.role("button", { name: /spend|set goal|redeem/iu })).toBeAbsent();
+
+    scene.loaded("catalog", [longReward, retiredReward], { waiting: true });
+    scene.expect(catalog).toBeAbsent();
+    scene.loaded("catalog", [retiredReward]);
+    scene.expect(Locator.text("There are no rewards available yet.")).toExist();
+  }),
+);
+
+it.effect("hides stale readings and skips celebrations across a failure or member recreation", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
+    scene.loaded("account", progressAccount);
+    scene.loadFailed("account", new RewardsReadFailed());
+    scene.expect(progress).toBeAbsent();
+    scene.expect(HtmlLocator.role("button", { name: "Refresh rewards" })).toExist();
+
+    scene.loaded("account", reachedAccount);
+    scene.expect(celebrating).toBeAbsent();
+    scene.loaded("account", progressAccount);
+    scene.loaded("account", { ...reachedAccount, memberIncarnation: "ada-recreated" });
+    scene.expect(goalReached).toExist();
+    scene.expect(celebrating).toBeAbsent();
+
+    scene.loaded("account", { ...reachedAccount, memberId: "max" });
+    scene.expect(goalReached).toBeAbsent();
+
+    scene.loaded("account", progressAccount).loaded("account", reachedAccount);
+    scene.expect(celebrating).toExist();
+    scene.loadFailed("account", new RewardsReadFailed());
+    scene.expect(celebrating).toBeAbsent();
+    scene.expect(goalReached).toBeAbsent();
+  }),
+);
+
+it.effect("hides the balance while offline and keeps Today read-only and quiet", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(RewardsProgressNoDeps, { memberId: "ada", mode: "today" });
+    scene.loaded("account", progressAccount);
+    scene.expect(Locator.text("Ada")).toExist();
+    scene.expect(browse).toBeAbsent();
+
+    scene.connectivity(false);
+    scene.expect(Locator.text("You’re offline")).toExist();
+    scene.expect(progress).toBeAbsent();
+    scene.connectivity(true);
+    scene.loaded("account", reachedAccount);
+    scene.expect(goalReached).toExist();
+    scene.expect(celebrating).toBeAbsent();
+
+    const everyone = yield* HtmlScene.make(RewardsProgressNoDeps, {
+      memberId: null,
+      mode: "today",
+    });
+
+    everyone.expect(Locator.text("Choose a person in the Today filter")).toExist();
+    everyone.expect(progress).toBeAbsent();
+  }),
+);

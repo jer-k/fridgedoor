@@ -1,4 +1,29 @@
-# Member rewards in Settings
+# Member rewards
+
+## My routine and Today
+
+Open **My routine** in Tasks and choose a person to see their available
+stars, reward goal and any shortfall. **Browse rewards** shows active
+rewards and their current prices. An archived goal stays visible and is
+marked unavailable. If the routine is open while a person reaches their
+current goal, the star animates once and the goal is announced. With reduced
+motion, the star stays still. A goal that is already reached on opening or
+reconnecting shows its reached status.
+
+On Today, enable **Rewards progress** in **Customize Today** and select one
+person in the Today filter. The widget starts hidden on every display,
+including displays with an existing layout. The widget shows the selected
+person’s balance and goal status. Both views load current progress from the
+server and hide the numbers when they cannot confirm them.
+
+While a refresh is in progress, the balance and open catalog keep their
+space so you can stay on the same routine step. The latest stars and
+prices appear when the refresh finishes. A celebration can finish during
+that refresh. Routine steps can finish saving while rewards update.
+If a read fails, use **Refresh rewards** for the balance or **Retry rewards
+catalog** for the open catalog.
+
+## Settings
 
 Open **Manage rewards** under **Member rewards**, just below **Household
 stars**. Award or remove stars through the existing **Review stars** panel.

@@ -75,6 +75,11 @@
   gap: 0.75rem;
 }
 
+.routine-panel .rewards-progress {
+  margin-block-start: 0.75rem;
+  padding-inline: clamp(0.3em, 50% - 3em, 0.85em);
+}
+
 .routine-progress progress {
   display: block;
   inline-size: 100%;

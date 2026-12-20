@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { RewardsApi } from "../services/api.ts";
 
-class RewardsReadFailed extends Schema.TaggedError<
+export class RewardsReadFailed extends Schema.TaggedError<
   RewardsReadFailed,
   { readonly brand: unique symbol }
 >()("RewardsReadFailed", {}) {}
@@ -26,6 +26,7 @@ export class ListRewards extends Query.Service<ListRewards>()("household/ListRew
   );
 }
 
+/** Release the last reading when unwatched so a reopened routine starts with a fresh goal. */
 export class GetMemberRewards extends Query.Service<GetMemberRewards>()(
   "household/GetMemberRewards",
   {
@@ -33,6 +34,7 @@ export class GetMemberRewards extends Query.Service<GetMemberRewards>()(
     success: MemberRewards,
     error: RewardsReadFailed,
     staleTime: 0,
+    idleTimeToLive: 0,
   },
 ) {
   static readonly layer = this.toLayer(
