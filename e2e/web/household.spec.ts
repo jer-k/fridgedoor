@@ -3345,8 +3345,11 @@ test.describe("Local event editor", () => {
     return Schema.decodeUnknownSync(StoredEvent)(await response.json());
   }
 
+  const occurrence = (page: Page, title: string) =>
+    page.getByRole("button", { name: new RegExp(`(?:^|, )${title}(?:, |$)`, "u") });
+
   async function openEdit(page: Page, title: string) {
-    await page.getByRole("button", { name: new RegExp(title, "u") }).click();
+    await occurrence(page, title).click();
     const details = page.getByRole("dialog", { name: title, exact: true });
     await details.getByRole("button", { name: "Edit event" }).click();
 
@@ -3395,7 +3398,7 @@ test.describe("Local event editor", () => {
       await edit.getByRole("textbox", { name: "Title" }).fill(newTitle);
       await edit.getByRole("button", { name: "Save event" }).click();
       await expect(edit).toHaveCount(0);
-      await expect(page.getByRole("button", { name: new RegExp(newTitle, "u") })).toBeVisible();
+      await expect(occurrence(page, newTitle)).toBeVisible();
       title = newTitle;
     }
 
