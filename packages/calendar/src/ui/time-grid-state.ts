@@ -2,20 +2,19 @@ import type { Component } from "effect/ui";
 import { Command, Query, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Clock, Effect, Option, Queue, Schema, Stream } from "effect";
-import { addDays, dayIntervals, localDay, slotInstant } from "../layout-dates.ts";
-import { allDayLanes, dayColumns, dayOverflow, nowPosition } from "../layout.ts";
+import { addDays, dayIntervals, localDay, slotInstant, wallMinutes } from "../layout-dates.ts";
+import { allDayLanes, dayColumns, dayOverflow, nowPosition, type LayoutItem } from "../layout.ts";
+import {
+  TimeGridChangeRequest,
+  TimeGridOccurrenceTarget as OccurrenceTarget,
+} from "./time-grid-change.ts";
+import { TimeGridChangeDraft, TimeGridChangeSource } from "./time-grid-change.ts";
+import { TimeGridPointerResult } from "./time-grid-pointer.ts";
 import { clampDisplayDay } from "./month-dates.ts";
-import { DateString, UtcDateTime } from "../model-entry.ts";
+import { DateString, UtcDateTime, type Occurrence } from "../model-entry.ts";
 import { AgendaProps, dayKey, identity, occurrenceKey, occurrenceTarget } from "./agenda-state.ts";
 
 const SlotTarget = Schema.Struct({ day: DateString, minutes: Schema.Int });
-
-const OccurrenceTarget = Schema.Struct({
-  day: DateString,
-  calendarId: Schema.String,
-  occurrenceId: Schema.String,
-  segment: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
-});
 
 const OverflowTarget = Schema.Struct({ day: DateString, hiddenCount: Schema.Int });
 
@@ -49,6 +48,8 @@ export const TimeGridProps = Schema.Struct({
   maxAllDayLanes: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   selectedDay: Schema.optionalKey(DateString),
   selectedOccurrence: AgendaProps.fields.selectedOccurrence,
+  editableOccurrenceIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  editableOccurrenceVersions: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   selectedSlot: Schema.optionalKey(SlotTarget),
   labels: Schema.optionalKey(
     Schema.Struct({
@@ -57,6 +58,9 @@ export const TimeGridProps = Schema.Struct({
       allDay: Schema.optionalKey(Schema.String),
       scrollToNow: Schema.optionalKey(Schema.String),
       overflow: Schema.optionalKey(Schema.String),
+      resize: Schema.optionalKey(Schema.String),
+      moveTo: Schema.optionalKey(Schema.String),
+      endAt: Schema.optionalKey(Schema.String),
     }),
   ),
 });
@@ -64,11 +68,12 @@ export const TimeGridProps = Schema.Struct({
 /** Decoded TimeGrid inputs. */
 export type TimeGridProps = typeof TimeGridProps.Type;
 
-/** Latest clock reading and roving tab stop. */
+/** Latest clock reading, roving tab stop and in-flight pointer proposal. */
 export const TimeGridModel = Schema.Struct({
   now: Schema.NullOr(Schema.Finite),
   clockKey: Schema.NullOr(Schema.String),
   tabStop: Schema.NullOr(Schema.String),
+  draft: Schema.optionalKey(Schema.NullOr(TimeGridChangeDraft)),
 });
 
 /** Decoded TimeGrid state. */
@@ -85,6 +90,8 @@ export const TimeGridEvents = UiSchema.TaggedEnum({
   PressedSlot: { ...SlotTarget.fields, instant: UtcDateTime },
   PressedOccurrence: OccurrenceTarget.fields,
   PressedOverflow: OverflowTarget.fields,
+  RequestedOccurrenceChange: TimeGridChangeRequest.fields,
+  RequestedOccurrenceResize: OccurrenceTarget.fields,
 });
 
 /** Messages accepted by TimeGrid. */
@@ -98,6 +105,8 @@ export const TimeGridMessage = UiSchema.TaggedEnum({
   Ticked: { clockKey: Schema.String, now: Schema.Finite },
   ReadScrollTime: { clockKey: Schema.String, now: Schema.Finite },
   RequestedScrollToNow: {},
+  PressedResize: OccurrenceTarget.fields,
+  TrackedPointer: { result: TimeGridPointerResult },
 });
 
 interface MeasuredBox {
@@ -217,6 +226,66 @@ function dates(props: TimeGridProps) {
 
 function clockKey(props: TimeGridProps) {
   return JSON.stringify([props.zone, props.startDay, dates(props).length]);
+}
+
+function revisionOf(props: TimeGridProps, occurrence: Occurrence) {
+  return JSON.stringify([
+    clockKey(props),
+    props.editableOccurrenceVersions?.[identity(occurrence)],
+    occurrence,
+  ]);
+}
+
+/** Whether the editable occurrence still matches the snapshot used for this draft. */
+export function currentDraft(
+  props: TimeGridProps,
+  draft: typeof TimeGridChangeDraft.Type | null | undefined,
+) {
+  if (draft == null) return null;
+
+  const id = JSON.stringify([draft.source.calendarId, draft.source.occurrenceId]);
+
+  if (props.editableOccurrenceIds?.includes(id) !== true) return null;
+
+  const entry = props.occurrences.find(({ occurrence }) => identity(occurrence) === id);
+
+  return entry && revisionOf(props, entry.occurrence) === draft.revision ? draft : null;
+}
+
+/** Resolve which endpoints this rendered segment can manipulate. */
+export function changeSource(
+  props: TimeGridProps,
+  item: LayoutItem,
+  source: typeof OccurrenceTarget.Type,
+): typeof TimeGridChangeSource.Type | undefined {
+  const { occurrence } = item;
+
+  if (props.editableOccurrenceIds?.includes(identity(occurrence)) !== true) return undefined;
+
+  const revision = revisionOf(props, occurrence);
+
+  if (!("startInstant" in occurrence)) {
+    return { source, revision, allDay: true, move: { day: occurrence.start.value, minutes: 0 } };
+  }
+
+  if (!("top" in item)) return undefined;
+
+  const start = Date.parse(occurrence.startInstant);
+  const end = Date.parse(occurrence.endInstant);
+  const day = source.day;
+  const endDay = localDay(end, props.zone);
+  const endMinute = wallMinutes(end, props.zone);
+  const midnightEnd = endMinute === 0 && endDay === addDays(day, 1);
+  const move = !item.continuesBefore && localDay(start, props.zone) === day;
+  const resize = !item.continuesAfter && (endDay === day || midnightEnd);
+
+  return {
+    source,
+    revision,
+    allDay: false,
+    ...(move && { move: { day, minutes: wallMinutes(start, props.zone) } }),
+    ...(resize && { resize: { day, minutes: midnightEnd ? 1440 : endMinute } }),
+  };
 }
 
 /** Identify a slot within the grid. */
@@ -474,6 +543,32 @@ export const timeGridBehavior: TimeGridBehavior = {
         }),
       ),
     PressedOccurrence: ($, event) => $.emit(TimeGridEvents.PressedOccurrence(event)),
+    PressedResize: ($, source) => {
+      const id = JSON.stringify([source.calendarId, source.occurrenceId]);
+
+      return $.props.editableOccurrenceIds?.includes(id) === true
+        ? $.emit(TimeGridEvents.RequestedOccurrenceResize(source))
+        : $.model;
+    },
+    TrackedPointer: ($, { result }) => {
+      if (TimeGridPointerResult.is("OpenedDenseGroup")(result))
+        return $.emit(TimeGridEvents.PressedDay({ day: result.day }));
+
+      const draft = currentDraft($.props, result.draft);
+
+      if (TimeGridPointerResult.is("Previewed")(result)) return $.evolve({ draft });
+
+      const cleared = $.evolve({ draft: null });
+
+      return draft === null
+        ? cleared
+        : cleared.emit(
+            TimeGridEvents.RequestedOccurrenceChange({
+              source: draft.source,
+              change: draft.change,
+            }),
+          );
+    },
     PressedOverflow: ($, { day, hiddenCount }) =>
       $.emit(TimeGridEvents.PressedOverflow({ day, hiddenCount })),
     FocusedTarget: ($, { key }) => $.evolve({ tabStop: key }),

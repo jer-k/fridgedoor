@@ -1,3 +1,4 @@
+import { Mount } from "effect/ui";
 import { localDay, slotResolver } from "../layout-dates.ts";
 import { nowPosition } from "../layout.ts";
 import type { LayoutItem } from "../layout.ts";
@@ -10,12 +11,18 @@ import {
   TimeGridMessage,
   TimeGridScrollerRef,
   TimeGridTargetRef,
+  changeSource,
+  currentDraft,
   gridOf,
   isNavigationKey,
   slotKey,
   timeGridOccurrenceKey,
   timeGridBehavior,
 } from "./time-grid-state.ts";
+import { TrackTimeGridPointer } from "./time-grid-pointer.ts";
+import { TimeGridChange } from "./time-grid-change.ts";
+
+export { TimeGridChange, TimeGridChangeRequest } from "./time-grid-change.ts";
 
 export {
   TimeGridEvents,
@@ -52,13 +59,29 @@ function eventTime(
   return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 
-/** Headless time grid. The consumer supplies markup using the returned parts and labels. */
+/**
+ * Headless time grid. For editing, render the all-day cells, event boxes and resize handles
+ * alongside the event buttons, and display the change markers and live preview status.
+ */
 export const TimeGridNoDeps = TimeGridDef.make({
   ...timeGridBehavior,
   parts: (p, model) => {
     const { props } = p;
     const { days, step, strip } = gridOf(props);
     const { zone, locale, labels } = props;
+    const interactive = props.editableOccurrenceIds !== undefined;
+
+    const sources = Object.fromEntries(
+      interactive
+        ? [...strip, ...days.flatMap(({ events }) => events)].flatMap(({ key, item, target }) => {
+            const source = changeSource(props, item, target);
+
+            return source === undefined ? [] : [[key, source] as const];
+          })
+        : [],
+    );
+
+    const draft = currentDraft(props, model.draft);
     const today = model.now === null ? "" : localDay(model.now, zone);
     const now = model.now === null ? undefined : nowPosition(model.now, today, zone);
     const todaySlot = today === "" ? undefined : slotResolver(today, zone);
@@ -98,6 +121,34 @@ export const TimeGridNoDeps = TimeGridDef.make({
       minute: "2-digit",
       timeZoneName: "shortOffset",
     });
+
+    const change = draft?.change;
+
+    const previewLabel =
+      change &&
+      (() => {
+        const date = fullDate.format(Date.parse(change.day));
+
+        if (TimeGridChange.is("MoveAllDay")(change))
+          return `${labels?.moveTo ?? "Move to"} ${date}`;
+
+        const clock = (
+          Number.isInteger(change.minutes)
+            ? wallTime
+            : new Intl.DateTimeFormat(locale, { timeZone: "UTC", timeStyle: "medium" })
+        ).format(change.minutes * 60_000);
+
+        const caption = TimeGridChange.is("ResizeTimed")(change)
+          ? (labels?.endAt ?? "End at")
+          : (labels?.moveTo ?? "Move to");
+
+        return `${caption} ${clock}, ${change.minutes === 1440 ? fullDate.format(Date.parse(change.day) + 86_400_000) : date}`;
+      })();
+
+    const marker = (style: Record<string, string>) =>
+      p.part("div", (b) =>
+        b.attrs({ "data-part": "change-marker", "aria-hidden": "true" }).style(style),
+      );
 
     const targetPart = (
       key: string,
@@ -141,6 +192,7 @@ export const TimeGridNoDeps = TimeGridDef.make({
       const time = eventTime(item, eventClock, withOffset, labels?.allDay ?? "All day");
       const title = occurrence.event.title;
       const selected = selectedEvent === occurrenceKey(target);
+      const source = sources[key];
 
       const past =
         "endInstant" in occurrence
@@ -155,12 +207,33 @@ export const TimeGridNoDeps = TimeGridDef.make({
         title,
         time,
         allDay: item.allDay,
+        eventBox:
+          source?.resize === undefined
+            ? undefined
+            : p.part("div", (b) =>
+                b.attrs({ "data-part": "event-box", "data-selected": flag(selected) }).style(style),
+              ),
+        resizeHandle:
+          source?.resize === undefined
+            ? undefined
+            : p.part("button", (b) =>
+                b
+                  .attrs({
+                    "data-part": "resize-handle",
+                    "data-calendar-change-key": key,
+                    "aria-label": `${labels?.resize ?? "Resize"} ${title}`,
+                    type: "button",
+                  })
+                  .on("click", TimeGridMessage.PressedResize(target)),
+              ),
         button: targetPart(
           key,
           TimeGridMessage.PressedOccurrence(target),
           {
             "data-part": "event",
             "data-calendar-occurrence": identity(occurrence),
+            "data-calendar-change-key": source?.move === undefined ? undefined : key,
+            "data-calendar-density-day": interactive ? target.day : undefined,
             "data-all-day": flag(item.allDay),
             "data-continues-before": flag(item.continuesBefore),
             "data-continues-after": flag(item.continuesAfter),
@@ -181,20 +254,38 @@ export const TimeGridNoDeps = TimeGridDef.make({
     const allDayRows = Math.max(1, ...strip.map(({ item }) => item.lane + 1));
 
     return {
-      root: p.part(["div", "section", "article"], (b) =>
-        b
+      root: p.part(["div", "section", "article"], (b) => {
+        const root = b
           .attrs({
             "data-calendar-root": "",
             "data-view": props.view,
             "data-part": "root",
+            "data-calendar-change-enabled": flag(interactive),
             "aria-label":
               labels?.grid ?? (props.view === "week" ? "Week calendar" : "Day calendar"),
           })
           .style({
             "--fd-calendar-columns": columns,
             "--fd-calendar-slot-minutes": String(step),
-          }),
-      ),
+          });
+
+        return interactive
+          ? root.onMount(
+              TrackTimeGridPointer({ sources }).pipe(
+                Mount.map((result) => TimeGridMessage.TrackedPointer({ result })),
+              ),
+            )
+          : root;
+      }),
+      changeEnabled: interactive,
+      previewLabel,
+      previewStatus: interactive
+        ? p.part("div", (b) => b.attrs({ "data-part": "change-status", role: "status" }))
+        : undefined,
+      allDayPreview:
+        change?._tag === "MoveAllDay" && days.some(({ day }) => day === change.day)
+          ? marker({ gridColumn: String(days.findIndex(({ day }) => day === change.day) + 2) })
+          : undefined,
       scroller: p.part("div", (b) =>
         b
           .attrs({
@@ -351,6 +442,10 @@ export const TimeGridNoDeps = TimeGridDef.make({
                     })
                     .style({ "--fd-calendar-minute": String(now) }),
                 ),
+          changeMarker:
+            change !== undefined && change.day === day && "minutes" in change
+              ? marker({ "--fd-calendar-minute": String(change.minutes) })
+              : undefined,
           slots: slots.map(({ minutes, key }) => ({
             key,
             minutes,

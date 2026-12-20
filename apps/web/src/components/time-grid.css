@@ -190,6 +190,75 @@
   background: var(--fd-orchard-warning);
 }
 
+.fd-time-grid[data-calendar-root][data-view] [data-calendar-change-key] {
+  cursor: grab;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="resize-handle"] {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--fd-orchard-accent);
+  cursor: ns-resize;
+}
+
+.fd-time-grid[data-calendar-root][data-view] [data-part="resize-handle"]::after {
+  content: "";
+  inline-size: 0.9rem;
+  block-size: 0.38rem;
+  border-block: 2px solid currentColor;
+}
+
+@container (min-width: 88px) {
+  .fd-time-grid [data-part="event-box"]:is([data-selected], :focus-within) > [data-part="event"] {
+    padding-inline-end: var(--fd-orchard-target-size);
+  }
+}
+
+@container (max-width: 111px) {
+  :is([data-density="wall"], .app[data-wall])
+    .fd-time-grid
+    [data-part="event-box"]:is([data-selected], :focus-within)
+    > [data-part="resize-handle"] {
+    visibility: hidden;
+  }
+
+  :is([data-density="wall"], .app[data-wall])
+    .fd-time-grid
+    [data-part="event-box"]:is([data-selected], :focus-within)
+    > [data-part="event"] {
+    padding-inline-end: 0.35em;
+  }
+}
+
+.fd-time-grid [data-part="change-status"] {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 0.25rem;
+  inset-inline: 0.25rem;
+  width: fit-content;
+  max-width: calc(100% - 0.5rem);
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--fd-orchard-accent);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.fd-time-grid [data-part="change-status"]:empty {
+  border: 0;
+  padding: 0;
+}
+
+.fd-time-grid [data-part="day-column"] [data-part="change-marker"] {
+  border-block-start: 2px solid var(--fd-orchard-accent);
+}
+
+.fd-time-grid [data-part="all-day-strip"] [data-part="change-marker"] {
+  border: 2px solid var(--fd-orchard-accent);
+}
+
 .fd-time-grid.fd-time-grid--paged[data-calendar-root][data-view] {
   --fd-calendar-hour-gutter: 3em;
   --fd-calendar-column-unit: 0px;

@@ -335,6 +335,8 @@ function example(name: string, scrollFullWeek = false) {
               PressedSlot: (event) => ExampleMessage.PressedGridSlot(event),
               PressedOccurrence: (event) => ExampleMessage.PressedGridOccurrence(event),
               PressedOverflow: (event) => ExampleMessage.PressedGridOverflow(event),
+              RequestedOccurrenceChange: () => undefined,
+              RequestedOccurrenceResize: () => undefined,
             },
             view: (timeGrid) => TimeGridMarkup(h, timeGrid, h.props.density, scrollFullWeek),
           }),

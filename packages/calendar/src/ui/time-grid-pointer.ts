@@ -1,0 +1,480 @@
+/// <reference lib="dom" />
+
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Mount, UiSchema } from "effect/ui";
+import { DateString } from "../model-entry.ts";
+import {
+  allDayChange,
+  timedChange,
+  TimeGridChange,
+  TimeGridChangeDraft,
+  TimeGridChangeSource,
+} from "./time-grid-change.ts";
+
+/** Browser interaction updates streamed into the time grid. */
+export const TimeGridPointerResult = UiSchema.TaggedEnum({
+  Previewed: { draft: Schema.NullOr(TimeGridChangeDraft) },
+  Dropped: { draft: Schema.NullOr(TimeGridChangeDraft) },
+  OpenedDenseGroup: { day: DateString },
+});
+
+interface Pickup {
+  readonly id: number;
+  readonly key: string;
+  readonly item: typeof TimeGridChangeSource.Type;
+  readonly operation: "move" | "resize";
+  readonly touch: boolean;
+  readonly origin: PointerEvent;
+  readonly pickupDay: string;
+  readonly pickupMinute: number;
+  point: PointerEvent;
+  active: boolean;
+  cancelled: boolean;
+}
+
+const holdMilliseconds = 400;
+
+const movementSlop = 5;
+
+const edgeZone = 28;
+
+const part = (name: string) => `[data-part="${name}"]`;
+
+function minuteAt(y: number, column: HTMLElement) {
+  const { height, top } = column.getBoundingClientRect();
+
+  return ((y - top) * 1440) / height;
+}
+
+function edgeSpeed(point: number, start: number, end: number) {
+  if (point < start || point > end) return 0;
+
+  if (point < start + edgeZone) return -Math.ceil((start + edgeZone - point) / 3);
+
+  if (point > end - edgeZone) return Math.ceil((point - end + edgeZone) / 3);
+
+  return 0;
+}
+
+/** Owns pointer capture and reports changes without persisting them. */
+export const TrackTimeGridPointer = Mount.makeStream(
+  "TrackTimeGridPointer",
+  { args: { sources: Schema.Record(Schema.String, TimeGridChangeSource) } },
+  (root: HTMLElement, initial, changes) =>
+    Stream.callback<typeof TimeGridPointerResult.Type>((queue) =>
+      Effect.gen(function* () {
+        const document = root.ownerDocument;
+        const view = document.defaultView;
+
+        if (view === null) return;
+
+        const emit = (result: typeof TimeGridPointerResult.Type) =>
+          Queue.offerUnsafe(queue, result);
+
+        let sources = initial.sources;
+        let pickup: Pickup | null = null;
+        let listening: AbortController | undefined;
+        let timer: number | undefined;
+        let frame: number | undefined;
+        let preview: typeof TimeGridChangeDraft.Type | null = null;
+        let clickSuppression: (() => void) | undefined;
+
+        const closest = (element: Element | null, selector: string) => {
+          const match = element?.closest<HTMLElement>(selector);
+
+          return match?.closest("[data-calendar-root]") === root ? match : undefined;
+        };
+
+        const atPoint = ({ clientX, clientY }: PointerEvent) => {
+          const tree = root.getRootNode();
+
+          return (tree instanceof view.ShadowRoot ? tree : document).elementFromPoint(
+            clientX,
+            clientY,
+          );
+        };
+
+        const fitsTarget = (target: HTMLElement) => {
+          const { width, height } = target.getBoundingClientRect();
+          const header = root.querySelector(part("day-header"));
+
+          const minimum =
+            header === null ? 44 : parseFloat(view.getComputedStyle(header).minBlockSize) || 44;
+
+          return width >= minimum && height >= minimum;
+        };
+
+        const openedDenseGroup = (event: MouseEvent) => {
+          const target = event.composedPath()[0];
+
+          const button =
+            target instanceof view.Element
+              ? closest(target, "[data-calendar-density-day]")
+              : undefined;
+
+          const day = button?.dataset.calendarDensityDay;
+
+          if (event.detail === 0 || button === undefined || day === undefined || fitsTarget(button))
+            return;
+
+          event.preventDefault();
+          event.stopPropagation();
+          emit(TimeGridPointerResult.OpenedDenseGroup({ day }));
+        };
+
+        const allDayColumn = (strip: HTMLElement, x: number) =>
+          Array.from(strip.querySelectorAll<HTMLElement>(part("all-day-cell"))).find((column) => {
+            const { left, right } = column.getBoundingClientRect();
+
+            return left <= x && x < right;
+          });
+
+        const setPreview = (draft: typeof TimeGridChangeDraft.Type | null) => {
+          const before = preview?.change;
+          const after = draft?.change;
+
+          if (
+            before?._tag === after?._tag &&
+            before?.day === after?.day &&
+            (before && "minutes" in before ? before.minutes : undefined) ===
+              (after && "minutes" in after ? after.minutes : undefined)
+          )
+            return;
+
+          preview = draft;
+          emit(TimeGridPointerResult.Previewed({ draft }));
+        };
+
+        const draftAt = (current: Pickup, point: PointerEvent) => {
+          const underPointer = atPoint(point);
+          const { item, operation } = current;
+          const start = item[operation];
+
+          if (start === undefined) return null;
+
+          if (item.allDay) {
+            const strip = closest(underPointer, part("all-day-strip"));
+            const day = strip && allDayColumn(strip, point.clientX)?.dataset.calendarDay;
+
+            const change =
+              day === undefined ? null : allDayChange(start.day, current.pickupDay, day);
+
+            return change && { source: item.source, revision: item.revision, change };
+          }
+
+          const column = closest(underPointer, part("day-column"));
+          const day = column?.dataset.calendarDay;
+
+          if (column === undefined || day === undefined) return null;
+
+          const offset = minuteAt(point.clientY, column) - current.pickupMinute;
+          const tolerance = (movementSlop * 1440) / column.getBoundingClientRect().height;
+
+          const change = timedChange(
+            operation,
+            start,
+            day,
+            Math.abs(offset) < tolerance ? 0 : offset,
+          );
+
+          return change && { source: item.source, revision: item.revision, change };
+        };
+
+        const autoScroll = () => {
+          if (pickup?.active !== true || pickup.cancelled) return;
+
+          const { point, item } = pickup;
+          const pane = root.querySelector<HTMLElement>(part(item.allDay ? "day-band" : "scroller"));
+          const horizontal = root.querySelector<HTMLElement>(part("frame"));
+
+          if (pane && horizontal) {
+            const { top, bottom } = pane.getBoundingClientRect();
+            const { left, right } = horizontal.getBoundingClientRect();
+
+            if (
+              point.clientX >= left &&
+              point.clientX <= right &&
+              point.clientY >= top &&
+              point.clientY <= bottom
+            ) {
+              const scrollTop = pane.scrollTop;
+              const scrollLeft = horizontal.scrollLeft;
+
+              if (Math.abs(point.clientY - pickup.origin.clientY) >= movementSlop)
+                pane.scrollTop += edgeSpeed(point.clientY, top, bottom);
+
+              if (Math.abs(point.clientX - pickup.origin.clientX) >= movementSlop)
+                horizontal.scrollLeft += edgeSpeed(point.clientX, left, right);
+
+              if (pane.scrollTop !== scrollTop || horizontal.scrollLeft !== scrollLeft)
+                setPreview(draftAt(pickup, point));
+            }
+          }
+
+          frame = view.requestAnimationFrame(autoScroll);
+        };
+
+        const reset = () => {
+          const current = pickup;
+          pickup = null;
+          view.clearTimeout(timer);
+
+          if (frame !== undefined) view.cancelAnimationFrame(frame);
+          frame = undefined;
+          listening?.abort();
+
+          if (current && root.hasPointerCapture?.(current.id))
+            root.releasePointerCapture(current.id);
+        };
+
+        const cancel = () => {
+          if (pickup?.active !== true) return reset();
+
+          pickup.cancelled = true;
+          setPreview(null);
+        };
+
+        const activate = (current: Pickup) => {
+          if (!root.isConnected) return false;
+
+          try {
+            root.setPointerCapture(current.id);
+          } catch {
+            reset();
+
+            return false;
+          }
+
+          current.active = true;
+          document.getSelection()?.removeAllRanges();
+
+          if (current.touch) {
+            const { item, operation } = current;
+            const start = item[operation];
+
+            if (start !== undefined) {
+              const change = item.allDay
+                ? TimeGridChange.MoveAllDay({ day: start.day })
+                : operation === "move"
+                  ? TimeGridChange.MoveTimed(start)
+                  : TimeGridChange.ResizeTimed(start);
+
+              setPreview({ change, revision: item.revision, source: item.source });
+            }
+          }
+
+          return true;
+        };
+
+        const moved = (event: PointerEvent) => {
+          if (pickup === null || event.pointerId !== pickup.id) return;
+
+          if (!pickup.active) {
+            const dx = event.clientX - pickup.origin.clientX;
+            const dy = event.clientY - pickup.origin.clientY;
+
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < movementSlop) return;
+
+            if (pickup.touch) return reset();
+
+            if (!activate(pickup)) return;
+          }
+
+          event.stopPropagation();
+
+          if (event.cancelable) event.preventDefault();
+          pickup.point = event;
+
+          if (!pickup.cancelled) {
+            setPreview(draftAt(pickup, event));
+
+            if (frame === undefined) frame = view.requestAnimationFrame(autoScroll);
+          }
+        };
+
+        const swallowClick = (id: number) => {
+          clickSuppression?.();
+
+          const stop = new AbortController();
+
+          const clear = () => {
+            stop.abort();
+            view.clearTimeout(clickTimer);
+            clickSuppression = undefined;
+          };
+
+          clickSuppression = clear;
+          view.addEventListener("pointerdown", clear, {
+            capture: true,
+            once: true,
+            signal: stop.signal,
+          });
+          view.addEventListener(
+            "click",
+            (event) => {
+              if (
+                event.detail === 0 ||
+                (event instanceof view.PointerEvent &&
+                  event.pointerId > 0 &&
+                  event.pointerId !== id)
+              )
+                return;
+
+              event.preventDefault();
+              event.stopImmediatePropagation();
+              clear();
+            },
+            { capture: true, signal: stop.signal },
+          );
+          const clickTimer = view.setTimeout(clear, holdMilliseconds);
+        };
+
+        const released = (event: PointerEvent) => {
+          if (pickup === null || event.pointerId !== pickup.id) return;
+
+          if (!pickup.active) return reset();
+
+          const draft = pickup.cancelled ? null : draftAt(pickup, event);
+          swallowClick(pickup.id);
+          reset();
+          preview = null;
+          emit(TimeGridPointerResult.Dropped({ draft }));
+        };
+
+        const pointerCancelled = (event: PointerEvent) => {
+          if (event.pointerId !== pickup?.id) return;
+
+          setPreview(null);
+          reset();
+        };
+
+        const pressed = (event: PointerEvent) => {
+          if (event.button !== 0 || !event.isPrimary || event.defaultPrevented || pickup !== null)
+            return;
+
+          const target = event.composedPath()[0];
+
+          const handle =
+            target instanceof view.Element
+              ? closest(target, "[data-calendar-change-key]")
+              : undefined;
+
+          const key = handle?.dataset.calendarChangeKey;
+
+          if (handle === undefined || key === undefined) return;
+
+          const operation = handle.dataset.part === "resize-handle" ? "resize" : "move";
+          const item = sources[key];
+
+          if (item === undefined || item[operation] === undefined) return;
+
+          if (!fitsTarget(handle)) return;
+
+          const strip = item.allDay ? closest(handle, part("all-day-strip")) : undefined;
+
+          const column = item.allDay
+            ? strip && allDayColumn(strip, event.clientX)
+            : closest(handle, part("day-column"));
+
+          const pickupDay = column?.dataset.calendarDay;
+
+          if (column === undefined || pickupDay === undefined) return;
+
+          const touch = event.pointerType === "touch";
+
+          const current = {
+            id: event.pointerId,
+            key,
+            item,
+            operation,
+            touch,
+            origin: event,
+            point: event,
+            pickupDay,
+            pickupMinute: item.allDay ? 0 : minuteAt(event.clientY, column),
+            active: false,
+            cancelled: false,
+          };
+
+          pickup = current;
+          listening = new AbortController();
+          const { signal } = listening;
+
+          view.addEventListener("pointermove", moved, { capture: true, passive: false, signal });
+          view.addEventListener("pointerup", released, { capture: true, signal });
+          view.addEventListener("pointercancel", pointerCancelled, { capture: true, signal });
+          view.addEventListener(
+            "pointerdown",
+            (other) => {
+              if (other.pointerId !== current.id) cancel();
+            },
+            { capture: true, signal },
+          );
+          root.addEventListener(
+            "lostpointercapture",
+            (event) => {
+              if (event.target === root && event.pointerId === current.id) cancel();
+            },
+            { signal },
+          );
+          view.addEventListener(
+            "blur",
+            () => {
+              setPreview(null);
+              reset();
+            },
+            { signal },
+          );
+          view.addEventListener(
+            "keydown",
+            (event) => {
+              if (event.key !== "Escape" || !current.active) return;
+
+              event.preventDefault();
+              event.stopPropagation();
+              cancel();
+            },
+            { capture: true, signal },
+          );
+          view.addEventListener(
+            "touchmove",
+            (event) => {
+              if (current.active && !current.cancelled && event.cancelable) event.preventDefault();
+            },
+            { capture: true, passive: false, signal },
+          );
+          root.addEventListener(
+            "contextmenu",
+            (event) => {
+              if (touch) event.preventDefault();
+            },
+            { signal },
+          );
+
+          if (touch) timer = view.setTimeout(() => activate(current), holdMilliseconds);
+        };
+
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            root.addEventListener("pointerdown", pressed);
+            root.addEventListener("click", openedDenseGroup, true);
+          }),
+          () =>
+            Effect.sync(() => {
+              reset();
+              clickSuppression?.();
+              root.removeEventListener("pointerdown", pressed);
+              root.removeEventListener("click", openedDenseGroup, true);
+            }),
+        );
+
+        yield* Stream.runForEach(changes, (next) =>
+          Effect.sync(() => {
+            sources = next.sources;
+
+            if (pickup !== null && sources[pickup.key]?.revision !== pickup.item.revision) cancel();
+          }),
+        ).pipe(Effect.forkScoped);
+      }),
+    ),
+);
