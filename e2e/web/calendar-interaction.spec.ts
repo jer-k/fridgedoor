@@ -62,6 +62,90 @@ const test = base.extend<{
 
 test.use({ timezoneId: timeZone, locale: "en-US" });
 
+test("opens People at 320px wall density and 820px with touch and keyboard @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+  schedule,
+}, { project }) => {
+  test.skip(project.use.viewport?.width !== 390, "This scenario sets both viewports");
+
+  const member = { id: "ada", name: "Ada de la Cruz-Montgomery", colour: "#27634c" };
+  const calendars = `${emptyHousehold}/api/calendars`;
+  const ownedTitle = "Rehearsal for the community winter concert";
+
+  await expect(await request.post(`${emptyHousehold}/api/members`, { data: member })).toBeOK();
+  await expect(
+    await request.post(calendars, {
+      data: {
+        value: { id: "music", name: "Music", colour: member.colour, timeZone },
+        ownerId: member.id,
+        source: "local",
+      },
+    }),
+  ).toBeOK();
+
+  for (const [uid, title, start, end] of [
+    ["rehearsal", ownedTitle, "09:07:00", "10:23:00"],
+    ["sound-check", "Sound check", "09:45:00", "10:00:00"],
+  ] as const) {
+    await expect(
+      await request.post(`${calendars}/music/events`, {
+        data: {
+          event: {
+            uid,
+            title,
+            calendarId: "music",
+            start: zoned(`${day}T${start}`),
+            end: zoned(`${day}T${end}`),
+          },
+          overrides: [],
+        },
+      }),
+    ).toBeOK();
+  }
+
+  const views = page.getByRole("radiogroup", { name: "Calendar view", exact: true });
+  const people = views.getByRole("radio", { name: "People", exact: true });
+  const owned = page.getByRole("region", { name: member.name, exact: true });
+  const shared = page.getByRole("region", { name: "Shared / unassigned", exact: true });
+  const rehearsal = owned.getByRole("button", { name: ownedTitle });
+  const pottery = shared.getByRole("button", { name: /Pottery class/u });
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`${schedule.pageUrl}&density=wall`);
+  await people.tap();
+  await expect(people).toBeChecked();
+  await expect(rehearsal).toHaveAccessibleName(/AM · Overlap/u);
+  await expect(pottery).toBeVisible();
+  expect((await rehearsal.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  expect((await shared.boundingBox())?.y).toBeGreaterThan((await owned.boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await pottery.tap();
+  const potteryDetails = page.getByRole("dialog", { name: title, exact: true });
+  await expect(potteryDetails).toBeVisible();
+  await potteryDetails.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(pottery).toBeFocused();
+
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto(`${schedule.pageUrl}&calendarView=month`);
+  await views.getByRole("radio", { name: "Month", exact: true }).press("ArrowRight");
+  await expect(people).toBeChecked();
+  await expect(people).toBeFocused();
+  await expect(rehearsal).toBeVisible();
+  await expect(pottery).toBeVisible();
+  expect((await shared.boundingBox())?.x).toBeGreaterThan((await owned.boundingBox())!.x);
+  expect((await shared.boundingBox())?.y).toBe((await owned.boundingBox())?.y);
+
+  await rehearsal.press("Enter");
+  const rehearsalDetails = page.getByRole("dialog", { name: ownedTitle, exact: true });
+  await expect(rehearsalDetails.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(rehearsalDetails).toHaveCount(0);
+  await expect(rehearsal).toBeFocused();
+});
+
 async function readEvent(request: APIRequestContext, url: string) {
   const response = await request.get(url);
   await expect(response).toBeOK();

@@ -152,7 +152,7 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
             .class("calendar-people-timing")
             .children(
               time(item),
-              conflict && h.span.class("calendar-people-conflict").children("Overlap"),
+              conflict && h.span.class("calendar-people-conflict").children(" · Overlap"),
             ),
           h.span
             .class("calendar-people-title")
