@@ -43,6 +43,7 @@ import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
+import { peopleDay } from "../calendar/people-view.cases.ts";
 import { household } from "../tasks/board-fixtures.ts";
 import { timed } from "../today/today-fixtures.ts";
 
@@ -147,6 +148,99 @@ const dayButton = (date: string, locale?: string) =>
       }).format(Date.parse(date)),
     ),
   );
+
+it.effect(
+  "opens People links, shows each person's day, and keeps the date and filter in history",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-01T18:00:00Z"));
+
+      const start = {
+        ...search,
+        date: peopleDay.date,
+        member: undefined,
+        calendarView: "people",
+      } as const;
+
+      const history = Router.memoryHistory(AppRoute.Calendar.href({ search: start }));
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(RoutedCalendar, {
+          route: AppRoute.Calendar({ search: start }),
+          timeZone: peopleDay.timeZone,
+        });
+
+        const column = (name: string) => HtmlLocator.role("region", { name });
+        const ada = column("Ada");
+        const max = column("Max");
+        const shared = column("Shared / unassigned");
+        const walk = button(/Walk at the arboretum/);
+        const maxWalk = Locator.inside(max, walk);
+        const details = HtmlLocator.role("dialog", { name: "Walk at the arboretum" });
+
+        yield* play.expect(person("People")).toHaveAttribute("aria-checked", "true");
+        yield* play.expect(Locator.inside(ada, button(/All day.*School winter fair/))).toExist();
+        yield* play.expect(Locator.inside(ada, button(/Until.*Overnight trip/))).toExist();
+        yield* play.expect(Locator.inside(ada, button(/Overlap.*Choir rehearsal/))).toExist();
+        yield* play.expect(Locator.inside(ada, button(/Overlap.*Swim practice/))).toExist();
+        yield* play.expect(Locator.inside(ada, button(/Overlap.*Piano lesson/))).toBeAbsent();
+        yield* play.expect(Locator.inside(ada, button(/Piano lesson/))).toExist();
+        yield* play.expect(Locator.inside(shared, button(/Dinner with Grandma/))).toExist();
+        yield* play.expect(Locator.inside(ada, walk)).toExist();
+        yield* play.focus(maxWalk);
+        yield* play.click(maxWalk);
+        yield* play.expect(details).toExist();
+        yield* play
+          .expect(Locator.inside(details, Locator.text("Calendar: Max’s calendar")))
+          .toExist();
+        yield* play.press("Escape");
+        yield* play.expect(maxWalk).toBeFocused();
+
+        yield* play.click(person("Max"));
+        yield* play.expect(ada).toBeAbsent();
+        yield* play.expect(shared).toBeAbsent();
+        yield* play.expect(maxWalk).toExist();
+
+        const filtered = { ...start, member: "max" };
+        expect(history.current().url).toBe(AppRoute.Calendar.href({ search: filtered }));
+        yield* play.click(button("Next day"));
+        yield* play.expect(maxWalk).toBeAbsent();
+        expect(history.current().url).toBe(
+          AppRoute.Calendar.href({ search: { ...filtered, date: tomorrow } }),
+        );
+
+        yield* Effect.sync(() => history.go(-2));
+        yield* play.expect(ada).toExist();
+        yield* play.expect(shared).toExist();
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Router.memory({ routes: AppRoute, history }),
+            RefreshCalendar.layer,
+            editorLayer,
+            Layer.succeed(HouseholdChanges, Stream.never),
+            ListCalendars.toLayer(() => Effect.succeed(peopleDay.calendars)),
+            ListMembers.toLayer(() => Effect.succeed(peopleDay.members)),
+            ListEventOccurrences.toLayer(({ from, members, timeZone: zone }) =>
+              Effect.sync(() => {
+                expect(zone).toBe(peopleDay.timeZone);
+
+                if (from !== "2026-12-12T08:00:00Z") return [];
+
+                const ids = new Set(
+                  peopleDay.calendars
+                    .filter(({ ownerId }) => members === undefined || members[0] === ownerId)
+                    .map(({ value }) => value.id),
+                );
+
+                return peopleDay.occurrences.filter(({ event }) => ids.has(event.calendarId));
+              }),
+            ),
+          ),
+        ),
+      );
+    }).pipe(Effect.provide(TestHost.layer())),
+);
 
 it.effect("navigates by date and person with history, stable focus, and scoped event results", () =>
   Effect.gen(function* () {
@@ -1148,6 +1242,7 @@ it.effect.each([
   { calendarView: "month", focus: "Calendar month" },
   { calendarView: "day", focus: "Calendar day" },
   { calendarView: "week", focus: "Calendar week" },
+  { calendarView: "people", focus: "Calendar people" },
 ] as const)(
   "reconciles floating details in $calendarView after a peer changes the zone",
   ({ calendarView, focus }) =>

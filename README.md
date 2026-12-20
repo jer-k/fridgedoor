@@ -77,6 +77,12 @@ shows three consecutive dates at a time on phones. Swipe the schedule sideways o
 the date controls to move between periods. Select a date heading to list its events,
 including overlapping appointments.
 
+**People** shows one day in columns named for household members. Events follow their
+calendar’s owner. **Everyone** also shows ownerless calendars under **Shared / unassigned**.
+Within each column, all-day events come first and overlapping busy appointments are marked.
+On narrow screens the columns wrap into rows. Open a specific day with
+`/calendar?calendarView=people&date=2026-12-12`.
+
 **Month** shows complete weeks, including dates from adjacent months. Swipe or use the
 month arrows to browse. With a date focused, press Page Up or Page Down to move to the
 corresponding date in the previous or next month. Select a date or its overflow count to open

@@ -68,6 +68,7 @@ import {
   scheduleStatus,
   settledOccurrences,
 } from "../calendar/occurrence-details.ts";
+import { PeopleSchedule, peopleDetailTriggerId } from "../calendar/people-view.ts";
 import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
 import { CalendarApi, DeparturePreparationApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -161,6 +162,7 @@ const matchesEvent = (
 ) => occurrence.event.calendarId === selected.calendarId && occurrence.id === selected.occurrenceId;
 
 const DayAgendaProps = Schema.Struct({
+  view: Schema.Literals(["agenda", "people"]),
   zoneReview: Schema.optional(ZoneReview),
   date: CalendarDate,
   now: UtcDateTime,
@@ -237,7 +239,7 @@ function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
     );
 }
 
-/** Scope details and occurrence results to the active date and member. */
+/** Scope Agenda and People details and occurrence results to the active date and member. */
 const DayAgenda = Html.component({
   name: "DayAgenda",
   props: DayAgendaProps,
@@ -307,7 +309,7 @@ const DayAgenda = Html.component({
       : [Subscription.make("agenda-details", Stream.succeed(AgendaMessage.ReconciledDetails()))];
   },
   view: (h, { selection: storedSelection, returnToAgenda }) => {
-    const { date, now, timeZone, locale, members } = h.props;
+    const { date, now, timeZone, locale, members, member, view } = h.props;
     const result = h.queries.occurrences;
 
     const { range, membersById, visibleCalendars, calendarsById, occurrences } = visibleDay(
@@ -355,45 +357,62 @@ const DayAgenda = Html.component({
         ? undefined
         : Selection.match(selection, {
             Day: () => detailTriggerId(AgendaEvents.PressedDay({ day: date })),
-            Event: (event) => detailTriggerId(AgendaEvents.PressedOccurrence(event)),
+            Event: (event) =>
+              view === "people"
+                ? peopleDetailTriggerId(h, event)
+                : detailTriggerId(AgendaEvents.PressedOccurrence(event)),
           });
 
     const restoreFocus = returnToAgenda || (storedSelection !== null && selection === null);
 
     const root = h.div.attrs({
       role: "region",
-      "aria-label": "Calendar agenda",
+      "aria-label": view === "people" ? "Calendar people" : "Calendar agenda",
       tabindex: "-1",
       "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
     });
 
     return root.children(
-      AsyncResult.isSuccess(result)
-        ? Agenda(h, {
-            timetable: true,
-            props: {
-              occurrences,
-              calendars: visibleCalendars,
-              members,
-              range: range.dates,
-              now,
-              zone: timeZone,
-              locale,
-              ...(!pending && selected && { selectedOccurrence: selected }),
-              ...(selection?._tag === "Day" && { selectedDay: date }),
-            },
-            onEmit: {
-              PressedDay: AgendaMessage.PressedDay,
-              PressedOccurrence: AgendaMessage.PressedOccurrence,
-            },
-            detailTriggerId,
-            detailsPopup: { id: calendarDetailsId(h), triggerId },
-          })
-        : CalendarFeedback(
+      !AsyncResult.isSuccess(result)
+        ? CalendarFeedback(
             h,
             AsyncResult.isFailure(result) ? "Couldn’t load events for this date." : null,
             AgendaMessage.ClickedRetry(),
-          ),
+          )
+        : view === "people"
+          ? PeopleSchedule(h, {
+              date,
+              range: range.dates,
+              timeZone,
+              locale,
+              members,
+              calendars: visibleCalendars,
+              occurrences,
+              member,
+              popupId: calendarDetailsId(h),
+              openTriggerId: triggerId,
+              onPress: AgendaMessage.PressedOccurrence,
+            })
+          : Agenda(h, {
+              timetable: true,
+              props: {
+                occurrences,
+                calendars: visibleCalendars,
+                members,
+                range: range.dates,
+                now,
+                zone: timeZone,
+                locale,
+                ...(!pending && selected && { selectedOccurrence: selected }),
+                ...(selection?._tag === "Day" && { selectedDay: date }),
+              },
+              onEmit: {
+                PressedDay: AgendaMessage.PressedDay,
+                PressedOccurrence: AgendaMessage.PressedOccurrence,
+              },
+              detailTriggerId,
+              detailsPopup: { id: calendarDetailsId(h), triggerId },
+            }),
       CalendarDetails(
         h,
         details,
@@ -631,10 +650,10 @@ export const CalendarPageNoDeps = Html.component({
         });
       }
 
-      return calendarView === "agenda"
+      return calendarView === "agenda" || calendarView === "people"
         ? DayAgenda(h, {
-            key: JSON.stringify([requestedDate, member]),
-            props: { ...display, now, member, calendars: visibleCalendars },
+            key: JSON.stringify([calendarView, requestedDate, member]),
+            props: { ...display, now, member, view: calendarView, calendars: visibleCalendars },
             onEmit: { ClickedEditEvent: PageMessage.ClickedEditEvent },
           })
         : CalendarTimeViewsNoDeps(h, {

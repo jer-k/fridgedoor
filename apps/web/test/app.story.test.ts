@@ -44,7 +44,7 @@ it("round-trips the Calendar URL and removes invalid or repeated Calendar inputs
     member: "Ada + Lee",
   } as const;
 
-  for (const calendarView of ["agenda", "day", "week", "month"] as const) {
+  for (const calendarView of ["agenda", "day", "week", "month", "people"] as const) {
     const route = AppRoute.Calendar({ search: { ...search, calendarView } });
 
     expect(AppRoute.parse(AppRoute.print(route))).toEqual(Option.some(route));
