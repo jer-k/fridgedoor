@@ -1,3 +1,4 @@
+import { SaveScheduleChange } from "../calendar/schedule-review.ts";
 import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
@@ -692,6 +693,7 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
       SetPreparationCompletion.layer,
       RefreshEventPreparation.layer,
       SaveLocalEvent.layer,
+      SaveScheduleChange.layer,
       SaveRepeatingEvent.layer,
       RemoveLocalEvent.layer,
       ListCalendars.layer,
