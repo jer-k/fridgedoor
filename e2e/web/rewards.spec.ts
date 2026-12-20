@@ -158,7 +158,9 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await button("Customize Today").press("Enter");
   const editor = page.getByRole("dialog", { name: "Customize Today" });
   await editor.getByRole("checkbox", { name: "Show Rewards progress" }).check();
-  await editor.getByRole("button", { name: "Save layout" }).press("Enter");
+  const saveLayout = editor.getByRole("button", { name: "Save layout" });
+  await expect(saveLayout).toBeEnabled();
+  await saveLayout.press("Enter");
   await expect(editor.getByText("Layout saved for this display.")).toBeVisible();
   await editor.getByRole("button", { name: "Close", exact: true }).press("Enter");
 
@@ -175,7 +177,9 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
   await button("My routine").press("Enter");
   const routine = page.getByRole("dialog", { name: "Today’s routine" });
-  await routine.getByRole("button", { name: member.name, exact: true }).press("Enter");
+  const person = routine.getByRole("button", { name: member.name, exact: true });
+  await expect(person).toBeEnabled();
+  await person.press("Enter");
   const progress = routine.getByRole("region", { name: "Rewards progress" });
   await expect(progress).toContainText(title);
   await expect(progress).toContainText("0 stars available");
@@ -224,7 +228,9 @@ test("keeps Mark done in place while the open rewards panel refreshes", async ({
   await connected;
   await page.getByRole("button", { name: "My routine" }).press("Enter");
   const routine = page.getByRole("dialog", { name: "Today’s routine" });
-  await routine.getByRole("button", { name: member.name, exact: true }).press("Enter");
+  const person = routine.getByRole("button", { name: member.name, exact: true });
+  await expect(person).toBeEnabled();
+  await person.press("Enter");
   const mark = routine.getByRole("button", { name: `Mark ${step} done` });
   const progress = routine.getByRole("region", { name: "Rewards progress" });
   await progress.getByRole("button", { name: "Browse rewards" }).press("Enter");
