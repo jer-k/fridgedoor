@@ -2114,7 +2114,7 @@ test.describe("Calendar time views", () => {
       await page.goto(calendarUrl("2011-12-26", "week"));
       const week = page.getByRole("region", { name: "Week calendar" });
       const schedule = week.getByRole("region", { name: "Calendar schedule" });
-      const segments = week.getByRole("button", { name: /Overnight train/ });
+      const segments = week.getByRole("button", { name: /, Overnight train$/u });
       const earlier = segments.first();
       const later = segments.last();
 
@@ -2182,7 +2182,7 @@ test.describe("Calendar time views", () => {
       await page.goto(`${emptyHousehold}/calendar?date=2009-11-01&calendarView=day`);
 
       const day = page.getByRole("region", { name: "Day calendar" });
-      const segments = day.getByRole("button", { name: /Overnight train/ });
+      const segments = day.getByRole("button", { name: /, Overnight train$/u });
       const earlier = segments.first();
       const later = segments.last();
 
