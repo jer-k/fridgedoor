@@ -1,6 +1,6 @@
 import { Member } from "../../packages/domain/src/members.ts";
-import { Reward, RewardReceipt } from "../../packages/domain/src/rewards.ts";
-import { expect, type APIRequestContext } from "@playwright/test";
+import { MemberRewards, Reward, RewardReceipt } from "../../packages/domain/src/rewards.ts";
+import { expect, type APIRequestContext, type Locator } from "@playwright/test";
 import { Schema } from "effect";
 import { TaskRecognition } from "../../packages/domain/src/task-recognition.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
@@ -270,6 +270,109 @@ test("keeps Mark done in place while the open rewards panel refreshes", async ({
 
   await expect(balance).toBeVisible();
   await expect(price).toBeVisible();
+});
+
+test("returns focus inside the short routine panel when both rewards reads recover", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await earn(request, origin);
+  const account = `${origin}/api/member-rewards/${member.id}`;
+  const catalog = `${origin}/api/rewards`;
+  const goal = { id: "picnic", name: "Choose a picnic spot beside the river", starCost: 2 };
+  const created = await request.post(catalog, { data: goal });
+  await expect(created).toBeOK();
+  const reward = Schema.decodeUnknownSync(Reward)(await created.json());
+
+  const { goalVersion } = Schema.decodeUnknownSync(MemberRewards)(
+    await (await request.get(account)).json(),
+  );
+
+  await expect(
+    await request.put(`${account}/goal`, {
+      data: { goalVersion, reward: { id: reward.id, version: reward.version } },
+    }),
+  ).toBeOK();
+  await page.setViewportSize({ width: 320, height: 500 });
+  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  const progress = routine.getByRole("region", { name: "Rewards progress" });
+  const heading = progress.getByRole("heading", { name: "Rewards progress" });
+  const hide = progress.getByRole("button", { name: "Hide rewards" });
+
+  const expectInView = async (target: Locator) => {
+    await expect(target).toBeFocused();
+    await expect
+      .poll(() =>
+        target.evaluate((element) => {
+          const panel = element.closest('[role="dialog"]');
+
+          if (!panel) return false;
+          const bounds = panel.getBoundingClientRect();
+          const rect = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          const top = bounds.top + panel.clientTop;
+          const left = bounds.left + panel.clientLeft;
+
+          return (
+            element.matches(":focus-visible") &&
+            ring > 0 &&
+            rect.top - ring >= top &&
+            rect.bottom + ring <= top + panel.clientHeight &&
+            rect.left - ring >= left &&
+            rect.right + ring <= left + panel.clientWidth
+          );
+        }),
+      )
+      .toBe(true);
+  };
+
+  let fail = true;
+
+  for (const endpoint of [account, catalog])
+    await page.route(endpoint, (route) => (fail ? route.abort() : route.continue()));
+
+  for (const name of ["Refresh rewards", "Retry rewards catalog"]) {
+    fail = true;
+
+    const connected = page.waitForResponse(
+      (response) => response.url() === `${origin}/api/changes` && response.ok(),
+    );
+
+    await page.goto(`${origin}/tasks?view=by-time-of-day&density=wall`);
+    await connected;
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "24px";
+    });
+    await page.getByRole("button", { name: "My routine" }).tap();
+    await routine.getByRole("button", { name: member.name, exact: true }).tap();
+    await progress.getByRole("button", { name: "Browse rewards" }).tap();
+    await expect(progress.getByRole("alert")).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const retry = progress.getByRole("button", { name });
+    await expect(retry).toBeEnabled();
+    await retry.focus();
+    await retry.evaluate((element) => element.scrollIntoView({ block: "start" }));
+    fail = false;
+    await retry.press("Enter");
+    await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "1");
+    await expect(progress.getByRole("list")).toContainText(goal.name);
+
+    if (name === "Refresh rewards") {
+      await expectInView(heading);
+      expect(
+        await heading.evaluate(
+          (element) =>
+            element.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(element).lineHeight),
+        ),
+      ).toBeLessThanOrEqual(2.01);
+      await page.keyboard.press("Tab");
+    }
+
+    await expectInView(hide);
+  }
 });
 
 test("requires a fresh confirmation after a second tap and a change during a disabled press", async ({

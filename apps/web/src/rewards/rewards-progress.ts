@@ -32,8 +32,8 @@ const BrowseCatalog = Html.ref("BrowseRewardsCatalog", "button");
 
 const focusAfterRetry = (area: typeof RetryArea.Type) =>
   area === "account"
-    ? HtmlCommand.focus(ProgressHeading, () => Component.noop, { preventScroll: true })
-    : HtmlCommand.focus(BrowseCatalog, () => Component.noop, { preventScroll: true });
+    ? HtmlCommand.focus(ProgressHeading, () => Component.noop)
+    : HtmlCommand.focus(BrowseCatalog, () => Component.noop);
 
 export class RefreshRewardsProgress extends Command.Service<RefreshRewardsProgress>()(
   "rewards/RefreshRewardsProgress",
