@@ -242,7 +242,7 @@
   }
 }
 
-@container fd-time-grid-interval (height < 1.2em) {
+@container fd-time-grid-interval (height < 0.92em) {
   .fd-time-grid [data-part="event-label"] {
     position: absolute;
     inset-block-start: calc(100% + 2px);
@@ -254,7 +254,7 @@
   }
 }
 
-@container fd-time-grid-interval (height < 1.2em) and (width >= 17em) {
+@container fd-time-grid-interval (height < 0.92em) and (width >= 17em) {
   .fd-time-grid [data-part="event-label"] {
     flex-direction: row;
     align-items: baseline;
@@ -266,7 +266,7 @@
   }
 }
 
-@container fd-time-grid-interval (1.2em <= height < 1.8em) {
+@container fd-time-grid-interval (0.92em <= height < 1.8em) {
   .fd-time-grid [data-part="event-label-time"] {
     position: absolute;
     inset-block-start: calc(100% + 2px);

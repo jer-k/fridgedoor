@@ -202,6 +202,7 @@ for (const [width, height, fixture, target] of [
 
     for (const [title, start, duration] of [
       ["Package pickup", "10:15 AM", 10],
+      ["Practice", "1:00 PM", 14],
       ["Tea", "11:30 AM", 15],
       ["Lunch", "12:00 PM", 20],
       ["Choir", "12:30 PM", 24],

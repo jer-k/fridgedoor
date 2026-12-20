@@ -96,6 +96,7 @@ const compactSchedule = [
   },
   { occurrence: schoolCall },
   { occurrence: timed("tea", "Tea", "2026-10-14T18:30:00Z", "2026-10-14T18:45:00Z") },
+  { occurrence: timed("practice", "Practice", "2026-10-14T20:00:00Z", "2026-10-14T20:14:00Z") },
   { occurrence: timed("lunch", "Lunch", "2026-10-14T19:00:00Z", "2026-10-14T19:20:00Z") },
   { occurrence: timed("choir", "Choir", "2026-10-14T19:30:00Z", "2026-10-14T19:54:00Z") },
 ];
@@ -194,6 +195,7 @@ const TimeGridExample = Html.component({
       .style({
         boxSizing: "border-box",
         maxInlineSize: "105rem",
+        ...(pagedSchedule && { blockSize: "min(85dvh, 54rem)" }),
         marginInline: "auto",
         padding: "var(--fd-orchard-gap)",
       })
