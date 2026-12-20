@@ -156,6 +156,7 @@
 }
 
 .fd-agenda--timetable[data-view="agenda"] {
+  container: fd-agenda / inline-size;
   box-shadow: none;
   line-height: 1.25;
 }
@@ -250,7 +251,7 @@
 
 .fd-agenda--timetable[data-view="agenda"] .fd-agenda-event-meta {
   display: flex;
-  flex-wrap: wrap;
+  align-items: baseline;
   gap: 0.125em 0.6em;
   color: var(--fd-orchard-muted);
   font-size: 0.875em;
@@ -270,6 +271,36 @@
   background: var(--fd-calendar-event-color, var(--fd-orchard-muted));
   vertical-align: 0.12em;
   content: "";
+}
+
+@container fd-agenda (width < 18em) {
+  .fd-agenda--timetable[data-view="agenda"] [data-part="event"]:has(.fd-agenda-location) {
+    :is(.fd-agenda-details, .fd-agenda-event-meta) {
+      display: contents;
+    }
+
+    [data-part="event-time"] {
+      grid-area: 1 / 1 / span 2;
+    }
+
+    [data-part="event-title"] {
+      grid-area: 1 / 2;
+    }
+
+    .fd-agenda-owner {
+      grid-area: 2 / 2;
+      margin-block-start: 0.125em;
+    }
+
+    .fd-agenda-location {
+      grid-area: 3 / 1 / auto / -1;
+      margin-block-start: 0.125em;
+    }
+
+    .fd-agenda-location-separator {
+      display: none;
+    }
+  }
 }
 
 @media (hover: hover) {

@@ -2280,7 +2280,7 @@ test.describe("Calendar month view", () => {
 
     await expect(monthRadio).toBeChecked();
     await expect(brunchDate).toBeVisible();
-    await expect(month.getByText("Badges show daily event counts", { exact: true })).toBeVisible();
+    await expect(month.getByText("Events per day", { exact: true })).toBeVisible();
     await expect(busyDate.getByText("3", { exact: true })).toBeVisible();
     await expect(brunch).toBeHidden();
     await expect(overflow).toBeHidden();
@@ -2332,6 +2332,19 @@ test.describe("Calendar month view", () => {
       expect(width).toBeCloseTo(dates[index < 4 ? 0 : 4]?.width ?? 0, 0);
     }
 
+    const [busyNumber, emptyNumber, monthBox, gridBox] = await Promise.all([
+      busyDate.getByText("17", { exact: true }).boundingBox(),
+      december
+        .getByRole("button", { name: "Friday, December 18, 2026", exact: true })
+        .getByText("18", { exact: true })
+        .boundingBox(),
+      month.boundingBox(),
+      december.boundingBox(),
+    ]);
+
+    expect(busyNumber!.y).toBeCloseTo(emptyNumber!.y, 0);
+    expect(monthBox!.y + monthBox!.height - (gridBox!.y + gridBox!.height)).toBeCloseTo(1, 0);
+
     await december.getByRole("button", { name: "Thursday, December 31, 2026" }).press("ArrowRight");
     await expect(brunchDate).toBeFocused();
     await brunchDate.press("Enter");
@@ -2348,7 +2361,7 @@ test.describe("Calendar month view", () => {
 
     expect(new Set(wideViewRows).size).toBe(1);
 
-    await expect(month.getByText("Badges show daily event counts", { exact: true })).toBeHidden();
+    await expect(month.getByText("Events per day", { exact: true })).toBeHidden();
     await expect(december.getByRole("button", { name: /^November market,/ })).toBeVisible();
     await expect(brunch).toBeVisible();
 

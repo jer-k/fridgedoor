@@ -144,7 +144,7 @@ export function renderMonthGrid<M>(
         .children(
           calendar.showEventCounts &&
             calendar.occurrences.length > 0 &&
-            h.p.class("fd-month-grid-count-key").children("Badges show daily event counts"),
+            h.p.class("fd-month-grid-count-key").children("Events per day"),
           grid,
         )
     : grid;

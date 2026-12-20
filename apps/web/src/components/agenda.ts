@@ -231,9 +231,13 @@ export function Agenda<M>(
                           .class("fd-agenda-location")
                           .attr("dir", contentDirection)
                           .children(
-                            timetable && sourceName
+                            timetable
                               ? [
-                                  h.span.attr("aria-hidden", "true").children("·\u00a0"),
+                                  sourceName &&
+                                    h.span
+                                      .class("fd-agenda-location-separator")
+                                      .attr("aria-hidden", "true")
+                                      .children("·\u00a0"),
                                   h.bdi.children(location),
                                 ]
                               : location,

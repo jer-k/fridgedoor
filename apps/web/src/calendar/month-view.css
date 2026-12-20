@@ -2,6 +2,19 @@
   min-inline-size: 0;
 }
 
+.calendar-month-view .fd-calendar-pager__viewport {
+  container: fd-month-pager / inline-size;
+}
+
+@container fd-month-pager (width < 56em) {
+  .calendar-month-view
+    .fd-calendar-pager__viewport
+    > [data-part="track"]
+    > [data-part="page"]:not([data-current]) {
+    contain: size;
+  }
+}
+
 .calendar-month-status {
   margin-block: 0.5rem 0;
   color: var(--fd-orchard-muted);

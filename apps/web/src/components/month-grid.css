@@ -249,6 +249,7 @@
 @container fd-month (width < 56em) {
   .fd-month-grid[data-calendar-root][data-responsive-schedule] [data-part="week-row"] {
     grid-template-rows: auto;
+    min-block-size: 0;
   }
 
   .fd-month-grid[data-calendar-root][data-responsive-schedule]
@@ -330,15 +331,19 @@
   }
 
   .fd-month-grid[data-calendar-root][data-responsive-schedule] [data-part="day-number"] {
-    grid-template-columns: auto auto;
+    grid-template-columns: minmax(0, max-content) max-content;
     column-gap: 0.25em;
-    align-content: center;
+    align-items: baseline;
   }
 
   .fd-month-grid[data-responsive-schedule] .fd-month-grid-date-weekday {
     display: block;
+    max-inline-size: 100%;
+    overflow: hidden;
     color: var(--fd-orchard-muted);
     font-size: 0.75em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .fd-month-grid[data-responsive-schedule] .fd-month-grid-date-count {

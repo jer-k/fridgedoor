@@ -209,7 +209,7 @@ it.effect("drops old member results, closes their details and filters by current
       yield* play.expect(button(dateLabel("2026-03-03"))).toExist();
       yield* play.expect(button(`${dateLabel("2026-03-03")}, 1 event`)).toBeAbsent();
       yield* play.expect(Locator.className("fd-month-grid-date-count")).toBeAbsent();
-      yield* play.expect(Locator.text("Badges show daily event counts")).toBeAbsent();
+      yield* play.expect(Locator.text("Events per day")).toBeAbsent();
       yield* play.expect(library).toBeAbsent();
       yield* play.expect(dialog).toBeAbsent();
 
