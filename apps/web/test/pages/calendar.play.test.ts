@@ -971,7 +971,7 @@ it.effect("opens Month dates and overflow in Agenda and discards delayed member 
       expect(history.current().url).toBe(agendaUrl(busyDate));
 
       history.go(-1);
-      yield* play.click(button(calendarDateLabel(paddingDate, locale)));
+      yield* play.click(button(`${calendarDateLabel(paddingDate, locale)}, 1 event`));
       yield* play.expect(brunch).toExist();
       expect(history.current().url).toBe(agendaUrl(paddingDate));
 

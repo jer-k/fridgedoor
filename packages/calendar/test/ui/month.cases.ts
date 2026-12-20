@@ -2,8 +2,9 @@ import type { Component } from "effect/ui";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 import { date, event, utc } from "../../src/testing.ts";
+import { expandDates } from "../../src/recurrence.ts";
 import { dstDay } from "./agenda.cases.ts";
 import { MonthGrid, MonthGridProps } from "../../src/ui/month.ts";
 
@@ -91,6 +92,33 @@ export const denseMonth: MonthGridProps = {
   occurrences: [
     allDay("birthday", "Maya’s birthday", "2026-11-01", "2026-11-02", "#ab5267"),
     ...dstDay.occurrences,
+  ],
+};
+
+/** A daily reading challenge, a true span, and separate appointments on the busiest date. */
+export const decemberMonth: MonthGridProps = {
+  ...emptyMonth,
+  month: "2026-12",
+  now: "2026-12-18T18:00:00Z",
+  occurrences: [
+    ...Result.getOrThrow(
+      expandDates(
+        event({
+          uid: "reading-challenge",
+          title: "Reading challenge",
+          start: date("2026-12-18"),
+          duration: "P1D",
+          rrule: { freq: "DAILY", count: 14 },
+        }),
+        [],
+        { from: "2026-12-01", to: "2027-01-03", timeZone: emptyMonth.zone },
+      ),
+    ).map((occurrence) => ({ occurrence, colour: "#ba5c46" })),
+    allDay("family-trip", "Family trip", "2026-12-17", "2026-12-22", "#348363"),
+    allDay("reading-at-library", "Reading challenge", "2026-12-18", "2026-12-19", "#ba5c46"),
+    timed("walk", "Morning walk", "2026-12-18T15:30:00Z", "2026-12-18T16:00:00Z", "#348363"),
+    timed("piano", "Piano practice", "2026-12-19T00:00:00Z", "2026-12-19T00:30:00Z", "#ba5c46"),
+    timed("dinner", "Family dinner", "2026-12-19T02:30:00Z", "2026-12-19T03:15:00Z", "#9656ad"),
   ],
 };
 

@@ -81,6 +81,20 @@ export const dense = coloured([
   timed("cafe", "Lunch at Juniper", "2026-11-01T19:00:00Z", "2026-11-01T20:30:00Z"),
 ]);
 
+/** Two distinct clusters with the same number of appointments. */
+export const groupedGrid: TimeGridProps = {
+  ...emptyGrid,
+  view: "day",
+  fitTimedEvents: true,
+  occurrences: [
+    ...dense.slice(0, 2),
+    ...coloured([
+      timed("museum", "Museum", "2026-11-01T21:00:00Z", "2026-11-01T21:45:00Z"),
+      timed("library", "Library", "2026-11-01T21:15:00Z", "2026-11-01T21:50:00Z"),
+    ]),
+  ],
+};
+
 const multiDay = coloured([
   allDay("visit", "Grandparents visiting", "2026-10-31", "2026-11-03"),
   allDay("camp", "Art camp", "2026-11-02", "2026-11-06"),
@@ -239,13 +253,19 @@ export function TimeGridMarkup<M>(
                     labelPart(h.span.key(String(hour))).children(label),
                   ),
                 ),
-              timeGrid.days.map(({ day, column, slots, events, nowLine, changeMarker }) =>
-                column(h.div.key(day)).children(
-                  slots.map(({ key, button }) => button(h.button.key(key))),
-                  events.map(eventButton),
-                  changeMarker?.(h.div),
-                  nowLine?.(h.div),
-                ),
+              timeGrid.days.map(
+                ({ day, column, laneMeasure, slots, events, eventGroups, changeMarker, nowLine }) =>
+                  column(h.div.key(day)).children(
+                    laneMeasure?.(h.span),
+                    slots.map(({ key, button }) => button(h.button.key(key))),
+                    events.map(eventButton),
+                    eventGroups.flatMap(({ key, button, label, intervals }) => [
+                      ...intervals.map((interval) => interval.part(h.span.key(interval.key))),
+                      button(h.button.key(key)).children(label),
+                    ]),
+                    changeMarker?.(h.div),
+                    nowLine?.(h.div),
+                  ),
               ),
             ),
           ),

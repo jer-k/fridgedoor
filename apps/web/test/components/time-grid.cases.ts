@@ -2,7 +2,12 @@ import { DateValue, Event, UtcValue, type Occurrence } from "@fridgedoor/calenda
 import { Clock, Effect, Layer, Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { TimeGrid, TimeGridEvents, TimeGridProps } from "../../src/components/time-grid.ts";
+import {
+  calendarOccurrenceId,
+  TimeGrid,
+  TimeGridEvents,
+  TimeGridProps,
+} from "../../src/components/time-grid.ts";
 
 function timed(id: string, title: string, startInstant: string, endInstant: string): Occurrence {
   const start = UtcValue.make({ value: startInstant });
@@ -54,6 +59,48 @@ const appointments = [
   },
 ];
 
+const compactAppointments = [
+  {
+    occurrence: timed("repair", "Bike tune-up", "2026-10-14T16:10:00Z", "2026-10-14T16:55:00Z"),
+    colour: "#387268",
+  },
+  {
+    occurrence: timed("dentist", "Dentist", "2026-10-14T16:15:00Z", "2026-10-14T17:00:00Z"),
+    colour: "#a35d38",
+  },
+  {
+    occurrence: timed("garden", "Garden club", "2026-10-14T16:20:00Z", "2026-10-14T17:05:00Z"),
+    colour: "#82577e",
+  },
+  {
+    occurrence: timed("walk", "Morning walk", "2026-10-14T16:30:00Z", "2026-10-14T17:15:00Z"),
+    colour: "#52758b",
+  },
+];
+
+const schoolCall = timed(
+  "call",
+  "Call the school office",
+  "2026-10-14T17:45:00Z",
+  "2026-10-14T18:15:00Z",
+);
+
+const compactSchedule = [
+  ...compactAppointments,
+  { occurrence: allDay("monday", "Reading challenge", "2026-10-12", "2026-10-13") },
+  { occurrence: allDay("tuesday", "Reading challenge", "2026-10-13", "2026-10-14") },
+  { occurrence: allDay("trip", "Coast trip", "2026-10-14", "2026-10-17") },
+  {
+    occurrence: timed("pickup", "Package pickup", "2026-10-14T17:15:00Z", "2026-10-14T17:25:00Z"),
+    colour: "#387268",
+  },
+  { occurrence: schoolCall },
+  { occurrence: timed("tea", "Tea", "2026-10-14T18:30:00Z", "2026-10-14T18:45:00Z") },
+  { occurrence: timed("practice", "Practice", "2026-10-14T20:00:00Z", "2026-10-14T20:14:00Z") },
+  { occurrence: timed("lunch", "Lunch", "2026-10-14T19:00:00Z", "2026-10-14T19:20:00Z") },
+  { occurrence: timed("choir", "Choir", "2026-10-14T19:30:00Z", "2026-10-14T19:54:00Z") },
+];
+
 const householdWeek: TimeGridProps = {
   view: "week",
   startDay: "2026-10-12",
@@ -96,7 +143,17 @@ const clock = Layer.succeed(Clock.Clock, {
 const CaseProps = Schema.Struct({
   ...TimeGridProps.fields,
   density: Schema.optionalKey(Schema.Literals(["standard", "wall"])),
+  pagedSchedule: Schema.optionalKey(Schema.Boolean),
 });
+
+const resizeWeek = {
+  ...householdWeek,
+  startDay: "2026-10-13",
+  dayCount: 3,
+  pagedSchedule: true,
+  occurrences: [{ occurrence: schoolCall }],
+  editableOccurrenceIds: [calendarOccurrenceId(schoolCall)],
+} satisfies typeof CaseProps.Type;
 
 function status(
   press: typeof TimeGridEvents.Type | null,
@@ -131,18 +188,20 @@ const TimeGridExample = Html.component({
   init: () => ({ press: null }),
   update: ($, press) => $.evolve({ press }).emit(press),
   view: (h, { press }) => {
-    const { density, ...props } = h.props;
+    const { density, pagedSchedule, ...props } = h.props;
 
     return h.main
       .attr("data-density", density)
       .style({
         boxSizing: "border-box",
         maxInlineSize: "105rem",
+        ...(pagedSchedule && { blockSize: "min(85dvh, 54rem)" }),
         marginInline: "auto",
         padding: "var(--fd-orchard-gap)",
       })
       .children(
         TimeGrid(h, {
+          ...(pagedSchedule && { pagedSchedule }),
           props: {
             ...props,
             ...(press?._tag === "PressedDay" && { selectedDay: press.day }),
@@ -171,6 +230,51 @@ export const OrchardTimeGridCases = Case.make(TimeGridExample, {
     props: { ...householdWeek, startDay: "2026-10-13", dayCount: 3 },
     layer: clock,
   },
+  "compact-week": {
+    props: {
+      ...householdWeek,
+      pagedSchedule: true,
+      occurrences: compactSchedule,
+    },
+    layer: clock,
+  },
+  "compact-week-wall": {
+    props: {
+      ...householdWeek,
+      density: "wall",
+      pagedSchedule: true,
+      occurrences: compactSchedule,
+    },
+    layer: clock,
+  },
+  "narrow-week-wall": {
+    props: {
+      ...householdWeek,
+      density: "wall",
+      pagedSchedule: true,
+      startDay: "2026-10-13",
+      dayCount: 3,
+      occurrences: [
+        ...compactSchedule,
+        { occurrence: allDay("library", "Library", "2026-10-14", "2026-10-15") },
+        { occurrence: allDay("concert", "Concert", "2026-10-14", "2026-10-15") },
+        { occurrence: timed("night", "Night bus", "2026-10-15T05:15:00Z", "2026-10-15T05:45:00Z") },
+      ],
+    },
+    layer: clock,
+  },
+  "compact-day": {
+    props: {
+      ...householdWeek,
+      view: "day",
+      startDay: "2026-10-14",
+      pagedSchedule: true,
+      occurrences: compactSchedule,
+    },
+    layer: clock,
+  },
+  "resize-week": { props: resizeWeek, layer: clock },
+  "resize-week-wall": { props: { ...resizeWeek, density: "wall" }, layer: clock },
   wall: {
     props: { ...householdWeek, density: "wall" },
     layer: clock,

@@ -26,7 +26,19 @@ it.layer(TestHost.layer())("App Agenda", (it) => {
         "data-now": "",
         style: /--fd-calendar-event-color:#5e8061/u,
       });
+      yield* play
+        .expect(Locator.and(Locator.tag("bdi"), Locator.text("9:30 AM", { exact: true })))
+        .toHaveCount(1);
+      yield* play
+        .expect(Locator.and(Locator.tag("bdi"), Locator.text("11:00 AM", { exact: true })))
+        .toHaveAttribute("class", /fd-agenda-time-secondary/u);
+      yield* play.expect(Locator.text("Avery Lane", { exact: true })).toHaveCount(3);
       yield* play.expect(Locator.text("Community arts center", { exact: true })).toHaveCount(1);
+      yield* play
+        .expect(
+          Locator.and(Locator.attr("aria-hidden", "true"), Locator.text("·", { exact: true })),
+        )
+        .toHaveCount(1);
       yield* play
         .expect(HtmlLocator.role("button", { name: "All day, Library book sale, Library" }))
         .toHaveAttribute("data-all-day", "");

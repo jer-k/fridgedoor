@@ -90,7 +90,7 @@ const Selection = Schema.Struct({
   snapshot: Occurrence,
 });
 
-const MonthViewMessage = UiSchema.TaggedEnum({
+export const MonthViewMessage = UiSchema.TaggedEnum({
   PressedDay: { day },
   PressedOverflow: { day },
   PressedOccurrence: { day, calendarId, occurrenceId },
@@ -361,6 +361,7 @@ export const MonthViewNoDeps = Html.component({
               zone: timeZone,
               locale,
               now,
+              showEventCounts: active && AsyncResult.isSuccess(result),
               occurrences: active
                 ? occurrences.map((occurrence) => {
                     const colour = calendars.get(occurrence.event.calendarId)?.value.colour.trim();
@@ -371,7 +372,6 @@ export const MonthViewNoDeps = Html.component({
                   })
                 : [],
               labels: {
-                overflow: "+{count}",
                 overflowLabel: { one: "+{count} more event", other: "+{count} more events" },
               },
               ...(active && { selectedDay: date }),
@@ -380,8 +380,8 @@ export const MonthViewNoDeps = Html.component({
             ...(active && {
               dayFocus: { day: date, ref: ActiveMonthDay },
               detailTriggerId,
-              eventChips: true,
             }),
+            responsiveSchedule: true,
             onEmit: (event) => (active ? event : undefined),
           });
         },

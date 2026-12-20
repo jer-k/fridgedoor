@@ -43,6 +43,29 @@ test("aligns event titles and keeps touch targets usable on a narrow phone", asy
   await expect(workshop).toHaveAttribute("aria-pressed", "true");
 });
 
+test("gives event locations a full line at narrow wall sizing", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${workbenchURL}AppAgendaExample/wall?bare`);
+
+  const workshop = page.getByRole("button", {
+    name: /Pottery workshop, Community arts center, Avery Lane, Now/u,
+  });
+
+  const location = workshop.getByText("Community arts center", { exact: true });
+
+  await expect(location).toBeVisible();
+  await expect(workshop.getByText("·", { exact: true })).toBeHidden();
+
+  const [locationBox, ownerBox, timeBox] = await Promise.all([
+    location.boundingBox(),
+    workshop.getByText("Avery Lane", { exact: true }).boundingBox(),
+    workshop.getByText("9:30 AM", { exact: true }).boundingBox(),
+  ]);
+
+  expect(locationBox!.x).toBe(timeBox!.x);
+  expect(locationBox!.y).toBeGreaterThanOrEqual(ownerBox!.y + ownerBox!.height);
+});
+
 test("roves across wall Agenda days and activates a continuation with the keyboard", async ({
   page,
 }) => {

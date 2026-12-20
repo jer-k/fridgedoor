@@ -20,6 +20,7 @@ export const MonthGridProps = Schema.Struct({
   month: DisplayMonth,
   weekStartsOn: Schema.optionalKey(WeekdayIndex),
   maxVisible: Schema.optionalKey(Schema.Natural),
+  showEventCounts: Schema.optionalKey(Schema.Boolean),
   showWeekNumbers: Schema.optionalKey(Schema.Boolean),
   direction: Schema.optionalKey(Schema.Literals(["ltr", "rtl"])),
   labels: Schema.optionalKey(
@@ -29,6 +30,7 @@ export const MonthGridProps = Schema.Struct({
       week: Schema.optionalKey(Schema.String),
       overflow: Schema.optionalKey(Schema.String),
       overflowLabel: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+      eventCountLabel: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     }),
   ),
 });

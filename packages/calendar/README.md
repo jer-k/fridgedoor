@@ -664,7 +664,7 @@ a recurrence scope and persists changes.
 
 | Event               | Payload                                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `PressedDay`        | `{ day }` from the adjoining date header.                                                            |
+| `PressedDay`        | `{ day, groupKey? }` from the adjoining date header or a timed group.                                |
 | `PressedSlot`       | `{ day, minutes, instant }`, where minutes is the slot's wall-clock row and instant is a UTC string. |
 | `PressedOccurrence` | `{ day, calendarId, occurrenceId, segment? }` from an event button.                                  |
 | `PressedOverflow`   | `{ day, hiddenCount }` from a date's overflow button.                                                |
@@ -736,6 +736,35 @@ when composing it inside a horizontal Pager.
 Each day exposes `eventColumnCount`, the largest number of simultaneous timed
 event columns on that day, or zero on a day with no timed events. A consumer
 can use this count to reserve space for touch targets in a custom layout.
+
+Timed entries expose `startTime`, the localized start clock in the grid's
+zone, alongside the full `time` label. The `short` flag means the visible
+interval takes up less than two thirds of a slot. A wrapper can use these
+fields to place a compact label beside an interval while keeping the full
+time in the accessible name.
+
+Set `fitTimedEvents: true` to summarize clusters of overlapping appointments
+whose lanes are too narrow. Render each day's `laneMeasure` on a span inside
+its `column`. The measurement uses the column's width after subtracting
+`--fd-calendar-column-unit`, which is the width reserved for the slot rail.
+Set `--fd-calendar-min-event-lane` to the minimum readable width of an event
+lane. It defaults to `--fd-calendar-target`. A lone appointment always keeps
+its event button.
+
+Inside each column, render `eventGroups` alongside individual `events`. Each
+group exposes `key`, `label`, a native `button` part (`data-part="timed-group"`),
+and `intervals` with keys and decorative span parts
+(`data-part="grouped-interval"`). Render the intervals before the group
+button. The button's accessible name includes its calendar date and the
+wall-clock range covered by its intervals. To translate the captions, set
+`labels.groupedEvents` with a `{count}` placeholder and
+`labels.groupedEventsA11y` with `{events}`, `{range}` and `{date}`.
+Use the `groupKey` in `PressedDay` to return dialog focus to that group button.
+If an event dialog's opener joins a group, find the group whose `intervals`
+include the opener's key. Use the matching day header if the opener and its
+group are both absent. When a focused event or resize handle joins a group
+as the grid updates, focus moves to the group button. If a focused group
+disappears, focus moves to the day header.
 
 By default the grid never scrolls horizontally. Day columns share the available width
 equally, so horizontal gestures stay free for a Pager. A comfortable width

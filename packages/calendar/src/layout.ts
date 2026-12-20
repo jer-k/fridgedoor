@@ -25,6 +25,7 @@ export interface LayoutItem {
 export interface DayColumn extends LayoutItem {
   readonly top: number;
   readonly height: number;
+  readonly intervalHeight: number;
   readonly column: number;
   readonly columnCount: number;
   readonly columnSpan: number;
@@ -147,6 +148,7 @@ export function nowPosition(
 interface TimedSegment extends LayoutItem {
   readonly top: number;
   readonly bottom: number;
+  readonly intervalHeight: number;
 }
 
 function timedSegment(
@@ -175,6 +177,7 @@ function timedSegment(
     continuesAfter: end > to,
     top,
     bottom: Math.min(1440, top + Math.max(minHeight, minutes)),
+    intervalHeight: Math.min(1440 - top, minutes),
   };
 }
 

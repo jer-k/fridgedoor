@@ -3,7 +3,15 @@ import { HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { describe, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { TimeGridMarkup, dense, emptyGrid, foldGrid, multiDayGrid } from "./time-grid.cases.ts";
+import {
+  TimeGridMarkup,
+  dense,
+  emptyGrid,
+  foldGrid,
+  groupedGrid,
+  multiDayGrid,
+} from "./time-grid.cases.ts";
+import { ObserveTimeGridColumn } from "../../src/ui/time-grid-fit.ts";
 import { ReadTimeGridScrollTime, ScrollTimeGrid } from "../../src/ui/time-grid-state.ts";
 import { TimeGridEvents, TimeGridMessage, TimeGridNoDeps } from "../../src/ui/time-grid.ts";
 
@@ -20,6 +28,39 @@ const sunday = "Sunday, November 1, 2026";
 const monday = "Monday, November 2, 2026";
 
 describe("TimeGrid parts", () => {
+  it.effect("distinguishes same-day groups by time and emits the pressed group's key", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(
+        TimeGridNoDeps,
+        {
+          ...groupedGrid,
+          labels: {
+            groupedEvents: "{count} appointments",
+            groupedEventsA11y: "{date}: {range}, {events}",
+          },
+        },
+        options,
+      );
+
+      s.mounted(ObserveTimeGridColumn, { lanes: 1.5 });
+      const morning = label(`${sunday}: 9:00 AM – 11:00 AM, 2 appointments`);
+      const afternoon = label(`${sunday}: 1:00 PM – 1:50 PM, 2 appointments`);
+
+      s.expect(morning).toHaveText("2 appointments");
+      s.expect(afternoon).toHaveText("2 appointments");
+      s.expect(Locator.attr("data-part", "grouped-interval")).toHaveCount(4);
+      s.click(afternoon).emitted(
+        TimeGridEvents.PressedDay({
+          day: groupedGrid.startDay,
+          groupKey: JSON.stringify([groupedGrid.startDay, "timed-group", 13 * 60]),
+        }),
+      );
+      s.click(Locator.attr("data-part", "day-header")).emitted(
+        TimeGridEvents.PressedDay({ day: groupedGrid.startDay }),
+      );
+    }),
+  );
+
   it.effect("reports peak timed columns separately for each displayed day", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(

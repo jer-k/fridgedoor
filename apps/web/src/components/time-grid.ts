@@ -23,10 +23,17 @@ export type TimeGridOptions<M> = View.Child.Options<
   typeof TimeGridEvents.Type,
   M
 > & {
-  /** Fit all dates inside a swipe pager and show the slots as schedule controls. */
+  /** Fit dates inside a swipe pager. Dense groups open the day schedule. */
   readonly pagedSchedule?: boolean;
   /** Attach a ref to each date header or slot for focus after the owning pager moves. */
   readonly focusRef?: (day: string, minutes?: number) => Renderer.Ref<HTMLButtonElement>;
+  /** Restore a dialog opener, the group containing it, or its day header. */
+  readonly detailsFinalFocus?: {
+    readonly day: string;
+    readonly key: string;
+    readonly dialogId: string;
+    readonly handle?: boolean;
+  };
   /** Assign stable dialog opener IDs to day, overflow, slot and occurrence buttons. */
   readonly detailTriggerId?: (key: string) => string;
 };
@@ -34,12 +41,35 @@ export type TimeGridOptions<M> = View.Child.Options<
 type GridParts = Component.Headless.Parts<typeof CalendarTimeGrid>;
 
 function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions<M>) {
-  const { pagedSchedule, focusRef, detailTriggerId } = options;
+  const { pagedSchedule, focusRef, detailTriggerId, detailsFinalFocus } = options;
+  const { days } = grid;
+
+  const finalFocusDay = days.find(({ day }) => day === detailsFinalFocus?.day);
+
+  const finalFocusKey = (() => {
+    if (detailsFinalFocus === undefined || finalFocusDay === undefined) return undefined;
+
+    const { day, events, eventGroups } = finalFocusDay;
+    const { key } = detailsFinalFocus;
+
+    const event = events.find((item) => item.key === key);
+
+    if (event) return detailsFinalFocus.handle && event.resizeHandle ? key + ":resize" : key;
+
+    if (grid.allDayEvents.some((item) => item.key === key)) return key;
+
+    return (
+      eventGroups.find(
+        (group) => group.key === key || group.intervals.some((item) => item.key === key),
+      )?.key ?? JSON.stringify([day])
+    );
+  })();
 
   const opener = (key: string, target: string) =>
     h.button.key(key).attrs({
       id: detailTriggerId?.(target),
       "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
+      "data-final-focus": target === finalFocusKey ? detailsFinalFocus?.dialogId : undefined,
     });
 
   const dateButton = (key: string, day: string, minutes?: number) => {
@@ -48,15 +78,35 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
     return focusRef === undefined ? button : button.ref(focusRef(day, minutes));
   };
 
-  const eventButton = (event: GridParts["allDayEvents"][number]) => {
-    const button = event
-      .button(opener(event.key, event.key))
+  const eventButton = (
+    event: GridParts["allDayEvents"][number] | GridParts["days"][number]["events"][number],
+  ) => {
+    const timed = "short" in event;
+    const short = timed && event.short;
+    const title = event.titlePart(h.span).attr("dir", "auto").children(event.title);
+    const time = event.timePart(h.span).attr("dir", "auto").children(event.time);
+
+    const start = h.span
+      .class("fd-time-grid-event-start")
+      .attr("dir", "auto")
+      .children(event.startTime);
+
+    const interval = h.span
+      .attrs({ "data-part": "event-interval", "aria-hidden": "true" })
       .children(
-        event.titlePart(h.span).attr("dir", "auto").children(event.title),
-        !event.allDay && event.timePart(h.span).children(event.time),
+        h.span
+          .attr("data-part", "event-label")
+          .children(title, h.span.attr("data-part", "event-label-time").children(start, time)),
       );
 
-    return event.eventBox === undefined
+    const button = event
+      .button(opener(event.key, event.key))
+      .attrs({
+        title: `${event.time}, ${event.title}`,
+      })
+      .children(timed ? interval : [title, !event.allDay && time]);
+
+    return short || event.eventBox === undefined
       ? button
       : event.eventBox(h.div.key(event.key)).children(
           button,
@@ -64,12 +114,12 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
             h.button.attrs({
               "aria-haspopup": "dialog",
               id: detailTriggerId?.(`${event.key}:resize`),
+              "data-final-focus":
+                finalFocusKey === `${event.key}:resize` ? detailsFinalFocus?.dialogId : undefined,
             }),
           ),
         );
   };
-
-  const { days } = grid;
 
   const tracks = days.map(
     ({ eventColumnCount }) =>
@@ -102,7 +152,7 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
                   grid.allDayLabelPart(h.span).children(grid.allDayLabel),
                   grid.changeEnabled &&
                     days.map(({ day, allDayCell }) => allDayCell(h.div.key(day))),
-                  grid.allDayEvents.map(eventButton),
+                  grid.allDayEvents.map((event) => eventButton(event)),
                   days.map(({ day, overflow }) =>
                     overflow
                       ?.button(opener(day, JSON.stringify([day, "overflow"])))
@@ -120,13 +170,30 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
                       labelPart(h.span.key(String(hour))).children(label),
                     ),
                   ),
-                days.map(({ day, column, slots, events, nowLine, changeMarker }) =>
-                  column(h.div.key(day)).children(
-                    slots.map(({ key, minutes, button }) => button(dateButton(key, day, minutes))),
-                    events.map(eventButton),
-                    nowLine?.(h.div),
-                    changeMarker?.(h.div),
-                  ),
+                days.map(
+                  ({
+                    day,
+                    column,
+                    slots,
+                    events,
+                    eventGroups,
+                    laneMeasure,
+                    nowLine,
+                    changeMarker,
+                  }) =>
+                    column(h.div.key(day)).children(
+                      laneMeasure?.(h.span),
+                      slots.map(({ key, minutes, button }) =>
+                        button(dateButton(key, day, minutes)),
+                      ),
+                      events.map((event) => eventButton(event)),
+                      eventGroups.flatMap(({ key, label, button, intervals }) => [
+                        ...intervals.map((interval) => interval.part(h.span.key(interval.key))),
+                        button(opener(key, key)).children(h.span.children(label)),
+                      ]),
+                      nowLine?.(h.div),
+                      changeMarker?.(h.div),
+                    ),
                 ),
               ),
             ),
@@ -150,7 +217,11 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
 export function TimeGrid<M>(h: Html.H<M>, options: TimeGridOptions<M>) {
   return CalendarTimeGrid(h, {
     ...options,
-    props: { scrollToCurrentDay: true, ...options.props },
+    props: {
+      scrollToCurrentDay: true,
+      ...(options.pagedSchedule && { fitTimedEvents: true, editableOccurrenceIds: [] }),
+      ...options.props,
+    },
     view: (grid) => timeGridView(h, grid, options),
   });
 }

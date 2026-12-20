@@ -7,9 +7,11 @@ time. Vertical movement snaps to 15 minutes even on the half-hour grid.
 Moving preserves elapsed duration. Resizing changes the end.
 
 To work without dragging, open an event and choose **Move or resize**.
-You can type the exact time. For a crowded slot, open the day's schedule
-and choose the event by time, name and calendar or owner. Use the same
-route for timed events that span days. Subscribed calendars stay read-only.
+You can type the exact time. For a crowded slot, tap the event count to
+open the day's schedule, then choose the event by time, name and owner.
+Use **Move or resize** for timed events that span days and for short or
+narrow appointments without room for a resize handle. Subscribed calendars
+stay read-only.
 
 Check the original and proposed times in the household time zone, or
 the device zone when unset. Nothing changes until you save. Choose a
