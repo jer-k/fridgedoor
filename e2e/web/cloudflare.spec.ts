@@ -291,6 +291,7 @@ test.describe("shared workerd roster", () => {
     try {
       const first = crypto.randomUUID();
       const other = crypto.randomUUID();
+      const observer = crypto.randomUUID();
       const path = (id: string) => `/api/displays/${id}/reminders`;
 
       const inbox = async (id: string) => {
@@ -300,7 +301,7 @@ test.describe("shared workerd roster", () => {
         return Schema.decodeUnknownSync(ReminderInbox)(await response.json()).items;
       };
 
-      for (const id of [first, other]) {
+      for (const id of [first, other, observer]) {
         expect(await inbox(id)).toEqual([]);
         const data = { ...defaultReminderOptions, version: 0, enabled: true };
         expect((await request.put(path(id) + "/settings", { data })).status()).toBe(200);
@@ -332,6 +333,7 @@ test.describe("shared workerd roster", () => {
       const snooze = { action: "snooze", version: null, operationId: crypto.randomUUID() };
       const otherAction = path(other) + "/" + reminder.reminderId + "/action";
       const sendSnooze = () => request.post(otherAction, { params, data: snooze });
+      const before = Date.now();
       const [original, duplicate] = await Promise.all([sendSnooze(), sendSnooze()]);
       expect(original.status()).toBe(200);
       expect(duplicate.status()).toBe(200);
@@ -343,9 +345,12 @@ test.describe("shared workerd roster", () => {
         snoozedUntil: expect.stringMatching(/T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u),
       });
       expect(await duplicate.json()).toEqual(accepted);
+      expect(Date.parse(accepted.snoozedUntil)).toBeGreaterThanOrEqual(before + 599_000);
+      expect(Date.parse(accepted.snoozedUntil)).toBeLessThanOrEqual(Date.now() + 601_000);
+      expect(await inbox(observer)).toContainEqual(expect.objectContaining(item));
       const data = { taskId, occurrenceKey: "once", partOfDay: null, status: "done" };
       expect((await request.put("/api/task-completions", { params, data })).status()).toBe(200);
-      expect(await inbox(other)).not.toContainEqual(expect.objectContaining({ title }));
+      expect(await inbox(observer)).not.toContainEqual(expect.objectContaining({ title }));
       expect(await (await sendSnooze()).json()).toEqual(accepted);
       expect(await (await request.post(action, { params, data: writes[winner] })).json()).toEqual(
         receipt,
