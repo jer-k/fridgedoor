@@ -5,11 +5,11 @@
   font-size: var(--fd-orchard-text-size);
 }
 
-.reminder-inbox[data-empty]:not(:focus) {
+.reminder-inbox[data-empty]:not(:focus-visible) {
   margin: 0;
 }
 
-.reminder-inbox:focus {
+.reminder-inbox:focus-visible {
   padding: 0.5rem;
   outline: 2px solid var(--fd-orchard-focus);
   outline-offset: 2px;
@@ -30,7 +30,7 @@
   margin: 0;
 }
 
-.reminder-inbox:focus .reminder-empty {
+.reminder-inbox:focus-visible .reminder-empty {
   display: block;
 }
 

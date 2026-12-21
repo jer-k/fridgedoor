@@ -569,3 +569,47 @@ test("a second press starting 150 ms after dismissal still belongs to the old ro
     await input.detach();
   }
 });
+
+test("a rapid press cannot activate the page underneath a dismissed final reminder on a late release @pg", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await chore(request, origin, "cat", "Feed the cat");
+  await enableReminders(page, origin);
+  await page.goto(origin + "/tasks");
+  const action = dismiss(page, "Feed the cat");
+  await action.tap({ trial: true });
+  const box = await action.boundingBox();
+
+  if (box === null) throw new Error("Expected dismiss target");
+  const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
+  const input = await page.context().newCDPSession(page);
+  const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
+
+  try {
+    await freezePressClock(page);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(action).toHaveCount(0);
+    await page.clock.fastForward(150);
+    expect(
+      await underneath.evaluate(
+        (button, { x, y }) => document.elementFromPoint(x, y) === button,
+        point,
+      ),
+    ).toBe(true);
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.clock.fastForward(500);
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.clock.resume();
+    await page.waitForTimeout(250);
+    await expect(underneath).toHaveAttribute("aria-expanded", "false");
+    await underneath.tap();
+    await expect(underneath).toHaveAttribute("aria-expanded", "true");
+  } finally {
+    await input.detach();
+  }
+});

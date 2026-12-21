@@ -10,6 +10,7 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
 
   const options = { capture: true, signal };
   let pressed: { button: Element; identity: string | null; enabled: boolean } | null = null;
+  let repeatedAtStart = false;
   let previous: { x: number; y: number; at: number } | null = null;
 
   const repeatsTap = ({ clientX, clientY }: MouseEvent) =>
@@ -29,16 +30,14 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
     "pointerdown",
     (event) => {
       const button = action(event);
+      repeatedAtStart = repeatsTap(event);
       pressed =
         button === null
           ? null
           : {
               button,
               identity: button.getAttribute("data-reminder-action"),
-              enabled:
-                event.isPrimary &&
-                !repeatsTap(event) &&
-                button.getAttribute("aria-disabled") !== "true",
+              enabled: event.isPrimary && button.getAttribute("aria-disabled") !== "true",
             };
     },
     options,
@@ -48,6 +47,7 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
     "pointercancel",
     () => {
       pressed = null;
+      repeatedAtStart = false;
     },
     options,
   );
@@ -60,7 +60,8 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
       const start = pressed;
       pressed = null;
       const button = action(event);
-      const repeated = repeatsTap(event);
+      const repeated = repeatedAtStart || repeatsTap(event);
+      repeatedAtStart = false;
 
       if (!repeated && start === null && button === null) return;
 
