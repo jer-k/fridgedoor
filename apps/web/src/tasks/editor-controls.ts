@@ -2,7 +2,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
 import { Member } from "@fridgedoor/domain/members";
-import { Conflict, NotFound } from "@fridgedoor/domain/shared";
+import { AllowanceReviewRequired, Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { InvalidTaskRequest, UnknownTaskMember } from "@fridgedoor/domain/tasks";
 import { Schema } from "effect";
 
@@ -21,13 +21,20 @@ export const EditorItemStatus = Schema.Literals(["deleted", "unavailable"]);
 export const EditorWriteError = UiSchema.TaggedEnum({
   Conflict: {},
   Deleted: {},
-  Rejected: { reason: Schema.String },
+  Rejected: { reason: Schema.String, allowanceMemberId: Schema.optionalKey(Member.fields.id) },
 });
 
 export function editorError(error: { readonly _tag: string }) {
   if (Schema.is(Conflict)(error)) return EditorWriteError.Conflict();
 
   if (Schema.is(NotFound)(error)) return EditorWriteError.Deleted();
+
+  if (Schema.is(AllowanceReviewRequired)(error)) {
+    return EditorWriteError.Rejected({
+      reason: "Approve or decline pending bonuses before deleting this task.",
+      allowanceMemberId: error.memberId,
+    });
+  }
 
   if (Schema.is(InvalidTaskRequest)(error)) {
     return EditorWriteError.Rejected({ reason: error.message });

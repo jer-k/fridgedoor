@@ -100,6 +100,14 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
                     return Effect.succeed(Message.FoundChangedMember());
                   }
 
+                  if (Predicate.isTagged("AllowanceReviewRequired")(error)) {
+                    return Effect.succeed(
+                      Message.FailedRemoveMember({
+                        reason: `Review ${member.name} in Settings → Allowances. Approve or decline pending earnings and settle any balance or credit before removing this member.`,
+                      }),
+                    );
+                  }
+
                   if (Predicate.isTagged("Conflict")(error)) {
                     return api.members.get({ params: { memberId: member.id } }).pipe(
                       Effect.match({

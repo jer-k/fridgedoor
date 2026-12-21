@@ -1,5 +1,7 @@
 # Household allowances
 
+Open Settings → Allowances and choose Manage allowances to review one member at a time.
+
 Allowances track what the household owes and what it has already paid in
 person or elsewhere. Use one household bookkeeping unit. A displayed amount
 of 2.50 is stored and sent to the HTTP API and MCP tools as 250 integer
