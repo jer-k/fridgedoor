@@ -19,3 +19,9 @@ description: Find today's chores for each member, manage completion and review s
 - Before calling `rewards_redeem`, show the member's name, chosen active reward, current star cost and available stars. Wait for the user to explicitly confirm this purchase. Generate a UUID and submit the reviewed reward version and balance version with `confirmed: true`.
 - If the outcome is unknown, retry with the same UUID and every original argument. If the review changed, read the catalog and balance again and get fresh confirmation before using a new UUID. If the member has a shortfall, future earned stars cover it before they can spend. Use `rewards_history` for original receipt details.
 - Undoing or skipping a starred completion or deleting its chore removes earned stars. Spending history stays and can leave a shortfall. Deleting a member ends their reward account. Recreating an ID starts a new account.
+
+## Allowances
+
+- Use `allowances_list` for settings, `allowances_review` for a member's closed weeks and personal chore bonuses, and `allowances_history` for posted entries. Amounts are integer minor units in the household's chosen currency.
+- Show the member, selected earnings and amounts before `allowances_approve`. Ask separately before using `allowances_mark_paid` to record money already paid outside the app. Show the exact entry and reason before `allowances_correct`. Each confirmed action has its own UUID.
+- If the outcome is unknown, retry that action with the same UUID and every original argument. If the review changed, refresh it before seeking confirmation again. Completing or starring a chore never posts a monetary earning.

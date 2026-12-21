@@ -4,6 +4,8 @@ import { Layer } from "effect";
 import { HttpServer, type HttpClient } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import type { SqlClient } from "effect/sql";
+import { AllowancesHandlers } from "./allowances/api.ts";
+import { AllowancesStore } from "./allowances/store.ts";
 import { AnnouncementsHandlers } from "./announcements/api.ts";
 import { AnnouncementStore } from "./announcements/store.ts";
 import { CalendarsHandlers, EventsHandlers } from "./calendars/api.ts";
@@ -73,6 +75,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     TaskRecognitionHandlers,
     RewardsHandlers,
     RemindersHandlers,
+    AllowancesHandlers,
     ListsHandlers,
     ListTemplatesHandlers,
     DinnersHandlers,
@@ -108,7 +111,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide(KitchenTimerStore.layer),
   Layer.provide(AnnouncementStore.layer),
   Layer.provide(HouseholdTimeZoneStore.layer),
-  Layer.provide(RewardsStore.layer),
+  Layer.provide([RewardsStore.layer, AllowancesStore.layer]),
 );
 
 type ApiPlatform =

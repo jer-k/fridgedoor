@@ -24,6 +24,7 @@ import {
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
+import { recordAllowanceCompletion } from "../allowances/completion.ts";
 import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
 import {
   membersTable,
@@ -772,10 +773,12 @@ const makeTaskStore = Effect.gen(function* () {
       `;
 
       if (reviewable) {
+        const completionVersion = SecureRandom.uuidV4Unsafe();
         yield* sql`INSERT INTO ${recognition} (
           task_id, occurrence_key, part_of_day, member_id, completion_version, recognition_version
         ) VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot},
-          ${SecureRandom.uuidV4Unsafe()}, ${SecureRandom.uuidV4Unsafe()})`;
+          ${completionVersion}, ${SecureRandom.uuidV4Unsafe()})`;
+        yield* recordAllowanceCompletion(sql, task, key, at.toString(), completionVersion);
       } else if (slot !== "" && existing?.status === "done") {
         yield* reviseSlotBalance();
         yield* sql`DELETE FROM ${recognition} WHERE task_id = ${taskId}

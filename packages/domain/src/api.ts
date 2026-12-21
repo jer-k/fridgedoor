@@ -1,4 +1,5 @@
 import { HttpApi } from "effect/http-api";
+import { AllowancesGroup } from "./allowances.ts";
 import { AnnouncementsGroup } from "./announcements.ts";
 import { CalDavGroup } from "./caldav.ts";
 import { CalendarsGroup, EventsGroup } from "./calendar.ts";
@@ -36,6 +37,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   TaskViewsGroup,
   TaskRecognitionGroup,
   RewardsGroup,
+  AllowancesGroup,
   ListsGroup,
   ListTemplatesGroup,
   DinnersGroup,

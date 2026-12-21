@@ -1,0 +1,25 @@
+import type { Task } from "@fridgedoor/domain/tasks";
+import { SecureRandom } from "effect/crypto";
+import type { SqlClient } from "effect/sql";
+import type { SlotKey } from "../tasks/slot-revisions.ts";
+import { allowanceAccountsTable, allowanceChoresTable, allowanceOffersTable } from "./migration.ts";
+
+/** Snapshot the first eligible completion of a personal slot. Recompletion keeps its original price. */
+export const recordAllowanceCompletion = (
+  sql: SqlClient.SqlClient,
+  task: Task,
+  slot: SlotKey,
+  completedAt: string,
+  version: string,
+) => sql`
+  INSERT INTO ${sql(allowanceOffersTable)} (
+    id, task_incarnation, member_incarnation, occurrence_key, part_of_day,
+    amount_minor, task_title, completed_at, completion_version
+  )
+  SELECT ${SecureRandom.uuidV4Unsafe()}, c.incarnation, a.incarnation, ${slot.occurrence_key},
+    ${slot.part_of_day}, c.amount_minor, ${task.title}, ${completedAt}, ${version}
+  FROM ${sql(allowanceChoresTable)} c CROSS JOIN ${sql(allowanceAccountsTable)} a
+  WHERE c.task_id = ${task.id} AND a.member_id = ${slot.slot} AND c.amount_minor > 0
+  ON CONFLICT (task_incarnation, member_incarnation, occurrence_key, part_of_day) DO UPDATE
+  SET completed_at = excluded.completed_at, completion_version = excluded.completion_version
+`;
