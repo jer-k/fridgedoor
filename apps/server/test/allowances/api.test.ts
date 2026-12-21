@@ -370,12 +370,14 @@ describe.each([
         assert.deepEqual(chore.assigneeNames, ["Sam", "Ada"]);
         assert.deepEqual(chore.partsOfDay, ["morning", "evening"]);
         yield* members.update({ params, payload: { ...person, name: "Avery" } });
+
         const rejected = yield* Effect.flip(
           allowances.setChore({
             params: { taskId },
             payload: { amountMinor: 250, version: chore.version },
           }),
         );
+
         assert.equal(rejected._tag, "Conflict");
         const [current] = (yield* allowances.list()).chores;
         assert.isDefined(current);

@@ -86,9 +86,11 @@ const asChores = (rows: ReadonlyArray<ChoreRow>): AllowanceChore[] => {
 
     if (row === undefined) continue;
     const task = decodeTask(row.data);
+
     const assigneeNames = group.flatMap(({ assignee_name }) =>
       assignee_name === null ? [] : [assignee_name],
     );
+
     result.push({
       taskId: row.id,
       taskTitle: task.title,
