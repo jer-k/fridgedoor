@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { Conflict, Id, NotFound, Version } from "./shared.ts";
+import { AllowanceReviewRequired, Conflict, Id, NotFound, Version } from "./shared.ts";
 
 /** Editable member display name and colour. The display name must be nonempty. */
 export const MemberDetails = Schema.Struct({
@@ -46,6 +46,6 @@ export class MembersGroup extends HttpApiGroup.make("members").add(
     params: memberParams,
     query: precondition,
     success: HttpApiSchema.NoContent,
-    error: memberErrors,
+    error: [...memberErrors, AllowanceReviewRequired.pipe(HttpApiSchema.status(409))],
   }),
 ) {}

@@ -18,6 +18,6 @@ export const memberTools = [
   }),
   member("remove", "members_delete", {
     description:
-      "Delete a household member using their current revision. This ends their reward account and removes their stars. Redemption history remains.",
+      "Delete a household member using their current revision. This ends their reward account and removes their stars. Redemption history remains. Resolve any unreviewed allowance earnings and outstanding balance or credit first. The open week will not accrue.",
   }),
 ];

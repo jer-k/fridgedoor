@@ -1,3 +1,11 @@
+import {
+  AllowanceReceipt,
+  type AllowanceChore,
+  type AllowanceApproval,
+  type AllowancePayment,
+  type AllowanceCreditClearance,
+  type AllowanceCorrection,
+} from "../../packages/domain/src/allowances.ts";
 import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
 import {
   PreparationCompletion,
@@ -378,6 +386,144 @@ test.describe("shared workerd roster", () => {
     } finally {
       await request.delete(`/api/tasks/${taskId}`, { params: { version } });
     }
+  });
+
+  test("protects pending bonuses and replays ledger decisions across deletion on workerd", async ({
+    request,
+  }) => {
+    const memberId = crypto.randomUUID();
+
+    const member = await request.post("/api/members", {
+      data: { id: memberId, name: "Robin", colour: "blue" },
+    });
+
+    expect(member.status()).toBe(201);
+    const { version: memberVersion } = await member.json();
+
+    const removeMember = () =>
+      request.delete(`/api/members/${memberId}`, { params: { version: memberVersion } });
+
+    const review = async () => (await request.get(`/api/allowances/${memberId}/review`)).json();
+    const confirm = () => ({ confirmed: true, requestId: crypto.randomUUID() }) as const;
+
+    const post = async (
+      path: string,
+      data:
+        | typeof AllowanceApproval.Type
+        | typeof AllowancePayment.Type
+        | typeof AllowanceCreditClearance.Type
+        | typeof AllowanceCorrection.Type,
+    ) => {
+      const response = await request.post("/api/allowance-" + path, { data });
+      expect(response.status()).toBe(200);
+
+      return Schema.decodeUnknownSync(AllowanceReceipt)(await response.json());
+    };
+
+    const taskId = crypto.randomUUID();
+
+    const task = await request.post("/api/tasks", {
+      data: {
+        id: taskId,
+        title: "Put away toys",
+        assignees: [memberId],
+        partsOfDay: [],
+        schedule: OnceSchedule.make({}),
+        completion: "each",
+        position: 0,
+      },
+    });
+
+    expect(task.status()).toBe(201);
+    const { version } = await task.json();
+    const removeTask = () => request.delete(`/api/tasks/${taskId}`, { params: { version } });
+
+    const { chores }: { chores: ReadonlyArray<AllowanceChore> } = await (
+      await request.get("/api/allowances")
+    ).json();
+
+    const chore = chores.find((entry) => entry.taskId === taskId);
+
+    if (!chore) throw new Error("Missing chore");
+    expect(
+      (
+        await request.put(`/api/allowance-chores/${taskId}`, {
+          data: { version: chore.version, amountMinor: 250 },
+        })
+      ).status(),
+    ).toBe(200);
+
+    const complete = await request.put("/api/task-completions", {
+      params: { timeZone: "UTC" },
+      data: { taskId, memberId, occurrenceKey: "once", partOfDay: null, status: "done" },
+    });
+
+    expect(complete.status()).toBe(200);
+
+    for (const response of await Promise.all([removeTask(), removeMember()])) {
+      expect(response.status()).toBe(409);
+      const blocked = await response.json();
+      expect(blocked._tag).toBe("AllowanceReviewRequired");
+      expect(blocked.memberId).toBe(memberId);
+    }
+
+    const {
+      candidates: [candidate],
+    } = await review();
+
+    const approval = {
+      ...confirm(),
+      memberId,
+      selections: [{ id: candidate.id, version: candidate.version }],
+    };
+
+    const [first, duplicate, remove] = await Promise.all([
+      post("approvals", approval),
+      post("approvals", approval),
+      removeTask(),
+    ]);
+
+    expect(duplicate).toEqual(first);
+    expect(first.balanceMinor).toBe(250);
+
+    if (remove.status() === 409) expect((await removeTask()).status()).toBe(204);
+    else expect(remove.status()).toBe(204);
+    expect((await review()).candidates).toEqual([]);
+
+    const payment = {
+      ...confirm(),
+      memberId,
+      amountMinor: 250,
+      balanceVersion: (await review()).account.balanceVersion,
+    };
+
+    const [paid, retry] = await Promise.all([post("payments", payment), post("payments", payment)]);
+    expect(paid.balanceMinor).toBe(0);
+    expect(retry).toEqual(paid);
+    const [earning] = first.entries;
+
+    if (!earning) throw new Error("Missing approved earning");
+    const correction = { ...confirm(), entryId: earning.id, reason: "Extra bonus" };
+    const credit = await post("corrections", correction);
+    expect(credit.balanceMinor).toBe(-250);
+    expect((await removeMember()).status()).toBe(409);
+
+    const adjustment = {
+      ...confirm(),
+      memberId,
+      amountMinor: 250,
+      balanceVersion: (await review()).account.balanceVersion,
+      reason: "Credit waived",
+    };
+
+    const cleared = await post("credit-clearances", adjustment);
+    expect(cleared.balanceMinor).toBe(0);
+    expect((await removeMember()).status()).toBe(204);
+    expect(await post("approvals", approval)).toEqual(first);
+    expect(await post("payments", payment)).toEqual(paid);
+    expect(await post("credit-clearances", adjustment)).toEqual(cleared);
+    const history = await request.get("/api/allowance-history", { params: { memberId } });
+    expect((await history.json()).entries).toHaveLength(4);
   });
 
   test("spends one reviewed star across two workerd displays and replays after undo", async ({

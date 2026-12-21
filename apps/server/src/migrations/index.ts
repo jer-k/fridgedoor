@@ -5,6 +5,7 @@ import { migrateAnnouncements } from "../announcements/migration.ts";
 import { migrateWeekGroceriesReceipts } from "../dinners/groceries-migration.ts";
 import { migrateDisplayScreensavers } from "../displays/screensaver-migration.ts";
 import { migrateReminders } from "../reminders/migration.ts";
+import { migrateAllowances } from "../allowances/migration.ts";
 import { migrateRewards } from "../rewards/migration.ts";
 import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
@@ -564,4 +565,5 @@ export const migrations = {
         END`,
     });
   }),
+  "32_allowances": migrateAllowances(membersTable, tasksTable),
 };

@@ -31,7 +31,7 @@ export const taskTools = [
   }),
   task("remove", "tasks_delete", {
     description:
-      "Delete a chore using its current revision. This removes its earned stars and can leave a shortfall.",
+      "Delete a chore using its current revision. This removes its earned stars and can leave a shortfall. Approve or decline each pending chore bonus with explicit confirmation before removing the chore.",
   }),
   task("reorder", "tasks_reorder", {
     description:

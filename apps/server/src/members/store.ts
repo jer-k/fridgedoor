@@ -3,6 +3,8 @@ import type { MemberDetails } from "@fridgedoor/domain/members";
 import { Context, Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError } from "effect/sql";
+import { checkMemberRemoval } from "../allowances/removal.ts";
+import { allowanceAccountsTable } from "../allowances/migration.ts";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 import { membersTable } from "../migrations/index.ts";
 import { rewardAccountsTable } from "../rewards/migration.ts";
@@ -54,6 +56,9 @@ const makeMemberStore = Effect.gen(function* () {
       yield* sql`INSERT INTO ${accounts} (member_id, incarnation, balance_version, goal_version)
         VALUES (${id}, ${incarnation}, ${incarnation}, ${incarnation})`;
 
+      yield* sql`INSERT INTO ${sql(allowanceAccountsTable)} (member_id, incarnation, ledger_version)
+        VALUES (${id}, ${incarnation}, ${incarnation})`;
+
       return row;
     },
     write,
@@ -86,6 +91,8 @@ const makeMemberStore = Effect.gen(function* () {
 
   const remove = Effect.fn(
     function* (id: string, expected: string) {
+      yield* checkMemberRemoval(sql, id, expected);
+
       const [row] = yield* sql`
       DELETE FROM ${members} WHERE id = ${id} AND version = ${expected} RETURNING id
     `.pipe(

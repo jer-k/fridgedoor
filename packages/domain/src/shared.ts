@@ -18,6 +18,12 @@ export class Conflict extends Schema.TaggedError<Conflict, { readonly brand: uni
   { id: Id },
 ) {}
 
+/** Removing a task or member requires resolving the identified member’s allowance first. */
+export class AllowanceReviewRequired extends Schema.TaggedError<
+  AllowanceReviewRequired,
+  { readonly brand: unique symbol }
+>()("AllowanceReviewRequired", { id: Id, memberId: Id }) {}
+
 /** The database could not be reached. Groups map it to HTTP 503. */
 export class DatabaseUnavailable extends Schema.TaggedError<
   DatabaseUnavailable,

@@ -1,6 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
 import { UtcValue } from "@fridgedoor/calendar/model";
 import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
+import {
+  AllowanceReceipt,
+  AllowanceCandidate,
+  AllowanceAccount,
+  AllowanceChore,
+  AllowanceEntry,
+} from "@fridgedoor/domain/allowances";
+import { Member } from "@fridgedoor/domain/members";
 import { Announcement } from "@fridgedoor/domain/announcements";
 import { Meal, WeekGroceriesReceipt, WeekGroceriesReview } from "@fridgedoor/domain/dinners";
 import { MemberRewards, Reward, RewardReceipt } from "@fridgedoor/domain/rewards";
@@ -10,7 +18,7 @@ import {
   ReminderInbox,
 } from "@fridgedoor/domain/reminders";
 import { TaskRecognition } from "@fridgedoor/domain/task-recognition";
-import { AfterCompletionSchedule, OnceSchedule } from "@fridgedoor/domain/tasks";
+import { AfterCompletionSchedule, OnceSchedule, Task } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
 import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
 import { McpClient, type McpSchema, McpTest } from "effect/ai";
@@ -88,6 +96,167 @@ describe.each([
   { dialect: "SQLite", pg: undefined },
   ...(pg === undefined ? [] : [{ dialect: "Postgres", pg }]),
 ])("MCP household HTTP integration on $dialect", ({ pg }) => {
+  it.effect("confirms and retries allowance decisions and guides blocked removals over MCP", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* apiTransport(pg);
+
+      const client = yield* McpTest.makeClient(registrations(baseUrl).pipe(Layer.provide(layer)), {
+        protocols,
+      });
+
+      const call = Effect.fnUntraced(function* (
+        name: string,
+        args: NonNullable<(typeof McpSchema.CallTool.payloadSchema.Type)["arguments"]> = {},
+      ) {
+        const result = yield* client.callTool({ name, arguments: args });
+        assert.isFalse(result.isError, JSON.stringify(result.content));
+
+        return result.structuredContent;
+      });
+
+      const memberId = "ava";
+      const confirm = () => ({ confirmed: true, requestId: SecureRandom.uuidV4Unsafe() });
+      const identity = { memberId };
+
+      const review = () =>
+        call("allowances_review", identity).pipe(
+          Effect.flatMap(
+            Schema.decodeUnknownEffect(
+              Schema.Struct({
+                account: AllowanceAccount,
+                candidates: Schema.Array(AllowanceCandidate),
+              }),
+            ),
+          ),
+        );
+
+      const post = (
+        name: string,
+        args: NonNullable<(typeof McpSchema.CallTool.payloadSchema.Type)["arguments"]>,
+      ) => call(name, args).pipe(Effect.flatMap(Schema.decodeUnknownEffect(AllowanceReceipt)));
+
+      const member = yield* Schema.decodeUnknownEffect(Member)(
+        yield* call("members_create", { id: memberId, name: "Ava", colour: "blue" }),
+      );
+
+      const initial = yield* review();
+      yield* call("allowances_set_weekly", {
+        memberId,
+        version: initial.account.weekly.version,
+        amountMinor: 500,
+      });
+
+      for (const id of ["front", "back"]) {
+        const task = yield* Schema.decodeUnknownEffect(Task)(
+          yield* call("tasks_create", {
+            id,
+            title: "Water basil",
+            completion: "each",
+            assignees: [memberId],
+            partsOfDay: [],
+            position: 0,
+            schedule: OnceSchedule.make({}),
+          }),
+        );
+
+        const { chores } = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ chores: Schema.Array(AllowanceChore) }),
+        )(yield* call("allowances_list"));
+
+        const rule = chores.find((chore) => chore.taskId === id);
+        assert.isDefined(rule);
+        yield* call("allowances_set_chore", {
+          taskId: id,
+          version: rule.version,
+          amountMinor: 250,
+        });
+        yield* call("tasks_complete", {
+          taskId: id,
+          memberId,
+          occurrenceKey: "once",
+          partOfDay: null,
+          status: "done",
+          timeZone: "UTC",
+        });
+
+        for (const request of [
+          { name: "tasks_delete", arguments: { taskId: id, version: task.version } },
+          { name: "members_delete", arguments: { memberId, version: member.version } },
+        ]) {
+          const blocked = yield* client.callTool(request);
+          assert.isTrue(blocked.isError);
+          assert.include(blocked.structuredContent, { code: "AllowanceReviewRequired", memberId });
+          assert.include(JSON.stringify(blocked.structuredContent), "allowances_review");
+        }
+      }
+
+      const { candidates } = yield* review();
+      const [one, two] = candidates.map(({ id, version }) => ({ id, version }));
+      assert.isDefined(one);
+      assert.isDefined(two);
+      const decline = { ...identity, ...confirm(), selections: [one], reason: "Already included" };
+      const declined = yield* post("allowances_decline", decline);
+      assert.equal(declined.balanceMinor, 0);
+      assert.equal(declined.entries[0]?.decline?.reason, decline.reason);
+      assert.deepEqual(yield* post("allowances_decline", decline), declined);
+
+      const approved = yield* post("allowances_approve", {
+        ...identity,
+        ...confirm(),
+        selections: [two],
+      });
+
+      assert.equal(approved.balanceMinor, 250);
+      const [earning] = approved.entries;
+      assert.isDefined(earning);
+
+      const payment = {
+        ...identity,
+        ...confirm(),
+        amountMinor: 250,
+        balanceVersion: (yield* review()).account.balanceVersion,
+      };
+
+      const paid = yield* post("allowances_mark_paid", payment);
+      assert.equal(paid.balanceMinor, 0);
+
+      const corrected = yield* post("allowances_correct", {
+        ...confirm(),
+        entryId: earning.id,
+        reason: "Already covered",
+      });
+
+      assert.equal(corrected.balanceMinor, -250);
+
+      const clear = {
+        ...identity,
+        ...confirm(),
+        amountMinor: 250,
+        balanceVersion: (yield* review()).account.balanceVersion,
+        reason: "Agreed to waive credit",
+      };
+
+      const cleared = yield* post("allowances_clear_credit", clear);
+      assert.equal(cleared.balanceMinor, 0);
+      assert.deepEqual(yield* post("allowances_mark_paid", payment), paid);
+
+      const { entries } = yield* Schema.decodeUnknownEffect(
+        Schema.Struct({ entries: Schema.Array(AllowanceEntry) }),
+      )(yield* call("allowances_history", identity));
+
+      assert.sameDeepMembers(
+        [...entries],
+        [
+          ...declined.entries,
+          ...approved.entries,
+          ...paid.entries,
+          ...corrected.entries,
+          ...cleared.entries,
+        ],
+      );
+    }),
+  );
+
   it.effect(
     "reviews rewards, reports recoverable errors and replays confirmed spending over MCP",
     () =>
