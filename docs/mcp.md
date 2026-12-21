@@ -50,7 +50,7 @@ preparation. Confirm the loss of any links. After a conflict, review both the
 event and the [checklist](calendar-api.md#guard-departure-preparation-when-replacing-an-event)
 again. Omitting the field skips this extra check.
 
-The server exposes 116 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 120 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -142,6 +142,7 @@ named list. Feed aliases return all configured aliases.
 | Departure preparation          | `departure_preparation_get`, `departure_preparation_choices`, `departure_preparation_list`, `departure_preparation_change`, `departure_preparation_set_completion`                                                                                                                                             |
 | Dinners                        | `dinners_list`, `dinners_get`, `dinners_set`, `dinners_review_week_groceries`, `dinners_commit_week_groceries`                                                                                                                                                                                                 |
 | Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update` ([recipe fields](dinners.md#meal-library))                                                                                                                                                                                                           |
+| Reminders                      | `reminders_get_settings`, `reminders_update_settings`, `reminders_list`, `reminders_act`                                                                                                                                                                                                                       |
 | Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`, `displays_get_appearance`, `displays_set_appearance`, `displays_get_screensaver`, `displays_set_screensaver`, `displays_get_screensaver_capability` |
 | Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                                |
 | Household time zone            | `household_time_zone_get`, `household_time_zone_update`                                                                                                                                                                                                                                                        |
