@@ -1,0 +1,118 @@
+.allowance-settings,
+.allowance-dialog {
+  overflow-wrap: anywhere;
+}
+
+:is(.allowance-settings, .allowance-dialog)[data-density="wall"] {
+  --fd-orchard-target-size: var(--fd-orchard-wall-target);
+  font-size: var(--fd-orchard-wall-text);
+}
+
+:is(.allowance-settings, .allowance-dialog) :is(.editor-button, input, select) {
+  min-block-size: var(--fd-orchard-target-size, 44px);
+}
+
+:is(.allowance-settings, .allowance-dialog) .editor-button:disabled {
+  background: var(--fd-orchard-tint);
+  border-color: var(--fd-orchard-line);
+  color: var(--fd-orchard-muted);
+  cursor: default;
+}
+
+.allowance-heading,
+.allowance-actions,
+.allowance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.allowance-heading,
+.allowance-row {
+  justify-content: space-between;
+}
+
+.allowance-stack,
+.allowance-list,
+.allowance-summary {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0.75rem;
+}
+
+.allowance-stack[hidden],
+:is(.allowance-settings, .allowance-dialog) [role="status"]:empty {
+  display: none;
+}
+
+:is(.allowance-settings, .allowance-dialog) :is(h2, h3, p, ul, ol) {
+  margin: 0;
+}
+
+.allowance-summary,
+.allowance-row,
+.allowance-candidate {
+  padding: 0.75rem;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-canvas);
+}
+
+.allowance-meta {
+  display: block;
+  color: var(--fd-orchard-muted);
+}
+
+.allowance-list {
+  list-style: none;
+  padding: 0;
+}
+
+.allowance-candidate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  min-block-size: var(--fd-orchard-target-size, 44px);
+  cursor: pointer;
+}
+
+.allowance-candidate input {
+  accent-color: var(--fd-orchard-accent);
+  min-block-size: 1.25rem;
+  inline-size: 1.25rem;
+  margin: 0.125rem 0 0;
+}
+
+.allowance-row > * {
+  min-inline-size: 0;
+}
+
+.allowance-disclosure > summary {
+  display: list-item;
+  padding-block: 0.625rem;
+  min-block-size: var(--fd-orchard-target-size, 44px);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+:is(.allowance-settings, .allowance-dialog)
+  :is(button, input, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.allowance-dialog {
+  inline-size: min(100%, 34rem);
+}
+
+@media (max-width: 26rem) {
+  .allowance-candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .allowance-candidate > strong {
+    grid-column: 2;
+  }
+}

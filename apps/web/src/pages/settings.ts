@@ -1,3 +1,4 @@
+import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
 import { GetHealth } from "#queries/get-health";
 import {
@@ -61,6 +62,7 @@ export const SettingsPageNoDeps = Html.component({
       RewardsSettings(h, {
         props: { locale, wall: h.props.wall === true, timeZone: h.props.timeZone },
       }),
+      AllowanceSettings(h, { props: { locale, wall: h.props.wall === true } }),
       CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
       CountdownSettings(h, { props: { locale } }),
       DisplaySettings(h, {}),

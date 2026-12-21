@@ -90,6 +90,13 @@ export class RewardsApi extends Context.Service<RewardsApi, AreaClient<"rewards"
   static readonly layer = Layer.effect(this, areaClient("rewards"));
 }
 
+/** Household allowance settings, reviews and bookkeeping. */
+export class AllowancesApi extends Context.Service<AllowancesApi, AreaClient<"allowances">>()(
+  "fridgedoor/AllowancesApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("allowances"));
+}
+
 /** Shared lists, shopping aisles and list templates. */
 export class ListsApi extends Context.Service<ListsApi, AreaClient<"lists" | "listTemplates">>()(
   "fridgedoor/ListsApi",
