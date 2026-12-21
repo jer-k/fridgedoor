@@ -89,6 +89,7 @@ const compactCards = boardFake([
     ],
   }),
 ]);
+
 export const { "task-tabs": TaskTabsCase } = Case.make(TaskBoardExample, {
   "task-tabs": {
     props: { viewId: longNamedView.id, width: "320px" },
