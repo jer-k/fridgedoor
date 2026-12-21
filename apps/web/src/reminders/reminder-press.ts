@@ -12,6 +12,11 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
   let pressed: { button: Element; identity: string | null; enabled: boolean } | null = null;
   let previous: { x: number; y: number; at: number } | null = null;
 
+  const repeatsTap = ({ clientX, clientY }: MouseEvent) =>
+    previous !== null &&
+    view.performance.now() - previous.at < 450 &&
+    Math.hypot(previous.x - clientX, previous.y - clientY) < 20;
+
   const action = (event: MouseEvent) => {
     const target = event.target;
 
@@ -30,7 +35,10 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
           : {
               button,
               identity: button.getAttribute("data-reminder-action"),
-              enabled: event.isPrimary && button.getAttribute("aria-disabled") !== "true",
+              enabled:
+                event.isPrimary &&
+                !repeatsTap(event) &&
+                button.getAttribute("aria-disabled") !== "true",
             };
     },
     options,
@@ -52,12 +60,7 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
       const start = pressed;
       pressed = null;
       const button = action(event);
-      const { clientX: x, clientY: y, timeStamp: at } = event;
-
-      const repeated =
-        previous !== null &&
-        at - previous.at < 450 &&
-        Math.hypot(previous.x - x, previous.y - y) < 20;
+      const repeated = repeatsTap(event);
 
       if (!repeated && start === null && button === null) return;
 
@@ -69,7 +72,7 @@ export function guardReminderPress(root: HTMLElement, signal: AbortSignal) {
         button.getAttribute("data-reminder-action") === start.identity &&
         button.getAttribute("aria-disabled") !== "true"
       ) {
-        previous = { x, y, at };
+        previous = { x: event.clientX, y: event.clientY, at: view.performance.now() };
 
         return;
       }

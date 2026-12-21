@@ -411,16 +411,26 @@ test("a held Space cannot transfer to a peer replacement @phone", async ({
   expect(writes).toHaveLength(1);
 });
 
+async function freezePressClock(page: Page) {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+}
+
 test("a rapid second tap does not dismiss the reminder that moves underneath @phone", async ({
   page,
   request,
   emptyHousehold: origin,
 }) => {
   const { next, point, writes, replaced } = await stackedChores(page, request, origin);
+  await freezePressClock(page);
   await page.touchscreen.tap(point.x, point.y);
   await replaced();
+  await page.clock.fastForward(150);
   await page.touchscreen.tap(point.x, point.y);
-  await page.waitForTimeout(550);
+  await page.clock.fastForward(500);
+  await page.clock.resume();
+  await expect(next).toBeEnabled();
   expect(writes).toHaveLength(1);
   await next.tap();
   await expect(next).toHaveCount(0);
@@ -526,6 +536,35 @@ test("allows a native scroll beginning on Dismiss without submitting an action @
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(10);
     expect(writes).toEqual([]);
+  } finally {
+    await input.detach();
+  }
+});
+
+test("a second press starting 150 ms after dismissal still belongs to the old row at 650 ms @pg", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
+  const { next, point, writes, replaced } = await stackedChores(page, request, origin);
+  const input = await page.context().newCDPSession(page);
+
+  try {
+    await freezePressClock(page);
+    await page.touchscreen.tap(point.x, point.y);
+    await replaced();
+    await page.clock.fastForward(150);
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.clock.fastForward(500);
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.clock.resume();
+    await expect(next).toBeEnabled();
+    expect(writes).toHaveLength(1);
+    await next.tap();
+    await expect(next).toHaveCount(0);
+    expect(writes).toHaveLength(2);
   } finally {
     await input.detach();
   }
