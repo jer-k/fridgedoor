@@ -1,6 +1,9 @@
 import {
   AllowanceCorrectionSource,
   AllowancePaymentSource,
+  AllowanceCreditClearanceSource,
+  type AllowanceCreditClearance,
+  type AllowanceDecline,
   AllowanceReceipt,
   type AllowanceApproval,
   type AllowanceCorrection,
@@ -8,10 +11,11 @@ import {
   type AllowancePayment,
 } from "@fridgedoor/domain/allowances";
 import { Conflict, DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
-import { Clock, Context, Effect, Layer, Predicate, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, type SqlError } from "effect/sql";
 import { HouseholdChanges } from "../changes/household-changes.ts";
+import { tasksTable } from "../migrations/index.ts";
 import { rewardTransaction } from "../rewards/write.ts";
 import {
   allowanceAccountsTable,
@@ -24,10 +28,14 @@ import { allowanceReads, decodeEntry } from "./read.ts";
 
 type Posting =
   | typeof AllowanceApproval.Type
+  | typeof AllowanceDecline.Type
+  | typeof AllowanceCreditClearance.Type
   | typeof AllowancePayment.Type
   | typeof AllowanceCorrection.Type;
 
 interface PendingEntry {
+  readonly id?: string;
+  readonly decline?: AllowanceEntry["decline"];
   readonly amountMinor: number;
   readonly source: AllowanceEntry["source"];
   readonly earningId?: string;
@@ -96,7 +104,7 @@ const make = Effect.gen(function* () {
       if (current.amountMinor === amountMinor) return current;
 
       yield* sql`INSERT INTO ${chores} (task_id, incarnation, amount_minor, version)
-        VALUES (${id}, ${SecureRandom.uuidV4Unsafe()}, ${amountMinor}, ${SecureRandom.uuidV4Unsafe()})
+        SELECT id, incarnation, ${amountMinor}, ${SecureRandom.uuidV4Unsafe()} FROM ${sql(tasksTable)} WHERE id = ${id}
         ON CONFLICT (task_id) DO UPDATE SET amount_minor = excluded.amount_minor,
           version = excluded.version`;
       yield* notify;
@@ -117,9 +125,9 @@ const make = Effect.gen(function* () {
     const recordedAt = Temporal.Instant.fromEpochMilliseconds(at).toString();
     const result: AllowanceEntry[] = [];
 
-    for (const { amountMinor, source, earningId, reversesId } of drafts) {
-      const entry: AllowanceEntry = {
-        id: SecureRandom.uuidV4Unsafe(),
+    for (const { id, decline, amountMinor, source, earningId, reversesId } of drafts) {
+      const snapshot = {
+        id: id ?? SecureRandom.uuidV4Unsafe(),
         memberId: member.memberId,
         memberName: member.memberName,
         memberIncarnation: member.memberIncarnation,
@@ -128,6 +136,7 @@ const make = Effect.gen(function* () {
         source,
       };
 
+      const entry: AllowanceEntry = decline === undefined ? snapshot : { ...snapshot, decline };
       balanceMinor += amountMinor;
 
       if (!Number.isSafeInteger(balanceMinor)) return yield* new Conflict({ id: member.memberId });
@@ -174,9 +183,9 @@ const make = Effect.gen(function* () {
       }),
     ).pipe(Effect.catchTag("SqlError", databaseUnavailable));
 
-  const approve = (payload: typeof AllowanceApproval.Type) =>
+  const resolveEarnings = (payload: typeof AllowanceApproval.Type | typeof AllowanceDecline.Type) =>
     replay(
-      "approve",
+      "reason" in payload ? "decline" : "approve",
       payload,
       Effect.gen(function* () {
         const current = yield* readAccount(payload.memberId);
@@ -190,11 +199,31 @@ const make = Effect.gen(function* () {
           if (candidate?.version !== selected.version)
             return yield* new Conflict({ id: selected.id });
           byId.delete(candidate.id);
-          drafts.push({
+
+          const earning = {
+            id: SecureRandom.uuidV4Unsafe(),
             earningId: candidate.id,
             amountMinor: candidate.amountMinor,
             source: candidate.source,
-          });
+          };
+
+          if ("reason" in payload) {
+            const decline = { reason: payload.reason, earningEntryId: earning.id };
+            drafts.push(
+              { ...earning, decline },
+              {
+                decline,
+                amountMinor: -earning.amountMinor,
+                reversesId: earning.id,
+                source: AllowanceCorrectionSource.make({
+                  entryId: earning.id,
+                  reason: payload.reason,
+                }),
+              },
+            );
+          } else {
+            drafts.push(earning);
+          }
         }
 
         return yield* post(
@@ -206,22 +235,28 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const markPaid = (payload: typeof AllowancePayment.Type) =>
+  const settle = (payload: typeof AllowancePayment.Type | typeof AllowanceCreditClearance.Type) =>
     replay(
-      "markPaid",
+      "reason" in payload ? "clearCredit" : "markPaid",
       payload,
       Effect.gen(function* () {
         const { account } = yield* readAccount(payload.memberId);
 
         if (
           account.balanceVersion !== payload.balanceVersion ||
-          account.balanceMinor !== payload.amountMinor
+          account.balanceMinor !==
+            ("reason" in payload ? -payload.amountMinor : payload.amountMinor)
         ) {
           return yield* new Conflict({ id: payload.memberId });
         }
 
         return yield* post(payload.requestId, account, account.balanceMinor, [
-          { amountMinor: -payload.amountMinor, source: AllowancePaymentSource.make({}) },
+          "reason" in payload
+            ? {
+                amountMinor: payload.amountMinor,
+                source: AllowanceCreditClearanceSource.make({ reason: payload.reason }),
+              }
+            : { amountMinor: -payload.amountMinor, source: AllowancePaymentSource.make({}) },
         ]);
       }),
     );
@@ -239,16 +274,14 @@ const make = Effect.gen(function* () {
         const original = decodeEntry(row.data);
         const [reversed] = yield* sql`SELECT id FROM ${entries} WHERE reverses_id = ${original.id}`;
 
-        if (Predicate.isTagged(original.source, "Correction") || reversed !== undefined) {
+        if (reversed !== undefined) return yield* new Conflict({ id: payload.entryId });
+        const { account } = yield* readAccount(original.memberId);
+
+        if (account.memberIncarnation !== original.memberIncarnation) {
           return yield* new Conflict({ id: payload.entryId });
         }
 
-        const [balance] = yield* sql<{ readonly total: number | string | bigint }>`
-        SELECT SUM(amount_minor) AS total FROM ${entries}
-        WHERE member_incarnation = ${original.memberIncarnation}
-      `;
-
-        return yield* post(payload.requestId, original, Number(balance?.total ?? 0), [
+        return yield* post(payload.requestId, account, account.balanceMinor, [
           {
             amountMinor: -original.amountMinor,
             source: AllowanceCorrectionSource.make({
@@ -267,8 +300,10 @@ const make = Effect.gen(function* () {
     history: (id?: string) => history(id).pipe(Effect.catchTag("SqlError", databaseUnavailable)),
     setWeekly,
     setChore,
-    approve,
-    markPaid,
+    approve: resolveEarnings,
+    decline: resolveEarnings,
+    markPaid: settle,
+    clearCredit: settle,
     correct,
   };
 });

@@ -16,6 +16,7 @@ import {
   taskAssigneesTable,
   tasksTable,
 } from "../migrations/index.ts";
+import { ensureAccounts } from "./accounts.ts";
 import { liveRecognition } from "../tasks/recognition.ts";
 import {
   allowanceAccountsTable,
@@ -177,6 +178,7 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
   `;
 
   const readAccount = Effect.fn(function* (id: string) {
+    yield* ensureAccounts(sql, sql`m.id = ${id}`);
     const [row] = yield* accountRows(sql`WHERE m.id = ${id}`);
 
     if (row === undefined) return yield* new NotFound({ id });
@@ -204,6 +206,7 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
   });
 
   const list = Effect.fn(function* () {
+    yield* ensureAccounts(sql, sql`1 = 1`);
     const rows = yield* accountRows(sql``);
 
     const latestRates = yield* sql<RateRow & { readonly member_incarnation: string }>`

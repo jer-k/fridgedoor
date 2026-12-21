@@ -50,7 +50,7 @@ preparation. Confirm the loss of any links. After a conflict, review both the
 event and the [checklist](calendar-api.md#guard-departure-preparation-when-replacing-an-event)
 again. Omitting the field skips this extra check.
 
-The server exposes 128 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 130 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -119,7 +119,7 @@ original UUID and all arguments. If the review changed, read the reward and
 member balance again and confirm before generating a new UUID. [Rewards](rewards.md)
 
 Get separate explicit confirmation for each allowance approval,
-offline payment record or correction. Retry unknown outcomes with the same
+decline, credit clearance, offline payment record or correction. Retry unknown outcomes with the same
 UUID and arguments. [Allowances](allowances.md)
 
 The household endpoints expose filters and date ranges where available,
@@ -158,7 +158,7 @@ named list. Feed aliases return all configured aliases.
 | Tasks                          | `tasks_list`, `tasks_get`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_reorder`, `tasks_occurrences`, `tasks_routine`, `tasks_streaks`, `tasks_complete`, `tasks_undo`                                                                                                                              |
 | Task views                     | `task_views_list`, `task_views_create`, `task_views_update`, `task_views_delete`                                                                                                                                                                                                                               |
 | Task recognition               | `task_recognition_list`, `task_recognition_set`                                                                                                                                                                                                                                                                |
-| Allowances                     | `allowances_list`, `allowances_review`, `allowances_history`, `allowances_set_weekly`, `allowances_set_chore`, `allowances_approve`, `allowances_mark_paid`, `allowances_correct`                                                                                                                              |
+| Allowances                     | `allowances_list`, `allowances_review`, `allowances_history`, `allowances_set_weekly`, `allowances_set_chore`, `allowances_approve`, `allowances_mark_paid`, `allowances_decline`, `allowances_clear_credit`, `allowances_correct`                                                                             |
 | Rewards                        | `rewards_list`, `rewards_create`, `rewards_update`, `rewards_archive`, `rewards_get_member`, `rewards_set_goal`, `rewards_history`, `rewards_redeem`                                                                                                                                                           |
 | Weather                        | `weather_settings_get`, `weather_settings_set`, `weather_get`                                                                                                                                                                                                                                                  |
 

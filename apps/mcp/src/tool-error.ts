@@ -35,6 +35,8 @@ export type ApiFailure =
 
 const advice = new Map(
   Object.entries({
+    AllowanceReviewRequired:
+      "Call allowances_review for this member. Confirm approval or decline for each pending earning. Settle any balance before removing a member. Record a payment only if it happened, or clear a credit with a confirmed reason. Review the removal again.",
     NotFound: "The resource was not found. List the resources and use a current ID.",
     Conflict:
       "The write conflicts with current state. Refetch the resource and review before retrying.",
@@ -90,6 +92,7 @@ function publicFields(
 ): Omit<typeof HouseholdToolError.Encoded, "_tag" | "code" | "message"> {
   return Match.value(error).pipe(
     Match.tags({
+      AllowanceReviewRequired: ({ id, memberId }) => ({ id, memberId }),
       NotFound: ({ id }) => ({ id, detail: `Resource ID: ${id}` }),
       Conflict: ({ id }) => ({ id, detail: `Resource ID: ${id}` }),
       HouseholdTimeZoneMismatch: ({ timeZone }) => ({

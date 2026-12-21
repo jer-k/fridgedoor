@@ -1,6 +1,12 @@
 import { DateString, TimeZone } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import {
+  HttpApi,
+  HttpApiMiddleware,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiSchema,
+} from "effect/http-api";
 import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
 import { PartOfDay } from "./tasks.ts";
 
@@ -156,6 +162,13 @@ const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
 
 const writeErrors = [conflict, missing, unavailable] as const;
 
+const strict = { onExcessProperty: "error", reportInput: false } as const;
+
+/** Prevent caching allowance reviews, balances and immutable receipt details on shared displays. */
+export class AllowanceResponsePolicy extends HttpApiMiddleware.Service<AllowanceResponsePolicy>()(
+  "fridgedoor/AllowanceResponsePolicy",
+) {}
+
 /** Household allowance settings, review and append-only bookkeeping. */
 export class AllowancesGroup extends HttpApiGroup.make("allowances").add(
   HttpApiEndpoint.get("list", "/api/allowances", {
@@ -164,7 +177,7 @@ export class AllowancesGroup extends HttpApiGroup.make("allowances").add(
       chores: Schema.Array(AllowanceChore),
     }),
     error: unavailable,
-  }),
+  }).middleware(AllowanceResponsePolicy),
   HttpApiEndpoint.get("review", "/api/allowances/:memberId/review", {
     params: { memberId: Id },
     success: Schema.Struct({
@@ -172,47 +185,61 @@ export class AllowancesGroup extends HttpApiGroup.make("allowances").add(
       candidates: Schema.Array(AllowanceCandidate),
     }),
     error: [missing, unavailable],
-  }),
+  }).middleware(AllowanceResponsePolicy),
   HttpApiEndpoint.get("history", "/api/allowance-history", {
     query: Schema.Struct({ memberId: Schema.optionalKey(Id) }),
     success: Schema.Struct({ entries: Schema.Array(AllowanceEntry) }),
     error: unavailable,
-  }),
+  }).middleware(AllowanceResponsePolicy),
   HttpApiEndpoint.put("setWeekly", "/api/allowances/:memberId/weekly", {
     params: { memberId: Id },
     payload: rateWrite,
     success: AllowanceAccount,
     error: writeErrors,
-  }),
+  })
+    .middleware(AllowanceResponsePolicy)
+    .annotate(HttpApi.PayloadParseOptions, strict),
   HttpApiEndpoint.put("setChore", "/api/allowance-chores/:taskId", {
     params: { taskId: Id },
     payload: rateWrite,
     success: AllowanceChore,
     error: writeErrors,
-  }),
+  })
+    .middleware(AllowanceResponsePolicy)
+    .annotate(HttpApi.PayloadParseOptions, strict),
   HttpApiEndpoint.post("approve", "/api/allowance-approvals", {
     payload: AllowanceApproval,
     success: AllowanceReceipt,
     error: writeErrors,
-  }),
+  })
+    .middleware(AllowanceResponsePolicy)
+    .annotate(HttpApi.PayloadParseOptions, strict),
   HttpApiEndpoint.post("markPaid", "/api/allowance-payments", {
     payload: AllowancePayment,
     success: AllowanceReceipt,
     error: writeErrors,
-  }),
+  })
+    .middleware(AllowanceResponsePolicy)
+    .annotate(HttpApi.PayloadParseOptions, strict),
   HttpApiEndpoint.post("decline", "/api/allowance-declines", {
     payload: AllowanceDecline,
     success: AllowanceReceipt,
     error: writeErrors,
-  }),
+  })
+    .middleware(AllowanceResponsePolicy)
+    .annotate(HttpApi.PayloadParseOptions, strict),
   HttpApiEndpoint.post("clearCredit", "/api/allowance-credit-clearances", {
     payload: AllowanceCreditClearance,
     success: AllowanceReceipt,
     error: writeErrors,
-  }),
+  })
+    .middleware(AllowanceResponsePolicy)
+    .annotate(HttpApi.PayloadParseOptions, strict),
   HttpApiEndpoint.post("correct", "/api/allowance-corrections", {
     payload: AllowanceCorrection,
     success: AllowanceReceipt,
     error: writeErrors,
-  }),
+  })
+    .middleware(AllowanceResponsePolicy)
+    .annotate(HttpApi.PayloadParseOptions, strict),
 ) {}

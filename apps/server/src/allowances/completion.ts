@@ -1,4 +1,6 @@
 import type { Task } from "@fridgedoor/domain/tasks";
+import { Effect } from "effect";
+import { ensureAccounts } from "./accounts.ts";
 import { SecureRandom } from "effect/crypto";
 import type { SqlClient } from "effect/sql";
 import type { SlotKey } from "../tasks/slot-revisions.ts";
@@ -12,7 +14,10 @@ export const recordAllowanceCompletion = (
   completedAt: string,
   completionTimeZone: string,
   version: string,
-) => sql`
+) =>
+  Effect.andThen(
+    ensureAccounts(sql, sql`m.id = ${slot.slot}`),
+    sql`
   INSERT INTO ${sql(allowanceOffersTable)} (
     id, task_incarnation, member_incarnation, occurrence_key, part_of_day,
     amount_minor, task_title, completed_at, completion_zone, completion_version
@@ -24,4 +29,5 @@ export const recordAllowanceCompletion = (
   ON CONFLICT (task_incarnation, member_incarnation, occurrence_key, part_of_day) DO UPDATE
   SET completed_at = excluded.completed_at, completion_zone = excluded.completion_zone,
     completion_version = excluded.completion_version
-`;
+`,
+  );

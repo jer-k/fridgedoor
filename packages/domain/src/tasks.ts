@@ -11,7 +11,14 @@ import { Effect, Schema, Struct } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { OccurrenceQuery } from "./calendar.ts";
 import { HouseholdTimeZoneMismatch } from "./household-time-zone.ts";
-import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
+import {
+  AllowanceReviewRequired,
+  Conflict,
+  DatabaseUnavailable,
+  Id,
+  NotFound,
+  Version,
+} from "./shared.ts";
 
 /** Named times of day used by routines and task views. */
 export const PartOfDay = Schema.Literals(["morning", "afternoon", "evening"]);
@@ -352,7 +359,7 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
     params: taskParams,
     query: precondition,
     success: HttpApiSchema.NoContent,
-    error: TaskErrors,
+    error: [...TaskErrors, AllowanceReviewRequired.pipe(HttpApiSchema.status(409))],
   }),
   HttpApiEndpoint.put("reorder", "/api/task-order", {
     payload: TaskOrder,

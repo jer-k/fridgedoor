@@ -29,11 +29,30 @@ tasks get independent identities even when their public IDs are reused.
 Review and select earnings to approve. Approval posts the reviewed entries
 and increases the balance owed. After paying the member outside fridgedoor,
 separately confirm **Mark paid** to record the reviewed positive balance.
+If an earning should be excluded, explicitly decline it with a reason.
+A decline records the original source and an equal offset in one transaction.
+Both entries carry the same `decline.reason` and `decline.earningEntryId`.
+The pair claims the slot, leaves the balance unchanged and records no payment.
+
 A correction appends the opposite amount with a reason and links to the
 original entry. A corrected earning keeps its original slot claimed. A
 correction can leave a negative balance, which is a credit against future
 earnings. History keeps original names, chore titles, periods and amounts
 even after rates, names or member IDs change.
+
+Follow each correction’s `source.entryId` to its predecessor. Only an entry
+with no successor can be reversed. Reversing a correction restores its effect
+in the opposite direction. To restore a decline, reverse its offset. Entry
+timestamps can tie, so use the links to identify the active end of a chain.
+A credit can be cleared in full with the reviewed balance revision and a
+reason. This records a `CreditCleared` adjustment without recording a payment.
+
+Removing a task with pending bonuses or a member with pending earnings or
+a nonzero balance returns HTTP 409 `AllowanceReviewRequired` with a member ID.
+Review and approve or decline those earnings first. Record only payments that
+actually happened. A member can be removed after settlement. Removing the member
+archives the ledger permanently. No new corrections can then be posted to it,
+even if a new member reuses the ID. Original receipts remain replayable.
 
 The web app, HTTP API and MCP tools are available to anyone who can reach the
 server, including people who can read and change the ledger. Use a trusted
@@ -51,8 +70,11 @@ The app has no identities for approvers or payment accounts.
 | `PUT /api/allowance-chores/:taskId`     | Save `amountMinor` with the chore's current `version`.                                         |
 | `POST /api/allowance-approvals`         | Confirm `memberId` and 1–50 distinct candidate `selections` by `id` and `version`.             |
 | `POST /api/allowance-payments`          | Separately confirm `memberId`, the exact positive `amountMinor` owed and `balanceVersion`.     |
-| `POST /api/allowance-corrections`       | Confirm an original `entryId` and a nonempty `reason` of up to 240 characters.                 |
+| `POST /api/allowance-declines`          | Confirm the same fields as approval with a reason.                                             |
+| `POST /api/allowance-credit-clearances` | Confirm the positive magnitude of the full credit, member ID, balance version and reason.      |
+| `POST /api/allowance-corrections`       | Confirm an unreversed `entryId` and a nonempty `reason` of up to 240 characters.               |
 
+Responses use `Cache-Control: no-store`. Writes reject unexpected fields.
 Each confirmed POST requires `confirmed: true` and a new lowercase UUID
 `requestId`. A successful response contains the original entries and the
 balance immediately after posting. On a timeout or dropped response, send

@@ -1,11 +1,15 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { AllowanceCorrectionSource, WeeklyAllowanceSource } from "@fridgedoor/domain/allowances";
+import {
+  AllowanceCreditClearanceSource,
+  AllowanceCorrectionSource,
+  WeeklyAllowanceSource,
+} from "@fridgedoor/domain/allowances";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { OnceSchedule } from "@fridgedoor/domain/tasks";
-import { Effect, Layer, Predicate, Result } from "effect";
+import { Clock, Effect, Layer, Predicate, Result } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { FetchHttpClient, HttpRouter } from "effect/http";
+import { FetchHttpClient, HttpRouter, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Migrator, SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -19,10 +23,16 @@ import { clientLayer, layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { isolatedPostgresUrl } from "../isolated-postgres.ts";
 
-const server = (url: string) =>
+const server = (url: string, clock: Clock.Clock) =>
   HttpRouter.serve(
-    apiLayer(SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void })),
-    { disableListenLog: true, disableLogger: true },
+    apiLayer(SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void })).pipe(
+      Layer.provide(Layer.succeed(Clock.Clock, clock)),
+    ),
+    {
+      disableListenLog: true,
+      disableLogger: true,
+      middleware: Effect.provideService(Clock.Clock, clock),
+    },
   ).pipe(
     Layer.provide([FetchHttpClient.layer, IcsFeedPolicyLive, layerUrl(url)]),
     Layer.provideMerge(NodeHttpServer.layerTest),
@@ -41,13 +51,11 @@ const params = { memberId: member.id };
 
 const zone = { timeZone: "UTC" };
 
-const time = (iso: string) => TestClock.setTime(Date.parse(iso));
-
 const confirm = () => ({ requestId: SecureRandom.uuidV4Unsafe(), confirmed: true }) as const;
 
 const priorMigrations = Migrator.make({})({
   loader: Migrator.fromRecord(
-    Object.fromEntries(Object.entries(migrations).filter(([key]) => Number.parseInt(key, 10) < 31)),
+    Object.fromEntries(Object.entries(migrations).filter(([key]) => Number.parseInt(key, 10) < 32)),
   ),
   table: "fridgedoor_migrations",
 });
@@ -68,11 +76,12 @@ describe.each([
   it.effect("upgrades a household, snapshots closed weeks, and replays payment after restart", () =>
     Effect.gen(function* () {
       const url = yield* database;
+      const clock = yield* TestClock.make();
       yield* seedMember.pipe(Effect.provide(clientLayer(url)), Effect.scoped);
 
       const { payment, paid } = yield* Effect.gen(function* () {
         const { allowances, householdTimeZone } = yield* client;
-        yield* time("2030-01-06T23:59:59Z");
+        yield* clock.setTime(Date.parse("2030-01-06T23:59:59Z"));
         const initial = yield* allowances.review({ params });
         assert.deepEqual(initial.candidates, []);
         assert.equal(initial.account.weekly.timeZone, "UTC");
@@ -89,9 +98,9 @@ describe.each([
           payload: { timeZone: "America/Los_Angeles", version: 0 },
         });
 
-        yield* time("2030-01-13T23:59:59Z");
+        yield* clock.setTime(Date.parse("2030-01-13T23:59:59Z"));
         assert.deepEqual((yield* allowances.review({ params })).candidates, []);
-        yield* time("2030-01-14T00:00:00Z");
+        yield* clock.setTime(Date.parse("2030-01-14T00:00:00Z"));
 
         const {
           candidates: [week],
@@ -117,6 +126,22 @@ describe.each([
           memberId: member.id,
           selections: [{ id: week.id, version: week.version }],
         };
+
+        const http = yield* HttpClient.HttpClient;
+        assert.equal((yield* http.get("/api/allowances")).headers["cache-control"], "no-store");
+
+        for (const payload of [
+          { ...approval, confirmed: false },
+          { ...approval, reason: "Decline instead" },
+        ]) {
+          const denied = yield* http.execute(
+            HttpClientRequest.post("/api/allowance-approvals").pipe(
+              HttpClientRequest.bodyJsonUnsafe(payload),
+            ),
+          );
+
+          assert.equal(denied.status, 400);
+        }
 
         const [one, two] = yield* Effect.all(
           [allowances.approve({ payload: approval }), allowances.approve({ payload: approval })],
@@ -157,7 +182,7 @@ describe.each([
         assert.isTrue(Result.isFailure(stale) && Predicate.isTagged(stale.failure, "Conflict"));
 
         return { payment, paid };
-      }).pipe(Effect.provide(server(url)), Effect.scoped);
+      }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
 
       yield* Effect.gen(function* () {
         const { allowances } = yield* client;
@@ -176,19 +201,150 @@ describe.each([
           [550, -550],
         );
 
-        yield* time("2030-01-28T00:00:00Z");
+        yield* clock.setTime(Date.parse("2030-01-28T00:00:00Z"));
         const { candidates } = yield* allowances.review({ params });
         assert.deepEqual(
           candidates.map((entry) => entry.amountMinor),
           [550, 825],
         );
-      }).pipe(Effect.provide(server(url)), Effect.scoped);
+      }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
     }),
+  );
+
+  it.effect(
+    "declines a DST-short week, restores it and reverses the tip without reoffering it",
+    () =>
+      Effect.gen(function* () {
+        const url = yield* database;
+        const clock = yield* TestClock.make();
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`INSERT INTO ${sql(membersTable)} (id,name,colour,version)
+            VALUES ('ada','Ada','blue','old-writer')`;
+        }).pipe(Effect.provide(layerUrl(url)), Effect.scoped);
+        yield* Effect.gen(function* () {
+          const { allowances, members, householdTimeZone } = yield* client;
+          const remove = members.remove({ params, query: { version: "old-writer" } });
+          yield* clock.setTime(Date.parse("2026-03-02T07:59:59Z"));
+          yield* householdTimeZone.update({
+            payload: { timeZone: "America/Los_Angeles", version: 0 },
+          });
+          const [before] = (yield* allowances.list()).accounts;
+          assert.isDefined(before);
+
+          const saved = yield* allowances.setWeekly({
+            params,
+            payload: { version: before.weekly.version, amountMinor: 525 },
+          });
+
+          assert.equal(saved.weekly.nextPayableFrom, "2026-03-09");
+          yield* clock.setTime(Date.parse("2026-03-09T06:59:59Z"));
+          const during = yield* allowances.review({ params });
+          assert.deepEqual(during.candidates, []);
+          yield* allowances.setWeekly({
+            params,
+            payload: { version: during.account.weekly.version, amountMinor: 0 },
+          });
+          yield* clock.setTime(Date.parse("2026-03-09T07:00:00Z"));
+          const [week] = (yield* allowances.review({ params })).candidates;
+          assert.isDefined(week);
+          assert.equal((yield* Effect.flip(remove))._tag, "AllowanceReviewRequired");
+
+          const decision = {
+            ...confirm(),
+            memberId: member.id,
+            selections: [{ id: week.id, version: week.version }],
+            reason: "Already included in the family trip",
+          };
+
+          const decline = allowances.decline({ payload: decision });
+
+          const [first, retry] = yield* Effect.all([decline, decline], {
+            concurrency: "unbounded",
+          });
+
+          assert.deepEqual(retry, first);
+          assert.equal(first.balanceMinor, 0);
+          const [earning, offset] = first.entries;
+          assert.isDefined(earning);
+          assert.isDefined(offset);
+          assert.deepEqual(earning.source, week.source);
+          assert.equal(earning.amountMinor, 525);
+          assert.equal(offset.amountMinor, -525);
+          const metadata = { earningEntryId: earning.id, reason: decision.reason };
+          assert.deepEqual(earning.decline, metadata);
+          assert.deepEqual(offset.decline, metadata);
+          assert.deepEqual(
+            offset.source,
+            AllowanceCorrectionSource.make({
+              entryId: earning.id,
+              reason: decision.reason,
+            }),
+          );
+          assert.equal(
+            (yield* Effect.flip(
+              allowances.approve({
+                payload: { ...confirm(), memberId: member.id, selections: decision.selections },
+              }),
+            ))._tag,
+            "Conflict",
+          );
+
+          const restore = allowances.correct({
+            payload: { ...confirm(), entryId: offset.id, reason: "Trip cancelled" },
+          });
+
+          const restored = yield* restore;
+          assert.equal(restored.balanceMinor, 525);
+          const [tip] = restored.entries;
+          assert.isDefined(tip);
+
+          const reverse = allowances.correct({
+            payload: { ...confirm(), entryId: tip.id, reason: "Trip happened" },
+          });
+
+          const reversed = yield* reverse;
+          assert.equal(reversed.balanceMinor, 0);
+          assert.deepEqual(yield* restore, restored);
+          yield* clock.setTime(Date.parse("2026-03-23T07:00:00Z"));
+          assert.deepEqual((yield* allowances.review({ params })).candidates, []);
+          assert.sameDeepMembers(
+            [...(yield* allowances.history({ query: params })).entries],
+            [...first.entries, ...restored.entries, ...reversed.entries],
+          );
+          const [last] = reversed.entries;
+          assert.isDefined(last);
+
+          const [deletion, reopen] = yield* Effect.all(
+            [
+              Effect.result(remove),
+              Effect.result(
+                allowances.correct({
+                  payload: { ...confirm(), entryId: last.id, reason: "Reconsider" },
+                }),
+              ),
+            ],
+            { concurrency: "unbounded" },
+          );
+
+          if (Result.isSuccess(deletion)) {
+            assert.isTrue(
+              Result.isFailure(reopen) && Predicate.isTagged(reopen.failure, "NotFound"),
+            );
+          } else {
+            assert.equal(deletion.failure._tag, "AllowanceReviewRequired");
+            assert.isTrue(Result.isSuccess(reopen) && reopen.success.balanceMinor === 525);
+          }
+
+          assert.deepEqual(yield* decline, first);
+        }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
+      }),
   );
 
   it.effect("guards bonus review, races, corrections and reused identifiers", () =>
     Effect.gen(function* () {
       const url = yield* database;
+      const clock = yield* TestClock.make();
       yield* Effect.gen(function* () {
         const { allowances, members, tasks, taskRecognition } = yield* client;
         const person = yield* members.create({ payload: member });
@@ -226,6 +382,10 @@ describe.each([
 
         const first = (yield* allowances.review({ params })).candidates[0];
         assert.isDefined(first);
+        const removePerson = members.remove({ params, query: { version: person.version } });
+        const removeTask = tasks.remove({ params: { taskId }, query: { version: task.version } });
+        assert.equal((yield* Effect.flip(removePerson))._tag, "AllowanceReviewRequired");
+        assert.equal((yield* Effect.flip(removeTask))._tag, "AllowanceReviewRequired");
         yield* bonus(375, rule.version);
         yield* undo();
         assert.deepEqual((yield* allowances.review({ params })).candidates, []);
@@ -268,6 +428,8 @@ describe.each([
 
         const { account } = yield* allowances.review({ params });
 
+        assert.equal((yield* Effect.flip(removePerson))._tag, "AllowanceReviewRequired");
+
         const pay = {
           ...confirm(),
           memberId: member.id,
@@ -301,8 +463,64 @@ describe.each([
         const [star] = yield* taskRecognition.list({ query: { taskId } });
         assert.isNull(star?.starredAt);
         yield* tasks.remove({ params: { taskId }, query: { version: task.version } });
-        yield* members.remove({ params, query: { version: person.version } });
+        assert.equal((yield* Effect.flip(removePerson))._tag, "AllowanceReviewRequired");
+
+        const clear = {
+          ...confirm(),
+          memberId: member.id,
+          amountMinor: 225,
+          balanceVersion: (yield* allowances.review({ params })).account.balanceVersion,
+          reason: "Household waived credit",
+        };
+
+        const [payment] = entries.filter((entry) => Predicate.isTagged(entry.source, "Payment"));
+        assert.isDefined(payment);
+
+        const restored = yield* allowances.correct({
+          payload: { ...confirm(), entryId: payment.id, reason: "Check payment" },
+        });
+
+        assert.equal(restored.balanceMinor, 0);
+        const [restoration] = restored.entries;
+        assert.isDefined(restoration);
+
+        const reinstated = yield* allowances.correct({
+          payload: { ...confirm(), entryId: restoration.id, reason: "Payment verified" },
+        });
+
+        assert.equal(reinstated.balanceMinor, -225);
+        assert.equal(
+          (yield* Effect.flip(allowances.clearCredit({ payload: clear })))._tag,
+          "Conflict",
+        );
+
+        const request = {
+          ...clear,
+          ...confirm(),
+          balanceVersion: (yield* allowances.review({ params })).account.balanceVersion,
+        };
+
+        const cleared = yield* allowances.clearCredit({ payload: request });
+        assert.equal(cleared.balanceMinor, 0);
+        const [adjustment] = cleared.entries;
+        assert.isDefined(adjustment);
+        assert.deepEqual(
+          adjustment.source,
+          AllowanceCreditClearanceSource.make({ reason: request.reason }),
+        );
+        const reverse = { ...confirm(), entryId: adjustment.id, reason: "Reopen credit" };
+        yield* removePerson;
+        assert.equal(
+          (yield* Effect.flip(allowances.correct({ payload: reverse })))._tag,
+          "NotFound",
+        );
+        assert.deepEqual(yield* allowances.clearCredit({ payload: request }), cleared);
         yield* members.create({ payload: { ...member, name: "New Ada" } });
+        assert.equal(
+          (yield* Effect.flip(allowances.correct({ payload: reverse })))._tag,
+          "Conflict",
+        );
+        assert.deepEqual(yield* allowances.correct({ payload: correction }), corrected);
         yield* tasks.create({ payload: { ...details, title: "New plants" } });
         const replacement = (yield* allowances.list()).chores[0];
         assert.isDefined(replacement);
@@ -318,7 +536,7 @@ describe.each([
             (entry) => entry.memberName === "Ada",
           ),
         );
-      }).pipe(Effect.provide(server(url)), Effect.scoped);
+      }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
     }),
   );
   it.effect(
@@ -326,6 +544,7 @@ describe.each([
     () =>
       Effect.gen(function* () {
         const url = yield* database;
+        const clock = yield* TestClock.make();
 
         yield* Effect.gen(function* () {
           const { allowances, members, tasks } = yield* client;
@@ -352,7 +571,7 @@ describe.each([
               params: { taskId: id },
               payload: { amountMinor: 250, version: rule.version },
             });
-            yield* time(at);
+            yield* clock.setTime(Date.parse(at));
             yield* tasks.complete({
               query: { timeZone },
               payload: {
@@ -412,7 +631,7 @@ describe.each([
           );
           assert.deepEqual(yield* allowances.markPaid({ payload: payment }), paid);
           assert.equal((yield* allowances.review({ params })).account.balanceMinor, -250);
-        }).pipe(Effect.provide(server(url)), Effect.scoped);
+        }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
       }),
   );
 });

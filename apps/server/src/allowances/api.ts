@@ -1,7 +1,15 @@
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { Effect } from "effect";
+import { AllowanceResponsePolicy } from "@fridgedoor/domain/allowances";
+import { HttpEffect, HttpServerResponse } from "effect/http";
+import { Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { AllowancesStore } from "./store.ts";
+
+const responsePolicy = Layer.succeed(AllowanceResponsePolicy, (response) =>
+  HttpEffect.withPreResponseHandler(response, (_request, resolved) =>
+    Effect.succeed(HttpServerResponse.setHeader(resolved, "cache-control", "no-store")),
+  ),
+);
 
 export const AllowancesHandlers = HttpApiBuilder.group(
   FridgedoorApi,
@@ -21,6 +29,8 @@ export const AllowancesHandlers = HttpApiBuilder.group(
       )
       .handle("approve", ({ payload }) => store.approve(payload))
       .handle("markPaid", ({ payload }) => store.markPaid(payload))
+      .handle("decline", ({ payload }) => store.decline(payload))
+      .handle("clearCredit", ({ payload }) => store.clearCredit(payload))
       .handle("correct", ({ payload }) => store.correct(payload));
   }),
-);
+).pipe(Layer.provide(responsePolicy));

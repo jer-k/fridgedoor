@@ -65,12 +65,37 @@ export const allowanceTools = [
     destructive: true,
     ...posting,
   }),
-  allowance("correct", "allowances_correct", {
+  allowance("decline", "allowances_decline", {
     description:
-      "After explicit confirmation, reverse one posted earning or payment with a permanent reason.",
+      "After explicit confirmation, decline the selected earnings with a permanent reason. The receipt links each source and its offset, with no balance change.",
     fields: {
       ...confirmation,
-      entryId: "The original earning or payment ID from allowances_history.",
+      selections: "One to 50 distinct candidate IDs and exact versions from allowances_review.",
+      reason: "Why the household declined the earnings, up to 240 characters.",
+    },
+    destructive: true,
+    ...posting,
+  }),
+  allowance("clearCredit", "allowances_clear_credit", {
+    description:
+      "Only after explicit confirmation, clear the full negative balance as a bookkeeping adjustment. No payment is recorded.",
+    fields: {
+      ...confirmation,
+      amountMinor:
+        "Positive magnitude of the reviewed credit in integer hundredths. Send 250 to clear a balance of -2.50.",
+      balanceVersion: "The exact balanceVersion from allowances_review.",
+      reason: "Why the household cleared the credit, up to 240 characters.",
+    },
+    destructive: true,
+    ...posting,
+  }),
+  allowance("correct", "allowances_correct", {
+    description:
+      "After explicit confirmation, reverse a current member’s unreversed entry with a permanent reason. Reversing a correction restores the prior amount.",
+    fields: {
+      ...confirmation,
+      entryId:
+        "The entry ID from allowances_history with no correction pointing to it. Follow entryId links even when timestamps match.",
       reason: "A plain-language explanation of the correction, up to 240 characters.",
     },
     destructive: true,

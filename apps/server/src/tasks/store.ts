@@ -24,6 +24,7 @@ import {
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
+import { checkTaskRemoval } from "../allowances/removal.ts";
 import { recordAllowanceCompletion } from "../allowances/completion.ts";
 import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
 import {
@@ -351,6 +352,10 @@ const makeTaskStore = Effect.gen(function* () {
 
   const removeTask = Effect.fn(
     function* (id: string, version: string) {
+      const current = yield* getLockedTask(id);
+
+      if (current.version !== version) return yield* new Conflict({ id });
+      yield* checkTaskRemoval(sql, id);
       yield* reviseRewardBalances(
         sql,
         sql`SELECT member_id FROM ${recognition}
