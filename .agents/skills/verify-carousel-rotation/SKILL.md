@@ -25,7 +25,7 @@ The consumer can always stop rotation with `playing: false`, but it can't
 override a user stop with `playing: true`.
 
 This folder holds a TLA+ model of those rules, checked by
-[everystate](https://github.com/mattzcarey/everystate) (pinned at `0.4.1`,
+[everystate](https://github.com/mattzcarey/everystate) (pinned at `0.4.13`,
 a Rust TLC with a WASM API), and tests that tie the model to the real code.
 
 ## What is verified
