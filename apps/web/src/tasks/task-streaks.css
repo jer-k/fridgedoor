@@ -101,7 +101,7 @@
 @media (max-width: 38rem) {
   .task-header-actions.task-header-with-streaks {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5em, 50% - 0.25rem)), 1fr));
     align-items: stretch;
     inline-size: 100%;
   }
