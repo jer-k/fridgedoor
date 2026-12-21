@@ -239,7 +239,7 @@ same-payload no-op on the historical slot.
 | Trace conversion        | `completionTrace` in `task-completions-trace.ts` projects recorded snapshots and store responses for everystate `conform`.                                                                                                                                                                                                                                                                                                          |
 
 A personal Done also calls `recordAllowanceCompletion` in the completion
-transaction with the new recognition version. Allowance postings and removal
+transaction with the new completion version. Allowance postings and removal
 guards are outside the model. The store replay checks that an exact retry and
 a fresh guarded attempt on a closed cycle preserve the original bonus and
 publish no additional change.
