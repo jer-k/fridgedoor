@@ -141,6 +141,7 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   FoundMissingView: { viewId: Schema.String },
   PickedBoardView: { viewId: Schema.String },
   SelectedTaskTab: { tab: TaskTab },
+  MeasuredTaskTabs: { vertical: Schema.Boolean },
   ChangedRoutinePending: { pending: Schema.Boolean },
   RequestedOpenTaskMenu: { menuId: Schema.String },
   RequestedCloseTaskMenu: { menuId: Schema.String },
@@ -322,6 +323,7 @@ const Board = Html.component({
     editor: Schema.NullOr(BoardEditor),
     viewsMenuOpen: Schema.Boolean,
     tab: TaskTab,
+    verticalTabs: Schema.Boolean,
     routinePending: Schema.Boolean,
   }),
   restore: false,
@@ -987,9 +989,11 @@ export const TaskBoardNoDeps = Board.make({
     editor: null,
     viewsMenuOpen: false,
     tab: "board",
+    verticalTabs: false,
     routinePending: false,
   }),
   update: {
+    MeasuredTaskTabs: ($, { vertical }) => $.evolve({ verticalTabs: vertical }),
     SelectedTaskTab: ($, { tab }) =>
       boardBusy($.model) || $.model.editor !== null
         ? $.model
@@ -1593,6 +1597,8 @@ export const TaskBoardNoDeps = Board.make({
         key: "task-tabs",
         label: "Tasks",
         value: model.tab,
+        vertical: model.verticalTabs,
+        onLayout: (vertical) => TaskBoardMessage.MeasuredTaskTabs({ vertical }),
         actions: model.tab === "board" ? viewPicker() : null,
         onSelect: (tab) => TaskBoardMessage.SelectedTaskTab({ tab }),
         items: [

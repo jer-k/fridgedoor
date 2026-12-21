@@ -356,3 +356,44 @@ test("keeps each tab label intact at 200% text on a 320px screen", async ({ page
     ).toBe(true);
   }
 });
+
+test("keeps focus and manual activation when Tasks tabs stack and return to a row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`${workbenchURL}TaskBoardExample/editable?bare`);
+  const list = page.getByRole("tablist", { name: "Tasks" });
+  const board = list.getByRole("tab", { name: "Board" });
+  const routine = list.getByRole("tab", { name: "My routine" });
+  const streaks = list.getByRole("tab", { name: "Streaks" });
+
+  await board.press("ArrowRight");
+  await expect(routine).toBeFocused();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "32px";
+  });
+  await expect(list).toHaveCSS("flex-direction", "column");
+  await expect(list).toHaveAttribute("aria-orientation", "vertical");
+  await expect(routine).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(streaks).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(routine).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(board).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(streaks).toBeFocused();
+  await expect(board).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(streaks).toHaveAttribute("aria-selected", "true");
+
+  await page.setViewportSize({ width: 820, height: 844 });
+  await expect(list).toHaveCSS("flex-direction", "row");
+  await expect(list).not.toHaveAttribute("aria-orientation", "vertical");
+  await expect(streaks).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(routine).toBeFocused();
+  await expect(streaks).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Space");
+  await expect(routine).toHaveAttribute("aria-selected", "true");
+});
