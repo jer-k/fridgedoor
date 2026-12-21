@@ -118,6 +118,7 @@ it.effect("drops the previous person's counts while a reused ID is loading", () 
         timeZone: "UTC",
         target: TaskStreakAudience.Personal({ memberId: "ada", version: "1" }),
       };
+
       const play = yield* HtmlPlay.make(TaskStreaksNoDeps, props);
       const qualified = Locator.text("Qualified", { exact: true });
       yield* play.expect(qualified).toExist();
