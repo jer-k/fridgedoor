@@ -29,7 +29,7 @@ it.effect(
 
       scene
         .loaded("settings", overnightSettings)
-        .expectMount(KeepReminderFocus({ controls: [] }))
+        .expectMount(KeepReminderFocus({ controls: ["lead", "quiet"] }))
         .type(lead, "45");
       scene.loaded("settings", { ...overnightSettings, version: 2, eventLeadMinutes: 60 });
       scene.expect(lead).toHaveValue("45");
@@ -47,7 +47,7 @@ it.effect("saves opt-in with the observed revision and keeps choices after a fai
 
     scene
       .loaded("settings", defaultSettings)
-      .expectMount(KeepReminderFocus({ controls: [] }))
+      .expectMount(KeepReminderFocus({ controls: ["lead"] }))
       .click(toggle)
       .click(save);
     expect(scene.pending[0]?.command.args).toMatchObject({
