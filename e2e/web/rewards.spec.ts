@@ -175,8 +175,8 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await expect(today.getByRole("button", { name: "Browse rewards" })).toHaveCount(0);
 
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
-  await button("My routine").press("Enter");
-  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  await page.getByRole("tab", { name: "My routine" }).press("Enter");
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
   const person = routine.getByRole("button", { name: member.name, exact: true });
   await expect(person).toBeEnabled();
   await person.press("Enter");
@@ -226,8 +226,8 @@ test("keeps Mark done in place while the open rewards panel refreshes", async ({
 
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
   await connected;
-  await page.getByRole("button", { name: "My routine" }).press("Enter");
-  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  await page.getByRole("tab", { name: "My routine" }).press("Enter");
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
   const person = routine.getByRole("button", { name: member.name, exact: true });
   await expect(person).toBeEnabled();
   await person.press("Enter");
@@ -295,7 +295,7 @@ test("returns focus inside the short routine panel when both rewards reads recov
     }),
   ).toBeOK();
   await page.setViewportSize({ width: 320, height: 500 });
-  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
   const progress = routine.getByRole("region", { name: "Rewards progress" });
   const heading = progress.getByRole("heading", { name: "Rewards progress" });
   const hide = progress.getByRole("button", { name: "Hide rewards" });
@@ -305,23 +305,18 @@ test("returns focus inside the short routine panel when both rewards reads recov
     await expect
       .poll(() =>
         target.evaluate((element) => {
-          const panel = element.closest('[role="dialog"]');
-
-          if (!panel) return false;
-          const bounds = panel.getBoundingClientRect();
+          const viewport = document.documentElement;
           const rect = element.getBoundingClientRect();
           const style = getComputedStyle(element);
           const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-          const top = bounds.top + panel.clientTop;
-          const left = bounds.left + panel.clientLeft;
 
           return (
             element.matches(":focus-visible") &&
             ring > 0 &&
-            rect.top - ring >= top &&
-            rect.bottom + ring <= top + panel.clientHeight &&
-            rect.left - ring >= left &&
-            rect.right + ring <= left + panel.clientWidth
+            rect.top - ring >= 0 &&
+            rect.bottom + ring <= viewport.clientHeight &&
+            rect.left - ring >= 0 &&
+            rect.right + ring <= viewport.clientWidth
           );
         }),
       )
@@ -345,7 +340,7 @@ test("returns focus inside the short routine panel when both rewards reads recov
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "24px";
     });
-    await page.getByRole("button", { name: "My routine" }).tap();
+    await page.getByRole("tab", { name: "My routine" }).tap();
     await routine.getByRole("button", { name: member.name, exact: true }).tap();
     await progress.getByRole("button", { name: "Browse rewards" }).tap();
     await expect(progress.getByRole("alert")).toHaveCount(2);

@@ -95,7 +95,7 @@ for (const action of ["Add view", "Edit view"]) {
     emptyHousehold,
     lastTask,
   }) => {
-    await page.getByRole("button", { name: "Views", exact: true }).tap();
+    await page.getByRole("button", { name: /^Board view:/ }).tap();
     await page.getByRole("menuitem", { name: action, exact: true }).tap();
     const editor = page.getByRole("dialog", { name: action });
     const name = editor.getByRole("textbox", { name: "View name" });

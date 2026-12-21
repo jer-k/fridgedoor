@@ -475,15 +475,20 @@ test("distinguishes members with the same name and balance throughout payment an
     await button("Review selected earnings").press("Enter");
     await expect(dialog).toContainText(name);
     await button("Confirm approval").press("Enter");
+    await expect(dialog).toBeHidden();
     await expect(button("Mark paid for " + name)).toBeVisible();
     await expect(page.getByText("5.00 owed", { exact: true })).toBeVisible();
   }
 
   await button("Mark paid for Alex · Member alex-b").press("Enter");
-  await expect(dialog).toContainText("Alex · Member alex-b");
-  await expect(dialog).toContainText("5.00");
+  const payment = page.getByRole("dialog", { name: "Record payment", exact: true });
+  const confirm = payment.getByRole("button", { name: "Confirm paid", exact: true });
+
+  await expect(confirm).toBeVisible();
+  await expect(payment).toContainText("Alex · Member alex-b");
+  await expect(payment).toContainText("5.00");
   await expect(await request.post(origin + "/api/members", { data: member })).toBeOK();
-  await button("Confirm paid").press("Enter");
+  await confirm.press("Enter");
   await expect(page.getByText("Payment recorded.")).toBeVisible();
   await expect(picker).toHaveValue("alex-b");
   await expect(page.getByText("0.00 owed", { exact: true })).toBeVisible();

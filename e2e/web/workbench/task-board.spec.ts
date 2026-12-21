@@ -6,10 +6,7 @@ test("keeps the task board within a phone viewport and responds to touch", async
   await page.goto(`${workbenchURL}TaskBoardExample/portrait-phone?bare`);
 
   await expect(page.getByRole("heading", { name: "Up for Grabs" })).toBeAttached();
-  await expect(page.getByRole("tab", { name: "By person" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(page.getByRole("button", { name: "Board view: By person" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   const toggle = page.getByRole("button", { name: "Mark Brush teeth done for Ada" });
@@ -22,7 +19,8 @@ test("keeps the task board within a phone viewport and responds to touch", async
     "aria-pressed",
     "true",
   );
-  await page.getByRole("tab", { name: "By time of day" }).tap();
+  await page.getByRole("button", { name: /^Board view:/ }).tap();
+  await page.getByRole("menuitemradio", { name: "By time of day" }).tap();
   await expect(page.getByRole("heading", { name: "Morning" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mark Brush teeth done for Max" })).toBeVisible();
 });
@@ -256,4 +254,146 @@ test("keyboard dragging scrolls to a clipped member column on a phone", async ({
   await page.keyboard.press("Enter");
   await expect(sam.getByRole("button", { name: "Put toys away", exact: true })).toBeInViewport();
   await expect(page.locator("[data-part=task-announcement]")).toHaveText("Chore moved.");
+});
+
+for (const { width, colorScheme, wall } of [
+  { width: 320, colorScheme: "light", wall: false },
+  { width: 390, colorScheme: "dark", wall: true },
+] as const) {
+  test(`fits the Tasks tabs at ${width}px in ${colorScheme} mode`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme });
+    await page.goto(`${workbenchURL}TaskBoardExample/${wall ? "wall" : "task-tabs"}?bare`);
+
+    if (wall) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "24px";
+      });
+    }
+
+    const tabs = page.getByRole("tablist", { name: "Tasks" }).getByRole("tab");
+    await expect(tabs).toHaveCount(3);
+
+    for (const tab of await tabs.all()) {
+      await expect(tab).toBeInViewport();
+      const bounds = await tab.boundingBox();
+      expect(bounds?.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+      expect(await tab.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+    }
+
+    if (!wall) {
+      const list = page.getByRole("tablist", { name: "Tasks" });
+      const last = await tabs.last().boundingBox();
+      const box = await list.boundingBox();
+
+      if (!last || !box) throw new Error("Missing tab row");
+      expect(Math.abs(last.x + last.width - box.x - box.width)).toBeLessThan(1);
+      const name = "School mornings and weekend household jobs";
+      const view = page.getByRole("button", { name: `Board view: ${name}` });
+      await view.press("Enter");
+      await expect(page.getByRole("menuitemradio", { name })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await page.keyboard.press("Escape");
+      await expect(view).toBeFocused();
+    }
+
+    await page.getByRole("tab", { name: "My routine" }).tap();
+    const routine = page.getByRole("tabpanel", { name: "My routine" });
+    await routine.getByRole("button", { name: "Ada" }).tap();
+    await expect(routine.getByRole("region", { name: "Rewards progress" })).toBeVisible();
+
+    await page.getByRole("tab", { name: "Streaks" }).tap();
+    await expect(page.getByRole("tabpanel", { name: "Streaks" })).toContainText("Ada");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  });
+}
+
+test("fits the Board menu beside the tabs on the tablet", async ({ page }) => {
+  await page.setViewportSize({ width: 1179, height: 820 });
+  await page.goto(`${workbenchURL}TaskBoardExample/editable?bare`);
+  const list = page.getByRole("tablist", { name: "Tasks" });
+  const menu = page.getByRole("button", { name: "Board view: By person" });
+  await expect(menu).toBeVisible();
+  await expect(list.getByRole("button")).toHaveCount(0);
+  const row = await list.boundingBox();
+  const picker = await menu.boundingBox();
+
+  if (!picker || !row) throw new Error("Missing tab list or board menu");
+  expect(picker.x).toBeGreaterThanOrEqual(row.x + row.width);
+  expect(Math.abs(picker.y + picker.height - row.y - row.height)).toBeLessThan(1);
+});
+
+test("keeps each tab label intact at 200% text on a 320px screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`${workbenchURL}TaskBoardExample/task-tabs?bare`);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "32px";
+  });
+  const list = page.getByRole("tablist", { name: "Tasks" });
+  await expect(list.getByRole("tab")).toHaveCount(3);
+
+  for (const tab of await list.getByRole("tab").all()) {
+    await expect(tab).toBeInViewport({ ratio: 0.99 });
+    expect(
+      await tab.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const bounds = element.getBoundingClientRect();
+        const text = range.getBoundingClientRect();
+
+        return (
+          text.left >= bounds.left &&
+          text.right <= bounds.right &&
+          text.height < parseFloat(getComputedStyle(element).fontSize) * 1.6
+        );
+      }),
+    ).toBe(true);
+  }
+});
+
+test("keeps focus and manual activation when Tasks tabs stack and return to a row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`${workbenchURL}TaskBoardExample/editable?bare`);
+  const list = page.getByRole("tablist", { name: "Tasks" });
+  const board = list.getByRole("tab", { name: "Board" });
+  const routine = list.getByRole("tab", { name: "My routine" });
+  const streaks = list.getByRole("tab", { name: "Streaks" });
+
+  await board.press("ArrowRight");
+  await expect(routine).toBeFocused();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "32px";
+  });
+  await expect(list).toHaveCSS("flex-direction", "column");
+  await expect(list).toHaveAttribute("aria-orientation", "vertical");
+  await expect(routine).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(streaks).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(routine).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(board).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(streaks).toBeFocused();
+  await expect(board).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(streaks).toHaveAttribute("aria-selected", "true");
+
+  await page.setViewportSize({ width: 820, height: 844 });
+  await expect(list).toHaveCSS("flex-direction", "row");
+  await expect(list).not.toHaveAttribute("aria-orientation", "vertical");
+  await expect(streaks).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(routine).toBeFocused();
+  await expect(streaks).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Space");
+  await expect(routine).toHaveAttribute("aria-selected", "true");
 });

@@ -1,8 +1,9 @@
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Schema } from "effect";
 import { UtcValue } from "@fridgedoor/calendar/model";
+import { Effect, Layer, Schema } from "effect";
+import { GetTaskRoutine } from "#queries/task-board";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import {
   boardFake,
@@ -11,6 +12,7 @@ import {
   day,
   exampleOccurrence,
   personView,
+  longNamedView,
   savedViews,
   routinesView,
   sharedDone,
@@ -87,6 +89,37 @@ const compactCards = boardFake([
     ],
   }),
 ]);
+
+export const { "task-tabs": TaskTabsCase } = Case.make(TaskBoardExample, {
+  "task-tabs": {
+    props: { viewId: longNamedView.id, width: "320px" },
+    layer: Layer.merge(
+      boardFake(chores, undefined, [...savedViews, longNamedView]),
+      GetTaskRoutine.toLayer((query) => {
+        const steps = chores.flatMap((occurrence) =>
+          occurrence.slots.flatMap((slot) =>
+            slot.memberId === query.memberId
+              ? [
+                  {
+                    occurrence: { ...occurrence, day: query.day },
+                    slot: { ...slot, memberId: query.memberId },
+                  },
+                ]
+              : [],
+          ),
+        );
+
+        return Effect.succeed({
+          ...query,
+          steps,
+          current: steps[0] ?? null,
+          next: steps[1] ?? null,
+          progress: { finished: 0, total: steps.length },
+        });
+      }),
+    ),
+  },
+});
 
 export const TaskBoardCases = Case.make(TaskBoardExample, {
   editable: { props: {}, layer: boardFake(chores, undefined, undefined, undefined, "editable") },

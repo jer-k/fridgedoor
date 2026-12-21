@@ -1,18 +1,15 @@
-.task-header-actions:has(.routine-trigger) {
-  flex-wrap: wrap;
-}
-
-.routine-trigger {
-  min-inline-size: max-content;
-}
-
-.editor-panel.routine-panel {
-  --task-target: var(--fd-orchard-target-size);
-  font-size: var(--fd-orchard-text-size);
+.routine-panel {
+  max-inline-size: 46em;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
-.routine-header,
+.routine-panel .routine-heading {
+  margin: 0 0 0.5em;
+  font: 700 1.45em / 1.15 var(--fd-orchard-heading-font);
+  letter-spacing: var(--fd-orchard-heading-spacing);
+}
+
 .routine-person,
 .routine-finished li {
   display: flex;
@@ -20,12 +17,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-}
-
-.routine-panel .routine-header h2 {
-  margin: 0;
-  font: 700 1.6em / 1.1 var(--fd-orchard-heading-font);
-  letter-spacing: var(--fd-orchard-heading-spacing);
 }
 
 .routine-person {

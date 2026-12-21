@@ -10,6 +10,7 @@ import {
   TaskBoardNoDeps,
   WriteCompletion,
 } from "../../src/tasks/task-board.ts";
+import { TaskRoutineMessage, WriteRoutineStep } from "../../src/tasks/task-routine.ts";
 import {
   boardFake,
   boardProps,
@@ -21,7 +22,7 @@ import {
   savedViews,
   withTaskRevisions,
 } from "./board-fixtures.ts";
-import { TaskBoardCases } from "./task-board.cases.ts";
+import { TaskBoardCases, TaskTabsCase } from "./task-board.cases.ts";
 
 it.effect("completes the selected member slot in a time-of-day row", () =>
   Effect.gen(function* () {
@@ -33,13 +34,84 @@ it.effect("completes the selected member slot in a time-of-day row", () =>
     const max = HtmlLocator.role("button", { name: `Mark ${task} done for Max` });
     const undoMax = HtmlLocator.role("button", { name: `Undo ${task} for Max` });
 
-    yield* play.click(HtmlLocator.role("tab", { name: "By time of day" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Board view: By person" }));
+    yield* play.click(HtmlLocator.role("menuitemradio", { name: "By time of day" }));
     yield* play.click(max);
     yield* TestClock.adjust("1 second");
 
     yield* play.expect(undoMax).toBeDisabled(false);
     yield* play.expect(Locator.and(undoMax, Locator.attr("aria-pressed", "true"))).toExist();
     yield* play.expect(Locator.and(ada, Locator.attr("aria-pressed", "false"))).toExist();
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
+it.effect("switches task panels with the keyboard while preserving the saved board view", () =>
+  Effect.gen(function* () {
+    const write = yield* Deferred.make<void>();
+
+    const pendingWrite = WriteRoutineStep.toLayer(({ memberId, day, timeZone }) =>
+      Deferred.await(write).pipe(
+        Effect.as(
+          TaskRoutineMessage.FinishedWrite({ memberId, day, timeZone, issue: "unavailable" }),
+        ),
+      ),
+    );
+
+    const play = yield* HtmlPlay.fromCase({
+      ...TaskTabsCase,
+      layer: Layer.merge(TaskTabsCase.layer ?? Layer.empty, pendingWrite),
+    });
+
+    const board = HtmlLocator.role("tab", { name: "Board" });
+    const routine = HtmlLocator.role("tab", { name: "My routine" });
+    const streaks = HtmlLocator.role("tab", { name: "Streaks" });
+    const panel = (name: string) => HtmlLocator.role("tabpanel", { name });
+    const view = HtmlLocator.role("button", { name: /^Board view:/ });
+
+    yield* play.expect(HtmlLocator.role("tablist", { name: "Tasks" })).toExist();
+    yield* play.expect(HtmlLocator.role("tab")).toHaveCount(3);
+    yield* play.expect(board).toHaveAttributes({ "aria-selected": "true", tabindex: "0" });
+    yield* play.expect(panel("Board")).toExist();
+    yield* play.focus(board);
+    yield* play.press("ArrowRight");
+    yield* play.expect(routine).toBeFocused();
+    yield* play.expect(panel("Board")).toExist();
+    yield* play.click(routine);
+    yield* play.expect(routine).toHaveAttribute("aria-selected", "true");
+    yield* play.expect(view).toBeAbsent();
+    yield* play.expect(panel("My routine")).toExist();
+    yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent();
+    yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
+    yield* play.expect(HtmlLocator.role("button", { name: "Change person" })).toBeFocused();
+    yield* play.click(HtmlLocator.role("button", { name: "Mark Brush teeth done" }));
+    yield* play.expect(board).toHaveAttribute("aria-disabled", "true");
+    yield* play.click(board);
+    yield* play.expect(panel("My routine")).toExist();
+    yield* Deferred.succeed(write, undefined);
+    yield* play.expect(Locator.text("Saving your step…")).toBeAbsent();
+    yield* play.expect(board).toHaveAttribute("aria-selected", "false");
+
+    yield* play.focus(routine);
+    yield* play.press("End");
+    yield* play.expect(streaks).toBeFocused();
+    yield* play.click(streaks);
+    yield* play.expect(panel("Streaks")).toExist();
+    yield* play.expect(HtmlLocator.role("heading", { name: "Household chore streaks" })).toExist();
+    yield* play.press("Home");
+    yield* play.expect(board).toBeFocused();
+    yield* play.click(board);
+    yield* play.expect(view).toHaveText("School mornings and weekend household jobs");
+    yield* play.click(view);
+
+    const customView = HtmlLocator.role("menuitemradio", {
+      name: "School mornings and weekend household jobs",
+    });
+
+    yield* play.expect(customView).toHaveAttribute("aria-checked", "true");
+    yield* play.click(HtmlLocator.role("menuitemradio", { name: "By person" }));
+    yield* play.expect(view).toHaveText("By person");
+    yield* play.click(routine);
+    yield* play.expect(HtmlLocator.role("heading", { name: "Whose routine?" })).toExist();
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
@@ -71,7 +143,7 @@ it.effect("starts live work only for the mounted live board and rolls over at lo
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...props, live: false });
-      yield* play.expect(HtmlLocator.role("tab", { name: "By person" })).toExist();
+      yield* play.expect(HtmlLocator.role("button", { name: "Board view: By person" })).toExist();
       expect(opened).toBe(0);
     }).pipe(Effect.provide(board), Effect.scoped);
 
@@ -238,7 +310,7 @@ it.effect("repairs the route once when the selected view is deleted remotely", (
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TaskBoardNoDeps, props);
 
-      yield* play.click(HtmlLocator.role("button", { name: "Views" }));
+      yield* play.click(HtmlLocator.role("button", { name: `Board view: ${routinesView.name}` }));
       yield* play.click(HtmlLocator.role("menuitem", { name: "Edit view" }));
       expect(play.root.emitted).toEqual([]);
 

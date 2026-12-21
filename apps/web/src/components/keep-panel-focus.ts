@@ -1,10 +1,15 @@
 import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
 
-/** Keep focus in the reminder panel if a live update removes the focused control. */
-export const KeepReminderFocus = Mount.make(
-  "KeepReminderFocus",
-  { args: { controls: Schema.Array(Schema.String) } },
+/**
+ * Return lost focus to a stable panel when a render removes or disables its focused control.
+ * Pass the keys of visible, enabled controls so the mount can check after they change.
+ */
+export const KeepPanelFocus = Mount.make(
+  "KeepPanelFocus",
+  {
+    args: { controls: Schema.Array(Schema.String), fallbackId: Schema.optionalKey(Schema.String) },
+  },
   (root: HTMLElement, _, changes) =>
     Effect.gen(function* () {
       const document = root.ownerDocument;
@@ -26,7 +31,7 @@ export const KeepReminderFocus = Mount.make(
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           rememberFocus();
-          root.addEventListener("focusin", rememberFocus, { signal });
+          document.addEventListener("focusin", rememberFocus, { signal });
           root.addEventListener(
             "focusout",
             () => {
@@ -43,16 +48,21 @@ export const KeepReminderFocus = Mount.make(
           }),
       );
 
-      yield* Stream.runForEach(changes, () =>
+      yield* Stream.runForEach(changes, ({ fallbackId }) =>
         Effect.sync(() => {
           const active = document.activeElement;
 
           if (
             focused !== null &&
             (!focused.isConnected || focused.matches(":disabled")) &&
-            (active === document.body || active === focused)
+            (active === document.body || active === focused) &&
+            root.isConnected &&
+            root.closest("[inert]") === null
           ) {
-            root.focus({ preventScroll: true });
+            const fallback = fallbackId === undefined ? null : document.getElementById(fallbackId);
+
+            if (fallback !== null && root.contains(fallback)) fallback.focus();
+            else root.focus({ preventScroll: true });
           }
 
           rememberFocus();

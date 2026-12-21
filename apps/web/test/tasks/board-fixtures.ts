@@ -87,6 +87,13 @@ export const routinesView: TaskView = {
 
 export const savedViews = [personView, routinesView];
 
+export const longNamedView: TaskView = {
+  ...routinesView,
+  id: "school-and-weekend",
+  name: "School mornings and weekend household jobs",
+  position: 2,
+};
+
 export function exampleOccurrence(
   id: string,
   fields: Partial<TaskOccurrence> = {},

@@ -12,6 +12,7 @@ import {
   WriteCompletion,
   WriteTaskOrder,
 } from "../../src/tasks/task-board.ts";
+import { ObserveTabLayout } from "../../src/components/underline-tabs.ts";
 import { TrackTaskMenuTouch } from "../../src/tasks/task-menu-touch.ts";
 import {
   boardProps,
@@ -52,6 +53,7 @@ const scene = (occurrence: Parameters<typeof withTaskRevisions>[0], viewId?: str
 
     return scene
       .expectMount(TrackTaskMenuTouch({}))
+      .expectMount(ObserveTabLayout({}))
       .loaded("members", household)
       .loaded("tasks", definitions([occurrence]))
       .loaded("views", savedViews)
@@ -101,6 +103,7 @@ it.effect("shows and names the day of each occurrence in a weekly member column"
     const board = yield* HtmlScene.make(TaskBoardNoDeps, boardProps);
     board
       .expectMount(TrackTaskMenuTouch({}))
+      .expectMount(ObserveTabLayout({}))
       .loaded("members", household)
       .loaded("tasks", definitions([today]))
       .loaded("views", [{ ...personView, range: "week" }])

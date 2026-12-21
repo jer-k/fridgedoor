@@ -523,6 +523,11 @@ for (const removal of ["completion", "opt-out"] as const) {
   }) => {
     test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      await request.post(origin + "/api/members", {
+        data: { id: "ada", name: "Ada", colour: "#27634c" },
+      }),
+    ).toBeOK();
     await chore(request, origin, "cat", "Feed the cat");
 
     const saved = page.waitForResponse(
@@ -568,19 +573,19 @@ for (const removal of ["completion", "opt-out"] as const) {
           }),
         ).toBeOK();
       await expect(action).toHaveCount(0);
-      const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
+      const underneath = page.getByRole("tab", { name: "My routine", exact: true });
       expect(
         await page.evaluate(
           ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
           point,
         ),
-      ).toBe("Household streaks");
+      ).toBe("My routine");
       await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(page.locator("html")).toHaveAttribute("data-observed-release", "yes");
       expect(log).toEqual([]);
-      await expect(underneath).toHaveAttribute("aria-expanded", "false");
+      await expect(underneath).toHaveAttribute("aria-selected", "false");
       await page.touchscreen.tap(point.x, point.y);
-      await expect(underneath).toHaveAttribute("aria-expanded", "true");
+      await expect(underneath).toHaveAttribute("aria-selected", "true");
     } finally {
       await input.detach();
     }
@@ -673,6 +678,11 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
 }) => {
   test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    await request.post(origin + "/api/members", {
+      data: { id: "ada", name: "Ada", colour: "#27634c" },
+    }),
+  ).toBeOK();
   await chore(request, origin, "cat", "Feed the cat");
   await enableReminders(page, origin);
   await page.goto(origin + "/tasks");
@@ -683,7 +693,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
   if (box === null) throw new Error("Expected dismiss target");
   const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
   const input = await page.context().newCDPSession(page);
-  const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
+  const underneath = page.getByRole("tab", { name: "My routine", exact: true });
 
   try {
     await freezePressClock(page);
@@ -702,9 +712,9 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.clock.resume();
     await page.waitForTimeout(250);
-    await expect(underneath).toHaveAttribute("aria-expanded", "false");
+    await expect(underneath).toHaveAttribute("aria-selected", "false");
     await underneath.tap();
-    await expect(underneath).toHaveAttribute("aria-expanded", "true");
+    await expect(underneath).toHaveAttribute("aria-selected", "true");
   } finally {
     await input.detach();
   }
@@ -940,7 +950,18 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
       await expect(choose).toBeEnabled();
 
       if (arrival !== "settings") await expect(save).toBeVisible();
-      await page.evaluate(() => {
+      await expect(page.getByText("Your household has no members yet.")).toBeVisible();
+      await expect(page.getByText("Your household has no calendars yet.")).toBeVisible();
+      await expect(page.getByText("No countdowns yet.")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Home layout" })).toBeEnabled();
+
+      await expect(page.getByRole("button", { name: "Save time zone" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "System", exact: true })).toBeEnabled();
+      await expect(page.getByRole("switch", { name: "Enable dim clock" })).toBeEnabled();
+      await expect(page.getByRole("switch", { name: "Enable demo slideshow" })).toBeEnabled();
+
+      await page.evaluate(async () => {
+        await document.fonts.ready;
         document.documentElement.style.setProperty("overflow-anchor", "none");
       });
       await choose.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -949,6 +970,14 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
       if (bounds === null) throw new Error("No chooser button");
       const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 
+      const hitsChooser = () =>
+        choose.evaluate(
+          (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
+          point,
+        );
+
+      expect(await hitsChooser()).toBe(true);
+
       if (input !== null)
         await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
       else {
@@ -956,14 +985,10 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
         await page.mouse.down();
       }
 
+      expect(await hitsChooser()).toBe(true);
       respond.resolve();
       await expect(arrival === "settings" ? save : due).toBeAttached();
-      expect(
-        await choose.evaluate(
-          (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
-          point,
-        ),
-      ).toBe(true);
+      expect(await hitsChooser()).toBe(true);
 
       const height = () =>
         due.evaluate((label) => label.closest(".reminder-center")?.getBoundingClientRect().height);

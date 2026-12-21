@@ -7,6 +7,7 @@ import {
   type Request,
 } from "@playwright/test";
 import { Schema } from "effect";
+import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { Member } from "../../packages/domain/src/members.ts";
 import {
   OnceSchedule,
@@ -140,7 +141,8 @@ test("finishes, undoes and skips tasks, switches views and receives live changes
     }),
   );
 
-  await page.getByRole("tab", { name: "By time of day" }).tap();
+  await page.getByRole("button", { name: /^Board view:/ }).tap();
+  await page.getByRole("menuitemradio", { name: "By time of day" }).tap();
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams.get("view") === "by-time-of-day" &&
@@ -320,7 +322,7 @@ test.describe("task board read recovery", () => {
       if (editor === "task") {
         await page.getByRole("button", { name: task.title, exact: true }).tap();
       } else {
-        await page.getByRole("button", { name: "Views", exact: true }).tap();
+        await page.getByRole("button", { name: /^Board view:/ }).tap();
         await page.getByRole("menuitem", { name: "Edit view", exact: true }).tap();
       }
 
@@ -398,7 +400,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await expect(edit).toHaveCount(0);
   await expect(page.getByRole("button", { name: updated, exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Views", exact: true }).tap();
+  await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Add view" }).tap();
   const add = page.getByRole("dialog", { name: "Add view" });
   await add.getByRole("textbox", { name: "View name" }).fill(name);
@@ -409,10 +411,9 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await add.getByRole("checkbox", { name: "Show completed tasks" }).uncheck();
   await add.getByRole("button", { name: "Save view" }).tap();
 
-  await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  await expect(
+    page.getByRole("button", { name: `Board view: ${name}`, exact: true }),
+  ).toBeVisible();
   const views = await (await request.get("/api/task-views")).json();
   const saved = views.find((entry: { name: string }) => entry.name === name);
   expect(saved).toMatchObject({
@@ -424,17 +425,16 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   });
   await expect(page).toHaveURL((url) => url.searchParams.get("view") === saved.id);
 
-  await page.getByRole("button", { name: "Views", exact: true }).tap();
+  await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Edit view" }).tap();
   const settings = page.getByRole("dialog", { name: "Edit view" });
   await expect(settings.getByRole("combobox", { name: "Date range" })).toHaveValue("week");
   await settings.getByRole("textbox", { name: "View name" }).fill(renamed);
   await settings.getByRole("button", { name: "Save view" }).tap();
-  await expect(page.getByRole("tab", { name: renamed, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await page.getByRole("button", { name: "Views", exact: true }).tap();
+  await expect(
+    page.getByRole("button", { name: `Board view: ${renamed}`, exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Edit view" }).tap();
   await settings.getByRole("button", { name: "Delete view" }).tap();
   const deleteView = page.getByRole("alertdialog", { name: "Delete view?" });
@@ -443,11 +443,8 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await expect(page.locator(".editor-backdrop:visible")).toHaveCount(2);
   await deleteView.getByRole("button", { name: "Confirm delete" }).tap();
   await expect(settings).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: renamed, exact: true })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "By person" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+
+  await expect(page.getByRole("button", { name: "Board view: By person" })).toBeVisible();
   await expect(page).toHaveURL((url) => url.searchParams.get("view") === "by-person");
 });
 
@@ -591,8 +588,8 @@ test("toggles settled ordering, keeps completion feedback and restores order on 
   ).toBe(true);
 
   await page.goto(`/tasks?view=${id}`);
-  await page.getByRole("button", { name: "Views", exact: true }).tap();
-  const viewsMenu = page.getByRole("menu", { name: "Views" });
+  await page.getByRole("button", { name: /^Board view:/ }).tap();
+  const viewsMenu = page.getByRole("menu", { name: "Board view" });
   await expectMenuWithoutNativeChrome(viewsMenu);
   await viewsMenu.getByRole("menuitem", { name: "Edit view" }).tap();
   const settings = page.getByRole("dialog", { name: "Edit view" });
@@ -685,10 +682,15 @@ test("runs today's ordered personal steps with safe completion and live undo", a
 
   await page.goto(`${emptyHousehold}/tasks?view=by-time-of-day${density}`);
 
-  const trigger = page.getByRole("button", { name: "My routine", exact: true });
-  await trigger.press("Enter");
+  const board = page.getByRole("tab", { name: "Board" });
+  const routineTab = page.getByRole("tab", { name: "My routine", exact: true });
+  await board.press("ArrowRight");
+  await expect(routineTab).toBeFocused();
+  await expect(board).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(routineTab).toHaveAttribute("aria-selected", "true");
 
-  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
   await expect(routine).toBeVisible();
   await expect(routine.getByRole("heading", { name: "Whose routine?" })).toBeVisible();
   await expect(routine.getByRole("progressbar")).toHaveCount(0);
@@ -712,7 +714,6 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await expect(routine.getByText(next.title, { exact: true })).toBeVisible();
   await expect(routine.getByText(shared.title, { exact: true })).toHaveCount(0);
   await expect(routine.getByText("0 of 3 finished")).toBeVisible();
-  await expect(routine).toHaveAttribute("data-prevent-idle", "");
   expect(await routine.evaluate((panel) => panel.scrollWidth)).toBeLessThanOrEqual(
     await routine.evaluate((panel) => panel.clientWidth),
   );
@@ -742,7 +743,8 @@ test("runs today's ordered personal steps with safe completion and live undo", a
     await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
     await expect.poll(() => writes).toBe(1);
     await page.touchscreen.tap(target.x + target.width / 2, target.y + target.height / 2);
-    await page.keyboard.press("Escape");
+    await expect(board).toHaveAttribute("aria-disabled", "true");
+    await board.press("Enter");
     await expect(routine).toBeVisible();
     await expect(routine.getByRole("button", { name: "Change person" })).toBeDisabled();
   } finally {
@@ -777,12 +779,14 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await expect(mark).toBeEnabled();
   await expect(routine.getByText("0 of 3 finished")).toBeVisible();
 
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
+  await board.press("Enter");
+  await expect(board).toBeFocused();
+  await expect(routine).toBeHidden();
+  await expect(page.getByRole("button", { name: "Board view: By time of day" })).toBeVisible();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-time-of-day${density}`);
 });
 
-async function holdNextRoutineRequest(page: Page, url: string) {
+async function holdNextRoutineRequest(page: Page, url: string | RegExp) {
   const held = Promise.withResolvers<Request>();
   const release = Promise.withResolvers<void>();
 
@@ -836,8 +840,14 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   ).toBeOK();
 
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
-  await page.getByRole("button", { name: "My routine", exact: true }).tap();
-  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  await page.getByRole("tab", { name: "My routine", exact: true }).tap();
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
+  const heading = routine.getByRole("heading", { name: "Today’s routine", exact: true });
+
+  const today = page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Today", exact: true });
+
   const mark = routine.getByRole("button", { name: `Mark ${title} done` });
   const undo = routine.getByRole("button", { name: `Undo ${title} (Morning)`, exact: true });
   const changed = routine.getByRole("alert").filter({ hasText: "Your steps changed." });
@@ -867,6 +877,9 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   try {
     await mark.tap();
     await beforePreflight.request;
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
+    await expect(routine.getByText("Saving your step…")).toBeVisible();
     await expect(await request.put(writeUrl, { data: { ...target, status: "done" } })).toBeOK();
     expect((await request.delete(undoUrl)).status()).toBe(204);
   } finally {
@@ -875,6 +888,7 @@ test("requires a fresh routine action when the displayed revisions change", asyn
 
   await expect(changed).toBeVisible();
   await expect(mark).toBeEnabled();
+  await expect(today).toBeFocused();
   expect(writes).toHaveLength(0);
   const restored = readRoutine(await (await preflightRead).json()).current;
   expect(restored?.occurrence.id).toBe(initial.current?.occurrence.id);
@@ -882,8 +896,20 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   expect(restored?.slot.slotVersion).not.toBe(initial.current?.slot.slotVersion);
   expect(await (await request.get(recognitionUrl)).json()).toEqual([]);
 
-  await mark.tap();
+  const beforeRetry = await holdNextRoutineRequest(page, routineUrl);
+
+  try {
+    await mark.press("Enter");
+    await beforeRetry.request;
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
+    await mark.focus();
+  } finally {
+    beforeRetry.release();
+  }
+
   await expect(undo).toBeEnabled();
+  await expect(heading).toBeFocused();
   const completed = readRoutine(await (await request.get(routineUrl)).json()).steps[0];
   expect(completed?.slot.status).toBe("done");
   expect(writes).toHaveLength(1);
@@ -899,6 +925,8 @@ test("requires a fresh routine action when the displayed revisions change", asyn
     const sent = await beforeUndo.request;
     const query = new URL(sent.url()).searchParams;
     expect(sent.method()).toBe("DELETE");
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
     expect(query.get("expectedPersonalSlot")).toBe(memberId);
     expect(readGuard(query.get("guard"))).toMatchObject({
       taskVersion: completed?.occurrence.taskVersion,
@@ -917,8 +945,9 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   await expect(undo).toBeEnabled();
   expect(await (await request.get(recognitionUrl)).json()).toHaveLength(1);
 
-  await undo.tap();
+  await undo.press("Enter");
   await expect(mark).toBeEnabled();
+  await expect(heading).toBeFocused();
   const pending = readRoutine(await (await request.get(routineUrl)).json()).current;
   expect(pending?.slot.at).toBeNull();
 
@@ -933,6 +962,8 @@ test("requires a fresh routine action when the displayed revisions change", asyn
     const sent = await beforeDone.request;
     const query = new URL(sent.url()).searchParams;
     expect(sent.method()).toBe("PUT");
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
     expect(query.get("expectedPersonalSlot")).toBe(memberId);
     expect(readGuard(query.get("guard"))).toMatchObject({
       taskVersion: pending?.occurrence.taskVersion,
@@ -972,6 +1003,8 @@ test("requires a fresh routine action when the displayed revisions change", asyn
       writes.map((sent) => readGuard(new URL(sent.url()).searchParams.get("guard")).operationId),
     ).size,
   ).toBe(writes.length);
+  await today.press("Enter");
+  await expect(page).toHaveURL(`${origin}/today?view=by-time-of-day`);
 });
 
 for (const change of ["roster reflow", "action change", "task removal", "cancellation"] as const) {
@@ -1613,8 +1646,8 @@ test("does not complete the next routine step under a held Mark done", async ({
 
   await page.goto(`${emptyHousehold}/tasks`);
   await stream;
-  await page.getByRole("button", { name: "My routine" }).tap();
-  const routine = page.getByRole("dialog", { name: "Today’s routine" });
+  await page.getByRole("tab", { name: "My routine" }).tap();
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
 
   const personal = page.waitForResponse(
     (response) => response.url().startsWith(`${api}/task-routine?`) && response.ok(),
@@ -1677,13 +1710,13 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
 
   await expect(await request.post(origin + "/api/tasks", { data: task })).toBeOK();
   await page.goto(origin + "/tasks" + (wall ? "?density=wall" : ""));
-  const toggle = page.getByRole("button", { name: "Household streaks" });
+  const streaksTab = page.getByRole("tab", { name: "Streaks" });
   const household = page.getByRole("region", { name: "Household chore streaks" });
-  await toggle.press("Enter");
+  await streaksTab.press("Enter");
   await expect(household).toContainText(member.name);
   await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const box = await toggle.boundingBox();
+  await expect(streaksTab).toHaveAttribute("aria-selected", "true");
+  const box = await streaksTab.boundingBox();
 
   if (!box) throw new Error("Missing household streaks control");
   expect(box.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
@@ -1691,11 +1724,11 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
     await page.evaluate(() => window.innerWidth),
   );
 
-  const trigger = page.getByRole("button", { name: "My routine" });
+  const trigger = page.getByRole("tab", { name: "My routine" });
   await trigger.tap();
-  const dialog = page.getByRole("dialog", { name: "Today’s routine" });
-  await dialog.getByRole("button", { name: member.name, exact: true }).tap();
-  const personal = dialog.getByRole("region", { name: "Chore streak" });
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
+  await routine.getByRole("button", { name: member.name, exact: true }).tap();
+  const personal = routine.getByRole("region", { name: "Chore streak" });
   await expect(personal.getByText("Not yet", { exact: true })).toBeVisible();
 
   const expectAboveStreak = async (button: Locator) => {
@@ -1706,15 +1739,15 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
     expect(action.y + action.height).toBeLessThanOrEqual(panel.y);
   };
 
-  const done = dialog.getByRole("button", { name: "Mark Water herbs done" });
+  const done = routine.getByRole("button", { name: "Mark Water herbs done" });
   await expectAboveStreak(done);
   await done.tap();
   await expect(personal.getByText("Qualified")).toBeVisible();
   await expect(personal.getByText("1 day", { exact: true })).toHaveCount(2);
-  await expect(dialog.getByRole("button", { name: "Change person" })).toBeEnabled();
-  await expectAboveStreak(dialog.getByRole("button", { name: /Undo Water herbs/ }));
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
+  await expect(routine.getByRole("button", { name: "Change person" })).toBeEnabled();
+  await expectAboveStreak(routine.getByRole("button", { name: /Undo Water herbs/ }));
+  await streaksTab.press("Enter");
+  await expect(streaksTab).toBeFocused();
   await expect(household.getByText("Qualified")).toBeVisible();
   const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await expect(
@@ -1724,17 +1757,114 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   ).toBeOK();
   await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
   await expect(household.getByText("0 days", { exact: true })).toHaveCount(2);
-  await expect(trigger).toBeFocused();
-  await toggle.tap();
+  await expect(streaksTab).toBeFocused();
+  await page.getByRole("tab", { name: "Board" }).tap();
   await expect(household).toBeHidden();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "24px";
   });
-  expect(await toggle.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
+  expect(await streaksTab.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
+    true,
+  );
   await page.route("**/api/task-streaks?*", (route) => route.abort(), { times: 1 });
-  await toggle.press("Enter");
+  await streaksTab.press("Enter");
   const retry = household.getByRole("button", { name: "Retry streaks" });
   await retry.press("Enter");
   await expect(household.getByRole("heading", { name: "Household chore streaks" })).toBeFocused();
-  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
+  await page.route("**/api/members", (route) => route.abort(), { times: 1 });
+  await expect(
+    await request.post(origin + "/api/members", { data: { ...member, id: "ben", name: "Ben" } }),
+  ).toBeOK();
+  const panel = page.getByRole("group", { name: "Household streaks" });
+  await panel.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  await expect(household).toBeVisible();
+  await expect(panel).toBeFocused();
+  await expect(household.getByText("Not yet", { exact: true })).toHaveCount(2);
+});
+
+test.describe("timed routine steps", () => {
+  test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
+  test("shows the board clock in the current, next and finished steps @phone", async ({
+    page,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(
+      new Date(),
+    );
+
+    await expect(
+      await request.post(origin + "/api/members", {
+        data: { id: "ada", name: "Ada", colour: "#27634c" },
+      }),
+    ).toBeOK();
+
+    for (const [position, { title, part, clock }] of [
+      { title: "Fill the bowl", part: "morning", clock: "13:45" },
+      { title: "Walk the dog", part: null, clock: "20:30" },
+      { title: "Put away toys", part: null, clock: null },
+    ].entries()) {
+      const due =
+        clock === null
+          ? undefined
+          : ZonedValue.make({ value: `${date}T${clock}:00`, timeZone: "America/New_York" });
+
+      await expect(
+        await request.post(origin + "/api/tasks", {
+          data: {
+            id: "routine-" + position,
+            title,
+            position,
+            completion: "each",
+            assignees: ["ada"],
+            partsOfDay: part ? [part] : [],
+            schedule: OnceSchedule.make(due ? { due } : {}),
+          },
+        }),
+      ).toBeOK();
+    }
+
+    await page.goto(origin + "/tasks");
+    await expect(page.getByText("5:30 PM", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add task", exact: true })).toBeEnabled();
+    const membersUrl = /\/api\/members(?:\?|$)/u;
+    const refresh = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const completions: Request[] = [];
+    page.on("request", (sent) => {
+      if (sent.method() === "PUT" && sent.url().startsWith(origin + "/api/task-completions?"))
+        completions.push(sent);
+    });
+    await page.route(membersUrl, async (route) => {
+      refresh.resolve();
+      await release.promise;
+      await route.continue();
+    });
+    const mark = page.getByRole("button", { name: "Mark Fill the bowl done" });
+
+    try {
+      await page.getByRole("tab", { name: "My routine" }).click();
+      await refresh.promise;
+      await page.getByRole("button", { name: "Ada", exact: true }).press("Enter");
+      await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
+      await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
+      await expect(mark).toBeDisabled();
+      await mark.press("Enter");
+      expect(completions).toHaveLength(0);
+    } finally {
+      release.resolve();
+    }
+
+    await expect(mark).toBeEnabled();
+    expect(completions).toHaveLength(0);
+    await mark.press("Enter");
+    await expect(page.getByText("Morning · 10:45 AM · Done")).toBeVisible();
+    await expect(page.getByText("Do now · 5:30 PM")).toBeVisible();
+    await expect(page.getByText("Up next · Anytime")).toBeVisible();
+    const undo = page.getByRole("button", { name: "Undo Fill the bowl (Morning · 10:45 AM)" });
+    await expect(undo).toBeEnabled();
+    expect(completions).toHaveLength(1);
+    await undo.press("Enter");
+    await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
+  });
 });

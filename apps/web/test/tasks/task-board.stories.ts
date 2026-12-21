@@ -6,11 +6,12 @@ import {
   type StoryObj,
 } from "@fridgedoor/storybook-effect-ui";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
-import { boardProps, personView, routinesView } from "./board-fixtures.ts";
-import { TaskBoardCases } from "./task-board.cases.ts";
+import { boardProps, longNamedView, personView, routinesView } from "./board-fixtures.ts";
+import { TaskBoardCases, TaskTabsCase } from "./task-board.cases.ts";
 
 const boards = {
   Chores: fromCase(TaskBoardCases["by-person"]).layer,
+  "Task tabs": fromCase(TaskTabsCase).layer,
   Editable: fromCase(TaskBoardCases.editable).layer,
   "Save conflict": fromCase(TaskBoardCases["recovering-conflict"]).layer,
   "All done": fromCase(TaskBoardCases["all-done"]).layer,
@@ -33,6 +34,7 @@ const meta: Meta<Args> = {
     effect: {
       presets: {
         "By person": preset({}),
+        "Task tabs": preset({ board: "Task tabs", viewId: longNamedView.id }),
         "By time of day": preset({ viewId: routinesView.id }),
         "Late and missed": preset({ board: "Late and missed", viewId: routinesView.id }),
         "Compact cards": preset({ board: "Compact cards", viewId: routinesView.id }),
@@ -55,7 +57,10 @@ const meta: Meta<Args> = {
       control: { type: "select" },
       options: Object.keys(boards),
     },
-    viewId: { control: { type: "inline-radio" }, options: [personView.id, routinesView.id] },
+    viewId: {
+      control: { type: "inline-radio" },
+      options: [personView.id, routinesView.id, longNamedView.id],
+    },
   },
 };
 
