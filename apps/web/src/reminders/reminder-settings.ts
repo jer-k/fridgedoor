@@ -237,7 +237,14 @@ export const ReminderSettingsNoDeps = Html.component({
       .class("settings-panel reminder-settings")
       .attr("aria-labelledby", heading)
       .attr("tabindex", "-1")
-      .onMount(KeepReminderFocus({ controls: AsyncResult.isFailure(result) ? ["retry"] : [] }))
+      .onMount(
+        KeepReminderFocus({
+          controls: [
+            ...(AsyncResult.isFailure(result) ? ["retry"] : []),
+            ...(saving ? ["saving"] : []),
+          ],
+        }),
+      )
       .children(
         h.h2.attr("id", heading).children("Reminders"),
         h.p(

@@ -45,10 +45,12 @@ export const KeepReminderFocus = Mount.make(
 
       yield* Stream.runForEach(changes, () =>
         Effect.sync(() => {
+          const active = document.activeElement;
+
           if (
             focused !== null &&
             (!focused.isConnected || focused.matches(":disabled")) &&
-            document.activeElement === document.body
+            (active === document.body || active === focused)
           ) {
             root.focus({ preventScroll: true });
           }

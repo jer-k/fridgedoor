@@ -219,6 +219,48 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
   }
 });
 
+test("keeps keyboard focus in settings when a focused field becomes disabled @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  const resume = Promise.withResolvers<void>();
+  let offline = false;
+
+  await page.route(settingsRoute, async (route) => {
+    if (route.request().method() === "PUT") await resume.promise;
+
+    if (offline) return route.abort("connectionreset");
+
+    await route.continue();
+  });
+
+  try {
+    await page.goto(`${origin}/settings`);
+    const settings = page.getByRole("region", { name: "Reminders", exact: true });
+    const enabled = settings.getByRole("checkbox", { name: "Enable reminders on this display" });
+    await enabled.focus();
+    offline = true;
+    await chore(request, origin, "peer-change", "Water seedlings");
+    await expect(enabled).toBeDisabled();
+    await expect(settings).toBeFocused();
+    offline = false;
+    await settings.getByRole("button", { name: "Retry loading reminders" }).press("Enter");
+    await expect(enabled).toBeEnabled();
+    await enabled.check();
+    const minutes = settings.getByRole("spinbutton", { name: "Minutes before an event" });
+    await minutes.fill("25");
+    await minutes.press("Enter");
+    await expect(minutes).toBeDisabled();
+    await expect(settings).toBeFocused();
+    resume.resolve();
+    await expect(minutes).toBeEnabled();
+    await expect(settings).toBeFocused();
+  } finally {
+    resume.resolve();
+  }
+});
+
 test("distinguishes same-title times and leaves controls reachable on a busy narrow wall @phone", async ({
   page,
   request,
