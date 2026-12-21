@@ -1771,7 +1771,15 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   const retry = household.getByRole("button", { name: "Retry streaks" });
   await retry.press("Enter");
   await expect(household.getByRole("heading", { name: "Household chore streaks" })).toBeFocused();
-  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
+  await page.route("**/api/members", (route) => route.abort(), { times: 1 });
+  await expect(
+    await request.post(origin + "/api/members", { data: { ...member, id: "ben", name: "Ben" } }),
+  ).toBeOK();
+  const panel = page.getByRole("group", { name: "Household streaks" });
+  await panel.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  await expect(household).toBeVisible();
+  await expect(panel).toBeFocused();
+  await expect(household.getByText("Not yet", { exact: true })).toHaveCount(2);
 });
 
 test.describe("timed routine steps", () => {

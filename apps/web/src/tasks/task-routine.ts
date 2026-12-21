@@ -387,6 +387,8 @@ export const TaskRoutineNoDeps = Routine.make({
     const headingId = h.id("routine-heading");
 
     const controls = [
+      ...(model.rejectedTimeZone === null ? [] : ["zone"]),
+      ...(unavailable ? ["retry"] : []),
       ...(selected === undefined
         ? memberList.map(({ id }) => `person:${id}`)
         : [`change:${selected.id}`]),
@@ -472,7 +474,7 @@ export const TaskRoutineNoDeps = Routine.make({
                   h.button
                     .class("editor-button routine-member")
                     .attr("type", "button")
-                    .disabled(busy)
+                    .attr("aria-disabled", busy ? "true" : undefined)
                     .on("click", TaskRoutineMessage.PickedMember({ memberId: member.id }))
                     .children(MemberAvatar(h, { member, decorative: true }), h.span(member.name)),
                 ),
@@ -594,12 +596,14 @@ export const TaskRoutineNoDeps = Routine.make({
             h.button
               .class("editor-button")
               .attr("type", "button")
-              .disabled(busy)
+              .attr("aria-disabled", busy ? "true" : undefined)
               .on(
                 "click",
-                timeZoneBlocked
-                  ? TaskRoutineMessage.RequestedTimeZoneRefresh()
-                  : TaskRoutineMessage.DismissedTimeZoneError(),
+                busy
+                  ? TaskRoutineMessage.IgnoredRepeat()
+                  : timeZoneBlocked
+                    ? TaskRoutineMessage.RequestedTimeZoneRefresh()
+                    : TaskRoutineMessage.DismissedTimeZoneError(),
               )
               .children(timeZoneBlocked ? "Refresh time zone" : "Dismiss"),
           ),

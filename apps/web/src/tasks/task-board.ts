@@ -1,3 +1,4 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { FirstRun } from "#components/first-run";
@@ -1611,27 +1612,34 @@ export const TaskBoardNoDeps = Board.make({
                 },
               }),
             tab === "streaks" &&
-              (AsyncResult.isFailure(members)
-                ? h.div(
-                    h.p.attr("role", "status").children("Couldn’t load household members."),
-                    h.button
-                      .class("editor-button")
-                      .attr("type", "button")
-                      .on("click", TaskBoardMessage.ClickedRetry())
-                      .children("Retry"),
-                  )
-                : TaskStreaksNoDeps(h, {
-                    props: {
-                      target: TaskStreakAudience.Household({ members: memberList }),
-                      day:
-                        boardNow === null || !AsyncResult.isSuccess(members)
-                          ? null
-                          : localDay(boardNow, timeZone),
-                      timeZone,
-                      zoneVersion: h.props.zoneReview?.version,
-                      density,
-                    },
-                  })),
+              h.div
+                .attrs({ role: "group", "aria-label": "Household streaks", tabindex: "-1" })
+                .onMount(
+                  KeepPanelFocus({ controls: AsyncResult.isFailure(members) ? ["retry"] : [] }),
+                )
+                .children(
+                  AsyncResult.isFailure(members)
+                    ? h.div(
+                        h.p.attr("role", "status").children("Couldn’t load household members."),
+                        h.button
+                          .class("editor-button")
+                          .attr("type", "button")
+                          .on("click", TaskBoardMessage.ClickedRetry())
+                          .children("Retry"),
+                      )
+                    : TaskStreaksNoDeps(h, {
+                        props: {
+                          target: TaskStreakAudience.Household({ members: memberList }),
+                          day:
+                            boardNow === null || !AsyncResult.isSuccess(members)
+                              ? null
+                              : localDay(boardNow, timeZone),
+                          timeZone,
+                          zoneVersion: h.props.zoneReview?.version,
+                          density,
+                        },
+                      }),
+                ),
           ),
       }),
       h.span
