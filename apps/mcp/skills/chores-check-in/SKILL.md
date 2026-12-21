@@ -8,6 +8,10 @@ description: Find today's chores for each member, manage completion and review s
 3. To undo, call `tasks_undo` with the same occurrence, member and board `timeZone`. Omit the part of day for an anytime slot.
 4. On `HouseholdTimeZoneMismatch`, read the setting and refresh the board in the current zone. After any undo conflict, refresh the board. Activity in a later after-completion cycle prevents undoing an earlier cycle.
 
+## Personal streaks
+
+- Call `tasks_streaks` with the board's `timeZone` and the member ID, or omit the member ID for the household. Report current and best streaks with whether today qualified. One personal Done qualifies its recorded day even with zero stars. Skips and shared chores do not qualify.
+
 ## Stars and rewards
 
 - Completing a chore does not give a star automatically. For explicit review of a done personal slot, call `task_recognition_list` and use that slot's completion and recognition versions with `task_recognition_set`.

@@ -50,7 +50,7 @@ preparation. Confirm the loss of any links. After a conflict, review both the
 event and the [checklist](calendar-api.md#guard-departure-preparation-when-replacing-an-event)
 again. Omitting the field skips this extra check.
 
-The server exposes 115 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 116 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -150,7 +150,7 @@ named list. Feed aliases return all configured aliases.
 | Lists                          | `lists_list`, `lists_create`, `lists_get`, `lists_update`, `lists_delete`, `lists_add_item`, `lists_add_items`, `lists_update_item`, `lists_delete_item`, `lists_get_grouped`, `lists_create_aisle`, `lists_update_aisle`, `lists_delete_aisle`, `lists_reorder_aisles`, `lists_assign_item_aisle`             |
 | List templates                 | `list_templates_list`, `list_templates_create`, `list_templates_get`, `list_templates_instantiate`, `list_templates_delete`                                                                                                                                                                                    |
 | Members                        | `members_list`, `members_get`, `members_create`, `members_update`, `members_delete`                                                                                                                                                                                                                            |
-| Tasks                          | `tasks_list`, `tasks_get`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_reorder`, `tasks_occurrences`, `tasks_routine`, `tasks_complete`, `tasks_undo`                                                                                                                                               |
+| Tasks                          | `tasks_list`, `tasks_get`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_reorder`, `tasks_occurrences`, `tasks_routine`, `tasks_streaks`, `tasks_complete`, `tasks_undo`                                                                                                                              |
 | Task views                     | `task_views_list`, `task_views_create`, `task_views_update`, `task_views_delete`                                                                                                                                                                                                                               |
 | Task recognition               | `task_recognition_list`, `task_recognition_set`                                                                                                                                                                                                                                                                |
 | Rewards                        | `rewards_list`, `rewards_create`, `rewards_update`, `rewards_archive`, `rewards_get_member`, `rewards_set_goal`, `rewards_history`, `rewards_redeem`                                                                                                                                                           |

@@ -87,3 +87,50 @@ new action. Only an exact guarded retry can replay across a zone change.
 
 For ordinary task-board writes, omit `expectedPersonalSlot`. A PUT can use
 `memberId` to credit a member on a shared slot.
+
+## Personal chore streaks
+
+Read `GET /api/task-streaks` with the board's IANA `timeZone`. Use the
+household's configured zone, or the selected device's zone if unset. Send
+`memberId` to read one current member, or omit it for all current household
+members. The typed method is `tasks.streaks({ query })` and the MCP tool is
+`tasks_streaks`.
+
+```sh
+curl -fsS -G "$base/api/task-streaks" \
+  --data-urlencode 'timeZone=America/Los_Angeles' \
+  --data-urlencode 'memberId=ada'
+```
+
+```json
+{
+  "today": "2026-12-01",
+  "streaks": [{ "memberId": "ada", "current": 2, "best": 4, "todayQualified": false }]
+}
+```
+
+A day qualifies when the member has at least one live personal Done with
+that recorded completion date. Multiple completions on one day count once.
+Stars are independent. Skips, shared completions and historical records
+without live [recognition](task-recognition.md) do not qualify. Records
+from before recognition was introduced cannot identify the current member
+reliably and are excluded. Deleting a
+member removes their eligibility. Reusing their ID starts a new streak.
+
+Consecutive dates form a run. The current length is the run ending today if
+today qualified, or the run ending yesterday while today is still open.
+The best length is the longest run in the remaining history. Undo, replacing
+Done with Skip, or deleting a chore can shorten either count if the change
+removes the last qualifying completion for a day. A completion on an
+overdue chore qualifies the day it was finished. Reassignment leaves the
+recorded credit with the person who did the chore.
+
+The server derives `today` from its clock in the requested zone. Past
+completions retain the calendar dates recorded when they were made,
+including after a change of board time zone. A day ahead of the board
+after a westward move can extend the best run. It cannot qualify today or
+extend the current run until the board reaches that date. Date adjacency follows the
+calendar across daylight saving changes. A member with no qualifying
+history has zero for both counts. An unknown member filter returns
+`404 NotFound`. A database read failure returns `503 DatabaseUnavailable`.
+Refetch after local midnight and when `GET /api/changes` signals a change.
