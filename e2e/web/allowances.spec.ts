@@ -81,7 +81,13 @@ test("reviews and retries an allowance posting before recording a separate payme
   await expect(page.getByRole("dialog")).toContainText(
     /payable after approval starting Monday \d{4}-\d{2}-\d{2}/,
   );
-  await page.getByRole("textbox", { name: "Amount" }).fill("5.00");
+  const rate = page.getByRole("textbox", { name: "Amount" });
+  await rate.fill("");
+  await page.keyboard.insertText("21474836.479");
+  await expect(rate).toHaveValue("21474836.479");
+  await expect(rate).toHaveAttribute("aria-invalid", "true");
+  await expect(button("Save rate")).toBeDisabled();
+  await rate.fill("5.00");
   await button("Save rate").press("Enter");
   await expect(page.getByText("Weekly allowance saved.")).toBeVisible();
   await expect(button("Edit weekly rate for Ada Rose")).toBeFocused();

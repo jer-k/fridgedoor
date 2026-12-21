@@ -4,7 +4,7 @@ import {
   AllowanceChore,
   AllowanceEntry,
 } from "@fridgedoor/domain/allowances";
-import { Effect, Layer, Match, Predicate, Queue, Schema, Stream } from "effect";
+import { Clock, Effect, Layer, Match, Predicate, Queue, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClientError } from "effect/http";
 import { AsyncResult } from "effect/reactivity";
@@ -269,6 +269,16 @@ const errorNotice = (outcome: Model["outcome"], requestId: string | null) => {
   return "";
 };
 
+const refreshOnMonday = (deadline: number) =>
+  Stream.unwrap(
+    Effect.gen(function* () {
+      const now = yield* Clock.currentTimeMillis;
+      yield* Effect.sleep(deadline > now ? deadline - now : "30 seconds");
+
+      return Stream.tick("30 seconds").pipe(Stream.as(Message.Refreshed()));
+    }),
+  );
+
 export const AllowanceSettingsNoDeps = Html.component({
   name: "AllowanceSettings",
   props: Schema.Struct({ locale: Schema.String, wall: Schema.Boolean, timeZone: Schema.String }),
@@ -309,13 +319,25 @@ export const AllowanceSettingsNoDeps = Html.component({
     notice: "",
     ignoredPress: false,
   }),
-  subscriptions: ({ model }) => [
-    model.open &&
-      Subscription.make(
-        "allowance-changes",
-        Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.Refreshed())),
-      ),
-  ],
+  subscriptions: ({ model, queries }) => {
+    const weekly = current(queries.review)?.account.weekly;
+
+    return [
+      model.open &&
+        weekly !== undefined &&
+        Subscription.make(
+          "allowance-week",
+          Temporal.PlainDate.from(weekly.nextEffectiveFrom).toZonedDateTime(weekly.timeZone)
+            .epochMilliseconds,
+          refreshOnMonday,
+        ),
+      model.open &&
+        Subscription.make(
+          "allowance-changes",
+          Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.Refreshed())),
+        ),
+    ];
+  },
   update: {
     Toggled: ($) => $.evolve({ open: !$.model.open, notice: "" }),
     Refreshed: ($) => $.run(RefreshAllowances.make({})),
@@ -848,7 +870,6 @@ function confirmation(
                 type: "text",
                 inputmode: "decimal",
                 id: "allowance-amount",
-                maxlength: "11",
                 "aria-describedby": "allowance-amount-hint",
                 "aria-invalid": !valid(draft, value) ? "true" : undefined,
               })
