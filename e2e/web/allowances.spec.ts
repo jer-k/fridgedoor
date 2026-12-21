@@ -109,6 +109,11 @@ test("reviews and retries an allowance posting before recording a separate payme
   await spaced.press("Enter");
   await button("Close").press("Enter");
   await expect(spaced).toBeFocused();
+  await spaced.press("Enter");
+  await spaced.evaluate((element) => element.closest("details")?.removeAttribute("open"));
+  await button("Close").press("Enter");
+  await expect(page.getByRole("heading", { name: "Allowances", exact: true })).toBeFocused();
+  await page.getByText("Chore bonuses", { exact: true }).tap();
   await button(`Edit bonus for ${choreTitle} · Chore dishes`).press("Enter");
   await expect(page.getByRole("dialog").getByText("Chore dishes", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Amount" }).fill("2.50");
