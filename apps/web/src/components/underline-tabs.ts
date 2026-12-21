@@ -17,6 +17,7 @@ export function UnderlineTabs<Value extends string, Message, Requirements>(
     readonly label: string;
     readonly value: Value;
     readonly items: ReadonlyArray<UnderlineTab<Value>>;
+    readonly actions?: View.Content<Message, Requirements>;
     readonly renderPanel: (value: Value) => View.Content<Message, Requirements>;
     readonly onSelect: (value: Value) => Message;
   },
@@ -37,12 +38,17 @@ export function UnderlineTabs<Value extends string, Message, Requirements>(
     },
     view: (tabs) =>
       tabs.root(h.div.class("fd-underline-tabs")).children(
-        tabs
-          .list(h.div.class("fd-underline-tabs-list").attr("aria-label", options.label))
+        h.div
+          .class("fd-underline-tabs-header")
           .children(
-            options.items.map(({ value, label }) =>
-              tabs.tab({ element: h.button.class("fd-underline-tab"), value }).children(label),
-            ),
+            tabs
+              .list(h.div.class("fd-underline-tabs-list").attr("aria-label", options.label))
+              .children(
+                options.items.map(({ value, label }) =>
+                  tabs.tab({ element: h.button.class("fd-underline-tab"), value }).children(label),
+                ),
+              ),
+            options.actions,
           ),
         options.items.map(({ value }) =>
           tabs

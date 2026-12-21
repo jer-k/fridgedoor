@@ -523,6 +523,11 @@ for (const removal of ["completion", "opt-out"] as const) {
   }) => {
     test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      await request.post(origin + "/api/members", {
+        data: { id: "ada", name: "Ada", colour: "#27634c" },
+      }),
+    ).toBeOK();
     await chore(request, origin, "cat", "Feed the cat");
 
     const saved = page.waitForResponse(
@@ -568,19 +573,19 @@ for (const removal of ["completion", "opt-out"] as const) {
           }),
         ).toBeOK();
       await expect(action).toHaveCount(0);
-      const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
+      const underneath = page.getByRole("tab", { name: "My routine", exact: true });
       expect(
         await page.evaluate(
           ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
           point,
         ),
-      ).toBe("Household streaks");
+      ).toBe("My routine");
       await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(page.locator("html")).toHaveAttribute("data-observed-release", "yes");
       expect(log).toEqual([]);
-      await expect(underneath).toHaveAttribute("aria-expanded", "false");
+      await expect(underneath).toHaveAttribute("aria-selected", "false");
       await page.touchscreen.tap(point.x, point.y);
-      await expect(underneath).toHaveAttribute("aria-expanded", "true");
+      await expect(underneath).toHaveAttribute("aria-selected", "true");
     } finally {
       await input.detach();
     }
@@ -673,6 +678,11 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
 }) => {
   test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    await request.post(origin + "/api/members", {
+      data: { id: "ada", name: "Ada", colour: "#27634c" },
+    }),
+  ).toBeOK();
   await chore(request, origin, "cat", "Feed the cat");
   await enableReminders(page, origin);
   await page.goto(origin + "/tasks");
@@ -683,7 +693,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
   if (box === null) throw new Error("Expected dismiss target");
   const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
   const input = await page.context().newCDPSession(page);
-  const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
+  const underneath = page.getByRole("tab", { name: "My routine", exact: true });
 
   try {
     await freezePressClock(page);
@@ -702,9 +712,9 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.clock.resume();
     await page.waitForTimeout(250);
-    await expect(underneath).toHaveAttribute("aria-expanded", "false");
+    await expect(underneath).toHaveAttribute("aria-selected", "false");
     await underneath.tap();
-    await expect(underneath).toHaveAttribute("aria-expanded", "true");
+    await expect(underneath).toHaveAttribute("aria-selected", "true");
   } finally {
     await input.detach();
   }

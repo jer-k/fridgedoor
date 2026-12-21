@@ -10,7 +10,7 @@ function action(event: Event) {
 /**
  * A live refresh can reuse the pressed button for a different slot or revision.
  * Check the original action before the browser's click reaches Effect UI's
- * delegated capture listener, including for the routine in its dialog portal.
+ * delegated capture listener, including the inline routine.
  * Leave scrolling, focus and activation of an unchanged control to the browser.
  */
 export const GuardCompletionPress = Mount.make("GuardCompletionPress", {}, (root: HTMLElement) =>

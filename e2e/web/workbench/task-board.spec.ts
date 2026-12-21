@@ -284,6 +284,12 @@ for (const { width, colorScheme, wall } of [
     }
 
     if (!wall) {
+      const list = page.getByRole("tablist", { name: "Tasks" });
+      const last = await tabs.last().boundingBox();
+      const box = await list.boundingBox();
+
+      if (!last || !box) throw new Error("Missing tab row");
+      expect(Math.abs(last.x + last.width - box.x - box.width)).toBeLessThan(1);
       const name = "School mornings and weekend household jobs";
       const view = page.getByRole("button", { name: `Board view: ${name}` });
       await view.press("Enter");
@@ -307,3 +313,18 @@ for (const { width, colorScheme, wall } of [
     );
   });
 }
+
+test("fits the Board menu beside the tabs on the tablet", async ({ page }) => {
+  await page.setViewportSize({ width: 1179, height: 820 });
+  await page.goto(`${workbenchURL}TaskBoardExample/editable?bare`);
+  const list = page.getByRole("tablist", { name: "Tasks" });
+  const menu = page.getByRole("button", { name: "Board view: By person" });
+  await expect(menu).toBeVisible();
+  await expect(list.getByRole("button")).toHaveCount(0);
+  const row = await list.boundingBox();
+  const picker = await menu.boundingBox();
+
+  if (!picker || !row) throw new Error("Missing tab list or board menu");
+  expect(picker.x).toBeGreaterThanOrEqual(row.x + row.width);
+  expect(Math.abs(picker.y + picker.height - row.y - row.height)).toBeLessThan(1);
+});

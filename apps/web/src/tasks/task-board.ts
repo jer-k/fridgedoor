@@ -1596,6 +1596,7 @@ export const TaskBoardNoDeps = Board.make({
         key: "task-tabs",
         label: "Tasks",
         value: model.tab,
+        actions: model.tab === "board" ? viewPicker() : null,
         onSelect: (tab) => TaskBoardMessage.SelectedTaskTab({ tab }),
         items: [
           { value: "board", label: "Board", disabled: tabLocked && model.tab !== "board" },
@@ -1604,7 +1605,7 @@ export const TaskBoardNoDeps = Board.make({
         ],
         renderPanel: (tab) =>
           h.div(
-            tab === "board" && [viewPicker(), renderBoard()],
+            tab === "board" && renderBoard(),
             tab === "routine" &&
               TaskRoutineNoDeps(h, {
                 props: { zoneReview: h.props.zoneReview, now: boardNow, timeZone, density },

@@ -2,13 +2,26 @@
   min-inline-size: 0;
 }
 
+.fd-underline-tabs-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.65em 1em;
+  container-type: inline-size;
+}
+
 .fd-underline-tabs-list {
+  flex: 1 0 max-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
   display: flex;
   column-gap: clamp(0.2em, 1.5vw, 1.25em);
   border-block-end: 1px solid var(--fd-orchard-line);
 }
 
-.fd-underline-tab {
+button.fd-underline-tab {
   min-inline-size: var(--fd-orchard-target-size);
   min-block-size: var(--fd-orchard-target-size);
   max-inline-size: 100%;
@@ -20,8 +33,18 @@
   color: var(--fd-orchard-muted);
   font: inherit;
   font-weight: 650;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+@container (inline-size < 26em) {
+  .fd-underline-tabs-list {
+    flex-basis: 100%;
+  }
+
+  .fd-underline-tab {
+    flex-grow: 1;
+  }
 }
 
 .fd-underline-tab[data-active] {
@@ -34,7 +57,7 @@
   cursor: default;
 }
 
-.fd-underline-tab:focus-visible,
+button.fd-underline-tab:focus-visible,
 .fd-underline-tab-panel:focus-visible {
   outline: 2px solid var(--fd-orchard-focus);
   outline-offset: -2px;

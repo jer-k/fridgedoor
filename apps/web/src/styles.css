@@ -438,7 +438,8 @@ body {
 }
 
 .task-view-picker {
-  margin-block-end: var(--task-gap);
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 [data-task-board] .task-view-trigger {

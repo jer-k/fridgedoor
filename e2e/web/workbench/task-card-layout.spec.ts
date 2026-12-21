@@ -216,7 +216,8 @@ for (const { width, height, wall } of [
 
     if (wall) await page.addStyleTag({ content: "html { font-size: 24px; }" });
 
-    await page.getByRole("tab", { name: "By time of day" }).click();
+    await page.getByRole("button", { name: /^Board view:/ }).click();
+    await page.getByRole("menuitemradio", { name: "By time of day" }).click();
 
     const task = "Pack the cooler and refill everyone's water bottles for the picnic";
     const ada = page.getByRole("button", { name: `Mark ${task} done for Ada`, exact: true });
