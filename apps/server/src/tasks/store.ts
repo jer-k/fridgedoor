@@ -18,6 +18,7 @@ import {
   type TaskCompletionTarget,
   type TaskOrder,
   type TaskRoutineQuery,
+  type TaskStreaksQuery,
   type VersionedTaskOccurrence,
 } from "@fridgedoor/domain/tasks";
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
@@ -53,6 +54,7 @@ import {
   type SlotKey,
 } from "./slot-revisions.ts";
 import { liveRecognition } from "./recognition.ts";
+import { readTaskStreaks } from "./streaks.ts";
 import { versionedTable, type VersionedRow } from "./versioned.ts";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 
@@ -941,6 +943,7 @@ const makeTaskStore = Effect.gen(function* () {
     preparationOccurrences,
     getLockedTask,
     routine,
+    streaks: (query: TaskStreaksQuery) => readTaskStreaks(sql, query),
     complete,
     undo,
     applyPreparationCompletion,

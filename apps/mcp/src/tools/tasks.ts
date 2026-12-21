@@ -56,6 +56,14 @@ export const taskTools = [
       "Read a member's routine for one local date, including steps and the current completion guards.",
     fields: { timeZone: boardTimeZone },
   }),
+  task("streaks", "tasks_streaks", {
+    description:
+      "Read current and best personal chore streaks and whether today qualified. One or more personal Done completions qualify their recorded day, including completions without stars.",
+    fields: {
+      timeZone: boardTimeZone,
+      memberId: "Optional member ID from members_list. Omit for all current household members.",
+    },
+  }),
   task("complete", "tasks_complete", {
     description:
       "Mark an occurrence slot done or skipped using the board time zone. Use the occurrence key and slot from a current board read. Skipping a starred completion removes its star.",
