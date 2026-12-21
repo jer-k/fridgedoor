@@ -694,9 +694,11 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     const bounds = await button.boundingBox();
 
     if (bounds === null) throw new Error("Missing reminder action");
+
     const activePoll = page.waitForResponse(
       (response) => response.url().startsWith(display + "/reminders?") && response.ok(),
     );
+
     await page.clock.fastForward(25_000);
     await activePoll;
     await page.clock.fastForward(123_000);
@@ -714,9 +716,11 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     if (mode === "screensaver") {
       await expect(page.locator('[data-screensaver-timers="clear"]')).toHaveCount(1);
       await button.focus();
+
       const poll = page.waitForResponse(
         (response) => response.url().startsWith(display + "/reminders?") && response.ok(),
       );
+
       await page.clock.fastForward(25_000);
       await poll;
       await expect(button).toBeFocused();
