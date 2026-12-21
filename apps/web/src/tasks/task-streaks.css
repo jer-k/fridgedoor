@@ -94,6 +94,16 @@
   margin-block-start: 0.75rem;
 }
 
+.task-streaks-disclosure .task-streaks {
+  font-size: var(--task-font);
+  --fd-orchard-target-size: var(--task-target);
+}
+
+.task-header-with-streaks .editor-button.task-views-trigger {
+  border-color: var(--fd-orchard-line);
+  font-size: inherit;
+}
+
 .task-streaks-disclosure:not([hidden]) {
   margin-block-end: var(--task-gap);
 }

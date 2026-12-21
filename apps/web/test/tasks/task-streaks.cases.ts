@@ -45,7 +45,10 @@ export const streakReads = (
 
 const props = { timeZone: "UTC", day: "2026-12-01" };
 
-const personal = { ...props, target: TaskStreakAudience.Personal({ memberId: "ada" }) };
+const personal = {
+  ...props,
+  target: TaskStreakAudience.Personal({ memberId: "ada", version: "1" }),
+};
 
 const available = streakReads((query) => Effect.succeed(streakSnapshot(query)));
 

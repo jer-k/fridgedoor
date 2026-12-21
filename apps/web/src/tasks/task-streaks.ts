@@ -3,15 +3,15 @@ import { ReadTaskStreaks } from "#queries/task-board";
 import { Member } from "@fridgedoor/domain/members";
 import { Id } from "@fridgedoor/domain/shared";
 import { TaskRoutineQuery, type TaskStreak } from "@fridgedoor/domain/tasks";
-import { Effect, Layer, Predicate, Schema } from "effect";
+import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { TasksApi } from "../services/api.ts";
 import "./task-streaks.css";
 
 export const TaskStreakAudience = UiSchema.TaggedEnum({
-  Personal: { memberId: Id },
+  Personal: { memberId: Id, version: Member.fields.version },
   Household: { members: Schema.Array(Member) },
 });
 
@@ -22,6 +22,7 @@ const Message = UiSchema.TaggedEnum({
   FocusedRetry: {},
   BlurredRetry: {},
   LoadedStreaks: {},
+  WaitedForServerDay: {},
 });
 
 const Heading = Html.ref("TaskStreaksHeading", "h3");
@@ -54,7 +55,11 @@ export const TaskStreaksNoDeps = Html.component({
       args: ({ props: { day, timeZone, target, zoneVersion } }) => {
         if (day === null) return undefined;
 
-        const args = { day, timeZone, zoneVersion };
+        const memberRevisions = isPersonal(target)
+          ? target.version
+          : JSON.stringify(target.members.map(({ id, version }) => [id, version]));
+
+        const args = { day, timeZone, zoneVersion, memberRevisions };
 
         return isPersonal(target) ? { ...args, memberId: target.memberId } : args;
       },
@@ -68,6 +73,13 @@ export const TaskStreaksNoDeps = Html.component({
       AsyncResult.isFailure($.queries.streaks) && !$.queries.streaks.waiting
         ? $.run(RefreshTaskStreaks.make())
         : $.model,
+    WaitedForServerDay: ($) =>
+      AsyncResult.isSuccess($.queries.streaks) &&
+      !$.queries.streaks.waiting &&
+      $.props.day !== null &&
+      $.queries.streaks.value.today !== $.props.day
+        ? $.run(RefreshTaskStreaks.make())
+        : $.model,
     FocusedRetry: ($) => $.evolve({ retryFocused: true }),
     BlurredRetry: ($) => $.evolve({ retryFocused: false }),
     LoadedStreaks: ($) =>
@@ -75,6 +87,14 @@ export const TaskStreaksNoDeps = Html.component({
         ? $.evolve({ retryFocused: false }).run(HtmlCommand.focus(Heading, () => Component.noop))
         : $.model,
   },
+  subscriptions: ({ props, queries: { streaks } }) => [
+    props.day !== null &&
+      AsyncResult.isSuccess(streaks) &&
+      streaks.value.today !== props.day &&
+      Subscription.make("server-day", props.day, () =>
+        Stream.tick("30 seconds").pipe(Stream.drop(1), Stream.as(Message.WaitedForServerDay())),
+      ),
+  ],
   view: (h) => {
     const { target, density } = h.props;
     const { streaks } = h.queries;
@@ -88,14 +108,14 @@ export const TaskStreaksNoDeps = Html.component({
         .children(
           h.div(h.dt("Current"), h.dd(days(current))),
           h.div(h.dt("Best"), h.dd(days(best))),
-          h.div(h.dt("Today"), h.dd(todayQualified ? "Qualified" : "Open")),
+          h.div(h.dt("Today"), h.dd(todayQualified ? "Qualified" : "Not yet")),
         );
 
     const rows = (entries: ReadonlyArray<TaskStreak>) => {
       if (isPersonal(target)) {
         const streak = entries.find(({ memberId }) => memberId === target.memberId);
 
-        return streak === undefined ? null : counts(streak);
+        return streak === undefined ? h.p("No streak yet.") : counts(streak);
       }
 
       const byMember = new Map(entries.map((streak) => [streak.memberId, streak]));
@@ -137,10 +157,12 @@ export const TaskStreaksNoDeps = Html.component({
           })
           .children(
             AsyncResult.isSuccess(streaks)
-              ? rows(streaks.value.streaks)
+              ? streaks.value.today === h.props.day
+                ? rows(streaks.value.streaks)
+                : h.p("Waiting for the board and server dates to match…")
               : streaks.waiting || AsyncResult.isInitial(streaks)
                 ? h.p("Loading chore streaks…")
-                : h.p.attr("role", "alert").children("Couldn’t load chore streaks."),
+                : h.p.attr("role", "status").children("Couldn’t load chore streaks."),
           ),
         AsyncResult.isFailure(streaks) &&
           h.button

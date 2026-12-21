@@ -1681,7 +1681,7 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   const household = page.getByRole("region", { name: "Household chore streaks" });
   await toggle.press("Enter");
   await expect(household).toContainText(member.name);
-  await expect(household.getByText("Open", { exact: true })).toBeVisible();
+  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const box = await toggle.boundingBox();
 
@@ -1696,7 +1696,7 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   const dialog = page.getByRole("dialog", { name: "Today’s routine" });
   await dialog.getByRole("button", { name: member.name, exact: true }).tap();
   const personal = dialog.getByRole("region", { name: "Chore streak" });
-  await expect(personal.getByText("Open", { exact: true })).toBeVisible();
+  await expect(personal.getByText("Not yet", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Mark Water herbs done" }).tap();
   await expect(personal.getByText("Qualified")).toBeVisible();
   await expect(personal.getByText("1 day", { exact: true })).toHaveCount(2);
@@ -1710,7 +1710,7 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
       params: { taskId: task.id, occurrenceKey: "once", memberId: member.id, timeZone },
     }),
   ).toBeOK();
-  await expect(household.getByText("Open", { exact: true })).toBeVisible();
+  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
   await expect(household.getByText("0 days", { exact: true })).toHaveCount(2);
   await expect(trigger).toBeFocused();
   await toggle.tap();
@@ -1724,5 +1724,5 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   const retry = household.getByRole("button", { name: "Retry streaks" });
   await retry.press("Enter");
   await expect(household.getByRole("heading", { name: "Household chore streaks" })).toBeFocused();
-  await expect(household.getByText("Open", { exact: true })).toBeVisible();
+  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
 });

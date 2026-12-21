@@ -607,9 +607,13 @@ export const TaskRoutineNoDeps = Routine.make({
                         : renderRoutine(),
                   model.open &&
                     selected !== undefined &&
+                    !unavailable &&
                     TaskStreaksNoDeps(h, {
                       props: {
-                        target: TaskStreakAudience.Personal({ memberId: selected.id }),
+                        target: TaskStreakAudience.Personal({
+                          memberId: selected.id,
+                          version: selected.version,
+                        }),
                         timeZone,
                         day: day ?? null,
                         zoneVersion: h.props.zoneReview?.version,

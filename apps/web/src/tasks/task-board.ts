@@ -1551,7 +1551,9 @@ export const TaskBoardNoDeps = Board.make({
           .attrs({ id: streaksId, hidden: model.streaksOpen ? undefined : "" })
           .children(
             model.streaksOpen && AsyncResult.isFailure(members)
-              ? h.p.attr("role", "status").children("Couldn’t load household members.")
+              ? h.p
+                  .attr("role", "status")
+                  .children("Couldn’t load household members. Use Retry on the task board.")
               : model.streaksOpen &&
                   TaskStreaksNoDeps(h, {
                     props: {

@@ -84,6 +84,7 @@ export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTa
 export class ReadTaskStreaks extends Query.Service<ReadTaskStreaks>()("tasks/ReadTaskStreaks", {
   args: {
     ...TaskStreaksQuery.fields,
+    memberRevisions: Schema.String,
     day: TaskRoutineQuery.fields.day,
     zoneVersion: Schema.optional(Schema.Natural),
   },
@@ -96,7 +97,7 @@ export class ReadTaskStreaks extends Query.Service<ReadTaskStreaks>()("tasks/Rea
     Effect.map(
       TasksApi,
       ({ tasks }) =>
-        ({ day: _day, zoneVersion: _version, ...query }) =>
+        ({ day: _day, zoneVersion: _version, memberRevisions: _members, ...query }) =>
           tasks.streaks({ query }).pipe(
             Effect.timeout("8 seconds"),
             Effect.mapError(() => new BoardReadFailed()),
