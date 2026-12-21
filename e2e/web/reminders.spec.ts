@@ -1027,10 +1027,17 @@ test("an interrupted context press cannot hide a new reminder on Tasks @pg", asy
   request,
   emptyHousehold: origin,
 }) => {
+  await expect(
+    await request.post(origin + "/api/members", {
+      data: { id: "ada", name: "Ada", colour: "#27634c" },
+    }),
+  ).toBeOK();
   await enableReminders(page, origin);
+  const inbox = page.waitForResponse((response) => response.url().includes("/reminders?"));
   await page.goto(origin + "/tasks");
   const add = page.getByRole("button", { name: "Add task", exact: true });
-  await expect(add).toBeVisible();
+  expect((await inbox).ok()).toBe(true);
+  await expect(add).toBeEnabled();
 
   for (const [index, { button, ctrlKey }] of [
     { button: 2, ctrlKey: false },
