@@ -468,9 +468,11 @@ const button = (
     .on("click", Message.Opened({ draft, triggerId: id }))
     .children(label);
 
+const zoneLabel = (zone: string) => zone.replaceAll("/", " / ").replaceAll("_", " ");
+
 const sourceLabel = Match.type<AllowanceEntry["source"]>().pipe(
   Match.tagsExhaustive({
-    Weekly: ({ weekStart, timeZone }) => `Week of ${weekStart} (${timeZone})`,
+    Weekly: ({ weekStart, timeZone }) => `Week of ${weekStart} (${zoneLabel(timeZone)})`,
     Chore: ({ taskTitle, partOfDay }) =>
       partOfDay === null ? taskTitle : `${taskTitle} · ${partOfDay}`,
     Payment: () => "Payment",
@@ -497,7 +499,7 @@ const sourceDetails = (locale: string, source: AllowanceEntry["source"]) => {
   const zone = source.completionTimeZone;
   const occurrence = source.occurrenceKey === "once" ? "" : ` · Slot ${source.occurrenceKey}`;
 
-  return `Completed ${stamp(locale, source.completedAt, zone ?? "UTC")} · ${zone ?? "Board time zone unavailable"} · Chore ${source.taskId}${occurrence}`;
+  return `Completed ${stamp(locale, source.completedAt, zone ?? "UTC")} · ${zone === undefined ? "Board time zone unavailable" : zoneLabel(zone)} · Chore ${source.taskId}${occurrence}`;
 };
 
 const entryLabel = (entry: AllowanceEntry) => {
@@ -552,7 +554,7 @@ function reviewView(
         account.weekly.effectiveFrom === null
           ? null
           : ` · From Monday ${account.weekly.effectiveFrom}`,
-        h.span.class("allowance-meta").children(account.weekly.timeZone),
+        h.span.class("allowance-meta").children(zoneLabel(account.weekly.timeZone)),
       ),
       h.div.class("allowance-actions").children(
         button(h, "allowance-weekly", "Edit weekly rate", Draft.Weekly({ account }), {
@@ -818,14 +820,18 @@ function confirmation(
         : "Enter 0.00 to turn off the rate, or an amount up to 21474836.47 with up to two decimal places.";
 
       return h.div.class("allowance-stack").children(
-        h.p.children(h.strong(name)),
+        h.p.children(
+          h.strong(name),
+          Draft.guards.Chore(draft) &&
+            h.span.class("allowance-meta").children(`Chore ${draft.chore.taskId}`),
+        ),
         Draft.match(draft, {
           Weekly: ({ account }) =>
             h.div
               .class("allowance-stack")
               .children(
                 h.p(
-                  `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${account.weekly.timeZone}.`,
+                  `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${zoneLabel(account.weekly.timeZone)}.`,
                 ),
                 h.p(
                   `The first week at a positive rate is payable after approval starting Monday ${account.weekly.nextPayableFrom}.`,
@@ -917,6 +923,12 @@ function confirmation(
 function allowanceView(h: AllowanceView, model: Model) {
   const { locale, wall, timeZone } = h.props;
 
+  const titleCounts = new Map<string, number>();
+
+  for (const { taskTitle } of current(h.queries.overview)?.chores ?? []) {
+    titleCounts.set(taskTitle, (titleCounts.get(taskTitle) ?? 0) + 1);
+  }
+
   const queryError = (message: string, action: string) =>
     h.div
       .class("allowance-actions")
@@ -1000,7 +1012,13 @@ function allowanceView(h: AllowanceView, model: Model) {
                               .key(chore.taskId)
                               .class("allowance-row")
                               .children(
-                                h.strong(chore.taskTitle),
+                                h.div.children(
+                                  h.strong(chore.taskTitle),
+                                  (titleCounts.get(chore.taskTitle) ?? 0) > 1 &&
+                                    h.span
+                                      .class("allowance-meta")
+                                      .children(`Chore ${chore.taskId}`),
+                                ),
                                 h.div.class("allowance-actions").children(
                                   h.span(
                                     chore.amountMinor === 0

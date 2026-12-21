@@ -93,7 +93,17 @@ test("reviews and retries an allowance posting before recording a separate payme
   await expect(button("Edit weekly rate for Ada Rose")).toBeFocused();
 
   await page.getByText("Chore bonuses", { exact: true }).tap();
+
+  for (const id of [task.id, otherTask.id]) {
+    const row = page
+      .getByRole("listitem")
+      .filter({ has: button(`Edit bonus for ${choreTitle} · Chore ${id}`) });
+
+    await expect(row.getByText(`Chore ${id}`, { exact: true })).toBeVisible();
+  }
+
   await button(`Edit bonus for ${choreTitle} · Chore dishes`).press("Enter");
+  await expect(page.getByRole("dialog").getByText("Chore dishes", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Amount" }).fill("2.50");
   await button("Save bonus").press("Enter");
   await expect(page.getByText("Chore bonus saved.")).toBeVisible();
