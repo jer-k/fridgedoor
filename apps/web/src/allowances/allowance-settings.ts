@@ -189,7 +189,12 @@ class WriteAllowance extends Command.Service<WriteAllowance>()("allowances/Write
                     : undefined;
 
                   const invalid =
-                    status !== undefined && status >= 400 && status < 500 && status !== 408;
+                    retryId === null &&
+                    status !== undefined &&
+                    status >= 400 &&
+                    status < 500 &&
+                    status !== 408 &&
+                    status !== 429;
 
                   const outcome = changed ? "changed" : invalid ? "rejected" : "uncertain";
 
@@ -320,7 +325,7 @@ export const AllowanceSettingsNoDeps = Html.component({
     ignoredPress: false,
   }),
   subscriptions: ({ model, queries }) => {
-    const weekly = current(queries.review)?.account.weekly;
+    const weekly = AsyncResult.getOrElse(queries.review, () => null)?.account.weekly;
 
     return [
       model.open &&
@@ -371,17 +376,19 @@ export const AllowanceSettingsNoDeps = Html.component({
 
       return busy || outcome === "uncertain" || outcome === "changed"
         ? $.model
-        : $.evolve({ value, outcome: null });
+        : $.evolve({ value, outcome: null, ignoredPress: false });
     },
     IgnoredConfirmationPress: ($) => $.evolve({ ignoredPress: true }),
-    Closed: ($) =>
-      $.model.busy
-        ? $.model
-        : $.evolve({
-            draft: null,
-            outcome: null,
-            requestId: null,
-          }),
+    Closed: ($) => {
+      const { busy, outcome } = $.model;
+
+      if (busy) return $.model;
+      const next = $.evolve({ draft: null, outcome: null, requestId: null });
+
+      return outcome === "uncertain" || outcome === "changed"
+        ? next.run(HtmlCommand.focus(heading, () => Component.noop))
+        : next;
+    },
     Confirmed: ($) => {
       const { draft, value, busy, requestId, outcome } = $.model;
 
@@ -459,20 +466,30 @@ const button = (
   id: string,
   label: string,
   draft: Draft,
-  options: { readonly disabled?: boolean; readonly accessibleLabel?: string } = {},
+  options: {
+    readonly disabled?: boolean;
+    readonly accessibleLabel?: string;
+    readonly describedBy?: string;
+  } = {},
 ) =>
   h.button
     .class("editor-button")
-    .attrs({ id, type: "button", "aria-label": options.accessibleLabel })
+    .attrs({
+      id,
+      type: "button",
+      "aria-label": options.accessibleLabel,
+      "aria-describedby": options.describedBy,
+    })
     .disabled(options.disabled ?? false)
     .on("click", Message.Opened({ draft, triggerId: id }))
     .children(label);
 
-const zoneLabel = (zone: string) => zone.replaceAll("/", " / ").replaceAll("_", " ");
+const choreContext = (chore: AllowanceChore) =>
+  [chore.assigneeNames.join(", "), chore.partsOfDay.join(", ")].filter(Boolean).join(" · ");
 
 const sourceLabel = Match.type<AllowanceEntry["source"]>().pipe(
   Match.tagsExhaustive({
-    Weekly: ({ weekStart, timeZone }) => `Week of ${weekStart} (${zoneLabel(timeZone)})`,
+    Weekly: ({ weekStart, timeZone }) => `Week of ${weekStart} (${timeZone})`,
     Chore: ({ taskTitle, partOfDay }) =>
       partOfDay === null ? taskTitle : `${taskTitle} · ${partOfDay}`,
     Payment: () => "Payment",
@@ -499,7 +516,7 @@ const sourceDetails = (locale: string, source: AllowanceEntry["source"]) => {
   const zone = source.completionTimeZone;
   const occurrence = source.occurrenceKey === "once" ? "" : ` · Slot ${source.occurrenceKey}`;
 
-  return `Completed ${stamp(locale, source.completedAt, zone ?? "UTC")} · ${zone === undefined ? "Board time zone unavailable" : zoneLabel(zone)} · Chore ${source.taskId}${occurrence}`;
+  return `Completed ${stamp(locale, source.completedAt, zone ?? "UTC")} · ${zone === undefined ? "Board time zone unavailable" : zone} · Chore ${source.taskId}${occurrence}`;
 };
 
 const entryLabel = (entry: AllowanceEntry) => {
@@ -554,7 +571,7 @@ function reviewView(
         account.weekly.effectiveFrom === null
           ? null
           : ` · From Monday ${account.weekly.effectiveFrom}`,
-        h.span.class("allowance-meta").children(zoneLabel(account.weekly.timeZone)),
+        h.span.class("allowance-meta").children(account.weekly.timeZone),
       ),
       h.div.class("allowance-actions").children(
         button(h, "allowance-weekly", "Edit weekly rate", Draft.Weekly({ account }), {
@@ -651,6 +668,11 @@ function historyView(
           const canCorrect = accounts !== undefined && !previous && !reversed.has(entry.id);
           const details = sourceDetails(locale, root.source);
 
+          const original =
+            root === entry
+              ? ""
+              : `${sourceLabel(root.source)} · ${entryDate(locale, timeZone, root)}`;
+
           return h.li
             .key(entry.id)
             .class("allowance-row")
@@ -676,11 +698,7 @@ function historyView(
                       `Reverses ${entryLabel(linked)} · ${allowanceAmount(linked.amountMinor)} · ${entryDate(locale, timeZone, linked)}`,
                     ),
                 root !== entry &&
-                  h.span
-                    .class("allowance-meta")
-                    .children(
-                      `Original entry: ${sourceLabel(root.source)} · ${entryDate(locale, timeZone, root)}`,
-                    ),
+                  h.span.class("allowance-meta").children(`Original entry: ${original}`),
                 details !== "" && h.span.class("allowance-meta").children(details),
               ),
               h.div.class("allowance-actions").children(
@@ -696,8 +714,14 @@ function historyView(
                       original: root === entry ? null : root,
                     }),
                     {
-                      accessibleLabel:
-                        `Correct ${entryLabel(entry)} for ${entry.memberName} · ${entryDate(locale, timeZone, entry)} ${details}`.trim(),
+                      accessibleLabel: [
+                        `Correct ${entryLabel(entry)} for ${entry.memberName}`,
+                        entryDate(locale, timeZone, entry),
+                        original,
+                        details,
+                      ]
+                        .filter(Boolean)
+                        .join(" · "),
                     },
                   ),
               ),
@@ -823,7 +847,12 @@ function confirmation(
         h.p.children(
           h.strong(name),
           Draft.guards.Chore(draft) &&
-            h.span.class("allowance-meta").children(`Chore ${draft.chore.taskId}`),
+            h.span
+              .class("allowance-meta")
+              .children(
+                choreContext(draft.chore),
+                h.span.class("allowance-meta").children(`Chore ${draft.chore.taskId}`),
+              ),
         ),
         Draft.match(draft, {
           Weekly: ({ account }) =>
@@ -831,7 +860,7 @@ function confirmation(
               .class("allowance-stack")
               .children(
                 h.p(
-                  `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${zoneLabel(account.weekly.timeZone)}.`,
+                  `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${account.weekly.timeZone}.`,
                 ),
                 h.p(
                   `The first week at a positive rate is payable after approval starting Monday ${account.weekly.nextPayableFrom}.`,
@@ -964,7 +993,7 @@ function allowanceView(h: AllowanceView, model: Model) {
         .children(
           model.open &&
             h.p(
-              "Use one household unit for all allowances. Enter amounts such as 2.50. Payments are recorded here and made separately.",
+              "Use one household unit for all allowances. Enter 2.50 or 2,50. Both display as 2.50. Payments are recorded here and made separately.",
             ),
           model.open &&
             h.p
@@ -1014,6 +1043,10 @@ function allowanceView(h: AllowanceView, model: Model) {
                               .children(
                                 h.div.children(
                                   h.strong(chore.taskTitle),
+                                  h.span
+                                    .id(`allowance-assignees-${chore.taskId}`)
+                                    .class("allowance-meta")
+                                    .children(choreContext(chore)),
                                   (titleCounts.get(chore.taskTitle) ?? 0) > 1 &&
                                     h.span
                                       .class("allowance-meta")
@@ -1033,6 +1066,7 @@ function allowanceView(h: AllowanceView, model: Model) {
                                     "Edit bonus",
                                     Draft.Chore({ chore }),
                                     {
+                                      describedBy: `allowance-assignees-${chore.taskId}`,
                                       accessibleLabel: `Edit bonus for ${chore.taskTitle} · Chore ${chore.taskId}`,
                                     },
                                   ),

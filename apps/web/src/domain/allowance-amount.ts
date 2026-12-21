@@ -2,7 +2,7 @@ const maximumMinor = 2_147_483_647;
 
 /** Parse a nonnegative amount with up to two decimal places as integer hundredths. */
 export function parseAllowanceAmount(value: string): number | undefined {
-  const match = /^(\d{1,8})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  const match = /^(\d{1,8})(?:[.,](\d{1,2}))?$/.exec(value.trim());
   const whole = match?.[1];
 
   if (whole === undefined) return undefined;

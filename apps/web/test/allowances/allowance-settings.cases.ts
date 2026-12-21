@@ -65,6 +65,7 @@ const candidates: readonly AllowanceCandidate[] = [
     source: ChoreAllowanceSource.make({
       ...chore,
       taskId: "dishes-back",
+      completionTimeZone: "Asia/Tokyo",
       completedAt: "2026-12-21T06:30:00Z",
     }),
   },
@@ -115,6 +116,8 @@ export function allowanceFixture(
     chore: {
       taskId: "dishes",
       taskTitle: longChore,
+      assigneeNames: options.disableOnly ? [] : [initial.memberName],
+      partsOfDay: ["evening"],
       eligible: options.disableOnly !== true,
       amountMinor: 250,
       version: "rule-1",

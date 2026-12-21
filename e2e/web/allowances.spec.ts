@@ -62,7 +62,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   emptyHousehold: origin,
 }) => {
   await setup(request, origin);
-  const otherTask = { ...task, id: "dishes-back" };
+  const otherTask = { ...task, id: crypto.randomUUID() };
 
   await expect(await request.post(origin + "/api/tasks", { data: otherTask })).toBeOK();
   await setBonus(request, origin, otherTask.id);
@@ -87,7 +87,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   await expect(rate).toHaveValue("21474836.479");
   await expect(rate).toHaveAttribute("aria-invalid", "true");
   await expect(button("Save rate")).toBeDisabled();
-  await rate.fill("5.00");
+  await rate.fill("5,00");
   await button("Save rate").press("Enter");
   await expect(page.getByText("Weekly allowance saved.")).toBeVisible();
   await expect(button("Edit weekly rate for Ada Rose")).toBeFocused();
@@ -99,7 +99,9 @@ test("reviews and retries an allowance posting before recording a separate payme
       .getByRole("listitem")
       .filter({ has: button(`Edit bonus for ${choreTitle} · Chore ${id}`) });
 
+    await expect(row.getByText("Ada Rose · evening", { exact: true })).toBeVisible();
     await expect(row.getByText(`Chore ${id}`, { exact: true })).toBeVisible();
+    expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 
   await button(`Edit bonus for ${choreTitle} · Chore dishes`).press("Enter");
@@ -111,7 +113,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   await complete(request, origin);
   await complete(request, origin, otherTask.id);
 
-  for (const name of [/Chore dishes(?!-)/, /Chore dishes-back/]) {
+  for (const name of [/Chore dishes(?!-)/, new RegExp(`Chore ${otherTask.id}`)]) {
     const candidate = page.getByRole("checkbox", { name });
 
     await expect(candidate).toBeVisible();
@@ -179,7 +181,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   await page.getByText("Allowance history", { exact: true }).tap();
   await page
     .getByRole("listitem")
-    .filter({ hasText: "Chore dishes-back" })
+    .filter({ hasText: `Chore ${otherTask.id}` })
     .getByRole("button", { name: /Correct Put away/ })
     .tap();
   await page.getByRole("textbox", { name: "Reason" }).fill("Bonus entered for the wrong chore");

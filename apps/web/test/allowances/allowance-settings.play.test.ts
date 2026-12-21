@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Predicate } from "effect";
+import { WeeklyAllowanceSource } from "@fridgedoor/domain/allowances";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
@@ -49,11 +50,18 @@ it.effect("approves two identical bonuses, replays payment and corrects the inte
     yield* play.expect(retry).toExist();
     expect(state.account.balanceMinor).toBe(0);
     state.loseReply = false;
+    state.rejectWrite = true;
     yield* play.click(retry);
+    yield* play.expect(retry).toExist();
+    state.rejectWrite = false;
+    yield* play.click(retry);
+    expect(writes[3]).toBe(writes[1]);
     yield* play.expect(Locator.text("Payment recorded.")).toExist();
     expect(writes[2]).toBe(writes[1]);
 
-    yield* play.click(button(/^Correct Put away.*Chore dishes-back$/));
+    yield* play.click(
+      button(/^Correct Put away.*3:30:00 PM GMT\+9.*Asia\/Tokyo.*Chore dishes-back$/),
+    );
     yield* play.expect(Locator.text("Subtract 2.50 from the balance", { exact: false })).toExist();
     yield* play.type(reason, "Recorded against wrong chore");
     yield* play.click(button("Confirm correction"));
@@ -195,11 +203,36 @@ it.effect(
   },
 );
 
-for (const wake of [false, true]) {
+it.effect("names the original week on each correction for a joint decline", () => {
+  const { state, layer } = allowanceFixture();
+  state.candidates = ["2026-12-07", "2026-12-14"].map((weekStart) => ({
+    id: weekStart,
+    version: "initial",
+    amountMinor: 500,
+    source: WeeklyAllowanceSource.make({ weekStart, timeZone: "UTC" }),
+  }));
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
+    yield* play.click(manage);
+    yield* play.click(HtmlLocator.role("checkbox", { name: /Week of 2026-12-07/ }));
+    yield* play.click(HtmlLocator.role("checkbox", { name: /Week of 2026-12-14/ }));
+    yield* play.click(button("Review decline"));
+    yield* play.type(reason, "Settled previously");
+    yield* play.click(button("Confirm decline"));
+    yield* play.expect(button(/^Correct Decline offset.*Week of 2026-12-07/)).toExist();
+    yield* play.expect(button(/^Correct Decline offset.*Week of 2026-12-14/)).toExist();
+  }).pipe(Effect.provide([layer, TestHost.layer()]));
+});
+
+for (const mode of ["wake", "timer", "outage"] as const) {
+  const wake = mode === "wake";
   it.effect(
     wake
       ? "refetches a changed week on wake with the timer still suspended"
-      : "refreshes an open review when its saved schedule reaches Monday",
+      : mode === "outage"
+        ? "recovers after the review read fails on Monday"
+        : "refreshes an open review when its saved schedule reaches Monday",
     () => {
       const { state, layer } = allowanceFixture();
       const week = HtmlLocator.role("checkbox", { name: /Week of 2026-12-14/, checked: false });
@@ -235,8 +268,18 @@ for (const wake of [false, true]) {
           },
         };
 
+        state.unavailable = mode === "outage";
+
         if (wake) yield* TestHost.setVisible(true);
         else yield* TestClock.adjust("1 second");
+
+        if (mode === "outage") {
+          yield* TestHost.settle;
+          yield* play.expect(week).toBeAbsent();
+          state.unavailable = false;
+          yield* TestClock.adjust("30 seconds");
+        }
+
         yield* TestHost.settle;
         yield* play.expect(week).toExist();
         yield* play.expect(Locator.text("A new rate starts Monday 2026-12-21 in UTC.")).toExist();

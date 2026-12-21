@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { allowanceAmount, parseAllowanceAmount } from "#domain/allowance-amount";
 
 it("parses rates exactly in hundredths and uses two digits throughout", () => {
+  expect(parseAllowanceAmount("2,50")).toBe(250);
   expect(parseAllowanceAmount("2.50")).toBe(250);
   expect(parseAllowanceAmount("2.5")).toBe(250);
   expect(parseAllowanceAmount("2")).toBe(200);
@@ -13,7 +14,7 @@ it("parses rates exactly in hundredths and uses two digits throughout", () => {
 });
 
 it("rejects amounts outside the range and values with ambiguous or excess precision", () => {
-  for (const value of ["", "-1.00", "2,50", "2.501", "1e2", "21474836.48"]) {
+  for (const value of ["", "-1.00", "2,500", "2,5.0", "1,000.00", "2.501", "1e2", "21474836.48"]) {
     expect(parseAllowanceAmount(value)).toBeUndefined();
   }
 });
