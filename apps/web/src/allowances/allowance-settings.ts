@@ -511,7 +511,20 @@ const stamp = (locale: string, instant: string, timeZone: string) =>
     second: "2-digit",
     timeZone,
     timeZoneName: "shortOffset",
-  }).format(new Date(instant));
+  })
+    .formatToParts(new Date(instant))
+    .map(({ type, value }, index, parts) => {
+      if (type !== "literal" || !/^\s+$/u.test(value)) return value;
+      const before = parts[index - 1]?.type;
+      const after = parts[index + 1]?.type;
+
+      const joinsClock =
+        (before === "dayPeriod" && after === "hour") ||
+        (before === "second" && after === "dayPeriod");
+
+      return joinsClock ? "\u00a0" : value;
+    })
+    .join("");
 
 const sourceDetails = (locale: string, source: AllowanceEntry["source"]) => {
   if (!Predicate.isTagged(source, "Chore")) return "";
@@ -729,7 +742,8 @@ function historyView(
                         details,
                       ]
                         .filter(Boolean)
-                        .join(" · "),
+                        .join(" · ")
+                        .replaceAll("\u00a0", " "),
                     },
                   ),
               ),
