@@ -328,3 +328,31 @@ test("fits the Board menu beside the tabs on the tablet", async ({ page }) => {
   expect(picker.x).toBeGreaterThanOrEqual(row.x + row.width);
   expect(Math.abs(picker.y + picker.height - row.y - row.height)).toBeLessThan(1);
 });
+
+test("keeps each tab label intact at 200% text on a 320px screen", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`${workbenchURL}TaskBoardExample/task-tabs?bare`);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "32px";
+  });
+  const list = page.getByRole("tablist", { name: "Tasks" });
+  await expect(list.getByRole("tab")).toHaveCount(3);
+
+  for (const tab of await list.getByRole("tab").all()) {
+    await expect(tab).toBeInViewport({ ratio: 0.99 });
+    expect(
+      await tab.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const bounds = element.getBoundingClientRect();
+        const text = range.getBoundingClientRect();
+
+        return (
+          text.left >= bounds.left &&
+          text.right <= bounds.right &&
+          text.height < parseFloat(getComputedStyle(element).fontSize) * 1.6
+        );
+      }),
+    ).toBe(true);
+  }
+});

@@ -21,7 +21,8 @@
   border-block-end: 1px solid var(--fd-orchard-line);
 }
 
-button.fd-underline-tab {
+.fd-underline-tabs-list > button.fd-underline-tab {
+  flex-shrink: 0;
   min-inline-size: var(--fd-orchard-target-size);
   min-block-size: var(--fd-orchard-target-size);
   max-inline-size: 100%;
@@ -32,7 +33,7 @@ button.fd-underline-tab {
   background: transparent;
   color: var(--fd-orchard-muted);
   font: inherit;
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -47,17 +48,37 @@ button.fd-underline-tab {
   }
 }
 
-.fd-underline-tab[data-active] {
+@container (inline-size < 13em) {
+  .fd-underline-tabs-list > button.fd-underline-tab {
+    padding-inline: 0.1em;
+    flex-basis: min-content;
+    white-space: normal;
+    min-inline-size: var(--fd-orchard-target-size);
+    overflow-wrap: normal;
+  }
+}
+
+@container (inline-size < 10.5em) {
+  .fd-underline-tabs-list {
+    flex-direction: column;
+  }
+
+  .fd-underline-tabs-list > button.fd-underline-tab {
+    flex-basis: auto;
+  }
+}
+
+.fd-underline-tabs-list > button.fd-underline-tab[data-active] {
   border-block-end-color: var(--fd-orchard-accent);
   color: var(--fd-orchard-accent);
 }
 
-.fd-underline-tab[data-disabled] {
+.fd-underline-tabs-list > button.fd-underline-tab[data-disabled] {
   opacity: 0.65;
   cursor: default;
 }
 
-button.fd-underline-tab:focus-visible,
+.fd-underline-tabs-list > button.fd-underline-tab:focus-visible,
 .fd-underline-tab-panel:focus-visible {
   outline: 2px solid var(--fd-orchard-focus);
   outline-offset: -2px;
