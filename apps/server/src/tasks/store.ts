@@ -687,7 +687,7 @@ const makeTaskStore = Effect.gen(function* () {
 
       if (
         isAfterCompletion(task.schedule) &&
-        (existing === undefined || (status !== undefined && !repeated))
+        (existing === undefined || (status !== undefined && (guard !== undefined || !repeated)))
       ) {
         const valid = yield* Effect.fromResult(validCompletionKey(task, occurrenceKey, rows, zone));
 
