@@ -209,6 +209,7 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
     await expect(
       settings.getByRole("checkbox", { name: "Enable reminders on this display" }),
     ).toBeEnabled();
+    await expect(settings).toBeFocused();
   } finally {
     respond.resolve();
   }
@@ -612,4 +613,90 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
   } finally {
     await input.detach();
   }
+});
+
+for (const mode of ["night-schedule", "screensaver"] as const) {
+  test(`wall ${mode} pauses reads and consumes the wake tap over a due reminder @pg`, async ({
+    page,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await chore(request, origin, "cat", "Feed the cat");
+
+    const saved = page.waitForResponse(
+      (res) => res.request().method() === "PUT" && res.url().endsWith("/reminders/settings"),
+    );
+
+    await enableReminders(page, origin);
+    const display = (await saved).url().replace("/reminders/settings", "");
+    await expect(
+      await request.put(display + "/" + mode, {
+        data:
+          mode === "screensaver"
+            ? { version: 0, enabled: true, idleSeconds: 120, slideSeconds: 30 }
+            : { version: 0, enabled: true, start: "22:00", end: "07:00" },
+      }),
+    ).toBeOK();
+
+    const now = Date.parse("2026-12-12T22:10:00Z");
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 5000);
+    const reads: string[] = [];
+    const actions: string[] = [];
+
+    page.on("request", (req) => {
+      if (req.url().startsWith(display + "/reminders?")) reads.push(req.url());
+
+      if (actionRoute.test(req.url())) actions.push(req.url());
+    });
+    await page.goto(origin + "/today?density=wall");
+    const button = dismiss(page, "Feed the cat");
+    const wake = page.getByRole("button", { name: "Wake display" });
+    await expect(button).toBeVisible();
+    await expect(page.locator("[data-idle-zone]")).toBeVisible();
+    const bounds = await button.boundingBox();
+
+    if (bounds === null) throw new Error("Missing reminder action");
+    const activeReads = reads.length;
+    await page.clock.runFor(25_000);
+    await expect.poll(() => reads.length).toBeGreaterThan(activeReads);
+    await page.clock.runFor(100_000);
+    await expect(wake).toBeVisible();
+    await expect(page.locator(".reminder-items")).toHaveCount(0);
+    const pausedReads = reads.length;
+    await page.clock.runFor(61_000);
+    expect(reads).toHaveLength(pausedReads);
+    await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect(wake).toBeHidden();
+    await expect(button).toBeVisible();
+    expect(reads.length).toBeGreaterThan(pausedReads);
+    expect(actions).toEqual([]);
+    await page.clock.runFor(1000);
+    await button.tap();
+    await expect(button).toHaveCount(0);
+    expect(actions).toHaveLength(1);
+  });
+}
+
+test("returns focus to the inbox when a retry succeeds during a read failure", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await chore(request, origin, "cat", "Feed the cat");
+  await enableReminders(page, origin);
+  await page.goto(origin + "/tasks");
+  const button = dismiss(page, "Feed the cat");
+  await expect(button).toBeEnabled();
+  await page.route("**/reminders?*", (route) => route.abort("connectionreset"));
+  await page.route(actionRoute, (route) => route.abort("connectionreset"), { times: 1 });
+  await button.press("Enter");
+  const retry = page.getByRole("button", { name: "Retry action" });
+  await expect(retry).toBeEnabled();
+  await expect(page.getByText(/Couldn’t load reminders/u)).toBeVisible();
+  await expect(retry).toBeEnabled();
+  await retry.press("Enter");
+  await expect(retry).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Reminders" })).toBeFocused();
 });

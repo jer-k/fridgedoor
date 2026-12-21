@@ -1,0 +1,62 @@
+import { Effect, Schema, Stream } from "effect";
+import { Component, Mount } from "effect/ui";
+
+/** Keep focus in the reminder panel if a live update removes the focused control. */
+export const KeepReminderFocus = Mount.make(
+  "KeepReminderFocus",
+  { args: { controls: Schema.Array(Schema.String) } },
+  (root: HTMLElement, _, changes) =>
+    Effect.gen(function* () {
+      const document = root.ownerDocument;
+      const window = document.defaultView;
+
+      if (window === null) return Component.noop;
+
+      const listeners = new AbortController();
+      const { signal } = listeners;
+      let focused: Element | null = null;
+      let timer: number | undefined;
+
+      const rememberFocus = () => {
+        const active = document.activeElement;
+
+        focused = root.contains(active) && active !== root ? active : null;
+      };
+
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          rememberFocus();
+          root.addEventListener("focusin", rememberFocus, { signal });
+          root.addEventListener(
+            "focusout",
+            () => {
+              window.clearTimeout(timer);
+              timer = window.setTimeout(rememberFocus, 0);
+            },
+            { signal },
+          );
+        }),
+        () =>
+          Effect.sync(() => {
+            listeners.abort();
+            window.clearTimeout(timer);
+          }),
+      );
+
+      yield* Stream.runForEach(changes, () =>
+        Effect.sync(() => {
+          if (
+            focused !== null &&
+            !focused.isConnected &&
+            document.activeElement === document.body
+          ) {
+            root.focus({ preventScroll: true });
+          }
+
+          rememberFocus();
+        }),
+      );
+
+      return Component.noop;
+    }),
+);

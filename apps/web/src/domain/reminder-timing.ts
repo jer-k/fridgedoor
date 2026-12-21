@@ -52,7 +52,11 @@ export function reminderTiming(timeZone: string, locale?: string) {
 
     if (chore === null) return [];
 
-    if (chore.dueAt !== null) return [at("Due", chore.dueAt)];
+    if (chore.dueAt !== null) {
+      const label = chore.partOfDay === null ? "Due" : `${parts[chore.partOfDay]} · Due`;
+
+      return [at(label, chore.dueAt)];
+    }
 
     if (chore.day === null && chore.partOfDay === null) return [];
 

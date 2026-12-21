@@ -9,6 +9,7 @@
   margin: 0;
 }
 
+.reminder-settings:focus-visible,
 .reminder-inbox:focus-visible {
   padding: 0.5rem;
   outline: 2px solid var(--fd-orchard-focus);

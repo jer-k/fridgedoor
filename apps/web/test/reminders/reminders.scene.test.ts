@@ -4,9 +4,9 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { KeepReminderFocus } from "../../src/reminders/reminder-focus.ts";
 import {
   ActOnReminder,
-  KeepReminderFocus,
   ReminderInboxMessage,
   ReminderInboxNoDeps,
 } from "../../src/reminders/reminder-inbox.ts";
@@ -27,7 +27,10 @@ it.effect(
       const useSaved = HtmlLocator.role("button", { name: "Use saved settings" });
       const save = HtmlLocator.role("button", { name: "Save reminders" });
 
-      scene.loaded("settings", overnightSettings).type(lead, "45");
+      scene
+        .loaded("settings", overnightSettings)
+        .expectMount(KeepReminderFocus({ controls: [] }))
+        .type(lead, "45");
       scene.loaded("settings", { ...overnightSettings, version: 2, eventLeadMinutes: 60 });
       scene.expect(lead).toHaveValue("45");
       scene.expect(save).toHaveAttributes({ "aria-disabled": "true" });
@@ -42,7 +45,11 @@ it.effect("saves opt-in with the observed revision and keeps choices after a fai
     const toggle = HtmlLocator.role("checkbox", { name: "Enable reminders on this display" });
     const save = HtmlLocator.role("button", { name: "Save reminders" });
 
-    scene.loaded("settings", defaultSettings).click(toggle).click(save);
+    scene
+      .loaded("settings", defaultSettings)
+      .expectMount(KeepReminderFocus({ controls: [] }))
+      .click(toggle)
+      .click(save);
     expect(scene.pending[0]?.command.args).toMatchObject({
       id: settingsProps.id,
       payload: { enabled: true, version: 0 },
@@ -94,7 +101,7 @@ it.effect("retries the same reminder operation and removes completed peer remind
     );
     scene
       .loaded("inbox", activeInbox)
-      .expectMount(KeepReminderFocus({ controls: [...controls, "retry"] }));
+      .expectMount(KeepReminderFocus({ controls: [...controls, "refresh", "retry-action"] }));
     scene.click(HtmlLocator.role("button", { name: "Retry action" }));
     expect(scene.pending[0]?.command.args).toMatchObject({
       operationId,
@@ -123,7 +130,7 @@ it.effect("hides stale rows after a failed read and restores fresh rows on recov
     scene.expect(chore).toExist();
     scene
       .loadFailed("inbox", new ReminderReadFailed())
-      .expectMount(KeepReminderFocus({ controls: ["retry"] }));
+      .expectMount(KeepReminderFocus({ controls: ["refresh"] }));
     scene.expect(chore).toBeAbsent();
     scene.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t load reminders.");
     scene.loaded("inbox", activeInbox).expectMount(KeepReminderFocus({ controls }));

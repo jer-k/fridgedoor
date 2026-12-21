@@ -38,6 +38,15 @@ it("shows a chore's actual due time or its saved day and part without the remind
       chore: { day: "2026-12-20", partOfDay: null, dueAt: "2026-12-20T23:30:00Z" },
     }).map(reminderTimingLabel),
   ).toEqual(["Due Dec 20, 2026 at 3:30 PM PST"]);
+
+  const timed = (partOfDay: "morning" | "evening") =>
+    format({
+      ...chore,
+      chore: { day: "2026-12-20", partOfDay, dueAt: "2026-12-20T16:00:00Z" },
+    }).map(reminderTimingLabel);
+
+  expect(timed("morning")).toEqual(["Morning · Due Dec 20, 2026 at 8:00 AM PST"]);
+  expect(timed("evening")).toEqual(["Evening · Due Dec 20, 2026 at 8:00 AM PST"]);
 });
 
 it("distinguishes repeated local times on a fall-back day and starts within the same minute", () => {

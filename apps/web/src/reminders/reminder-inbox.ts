@@ -7,11 +7,11 @@ import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpClientError } from "effect/http";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import { guardReminderPress } from "./reminder-press.ts";
+import { KeepReminderFocus } from "./reminder-focus.ts";
 import "./reminders.css";
 
 const Attempt = Schema.Struct({
@@ -112,67 +112,6 @@ export class RefreshReminderInbox extends Command.Service<RefreshReminderInbox>(
 ) {
   static readonly layer = this.toLayer(() => Effect.succeed(Message.RefreshedInbox()));
 }
-
-/** Keep focus in the inbox if a live update removes the focused control. */
-export const KeepReminderFocus = Mount.make(
-  "KeepReminderFocus",
-  { args: { controls: Schema.Array(Schema.String) } },
-  (root: HTMLElement, _, changes) =>
-    Effect.gen(function* () {
-      const document = root.ownerDocument;
-      const window = document.defaultView;
-
-      if (window === null) return Component.noop;
-
-      const listeners = new AbortController();
-      const { signal } = listeners;
-      let focused: Element | null = null;
-      let timer: number | undefined;
-
-      const rememberFocus = () => {
-        const active = document.activeElement;
-
-        focused = root.contains(active) && active !== root ? active : null;
-      };
-
-      yield* Effect.acquireRelease(
-        Effect.sync(() => {
-          guardReminderPress(root, signal);
-          rememberFocus();
-          root.addEventListener("focusin", rememberFocus, { signal });
-          root.addEventListener(
-            "focusout",
-            () => {
-              window.clearTimeout(timer);
-              timer = window.setTimeout(rememberFocus, 0);
-            },
-            { signal },
-          );
-        }),
-        () =>
-          Effect.sync(() => {
-            listeners.abort();
-            window.clearTimeout(timer);
-          }),
-      );
-
-      yield* Stream.runForEach(changes, () =>
-        Effect.sync(() => {
-          if (
-            focused !== null &&
-            !focused.isConnected &&
-            document.activeElement === document.body
-          ) {
-            root.focus({ preventScroll: true });
-          }
-
-          rememberFocus();
-        }),
-      );
-
-      return Component.noop;
-    }),
-);
 
 const labels = {
   event: "Upcoming event",
@@ -288,8 +227,15 @@ export const ReminderInboxNoDeps = Html.component({
     model.notice !== null &&
       model.notice !== "unconfirmed" &&
       Subscription.make(
-        "reminder-notice",
-        Stream.fromEffect(Effect.as(Effect.sleep("3 seconds"), Message.FinishedNotice())),
+        `reminder-notice-${model.notice}`,
+        Stream.fromEffect(
+          Effect.as(
+            Effect.sleep(
+              model.notice === "stale" || model.notice === "rejected" ? "10 seconds" : "3 seconds",
+            ),
+            Message.FinishedNotice(),
+          ),
+        ),
       ),
     !props.active && Subscription.make("pause-reminders", Stream.succeed(Message.PausedInbox())),
     props.active &&
@@ -317,7 +263,9 @@ export const ReminderInboxNoDeps = Html.component({
     const blocked = pending || refreshing || retry !== null;
     const controls = rows.map(({ item }) => item.reminderId);
 
-    if (failed || retry !== null) controls.push("retry");
+    if (failed || retry !== null) controls.push("refresh");
+
+    if (retry !== null) controls.push("retry-action");
 
     return h.aside
       .class("reminder-inbox")
@@ -352,7 +300,7 @@ export const ReminderInboxNoDeps = Html.component({
             .attrs({
               "aria-label": "Due reminders",
               role: "list",
-              tabindex: rows.length > 1 ? "0" : undefined,
+              tabindex: "0",
             })
             .children(
               rows.map(({ item, timings, name }) =>
