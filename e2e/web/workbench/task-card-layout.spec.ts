@@ -203,9 +203,11 @@ for (const { width, height, colorScheme, fontSize, wall, utilities } of scenario
 
 for (const { width, height, wall } of [
   { width: 320, height: 568, wall: true },
+  { width: 320, height: 568, wall: false },
+  { width: 390, height: 844, wall: false },
   { width: 1179, height: 820, wall: false },
 ]) {
-  test(`keeps each assignee beside their toggle beneath the title at ${width}px`, async ({
+  test(`keeps each assignee beside their toggle beneath the title at ${width}px (${wall ? "wall" : "standard"})`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
@@ -262,6 +264,14 @@ for (const { width, height, wall } of [
       expect(gap).toBeLessThanOrEqual(12);
       expect(label.y + label.height / 2).toBeCloseTo(check.y + check.height / 2, 0);
     }
+
+    const [actions, handle] = await Promise.all([box(menu), box(grip)]);
+    expect(actions.x + actions.width <= handle.x || actions.y + actions.height <= handle.y).toBe(
+      true,
+    );
+    expect(Math.max(actions.y + actions.height, handle.y + handle.height)).toBeLessThanOrEqual(
+      secondCheck.y,
+    );
 
     await ada.press("Tab");
     await expect(menu).toBeFocused();
