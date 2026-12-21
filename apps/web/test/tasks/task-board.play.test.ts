@@ -21,6 +21,25 @@ import {
   savedViews,
   withTaskRevisions,
 } from "./board-fixtures.ts";
+import { TaskBoardCases } from "./task-board.cases.ts";
+
+it.effect("completes the selected member slot in a time-of-day row", () =>
+  Effect.gen(function* () {
+    const play = yield* HtmlPlay.fromCase(TaskBoardCases["compact-cards"]);
+    const task = "Pack the cooler and refill everyone's water bottles for the picnic";
+    const ada = HtmlLocator.role("button", { name: `Mark ${task} done for Ada` });
+    const max = HtmlLocator.role("button", { name: `Mark ${task} done for Max` });
+    const undoMax = HtmlLocator.role("button", { name: `Undo ${task} for Max` });
+
+    yield* play.click(HtmlLocator.role("tab", { name: "By time of day" }));
+    yield* play.click(max);
+    yield* TestClock.adjust("1 second");
+
+    yield* play.expect(undoMax).toBeDisabled(false);
+    yield* play.expect(Locator.and(undoMax, Locator.attr("aria-pressed", "true"))).toExist();
+    yield* play.expect(Locator.and(ada, Locator.attr("aria-pressed", "false"))).toExist();
+  }).pipe(Effect.provide(TestHost.layer())),
+);
 
 it.effect("starts live work only for the mounted live board and rolls over at local midnight", () =>
   Effect.gen(function* () {

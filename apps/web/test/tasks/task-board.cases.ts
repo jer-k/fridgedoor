@@ -73,6 +73,19 @@ const compactCards = boardFake([
     dueInstant: `${day}T09:30:00Z`,
     slots: [{ memberId: null, status: "late", completedBy: null, at: null }],
   }),
+  exampleOccurrence("picnic", {
+    title: "Pack the cooler and refill everyone's water bottles for the picnic",
+    icon: "🧺",
+    partOfDay: "morning",
+    due: UtcValue.make({ value: `${day}T10:45:00Z` }),
+    dueInstant: `${day}T10:45:00Z`,
+    assignees: ["ada", "max"],
+    completion: "each",
+    slots: [
+      { memberId: "ada", status: "pending", completedBy: null, at: null },
+      { memberId: "max", status: "pending", completedBy: null, at: null },
+    ],
+  }),
 ]);
 
 export const TaskBoardCases = Case.make(TaskBoardExample, {

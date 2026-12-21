@@ -728,7 +728,7 @@ const SlotControls = (
   current: Slot,
   row: BoardRow,
   context: RowContext,
-  first: boolean,
+  grip?: BoardNode | null,
 ) => {
   const { viewId, sectionId, byId, openMenu, day, busySlots, source } = context;
   const { occurrence, credit } = row;
@@ -788,11 +788,11 @@ const SlotControls = (
       "data-state": current.status,
     })
     .children(
-      first
-        ? null
-        : h.div
+      row.slots.length > 1
+        ? h.div
             .attrs({ "data-part": "task-detail", "data-slot-detail": "" })
-            .children(SlotDetails(h, current, row, context)),
+            .children(SlotDetails(h, current, row, context))
+        : null,
       h.button
         .attrs({
           type: "button",
@@ -880,6 +880,7 @@ const SlotControls = (
                 ),
               ),
           }),
+      grip,
     );
 };
 
@@ -923,6 +924,7 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
     .attrs({
       "data-part": "task-row",
       "data-task-row-id": occurrence.id,
+      "data-multi-slot": multi ? "" : undefined,
       "data-task-drop": marked ? (landing.after ? "after" : "before") : undefined,
       "data-state": missed ? "missed" : finished ? "finished" : "open",
     })
@@ -951,16 +953,13 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
                 multi || firstSlot === undefined ? null : SlotDetails(h, firstSlot, row, context),
               ),
           ),
-        multi && firstSlot !== undefined
-          ? h.div
-              .attrs({ "data-part": "task-detail", "data-slot-detail": "" })
-              .children(SlotDetails(h, firstSlot, row, context))
-          : null,
       ),
       h.div.attr("data-part", "task-slots").children(
-        firstSlot === undefined ? null : SlotControls(h, firstSlot, row, context, true),
-        grip,
-        remainingSlots.map((current) => SlotControls(h, current, row, context, false)),
+        firstSlot === undefined
+          ? null
+          : SlotControls(h, firstSlot, row, context, multi ? grip : null),
+        multi ? null : grip,
+        remainingSlots.map((current) => SlotControls(h, current, row, context)),
       ),
     );
 };

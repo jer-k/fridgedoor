@@ -46,6 +46,22 @@ const scenarios = [
     utilities: "inline",
   },
   {
+    width: 412,
+    height: 915,
+    colorScheme: "dark",
+    fontSize: "16px",
+    wall: true,
+    utilities: "stacked",
+  },
+  {
+    width: 430,
+    height: 932,
+    colorScheme: "dark",
+    fontSize: "16px",
+    wall: true,
+    utilities: "stacked",
+  },
+  {
     width: 1179,
     height: 820,
     colorScheme: "light",
@@ -185,50 +201,79 @@ for (const { width, height, colorScheme, fontSize, wall, utilities } of scenario
   });
 }
 
-test("keeps each member slot in the same completion column", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(`${workbenchURL}TaskBoardExample/compact-cards?bare`);
-  await page.getByRole("tab", { name: "By time of day" }).click();
+for (const { width, height, wall } of [
+  { width: 320, height: 568, wall: true },
+  { width: 1179, height: 820, wall: false },
+]) {
+  test(`keeps each assignee beside their toggle beneath the title at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const fixture = wall ? "compact-cards-wall" : "compact-cards";
+    await page.goto(`${workbenchURL}TaskBoardExample/${fixture}?bare`);
 
-  const ada = page.getByRole("button", { name: "Mark Brush teeth done for Ada" });
-  const row = page.getByRole("listitem").filter({ has: ada });
-  const max = row.getByRole("button", { name: "Mark Brush teeth done for Max" });
-  const title = row.getByRole("button", { name: "Brush teeth", exact: true });
+    if (wall) await page.addStyleTag({ content: "html { font-size: 24px; }" });
 
-  const [adaBox, maxBox, titleBox] = await Promise.all([box(ada), box(max), box(title)]);
+    await page.getByRole("tab", { name: "By time of day" }).click();
 
-  expect(adaBox.x).toBeCloseTo(maxBox.x);
-  expect(adaBox.y).toBeCloseTo(titleBox.y);
-  expect(adaBox.y + adaBox.height).toBeLessThan(maxBox.y);
-  const adaChip = row.getByText("Ada", { exact: true });
-  const maxChip = row.getByText("Max", { exact: true });
-  const menu = row.getByRole("button", { name: "Actions for Brush teeth for Ada" });
-  const grip = row.getByRole("button", { name: "Reorder Brush teeth" });
+    const task = "Pack the cooler and refill everyone's water bottles for the picnic";
+    const ada = page.getByRole("button", { name: `Mark ${task} done for Ada`, exact: true });
+    const row = page.getByRole("listitem").filter({ has: ada });
+    const title = row.getByRole("button", { name: task, exact: true });
+    const max = row.getByRole("button", { name: `Mark ${task} done for Max`, exact: true });
+    const adaChip = row.getByText("Ada", { exact: true });
+    const maxChip = row.getByText("Max", { exact: true });
+    const menu = row.getByRole("button", { name: `Actions for ${task} for Ada`, exact: true });
+    const grip = row.getByRole("button", { name: `Reorder ${task}`, exact: true });
 
-  for (const width of [320, 1179]) {
-    await page.setViewportSize({ width, height: 820 });
+    await expect(title).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
 
-    const [adaLabel, maxLabel, firstCheck, secondCheck] = await Promise.all([
-      box(adaChip),
-      box(maxChip),
-      box(ada),
-      box(max),
-    ]);
+    const [card, heading, clock, icon, firstCheck, secondCheck, adaLabel, maxLabel] =
+      await Promise.all([
+        box(row),
+        box(title),
+        box(row.getByText(/10:45/)),
+        box(row.locator('[data-part="task-icon"]')),
+        box(ada),
+        box(max),
+        box(adaChip),
+        box(maxChip),
+      ]);
 
-    const firstGap = firstCheck.x - (adaLabel.x + adaLabel.width);
-    const secondGap = secondCheck.x - (maxLabel.x + maxLabel.width);
+    if (wall) expect(heading.height).toBeGreaterThan(64);
 
-    expect(Math.abs(firstGap - secondGap)).toBeLessThan(1);
-    expect(firstGap).toBeGreaterThanOrEqual(4);
-    expect(firstGap).toBeLessThanOrEqual(12);
-    expect(Math.abs(adaLabel.y - (firstCheck.y + firstCheck.height))).toBeLessThan(10);
-    expect(await adaChip.evaluate((label) => getComputedStyle(label).fontSize)).toBe("14px");
-  }
+    expect(heading.y + heading.height).toBeLessThanOrEqual(clock.y);
+    expect(icon.x + icon.width).toBeLessThanOrEqual(clock.x);
+    expect(clock.x + clock.width).toBeLessThanOrEqual(card.x + card.width);
+    expect(Math.max(clock.y + clock.height, icon.y + icon.height)).toBeLessThan(firstCheck.y);
+    expect(firstCheck.x).toBeCloseTo(secondCheck.x);
+    expect(firstCheck.y + firstCheck.height).toBeLessThan(secondCheck.y);
 
-  await ada.press("Tab");
-  await expect(menu).toBeFocused();
-  await menu.press("Tab");
-  await expect(grip).toBeFocused();
-  await grip.press("Tab");
-  await expect(max).toBeFocused();
-});
+    for (const [label, check] of [
+      [adaLabel, firstCheck],
+      [maxLabel, secondCheck],
+    ] as const) {
+      const gap = check.x - (label.x + label.width);
+
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(12);
+      expect(label.y + label.height / 2).toBeCloseTo(check.y + check.height / 2, 0);
+    }
+
+    await ada.press("Tab");
+    await expect(menu).toBeFocused();
+    await menu.press("Tab");
+    await expect(grip).toBeFocused();
+    await grip.press("Tab");
+    await expect(max).toBeFocused();
+    await max.click();
+    await expect(row.getByRole("button", { name: `Undo ${task} for Max` })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(ada).toHaveAttribute("aria-pressed", "false");
+  });
+}

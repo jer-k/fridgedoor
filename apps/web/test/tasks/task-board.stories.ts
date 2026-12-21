@@ -16,6 +16,7 @@ const boards = {
   "All done": fromCase(TaskBoardCases["all-done"]).layer,
   "Shared chore done": fromCase(TaskBoardCases["shared-done"]).layer,
   "Late and missed": fromCase(TaskBoardCases["late-and-missed"]).layer,
+  "Compact cards": fromCase(TaskBoardCases["compact-cards"]).layer,
   "Partly done": fromCase(TaskBoardCases.wall).layer,
   "Empty household": fromCase(TaskBoardCases["empty-household"]).layer,
 };
@@ -34,6 +35,7 @@ const meta: Meta<Args> = {
         "By person": preset({}),
         "By time of day": preset({ viewId: routinesView.id }),
         "Late and missed": preset({ board: "Late and missed", viewId: routinesView.id }),
+        "Compact cards": preset({ board: "Compact cards", viewId: routinesView.id }),
         "All done": preset({ board: "All done" }),
         "Shared chore done": preset({ board: "Shared chore done" }),
         Editable: preset({ board: "Editable" }),
