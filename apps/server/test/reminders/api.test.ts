@@ -22,7 +22,11 @@ import { isolatedPostgresUrl } from "../isolated-postgres.ts";
 
 const uuid = SecureRandom.uuidV4Unsafe;
 
-const scheduler = SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void });
+const scheduler = SyncScheduler.layer({
+  concurrency: 2,
+  start: () => Effect.void,
+  reschedule: () => Effect.void,
+});
 
 const client = HttpApiClient.make(FridgedoorApi);
 
