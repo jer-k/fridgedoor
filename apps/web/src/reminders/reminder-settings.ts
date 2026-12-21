@@ -197,7 +197,7 @@ export const ReminderSettingsNoDeps = Html.component({
     },
     ClickedUseSaved: ($) => $.evolve({ draft: null, issue: null }).run(focusSave),
     ClickedRetry: ($) =>
-      $.props.id === null
+      $.props.id === null || $.queries.settings.waiting
         ? $.model
         : $.run(RefreshSettings.make({ id: $.props.id }).pipe(Command.asNoop)),
     FinishedSave: ($, { issue }) =>
@@ -330,8 +330,7 @@ export const ReminderSettingsNoDeps = Html.component({
                   h.p.attr("role", "alert").children("Couldn’t load reminder settings."),
                   h.button
                     .class("editor-button")
-                    .attr("type", "button")
-                    .disabled(result.waiting)
+                    .attrs({ type: "button", "aria-disabled": result.waiting ? "true" : undefined })
                     .on("click", Message.ClickedRetry())
                     .children("Retry loading reminders"),
                 ),

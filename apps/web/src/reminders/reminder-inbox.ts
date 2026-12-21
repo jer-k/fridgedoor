@@ -4,6 +4,7 @@ import { DisplayId } from "@fridgedoor/domain/displays";
 import { Reminder, ReminderActionWrite } from "@fridgedoor/domain/reminders";
 import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { HttpClientError } from "effect/http";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -19,12 +20,15 @@ const Attempt = Schema.Struct({
 export const ReminderInboxMessage = UiSchema.TaggedEnum({
   ReceivedChange: {},
   LoadedInbox: {},
+  PausedInbox: {},
+  RefreshedInbox: {},
   FinishedNotice: {},
   ClickedAction: { item: Reminder, action: ReminderActionWrite.fields.action },
   ClickedRetry: {},
+  ClickedRefresh: {},
   FinishedAction: {
     retry: Schema.NullOr(Attempt),
-    notice: Schema.Literals(["snoozed", "dismissed", "stale", "unconfirmed"]),
+    notice: Schema.Literals(["snoozed", "dismissed", "stale", "rejected", "unconfirmed"]),
   },
 });
 
@@ -67,13 +71,28 @@ export class ActOnReminder extends Command.Service<ActOnReminder>()("reminders/A
                       retry: null,
                       notice: action === "snooze" ? "snoozed" : "dismissed",
                     }),
-                  onFailure: (error) =>
-                    Predicate.isTagged("Conflict")(error)
-                      ? Message.FinishedAction({ retry: null, notice: "stale" })
-                      : Message.FinishedAction({
-                          retry: { reminderId, payload },
-                          notice: "unconfirmed",
-                        }),
+                  onFailure: (error) => {
+                    const status = HttpClientError.isHttpClientError(error)
+                      ? error.response?.status
+                      : undefined;
+
+                    if (Predicate.isTagged("Conflict")(error) || status === 409 || status === 410)
+                      return Message.FinishedAction({ retry: null, notice: "stale" });
+
+                    if (
+                      status !== undefined &&
+                      status >= 400 &&
+                      status < 500 &&
+                      status !== 408 &&
+                      status !== 429
+                    )
+                      return Message.FinishedAction({ retry: null, notice: "rejected" });
+
+                    return Message.FinishedAction({
+                      retry: { reminderId, payload },
+                      notice: "unconfirmed",
+                    });
+                  },
                 }),
               );
           }),
@@ -81,9 +100,16 @@ export class ActOnReminder extends Command.Service<ActOnReminder>()("reminders/A
   );
 }
 
-const RefreshInbox = Command.make("reminders/RefreshInbox", { args: Scope }, (args) =>
-  ListReminders.invalidate(args),
-);
+export class RefreshReminderInbox extends Command.Service<RefreshReminderInbox>()(
+  "reminders/RefreshInbox",
+  {
+    args: Scope,
+    success: Message.cases.RefreshedInbox,
+    invalidates: (args) => [ListReminders.entry(args)],
+  },
+) {
+  static readonly layer = this.toLayer(() => Effect.succeed(Message.RefreshedInbox()));
+}
 
 /** Keep focus in the inbox if a live update removes the focused control. */
 export const KeepReminderFocus = Mount.make(
@@ -154,16 +180,18 @@ const labels = {
 const notices = {
   snoozed: "Reminder snoozed for 10 minutes.",
   dismissed: "Reminder dismissed.",
-  stale: "This reminder was updated elsewhere.",
+  stale: "This reminder changed, expired, or is currently unavailable.",
+  rejected: "The server rejected this reminder action.",
   unconfirmed: "Couldn’t confirm the reminder action.",
 } as const;
 
 export const ReminderInboxNoDeps = Html.component({
   name: "ReminderInbox",
-  props: Schema.Struct({ ...Scope, wall: Schema.Boolean }),
+  props: Schema.Struct({ ...Scope, wall: Schema.Boolean, active: Schema.Boolean }),
   model: Schema.Struct({
     loaded: Schema.Boolean,
     pending: Schema.Boolean,
+    refreshing: Schema.Boolean,
     retry: Schema.NullOr(Attempt),
     notice: Schema.NullOr(Message.cases.FinishedAction.fields.notice),
   }),
@@ -172,20 +200,29 @@ export const ReminderInboxNoDeps = Html.component({
   queries: {
     inbox: {
       query: ListReminders,
-      args: ({ props: { id, timeZone } }) => ({ id, timeZone }),
+      args: ({ props: { id, timeZone, active } }) => (active ? { id, timeZone } : undefined),
       dropPrevious: true,
       onChange: (result) =>
         AsyncResult.isSuccess(result) && !result.waiting ? Message.LoadedInbox() : undefined,
     },
   },
 }).make({
-  init: () => ({ loaded: false, pending: false, retry: null, notice: null }),
+  init: () => ({ loaded: false, pending: false, refreshing: false, retry: null, notice: null }),
   update: {
     LoadedInbox: ($) => ($.model.loaded ? $.model : $.evolve({ loaded: true })),
+    PausedInbox: ($) => $.evolve({ loaded: false, notice: null }),
     ReceivedChange: ($) =>
-      $.run(RefreshInbox.make({ id: $.props.id, timeZone: $.props.timeZone }).pipe(Command.asNoop)),
+      $.props.active
+        ? $.run(
+            RefreshReminderInbox.make({ id: $.props.id, timeZone: $.props.timeZone }).pipe(
+              Command.asNoop,
+            ),
+          )
+        : $.model,
     ClickedAction: ($, { item, action }) => {
-      if ($.model.pending || $.model.retry !== null) return $.model;
+      const { pending, refreshing, retry } = $.model;
+
+      if (!$.props.active || pending || refreshing || retry !== null) return $.model;
 
       return $.evolve({ pending: true, notice: null }).run(
         ActOnReminder.make({
@@ -199,14 +236,9 @@ export const ReminderInboxNoDeps = Html.component({
       );
     },
     ClickedRetry: ($) => {
-      const { retry, pending } = $.model;
+      const { retry, pending, refreshing } = $.model;
 
-      if (pending || $.queries.inbox.waiting) return $.model;
-
-      if (retry === null)
-        return $.run(
-          RefreshInbox.make({ id: $.props.id, timeZone: $.props.timeZone }).pipe(Command.asNoop),
-        );
+      if (!$.props.active || pending || refreshing || retry === null) return $.model;
 
       return $.evolve({ pending: true }).run(
         ActOnReminder.make({
@@ -217,26 +249,51 @@ export const ReminderInboxNoDeps = Html.component({
         }).pipe(Command.afterRefetch("5 seconds")),
       );
     },
+    ClickedRefresh: ($) => {
+      if (!$.props.active || $.model.pending || $.model.refreshing || $.queries.inbox.waiting)
+        return $.model;
+
+      return $.evolve({ refreshing: true }).run(
+        RefreshReminderInbox.make({ id: $.props.id, timeZone: $.props.timeZone }).pipe(
+          Command.afterRefetch("6 seconds"),
+        ),
+      );
+    },
+    RefreshedInbox: ($) => {
+      const result = $.queries.inbox;
+
+      return AsyncResult.isSuccess(result) && !result.waiting
+        ? $.evolve({ refreshing: false, retry: null, notice: null })
+        : $.evolve({ refreshing: false });
+    },
     FinishedAction: ($, { retry, notice }) => $.evolve({ pending: false, retry, notice }),
     FinishedNotice: ($) => $.evolve({ notice: null }),
   },
-  subscriptions: ({ model }) => [
-    model.notice === "stale" &&
+  subscriptions: ({ model, props }) => [
+    model.notice !== null &&
+      model.notice !== "unconfirmed" &&
       Subscription.make(
         "reminder-notice",
-        Stream.fromEffect(Effect.as(Effect.sleep("10 seconds"), Message.FinishedNotice())),
+        Stream.fromEffect(Effect.as(Effect.sleep("3 seconds"), Message.FinishedNotice())),
       ),
-    Subscription.make(
-      "reminder-changes",
-      Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedChange())),
-    ),
-    HtmlSubscription.onVisibility((visible) => (visible ? Message.ReceivedChange() : undefined)),
+    !props.active && Subscription.make("pause-reminders", Stream.succeed(Message.PausedInbox())),
+    props.active &&
+      Subscription.make(
+        "reminder-changes",
+        Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.ReceivedChange())),
+      ),
+    props.active &&
+      HtmlSubscription.onVisibility((visible) => (visible ? Message.ReceivedChange() : undefined)),
   ],
-  view: (h, { loaded, pending, notice, retry }) => {
+  view: (h, { loaded, pending, refreshing, notice, retry }) => {
+    if (!h.props.active) return h.text("");
+
     const result = h.queries.inbox;
     const items = loaded && AsyncResult.isSuccess(result) ? result.value.items : [];
     const failed = AsyncResult.isFailure(result);
-    const visible = items.length > 0 || failed || retry !== null || notice === "stale";
+    const actionRejected = notice === "stale" || notice === "rejected";
+    const visible = items.length > 0 || failed || retry !== null || actionRejected;
+    const blocked = pending || refreshing || retry !== null;
     const controls = items.map(({ reminderId }) => reminderId);
 
     if (failed || retry !== null) controls.push("retry");
@@ -255,14 +312,18 @@ export const ReminderInboxNoDeps = Html.component({
           .class("reminder-announcement")
           .attr("role", "status")
           .children(
-            notice !== null && notice !== "unconfirmed"
-              ? notices[notice]
-              : items.length === 1 && items[0] !== undefined
-                ? `${labels[items[0].kind]}: ${items[0].title}`
-                : items.length > 1
-                  ? `${items.length} reminders`
-                  : "",
+            items[0] === undefined
+              ? ""
+              : [
+                  `${labels[items[0].kind]}: ${items[0].title}`,
+                  items.length > 1 ? ` and ${items.length - 1} more` : "",
+                ].join(""),
           ),
+        h.p
+          .class("reminder-action-status")
+          .attr("role", "status")
+          .attr("data-visible", actionRejected ? "" : undefined)
+          .children(notice === null || notice === "unconfirmed" ? "" : notices[notice]),
         items.length > 0 &&
           h.ul.class("reminder-items").children(
             items.map((item) =>
@@ -279,7 +340,7 @@ export const ReminderInboxNoDeps = Html.component({
                       .attrs({
                         type: "button",
                         "aria-label": `Snooze 10 min for ${item.title}`,
-                        "aria-disabled": pending || retry !== null ? "true" : undefined,
+                        "aria-disabled": blocked ? "true" : undefined,
                       })
                       .on("click", Message.ClickedAction({ item, action: "snooze" }))
                       .children("Snooze 10 min"),
@@ -288,7 +349,7 @@ export const ReminderInboxNoDeps = Html.component({
                       .attrs({
                         type: "button",
                         "aria-label": `Dismiss ${item.title}`,
-                        "aria-disabled": pending || retry !== null ? "true" : undefined,
+                        "aria-disabled": blocked ? "true" : undefined,
                       })
                       .on("click", Message.ClickedAction({ item, action: "dismiss" }))
                       .children("Dismiss"),
@@ -296,20 +357,34 @@ export const ReminderInboxNoDeps = Html.component({
                 ),
             ),
           ),
-        notice === "stale" && h.p.class("reminder-feedback").children(notices.stale),
         (failed || retry !== null) &&
           h.div.class("reminder-feedback").children(
             h.p
               .attr("role", "alert")
-              .children(retry === null ? "Couldn’t load reminders." : notices.unconfirmed),
-            h.button
-              .class("editor-button")
-              .attrs({
-                type: "button",
-                "aria-disabled": pending || result.waiting ? "true" : undefined,
-              })
-              .on("click", Message.ClickedRetry())
-              .children(retry === null ? "Retry reminders" : "Retry action"),
+              .children(
+                failed && "Couldn’t load reminders.",
+                failed && retry !== null && " ",
+                retry !== null && notices.unconfirmed,
+              ),
+            h.div.class("reminder-actions").children(
+              h.button
+                .class("editor-button")
+                .attrs({
+                  type: "button",
+                  "aria-disabled": pending || refreshing || result.waiting ? "true" : undefined,
+                })
+                .on("click", Message.ClickedRefresh())
+                .children("Refresh reminders"),
+              retry !== null &&
+                h.button
+                  .class("editor-button")
+                  .attrs({
+                    type: "button",
+                    "aria-disabled": pending || refreshing ? "true" : undefined,
+                  })
+                  .on("click", Message.ClickedRetry())
+                  .children("Retry action"),
+            ),
           ),
       );
   },
@@ -320,6 +395,7 @@ export const ReminderInbox = ReminderInboxNoDeps.pipe(
     Layer.mergeAll(
       ListReminders.layer.pipe(Layer.provide(RemindersApi.layer)),
       ActOnReminder.layer.pipe(Layer.provide(RemindersApi.layer)),
+      RefreshReminderInbox.layer,
       HouseholdChanges.layer,
     ),
   ),

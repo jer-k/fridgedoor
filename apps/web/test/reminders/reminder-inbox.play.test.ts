@@ -1,13 +1,30 @@
 // @vitest-environment happy-dom
+import { GetReminderSettings, ReminderReadFailed } from "#queries/get-reminder-settings";
 import { ListReminders } from "#queries/list-reminders";
 import { assert, expect, it } from "@effect/vitest";
-import { Effect, Layer, Queue, Scheduler, Stream } from "effect";
+import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
+import { Deferred, Effect, Layer, Queue, Scheduler, Stream } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { TestClock } from "effect/testing";
 import { Component } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 import { setImmediate } from "node:timers/promises";
-import { ActOnReminder, ReminderInboxNoDeps } from "../../src/reminders/reminder-inbox.ts";
+import {
+  ActOnReminder,
+  ReminderInboxMessage,
+  ReminderInboxNoDeps,
+  RefreshReminderInbox,
+} from "../../src/reminders/reminder-inbox.ts";
+import { ReminderCenterNoDeps } from "../../src/reminders/reminder-center.ts";
+import {
+  ReminderSettingsNoDeps,
+  SaveReminderSettings,
+} from "../../src/reminders/reminder-settings.ts";
+import { RemindersApi } from "../../src/services/api.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import { activeInbox, inboxProps } from "./reminder-inbox.cases.ts";
+
+import { overnightSettings } from "./reminder-settings.cases.ts";
 
 const settle = Effect.promise(() => setImmediate());
 
@@ -25,6 +42,7 @@ it.effect("keeps focus in the inbox when a peer removes the focused reminder", (
         Layer.mergeAll(
           ListReminders.toLayer(() => Effect.sync(() => inbox)),
           ActOnReminder.toLayer(() => Effect.never),
+          RefreshReminderInbox.layer,
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
         ),
       ),
@@ -51,5 +69,209 @@ it.effect("keeps focus in the inbox when a peer removes the focused reminder", (
     expect(dismiss.isConnected).toBe(false);
     expect(document.activeElement).toBe(root.querySelector("aside"));
     expect(root.querySelector(".reminder-card")).not.toBeNull();
+  }),
+);
+
+it.effect("preserves an exact retry through a pause and can recover with a read alone", () =>
+  Effect.gen(function* () {
+    const root = document.createElement("div");
+    const operationId = "42181081-e714-4740-9ec5-12f16550bf95";
+    let reads = 0;
+    let writes = 0;
+
+    document.body.append(root);
+    yield* Effect.addFinalizer(() => Effect.sync(() => root.remove()));
+
+    const Inbox = ReminderInboxNoDeps.pipe(
+      Component.provide(
+        Layer.mergeAll(
+          ListReminders.toLayer(() =>
+            Effect.sync(() => {
+              reads += 1;
+
+              return activeInbox;
+            }),
+          ),
+          ActOnReminder.toLayer(({ reminderId, action, version }) =>
+            Effect.sync(() => {
+              writes += 1;
+
+              return ReminderInboxMessage.FinishedAction({
+                retry: { reminderId, payload: { action, version, operationId } },
+                notice: "unconfirmed",
+              });
+            }),
+          ),
+          RefreshReminderInbox.layer,
+          Layer.succeed(HouseholdChanges, Stream.empty),
+        ),
+      ),
+    );
+
+    const mounted = yield* BrowserHost.mountEffect(Inbox, inboxProps, root, { head: false }).pipe(
+      Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
+    );
+
+    yield* settle;
+
+    const dismiss = root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Dismiss Feed the cat"]',
+    );
+
+    assert.isNotNull(dismiss);
+    dismiss.click();
+    yield* settle;
+    expect(writes).toBe(1);
+    expect(mounted.model()?.retry?.payload.operationId).toBe(operationId);
+
+    mounted.setProps({ ...inboxProps, active: false });
+    yield* settle;
+    expect(root.querySelector("aside")).toBeNull();
+    expect(mounted.model()?.retry?.payload.operationId).toBe(operationId);
+    const pausedReads = reads;
+    yield* TestClock.adjust("30 seconds");
+    yield* settle;
+    expect(reads).toBe(pausedReads);
+    expect(writes).toBe(1);
+
+    mounted.setProps(inboxProps);
+    yield* settle;
+
+    const refresh = [...root.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Refresh reminders",
+    );
+
+    assert.isDefined(refresh);
+    expect(mounted.model()?.retry?.payload.operationId).toBe(operationId);
+    refresh.click();
+    yield* settle;
+    expect(reads).toBeGreaterThan(pausedReads);
+    expect(writes).toBe(1);
+    expect(mounted.model()?.retry).toBeNull();
+    mounted.send(ReminderInboxMessage.FinishedAction({ retry: null, notice: "dismissed" }));
+    yield* settle;
+    expect(root.querySelector(".reminder-action-status")?.textContent).toBe("Reminder dismissed.");
+    expect(root.querySelector(".reminder-announcement")?.textContent).toContain("Time to leave");
+    yield* TestClock.adjust("3 seconds");
+    yield* settle;
+    expect(root.querySelector(".reminder-action-status")?.textContent).toBe("");
+    expect(
+      root
+        .querySelector<HTMLButtonElement>('button[aria-label="Dismiss Feed the cat"]')
+        ?.getAttribute("aria-disabled"),
+    ).toBeNull();
+  }),
+);
+
+it.effect("recovers automatically from first and later settings read failures", () =>
+  Effect.gen(function* () {
+    const root = document.createElement("div");
+    const changes = yield* Queue.unbounded<"changed">();
+    let settings = overnightSettings;
+    let settingsAvailable = false;
+
+    document.body.append(root);
+    yield* Effect.addFinalizer(() => Effect.sync(() => root.remove()));
+
+    const http = HttpClient.make((request, url) =>
+      Effect.sync(() => {
+        if (url.pathname.endsWith("/reminders/settings")) {
+          const response = settingsAvailable
+            ? Response.json(settings)
+            : Response.json(new DatabaseUnavailable(), { status: 503 });
+
+          return HttpClientResponse.fromWeb(request, response);
+        }
+
+        return HttpClientResponse.fromWeb(request, Response.json(activeInbox));
+      }),
+    ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
+    const Center = ReminderCenterNoDeps.pipe(
+      Component.provide(
+        Layer.mergeAll(
+          GetReminderSettings.layer.pipe(Layer.provide(RemindersApi.layer)),
+          Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
+        ),
+      ),
+    );
+
+    const { id, wall, timeZone } = inboxProps;
+
+    yield* BrowserHost.mountEffect(Center, { id, wall, timeZone, paused: false }, root, {
+      head: false,
+    }).pipe(
+      Effect.provideService(HttpClient.HttpClient, http),
+      Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
+    );
+
+    yield* settle;
+    expect(root.querySelector(".reminder-card")).toBeNull();
+    settingsAvailable = true;
+    yield* TestClock.adjust("5 seconds");
+    yield* settle;
+    expect(root.querySelector(".reminder-card")).not.toBeNull();
+
+    settingsAvailable = false;
+    yield* Queue.offer(changes, "changed");
+    yield* settle;
+    expect(root.querySelector(".reminder-card")).not.toBeNull();
+
+    settings = { ...settings, version: 2, enabled: false };
+    settingsAvailable = true;
+    yield* TestClock.adjust("5 seconds");
+    yield* settle;
+    expect(root.querySelector(".reminder-card")).toBeNull();
+  }),
+);
+
+it.effect("keeps settings retry focused and ignores another activation while loading", () =>
+  Effect.gen(function* () {
+    const root = document.createElement("div");
+    const result = yield* Deferred.make<typeof overnightSettings>();
+    let attempts = 0;
+
+    document.body.append(root);
+    yield* Effect.addFinalizer(() => Effect.sync(() => root.remove()));
+
+    const Settings = ReminderSettingsNoDeps.pipe(
+      Component.provide(
+        Layer.mergeAll(
+          GetReminderSettings.toLayer(() =>
+            Effect.suspend(() => {
+              attempts += 1;
+
+              return attempts === 1
+                ? Effect.fail(new ReminderReadFailed())
+                : Deferred.await(result);
+            }),
+          ),
+          SaveReminderSettings.toLayer(() => Effect.never),
+        ),
+      ),
+    );
+
+    yield* BrowserHost.mountEffect(Settings, { id: inboxProps.id, unavailable: false }, root, {
+      head: false,
+    }).pipe(Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")));
+
+    yield* settle;
+
+    const retry = root.querySelector<HTMLButtonElement>("button");
+
+    assert.isNotNull(retry);
+    expect(retry.textContent).toBe("Retry loading reminders");
+    retry.focus();
+    retry.click();
+    yield* settle;
+    expect(retry.getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(retry);
+    retry.click();
+    yield* settle;
+    expect(attempts).toBe(2);
+
+    yield* Deferred.succeed(result, overnightSettings);
+    yield* settle;
+    expect(root.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
   }),
 );

@@ -6,11 +6,17 @@ import {
   ActOnReminder,
   ReminderInboxMessage,
   ReminderInboxNoDeps,
+  RefreshReminderInbox,
 } from "../../src/reminders/reminder-inbox.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
 import { settingsProps } from "./reminder-settings.cases.ts";
 
-export const inboxProps = { id: settingsProps.id, timeZone: "America/Los_Angeles", wall: false };
+export const inboxProps = {
+  id: settingsProps.id,
+  timeZone: "America/Los_Angeles",
+  wall: false,
+  active: true,
+};
 
 export const reminderItems = [
   {
@@ -43,6 +49,7 @@ function preset(initial: ReadonlyArray<typeof Reminder.Type>) {
 
     return Layer.mergeAll(
       Layer.succeed(HouseholdChanges, Stream.empty),
+      RefreshReminderInbox.layer,
       ListReminders.toLayer(() => Effect.sync(() => ({ ...activeInbox, items }))),
       ActOnReminder.toLayer(({ reminderId, action }) =>
         Effect.sync(() => {

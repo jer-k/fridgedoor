@@ -42,12 +42,13 @@ export const ReminderCenterNoDeps = Html.component({
     HtmlSubscription.onVisibility((visible) => (visible ? Message.ReceivedChange() : undefined)),
   ],
   view: (h) => {
-    const settings = h.queries.settings;
+    const settings = AsyncResult.getOrElse(h.queries.settings, () => null);
     const { id, timeZone, paused, wall } = h.props;
 
-    return !paused && AsyncResult.isSuccess(settings) && settings.value.enabled
-      ? ReminderInbox(h, { key: timeZone, props: { id, timeZone, wall } })
-      : h.text("");
+    return ReminderInbox(h, {
+      key: timeZone,
+      props: { id, timeZone, wall, active: !paused && settings?.enabled === true },
+    });
   },
 });
 

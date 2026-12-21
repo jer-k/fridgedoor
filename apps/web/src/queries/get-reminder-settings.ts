@@ -1,6 +1,7 @@
 import { DisplayId } from "@fridgedoor/domain/displays";
 import { ReminderSettings } from "@fridgedoor/domain/reminders";
 import { Effect, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { Query } from "effect/ui";
 import { RemindersApi } from "../services/api.ts";
 
@@ -22,6 +23,7 @@ export class GetReminderSettings extends Query.Service<GetReminderSettings>()(
     success: ReminderSettings,
     error: ReminderReadFailed,
     staleTime: 0,
+    refetchInterval: (result) => (AsyncResult.isFailure(result) ? "5 seconds" : undefined),
   },
 ) {
   static readonly layer = this.toLayer(

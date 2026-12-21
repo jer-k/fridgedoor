@@ -42,6 +42,7 @@ const appSpecs = [
   "displays.spec.ts",
   "display-appearance.spec.ts",
   "display-screensaver.spec.ts",
+  "reminders.spec.ts",
   "calendar-removal.spec.ts",
   "calendar-interaction.spec.ts",
   "calendar-metadata.spec.ts",

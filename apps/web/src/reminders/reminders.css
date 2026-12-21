@@ -16,7 +16,8 @@
   border-radius: var(--fd-orchard-control-radius);
 }
 
-.reminder-announcement {
+.reminder-announcement,
+.reminder-action-status:not([data-visible]) {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
@@ -25,7 +26,8 @@
   white-space: nowrap;
 }
 
-.reminder-inbox:focus[data-empty] .reminder-announcement {
+.reminder-inbox:focus[data-empty] .reminder-announcement,
+.reminder-action-status:not([data-visible]) {
   position: static;
   inline-size: auto;
   block-size: auto;
