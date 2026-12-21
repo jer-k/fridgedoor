@@ -1,9 +1,10 @@
 # In-app reminders
 
-Reminders are off until enabled for a display. A
+Reminders are off until enabled for a display in Settings → Reminders. A
 browser profile has its own Display ID, including on phones and tablets.
 Tabs using the same ID share settings, snoozes and dismissals. Reminders
-appear in the open app.
+appear at the top of the open app and pause while a wall display is dimmed
+or showing the screensaver.
 
 - Upcoming timed events use a configurable lead time between 1 minute and
   24 hours. They expire when the event starts.

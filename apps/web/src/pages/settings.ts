@@ -22,6 +22,7 @@ import { HouseholdTimeZoneSettings } from "../household/household-time-zone-sett
 import { HouseholdTimeZoneState } from "../household/household-time-zone-scope.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
+import { ReminderSettings } from "../reminders/reminder-settings.ts";
 import { SystemApi } from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
 import "./settings.css";
@@ -69,6 +70,13 @@ export const SettingsPageNoDeps = Html.component({
           id: h.props.displayId ?? null,
           unavailable: h.props.appearanceUnavailable === true,
           fallback: h.props.appearance ?? defaultDisplayAppearance,
+        },
+      }),
+      ReminderSettings(h, {
+        key: h.props.displayId ?? "loading-reminder-settings",
+        props: {
+          id: h.props.displayId ?? null,
+          unavailable: h.props.appearanceUnavailable === true,
         },
       }),
       NightScheduleSettings(h, {}),

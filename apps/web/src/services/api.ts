@@ -134,6 +134,13 @@ export class DisplaysApi extends Context.Service<DisplaysApi, AreaClient<"displa
   static readonly layer = Layer.effect(this, areaClient("displays"));
 }
 
+/** Per-display reminder settings, inbox and actions. */
+export class RemindersApi extends Context.Service<RemindersApi, AreaClient<"reminders">>()(
+  "fridgedoor/RemindersApi",
+) {
+  static readonly layer = Layer.effect(this, areaClient("reminders"));
+}
+
 /** Household weather settings and readings. */
 export class WeatherApi extends Context.Service<WeatherApi, AreaClient<"weather">>()(
   "fridgedoor/WeatherApi",

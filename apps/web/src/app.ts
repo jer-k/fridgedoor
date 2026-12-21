@@ -104,7 +104,7 @@ export const AppNoDeps = Html.component({
               });
 
               return AppShell(h, {
-                props: { route, appearance },
+                props: { route, appearance, displayId: id, deviceTimeZone: state.deviceTimeZone },
                 slots: { content: [feedback, content] },
               });
             },
