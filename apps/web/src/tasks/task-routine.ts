@@ -2,7 +2,7 @@ import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
-import { GetTaskRoutine, ListTaskOccurrences } from "#queries/task-board";
+import { GetTaskRoutine, ListTaskOccurrences, ReadTaskStreaks } from "#queries/task-board";
 import { Id } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
 import {
@@ -26,6 +26,7 @@ import {
 import { MembersApi, TasksApi } from "../services/api.ts";
 import { dayLabel, localDay } from "./board-time.ts";
 import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
+import { TaskStreakAudience, TaskStreaksNoDeps, taskStreaksLayer } from "./task-streaks.ts";
 import "./task-routine.css";
 
 const Scope = Schema.Struct({
@@ -96,7 +97,7 @@ function targetStep(routine: RoutineData, action: typeof StepAction.Type) {
 const currentResult = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
 
-const routineQueries = [ListMembers, GetTaskRoutine];
+const routineQueries = [ListMembers, GetTaskRoutine, ReadTaskStreaks];
 
 const sameWriteScope = Schema.toEquivalence(WriteScope);
 
@@ -606,6 +607,17 @@ export const TaskRoutineNoDeps = Routine.make({
                         : renderRoutine(),
                   model.open &&
                     selected !== undefined &&
+                    TaskStreaksNoDeps(h, {
+                      props: {
+                        target: TaskStreakAudience.Personal({ memberId: selected.id }),
+                        timeZone,
+                        day: day ?? null,
+                        zoneVersion: h.props.zoneReview?.version,
+                        density,
+                      },
+                    }),
+                  model.open &&
+                    selected !== undefined &&
                     RewardsProgressNoDeps(h, {
                       key: JSON.stringify([selected.id, selected.version]),
                       props: { memberId: selected.id, mode: "routine", density },
@@ -622,6 +634,7 @@ export const taskRoutineLayer = Layer.mergeAll(
   GetTaskRoutine.layer,
   RefreshRoutine.layer,
   WriteRoutineStep.layer,
+  taskStreaksLayer,
   rewardsProgressLayer,
 );
 

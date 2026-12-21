@@ -28,6 +28,7 @@ import {
   exampleOccurrence,
   household,
 } from "./board-fixtures.ts";
+import { streakReads, streakSnapshot } from "./task-streaks.cases.ts";
 
 it.effect("keeps the chosen person at midnight and drops clicks from an older routine", () => {
   const nextDay = "2026-12-02";
@@ -59,6 +60,17 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
 
   const layers = Layer.mergeAll(
     rewardsProgressReads(() => beforeRewardsRead.pipe(Effect.as(progressAccount))),
+    streakReads((query) => {
+      const snapshot = streakSnapshot(query, household);
+
+      return Effect.succeed({
+        ...snapshot,
+        streaks: snapshot.streaks.map((streak) => ({
+          ...streak,
+          todayQualified: query.day === day,
+        })),
+      });
+    }),
     ListMembers.toLayer(() => Effect.succeed(household)),
     GetTaskRoutine.toLayer((query) => {
       const slot = {
@@ -114,11 +126,16 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     yield* play.expect(mark).toExist();
     yield* play.expect(Locator.text("Pack school bag", { exact: true })).toExist();
     yield* play.expect(Locator.text("0 of 2 finished", { exact: true })).toExist();
+    yield* play.expect(Locator.text("3 days", { exact: true })).toExist();
+    yield* play.expect(Locator.text("Qualified", { exact: true })).toExist();
 
     play.root.setProps({ ...props, now: midnight });
     yield* play.expect(Locator.text("Dec 2")).toExist();
     yield* TestHost.settle;
     yield* play.expect(mark).toExist();
+    yield* play.expect(Locator.text("3 days", { exact: true })).toExist();
+    yield* play.expect(Locator.text("Open", { exact: true })).toExist();
+    yield* play.expect(Locator.text("Qualified", { exact: true })).toBeAbsent();
     play.root.send(TaskRoutineMessage.ClickedStepAction(renderedClick));
     play.root.send(
       TaskRoutineMessage.ClickedStepAction({ ...renderedClick, day: nextDay, memberId: "max" }),
@@ -193,6 +210,7 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
       Effect.provide(
         Layer.mergeAll(
           boardRewards,
+          streakReads((query) => Effect.succeed(streakSnapshot(query, household))),
           ListMembers.toLayer(() => Effect.succeed(household)),
           GetTaskRoutine.toLayer((query) => {
             const occurrence = exampleOccurrence("Brush teeth", { day: query.day });
