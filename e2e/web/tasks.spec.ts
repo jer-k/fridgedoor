@@ -1697,10 +1697,22 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   await dialog.getByRole("button", { name: member.name, exact: true }).tap();
   const personal = dialog.getByRole("region", { name: "Chore streak" });
   await expect(personal.getByText("Not yet", { exact: true })).toBeVisible();
-  await dialog.getByRole("button", { name: "Mark Water herbs done" }).tap();
+
+  const expectAboveStreak = async (button: Locator) => {
+    const action = await button.boundingBox();
+    const panel = await personal.boundingBox();
+
+    if (!action || !panel) throw new Error("Missing routine action or streak panel");
+    expect(action.y + action.height).toBeLessThanOrEqual(panel.y);
+  };
+
+  const done = dialog.getByRole("button", { name: "Mark Water herbs done" });
+  await expectAboveStreak(done);
+  await done.tap();
   await expect(personal.getByText("Qualified")).toBeVisible();
   await expect(personal.getByText("1 day", { exact: true })).toHaveCount(2);
   await expect(dialog.getByRole("button", { name: "Change person" })).toBeEnabled();
+  await expectAboveStreak(dialog.getByRole("button", { name: /Undo Water herbs/ }));
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect(household.getByText("Qualified")).toBeVisible();

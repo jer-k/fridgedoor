@@ -111,12 +111,13 @@
 @media (max-width: 38rem) {
   .task-header-actions.task-header-with-streaks {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5em, 50% - 0.25rem)), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5em, 50% - 0.5rem)), 1fr));
     align-items: stretch;
     inline-size: 100%;
   }
 
-  .task-header-with-streaks .editor-button {
+  .task-header-with-streaks > .editor-button,
+  .task-header-with-streaks > div > :is(.task-views-trigger, .routine-trigger) {
     min-inline-size: 0;
     inline-size: 100%;
     block-size: 100%;
