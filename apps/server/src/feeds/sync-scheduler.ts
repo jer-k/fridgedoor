@@ -15,6 +15,8 @@ interface Attempt {
 
 interface Source {
   readonly scheduled: (now: number, limit: number) => Effect.Effect<ReadonlyArray<Attempt> | null>;
+  /** Returns the live deadline, which can change after a dispatch reads the schedule. */
+  readonly retryAt: (id: string) => number | undefined;
   readonly poll: (id: string, cutoff: string) => Effect.Effect<void>;
 }
 
@@ -83,6 +85,7 @@ const makeScheduler = (driver: SyncDriver) =>
         const retries = new Map<string, number>();
 
         sources.push({
+          retryAt: (id) => retries.get(id),
           scheduled: (now, limit) =>
             Effect.gen(function* () {
               const expandedLimit = limit + retries.size;
@@ -148,7 +151,7 @@ const makeScheduler = (driver: SyncDriver) =>
         for (const { id, at } of attempts ?? []) {
           if (polling.size >= maxConcurrentPolls) break;
 
-          if (at > now || polling.has(id)) continue;
+          if (at > now || (source.retryAt(id) ?? at) > now || polling.has(id)) continue;
 
           polling.add(id);
 
