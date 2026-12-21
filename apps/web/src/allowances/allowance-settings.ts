@@ -487,6 +487,9 @@ const button = (
 const choreContext = (chore: AllowanceChore) =>
   [chore.assigneeNames.join(", "), chore.partsOfDay.join(", ")].filter(Boolean).join(" · ");
 
+const wrapLabel = (h: Html.H<Message>, label: string) =>
+  h.span(label.split(/(?<=[/_])/u).flatMap((part, index) => [index > 0 && h.wbr, part]));
+
 const sourceLabel = Match.type<AllowanceEntry["source"]>().pipe(
   Match.tagsExhaustive({
     Weekly: ({ weekStart, timeZone }) => `Week of ${weekStart} (${timeZone})`,
@@ -571,7 +574,7 @@ function reviewView(
         account.weekly.effectiveFrom === null
           ? null
           : ` · From Monday ${account.weekly.effectiveFrom}`,
-        h.span.class("allowance-meta").children(account.weekly.timeZone),
+        h.span.class("allowance-meta").children(wrapLabel(h, account.weekly.timeZone)),
       ),
       h.div.class("allowance-actions").children(
         button(h, "allowance-weekly", "Edit weekly rate", Draft.Weekly({ account }), {
@@ -600,11 +603,11 @@ function reviewView(
                     .checked(selected.some((pick) => samePick(candidate, pick)))
                     .on("change", Message.ToggledCandidate({ candidate })),
                   h.span.children(
-                    sourceLabel(candidate.source),
+                    wrapLabel(h, sourceLabel(candidate.source)),
                     Predicate.isTagged(candidate.source, "Chore")
                       ? h.span
                           .class("allowance-meta")
-                          .children(sourceDetails(locale, candidate.source))
+                          .children(wrapLabel(h, sourceDetails(locale, candidate.source)))
                       : null,
                   ),
                   h.strong(allowanceAmount(candidate.amountMinor)),
@@ -678,7 +681,7 @@ function historyView(
             .class("allowance-row")
             .children(
               h.div.children(
-                h.strong(entryLabel(entry)),
+                h.strong(wrapLabel(h, entryLabel(entry))),
                 entry.decline &&
                   h.span.class("allowance-meta").children(`Reason: ${entry.decline.reason}`),
                 h.span
@@ -695,11 +698,16 @@ function historyView(
                   h.span
                     .class("allowance-meta")
                     .children(
-                      `Reverses ${entryLabel(linked)} · ${allowanceAmount(linked.amountMinor)} · ${entryDate(locale, timeZone, linked)}`,
+                      wrapLabel(
+                        h,
+                        `Reverses ${entryLabel(linked)} · ${allowanceAmount(linked.amountMinor)} · ${entryDate(locale, timeZone, linked)}`,
+                      ),
                     ),
                 root !== entry &&
-                  h.span.class("allowance-meta").children(`Original entry: ${original}`),
-                details !== "" && h.span.class("allowance-meta").children(details),
+                  h.span
+                    .class("allowance-meta")
+                    .children(wrapLabel(h, `Original entry: ${original}`)),
+                details !== "" && h.span.class("allowance-meta").children(wrapLabel(h, details)),
               ),
               h.div.class("allowance-actions").children(
                 h.strong(allowanceAmount(entry.amountMinor)),
@@ -742,8 +750,10 @@ function reviewedEarnings(
         .class("allowance-row")
         .children(
           h.div.children(
-            h.strong(sourceLabel(candidate.source)),
-            h.span.class("allowance-meta").children(sourceDetails(locale, candidate.source)),
+            h.strong(wrapLabel(h, sourceLabel(candidate.source))),
+            h.span
+              .class("allowance-meta")
+              .children(wrapLabel(h, sourceDetails(locale, candidate.source))),
           ),
           h.strong(allowanceAmount(candidate.amountMinor)),
         ),
@@ -769,13 +779,19 @@ function correctionReview(
     .class("allowance-stack")
     .children(
       h.p(
-        `Reverse ${entryLabel(entry)} · ${allowanceAmount(entry.amountMinor)} · recorded ${entryDate(locale, timeZone, entry)}?`,
+        wrapLabel(
+          h,
+          `Reverse ${entryLabel(entry)} · ${allowanceAmount(entry.amountMinor)} · recorded ${entryDate(locale, timeZone, entry)}?`,
+        ),
       ),
       original &&
         h.p(
-          `Original entry: ${sourceLabel(original.source)} · recorded ${entryDate(locale, timeZone, original)}.`,
+          wrapLabel(
+            h,
+            `Original entry: ${sourceLabel(original.source)} · recorded ${entryDate(locale, timeZone, original)}.`,
+          ),
         ),
-      h.p(sourceDetails(locale, (original ?? entry).source)),
+      h.p(wrapLabel(h, sourceDetails(locale, (original ?? entry).source))),
       h.p(direction),
     );
 }
@@ -860,7 +876,10 @@ function confirmation(
               .class("allowance-stack")
               .children(
                 h.p(
-                  `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${account.weekly.timeZone}.`,
+                  wrapLabel(
+                    h,
+                    `A new rate starts Monday ${account.weekly.nextEffectiveFrom} in ${account.weekly.timeZone}.`,
+                  ),
                 ),
                 h.p(
                   `The first week at a positive rate is payable after approval starting Monday ${account.weekly.nextPayableFrom}.`,
@@ -1036,7 +1055,7 @@ function allowanceView(h: AllowanceView, model: Model) {
                     value.chores.length === 0
                       ? h.p("Create a chore with a personal slot to set a bonus.")
                       : h.ul.class("allowance-list").children(
-                          value.chores.map((chore) =>
+                          value.chores.map((chore, index) =>
                             h.li
                               .key(chore.taskId)
                               .class("allowance-row")
@@ -1044,7 +1063,7 @@ function allowanceView(h: AllowanceView, model: Model) {
                                 h.div.children(
                                   h.strong(chore.taskTitle),
                                   h.span
-                                    .id(`allowance-assignees-${chore.taskId}`)
+                                    .id(`allowance-assignees-${index}`)
                                     .class("allowance-meta")
                                     .children(choreContext(chore)),
                                   (titleCounts.get(chore.taskTitle) ?? 0) > 1 &&
@@ -1062,11 +1081,11 @@ function allowanceView(h: AllowanceView, model: Model) {
                                   ),
                                   button(
                                     h,
-                                    `allowance-chore-${chore.taskId}`,
+                                    `allowance-chore-${encodeURIComponent(chore.taskId)}`,
                                     "Edit bonus",
                                     Draft.Chore({ chore }),
                                     {
-                                      describedBy: `allowance-assignees-${chore.taskId}`,
+                                      describedBy: `allowance-assignees-${index}`,
                                       accessibleLabel: `Edit bonus for ${chore.taskTitle} · Chore ${chore.taskId}`,
                                     },
                                   ),

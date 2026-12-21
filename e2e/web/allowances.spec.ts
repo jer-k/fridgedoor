@@ -62,7 +62,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   emptyHousehold: origin,
 }) => {
   await setup(request, origin);
-  const otherTask = { ...task, id: crypto.randomUUID() };
+  const otherTask = { ...task, id: `back ${crypto.randomUUID()}` };
 
   await expect(await request.post(origin + "/api/tasks", { data: otherTask })).toBeOK();
   await setBonus(request, origin, otherTask.id);
@@ -100,6 +100,7 @@ test("reviews and retries an allowance posting before recording a separate payme
       .filter({ has: button(`Edit bonus for ${choreTitle} · Chore ${id}`) });
 
     await expect(row.getByText("Ada Rose · evening", { exact: true })).toBeVisible();
+    await expect(row.getByRole("button")).toHaveAccessibleDescription("Ada Rose · evening");
     await expect(row.getByText(`Chore ${id}`, { exact: true })).toBeVisible();
     expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
@@ -117,6 +118,9 @@ test("reviews and retries an allowance posting before recording a separate payme
     const candidate = page.getByRole("checkbox", { name });
 
     await expect(candidate).toBeVisible();
+    const label = candidate.locator("..");
+    await expect(label).toContainText("America/Los_Angeles");
+    await expect(label.locator("wbr")).toHaveCount(2);
     await candidate.press("Space");
   }
 
