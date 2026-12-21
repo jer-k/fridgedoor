@@ -2,11 +2,13 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Schema } from "effect";
+import { UtcValue } from "@fridgedoor/calendar/model";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import {
   boardFake,
   boardProps,
   chores,
+  day,
   exampleOccurrence,
   personView,
   savedViews,
@@ -54,6 +56,37 @@ const TaskBoardExample = Html.component({
         }),
       ),
 });
+
+const compactCards = boardFake([
+  ...chores.map((item) => (item.id === sharedDone.id ? sharedDone : item)),
+  exampleOccurrence("dishwasher", {
+    title: "Unload the dishwasher",
+    icon: "🍽️",
+    assignees: ["ada"],
+    slots: [{ memberId: null, status: "done", completedBy: "max", at: null }],
+  }),
+  exampleOccurrence("recycling-bins", {
+    title: "Take the recycling bins to the end of the driveway",
+    icon: "♻️",
+    assignees: ["ada"],
+    due: UtcValue.make({ value: `${day}T09:30:00Z` }),
+    dueInstant: `${day}T09:30:00Z`,
+    slots: [{ memberId: null, status: "late", completedBy: null, at: null }],
+  }),
+  exampleOccurrence("picnic", {
+    title: "Pack the cooler and refill everyone's water bottles for the picnic",
+    icon: "🧺",
+    partOfDay: "morning",
+    due: UtcValue.make({ value: `${day}T10:45:00Z` }),
+    dueInstant: `${day}T10:45:00Z`,
+    assignees: ["ada", "max"],
+    completion: "each",
+    slots: [
+      { memberId: "ada", status: "pending", completedBy: null, at: null },
+      { memberId: "max", status: "pending", completedBy: null, at: null },
+    ],
+  }),
+]);
 
 export const TaskBoardCases = Case.make(TaskBoardExample, {
   editable: { props: {}, layer: boardFake(chores, undefined, undefined, undefined, "editable") },
@@ -125,5 +158,7 @@ export const TaskBoardCases = Case.make(TaskBoardExample, {
     ),
   },
   "portrait-phone": { props: { width: "358px" }, layer: boardFake(chores) },
+  "compact-cards": { props: {}, layer: compactCards },
+  "compact-cards-wall": { props: { density: "wall" }, layer: compactCards },
   "error-toast": { props: { error: "unavailable" }, layer: boardFake(chores) },
 });

@@ -1,7 +1,7 @@
 import { ListTaskOccurrences, ListTaskViews } from "#queries/task-board";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { expect, it } from "@effect/vitest";
+import { assert, expect, it } from "@effect/vitest";
 import { Clock, Deferred, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import {
@@ -21,6 +21,27 @@ import {
   savedViews,
   withTaskRevisions,
 } from "./board-fixtures.ts";
+import { TaskBoardCases } from "./task-board.cases.ts";
+
+it.effect("completes the selected member slot in a time-of-day row", () =>
+  Effect.gen(function* () {
+    const fixture = TaskBoardCases["compact-cards"];
+    assert.isDefined(fixture);
+    const play = yield* HtmlPlay.fromCase(fixture);
+    const task = "Pack the cooler and refill everyone's water bottles for the picnic";
+    const ada = HtmlLocator.role("button", { name: `Mark ${task} done for Ada` });
+    const max = HtmlLocator.role("button", { name: `Mark ${task} done for Max` });
+    const undoMax = HtmlLocator.role("button", { name: `Undo ${task} for Max` });
+
+    yield* play.click(HtmlLocator.role("tab", { name: "By time of day" }));
+    yield* play.click(max);
+    yield* TestClock.adjust("1 second");
+
+    yield* play.expect(undoMax).toBeDisabled(false);
+    yield* play.expect(Locator.and(undoMax, Locator.attr("aria-pressed", "true"))).toExist();
+    yield* play.expect(Locator.and(ada, Locator.attr("aria-pressed", "false"))).toExist();
+  }).pipe(Effect.provide(TestHost.layer())),
+);
 
 it.effect("starts live work only for the mounted live board and rolls over at local midnight", () =>
   Effect.gen(function* () {

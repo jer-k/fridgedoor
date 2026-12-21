@@ -98,9 +98,9 @@ test("keeps the title clear of both task actions in a narrow app-shell column", 
     throw new Error("Expected the task title, completion and overflow controls");
   }
 
-  expect(toggle.y - (title.y + title.height)).toBeGreaterThanOrEqual(4);
-  expect(actions.x - (toggle.x + toggle.width)).toBeGreaterThanOrEqual(4);
-  expect(actions.y + actions.height / 2).toBeCloseTo(toggle.y + toggle.height / 2);
+  expect(toggle.y).toBeCloseTo(title.y);
+  expect(toggle.x - (title.x + title.width)).toBeGreaterThanOrEqual(4);
+  expect(actions.y).toBeGreaterThanOrEqual(toggle.y + toggle.height);
 });
 
 test("touch reorders chores and auto-scrolls to move one across member columns on a phone", async ({
@@ -170,11 +170,12 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
 
     if (bounds === null) throw new Error("The columns are missing");
     await touch("touchMove", { x: bounds.x + bounds.width - 4, y });
-    await page.clock.runFor(270);
+    await page.clock.runFor(400);
     const destination = await sam.boundingBox();
 
     if (destination === null) throw new Error("Sam’s column is missing");
-    expect(await pane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(210);
+    expect(await pane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(350);
+    expect(destination.x).toBeLessThan(bounds.x + bounds.width - 45);
     await touch("touchMove", {
       x: Math.min(destination.x + destination.width / 2, bounds.x + bounds.width - 45),
       y,

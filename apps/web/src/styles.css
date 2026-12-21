@@ -468,6 +468,12 @@ body {
   padding-bottom: 0.75rem;
 }
 
+@media (max-width: 600px) and (orientation: portrait) {
+  [data-part="task-sections"][data-layout="columns"] {
+    grid-auto-columns: minmax(calc(100% - var(--task-gap) - 24px), 1fr);
+  }
+}
+
 [data-part="task-section"] {
   min-width: 0;
   background: var(--fd-orchard-surface);
@@ -500,56 +506,62 @@ body {
 }
 
 [data-part="task-rows"] {
+  container: task-card / inline-size;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 [data-part="task-row"] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
-  justify-content: space-between;
-  align-items: center;
+  --task-utility-target: var(--fd-orchard-target-size);
+  --task-utility-offset: calc((var(--task-target) - var(--task-utility-target)) / 2);
+  --task-grip-stack-offset: calc(var(--task-utility-target) + 0.25rem);
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) var(--task-target) var(--task-utility-target)
+    var(--task-inline-grip-track,);
+  align-items: start;
+  column-gap: min(0.5rem, 8px);
   padding-block: 0.35em;
   border-top: 1px solid var(--fd-orchard-line);
 }
 
-[data-inline-controls] [data-part="task-slots"] {
-  flex: none;
-  margin-inline-start: auto;
-}
-
-[data-part="task-summary"] {
-  display: flex;
-  flex: 1 1 max-content;
-  align-items: center;
-  gap: 0.5rem;
-  min-inline-size: 0;
-}
-
 [data-part="task-description"] {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
-[data-part="task-description"] > div {
-  min-width: 0;
+[data-multi-slot] > [data-part="task-description"] {
+  grid-column-end: -1;
+}
+
+[data-part="task-notes"] {
+  display: contents;
+}
+
+[data-part="task-notes"] > [data-part="task-detail"] {
+  grid-column: 2;
 }
 
 [data-part="task-icon"] {
-  flex: none;
+  display: grid;
+  grid-area: 1 / 1;
+  align-items: center;
+  min-block-size: var(--task-target);
+  margin-inline-end: 0.35em;
   font-size: 1.35em;
 }
 
-[data-inline-controls] [data-part="task-icon"] {
+[data-layout="columns"] [data-part="task-icon"] {
   font-size: 1.125em;
 }
 
-[data-density="wall"] [data-inline-controls] [data-part="task-description"] {
+[data-density="wall"] [data-layout="columns"] [data-part="task-icon"] {
+  font-size: 1em;
+}
+
+[data-task-board][data-density="wall"] [data-layout="columns"] [data-part="task-title"] {
   font-size: 0.875em;
 }
 
@@ -559,6 +571,17 @@ body {
   gap: 0.35em;
   font-size: var(--task-caption);
   color: var(--fd-orchard-muted);
+  overflow-wrap: anywhere;
+}
+
+[data-part="task-time"] {
+  white-space: nowrap;
+}
+
+[data-slot-detail] {
+  align-content: center;
+  justify-content: end;
+  min-block-size: var(--task-target);
 }
 
 [data-task-marker="late"] {
@@ -576,31 +599,105 @@ body {
 }
 
 [data-part="task-slots"],
-[data-part="task-slot"],
-[data-part="task-slot-actions"] {
-  display: flex;
-  align-items: center;
-  gap: 0.25em;
+[data-part="task-row"]:not([data-multi-slot]) [data-part="task-slot"] {
+  display: contents;
 }
 
-[data-part="task-slots"],
-[data-part="task-slot"] {
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
+[data-part="task-slot"] > [data-part="task-toggle"] {
+  grid-area: 1 / 2;
 }
 
-[data-layout="columns"]
-  [data-part="task-row"]:not([data-inline-controls])
-  [data-part="task-slots"] {
-  flex-basis: 100%;
+[data-part="task-slot"] > [data-part="task-slot-menu"] {
+  grid-area: 1 / 3;
 }
 
-[data-part="task-member-chip"],
-[data-part="task-slot-status"] {
-  font-size: var(--task-caption);
-  color: var(--fd-orchard-muted);
-  overflow-wrap: anywhere;
+[data-multi-slot] [data-part="task-slot"] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  margin-block-start: 0.25rem;
+}
+
+[data-part="task-slot-menu"] {
+  display: grid;
+  justify-items: start;
+  margin-block-start: var(--task-utility-offset);
+}
+
+@container task-card (inline-size >= calc(120px + 7em)) {
+  [data-part="task-slot"]:has(> [data-part="task-slot-menu"]) + [data-task-grip],
+  [data-part="task-slot-menu"] + [data-task-grip] {
+    margin-block-start: calc(var(--task-utility-offset) + var(--task-grip-stack-offset));
+  }
+}
+
+@container task-card (inline-size >= calc(157px + 7em)) {
+  [data-task-board]:not([data-density="wall"]) [data-part="task-row"] {
+    --task-inline-grip-track: var(--task-utility-target);
+    --task-grip-column: 4;
+    --task-grip-stack-offset: 0px;
+  }
+}
+
+@container task-card (inline-size >= calc(200px + 7em)) {
+  [data-task-board][data-density="wall"] [data-part="task-row"] {
+    --task-inline-grip-track: var(--task-utility-target);
+    --task-grip-column: 4;
+    --task-grip-stack-offset: 0px;
+  }
+}
+
+@container task-card (inline-size < calc(120px + 7em)) {
+  [data-part="task-row"] {
+    grid-template-columns: minmax(0, 1fr) var(--task-utility-target) var(--task-target);
+  }
+
+  [data-part="task-description"] {
+    display: contents;
+  }
+
+  [data-part="task-description"] > [data-part="task-title"] {
+    grid-area: 1 / 1 / auto / 3;
+  }
+
+  [data-multi-slot] [data-part="task-description"] > [data-part="task-title"] {
+    grid-column-end: -1;
+  }
+
+  [data-part="task-notes"] {
+    display: flex;
+    grid-area: 2 / 1 / auto / -1;
+    align-items: center;
+  }
+
+  [data-part="task-icon"] {
+    min-block-size: 0;
+  }
+
+  [data-part="task-slot"] > [data-part="task-toggle"] {
+    grid-column: 3;
+  }
+
+  [data-part="task-slot"] > [data-part="task-slot-menu"] {
+    grid-area: 2 / 2;
+  }
+
+  [data-part="task-row"]:not([data-multi-slot]) [data-part="task-slot-menu"] {
+    grid-row: 3;
+  }
+
+  [data-part="task-slots"] > [data-task-grip] {
+    grid-area: 3 / 3;
+  }
+
+  [data-part="task-slot"] > [data-task-grip] {
+    grid-area: 2 / 3;
+  }
+
+  [data-slot-detail] {
+    grid-area: 1 / 1 / auto / 3;
+  }
 }
 
 [data-part="task-member-chip"] {
@@ -680,8 +777,8 @@ body {
 }
 
 [data-part="task-menu-trigger"] {
-  min-inline-size: var(--fd-orchard-target-size);
-  min-block-size: var(--fd-orchard-target-size);
+  min-inline-size: var(--task-utility-target, var(--fd-orchard-target-size));
+  min-block-size: var(--task-utility-target, var(--fd-orchard-target-size));
   border-color: transparent;
   color: var(--fd-orchard-muted);
 }
@@ -772,10 +869,12 @@ body {
 }
 
 [data-part="task-title"] {
+  grid-area: 1 / 2;
+  justify-self: start;
   min-inline-size: var(--task-target);
   min-block-size: var(--task-target);
   max-inline-size: 100%;
-  padding: 0;
+  padding: max(0px, calc((var(--task-target) - 1lh) / 2)) 0;
   border: 0;
   background: none;
   color: inherit;
@@ -786,6 +885,7 @@ body {
 
 [data-task-board] [data-part="task-title"] {
   font-weight: 700;
+  line-height: 1.25;
 }
 
 [data-task-board] [data-part="task-title"]:focus-visible {
@@ -1020,9 +1120,10 @@ body {
 }
 
 [data-task-grip] {
-  flex: none;
-  inline-size: var(--task-target);
-  block-size: var(--task-target);
+  grid-area: 1 / var(--task-grip-column, 3);
+  inline-size: var(--task-utility-target);
+  block-size: var(--task-utility-target);
+  margin-block-start: var(--task-utility-offset);
   padding: 0;
   border: 0;
   border-radius: 0.6rem;
