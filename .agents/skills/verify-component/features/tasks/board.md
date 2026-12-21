@@ -1,7 +1,7 @@
 # Task board
 
 Tap a ring to finish a chore or undo it. Use the adjacent Actions menu to
-skip it. The Task views tabs switch between member columns and time-of-day
+skip it. The Board view menu switches between member columns and time-of-day
 sections.
 
 ## Sub-features
@@ -73,22 +73,24 @@ snap skipped
 rg -F 'text: Skipped' "$(b run-dir)/skipped.aria.txt"
 ```
 
-Switch to the time-of-day list and back. The tabs show which preset is
+Switch to the time-of-day list and back. The menu button shows which preset is
 selected and the Workbench parent records the requested view. The retained
-log should show one completion result per write and one selection per tab tap.
+log should show one completion result per write and one selection per menu choice.
 
 ```sh
-b tap --role tab --name 'By time of day'
-b expect --role tab --name 'By time of day' --attr aria-selected=true
+b tap --role button --name 'Board view: By person'
+b tap --role menuitemradio --name 'By time of day'
+b expect --role button --name 'Board view: By time of day'
 b expect --role heading --name Morning
-l expect-entry "$(last SelectedViewTabs)" --message viewId=by-time-of-day \
+l expect-entry "$(last PickedBoardView)" --message viewId=by-time-of-day \
   --event RequestedView.viewId=by-time-of-day --out time-of-day-entry.json
 l expect-state --path /TaskBoardExample --model viewId=by-time-of-day
 snap by-time-of-day
-b tap --role tab --name 'By person'
-b expect --role tab --name 'By person' --attr aria-selected=true
+b tap --role button --name 'Board view: By time of day'
+b tap --role menuitemradio --name 'By person'
+b expect --role button --name 'Board view: By person'
 b expect --role heading --name Ada
-l expect-entry "$(last SelectedViewTabs)" --message viewId=by-person
+l expect-entry "$(last PickedBoardView)" --message viewId=by-person
 l expect-state --path /TaskBoardExample --model viewId=by-person
 snap by-person
 jq -e '
@@ -96,7 +98,7 @@ jq -e '
   (map(select(. == "ClickedDoneToggle")) | length) == 2 and
   (map(select(. == "PickedTaskMenuAction")) | length) == 1 and
   (map(select(. == "SucceededWriteCompletion")) | length) == 3 and
-  (map(select(. == "SelectedViewTabs")) | length) == 2
+  (map(select(. == "PickedBoardView")) | length) == 2
 ' "$(b run-dir)/by-person/entries.json"
 cleanup
 ```

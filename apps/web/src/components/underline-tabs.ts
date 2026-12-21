@@ -10,14 +10,19 @@ interface UnderlineTab<Value extends string> {
 }
 
 /** A labelled Orchard tab list with one active panel and manual keyboard activation. */
-export function UnderlineTabs<Value extends string, Message, Requirements>(
+export function UnderlineTabs<
+  Value extends string,
+  Message,
+  Requirements,
+  ActionRequirements = never,
+>(
   h: Html.H<Message>,
   options: {
     readonly key: string;
     readonly label: string;
     readonly value: Value;
     readonly items: ReadonlyArray<UnderlineTab<Value>>;
-    readonly actions?: View.Content<Message, Requirements>;
+    readonly actions?: View.Content<Message, ActionRequirements> | null;
     readonly renderPanel: (value: Value) => View.Content<Message, Requirements>;
     readonly onSelect: (value: Value) => Message;
   },

@@ -18,7 +18,7 @@ editor shows an error and issues no write.
 ```sh
 open TaskBoardExample/editable
 view_editor='/TaskBoardExample/TaskBoard[]/TaskViewEditor[]'
-b tap --role button --name Views
+b tap --role button --name 'Board view: By person'
 b tap --role menuitem --name 'Add view'
 b expect --role dialog --name 'Add view'
 b fill --role textbox --name 'View name' --value 'Unclaimed chores'
@@ -33,14 +33,14 @@ snap empty-filter
 ```
 
 Restore Include unassigned tasks and save. Check the exact member filter
-on the Command and the Created event. The new tab is selected and Ada's
+on the Command and the Created event. The new view is selected and Ada's
 assigned work is absent.
 
 ```sh
 b tap --role checkbox --name 'Include unassigned tasks'
 b tap --role button --name 'Save view'
 b expect --role dialog --name 'Add view' --absent
-b expect --role tab --name 'Unclaimed chores' --attr aria-selected=true
+b expect --role button --name 'Board view: Unclaimed chores'
 b expect --role heading --name 'Up for Grabs'
 b expect --role button --name 'Bring in the mail'
 b expect --role heading --name Ada --absent
@@ -53,11 +53,11 @@ l expect-state --path /TaskBoardExample --model viewId=created-view-2
 snap selected
 ```
 
-Open Edit view and confirm deletion. The active tab disappears, the
+Open Edit view and confirm deletion. The deleted view disappears, the
 board reports the missing view and By person becomes selected.
 
 ```sh
-b tap --role button --name Views
+b tap --role button --name 'Board view: Unclaimed chores'
 b tap --role menuitem --name 'Edit view'
 b expect --role dialog --name 'Edit view'
 b expect --role textbox --name 'View name' --value 'Unclaimed chores'
@@ -67,8 +67,8 @@ l expect-state --path '/TaskBoardExample/TaskBoard[]/TaskViewEditor[created-view
 snap confirm
 b tap --within-role alertdialog --within-name 'Delete view?' --role button --name 'Confirm delete'
 b expect --role dialog --name 'Edit view' --absent
-b expect --role tab --name 'Unclaimed chores' --absent
-b expect --role tab --name 'By person' --attr aria-selected=true
+b expect --role button --name 'Board view: Unclaimed chores' --absent
+b expect --role button --name 'Board view: By person'
 l expect-entry "$(last ConfirmedDelete)" --command 0.name=tasks/DeleteView \
   --command '0.args={"id":"created-view-2","version":"1"}' --out delete-entry.json
 l expect-entry "$(last FoundMissingView)" --message viewId=created-view-2 \
