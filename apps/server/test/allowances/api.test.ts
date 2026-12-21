@@ -1,6 +1,6 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { WeeklyAllowanceSource } from "@fridgedoor/domain/allowances";
+import { AllowanceCorrectionSource, WeeklyAllowanceSource } from "@fridgedoor/domain/allowances";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { OnceSchedule } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Predicate, Result } from "effect";
@@ -47,7 +47,7 @@ const confirm = () => ({ requestId: SecureRandom.uuidV4Unsafe(), confirmed: true
 
 const priorMigrations = Migrator.make({})({
   loader: Migrator.fromRecord(
-    Object.fromEntries(Object.entries(migrations).filter(([key]) => key !== "30_allowances")),
+    Object.fromEntries(Object.entries(migrations).filter(([key]) => Number.parseInt(key, 10) < 31)),
   ),
   table: "fridgedoor_migrations",
 });
@@ -76,6 +76,8 @@ describe.each([
         const initial = yield* allowances.review({ params });
         assert.deepEqual(initial.candidates, []);
         assert.equal(initial.account.weekly.timeZone, "UTC");
+        assert.equal(initial.account.weekly.nextEffectiveFrom, "2030-01-07");
+        assert.equal(initial.account.weekly.nextPayableFrom, "2030-01-14");
 
         const first = yield* allowances.setWeekly({
           params,
@@ -96,6 +98,15 @@ describe.each([
         } = yield* allowances.review({ params });
 
         assert.isDefined(week);
+
+        const rolled = yield* allowances
+          .setWeekly({
+            params,
+            payload: { amountMinor: 600, version: first.weekly.version },
+          })
+          .pipe(Effect.result);
+
+        assert.isTrue(Result.isFailure(rolled) && Predicate.isTagged(rolled.failure, "Conflict"));
         assert.deepEqual(
           week.source,
           WeeklyAllowanceSource.make({ weekStart: "2030-01-07", timeZone: "UTC" }),
@@ -309,5 +320,99 @@ describe.each([
         );
       }).pipe(Effect.provide(server(url)), Effect.scoped);
     }),
+  );
+  it.effect(
+    "pins identical bonuses to their board times and reverses only the selected paid earning",
+    () =>
+      Effect.gen(function* () {
+        const url = yield* database;
+
+        yield* Effect.gen(function* () {
+          const { allowances, members, tasks } = yield* client;
+          yield* members.create({ payload: member });
+
+          for (const [id, at, timeZone] of [
+            ["plants-front", "2030-01-07T02:15:00Z", "America/Los_Angeles"],
+            ["plants-back", "2030-01-07T03:25:00Z", "Pacific/Honolulu"],
+          ] as const) {
+            yield* tasks.create({
+              payload: {
+                id,
+                title: "Water plants",
+                assignees: [member.id],
+                completion: "each",
+                partsOfDay: [],
+                schedule: OnceSchedule.make({}),
+                position: 0,
+              },
+            });
+            const rule = (yield* allowances.list()).chores.find((chore) => chore.taskId === id);
+            assert.isDefined(rule);
+            yield* allowances.setChore({
+              params: { taskId: id },
+              payload: { amountMinor: 250, version: rule.version },
+            });
+            yield* time(at);
+            yield* tasks.complete({
+              query: { timeZone },
+              payload: {
+                taskId: id,
+                occurrenceKey: "once",
+                partOfDay: null,
+                memberId: member.id,
+                status: "done",
+              },
+            });
+          }
+
+          const { candidates } = yield* allowances.review({ params });
+          assert.deepEqual(
+            candidates.map(
+              ({ source }) => Predicate.isTagged(source, "Chore") && source.completionTimeZone,
+            ),
+            ["America/Los_Angeles", "Pacific/Honolulu"],
+          );
+
+          const approved = yield* allowances.approve({
+            payload: {
+              ...confirm(),
+              memberId: member.id,
+              selections: candidates.map(({ id, version }) => ({ id, version })),
+            },
+          });
+
+          assert.equal(approved.balanceMinor, 500);
+
+          const { account } = yield* allowances.review({ params });
+
+          const payment = {
+            ...confirm(),
+            memberId: member.id,
+            balanceVersion: account.balanceVersion,
+            amountMinor: 500,
+          };
+
+          const paid = yield* allowances.markPaid({ payload: payment });
+          assert.equal(paid.balanceMinor, 0);
+
+          const target = approved.entries.find(
+            ({ source }) => Predicate.isTagged(source, "Chore") && source.taskId === "plants-back",
+          );
+
+          assert.isDefined(target);
+
+          const reversed = yield* allowances.correct({
+            payload: { ...confirm(), entryId: target.id, reason: "Duplicate chore" },
+          });
+
+          assert.equal(reversed.balanceMinor, -250);
+          assert.deepEqual(
+            reversed.entries[0]?.source,
+            AllowanceCorrectionSource.make({ entryId: target.id, reason: "Duplicate chore" }),
+          );
+          assert.deepEqual(yield* allowances.markPaid({ payload: payment }), paid);
+          assert.equal((yield* allowances.review({ params })).account.balanceMinor, -250);
+        }).pipe(Effect.provide(server(url)), Effect.scoped);
+      }),
   );
 });

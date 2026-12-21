@@ -22,6 +22,6 @@ description: Find today's chores for each member, manage completion and review s
 
 ## Allowances
 
-- Use `allowances_list` for settings, `allowances_review` for a member's closed weeks and personal chore bonuses, and `allowances_history` for posted entries. Amounts are integer minor units in the household's chosen currency.
-- Show the member, selected earnings and amounts before `allowances_approve`. Ask separately before using `allowances_mark_paid` to record money already paid outside the app. Show the exact entry and reason before `allowances_correct`. Each confirmed action has its own UUID.
+- Use `allowances_list` for settings, `allowances_review` for a member's closed weeks and personal chore bonuses, and `allowances_history` for posted entries. Use one household bookkeeping unit. Show 2.50 and send 250 integer hundredths. Review the next rate's start Monday and first payable date before saving.
+- Show the member, selected earnings and amounts, including each chore’s board-zone completion date, time and slot, before `allowances_approve`. Ask separately before using `allowances_mark_paid` to record money already paid outside the app. Show the exact entry and reason before `allowances_correct`. Each confirmed action has its own UUID.
 - If the outcome is unknown, retry that action with the same UUID and every original argument. If the review changed, refresh it before seeking confirmation again. Completing or starring a chore never posts a monetary earning.

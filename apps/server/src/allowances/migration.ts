@@ -55,6 +55,7 @@ export const migrateAllowances = Effect.fn(function* (membersTable: string, task
     amount_minor INTEGER NOT NULL CHECK (amount_minor BETWEEN 1 AND 2147483647),
     task_title TEXT NOT NULL,
     completed_at TEXT NOT NULL,
+    completion_zone TEXT NOT NULL,
     completion_version TEXT NOT NULL,
     PRIMARY KEY (task_incarnation, member_incarnation, occurrence_key, part_of_day)
   )`;

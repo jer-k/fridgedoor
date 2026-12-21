@@ -58,6 +58,7 @@ interface OfferRow {
   readonly part_of_day: PartOfDay | "";
   readonly task_title: string;
   readonly completed_at: string;
+  readonly completion_zone: string | null;
   readonly completion_version: string;
   readonly amount_minor: number;
 }
@@ -82,8 +83,10 @@ const asChore = (row: ChoreRow): AllowanceChore => {
   };
 };
 
-const asAccount = (row: AccountRow, latest?: RateRow): AllowanceAccount => {
+const asAccount = (row: AccountRow, now: number, latest?: RateRow): AllowanceAccount => {
   const timeZone = row.time_zone ?? row.default_zone ?? "UTC";
+  const next = weekStart(now, timeZone).add({ weeks: 1 });
+  const nextEffectiveFrom = next.toString();
 
   return {
     memberId: row.id,
@@ -95,7 +98,14 @@ const asAccount = (row: AccountRow, latest?: RateRow): AllowanceAccount => {
       timeZone,
       amountMinor: latest?.amount_minor ?? 0,
       effectiveFrom: latest?.effective_from ?? null,
-      version: JSON.stringify([row.member_version, latest?.version ?? null, timeZone]),
+      nextEffectiveFrom,
+      nextPayableFrom: next.add({ weeks: 1 }).toString(),
+      version: JSON.stringify([
+        row.member_version,
+        latest?.version ?? null,
+        timeZone,
+        nextEffectiveFrom,
+      ]),
     },
   };
 };
@@ -172,7 +182,9 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
     if (row === undefined) return yield* new NotFound({ id });
     const schedule = yield* ratesFor(row.incarnation);
 
-    return { row, schedule, account: asAccount(row, schedule.at(-1)) };
+    const now = yield* Clock.currentTimeMillis;
+
+    return { row, schedule, now, account: asAccount(row, now, schedule.at(-1)) };
   });
 
   const choreRows = (filter: Statement.Fragment) => sql<ChoreRow>`
@@ -202,15 +214,16 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
 
     const byMember = new Map(latestRates.map((row) => [row.member_incarnation, row]));
     const rules = yield* choreRows(sql``);
+    const now = yield* Clock.currentTimeMillis;
 
     return {
-      accounts: rows.map((row) => asAccount(row, byMember.get(row.incarnation))),
+      accounts: rows.map((row) => asAccount(row, now, byMember.get(row.incarnation))),
       chores: rules.map(asChore).filter((rule) => rule.eligible || rule.amountMinor > 0),
     };
   });
 
   const candidates = Effect.fn(function* (current: Effect.Success<ReturnType<typeof readAccount>>) {
-    const { row, account, schedule } = current;
+    const { row, account, schedule, now } = current;
 
     const posted = yield* sql<{ readonly earning_id: string }>`
       SELECT earning_id FROM ${entries}
@@ -218,7 +231,6 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
     `;
 
     const postedIds = new Set(posted.map((entry) => entry.earning_id));
-    const now = yield* Clock.currentTimeMillis;
 
     const weekly = weeklyCandidates(
       account,
@@ -232,7 +244,7 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
 
     const choresDue = yield* sql<OfferRow>`
       SELECT o.id, c.task_id, o.occurrence_key, o.part_of_day, o.task_title, o.completed_at,
-        o.completion_version, o.amount_minor
+        o.completion_version, o.completion_zone, o.amount_minor
       FROM ${offers} o JOIN ${chores} c ON c.incarnation = o.task_incarnation
       JOIN (${live}) r ON r.task_id = c.task_id AND r.occurrence_key = o.occurrence_key
         AND r.part_of_day = o.part_of_day AND r.completion_version = o.completion_version
@@ -242,18 +254,26 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
 
     const bonus = choresDue
       .filter((offer) => !postedIds.has(offer.id))
-      .map((offer): AllowanceCandidate => ({
-        id: offer.id,
-        version: offer.completion_version,
-        amountMinor: offer.amount_minor,
-        source: ChoreAllowanceSource.make({
+      .map((offer): AllowanceCandidate => {
+        const completion = {
           taskId: offer.task_id,
           taskTitle: offer.task_title,
           occurrenceKey: offer.occurrence_key,
           partOfDay: offer.part_of_day === "" ? null : offer.part_of_day,
           completedAt: offer.completed_at,
-        }),
-      }));
+        };
+
+        return {
+          id: offer.id,
+          version: offer.completion_version,
+          amountMinor: offer.amount_minor,
+          source: ChoreAllowanceSource.make(
+            offer.completion_zone === null
+              ? completion
+              : { ...completion, completionTimeZone: offer.completion_zone },
+          ),
+        };
+      });
 
     return [...weekly, ...bonus].map((candidate) => ({
       ...candidate,

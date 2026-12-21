@@ -1,19 +1,24 @@
 # Household allowances
 
 Allowances track what the household owes and what it has already paid in
-person or elsewhere. The ledger uses integer minor units. Use one currency
-throughout the household and enter, for example, 250 for 2.50 in a currency
-with two decimal places. Task stars and rewards retain their own balances.
+person or elsewhere. Use one household bookkeeping unit. A displayed amount
+of 2.50 is stored and sent to the HTTP API and MCP tools as 250 integer
+hundredths. Task stars and rewards retain their own balances.
 
 Set a weekly rate for each member. A new rate starts next Monday in the
 member's allowance schedule zone. The first positive rate saves the current
 household time zone, with UTC as the fallback. Subsequent device or household
 zone changes leave that schedule in its saved zone. Weeks run Monday to Sunday
-and appear in review after they close. A zero rate stops creating future
+and appear in review at the start of the following Monday.
+The API shows the next rate’s start and first payable dates in
+`weekly.nextEffectiveFrom` and `weekly.nextPayableFrom`. If the reviewed
+start date rolls over before a save, read the new dates and try again. A zero rate stops creating future
 weekly earnings. Each closed week keeps the rate that applied to it.
 
 Select a bonus for a chore with named personal slots. The first eligible
-done completion captures the title and amount. Shared slots, skips and
+done completion captures the title and amount. Each completion records its
+board time zone along with the instant and slot. Older bonus entries can lack
+the board zone, in which case UTC is the available display zone. Shared slots, skips and
 completions made before a bonus was configured earn no bonus. Undo removes
 the candidate from review. Completing the same slot again with bonuses
 enabled can restore an unposted candidate at its original rate. Each member

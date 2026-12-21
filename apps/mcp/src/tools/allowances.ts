@@ -15,7 +15,7 @@ const posting = {
 };
 
 const rate =
-  "Nonnegative integer minor units in the household's chosen currency. Zero disables the rate.";
+  "Nonnegative integer hundredths of the household bookkeeping unit. Send 250 for 2.50. Zero disables the rate.";
 
 export const allowanceTools = [
   allowance("list", "allowances_list", {
@@ -23,7 +23,7 @@ export const allowanceTools = [
   }),
   allowance("review", "allowances_review", {
     description:
-      "Review closed weeks and verified personal chore completions awaiting approval for one member.",
+      "Review closed weeks and verified personal chore completions awaiting approval for one member. Identify chores by their board-zone completion time and slot.",
   }),
   allowance("history", "allowances_history", {
     description: "Read posted earnings, payments and corrections with original details.",
@@ -33,7 +33,8 @@ export const allowanceTools = [
     description:
       "Set a member's weekly allowance rate starting next Monday in their saved schedule zone.",
     fields: {
-      version: "Account weekly.version from allowances_list or allowances_review.",
+      version:
+        "Account weekly.version from allowances_list or allowances_review. Review nextEffectiveFrom and nextPayableFrom before saving.",
       amountMinor: rate,
     },
     destructive: true,
@@ -59,7 +60,7 @@ export const allowanceTools = [
     fields: {
       ...confirmation,
       balanceVersion: "The account balanceVersion from allowances_review or allowances_list.",
-      amountMinor: "The positive balanceMinor reviewed with the user.",
+      amountMinor: "The reviewed positive balanceMinor in integer hundredths. Show 250 as 2.50.",
     },
     destructive: true,
     ...posting,

@@ -20,7 +20,7 @@ import {
   allowanceRatesTable,
   allowanceReceiptsTable,
 } from "./migration.ts";
-import { allowanceReads, decodeEntry, weekStart } from "./read.ts";
+import { allowanceReads, decodeEntry } from "./read.ts";
 
 type Posting =
   | typeof AllowanceApproval.Type
@@ -70,8 +70,7 @@ const make = Effect.gen(function* () {
 
       if (current.amountMinor === amountMinor) return account;
 
-      const now = yield* Clock.currentTimeMillis;
-      const start = weekStart(now, current.timeZone).add({ weeks: 1 }).toString();
+      const start = current.nextEffectiveFrom;
 
       yield* sql`UPDATE ${accounts} SET time_zone = ${current.timeZone} WHERE member_id = ${id}`;
       yield* sql`INSERT INTO ${rates} (member_incarnation, effective_from, amount_minor, version)

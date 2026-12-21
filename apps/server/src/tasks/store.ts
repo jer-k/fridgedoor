@@ -778,7 +778,7 @@ const makeTaskStore = Effect.gen(function* () {
           task_id, occurrence_key, part_of_day, member_id, completion_version, recognition_version
         ) VALUES (${taskId}, ${occurrenceKey}, ${part}, ${slot},
           ${completionVersion}, ${SecureRandom.uuidV4Unsafe()})`;
-        yield* recordAllowanceCompletion(sql, task, key, at.toString(), completionVersion);
+        yield* recordAllowanceCompletion(sql, task, key, at.toString(), zone, completionVersion);
       } else if (slot !== "" && existing?.status === "done") {
         yield* reviseSlotBalance();
         yield* sql`DELETE FROM ${recognition} WHERE task_id = ${taskId}

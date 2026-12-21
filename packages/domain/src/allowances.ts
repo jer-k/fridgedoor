@@ -20,13 +20,14 @@ export const WeeklyAllowanceSource = Schema.TaggedStruct("Weekly", {
   timeZone: TimeZone,
 });
 
-/** The title, slot and completion instant captured for a chore bonus. */
+/** The title, slot and completion instant captured for a chore bonus. Older records can lack a board zone. */
 export const ChoreAllowanceSource = Schema.TaggedStruct("Chore", {
   taskId: Id,
   taskTitle: Schema.String,
   occurrenceKey: Id,
   partOfDay: Schema.NullOr(PartOfDay),
   completedAt: Schema.String,
+  completionTimeZone: Schema.optionalKey(TimeZone),
 });
 
 const earningSource = Schema.Union([WeeklyAllowanceSource, ChoreAllowanceSource]);
@@ -79,6 +80,8 @@ export const AllowanceAccount = Schema.Struct({
   weekly: Schema.Struct({
     amountMinor: rate,
     effectiveFrom: Schema.NullOr(DateString),
+    nextEffectiveFrom: DateString,
+    nextPayableFrom: DateString,
     timeZone: TimeZone,
     version: Version,
   }),
