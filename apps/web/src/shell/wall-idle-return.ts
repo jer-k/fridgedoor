@@ -46,6 +46,7 @@ const Model = Schema.Struct({
   availability: Schema.NullOr(Availability),
   window: Schema.NullOr(WindowSample),
   generation: Schema.Natural,
+  checking: Schema.Boolean,
   overlay: Overlay,
 });
 
@@ -380,17 +381,20 @@ class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallI
       }) {
         const done = (overlay: typeof Overlay.Type) => Message.FinishedIdleCheck({ key, overlay });
 
-        if (
-          router === undefined ||
+        if (router === undefined) return done(null);
+
+        const unavailable = () =>
           router.location().seq !== sequence ||
           router.blocked() ||
           document.visibilityState !== "visible" ||
           document.querySelector(".app :active") !== null ||
-          hasBlocker()
-        )
-          return done(null);
+          hasBlocker();
+
+        if (unavailable()) return done(null);
 
         const now = yield* Clock.currentTimeMillis;
+
+        if (unavailable()) return done(null);
 
         const night =
           schedule !== null && schedule.id === readDisplayId() && isNightScheduled(schedule, now);
@@ -438,7 +442,7 @@ export const WallIdleReturnNoDeps = Html.component({
   events: WallDisplayEvents,
   restore: false,
 }).make({
-  init: () => ({ availability: null, window: null, generation: 0, overlay: null }),
+  init: () => ({ availability: null, window: null, generation: 0, checking: false, overlay: null }),
   subscriptions: ({ props, model }) => {
     const href = wallOrigin(props.route);
 
@@ -467,6 +471,10 @@ export const WallIdleReturnNoDeps = Html.component({
       if (wallOrigin($.props.route) !== availability.href) return $.model;
 
       const { model } = $;
+
+      if (model.availability !== null && sameAvailability(model.availability, availability))
+        return model;
+
       const window = scheduledWindow(availability)?.key === model.window?.key ? model.window : null;
       const next = { ...model, availability, window };
       const previousPhotos = showingScreensaver(model);
@@ -481,32 +489,50 @@ export const WallIdleReturnNoDeps = Html.component({
 
       const stillDimmed = model.overlay === "night" && idleMode(next) === "night";
 
-      return $.evolve({
+      const observed = $.evolve({
         availability,
         window,
         overlay: sameVisit && (samePhotos || stillDimmed) ? model.overlay : null,
       });
+
+      return model.checking
+        ? observed
+            .evolve({ checking: false, generation: model.generation + 1 })
+            .run(Command.interrupt(CheckWallIdle))
+        : observed;
     },
     SampledNightWindow: ($, { key, active }) => {
-      if (scheduledWindow($.model.availability)?.key !== key) return $.model;
+      const { model } = $;
+
+      if (
+        scheduledWindow(model.availability)?.key !== key ||
+        (model.window?.key === key && model.window.active === active)
+      )
+        return model;
 
       const window = { key, active };
-      const mode = idleMode({ ...$.model, window });
-      const current = $.model.overlay;
+      const mode = idleMode({ ...model, window });
+      const current = model.overlay;
 
-      if (mode === "night" && current === "screensaver") {
-        return $.evolve({ window, overlay: "night" });
-      }
+      const overlay =
+        mode === "night" && current === "screensaver" ? "night" : mode === current ? current : null;
 
-      return $.evolve({ window, overlay: mode === current ? current : null });
+      const sampled = $.evolve({ window, overlay });
+
+      return model.checking
+        ? sampled
+            .evolve({ checking: false, generation: model.generation + 1 })
+            .run(Command.interrupt(CheckWallIdle))
+        : sampled;
     },
     BecameIdle: ($, { key }) => {
       const session = idleSession($.model, $.props.route);
       const { route } = $.props;
 
-      if (session?.key !== key || AppRoute.guards.NotFound(route)) return $.model;
+      if ($.model.checking || session?.key !== key || AppRoute.guards.NotFound(route))
+        return $.model;
 
-      return $.run(
+      return $.evolve({ checking: true }).run(
         CheckWallIdle.make({
           key,
           sequence: session.availability.sequence,
@@ -519,14 +545,16 @@ export const WallIdleReturnNoDeps = Html.component({
       );
     },
     FinishedIdleCheck: ($, { key, overlay }) => {
-      if (idleSession($.model, $.props.route)?.key !== key) return $.model;
+      if (!$.model.checking || idleSession($.model, $.props.route)?.key !== key) return $.model;
 
-      return $.evolve({ overlay, generation: $.model.generation + 1 });
+      return $.evolve({ overlay, checking: false, generation: $.model.generation + 1 });
     },
     WokeDisplay: ($) => {
-      const next = $.evolve({ overlay: null, generation: $.model.generation + 1 });
+      const { model } = $;
+      const woken = $.evolve({ overlay: null, checking: false, generation: model.generation + 1 });
+      const next = model.checking ? woken.run(Command.interrupt(CheckWallIdle)) : woken;
 
-      return $.model.overlay !== null ? next.emit(WallDisplayEvents.Woke()) : next;
+      return model.overlay !== null ? next.emit(WallDisplayEvents.Woke()) : next;
     },
   },
   parts: (p, model) => {
