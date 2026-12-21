@@ -4,7 +4,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { KeepReminderFocus } from "../../src/reminders/reminder-focus.ts";
+import { KeepPanelFocus } from "../../src/components/keep-panel-focus.ts";
 import {
   ActOnReminder,
   ReminderInboxMessage,
@@ -29,7 +29,7 @@ it.effect(
 
       scene
         .loaded("settings", overnightSettings)
-        .expectMount(KeepReminderFocus({ controls: ["lead", "quiet"] }))
+        .expectMount(KeepPanelFocus({ controls: ["lead", "quiet"] }))
         .type(lead, "45");
       scene.loaded("settings", { ...overnightSettings, version: 2, eventLeadMinutes: 60 });
       scene.expect(lead).toHaveValue("45");
@@ -47,7 +47,7 @@ it.effect("saves opt-in with the observed revision and keeps choices after a fai
 
     scene
       .loaded("settings", defaultSettings)
-      .expectMount(KeepReminderFocus({ controls: ["lead"] }))
+      .expectMount(KeepPanelFocus({ controls: ["lead"] }))
       .click(toggle)
       .click(save);
     expect(scene.pending[0]?.command.args).toMatchObject({
@@ -83,7 +83,7 @@ it.effect("retries the same reminder operation and removes completed peer remind
 
     const controls = activeInbox.items.map(({ reminderId }) => reminderId);
 
-    scene.loaded("inbox", activeInbox).expectMount(KeepReminderFocus({ controls })).click(chore);
+    scene.loaded("inbox", activeInbox).expectMount(KeepPanelFocus({ controls })).click(chore);
     expect(scene.pending[0]?.command.args).toMatchObject({
       action: "dismiss",
       version: null,
@@ -101,7 +101,7 @@ it.effect("retries the same reminder operation and removes completed peer remind
     );
     scene
       .loaded("inbox", activeInbox)
-      .expectMount(KeepReminderFocus({ controls: [...controls, "refresh", "retry-action"] }));
+      .expectMount(KeepPanelFocus({ controls: [...controls, "refresh", "retry-action"] }));
     scene.click(HtmlLocator.role("button", { name: "Retry action" }));
     expect(scene.pending[0]?.command.args).toMatchObject({
       operationId,
@@ -114,7 +114,7 @@ it.effect("retries the same reminder operation and removes completed peer remind
     );
     scene
       .loaded("inbox", { ...activeInbox, items: [] })
-      .expectMount(KeepReminderFocus({ controls: [] }));
+      .expectMount(KeepPanelFocus({ controls: [] }));
     scene.expect(chore).toBeAbsent();
   }),
 );
@@ -126,14 +126,14 @@ it.effect("hides stale rows after a failed read and restores fresh rows on recov
 
     const controls = activeInbox.items.map(({ reminderId }) => reminderId);
 
-    scene.loaded("inbox", activeInbox).expectMount(KeepReminderFocus({ controls }));
+    scene.loaded("inbox", activeInbox).expectMount(KeepPanelFocus({ controls }));
     scene.expect(chore).toExist();
     scene
       .loadFailed("inbox", new ReminderReadFailed())
-      .expectMount(KeepReminderFocus({ controls: ["refresh"] }));
+      .expectMount(KeepPanelFocus({ controls: ["refresh"] }));
     scene.expect(chore).toBeAbsent();
     scene.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t load reminders.");
-    scene.loaded("inbox", activeInbox).expectMount(KeepReminderFocus({ controls }));
+    scene.loaded("inbox", activeInbox).expectMount(KeepPanelFocus({ controls }));
     scene.expect(chore).toExist();
   }),
 );
@@ -155,7 +155,7 @@ it.effect("names same-title actions by their start times in the effective zone",
 
     scene
       .loaded("inbox", { ...activeInbox, items: sameTitle })
-      .expectMount(KeepReminderFocus({ controls }));
+      .expectMount(KeepPanelFocus({ controls }));
     scene.expect(first).toExist();
     scene.expect(second).toExist();
     scene.click(first);
@@ -169,7 +169,7 @@ it.effect("names same-title actions by their start times in the effective zone",
     );
     scene
       .loaded("inbox", { ...activeInbox, items: [later] })
-      .expectMount(KeepReminderFocus({ controls: [later.reminderId] }));
+      .expectMount(KeepPanelFocus({ controls: [later.reminderId] }));
     scene.expect(first).toBeAbsent();
     scene.expect(second).toExist();
   }),

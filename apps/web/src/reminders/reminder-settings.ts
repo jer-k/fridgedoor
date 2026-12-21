@@ -9,7 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
-import { KeepReminderFocus } from "./reminder-focus.ts";
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import "./reminders.css";
 
 const Draft = Schema.Struct({
@@ -238,7 +238,7 @@ export const ReminderSettingsNoDeps = Html.component({
       .attr("aria-labelledby", heading)
       .attr("tabindex", "-1")
       .onMount(
-        KeepReminderFocus({
+        KeepPanelFocus({
           controls: [
             ...(AsyncResult.isFailure(result) ? ["retry"] : []),
             ...(saving ? ["saving"] : []),

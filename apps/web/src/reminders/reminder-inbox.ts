@@ -11,7 +11,7 @@ import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
-import { KeepReminderFocus } from "./reminder-focus.ts";
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import "./reminders.css";
 
 const Attempt = Schema.Struct({
@@ -277,7 +277,7 @@ export const ReminderInboxNoDeps = Html.component({
         "data-empty": visible ? undefined : "",
         tabindex: "-1",
       })
-      .onMount(KeepReminderFocus({ controls }))
+      .onMount(KeepPanelFocus({ controls }))
       .children(
         h.div
           .class("reminder-announcement")

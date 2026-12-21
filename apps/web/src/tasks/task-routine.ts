@@ -1,5 +1,6 @@
 import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { MemberAvatar } from "#components/member-avatar";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences, ReadTaskStreaks } from "#queries/task-board";
@@ -12,9 +13,9 @@ import {
   type VersionedTaskRoutine as RoutineData,
   type VersionedTaskRoutineStep as RoutineStep,
 } from "@fridgedoor/domain/tasks";
-import { Clock, Effect, Layer, Schema, Stream } from "effect";
+import { Clock, Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
 import {
@@ -105,6 +106,17 @@ const currentResult = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
 const routineQueries = [ListMembers, GetTaskRoutine, ReadTaskStreaks];
 
 const sameWriteScope = Schema.toEquivalence(WriteScope);
+
+const protectRoutineWrite = Subscription.make(
+  "task-routine-write",
+  Stream.callback<never>(() =>
+    Effect.serviceOption(Router.Router).pipe(
+      Effect.flatMap((router) =>
+        Option.isSome(router) ? router.value.block("task-routine-write") : Effect.void,
+      ),
+    ),
+  ),
+);
 
 export class RefreshRoutine extends Command.Service<RefreshRoutine>()("tasks/RefreshRoutine", {
   invalidates: () => routineQueries,
@@ -341,7 +353,8 @@ export const TaskRoutineNoDeps = Routine.make({
     RequestedRefresh: ($) => $.run(RefreshRoutine.make()),
     IgnoredRepeat: ($) => $.model,
   },
-  subscriptions: () => [
+  subscriptions: ({ model }) => [
+    model.pending !== null && protectRoutineWrite,
     Subscription.make("opened-routine", true, () =>
       Stream.make(TaskRoutineMessage.RequestedRefresh()),
     ),
@@ -374,6 +387,15 @@ export const TaskRoutineNoDeps = Routine.make({
     const next = data?.next ?? null;
     const finishedSteps = data?.steps.filter(finished) ?? [];
     const { finished: finishedCount, total } = data?.progress ?? { finished: 0, total: 0 };
+    const headingId = h.id("routine-heading");
+
+    const controls = [
+      ...(selected === undefined
+        ? memberList.map(({ id }) => `person:${id}`)
+        : [`change:${selected.id}`]),
+      ...(current === null ? [] : [`done:${current.occurrence.id}`]),
+      ...finishedSteps.map(({ occurrence }) => `undo:${occurrence.id}`),
+    ];
 
     const issue =
       model.error?.day === day && model.error?.memberId === selected?.id
@@ -518,9 +540,19 @@ export const TaskRoutineNoDeps = Routine.make({
 
     return h.section
       .class("routine-panel")
-      .attr("data-density", density)
+      .attrs({
+        "data-density": density,
+        "aria-labelledby": headingId,
+        id: h.id("routine-panel"),
+        tabindex: "-1",
+        "data-screensaver-return": "",
+      })
+      .onMount(KeepPanelFocus({ controls, fallbackId: headingId }))
       .children(
-        h.h2.class("routine-heading").children("Today’s routine"),
+        h.h2
+          .class("routine-heading")
+          .attrs({ id: headingId, tabindex: "-1" })
+          .children("Today’s routine"),
         selected === undefined
           ? null
           : h.div.class("routine-person").children(

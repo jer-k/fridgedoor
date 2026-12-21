@@ -841,6 +841,12 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
   await page.getByRole("tab", { name: "My routine", exact: true }).tap();
   const routine = page.getByRole("tabpanel", { name: "My routine" });
+  const heading = routine.getByRole("heading", { name: "Today’s routine" });
+
+  const today = page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Today", exact: true });
+
   const mark = routine.getByRole("button", { name: `Mark ${title} done` });
   const undo = routine.getByRole("button", { name: `Undo ${title} (Morning)`, exact: true });
   const changed = routine.getByRole("alert").filter({ hasText: "Your steps changed." });
@@ -870,6 +876,9 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   try {
     await mark.tap();
     await beforePreflight.request;
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
+    await expect(routine.getByText("Saving your step…")).toBeVisible();
     await expect(await request.put(writeUrl, { data: { ...target, status: "done" } })).toBeOK();
     expect((await request.delete(undoUrl)).status()).toBe(204);
   } finally {
@@ -878,6 +887,7 @@ test("requires a fresh routine action when the displayed revisions change", asyn
 
   await expect(changed).toBeVisible();
   await expect(mark).toBeEnabled();
+  await expect(today).toBeFocused();
   expect(writes).toHaveLength(0);
   const restored = readRoutine(await (await preflightRead).json()).current;
   expect(restored?.occurrence.id).toBe(initial.current?.occurrence.id);
@@ -885,8 +895,20 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   expect(restored?.slot.slotVersion).not.toBe(initial.current?.slot.slotVersion);
   expect(await (await request.get(recognitionUrl)).json()).toEqual([]);
 
-  await mark.tap();
+  const beforeRetry = await holdNextRoutineRequest(page, routineUrl);
+
+  try {
+    await mark.press("Enter");
+    await beforeRetry.request;
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
+    await mark.focus();
+  } finally {
+    beforeRetry.release();
+  }
+
   await expect(undo).toBeEnabled();
+  await expect(heading).toBeFocused();
   const completed = readRoutine(await (await request.get(routineUrl)).json()).steps[0];
   expect(completed?.slot.status).toBe("done");
   expect(writes).toHaveLength(1);
@@ -902,6 +924,8 @@ test("requires a fresh routine action when the displayed revisions change", asyn
     const sent = await beforeUndo.request;
     const query = new URL(sent.url()).searchParams;
     expect(sent.method()).toBe("DELETE");
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
     expect(query.get("expectedPersonalSlot")).toBe(memberId);
     expect(readGuard(query.get("guard"))).toMatchObject({
       taskVersion: completed?.occurrence.taskVersion,
@@ -920,8 +944,9 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   await expect(undo).toBeEnabled();
   expect(await (await request.get(recognitionUrl)).json()).toHaveLength(1);
 
-  await undo.tap();
+  await undo.press("Enter");
   await expect(mark).toBeEnabled();
+  await expect(heading).toBeFocused();
   const pending = readRoutine(await (await request.get(routineUrl)).json()).current;
   expect(pending?.slot.at).toBeNull();
 
@@ -936,6 +961,8 @@ test("requires a fresh routine action when the displayed revisions change", asyn
     const sent = await beforeDone.request;
     const query = new URL(sent.url()).searchParams;
     expect(sent.method()).toBe("PUT");
+    await today.press("Enter");
+    await expect(page).toHaveURL(`${origin}/tasks?view=by-time-of-day`);
     expect(query.get("expectedPersonalSlot")).toBe(memberId);
     expect(readGuard(query.get("guard"))).toMatchObject({
       taskVersion: pending?.occurrence.taskVersion,
@@ -975,6 +1002,8 @@ test("requires a fresh routine action when the displayed revisions change", asyn
       writes.map((sent) => readGuard(new URL(sent.url()).searchParams.get("guard")).operationId),
     ).size,
   ).toBe(writes.length);
+  await today.press("Enter");
+  await expect(page).toHaveURL(`${origin}/today?view=by-time-of-day`);
 });
 
 for (const change of ["roster reflow", "action change", "task removal", "cancellation"] as const) {
