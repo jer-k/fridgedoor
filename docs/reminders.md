@@ -1,0 +1,39 @@
+# In-app reminders
+
+Reminders are off until enabled for a display in Settings → Display. A
+browser profile has its own Display ID, including on phones and tablets.
+Tabs using the same ID share settings, snoozes and dismissals. Reminders
+appear in the open app.
+
+- Upcoming timed events use a configurable lead time between 1 minute and
+  24 hours. They expire when the event starts.
+- Time to leave uses the event's existing travel minutes. A departure can
+  be due the day before the event. It expires when the event starts.
+- Chores appear when due while any completion slot remains unfinished.
+  Chores without a time appear at 9 a.m., noon or 6 p.m. for morning,
+  afternoon and evening. A chore without a part of day uses 9 a.m.
+- Quiet hours follow the display's device clock and may run overnight.
+  The household zone governs calendar and chore dates when configured.
+  Without it, those schedules also use the display zone. Quiet hours
+  suppress display, so an item can appear after quiet hours if still due.
+- A snooze lasts ten minutes. A dismissal hides that occurrence reminder
+  on the current display. Completing a chore or cancelling or moving an
+  event removes its old reminder. Editing an event's title leaves its
+  reminder identity intact.
+
+## HTTP API
+
+All paths below begin with `/api/displays/:id/reminders`. Use the lowercase
+UUID v4 Display ID from the target browser.
+
+| Method and suffix          | Request and response                                                                                                                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /settings`            | Settings and revision. A display with no settings returns revision 0 and `enabled: false`.                                                                                                                                                             |
+| `PUT /settings`            | Replace `enabled`, `eventLeadMinutes` (number or null), `departures`, `chores` and `quietHours` (`{ start, end }` in HH:mm or null) using the observed `version`. Identical retries return the saved settings.                                         |
+| `GET`                      | Pass `timeZone` for the display's device zone. Returns `items`, the effective schedule `timeZone` and whether the display is in `quiet` hours. Each item contains `reminderId`, nullable `version`, `kind`, `title`, `dueAt` and nullable `expiresAt`. |
+| `POST /:reminderId/action` | Pass the same `timeZone`, the item's observed `version`, `action` (`snooze` or `dismiss`) and a fresh lowercase UUID v4 `operationId`. Returns the accepted action, its revision and the original `snoozedUntil` (null for dismissal).                 |
+
+A conflict returns 409. Refetch and review before issuing a new write.
+An exact action retry returns its saved receipt after restart, expiration
+or a later action. Reusing an accepted UUID with different arguments
+returns 409. The API serves reminder responses with `Cache-Control: no-store`.

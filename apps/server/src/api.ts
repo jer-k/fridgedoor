@@ -43,6 +43,9 @@ import { ListsHandlers, ListTemplatesHandlers } from "./lists/api.ts";
 import { ListStore } from "./lists/store.ts";
 import { MembersHandlers } from "./members/api.ts";
 import { MemberStore } from "./members/store.ts";
+import { RemindersHandlers } from "./reminders/api.ts";
+import { ReminderService } from "./reminders/service.ts";
+import { ReminderStore } from "./reminders/store.ts";
 import { RewardsHandlers } from "./rewards/api.ts";
 import { RewardsStore } from "./rewards/store.ts";
 import { SystemHandlers } from "./system/api.ts";
@@ -69,6 +72,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     TaskViewsHandlers,
     TaskRecognitionHandlers,
     RewardsHandlers,
+    RemindersHandlers,
     ListsHandlers,
     ListTemplatesHandlers,
     DinnersHandlers,
@@ -80,7 +84,8 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     AnnouncementsHandlers,
     HttpServer.layerServices,
   ]),
-  Layer.provide(CalendarService.layer),
+  Layer.provide([CalendarService.layer, ReminderService.layer]),
+  Layer.provide(ReminderStore.layer),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(DeparturePreparationStore.layer),
   Layer.provide([HouseholdCalendarStore.layer, MemberStore.layer]),

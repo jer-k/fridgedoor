@@ -1,3 +1,4 @@
+import { migrateReminders } from "../reminders/migration.ts";
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -547,4 +548,5 @@ export const migrations = {
     yield* sql`INSERT INTO ${table} (singleton, time_zone, version) VALUES (1, NULL, 0)`;
   }),
   "29_member_rewards": migrateRewards(membersTable),
+  "30_reminders": migrateReminders,
 };
