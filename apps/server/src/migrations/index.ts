@@ -1,10 +1,10 @@
-import { migrateReminders } from "../reminders/migration.ts";
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { migrateAnnouncements } from "../announcements/migration.ts";
 import { migrateWeekGroceriesReceipts } from "../dinners/groceries-migration.ts";
 import { migrateDisplayScreensavers } from "../displays/screensaver-migration.ts";
+import { migrateReminders } from "../reminders/migration.ts";
 import { migrateRewards } from "../rewards/migration.ts";
 import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
@@ -549,4 +549,19 @@ export const migrations = {
   }),
   "29_member_rewards": migrateRewards(membersTable),
   "30_reminders": migrateReminders,
+  "31_task_incarnations": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const tasks = sql(tasksTable);
+    yield* sql`ALTER TABLE ${tasks} ADD COLUMN incarnation TEXT`;
+    yield* sql`UPDATE ${tasks} SET incarnation = 'existing:' || id`;
+    yield* sql.onDialectOrElse({
+      pg: () =>
+        sql`ALTER TABLE ${tasks} ALTER COLUMN incarnation SET DEFAULT gen_random_uuid()::text`,
+      orElse: () => sql`CREATE TRIGGER ${sql("fridgedoor_task_incarnation")}
+        AFTER INSERT ON ${tasks} WHEN NEW.incarnation IS NULL
+        BEGIN
+          UPDATE ${tasks} SET incarnation = lower(hex(randomblob(16))) WHERE id = NEW.id;
+        END`,
+    });
+  }),
 };

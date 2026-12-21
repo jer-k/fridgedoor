@@ -272,20 +272,22 @@ test.describe("shared workerd roster", () => {
     const taskId = crypto.randomUUID();
     const title = "Water herbs " + taskId;
 
-    const task = await request.post("/api/tasks", {
-      data: {
-        id: taskId,
-        title,
-        assignees: [],
-        partsOfDay: [],
-        schedule: OnceSchedule.make({ due: DateValue.make({ value: "2020-01-01" }) }),
-        completion: "each",
-        position: 0,
-      },
-    });
+    const createTask = () =>
+      request.post("/api/tasks", {
+        data: {
+          id: taskId,
+          title,
+          assignees: [],
+          partsOfDay: [],
+          schedule: OnceSchedule.make({ due: DateValue.make({ value: "2020-01-01" }) }),
+          completion: "each",
+          position: 0,
+        },
+      });
 
+    const task = await createTask();
     expect(task.status()).toBe(201);
-    const { version } = await task.json();
+    let { version } = await task.json();
     const params = { timeZone: "UTC" };
 
     try {
@@ -355,6 +357,24 @@ test.describe("shared workerd roster", () => {
       expect(await (await request.post(action, { params, data: writes[winner] })).json()).toEqual(
         receipt,
       );
+      expect((await request.delete(`/api/tasks/${taskId}`, { params: { version } })).ok()).toBe(
+        true,
+      );
+      const replacement = await createTask();
+      expect(replacement.status()).toBe(201);
+      version = (await replacement.json()).version;
+      const replacementItem = (await inbox(other)).find((entry) => entry.title === title);
+      expect(replacementItem).toEqual(expect.objectContaining(item));
+      expect(replacementItem?.reminderId).not.toBe(reminder.reminderId);
+      expect(await (await sendSnooze()).json()).toEqual(accepted);
+
+      const stale = await request.post(otherAction, {
+        params,
+        data: { ...snooze, operationId: crypto.randomUUID() },
+      });
+
+      expect(stale.status()).toBe(409);
+      expect(await inbox(other)).toContainEqual(replacementItem);
     } finally {
       await request.delete(`/api/tasks/${taskId}`, { params: { version } });
     }

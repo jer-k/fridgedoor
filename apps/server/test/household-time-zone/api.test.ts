@@ -197,7 +197,12 @@ describe.each([
           yield* sql`INSERT INTO ${sql(dinnersTable)} (date, text, version)
           VALUES ('2026-12-01', 'Soup', 'dinner-1')`;
 
-          return yield* history;
+          const snapshot = yield* history;
+
+          return {
+            ...snapshot,
+            tasks: snapshot.tasks.map((row) => ({ ...row, incarnation: "existing:plants" })),
+          };
         }).pipe(Effect.provide(clientLayer(url)));
 
         yield* Effect.gen(function* () {

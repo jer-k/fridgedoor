@@ -72,10 +72,11 @@ const encodeView = Schema.encodeEffect(viewData);
 
 interface TaskRow extends VersionedRow {
   readonly member_id: string | null;
+  readonly incarnation: string;
 }
 
 interface TaskRead {
-  readonly row: VersionedRow;
+  readonly row: TaskRow;
   readonly assignees: string[];
 }
 
@@ -214,7 +215,7 @@ const makeTaskStore = Effect.gen(function* () {
     transact(Effect.tap(operation, () => notify));
 
   const taskRows = (filter: Statement.Fragment) => sql<TaskRow>`
-    SELECT t.id, t.data, t.version, a.member_id
+    SELECT t.id, t.data, t.version, a.member_id, t.incarnation
     FROM ${tasks} t LEFT JOIN ${assignees} a ON t.id = a.task_id
     ${filter} ORDER BY t.id, a.position
   `;
@@ -441,7 +442,7 @@ const makeTaskStore = Effect.gen(function* () {
             ? rangedCycleRows(task.id, range.from, range.to)
             : completionRows(task.id, sql`occurrence_key IN (${selectIds(sql, keys)})`);
 
-          return { task, occurrences: project(rows) };
+          return { task, incarnation: entry.row.incarnation, occurrences: project(rows) };
         }),
       );
 
@@ -449,6 +450,19 @@ const makeTaskStore = Effect.gen(function* () {
     },
     Effect.catchTag("SchemaError", Effect.die),
   );
+
+  const reminderOccurrences = Effect.fn(function* ({
+    from,
+    to,
+    timeZone,
+  }: typeof TaskOccurrenceQuery.Type) {
+    const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
+    const groups = yield* readOccurrenceGroups(range, undefined);
+
+    return groups.flatMap(({ incarnation, occurrences }) =>
+      occurrences.map((occurrence) => ({ incarnation, occurrence })),
+    );
+  }, readOccurrenceSnapshot);
 
   const readPositionedOccurrences = Effect.fn(function* (
     ...args: Parameters<typeof readOccurrenceGroups>
@@ -941,6 +955,7 @@ const makeTaskStore = Effect.gen(function* () {
     removeTask,
     occurrences,
     preparationOccurrences,
+    reminderOccurrences,
     getLockedTask,
     routine,
     streaks: (query: TaskStreaksQuery) => readTaskStreaks(sql, query),

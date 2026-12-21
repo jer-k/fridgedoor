@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apiLayer } from "../../src/api.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
-import { displaysTable, migrations } from "../../src/migrations/index.ts";
+import { displaysTable, migrations, tasksTable } from "../../src/migrations/index.ts";
 import { clientLayer, layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { isolatedPostgresUrl } from "../isolated-postgres.ts";
@@ -94,6 +94,83 @@ describe.each([
   { dialect: "SQLite", database: sqlite },
   ...(pg === undefined ? [] : [{ dialect: "Postgres", database: isolatedPostgresUrl(pg) }]),
 ])("Reminders HTTP on $dialect", ({ database }) => {
+  it.effect("keeps a dismissal across renames but releases it when the task ID is reused", () =>
+    Effect.gen(function* () {
+      const url = yield* database;
+      const params = { id: uuid() };
+      const taskId = "reused";
+
+      const data = {
+        title: "Water herbs",
+        schedule: OnceSchedule.make({}),
+        partsOfDay: [],
+        completion: "any" as const,
+        position: 0,
+      };
+
+      const details = { ...data, assignees: [] };
+      const version = uuid();
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`INSERT INTO ${sql(tasksTable)} (id, data, version)
+          VALUES (${taskId}, ${JSON.stringify(data)}, ${version})`;
+      }).pipe(Effect.provide(layerUrl(url)));
+
+      const { dismiss, receipt, before } = yield* Effect.gen(function* () {
+        const { reminders } = yield* client;
+        yield* reminders.updateSettings({ params, payload: settings });
+        const list = reminders.list({ params, query: utcZone });
+        const [before] = (yield* list).items;
+        assert.isDefined(before);
+
+        const dismiss = {
+          params: { ...params, reminderId: before.reminderId },
+          query: utcZone,
+          payload: { version: null, operationId: uuid(), action: "dismiss" as const },
+        };
+
+        const receipt = yield* reminders.act(dismiss);
+
+        return { dismiss, receipt, before };
+      }).pipe(Effect.provide(testServer(url, summerMorning).server));
+
+      const renamed = { ...data, title: "Water basil" };
+      const nextVersion = uuid();
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE ${sql(tasksTable)} SET data = ${JSON.stringify(renamed)}, version = ${nextVersion}
+          WHERE id = ${taskId}`;
+      }).pipe(Effect.provide(clientLayer(url)));
+      yield* Effect.gen(function* () {
+        const { tasks, reminders } = yield* client;
+        const list = reminders.list({ params, query: utcZone });
+        assert.deepEqual((yield* list).items, []);
+        yield* tasks.reorder({ payload: [{ id: taskId, version: nextVersion, position: 2 }] });
+        const task = yield* tasks.get({ params: { taskId } });
+        assert.equal(task.title, renamed.title);
+        assert.notEqual(task.version, nextVersion);
+        assert.deepEqual((yield* list).items, []);
+        yield* tasks.remove({ params: { taskId }, query: { version: task.version } });
+        yield* tasks.create({ payload: { ...details, id: taskId, title: "Feed fish" } });
+        const [replacement] = (yield* list).items;
+        assert.isDefined(replacement);
+        assert.equal(replacement.title, "Feed fish");
+        assert.notEqual(replacement.reminderId, before.reminderId);
+        assert.deepEqual(yield* reminders.act(dismiss), receipt);
+
+        const stale = yield* Effect.result(
+          reminders.act({
+            ...dismiss,
+            payload: { ...dismiss.payload, operationId: uuid() },
+          }),
+        );
+
+        assert.isTrue(Result.isFailure(stale) && stale.failure instanceof Conflict);
+        assert.deepEqual((yield* list).items, [replacement]);
+      }).pipe(Effect.provide(testServer(url, summerMorning).server));
+    }),
+  );
+
   it.effect(
     "upgrades a populated display, serializes actions and replays an expired snooze after restart",
     () =>

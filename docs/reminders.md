@@ -1,6 +1,6 @@
 # In-app reminders
 
-Reminders are off until enabled for a display in Settings → Display. A
+Reminders are off until enabled for a display. A
 browser profile has its own Display ID, including on phones and tablets.
 Tabs using the same ID share settings, snoozes and dismissals. Reminders
 appear in the open app.
@@ -24,7 +24,9 @@ appear in the open app.
 A dismissal belongs to the occurrence and its scheduled time. Restoring
 the exact start of a moved occurrence restores its earlier action. A
 new travel revision has its own departure reminder. An undated one-off
-chore keeps the same dismissal until its schedule changes. Receipts and
+chore keeps the same dismissal through title edits and reordering. Removing
+the task and creating another with its ID gives it a new identity. Old
+action retries only replay their original receipts. Receipts and
 the most recent action per reminder are retained to make retries durable.
 
 ## HTTP API

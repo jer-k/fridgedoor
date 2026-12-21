@@ -134,7 +134,7 @@ const make = Effect.gen(function* () {
   const readChores = Effect.fnUntraced(function* (now: Temporal.Instant, timeZone: string) {
     const today = now.toZonedDateTimeISO(timeZone).toPlainDate();
 
-    const occurrences = yield* tasks.occurrences({
+    const occurrences = yield* tasks.reminderOccurrences({
       from: today.toZonedDateTime(timeZone).toInstant().toString(),
       to: today.add({ days: 1 }).toZonedDateTime(timeZone).toInstant().toString(),
       timeZone,
@@ -142,7 +142,7 @@ const make = Effect.gen(function* () {
 
     const items: Item[] = [];
 
-    for (const occurrence of occurrences) {
+    for (const { incarnation, occurrence } of occurrences) {
       if (!occurrence.slots.some(({ status }) => status === "pending" || status === "late"))
         continue;
 
@@ -168,7 +168,13 @@ const make = Effect.gen(function* () {
           title,
           dueAt.toString(),
           null,
-          [id, due, dueInstant, partOfDay === null || due === null ? null : dueAt.toString()],
+          [
+            incarnation,
+            id,
+            due,
+            dueInstant,
+            partOfDay === null || due === null ? null : dueAt.toString(),
+          ],
           {
             day: due === null ? null : occurrence.day,
             partOfDay,
