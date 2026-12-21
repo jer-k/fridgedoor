@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from "@playwright/test";
-import { Schema } from "effect";
+import { Predicate, Schema } from "effect";
 import { AllowanceChore, AllowanceEntry } from "../../packages/domain/src/allowances.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
@@ -30,26 +30,31 @@ async function setup(request: APIRequestContext, origin: string) {
   await expect(await request.post(origin + "/api/tasks", { data: task })).toBeOK();
 }
 
-async function setBonus(request: APIRequestContext, origin: string, id: string) {
+async function setBonus(request: APIRequestContext, origin: string, id: string, amountMinor = 250) {
   const { chores } = overview(await (await request.get(origin + "/api/allowances")).json());
   const rule = chores.find(({ taskId }) => taskId === id);
 
   if (rule === undefined) throw new Error("Expected a personal chore bonus setting");
   await expect(
     await request.put(origin + "/api/allowance-chores/" + id, {
-      data: { amountMinor: 250, version: rule.version },
+      data: { amountMinor, version: rule.version },
     }),
   ).toBeOK();
 }
 
-async function complete(request: APIRequestContext, origin: string, taskId = task.id) {
+async function complete(
+  request: APIRequestContext,
+  origin: string,
+  taskId = task.id,
+  memberId = member.id,
+) {
   await expect(
     await request.put(origin + "/api/task-completions?timeZone=America%2FLos_Angeles", {
       data: {
         taskId,
         occurrenceKey: "once",
         partOfDay: "evening",
-        memberId: member.id,
+        memberId,
         status: "done",
       },
     }),
@@ -433,4 +438,73 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   await first("Close").press("Enter");
   await expect(title).toBeFocused();
   await expect(first("Mark paid for Ada Rose")).toHaveCount(0);
+});
+
+test("distinguishes members with the same name and balance throughout payment and correction @pg", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  const ids = ["alex-a", "alex-b"];
+
+  for (const id of ids) {
+    await expect(
+      await request.post(origin + "/api/members", { data: { ...member, id, name: "Alex" } }),
+    ).toBeOK();
+  }
+
+  await expect(
+    await request.post(origin + "/api/tasks", { data: { ...task, assignees: ids } }),
+  ).toBeOK();
+  await setBonus(request, origin, task.id, 500);
+
+  for (const id of ids) await complete(request, origin, task.id, id);
+
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(origin + "/settings");
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Manage allowances").click();
+  const picker = page.getByRole("combobox", { name: "Member", exact: true });
+  const dialog = page.getByRole("dialog");
+
+  for (const id of ids) {
+    const name = "Alex · Member " + id;
+    await picker.selectOption({ label: name });
+    await expect(button("Edit weekly rate for " + name)).toBeVisible();
+    await page.getByRole("checkbox", { name: new RegExp(choreTitle) }).check();
+    await button("Review selected earnings").press("Enter");
+    await expect(dialog).toContainText(name);
+    await button("Confirm approval").press("Enter");
+    await expect(button("Mark paid for " + name)).toBeVisible();
+    await expect(page.getByText("5.00 owed", { exact: true })).toBeVisible();
+  }
+
+  await button("Mark paid for Alex · Member alex-b").press("Enter");
+  await expect(dialog).toContainText("Alex · Member alex-b");
+  await expect(dialog).toContainText("5.00");
+  await expect(await request.post(origin + "/api/members", { data: member })).toBeOK();
+  await button("Confirm paid").press("Enter");
+  await expect(page.getByText("Payment recorded.")).toBeVisible();
+  await expect(picker).toHaveValue("alex-b");
+  await expect(page.getByText("0.00 owed", { exact: true })).toBeVisible();
+  await picker.selectOption("alex-a");
+  await expect(button("Mark paid for Alex · Member alex-a")).toBeVisible();
+  await expect(page.getByText("5.00 owed", { exact: true })).toBeVisible();
+  await page.getByText("Allowance history", { exact: true }).click();
+
+  const correction = page.getByRole("button", {
+    name: /^Correct Payment for Alex · Member alex-b/,
+  });
+
+  await expect(page.getByRole("listitem").filter({ has: correction })).toContainText(
+    "Alex · Member alex-b",
+  );
+  await correction.press("Enter");
+  await expect(dialog).toContainText("Alex · Member alex-b");
+  const { entries } = history(await (await request.get(origin + "/api/allowance-history")).json());
+  expect(
+    entries
+      .filter((entry) => Predicate.isTagged(entry.source, "Payment"))
+      .map((entry) => entry.memberId),
+  ).toEqual(["alex-b"]);
 });

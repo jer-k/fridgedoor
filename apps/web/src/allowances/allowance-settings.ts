@@ -585,6 +585,32 @@ function entryRoot(entry: AllowanceEntry, byId: ReadonlyMap<string, AllowanceEnt
 const total = (candidates: readonly AllowanceCandidate[]) =>
   candidates.reduce((amount, candidate) => amount + candidate.amountMinor, 0);
 
+type MemberIdentity = Pick<AllowanceAccount, "memberId" | "memberName">;
+
+type MemberLabel = (member: MemberIdentity) => string;
+
+function memberLabels(
+  accounts: readonly AllowanceAccount[],
+  entries: readonly AllowanceEntry[],
+): MemberLabel {
+  const owners = new Map<string, string | null>();
+  const key = (name: string) => name.normalize().toLowerCase().replace(/\s+/gu, " ").trim();
+
+  for (const { memberName, memberId } of [...accounts, ...entries]) {
+    const name = key(memberName);
+    const owner = owners.get(name);
+    owners.set(name, owner === undefined || owner === memberId ? memberId : null);
+  }
+
+  return ({ memberId, memberName }) => {
+    const owner = owners.get(key(memberName));
+
+    return owner === undefined || owner === memberId
+      ? memberName
+      : `${memberName} · Member ${memberId}`;
+  };
+}
+
 function reviewView(
   h: Html.H<Message>,
   review: {
@@ -593,14 +619,17 @@ function reviewView(
   },
   model: Model,
   locale: string,
+  memberLabel: MemberLabel,
 ) {
   const { account, candidates } = review;
+  const name = memberLabel(account);
   const selected = selectedCandidates(candidates, model.selected);
   const waiting = selected.length === 0 || selected.length > 50;
   const balance = allowanceAmount(Math.abs(account.balanceMinor));
 
   return h.div.class("allowance-stack").children(
     h.div.class("allowance-summary").children(
+      name !== account.memberName && h.p.children(h.strong(name)),
       h.p.children(h.strong(balance), account.balanceMinor < 0 ? " credit" : " owed"),
       h.p.children(
         `Weekly rate ${allowanceAmount(account.weekly.amountMinor)}`,
@@ -611,15 +640,15 @@ function reviewView(
       ),
       h.div.class("allowance-actions").children(
         button(h, "allowance-weekly", "Edit weekly rate", Draft.Weekly({ account }), {
-          accessibleLabel: `Edit weekly rate for ${account.memberName}`,
+          accessibleLabel: `Edit weekly rate for ${name}`,
         }),
         account.balanceMinor > 0 &&
           button(h, "allowance-payment", "Mark paid", Draft.Payment({ account }), {
-            accessibleLabel: `Mark paid for ${account.memberName}`,
+            accessibleLabel: `Mark paid for ${name}`,
           }),
         account.balanceMinor < 0 &&
           button(h, "allowance-credit", "Clear credit", Draft.ClearCredit({ account }), {
-            accessibleLabel: `Clear credit for ${account.memberName}`,
+            accessibleLabel: `Clear credit for ${name}`,
           }),
       ),
     ),
@@ -680,6 +709,7 @@ function historyView(
   accounts: readonly AllowanceAccount[] | undefined,
   locale: string,
   timeZone: string,
+  memberLabel: MemberLabel,
 ) {
   const currentMembers = new Set(accounts?.map((account) => account.memberIncarnation));
 
@@ -720,7 +750,7 @@ function historyView(
                 h.span
                   .class("allowance-meta")
                   .children(
-                    entry.memberName,
+                    memberLabel(entry),
                     previous ? " · Previous membership" : null,
                     " · Recorded ",
                     h.time
@@ -756,7 +786,7 @@ function historyView(
                     }),
                     {
                       accessibleLabel: [
-                        `Correct ${entryLabel(entry)} for ${entry.memberName}`,
+                        `Correct ${entryLabel(entry)} for ${memberLabel(entry)}`,
                         entryDate(locale, timeZone, entry),
                         original,
                         details,
@@ -836,6 +866,7 @@ function confirmation(
   locale: string,
   wall: boolean,
   timeZone: string,
+  memberLabel: MemberLabel,
 ) {
   const { draft, busy, value, outcome, requestId, ignoredPress } = model;
 
@@ -875,13 +906,13 @@ function confirmation(
       });
 
       const name = Draft.match(draft, {
-        Weekly: ({ account }) => account.memberName,
+        Weekly: ({ account }) => memberLabel(account),
         Chore: ({ chore }) => chore.taskTitle,
-        Approval: ({ account }) => account.memberName,
-        Decline: ({ account }) => account.memberName,
-        Payment: ({ account }) => account.memberName,
-        ClearCredit: ({ account }) => account.memberName,
-        Correction: ({ entry }) => entry.memberName,
+        Approval: ({ account }) => memberLabel(account),
+        Decline: ({ account }) => memberLabel(account),
+        Payment: ({ account }) => memberLabel(account),
+        ClearCredit: ({ account }) => memberLabel(account),
+        Correction: ({ entry }) => memberLabel(entry),
       });
 
       const editable = !busy && (outcome === null || outcome === "rejected");
@@ -1005,6 +1036,11 @@ function confirmation(
 function allowanceView(h: AllowanceView, model: Model) {
   const { locale, wall, timeZone } = h.props;
 
+  const memberLabel = memberLabels(
+    AsyncResult.getOrElse(h.queries.overview, () => null)?.accounts ?? [],
+    AsyncResult.getOrElse(h.queries.history, () => null)?.entries ?? [],
+  );
+
   const titleCounts = new Map<string, number>();
 
   for (const { taskTitle } of current(h.queries.overview)?.chores ?? []) {
@@ -1079,7 +1115,7 @@ function allowanceView(h: AllowanceView, model: Model) {
                               h.option
                                 .key(account.memberIncarnation)
                                 .attr("value", account.memberId)
-                                .children(account.memberName),
+                                .children(memberLabel(account)),
                             ),
                           ),
                       ),
@@ -1088,7 +1124,7 @@ function allowanceView(h: AllowanceView, model: Model) {
                       onInitial: () => h.p.attr("role", "status").children("Loading earnings…"),
                       onFailure: () =>
                         queryError("Couldn’t load this member’s earnings.", "Reload earnings"),
-                      onSuccess: ({ value }) => reviewView(h, value, model, locale),
+                      onSuccess: ({ value }) => reviewView(h, value, model, locale, memberLabel),
                     }),
                   h.details.class("allowance-disclosure").children(
                     h.summary("Chore bonuses"),
@@ -1149,11 +1185,12 @@ function allowanceView(h: AllowanceView, model: Model) {
                     current(h.queries.overview)?.accounts,
                     locale,
                     timeZone,
+                    memberLabel,
                   ),
               }),
             ),
         ),
-      confirmation(h, model, locale, wall, timeZone),
+      confirmation(h, model, locale, wall, timeZone, memberLabel),
     );
 }
 
