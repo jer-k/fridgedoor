@@ -42,6 +42,7 @@ const isolatedDatabase = Effect.fnUntraced(function* (pg: string | undefined) {
 });
 
 const scheduler = SyncScheduler.layer({
+  concurrency: 2,
   start: () => Effect.void,
   reschedule: () => Effect.void,
 });

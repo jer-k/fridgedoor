@@ -25,7 +25,11 @@ it.effect("runs due polls before reporting the earliest remaining attempt", () =
     assert.strictEqual(next, 60_000);
   }).pipe(
     Effect.provide(
-      SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void }),
+      SyncScheduler.layer({
+        concurrency: 2,
+        start: () => Effect.void,
+        reschedule: () => Effect.void,
+      }),
     ),
   ),
 );
@@ -44,7 +48,11 @@ it.effect("retries a failed next attempt query in one minute", () =>
     assert.strictEqual(yield* scheduler.runStep, 180_000);
   }).pipe(
     Effect.provide(
-      SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void }),
+      SyncScheduler.layer({
+        concurrency: 2,
+        start: () => Effect.void,
+        reschedule: () => Effect.void,
+      }),
     ),
   ),
 );
@@ -54,7 +62,7 @@ it.effect("backs off failed writes without delaying other calendars", () =>
     const scheduler = yield* SyncScheduler;
     let failWrites = true;
     const polls: string[] = [];
-    const schedule = new Map(Array.from({ length: 16 }, (_, index) => [`failed-${index}`, 0]));
+    const schedule = new Map(Array.from({ length: 2 }, (_, index) => [`failed-${index}`, 0]));
 
     yield* scheduler.register({
       name: "feeds",
@@ -75,24 +83,24 @@ it.effect("backs off failed writes without delaying other calendars", () =>
     });
 
     assert.strictEqual(yield* scheduler.runStep, syncScheduleRetryMillis);
-    assert.lengthOf(polls, 16);
+    assert.lengthOf(polls, 2);
 
     yield* TestClock.setTime(syncScheduleRetryMillis - 1);
     schedule.set("healthy", 1);
     assert.strictEqual(yield* scheduler.nextDue, syncScheduleRetryMillis - 1);
     assert.strictEqual(yield* scheduler.runStep, syncScheduleRetryMillis);
-    assert.lengthOf(polls, 17);
+    assert.lengthOf(polls, 3);
     assert.strictEqual(polls.at(-1), "healthy");
 
     failWrites = false;
     yield* TestClock.setTime(syncScheduleRetryMillis);
     assert.isNull(yield* scheduler.runStep);
-    assert.lengthOf(polls, 33);
+    assert.lengthOf(polls, 5);
 
     schedule.set("failed-0", syncScheduleRetryMillis);
     assert.strictEqual(yield* scheduler.nextDue, syncScheduleRetryMillis);
     assert.isNull(yield* scheduler.runStep);
-    assert.lengthOf(polls, 34);
+    assert.lengthOf(polls, 6);
 
     failWrites = true;
     schedule.set("failed-0", syncScheduleRetryMillis);
@@ -103,7 +111,11 @@ it.effect("backs off failed writes without delaying other calendars", () =>
     assert.strictEqual(yield* scheduler.nextDue, syncScheduleRetryMillis);
   }).pipe(
     Effect.provide(
-      SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void }),
+      SyncScheduler.layer({
+        concurrency: 2,
+        start: () => Effect.void,
+        reschedule: () => Effect.void,
+      }),
     ),
   ),
 );

@@ -25,6 +25,7 @@ import {
 import { isolatedPostgresUrl } from "../isolated-postgres.ts";
 
 const scheduler = SyncScheduler.layer({
+  concurrency: 2,
   start: () => Effect.void,
   reschedule: () => Effect.void,
 });

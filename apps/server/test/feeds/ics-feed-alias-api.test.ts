@@ -58,6 +58,7 @@ const start = Effect.fn(function* (
 
   const scheduler = yield* Layer.build(
     SyncScheduler.layer({
+      concurrency: 2,
       start: () => Effect.void,
       reschedule: () =>
         Effect.sync(() => {

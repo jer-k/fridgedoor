@@ -7,6 +7,7 @@ import { layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 
 const idleScheduler = SyncScheduler.layer({
+  concurrency: 2,
   start: () => Effect.void,
   reschedule: () => Effect.void,
 });

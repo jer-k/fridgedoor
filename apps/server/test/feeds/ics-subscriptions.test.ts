@@ -72,6 +72,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
           fake.replies.set(googleUrl, snapshot('"1"', recurring));
 
           const idleScheduler = SyncScheduler.layer({
+            concurrency: 2,
             start: () => Effect.void,
             reschedule: () => Effect.void,
           });
@@ -446,6 +447,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
         let scheduled: number | null = null;
 
         const scheduler = SyncScheduler.layer({
+          concurrency: 2,
           start: () => Effect.void,
           reschedule: (nextDue) =>
             Effect.gen(function* () {

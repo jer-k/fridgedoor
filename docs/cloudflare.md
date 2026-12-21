@@ -172,9 +172,12 @@ separately.
 The Worker uses the `2026-10-26` compatibility date with `nodejs_compat` and
 `enable_request_signal`. Invocation logging is disabled to keep OAuth callback
 query parameters out of Worker logs.
-Each Durable Object alarm runs the due polls and reschedules from the earliest
-pending attempt. An unexpected poll failure delays the affected calendar by
-one minute. A failed schedule query supplies a retry time one minute later
+Each Durable Object alarm runs at most one due poll to bound memory use and
+outbound connections. It waits for the poll to finish before rescheduling
+from the earliest pending attempt, so a slow feed delays the next alarm.
+When the next attempt is overdue, the alarm is scheduled one second ahead.
+An unexpected poll failure delays the affected calendar by one minute.
+A failed schedule query supplies a retry time one minute later
 for that source. The alarm logs unexpected polling failures and still
 reschedules. If calculating the next alarm fails unexpectedly, it logs a warning
 and schedules a retry in one minute.

@@ -100,6 +100,7 @@ const schedulingFeed = makeFakeFeed();
 const rescheduled: Array<number | null> = [];
 
 const schedulingDriver = SyncScheduler.layer({
+  concurrency: 2,
   start: () => Effect.void,
   reschedule: (nextDue) =>
     Effect.tap(nextDue, (next) =>
@@ -157,6 +158,7 @@ describe.each(databases)("$dialect", ({ dialect, url }) => {
   const fake = makeFakeFeed();
 
   const idleScheduler = SyncScheduler.layer({
+    concurrency: 2,
     start: () => Effect.void,
     reschedule: () => Effect.void,
   });
