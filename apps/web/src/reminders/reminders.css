@@ -13,7 +13,6 @@
   padding: 0.5rem;
   outline: 2px solid var(--fd-orchard-focus);
   outline-offset: 2px;
-  border-radius: var(--fd-orchard-control-radius);
 }
 
 .reminder-announcement,
@@ -26,16 +25,14 @@
   white-space: nowrap;
 }
 
-.reminder-inbox:focus[data-empty] .reminder-announcement,
-.reminder-action-status:not([data-visible]) {
+.reminder-inbox:focus[data-empty] .reminder-announcement {
   position: static;
   inline-size: auto;
   block-size: auto;
   clip-path: none;
 }
 
-.reminder-fields,
-.reminder-items {
+.reminder-fields {
   display: grid;
   gap: 0.5rem;
   min-inline-size: 0;
@@ -45,20 +42,30 @@
 }
 
 .reminder-items {
+  box-sizing: border-box;
+  max-block-size: min(35dvh, 21rem);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
   list-style: none;
+  border-block: 1px solid var(--fd-orchard-line);
 }
 
-.reminder-card {
+.reminder-items:focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.reminder-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.65rem 1.25rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--fd-orchard-line);
-  border-inline-start: 0.275rem solid var(--fd-orchard-accent);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
+  padding: 0.75rem 0.25rem;
+}
+
+.reminder-row + .reminder-row {
+  border-block-start: 1px solid var(--fd-orchard-line);
 }
 
 .reminder-copy {
@@ -69,8 +76,14 @@
   overflow-wrap: anywhere;
 }
 
-.reminder-copy span {
+.reminder-kind,
+.reminder-timing {
   color: var(--fd-orchard-muted);
+}
+
+.reminder-clock {
+  display: inline-block;
+  max-inline-size: 100%;
 }
 
 .reminder-copy strong {

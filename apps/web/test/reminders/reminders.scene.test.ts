@@ -1,3 +1,4 @@
+import { reminderTiming, reminderTimingLabel } from "#domain/reminder-timing";
 import { ReminderReadFailed } from "#queries/get-reminder-settings";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
@@ -14,7 +15,7 @@ import {
   ReminderSettingsNoDeps,
   SaveReminderSettings,
 } from "../../src/reminders/reminder-settings.ts";
-import { activeInbox, inboxProps } from "./reminder-inbox.cases.ts";
+import { activeInbox, inboxProps, sameTitle } from "./reminder-inbox.cases.ts";
 import { defaultSettings, overnightSettings, settingsProps } from "./reminder-settings.cases.ts";
 
 it.effect(
@@ -127,5 +128,42 @@ it.effect("hides stale rows after a failed read and restores fresh rows on recov
     scene.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t load reminders.");
     scene.loaded("inbox", activeInbox).expectMount(KeepReminderFocus({ controls }));
     scene.expect(chore).toExist();
+  }),
+);
+
+it.effect("names same-title actions by their start times in the effective zone", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(ReminderInboxNoDeps, { ...inboxProps, timeZone: "UTC" });
+    const [early, later] = sameTitle;
+    const timing = reminderTiming(activeInbox.timeZone);
+
+    const name = (item: (typeof sameTitle)[number]) =>
+      HtmlLocator.role("button", {
+        name: `Dismiss ${item.title}. ${timing(item).map(reminderTimingLabel).join(". ")}`,
+      });
+
+    const first = name(early);
+    const second = name(later);
+    const controls = [early.reminderId, later.reminderId];
+
+    scene
+      .loaded("inbox", { ...activeInbox, items: sameTitle })
+      .expectMount(KeepReminderFocus({ controls }));
+    scene.expect(first).toExist();
+    scene.expect(second).toExist();
+    scene.click(first);
+    expect(scene.pending[0]?.command.args).toMatchObject({
+      reminderId: early.reminderId,
+      action: "dismiss",
+    });
+    scene.resolve(
+      ActOnReminder,
+      ReminderInboxMessage.FinishedAction({ notice: "dismissed", retry: null }),
+    );
+    scene
+      .loaded("inbox", { ...activeInbox, items: [later] })
+      .expectMount(KeepReminderFocus({ controls: [later.reminderId] }));
+    scene.expect(first).toBeAbsent();
+    scene.expect(second).toExist();
   }),
 );

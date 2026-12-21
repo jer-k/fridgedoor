@@ -159,7 +159,7 @@ it.effect("rotates photos, consumes the wake key and gives the dim clock priorit
 
     const route = yield* Router.Router;
     const shell = yield* mount([], true, false, true);
-    const reminder = () => shell.root.querySelector(".reminder-card");
+    const reminder = () => shell.root.querySelector(".reminder-row");
     expect(reminder()).not.toBeNull();
     const content = shell.root.querySelector("h1");
     const priorFocus = shell.root.querySelector<HTMLElement>("nav a");

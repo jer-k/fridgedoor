@@ -68,7 +68,7 @@ it.effect("keeps focus in the inbox when a peer removes the focused reminder", (
 
     expect(dismiss.isConnected).toBe(false);
     expect(document.activeElement).toBe(root.querySelector("aside"));
-    expect(root.querySelector(".reminder-card")).not.toBeNull();
+    expect(root.querySelector(".reminder-row")).not.toBeNull();
   }),
 );
 
@@ -206,22 +206,22 @@ it.effect("recovers automatically from first and later settings read failures", 
     );
 
     yield* settle;
-    expect(root.querySelector(".reminder-card")).toBeNull();
+    expect(root.querySelector(".reminder-row")).toBeNull();
     settingsAvailable = true;
     yield* TestClock.adjust("5 seconds");
     yield* settle;
-    expect(root.querySelector(".reminder-card")).not.toBeNull();
+    expect(root.querySelector(".reminder-row")).not.toBeNull();
 
     settingsAvailable = false;
     yield* Queue.offer(changes, "changed");
     yield* settle;
-    expect(root.querySelector(".reminder-card")).not.toBeNull();
+    expect(root.querySelector(".reminder-row")).not.toBeNull();
 
     settings = { ...settings, version: 2, enabled: false };
     settingsAvailable = true;
     yield* TestClock.adjust("5 seconds");
     yield* settle;
-    expect(root.querySelector(".reminder-card")).toBeNull();
+    expect(root.querySelector(".reminder-row")).toBeNull();
   }),
 );
 

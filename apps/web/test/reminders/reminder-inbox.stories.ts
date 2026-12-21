@@ -8,6 +8,8 @@ import { ReminderInboxCases } from "./reminder-inbox.cases.ts";
 
 const presets = {
   Active: fromCase(ReminderInboxCases.active),
+  "Same title": fromCase(ReminderInboxCases.sameTitle),
+  Busy: fromCase(ReminderInboxCases.busy),
   Empty: fromCase(ReminderInboxCases.empty),
 };
 
@@ -22,6 +24,7 @@ const meta: Meta<Args> = {
     id: { control: false },
     timeZone: { control: false },
     wall: { control: false },
+    active: { control: false },
     preset: { control: "inline-radio", options: Object.keys(presets) },
   },
 };

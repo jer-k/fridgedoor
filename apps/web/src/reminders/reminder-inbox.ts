@@ -1,3 +1,4 @@
+import { reminderTiming, reminderTimingLabel } from "#domain/reminder-timing";
 import { ListReminders } from "#queries/list-reminders";
 import { TimeZone } from "@fridgedoor/calendar/model";
 import { DisplayId } from "@fridgedoor/domain/displays";
@@ -177,6 +178,18 @@ const labels = {
   chore: "Chore due",
 } as const;
 
+function describeReminders(items: ReadonlyArray<typeof Reminder.Type>, timeZone: string) {
+  const timingFor = reminderTiming(timeZone);
+
+  return items.map((item) => {
+    const timings = timingFor(item);
+    const context = timings.map(reminderTimingLabel).join(". ");
+    const name = context === "" ? item.title : `${item.title}. ${context}`;
+
+    return { item, timings, name };
+  });
+}
+
 const notices = {
   snoozed: "Reminder snoozed for 10 minutes.",
   dismissed: "Reminder dismissed.",
@@ -289,12 +302,18 @@ export const ReminderInboxNoDeps = Html.component({
     if (!h.props.active) return h.text("");
 
     const result = h.queries.inbox;
-    const items = loaded && AsyncResult.isSuccess(result) ? result.value.items : [];
+
+    const rows =
+      loaded && AsyncResult.isSuccess(result)
+        ? describeReminders(result.value.items, result.value.timeZone)
+        : [];
+
+    const first = rows[0];
     const failed = AsyncResult.isFailure(result);
     const actionRejected = notice === "stale" || notice === "rejected";
-    const visible = items.length > 0 || failed || retry !== null || actionRejected;
+    const visible = rows.length > 0 || failed || retry !== null || actionRejected;
     const blocked = pending || refreshing || retry !== null;
-    const controls = items.map(({ reminderId }) => reminderId);
+    const controls = rows.map(({ item }) => item.reminderId);
 
     if (failed || retry !== null) controls.push("retry");
 
@@ -312,11 +331,11 @@ export const ReminderInboxNoDeps = Html.component({
           .class("reminder-announcement")
           .attr("role", "status")
           .children(
-            items[0] === undefined
+            first === undefined
               ? ""
               : [
-                  `${labels[items[0].kind]}: ${items[0].title}`,
-                  items.length > 1 ? ` and ${items.length - 1} more` : "",
+                  `${labels[first.item.kind]}: ${first.name}`,
+                  rows.length > 1 ? ` and ${rows.length - 1} more` : "",
                 ].join(""),
           ),
         h.p
@@ -324,39 +343,66 @@ export const ReminderInboxNoDeps = Html.component({
           .attr("role", "status")
           .attr("data-visible", actionRejected ? "" : undefined)
           .children(notice === null || notice === "unconfirmed" ? "" : notices[notice]),
-        items.length > 0 &&
-          h.ul.class("reminder-items").children(
-            items.map((item) =>
-              h.li
-                .key(item.reminderId)
-                .class("reminder-card")
-                .children(
-                  h.div
-                    .class("reminder-copy")
-                    .children(h.span(labels[item.kind]), h.strong(item.title)),
-                  h.div.class("reminder-actions").children(
-                    h.button
-                      .class("editor-button")
-                      .attrs({
-                        type: "button",
-                        "aria-label": `Snooze 10 min for ${item.title}`,
-                        "aria-disabled": blocked ? "true" : undefined,
-                      })
-                      .on("click", Message.ClickedAction({ item, action: "snooze" }))
-                      .children("Snooze 10 min"),
-                    h.button
-                      .class("editor-button")
-                      .attrs({
-                        type: "button",
-                        "aria-label": `Dismiss ${item.title}`,
-                        "aria-disabled": blocked ? "true" : undefined,
-                      })
-                      .on("click", Message.ClickedAction({ item, action: "dismiss" }))
-                      .children("Dismiss"),
+        rows.length > 0 &&
+          h.ul
+            .class("reminder-items")
+            .attrs({
+              "aria-label": "Due reminders",
+              role: "list",
+              tabindex: rows.length > 1 ? "0" : undefined,
+            })
+            .children(
+              rows.map(({ item, timings, name }) =>
+                h.li
+                  .key(item.reminderId)
+                  .class("reminder-row")
+                  .children(
+                    h.div.class("reminder-copy").children(
+                      h.span.class("reminder-kind").children(labels[item.kind]),
+                      h.strong.attr("dir", "auto").children(item.title),
+                      timings.map(({ label, date, clock, dateTime }) =>
+                        h.span
+                          .class("reminder-timing")
+                          .children(
+                            dateTime === null
+                              ? label
+                              : [
+                                  `${label} `,
+                                  h.time
+                                    .attr("datetime", dateTime)
+                                    .children(
+                                      date,
+                                      clock !== null && " at ",
+                                      clock !== null &&
+                                        h.span.class("reminder-clock").children(clock),
+                                    ),
+                                ],
+                          ),
+                      ),
+                    ),
+                    h.div.class("reminder-actions").children(
+                      h.button
+                        .class("editor-button")
+                        .attrs({
+                          type: "button",
+                          "aria-label": `Snooze 10 min for ${name}`,
+                          "aria-disabled": blocked ? "true" : undefined,
+                        })
+                        .on("click", Message.ClickedAction({ item, action: "snooze" }))
+                        .children("Snooze 10 min"),
+                      h.button
+                        .class("editor-button")
+                        .attrs({
+                          type: "button",
+                          "aria-label": `Dismiss ${name}`,
+                          "aria-disabled": blocked ? "true" : undefined,
+                        })
+                        .on("click", Message.ClickedAction({ item, action: "dismiss" }))
+                        .children("Dismiss"),
+                    ),
                   ),
-                ),
+              ),
             ),
-          ),
         (failed || retry !== null) &&
           h.div.class("reminder-feedback").children(
             h.p

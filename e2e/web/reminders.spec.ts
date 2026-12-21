@@ -12,7 +12,9 @@ const actionRoute = /\/api\/displays\/[^/]+\/reminders\/[^/]+\/action(?:\?|$)/u;
 const sessionZone = "?timeZone=UTC";
 
 const dismiss = (page: Page, title: string) =>
-  page.getByRole("button", { name: `Dismiss ${title}`, exact: true });
+  page
+    .getByRole("complementary", { name: "Reminders", exact: true })
+    .getByRole("button", { name: `Dismiss ${title}` });
 
 async function chore(request: APIRequestContext, origin: string, id: string, title: string) {
   const due = UtcValue.make({
@@ -34,7 +36,7 @@ async function chore(request: APIRequestContext, origin: string, id: string, tit
   ).toBeOK();
 }
 
-async function enableReminders(page: Page, origin: string) {
+async function enableReminders(page: Page, origin: string, leadMinutes?: number) {
   await page.goto(`${origin}/settings`);
 
   const panel = page.getByRole("region", { name: "Reminders", exact: true });
@@ -43,6 +45,11 @@ async function enableReminders(page: Page, origin: string) {
   await expect(toggle).not.toBeChecked();
   await toggle.tap();
   await expect(toggle).toBeChecked();
+
+  if (leadMinutes !== undefined)
+    await panel
+      .getByRole("spinbutton", { name: "Minutes before an event" })
+      .fill(String(leadMinutes));
 
   const saved = page.waitForResponse(
     (response) =>
@@ -139,7 +146,7 @@ test("replays a lost action reply and refreshes an unconfirmed reminder without 
 
   await enableReminders(page, origin);
   await page.getByRole("link", { name: "Tasks", exact: true }).click();
-  await page.getByRole("button", { name: "Snooze 10 min for Feed the cat", exact: true }).tap();
+  await page.getByRole("button", { name: "Snooze 10 min for Feed the cat" }).tap();
   const retry = page.getByRole("button", { name: "Retry action", exact: true });
 
   await expect(retry).toBeEnabled();
@@ -199,4 +206,112 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
   } finally {
     respond.resolve();
   }
+});
+
+test("distinguishes same-title times and leaves controls reachable on a busy narrow wall @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+
+  const zone = "America/Los_Angeles";
+  const title = "Swim practice";
+  const calendarId = "home";
+  const base = Temporal.Now.instant().round({ smallestUnit: "minute", roundingMode: "floor" });
+  const first = base.add({ minutes: 50 }).toString();
+  const second = base.add({ minutes: 80 }).toString();
+
+  await expect(
+    await request.put(`${origin}/api/household/time-zone`, {
+      data: { timeZone: zone, version: 0 },
+    }),
+  ).toBeOK();
+  await expect(
+    await request.post(`${origin}/api/calendars`, {
+      data: {
+        value: { id: calendarId, name: "Home", colour: "#27634c", timeZone: zone },
+        ownerId: null,
+        source: "local",
+      },
+    }),
+  ).toBeOK();
+
+  for (const [uid, instant] of [
+    ["early", first],
+    ["later", second],
+  ] as const) {
+    await expect(
+      await request.post(`${origin}/api/calendars/${calendarId}/events`, {
+        data: {
+          event: { uid, calendarId, title, start: UtcValue.make({ value: instant }) },
+          overrides: [],
+        },
+      }),
+    ).toBeOK();
+  }
+
+  for (let index = 0; index < 8; index += 1)
+    await chore(request, origin, `shelf-${index}`, `Water the seedlings on shelf ${index + 1}`);
+
+  await enableReminders(page, origin, 120);
+  await page.goto(`${origin}/tasks?density=wall`);
+
+  const list = page.getByRole("list", { name: "Due reminders", exact: true });
+
+  await expect(list.getByRole("listitem")).toHaveCount(10);
+
+  const { height, scrollHeight, width, scrollWidth } = await list.evaluate((element) => ({
+    height: element.clientHeight,
+    width: element.clientWidth,
+    scrollHeight: element.scrollHeight,
+    scrollWidth: element.scrollWidth,
+  }));
+
+  expect(scrollHeight).toBeGreaterThan(height);
+  expect(scrollWidth).toBeLessThanOrEqual(width);
+
+  const add = page.getByRole("button", { name: "Add task", exact: true });
+
+  await expect(add).toBeInViewport();
+  await add.tap();
+  const editor = page.getByRole("dialog", { name: "Add task", exact: true });
+
+  await expect(editor).toBeVisible();
+  await editor.getByRole("button", { name: "Close", exact: true }).tap();
+
+  const localDay = new Intl.DateTimeFormat("en-US", {
+    calendar: "gregory",
+    dateStyle: "medium",
+    timeZone: zone,
+  });
+
+  const localClock = new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+
+  const timing = (instant: string) => {
+    const date = Date.parse(instant);
+
+    return `Starts ${localDay.format(date)} at ${localClock.format(date)}`;
+  };
+
+  const earlier = page.getByRole("button", {
+    name: `Dismiss ${title}. ${timing(first)}`,
+    exact: true,
+  });
+
+  const later = page.getByRole("button", {
+    name: `Dismiss ${title}. ${timing(second)}`,
+    exact: true,
+  });
+
+  await expect(list.getByRole("listitem").filter({ has: earlier })).toContainText(timing(first));
+  await expect(list.getByRole("listitem").filter({ has: later })).toContainText(timing(second));
+  await earlier.tap();
+  await expect(earlier).toHaveCount(0);
+  await expect(later).toBeEnabled();
 });
