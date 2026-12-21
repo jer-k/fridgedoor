@@ -5,7 +5,7 @@ import { Tabs } from "effect/ui/kit";
 import "./underline-tabs.css";
 
 /** Follow the container query so font and width changes use the same breakpoint as the layout. */
-const ObserveTabLayout = Mount.makeStream("ObserveTabLayout", {}, (list: HTMLElement) =>
+export const ObserveTabLayout = Mount.makeStream("ObserveTabLayout", {}, (list: HTMLElement) =>
   Stream.callback<boolean>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => {
