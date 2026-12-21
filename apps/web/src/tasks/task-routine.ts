@@ -256,7 +256,8 @@ export const TaskRoutineNoDeps = Routine.make({
     PickedMember: ($, { memberId }) =>
       $.model.memberId !== null ||
       $.model.pending ||
-      !currentResult($.queries.members)?.some(({ id }) => id === memberId)
+      !AsyncResult.isSuccess($.queries.members) ||
+      !$.queries.members.value.some(({ id }) => id === memberId)
         ? $.model
         : $.evolve({ memberId, error: null }).run(
             HtmlCommand.focus(ChangePersonButton, () => Component.noop),
@@ -476,7 +477,7 @@ export const TaskRoutineNoDeps = Routine.make({
                   h.button
                     .class("editor-button routine-member")
                     .attr("type", "button")
-                    .attr("aria-disabled", busy ? "true" : undefined)
+                    .attr("aria-disabled", model.pending !== null ? "true" : undefined)
                     .on("click", TaskRoutineMessage.PickedMember({ memberId: member.id }))
                     .children(MemberAvatar(h, { member, decorative: true }), h.span(member.name)),
                 ),
