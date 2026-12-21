@@ -30,6 +30,7 @@ const isolatedDatabase = Effect.fn(function* (pg: string | undefined) {
 });
 
 const idleScheduler = SyncScheduler.layer({
+  concurrency: 2,
   start: () => Effect.void,
   reschedule: () => Effect.void,
 });

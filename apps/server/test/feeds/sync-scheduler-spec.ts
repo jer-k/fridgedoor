@@ -1,6 +1,10 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
+import { promisify } from "node:util";
+import type { CheckResult } from "everystate";
 
 const root = "SyncScheduler";
 
@@ -27,6 +31,26 @@ export function schedulerSpec(config: SchedulerConfig) {
     modules: { [root]: readFileSync(resolve(directory, `${root}.tla`), "utf8") },
     config: readFileSync(resolve(directory, `${config}.cfg`), "utf8"),
   };
+}
+
+const launcher = resolve(
+  dirname(createRequire(import.meta.url).resolve("everystate")),
+  "../bin/everystate.mjs",
+);
+
+/**
+ * Check a checked-in configuration with everystate's command line, which runs the native build on
+ * every core. The Node configuration's liveness check takes over a minute on the single-threaded
+ * WASM build and about ten seconds here. The launcher falls back to WASM on unsupported platforms.
+ */
+export async function checkNatively(config: SchedulerConfig): Promise<CheckResult> {
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [launcher, "-json", "-workers", "auto", "-config", `${config}.cfg`, `${root}.tla`],
+    { cwd: directory, maxBuffer: 64 * 1024 * 1024 },
+  ).catch((error: { readonly stdout?: string }) => ({ stdout: error.stdout ?? "" }));
+
+  return JSON.parse(stdout.trim().split("\n").at(-1) ?? "");
 }
 
 /** The repository paths the scheduler model's coverage record describes. */

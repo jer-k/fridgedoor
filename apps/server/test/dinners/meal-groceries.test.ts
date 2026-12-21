@@ -18,6 +18,7 @@ import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
 import { isolatedPostgresUrl } from "../isolated-postgres.ts";
 
 const idleScheduler = SyncScheduler.layer({
+  concurrency: 2,
   start: () => Effect.void,
   reschedule: () => Effect.void,
 });

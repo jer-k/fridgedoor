@@ -30,7 +30,11 @@ const start = Effect.fnUntraced(function* (
 ) {
   const platform = Layer.mergeAll(
     layerUrl(url),
-    SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void }),
+    SyncScheduler.layer({
+      concurrency: 2,
+      start: () => Effect.void,
+      reschedule: () => Effect.void,
+    }),
     FetchHttpClient.layer,
     worker ? WorkerFeedPolicy : IcsFeedPolicyLive,
   );

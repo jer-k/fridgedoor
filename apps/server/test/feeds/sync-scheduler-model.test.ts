@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { check, init } from "everystate";
 import {
+  checkNatively,
   configs,
   coverageFingerprint,
   coveredFiles,
@@ -14,12 +15,11 @@ const properties = [
   "INVARIANT BoundedConcurrency",
   "INVARIANT RechecksDue",
   "INVARIANT HonorsRetry",
+  "INVARIANT OldestEligibleFirst",
   "INVARIANT AlarmCovered",
   "INVARIANT QueryFailureWakes",
   "PROPERTY EventuallyPolled",
 ];
-
-const liveness = "PROPERTY EventuallyPolled";
 
 const only = (config: string, property: string) =>
   config
@@ -28,34 +28,20 @@ const only = (config: string, property: string) =>
     .join("\n");
 
 describe("the sync scheduler model", () => {
-  const saturated = ["Node", "Cloudflare"] as const;
-
   it.each(configs)(
-    "checks every safety property in %s and liveness when capacity permits",
+    "checks every safety and liveness property in %s",
     async (name) => {
-      await init();
       const spec = schedulerSpec(name);
 
       for (const property of properties) expect(spec.config).toContain(property);
 
-      const config =
-        name === "Node" || name === "Cloudflare" ? spec.config.replace(liveness, "") : spec.config;
-
-      const { result } = check({ ...spec, config });
+      const result = await checkNatively(name);
       expect(result.status, JSON.stringify(result, null, 2)).toBe("ok");
       expect(result.distinct).toBeGreaterThan(0);
       expect(result.queue).toBe(0);
     },
+    180_000,
   );
-
-  it.each(saturated)("records the known starvation counterexample in %s", async (name) => {
-    await init();
-    const spec = schedulerSpec(name);
-    const { result } = check({ ...spec, config: only(spec.config, "EventuallyPolled") });
-    expect(result.status, JSON.stringify(result, null, 2)).toBe("liveness");
-    expect(result.name).toBe("EventuallyPolled");
-    expect(result.trace?.length).toBeGreaterThan(1);
-  });
 
   it.each([
     ["Node", "type", "invariant", "TypeOK"],
@@ -63,6 +49,9 @@ describe("the sync scheduler model", () => {
     ["Node", "cap", "invariant", "BoundedConcurrency"],
     ["Node", "recheck", "invariant", "RechecksDue"],
     ["Node", "retry", "invariant", "HonorsRetry"],
+    ["Node", "order", "invariant", "OldestEligibleFirst"],
+    ["Node", "source", "liveness", "EventuallyPolled"],
+    ["Cloudflare", "source", "liveness", "EventuallyPolled"],
     ["Cloudflare", "truncate", "invariant", "AlarmCovered"],
     ["CloudflareIdle", "gate", "invariant", "AlarmCovered"],
     ["CloudflareStep", "finally", "invariant", "AlarmCovered"],

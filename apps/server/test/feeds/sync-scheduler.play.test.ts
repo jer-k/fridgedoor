@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Clock, Deferred, Effect, Exit, Fiber, Queue, Scheduler } from "effect";
+import { Clock, Deferred, Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { conform, init } from "everystate";
 import { alarmDriver, runAlarm } from "../../src/cloudflare/sync-driver.ts";
@@ -44,87 +44,60 @@ it.effect(
   "does not retry a calendar that failed after the Node dispatch captured its schedule",
   () =>
     Effect.gen(function* () {
-      const release = yield* Deferred.make<void>();
-      const first = yield* Deferred.make<void>();
+      const scheduler = yield* SyncScheduler;
+      const releasePoll = yield* Deferred.make<void>();
+      const firstPoll = yield* Deferred.make<Fiber.Fiber<unknown, unknown>>();
+      const captured = yield* Deferred.make<void>();
+      const releaseScan = yield* Deferred.make<void>();
       const polls: string[] = [];
-      let failedAt = 0;
-      let captured = false;
-      let paused = false;
-      let called = 0;
-      const runtime = new Scheduler.MixedScheduler();
+      let reads = 0;
 
-      const scheduling: Scheduler.Scheduler = {
-        executionMode: runtime.executionMode,
-        makeDispatcher: () => runtime.makeDispatcher(),
-        shouldYield: (fiber) => {
-          if (!captured || paused) return runtime.shouldYield(fiber);
+      yield* scheduler.register({
+        name: "first source",
+        scheduled: () => Effect.succeed([{ id: "a", at: 0 }]),
+        poll: (id) =>
+          Effect.gen(function* () {
+            polls.push(id);
+            yield* Deferred.succeed(firstPoll, yield* Effect.fiber);
+            yield* Deferred.await(releasePoll);
 
-          paused = true;
-          Deferred.doneUnsafe(release, Effect.void);
+            return yield* Effect.fail("write failed");
+          }),
+      });
+      yield* scheduler.register({
+        name: "second source",
+        scheduled: () =>
+          Effect.gen(function* () {
+            if (++reads === 2) {
+              yield* Deferred.succeed(captured, undefined);
+              yield* Deferred.await(releaseScan);
+            }
 
-          return true;
-        },
-      };
+            return [];
+          }),
+        poll: () => Effect.die("unexpected poll"),
+      });
 
-      yield* Effect.gen(function* () {
-        const scheduler = yield* SyncScheduler;
-        yield* scheduler.register({
-          name: "first source",
-          scheduled: () =>
-            Effect.sync(() => {
-              called++;
+      yield* TestClock.adjust("1 second");
+      const poll = yield* Deferred.await(firstPoll);
+      yield* Deferred.await(captured);
+      yield* Deferred.succeed(releasePoll, undefined);
+      yield* Fiber.join(poll);
+      const retryAt = (yield* Clock.currentTimeMillis) + syncScheduleRetryMillis;
 
-              if (called === 1) return [{ id: "a", at: 0 }];
-
-              return [
-                { id: "b", at: -1 },
-                {
-                  id: "a",
-                  get at() {
-                    captured = true;
-
-                    return 0;
-                  },
-                },
-              ];
-            }),
-          poll: (id) =>
-            Effect.gen(function* () {
-              if (id === "b") return;
-
-              polls.push(id);
-              yield* Deferred.succeed(first, undefined);
-              yield* Deferred.await(release);
-              failedAt = yield* Clock.currentTimeMillis;
-
-              return yield* Effect.fail("write failed");
-            }),
-        });
-
-        yield* TestClock.adjust("1 second");
-        yield* Deferred.await(first);
-        yield* TestClock.adjust("1 second");
-        yield* Effect.yieldNow;
-
-        expect(paused).toBe(true);
-        expect(polls).toEqual(["a"]);
-        expect(failedAt).toBeGreaterThan(0);
-        const retryAt = failedAt + syncScheduleRetryMillis;
-        yield* TestClock.setTime(retryAt - 1);
-        expect(polls).toEqual(["a"]);
-        yield* TestClock.setTime(retryAt);
-        expect(polls).toEqual(["a", "a"]);
-      }).pipe(
-        Effect.provide(NodeSyncScheduler),
-        Effect.provideService(Scheduler.Scheduler, scheduling),
-      );
-    }),
+      yield* Deferred.succeed(releaseScan, undefined);
+      yield* TestClock.setTime(retryAt - 1);
+      expect(polls).toEqual(["a"]);
+      yield* TestClock.setTime(retryAt);
+      expect(polls).toEqual(["a", "a"]);
+    }).pipe(Effect.provide(NodeSyncScheduler)),
 );
 
 it.effect("keeps one reservation per calendar across ticks and caps polls across sources", () =>
   Effect.gen(function* () {
     const scheduler = yield* SyncScheduler;
-    const release = yield* Deferred.make<void>();
+    const releaseA = yield* Deferred.make<void>();
+    const releaseOthers = yield* Deferred.make<void>();
     const starts = yield* Queue.unbounded<string>();
     const active = new Set<string>();
     const started: string[] = [];
@@ -146,32 +119,124 @@ it.effect("keeps one reservation per calendar across ticks and caps polls across
           active.add(id);
           peak = Math.max(peak, active.size);
           yield* Queue.offer(starts, id);
-          yield* Deferred.await(release);
+          yield* Deferred.await(id === "a" ? releaseA : releaseOthers);
           active.delete(id);
           finished.push(id);
         }),
     });
 
-    yield* scheduler.register(
-      feed(
-        "ICS",
-        Array.from({ length: 15 }, (_, i) => String(i)),
-      ),
-    );
-    yield* scheduler.register(feed("CalDAV", ["0", "next", "overflow"]));
+    yield* scheduler.register(feed("ICS", ["a"]));
+    yield* scheduler.register(feed("CalDAV", ["a", "b", "c"]));
     yield* TestClock.adjust("1 second");
-    expect(yield* Queue.takeN(starts, 16)).toContain("next");
+    expect(yield* Queue.takeN(starts, 2)).toEqual(["a", "b"]);
     yield* TestClock.adjust("2 seconds");
     expect(yield* Queue.size(starts)).toBe(0);
-    expect(active.size).toBe(16);
+    expect(active.size).toBe(2);
 
-    yield* Deferred.succeed(release, undefined);
+    yield* Deferred.succeed(releaseOthers, undefined);
     yield* TestClock.adjust("1 second");
-    expect(yield* Queue.take(starts)).toBe("overflow");
-    expect(peak).toBe(16);
-    expect(finished).toHaveLength(17);
-    expect(started.filter((id) => id === "0")).toHaveLength(1);
+    expect(yield* Queue.take(starts)).toBe("c");
+    expect([...active]).toEqual(["a"]);
+    expect(peak).toBe(2);
+    expect(finished).toEqual(["b", "c"]);
+    expect(started.filter((id) => id === "a")).toHaveLength(1);
+    yield* Deferred.succeed(releaseA, undefined);
   }).pipe(Effect.provide(NodeSyncScheduler)),
+);
+
+it.effect("each Cloudflare alarm admits one poll and joins it before re-arming", () =>
+  Effect.gen(function* () {
+    const alarm = alarmStorage();
+
+    yield* Effect.gen(function* () {
+      const scheduler = yield* SyncScheduler;
+      const started = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const polls: string[] = [];
+
+      const attempts = new Map([
+        ["a", 0],
+        ["b", 0],
+      ]);
+
+      yield* scheduler.register({
+        name: "ICS",
+        scheduled: (limit) =>
+          Effect.sync(() => Array.from(attempts, ([id, at]) => ({ id, at })).slice(0, limit)),
+        poll: (id) =>
+          Effect.gen(function* () {
+            polls.push(id);
+            yield* Deferred.succeed(started, undefined);
+            yield* Deferred.await(release);
+            attempts.delete(id);
+          }),
+      });
+
+      const step = yield* runAlarm(scheduler).pipe(Effect.forkScoped);
+      yield* Deferred.await(started);
+      yield* Effect.yieldNow;
+      expect(polls).toEqual(["a"]);
+      expect(alarm.history).toEqual([]);
+
+      yield* Deferred.succeed(release, undefined);
+      yield* Fiber.join(step);
+      expect(polls).toEqual(["a"]);
+      expect(alarm.current()).toBe(1_000);
+
+      yield* TestClock.setTime(1_000);
+      yield* runAlarm(scheduler);
+      expect(polls).toEqual(["a", "b"]);
+      expect(alarm.current()).toBeNull();
+    }).pipe(Effect.provide(SyncScheduler.layer(alarmDriver(alarm.storage))));
+  }),
+);
+
+it.effect("merges sources by overdue timestamp and then by calendar ID", () =>
+  Effect.gen(function* () {
+    const alarm = alarmStorage();
+
+    yield* Effect.gen(function* () {
+      const scheduler = yield* SyncScheduler;
+      const polls: string[] = [];
+
+      const register = (name: string, rows: ReadonlyArray<readonly [string, number]>) => {
+        const attempts = new Map(rows);
+
+        return scheduler.register({
+          name,
+          scheduled: (limit) =>
+            Effect.sync(() => Array.from(attempts, ([id, at]) => ({ id, at })).slice(0, limit)),
+          poll: (id) =>
+            Effect.sync(() => {
+              polls.push(id);
+              attempts.delete(id);
+            }),
+        });
+      };
+
+      yield* register("ICS", [
+        ["b", 10],
+        ["a", 20],
+      ]);
+      yield* register("CalDAV", [
+        ["c", 0],
+        ["d", 10],
+      ]);
+      yield* TestClock.setTime(100);
+      yield* scheduler.reschedule;
+
+      for (const id of ["c", "b", "d", "a"]) {
+        const at = alarm.deliver();
+
+        if (at === null) throw new Error("Expected a pending calendar alarm");
+
+        yield* TestClock.setTime(at);
+        const previous = polls.length;
+        yield* runAlarm(scheduler);
+        expect(polls.slice(previous)).toEqual([id]);
+      }
+    }).pipe(Effect.provide(SyncScheduler.layer(alarmDriver(alarm.storage))));
+  }),
 );
 
 it.effect.each(["query", "defect", "step"] as const)(
@@ -256,7 +321,7 @@ it.effect.each([null, 120_000])(
     }),
 );
 
-it.effect("uses the next visible calendar when a retry hides the first schedule row", () =>
+it.effect("expands the schedule prefix and orders a retry by its effective deadline", () =>
   Effect.gen(function* () {
     const alarm = alarmStorage();
     yield* Effect.gen(function* () {
@@ -293,6 +358,12 @@ it.effect("uses the next visible calendar when a retry hides the first schedule 
       yield* runAlarm(scheduler);
       expect(fetched).toEqual(["a", "b"]);
       expect(alarm.current()).toBe(syncScheduleRetryMillis);
+
+      attempts.set("c", 40_000);
+      yield* TestClock.setTime(syncScheduleRetryMillis);
+      yield* runAlarm(scheduler);
+      expect(fetched).toEqual(["a", "b", "c"]);
+      expect(alarm.current()).toBe(syncScheduleRetryMillis + 1_000);
     }).pipe(Effect.provide(SyncScheduler.layer(alarmDriver(alarm.storage))));
   }),
 );
@@ -326,10 +397,10 @@ it.effect("dispatches a due calendar from the second source when the first has n
   }),
 );
 
-const starvation = (retry: boolean) =>
+const starvation = (firstSourceSize: number, retry: boolean) =>
   Effect.gen(function* () {
     const scheduler = yield* SyncScheduler;
-    const first = new Map(Array.from({ length: 16 }, (_, i) => [`first-${i}`, 0]));
+    const first = new Map(Array.from({ length: firstSourceSize }, (_, i) => [`first-${i}`, 0]));
     const polls: string[] = [];
     yield* scheduler.register({
       name: "first source",
@@ -361,30 +432,34 @@ const starvation = (retry: boolean) =>
     return { scheduler, polls };
   });
 
-it.effect.fails("Node gives the second source a turn when the first refills every tick", () =>
+it.effect("Node gives the second source a turn when the first refills every tick", () =>
   Effect.gen(function* () {
-    const { polls } = yield* starvation(false);
-    yield* TestClock.adjust("4 seconds");
+    const { polls } = yield* starvation(2, false);
+    yield* TestClock.adjust("1 second");
 
-    expect(polls).toContain("waiting");
+    expect(polls.slice(0, 2)).toEqual(["first-0", "first-1"]);
+    expect(polls.slice(2)).toContain("waiting");
   }).pipe(Effect.provide(NodeSyncScheduler)),
 );
 
-it.effect.fails(
+it.effect(
   "Cloudflare gives the second source a turn when each alarm arrives after retries expire",
   () =>
     Effect.gen(function* () {
       const alarm = alarmStorage();
       yield* Effect.gen(function* () {
-        const { scheduler, polls } = yield* starvation(true);
+        const { scheduler, polls } = yield* starvation(1, true);
         yield* scheduler.reschedule;
 
-        for (let step = 0; step < 4; step++) {
-          yield* TestClock.adjust(syncScheduleRetryMillis);
-          yield* runAlarm(scheduler);
-        }
+        yield* TestClock.adjust(syncScheduleRetryMillis);
+        expect(alarm.deliver()).toBe(1_000);
+        yield* runAlarm(scheduler);
+        expect(polls).toEqual(["first-0"]);
 
-        expect(polls).toContain("waiting");
+        yield* TestClock.adjust(syncScheduleRetryMillis);
+        expect(alarm.deliver()).toBe(syncScheduleRetryMillis + 1_000);
+        yield* runAlarm(scheduler);
+        expect(polls).toEqual(["first-0", "waiting"]);
       }).pipe(Effect.provide(SyncScheduler.layer(alarmDriver(alarm.storage))));
     }),
 );
@@ -412,10 +487,15 @@ it.effect("conforms a Cloudflare run through a committed edit, a failed poll and
     const work = Effect.gen(function* () {
       const scheduler = yield* SyncScheduler;
       let failed = false;
+      let readingDispatch = false;
       yield* scheduler.register({
         name: "first source",
         scheduled: (limit) =>
-          Effect.sync(() => Array.from(attempts, ([id, at]) => ({ id, at })).slice(0, limit)),
+          Effect.sync(() => {
+            if (readingDispatch) record({ event: "schedule-read", source: 1 });
+
+            return Array.from(attempts, ([id, at]) => ({ id, at })).slice(0, limit);
+          }),
         poll: (id, cutoff) =>
           Effect.gen(function* () {
             const at = attempts.get(id);
@@ -447,7 +527,15 @@ it.effect("conforms a Cloudflare run through a committed edit, a failed poll and
       });
       yield* scheduler.register({
         name: "second source",
-        scheduled: () => Effect.succeed([]),
+        scheduled: () =>
+          Effect.sync(() => {
+            if (readingDispatch) {
+              record({ event: "schedule-read", source: 2 });
+              readingDispatch = false;
+            }
+
+            return [];
+          }),
         poll: () => Effect.die("unexpected poll"),
       });
 
@@ -465,6 +553,7 @@ it.effect("conforms a Cloudflare run through a committed edit, a failed poll and
       const fire = Effect.gen(function* () {
         expect(alarm.deliver()).toBe(clock.currentTimeMillisUnsafe());
         record({ event: "alarm-delivered" });
+        readingDispatch = true;
         yield* runAlarm(scheduler);
       });
 
