@@ -1,6 +1,9 @@
 import {
   AllowanceApproval,
   AllowanceCorrection,
+  AllowanceCreditClearance,
+  AllowanceCreditClearanceSource,
+  AllowanceDecline,
   AllowanceCorrectionSource,
   AllowancePayment,
   AllowancePaymentSource,
@@ -26,7 +29,14 @@ const initial: AllowanceAccount = {
   memberIncarnation: "member-ada",
   balanceMinor: 250,
   balanceVersion: "balance-1",
-  weekly: { amountMinor: 500, effectiveFrom: "2026-12-14", timeZone: "UTC", version: "weekly-1" },
+  weekly: {
+    amountMinor: 500,
+    effectiveFrom: "2026-12-14",
+    nextEffectiveFrom: "2026-12-28",
+    nextPayableFrom: "2027-01-04",
+    timeZone: "UTC",
+    version: "weekly-1",
+  },
 };
 
 export const longChore = "Put away the dishes and wipe down the kitchen counter";
@@ -37,6 +47,7 @@ const chore = ChoreAllowanceSource.make({
   occurrenceKey: "once",
   completedAt: "2026-12-21T05:00:00Z",
   partOfDay: "evening",
+  completionTimeZone: "America/Los_Angeles",
 });
 
 const candidates: readonly AllowanceCandidate[] = [
@@ -46,7 +57,17 @@ const candidates: readonly AllowanceCandidate[] = [
     amountMinor: 500,
     source: WeeklyAllowanceSource.make({ weekStart: "2026-12-14", timeZone: "UTC" }),
   },
-  { id: "dishes", version: "dishes-1", amountMinor: 150, source: chore },
+  { id: "dishes", version: "dishes-1", amountMinor: 250, source: chore },
+  {
+    id: "dishes-back",
+    version: "dishes-back-1",
+    amountMinor: 250,
+    source: ChoreAllowanceSource.make({
+      ...chore,
+      taskId: "dishes-back",
+      completedAt: "2026-12-21T06:30:00Z",
+    }),
+  },
 ];
 
 const previous: AllowanceEntry = {
@@ -63,6 +84,10 @@ const decodeApproval = Schema.decodeUnknownSync(Schema.fromJsonString(AllowanceA
 
 const decodePayment = Schema.decodeUnknownSync(Schema.fromJsonString(AllowancePayment));
 
+const decodeDecline = Schema.decodeUnknownSync(Schema.fromJsonString(AllowanceDecline));
+
+const decodeClearance = Schema.decodeUnknownSync(Schema.fromJsonString(AllowanceCreditClearance));
+
 const decodeCorrection = Schema.decodeUnknownSync(Schema.fromJsonString(AllowanceCorrection));
 
 const decodeRate = Schema.decodeUnknownSync(
@@ -77,7 +102,11 @@ const decodeRate = Schema.decodeUnknownSync(
 type FixtureResponse = Readonly<Record<string, Schema.Json>> | Conflict | DatabaseUnavailable;
 
 export function allowanceFixture(
-  options: { readonly empty?: boolean; readonly unavailable?: boolean } = {},
+  options: {
+    readonly empty?: boolean;
+    readonly unavailable?: boolean;
+    readonly disableOnly?: boolean;
+  } = {},
 ) {
   const state = {
     account: initial,
@@ -86,11 +115,12 @@ export function allowanceFixture(
     chore: {
       taskId: "dishes",
       taskTitle: longChore,
-      eligible: true,
-      amountMinor: 150,
+      eligible: options.disableOnly !== true,
+      amountMinor: 250,
       version: "rule-1",
     } satisfies AllowanceChore,
     loseReply: false,
+    rejectWrite: false,
     unavailable: options.unavailable === true,
   };
 
@@ -141,12 +171,16 @@ export function allowanceFixture(
       if (url.pathname === "/api/allowance-history") return json({ entries: state.entries });
 
       writes.push(body);
+
+      if (state.rejectWrite) return json({ message: "Invalid request" }, 400);
       const saved = replies.get(body);
 
       if (saved !== undefined) return json(saved);
 
+      let draftIndex = state.entries.length;
+
       const draft = (source: AllowanceEntry["source"], amountMinor: number): AllowanceEntry => ({
-        id: `entry-${state.entries.length}`,
+        id: `entry-${draftIndex++}`,
         memberId: initial.memberId,
         memberName: initial.memberName,
         memberIncarnation: initial.memberIncarnation,
@@ -155,14 +189,15 @@ export function allowanceFixture(
         amountMinor,
       });
 
-      const record = (requestId: string, entry: AllowanceEntry) => {
-        state.entries.unshift(entry);
+      const record = (requestId: string, ...entries: readonly AllowanceEntry[]) => {
+        state.entries.unshift(...entries);
         state.account = {
           ...state.account,
-          balanceMinor: state.account.balanceMinor + entry.amountMinor,
+          balanceMinor:
+            state.account.balanceMinor + entries.reduce((sum, entry) => sum + entry.amountMinor, 0),
           balanceVersion: requestId,
         };
-        const receipt = { requestId, entries: [entry], balanceMinor: state.account.balanceMinor };
+        const receipt = { requestId, entries, balanceMinor: state.account.balanceMinor };
         replies.set(body, receipt);
 
         return state.loseReply ? json(new DatabaseUnavailable(), 503) : json(receipt);
@@ -199,19 +234,58 @@ export function allowanceFixture(
           return json(state.chore);
         }
 
-        case "/api/allowance-approvals": {
-          const { requestId, selections } = decodeApproval(body);
-          const selected = selections[0];
+        case "/api/allowance-approvals":
+        case "/api/allowance-declines": {
+          const decline =
+            url.pathname === "/api/allowance-declines" ? decodeDecline(body) : undefined;
 
-          const candidate = state.candidates.find(
-            (value) => value.id === selected?.id && value.version === selected.version,
+          const { requestId, selections } = decline ?? decodeApproval(body);
+          const entries: AllowanceEntry[] = [];
+
+          for (const selection of selections) {
+            const candidate = state.candidates.find(
+              (value) => value.id === selection.id && value.version === selection.version,
+            );
+
+            if (candidate === undefined) return json(new Conflict({ id: initial.memberId }), 409);
+
+            const earning = draft(candidate.source, candidate.amountMinor);
+
+            if (decline === undefined) {
+              entries.push(earning);
+            } else {
+              const metadata = { reason: decline.reason, earningEntryId: earning.id };
+
+              const offset = draft(
+                AllowanceCorrectionSource.make({ entryId: earning.id, reason: decline.reason }),
+                -earning.amountMinor,
+              );
+
+              entries.push({ ...earning, decline: metadata }, { ...offset, decline: metadata });
+            }
+          }
+
+          state.candidates = state.candidates.filter(
+            ({ id }) => !selections.some((selection) => selection.id === id),
           );
 
-          if (candidate === undefined) return json(new Conflict({ id: initial.memberId }), 409);
+          return record(requestId, ...entries);
+        }
 
-          state.candidates = state.candidates.filter(({ id }) => id !== candidate.id);
+        case "/api/allowance-credit-clearances": {
+          const { requestId, balanceVersion, amountMinor, reason } = decodeClearance(body);
 
-          return record(requestId, draft(candidate.source, candidate.amountMinor));
+          if (
+            balanceVersion !== state.account.balanceVersion ||
+            -amountMinor !== state.account.balanceMinor
+          ) {
+            return json(new Conflict({ id: initial.memberId }), 409);
+          }
+
+          return record(
+            requestId,
+            draft(AllowanceCreditClearanceSource.make({ reason }), amountMinor),
+          );
         }
 
         case "/api/allowance-payments": {
@@ -231,7 +305,16 @@ export function allowanceFixture(
           const { requestId, entryId, reason } = decodeCorrection(body);
           const existing = state.entries.find(({ id }) => id === entryId);
 
-          if (existing === undefined) return json(new Conflict({ id: entryId }), 409);
+          if (
+            existing === undefined ||
+            existing.memberIncarnation !== state.account.memberIncarnation ||
+            state.entries.some(
+              ({ source }) =>
+                Predicate.isTagged(source, "Correction") && source.entryId === entryId,
+            )
+          ) {
+            return json(new Conflict({ id: entryId }), 409);
+          }
 
           return record(
             requestId,
@@ -256,6 +339,10 @@ export const AllowanceSettingsCases = Case.make(AllowanceSettings, {
   empty: {
     props: allowanceProps,
     layer: Layer.unwrap(Effect.sync(() => allowanceFixture({ empty: true }).layer)),
+  },
+  disableOnly: {
+    props: allowanceProps,
+    layer: Layer.unwrap(Effect.sync(() => allowanceFixture({ disableOnly: true }).layer)),
   },
   unavailable: {
     props: allowanceProps,

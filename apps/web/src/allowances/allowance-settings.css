@@ -12,7 +12,7 @@
   min-block-size: var(--fd-orchard-target-size, 44px);
 }
 
-:is(.allowance-settings, .allowance-dialog) .editor-button:disabled {
+:is(.allowance-settings, .allowance-dialog) .editor-button:is(:disabled, [aria-disabled="true"]) {
   background: var(--fd-orchard-tint);
   border-color: var(--fd-orchard-line);
   color: var(--fd-orchard-muted);

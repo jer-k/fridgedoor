@@ -30,11 +30,23 @@ async function setup(request: APIRequestContext, origin: string) {
   await expect(await request.post(origin + "/api/tasks", { data: task })).toBeOK();
 }
 
-async function complete(request: APIRequestContext, origin: string) {
+async function setBonus(request: APIRequestContext, origin: string, id: string) {
+  const { chores } = overview(await (await request.get(origin + "/api/allowances")).json());
+  const rule = chores.find(({ taskId }) => taskId === id);
+
+  if (rule === undefined) throw new Error("Expected a personal chore bonus setting");
   await expect(
-    await request.put(origin + "/api/task-completions?timeZone=UTC", {
+    await request.put(origin + "/api/allowance-chores/" + id, {
+      data: { amountMinor: 250, version: rule.version },
+    }),
+  ).toBeOK();
+}
+
+async function complete(request: APIRequestContext, origin: string, taskId = task.id) {
+  await expect(
+    await request.put(origin + "/api/task-completions?timeZone=America%2FLos_Angeles", {
       data: {
-        taskId: task.id,
+        taskId,
         occurrenceKey: "once",
         partOfDay: "evening",
         memberId: member.id,
@@ -50,6 +62,10 @@ test("reviews and retries an allowance posting before recording a separate payme
   emptyHousehold: origin,
 }) => {
   await setup(request, origin);
+  const otherTask = { ...task, id: "dishes-back" };
+
+  await expect(await request.post(origin + "/api/tasks", { data: otherTask })).toBeOK();
+  await setBonus(request, origin, otherTask.id);
   await page.setViewportSize({ width: 320, height: 600 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.goto(origin + "/settings");
@@ -59,22 +75,33 @@ test("reviews and retries an allowance posting before recording a separate payme
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Manage allowances").tap();
-  await button("Edit weekly rate").press("Enter");
+  await button("Edit weekly rate for Ada Rose").press("Enter");
   await expect(page.getByRole("dialog").getByRole("heading")).toBeFocused();
-  await page.getByRole("textbox", { name: "Amount in minor units" }).fill("500");
-  await button("Save rate").tap();
+  await expect(page.getByRole("dialog")).toContainText(/starts Monday \d{4}-\d{2}-\d{2}/);
+  await expect(page.getByRole("dialog")).toContainText(
+    /payable after approval starting Monday \d{4}-\d{2}-\d{2}/,
+  );
+  await page.getByRole("textbox", { name: "Amount" }).fill("5.00");
+  await button("Save rate").press("Enter");
   await expect(page.getByText("Weekly allowance saved.")).toBeVisible();
+  await expect(button("Edit weekly rate for Ada Rose")).toBeFocused();
 
   await page.getByText("Chore bonuses", { exact: true }).tap();
-  await button("Edit bonus").press("Enter");
-  await page.getByRole("textbox", { name: "Amount in minor units" }).fill("225");
-  await button("Save bonus").tap();
+  await button(`Edit bonus for ${choreTitle} · Chore dishes`).press("Enter");
+  await page.getByRole("textbox", { name: "Amount" }).fill("2.50");
+  await button("Save bonus").press("Enter");
   await expect(page.getByText("Chore bonus saved.")).toBeVisible();
 
   await complete(request, origin);
-  const candidate = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
-  await expect(candidate).toBeVisible();
-  await candidate.press("Space");
+  await complete(request, origin, otherTask.id);
+
+  for (const name of [/Chore dishes(?!-)/, /Chore dishes-back/]) {
+    const candidate = page.getByRole("checkbox", { name });
+
+    await expect(candidate).toBeVisible();
+    await candidate.press("Space");
+  }
+
   const review = button("Review selected earnings");
   await review.press("Enter");
   await expect(page.getByRole("dialog", { name: "Approve earnings" })).toContainText(choreTitle);
@@ -96,37 +123,59 @@ test("reviews and retries an allowance posting before recording a separate payme
     await route.continue();
   });
 
-  await review.tap();
+  await review.focus();
+  await page.keyboard.down("Enter");
+  const confirmApproval = button("Confirm approval");
+
+  await expect(confirmApproval).toBeVisible();
+  await confirmApproval.focus();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(page.getByText("Press Confirm approval again to continue.")).toBeVisible();
   expect(writes).toEqual([]);
-  await button("Confirm approval").press("Enter");
-  await button("Retry same request").tap();
+  await confirmApproval.press("Enter");
+  await button("Retry same request").press("Enter");
   await expect(page.getByText("Selected earnings approved.")).toBeVisible();
   expect(writes).toHaveLength(2);
   expect(writes[1]).toBe(writes[0]);
 
-  await button("Mark paid").tap();
+  await button("Mark paid for Ada Rose").tap();
   const payment = page.getByRole("dialog", { name: "Record payment" });
-  await expect(payment).toContainText("225 minor units");
+  await expect(payment).toContainText("5.00");
 
   const readHistory = async () =>
     history(await (await request.get(origin + "/api/allowance-history")).json());
 
-  expect((await readHistory()).entries.map((entry) => entry.amountMinor)).toEqual([225]);
+  const beforePayment = (await readHistory()).entries;
+
+  const back = beforePayment.find(
+    ({ source }) => "taskId" in source && source.taskId === otherTask.id,
+  );
+
+  expect(back?.source).toMatchObject({ completionTimeZone: "America/Los_Angeles" });
+  expect(beforePayment.map(({ amountMinor }) => amountMinor)).toEqual([250, 250]);
   await button("Confirm paid").press("Enter");
   await expect(page.getByText("Payment recorded.")).toBeVisible();
-  expect((await readHistory()).entries.map((entry) => entry.amountMinor)).toEqual([-225, 225]);
+  expect((await readHistory()).entries.map((entry) => entry.amountMinor)).toEqual([-500, 250, 250]);
 
   await page.getByText("Allowance history", { exact: true }).tap();
   await page
     .getByRole("listitem")
-    .filter({ hasText: choreTitle })
-    .getByRole("button", { name: "Correct entry" })
+    .filter({ hasText: "Chore dishes-back" })
+    .getByRole("button", { name: /Correct Put away/ })
     .tap();
   await page.getByRole("textbox", { name: "Reason" }).fill("Bonus entered for the wrong chore");
   await button("Confirm correction").press("Enter");
   await expect(page.getByText("Correction recorded.")).toBeVisible();
-  await expect(page.getByText("225 credit", { exact: true })).toBeVisible();
-  expect((await readHistory()).entries).toHaveLength(3);
+  await expect(page.getByText("2.50 credit", { exact: true })).toBeVisible();
+  const corrected = (await readHistory()).entries;
+  expect(corrected).toHaveLength(4);
+  expect(corrected[0]?.source).toMatchObject({ entryId: back?.id });
+
+  await button("Clear credit for Ada Rose").press("Enter");
+  await page.getByRole("textbox", { name: "Reason" }).fill("Settled the household credit");
+  await button("Confirm credit clearance").press("Enter");
+  await expect(page.getByText("Credit cleared.", { exact: true })).toBeVisible();
 });
 
 test("fits the earnings review and dialog at phone, tablet and wall sizes", async ({
@@ -135,15 +184,7 @@ test("fits the earnings review and dialog at phone, tablet and wall sizes", asyn
   emptyHousehold: origin,
 }) => {
   await setup(request, origin);
-  const [rule] = overview(await (await request.get(origin + "/api/allowances")).json()).chores;
-
-  if (rule === undefined) throw new Error("Expected a personal chore bonus setting");
-
-  await expect(
-    await request.put(origin + "/api/allowance-chores/" + task.id, {
-      data: { amountMinor: 225, version: rule.version },
-    }),
-  ).toBeOK();
+  await setBonus(request, origin, task.id);
   await complete(request, origin);
 
   const sizes = [{ width: 320, height: 600 }, ...viewports];

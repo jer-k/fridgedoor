@@ -1,81 +1,170 @@
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { AllowanceSettings } from "../../src/allowances/allowance-settings.ts";
-import { allowanceFixture, allowanceProps, longChore } from "./allowance-settings.cases.ts";
+import { allowanceFixture, allowanceProps } from "./allowance-settings.cases.ts";
 
-const button = (name: string) => HtmlLocator.role("button", { name });
+const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
 
 const manage = button("Manage allowances");
 
-const review = button("Review selected earnings");
+const reviewed = button("Review selected earnings");
 
-const markPaid = button("Mark paid");
+const markPaid = button("Mark paid for Ada Rose");
 
-it.effect("selects one bonus, replays a dropped approval and confirms payment separately", () => {
+const retry = button("Retry same request");
+
+const reason = HtmlLocator.role("textbox", { name: "Reason" });
+
+const selectFront = HtmlLocator.role("checkbox", { name: /Chore dishes(?!-)/ });
+
+const selectBack = HtmlLocator.role("checkbox", { name: /Chore dishes-back/ });
+
+it.effect("approves two identical bonuses, replays payment and corrects the intended bonus", () => {
   const { state, writes, layer } = allowanceFixture();
-  state.loseReply = true;
 
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
     yield* play.click(manage);
-    yield* play.click(HtmlLocator.role("checkbox", { name: new RegExp(longChore) }));
-    yield* play.click(review);
-    yield* play.expect(HtmlLocator.role("dialog", { name: "Approve earnings" })).toExist();
+    yield* play.click(selectFront);
+    yield* play.click(selectBack);
+    yield* play.click(reviewed);
+    yield* play.expect(Locator.text("Add 5.00 to the balance owed?")).toExist();
     expect(writes).toHaveLength(0);
 
     yield* play.click(button("Confirm approval"));
-    yield* play.expect(button("Retry same request")).toExist();
-    expect(state.account.balanceMinor).toBe(400);
-
-    state.loseReply = false;
-    yield* play.click(button("Retry same request"));
     yield* play.expect(Locator.text("Selected earnings approved.")).toExist();
-    expect(writes).toHaveLength(2);
-    expect(writes[1]).toBe(writes[0]);
-    expect(state.entries).toHaveLength(2);
+    expect(state.account.balanceMinor).toBe(750);
+
+    const back = state.entries.find(
+      ({ source }) => Predicate.isTagged(source, "Chore") && source.taskId === "dishes-back",
+    );
 
     yield* play.click(markPaid);
-    yield* play.expect(HtmlLocator.role("dialog", { name: "Record payment" })).toExist();
-    expect(writes).toHaveLength(2);
-
+    expect(writes).toHaveLength(1);
+    state.loseReply = true;
     yield* play.click(button("Confirm paid"));
-    yield* play.expect(Locator.text("Payment recorded.")).toExist();
+    yield* play.expect(retry).toExist();
     expect(state.account.balanceMinor).toBe(0);
-    expect(writes).toHaveLength(3);
+    state.loseReply = false;
+    yield* play.click(retry);
+    yield* play.expect(Locator.text("Payment recorded.")).toExist();
+    expect(writes[2]).toBe(writes[1]);
+
+    yield* play.click(button(/^Correct Put away.*Chore dishes-back$/));
+    yield* play.expect(Locator.text("Subtract 2.50 from the balance", { exact: false })).toExist();
+    yield* play.type(reason, "Recorded against wrong chore");
+    yield* play.click(button("Confirm correction"));
+    yield* play.expect(Locator.text("Correction recorded.")).toExist();
+    expect(state.entries[0]?.source).toMatchObject({ entryId: back?.id });
+    expect(state.account.balanceMinor).toBe(-250);
+    yield* play.expect(button(/^Correct Put away.*Chore dishes-back$/)).toBeAbsent();
+    yield* play.expect(button(/^Correct Correction.*Chore dishes-back$/)).toExist();
+
+    yield* play.click(button("Clear credit for Ada Rose"));
+    yield* play.type(reason, "Household agreed to settle the credit");
+    yield* play.click(button("Confirm credit clearance"));
+    yield* play.expect(Locator.text("Credit cleared.")).toExist();
+    expect(state.account.balanceMinor).toBe(0);
   }).pipe(Effect.provide([layer, TestHost.layer()]));
 });
 
 it.effect(
-  "surfaces a read failure, recovers, and rejects a payment after a peer changes the balance",
+  "declines only the reviewed selections and exposes the linked offset as the reversal tip",
   () => {
-    const { state, changed, writes, layer } = allowanceFixture({ unavailable: true });
+    const { state, writes, layer } = allowanceFixture();
 
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
       yield* play.click(manage);
-      yield* play.expect(Locator.text("Couldn’t load allowance settings.")).toExist();
-
-      state.unavailable = false;
-      yield* play.click(button("Reload allowances"));
-      yield* play.click(markPaid);
-
-      state.account = { ...state.account, balanceMinor: 625, balanceVersion: "peer-edit" };
-      yield* Effect.sync(changed);
-      yield* TestHost.settle;
-      yield* play.click(button("Confirm paid"));
+      yield* play.click(selectBack);
+      yield* play.click(button("Review decline"));
       yield* play
-        .expect(Locator.text("This review changed. Close it and check the latest details."))
+        .expect(Locator.text("Decline 2.50 in selected earnings", { exact: false }))
         .toExist();
-      expect(writes).toHaveLength(1);
-      expect(state.entries).toHaveLength(1);
+      expect(writes).toHaveLength(0);
 
-      yield* play.click(button("Close"));
-      yield* play.click(markPaid);
-      yield* play
-        .expect(Locator.text("Record 625 minor units already paid outside fridgedoor?"))
-        .toExist();
+      yield* play.type(reason, "Already covered separately");
+      yield* play.click(button("Confirm decline"));
+      yield* play.expect(Locator.text("Selected earnings declined.")).toExist();
+      expect(state.account.balanceMinor).toBe(250);
+      const [earning, offset] = state.entries;
+      expect(offset?.decline?.earningEntryId).toBe(earning?.id);
+      expect(earning?.recordedAt).toBe(offset?.recordedAt);
+      yield* play.expect(button(/^Correct Declined earning/)).toBeAbsent();
+      yield* play.expect(button(/^Correct Decline offset/)).toExist();
+      yield* play.expect(button(/^Correct Payment for Ada Morgan/)).toBeAbsent();
+
+      yield* play.click(button(/^Correct Decline offset/));
+      yield* play.type(reason, "Undo the decline offset");
+      yield* play.click(button("Confirm correction"));
+      yield* play.expect(Locator.text("Correction recorded.")).toExist();
+      expect(state.entries[0]?.source).toMatchObject({ entryId: offset?.id });
+      expect(state.account.balanceMinor).toBe(500);
     }).pipe(Effect.provide([layer, TestHost.layer()]));
   },
 );
+
+it.effect("reports invalid writes and stale reviews separately from lost responses", () => {
+  const { state, changed, writes, layer } = allowanceFixture({ unavailable: true });
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
+    yield* play.click(manage);
+    yield* play.expect(Locator.text("Couldn’t load allowance settings.")).toExist();
+
+    state.unavailable = false;
+    state.rejectWrite = true;
+    yield* play.click(button("Reload allowances"));
+    yield* play.click(markPaid);
+    yield* play.click(button("Confirm paid"));
+    yield* play
+      .expect(Locator.text("The server rejected this request", { exact: false }))
+      .toExist();
+    yield* play.expect(retry).toBeAbsent();
+    yield* play.click(button("Close"));
+
+    state.rejectWrite = false;
+    yield* play.click(markPaid);
+    state.account = { ...state.account, balanceMinor: 625, balanceVersion: "peer-edit" };
+    yield* Effect.sync(changed);
+    yield* TestHost.settle;
+    yield* play.click(button("Confirm paid"));
+    yield* play.expect(Locator.text("This review changed", { exact: false })).toExist();
+    expect(writes).toHaveLength(2);
+    expect(state.entries).toHaveLength(1);
+
+    yield* play.click(button("Close"));
+    yield* play.click(markPaid);
+    yield* play.expect(Locator.text("Record 6.25 already paid outside fridgedoor?")).toExist();
+  }).pipe(Effect.provide([layer, TestHost.layer()]));
+});
+
+it.effect("shows both weekly dates and limits a saved bonus without personal slots to 0.00", () => {
+  const { state, writes, layer } = allowanceFixture({ disableOnly: true });
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
+    yield* play.click(manage);
+    yield* play.click(button("Edit weekly rate for Ada Rose"));
+    yield* play.expect(Locator.text("2026-12-28", { exact: false })).toExist();
+    yield* play.expect(Locator.text("2027-01-04", { exact: false })).toExist();
+    yield* play.click(button("Close"));
+
+    yield* play.expect(Locator.text("2.50 saved · Not earning")).toExist();
+    yield* play.click(button(/^Edit bonus for/));
+    const amount = HtmlLocator.role("textbox", { name: "Amount" });
+    const save = button("Save bonus");
+
+    yield* play.expect(amount).toHaveAttribute("aria-describedby", "allowance-amount-hint");
+    yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+    yield* play.type(amount, "2.75");
+    yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(writes).toEqual([]);
+    yield* play.type(amount, "0.00");
+    yield* play.click(save);
+    yield* play.expect(Locator.text("Chore bonus saved.")).toExist();
+    expect(state.chore.amountMinor).toBe(0);
+  }).pipe(Effect.provide([layer, TestHost.layer()]));
+});

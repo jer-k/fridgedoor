@@ -8,6 +8,7 @@ import { AllowanceSettingsCases } from "./allowance-settings.cases.ts";
 
 const cases = {
   Household: fromCase(AllowanceSettingsCases.household),
+  "Saved bonus without personal slots": fromCase(AllowanceSettingsCases.disableOnly),
   Empty: fromCase(AllowanceSettingsCases.empty),
   Unavailable: fromCase(AllowanceSettingsCases.unavailable),
 };
@@ -28,5 +29,5 @@ const meta: Meta<Args> = {
 
 export default meta;
 
-/** Open Manage allowances to review earnings, rates and ledger history. */
+/** Open Manage allowances to compare two identically named completions, and review rates and ledger history. */
 export const Settings: StoryObj<Args> = {};
