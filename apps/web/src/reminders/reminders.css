@@ -1,3 +1,7 @@
+.reminder-center {
+  display: contents;
+}
+
 .reminder-inbox {
   --task-target: var(--fd-orchard-target-size);
   min-inline-size: 0;

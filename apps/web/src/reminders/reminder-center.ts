@@ -8,6 +8,7 @@ import { Html, HtmlSubscription } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { ReminderInbox } from "./reminder-inbox.ts";
+import { GuardReminderPress } from "./reminder-press.ts";
 
 const Message = UiSchema.TaggedEnum({ ReceivedChange: {} });
 
@@ -45,10 +46,15 @@ export const ReminderCenterNoDeps = Html.component({
     const settings = AsyncResult.getOrElse(h.queries.settings, () => null);
     const { id, timeZone, paused, wall } = h.props;
 
-    return ReminderInbox(h, {
-      key: timeZone,
-      props: { id, timeZone, wall, active: !paused && settings?.enabled === true },
-    });
+    return h.div
+      .class("reminder-center")
+      .onMount(GuardReminderPress({}))
+      .children(
+        ReminderInbox(h, {
+          key: timeZone,
+          props: { id, timeZone, wall, active: !paused && settings?.enabled === true },
+        }),
+      );
   },
 });
 

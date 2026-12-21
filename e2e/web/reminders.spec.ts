@@ -324,11 +324,24 @@ test("distinguishes same-title times and leaves controls reachable on a busy nar
   await expect(later).toBeEnabled();
 });
 
+async function captureRelease(page: Page) {
+  await page.addInitScript(() => {
+    window.addEventListener(
+      "click",
+      (event) => {
+        if (event.detail !== 0) document.documentElement.dataset["observedRelease"] = "yes";
+      },
+      true,
+    );
+  });
+}
+
 async function stackedChores(page: Page, request: APIRequestContext, origin: string) {
   await page.setViewportSize({ width: 390, height: 844 });
   await chore(request, origin, "first", "Feed the cat", 90);
   await chore(request, origin, "next", "Pack lunch");
   await enableReminders(page, origin);
+  await captureRelease(page);
   await page.goto(origin + "/tasks");
 
   const first = dismiss(page, "Feed the cat");
@@ -385,7 +398,7 @@ test("a native touch held while a peer replaces a reminder cannot dismiss the ne
     await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await complete();
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await page.waitForTimeout(300);
+    await expect(page.locator("html")).toHaveAttribute("data-observed-release", "yes");
     expect(writes).toEqual([]);
     await next.tap();
     await expect(next).toHaveCount(0);
@@ -438,60 +451,78 @@ test("a rapid second tap does not dismiss the reminder that moves underneath @ph
   expect(writes).toHaveLength(2);
 });
 
-test("removing the final reminder while pressed cannot activate a page control underneath @pg", async ({
-  page,
-  request,
-  browserName,
-  emptyHousehold: origin,
-}) => {
-  test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await chore(request, origin, "cat", "Feed the cat");
-  await enableReminders(page, origin);
-  await page.goto(origin + "/tasks");
-  const action = dismiss(page, "Feed the cat");
-  await action.tap({ trial: true });
-  const box = await action.boundingBox();
+for (const removal of ["completion", "opt-out"] as const) {
+  test(`removing the final reminder by ${removal} during a press cannot activate a page control underneath @pg`, async ({
+    page,
+    request,
+    browserName,
+    emptyHousehold: origin,
+  }) => {
+    test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await chore(request, origin, "cat", "Feed the cat");
 
-  if (box === null) throw new Error("Expected dismiss target");
-  const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
-  const log: string[] = [];
-  page.on("request", (r) => {
-    if (r.method() === "POST" && actionRoute.test(r.url())) log.push(r.url());
+    const saved = page.waitForResponse(
+      (res) => res.request().method() === "PUT" && res.url().endsWith("/reminders/settings"),
+    );
+
+    await enableReminders(page, origin);
+    const response = await saved;
+    const { id, ...settings } = await response.json();
+    await captureRelease(page);
+    await page.goto(origin + "/tasks");
+    const action = dismiss(page, "Feed the cat");
+    await action.tap({ trial: true });
+    const box = await action.boundingBox();
+
+    if (box === null) throw new Error("Expected dismiss target");
+    const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
+    const log: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() === "POST" && actionRoute.test(r.url())) log.push(r.url());
+    });
+    const input = await page.context().newCDPSession(page);
+
+    try {
+      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+
+      if (removal === "opt-out") {
+        await expect(
+          await request.put(origin + "/api/displays/" + id + "/reminders/settings", {
+            data: { ...settings, enabled: false },
+          }),
+        ).toBeOK();
+      } else
+        await expect(
+          await request.put(origin + "/api/task-completions" + sessionZone, {
+            data: {
+              taskId: "cat",
+              occurrenceKey: "once",
+              memberId: null,
+              partOfDay: null,
+              status: "done",
+            },
+          }),
+        ).toBeOK();
+      await expect(action).toHaveCount(0);
+      const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
+      expect(
+        await page.evaluate(
+          ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
+          point,
+        ),
+      ).toBe("Household streaks");
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(page.locator("html")).toHaveAttribute("data-observed-release", "yes");
+      expect(log).toEqual([]);
+      await expect(underneath).toHaveAttribute("aria-expanded", "false");
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(underneath).toHaveAttribute("aria-expanded", "true");
+    } finally {
+      await input.detach();
+    }
   });
-  const input = await page.context().newCDPSession(page);
-
-  try {
-    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-    await expect(
-      await request.put(origin + "/api/task-completions" + sessionZone, {
-        data: {
-          taskId: "cat",
-          occurrenceKey: "once",
-          memberId: null,
-          partOfDay: null,
-          status: "done",
-        },
-      }),
-    ).toBeOK();
-    await expect(action).toHaveCount(0);
-    const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
-    expect(
-      await page.evaluate(
-        ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
-        point,
-      ),
-    ).toBe("Household streaks");
-    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await page.waitForTimeout(300);
-    expect(log).toEqual([]);
-    await expect(underneath).toHaveAttribute("aria-expanded", "false");
-    await page.touchscreen.tap(point.x, point.y);
-    await expect(underneath).toHaveAttribute("aria-expanded", "true");
-  } finally {
-    await input.detach();
-  }
-});
+}
 
 test("shows a focused empty state after a keyboard dismissal and hides it on Tab @phone", async ({
   page,
@@ -595,6 +626,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
     await freezePressClock(page);
     await page.touchscreen.tap(point.x, point.y);
     await expect(action).toHaveCount(0);
+    await expect(page.getByText("No reminders due.")).toBeHidden();
     await page.clock.fastForward(150);
     expect(
       await underneath.evaluate(
@@ -699,4 +731,67 @@ test("returns focus to the inbox when a retry succeeds during a read failure", a
   await retry.press("Enter");
   await expect(retry).toHaveCount(0);
   await expect(page.getByRole("complementary", { name: "Reminders" })).toBeFocused();
+});
+
+test("a queued second touch uses the input time even when delivered late @pg", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Requires native CDP touch timestamps");
+  const { next, point, writes, replaced } = await stackedChores(page, request, origin);
+  const input = await page.context().newCDPSession(page);
+  await page.evaluate(() => {
+    window.addEventListener(
+      "click",
+      (event) => {
+        document.documentElement.dataset["firstTap"] = String(
+          event.timeStamp + performance.timeOrigin,
+        );
+      },
+      { capture: true, once: true },
+    );
+  });
+
+  try {
+    await page.touchscreen.tap(point.x, point.y);
+    await replaced();
+    const first = Number(await page.locator("html").getAttribute("data-first-tap"));
+    expect(first).toBeGreaterThan(0);
+    await page.waitForFunction(
+      (at) => performance.timeOrigin + performance.now() > at + 650,
+      first,
+    );
+    await page.evaluate(() => {
+      window.addEventListener(
+        "pointerdown",
+        (event) => {
+          document.documentElement.dataset["secondTouch"] = String(
+            event.timeStamp + performance.timeOrigin,
+          );
+        },
+        { capture: true, once: true },
+      );
+    });
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
+      timestamp: (first + 150) / 1000,
+    });
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+      timestamp: (first + 180) / 1000,
+    });
+    const second = Number(await page.locator("html").getAttribute("data-second-touch"));
+    expect(Math.abs(second - first - 150)).toBeLessThan(5);
+    await expect(next).toBeEnabled();
+    expect(writes).toHaveLength(1);
+    await next.tap();
+    await expect(next).toHaveCount(0);
+    expect(writes).toHaveLength(2);
+  } finally {
+    await input.detach();
+  }
 });
