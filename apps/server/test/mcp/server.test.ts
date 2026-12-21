@@ -4,6 +4,7 @@ import { defaultTodayWidgets } from "@fridgedoor/domain/displays";
 import { Announcement } from "@fridgedoor/domain/announcements";
 import { Meal, WeekGroceriesReceipt, WeekGroceriesReview } from "@fridgedoor/domain/dinners";
 import { MemberRewards, Reward, RewardReceipt } from "@fridgedoor/domain/rewards";
+import { defaultReminderOptions, ReminderInbox } from "@fridgedoor/domain/reminders";
 import { TaskRecognition } from "@fridgedoor/domain/task-recognition";
 import { AfterCompletionSchedule, OnceSchedule } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
@@ -281,7 +282,7 @@ describe.each([
 
   it.effect("lists public tools and validates successful results across household areas", () =>
     Effect.gen(function* () {
-      const { layer } = yield* apiTransport(pg);
+      const { layer, clock } = yield* apiTransport(pg);
 
       const client = yield* McpTest.makeClient(registrations(baseUrl).pipe(Layer.provide(layer)), {
         protocols,
@@ -439,6 +440,36 @@ describe.each([
       assert.include(staleReview.structuredContent, { code: "WeekGroceriesChanged", id: "shop" });
       yield* call("displays_get", { id: crypto.randomUUID() });
       const displayId = crypto.randomUUID();
+
+      const display = { id: displayId };
+      const reminderQuery = { ...display, timeZone: "UTC" };
+      const initial = { ...display, ...defaultReminderOptions, version: 0 };
+      assert.deepEqual(yield* call("reminders_get_settings", display), initial);
+      const enable = { ...initial, enabled: true };
+      assert.deepEqual(yield* call("reminders_update_settings", enable), { ...enable, version: 1 });
+      yield* clock.setTime(Date.parse("2032-01-01T08:50:00Z"));
+
+      const inbox = yield* Schema.decodeUnknownEffect(ReminderInbox)(
+        yield* call("reminders_list", reminderQuery),
+      );
+
+      const [item] = inbox.items;
+      assert.isDefined(item);
+      assert.equal(item.title, "Meeting");
+
+      const dismiss = {
+        ...reminderQuery,
+        reminderId: item.reminderId,
+        version: item.version,
+        action: "dismiss",
+        operationId: crypto.randomUUID(),
+      };
+
+      assert.deepEqual(
+        yield* call("reminders_act", dismiss),
+        yield* call("reminders_act", dismiss),
+      );
+      assert.deepEqual(yield* call("reminders_list", reminderQuery), { ...inbox, items: [] });
 
       const todayLayout = {
         id: displayId,

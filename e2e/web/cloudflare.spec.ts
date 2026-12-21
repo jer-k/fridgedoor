@@ -7,6 +7,7 @@ import type {
   WeekGroceriesReceipt,
   WeekGroceriesReview,
 } from "../../packages/domain/src/dinners.ts";
+import { defaultReminderOptions, ReminderInbox } from "../../packages/domain/src/reminders.ts";
 import { defaultTodayWidgets } from "../../packages/domain/src/displays.ts";
 import type { SharedListDetail } from "../../packages/domain/src/lists.ts";
 import {
@@ -264,6 +265,78 @@ test.describe("shared workerd roster", () => {
     } finally {
       await request.delete(taskPath, { params: { version } });
       await request.delete(memberPath, { params: { version: memberVersion } });
+    }
+  });
+
+  test("serializes reminder actions and drops completed chores on workerd", async ({ request }) => {
+    const taskId = crypto.randomUUID();
+    const title = "Water herbs " + taskId;
+
+    const task = await request.post("/api/tasks", {
+      data: {
+        id: taskId,
+        title,
+        assignees: [],
+        partsOfDay: [],
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: "2020-01-01" }) }),
+        completion: "each",
+        position: 0,
+      },
+    });
+
+    expect(task.status()).toBe(201);
+    const { version } = await task.json();
+    const params = { timeZone: "UTC" };
+
+    try {
+      const first = crypto.randomUUID();
+      const other = crypto.randomUUID();
+      const path = (id: string) => `/api/displays/${id}/reminders`;
+
+      const inbox = async (id: string) => {
+        const response = await request.get(path(id), { params });
+        expect(response.status()).toBe(200);
+
+        return Schema.decodeUnknownSync(ReminderInbox)(await response.json()).items;
+      };
+
+      for (const id of [first, other]) {
+        expect(await inbox(id)).toEqual([]);
+        const data = { ...defaultReminderOptions, version: 0, enabled: true };
+        expect((await request.put(path(id) + "/settings", { data })).status()).toBe(200);
+      }
+
+      const item = { kind: "chore", title, version: null, reminderId: expect.any(String) };
+      const items = await inbox(first);
+      expect(items).toContainEqual(expect.objectContaining(item));
+      const reminder = items.find((entry) => entry.title === title);
+
+      if (!reminder) throw new Error("Missing chore reminder");
+      const action = path(first) + "/" + reminder.reminderId + "/action";
+
+      const writes = ["snooze", "dismiss"].map((action) => ({
+        action,
+        version: null,
+        operationId: crypto.randomUUID(),
+      }));
+
+      const responses = await Promise.all(
+        writes.map((data) => request.post(action, { params, data })),
+      );
+
+      expect(responses.map((response) => response.status()).sort()).toEqual([200, 409]);
+      const winner = responses.findIndex((response) => response.ok());
+      const receipt = await responses[winner]?.json();
+      expect(await inbox(first)).not.toContainEqual(expect.objectContaining({ title }));
+      expect(await inbox(other)).toContainEqual(expect.objectContaining(item));
+      const data = { taskId, occurrenceKey: "once", partOfDay: null, status: "done" };
+      expect((await request.put("/api/task-completions", { params, data })).status()).toBe(200);
+      expect(await inbox(other)).not.toContainEqual(expect.objectContaining({ title }));
+      expect(await (await request.post(action, { params, data: writes[winner] })).json()).toEqual(
+        receipt,
+      );
+    } finally {
+      await request.delete(`/api/tasks/${taskId}`, { params: { version } });
     }
   });
 

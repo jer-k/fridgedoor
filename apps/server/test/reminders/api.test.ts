@@ -88,7 +88,7 @@ const beforeReminders = Migrator.make({})({
   table: "fridgedoor_migrations",
 });
 
-const summerMorning = "2026-06-01T09:00:00Z";
+const summerMorning = "2026-06-01T09:00:00.127Z";
 
 describe.each([
   { dialect: "SQLite", database: sqlite },
@@ -161,11 +161,13 @@ describe.each([
           );
 
           assert.deepEqual(saved, duplicate);
-          assert.equal(saved.snoozedUntil, "2026-06-01T09:10:00Z");
+          assert.equal(saved.snoozedUntil, "2026-06-01T09:10:00.127Z");
           assert.deepEqual((yield* list).items, []);
           assert.lengthOf((yield* api.reminders.list({ params: other, query: utcZone })).items, 1);
 
-          setTime("2026-06-01T09:10:00Z");
+          setTime("2026-06-01T09:10:00.126Z");
+          assert.deepEqual((yield* list).items, []);
+          setTime("2026-06-01T09:10:00.127Z");
           const [returned] = (yield* list).items;
           assert.isDefined(returned);
           assert.equal(returned.version, saved.version);

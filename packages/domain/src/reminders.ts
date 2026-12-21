@@ -79,12 +79,18 @@ export const ReminderActionWrite = Schema.Struct({
   operationId: DisplayId,
 });
 
+const snoozeDeadline = Schema.String.check(
+  Schema.makeFilter((value) => Schema.is(UtcDateTime)(value.replace(/\.\d{1,3}Z$/u, "Z")), {
+    expected: "a UTC instant with optional milliseconds",
+  }),
+);
+
 /** Receipt for a snooze or dismissal, including the original snooze deadline on retry. */
 export const ReminderAction = Schema.Struct({
   reminderId,
   version: DisplayId,
   action,
-  snoozedUntil: Schema.NullOr(UtcDateTime),
+  snoozedUntil: Schema.NullOr(snoozeDeadline),
 });
 
 /** Applies the cache policy to time-sensitive, display-specific reminder responses. */
