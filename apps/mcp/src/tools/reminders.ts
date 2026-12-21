@@ -32,7 +32,7 @@ export const reminderTools = [
   }),
   reminders("list", "reminders_list", {
     description:
-      "Read due and actionable in-app reminders for one display. Quiet hours, snoozes and dismissals affect the result. The browser can also suppress reminders while dimmed or showing photos.",
+      "Read due and actionable in-app reminders for one display. Top-level dueAt is the reminder trigger. For chores, report the deadline only from chore.dueAt when present, together with any day and partOfDay. Quiet hours, snoozes and dismissals affect the result. The browser can also suppress reminders while dimmed or showing photos.",
     fields: { id, timeZone },
   }),
   reminders("act", "reminders_act", {

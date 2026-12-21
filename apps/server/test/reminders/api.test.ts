@@ -286,7 +286,7 @@ describe.each([
 
   it.effect("separates same-title timed, overdue and undated chore reminders", () =>
     Effect.gen(function* () {
-      const { server } = testServer(yield* database, "2026-11-02T01:15:00Z");
+      const { server, setTime } = testServer(yield* database, "2026-11-02T01:15:00Z");
       yield* Effect.gen(function* () {
         const api = yield* client;
         const params = { id: uuid() };
@@ -334,6 +334,28 @@ describe.each([
           (yield* list).items,
           items.filter((entry) => entry !== early),
         );
+
+        yield* api.tasks.create({
+          payload: {
+            id: "split",
+            title: "Feed the cat",
+            schedule: OnceSchedule.make({ due: utc("2026-11-01T23:10:00Z") }),
+            partsOfDay: ["morning", "evening"],
+            assignees: [],
+            completion: "any",
+            position: 0,
+          },
+        });
+        setTime("2026-11-02T09:01:00Z");
+        const split = (yield* list).items.filter(({ title }) => title === "Feed the cat");
+        assert.deepEqual(
+          split.map(({ dueAt, chore }) => [dueAt, chore?.partOfDay, chore?.dueAt]),
+          [
+            ["2026-11-02T00:00:00Z", "morning", "2026-11-01T23:10:00Z"],
+            ["2026-11-02T09:00:00Z", "evening", "2026-11-01T23:10:00Z"],
+          ],
+        );
+        assert.notEqual(split[0]?.reminderId, split[1]?.reminderId);
       }).pipe(Effect.provide(server));
     }),
   );
