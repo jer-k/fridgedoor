@@ -518,10 +518,7 @@ export const TaskRoutineNoDeps = Routine.make({
 
     return h.section
       .class("routine-panel")
-      .attrs({
-        "data-density": density,
-        "data-prevent-idle": "",
-      })
+      .attr("data-density", density)
       .children(
         h.h2.class("routine-heading").children("Today’s routine"),
         selected === undefined

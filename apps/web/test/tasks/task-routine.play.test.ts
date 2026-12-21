@@ -250,13 +250,17 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
 
 it.effect("opens the routine tab through TaskBoardNoDeps with synthetic services", () =>
   Effect.gen(function* () {
-    const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+    const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, density: "wall" });
+    const idleBlocker = Locator.attr("data-prevent-idle");
 
     yield* play.click(HtmlLocator.role("tab", { name: "My routine" }));
     yield* play.expect(HtmlLocator.role("tabpanel", { name: "My routine" })).toExist();
+    yield* play.expect(HtmlLocator.role("heading", { name: "Whose routine?" })).toExist();
+    yield* play.expect(idleBlocker).toBeAbsent();
     yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
     yield* play.expect(Locator.text("You have no personal steps today.")).toExist();
     yield* play.expect(Locator.text("2 stars available")).toExist();
+    yield* play.expect(idleBlocker).toBeAbsent();
     yield* play.click(HtmlLocator.role("button", { name: "Browse rewards" }));
     yield* play
       .expect(Locator.inside(HtmlLocator.role("list"), Locator.text(longReward.name)))

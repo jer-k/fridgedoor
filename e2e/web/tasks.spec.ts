@@ -713,7 +713,6 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await expect(routine.getByText(next.title, { exact: true })).toBeVisible();
   await expect(routine.getByText(shared.title, { exact: true })).toHaveCount(0);
   await expect(routine.getByText("0 of 3 finished")).toBeVisible();
-  await expect(routine.locator("[data-prevent-idle]")).toBeVisible();
   expect(await routine.evaluate((panel) => panel.scrollWidth)).toBeLessThanOrEqual(
     await routine.evaluate((panel) => panel.clientWidth),
   );

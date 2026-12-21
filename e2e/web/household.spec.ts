@@ -2824,6 +2824,65 @@ test.describe("Wall idle return", () => {
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
   });
 
+  test("returns to Today from a routine picker and rearms after a routine write", async ({
+    page,
+    emptyHousehold,
+  }) => {
+    await trackIdleDeadlines(page);
+    await enable(page, emptyHousehold);
+    const tasks = `${emptyHousehold}/tasks${search}`;
+    const today = `${emptyHousehold}/today${search}`;
+    const routineTab = page.getByRole("tab", { name: "My routine" });
+    const routine = page.getByRole("tabpanel", { name: "My routine" });
+    const idleZone = page.locator("[data-idle-zone]");
+
+    await openPage(page, "Tasks");
+    await routineTab.press("Enter");
+    await expect(routine.getByRole("heading", { name: "Whose routine?" })).toBeVisible();
+    await expect(idleZone).toBeVisible();
+    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(0);
+    await page.clock.fastForward(idleMs + 1_000);
+    await expect(page).toHaveURL(today);
+
+    await openPage(page, "Tasks");
+    await routineTab.press("Enter");
+    await routine.getByRole("button", { name: "Ada", exact: true }).press("Enter");
+    const mark = routine.getByRole("button", { name: "Mark Water the plants done", exact: true });
+    await expect(mark).toBeEnabled();
+
+    const heldCompletion = Promise.withResolvers<void>();
+    const completionUrl = /\/api\/task-completions(?:\?|$)/u;
+    await page.route(completionUrl, async (route) => {
+      await heldCompletion.promise;
+      await route.continue();
+    });
+
+    let deadlinesWhileHeld: number;
+
+    try {
+      await Promise.all([page.waitForRequest(completionUrl), mark.press("Enter")]);
+      await expect(routine.getByText("Saving your step…")).toBeVisible();
+      await expect(page.locator('[data-task-board][aria-busy="true"]')).toBeVisible();
+      await expect(idleZone).toHaveCount(0);
+      await page.clock.runFor(1_000);
+      await expect(page).toHaveURL(tasks);
+      await expect(routine.getByText("Saving your step…")).toBeVisible();
+      deadlinesWhileHeld = await readIdleDeadlines(page);
+    } finally {
+      heldCompletion.resolve();
+    }
+
+    await expect(
+      routine.getByRole("button", { name: "Undo Water the plants (Anytime)" }),
+    ).toBeEnabled();
+    await expect(idleZone).toBeVisible();
+    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
+    await page.clock.fastForward(idleMs - 1_000);
+    await expect(page).toHaveURL(tasks);
+    await page.clock.runFor(2_000);
+    await expect(page).toHaveURL(today);
+  });
+
   test("waits for a completion write after the task menu closes @tablet", async ({
     page,
     emptyHousehold,
