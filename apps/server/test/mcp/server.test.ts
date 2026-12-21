@@ -179,6 +179,10 @@ describe.each([
         const { completedAt, starredAt, ...target } = review;
         assert.isString(completedAt);
         assert.isNull(starredAt);
+        assert.deepEqual(yield* call("tasks_streaks", { memberId, timeZone: "UTC" }), {
+          today: completedAt.slice(0, 10),
+          streaks: [{ memberId, current: 1, best: 1, todayQualified: true }],
+        });
         yield* call("task_recognition_set", { ...target, starred: true });
 
         const stale = yield* client.callTool({ name: "rewards_redeem", arguments: request });

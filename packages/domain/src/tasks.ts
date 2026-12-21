@@ -300,6 +300,35 @@ const completionQuery = {
   ),
 };
 
+/** Read streaks for one member or the household in the board's time zone. */
+export const TaskStreaksQuery = Schema.Struct({
+  timeZone: TimeZone,
+  memberId: Schema.optionalKey(Id),
+});
+
+/** Decoded task streak filters. */
+export type TaskStreaksQuery = typeof TaskStreaksQuery.Type;
+
+/** The lengths of one member's current and best runs of qualifying days. */
+export const TaskStreak = Schema.Struct({
+  memberId: Id,
+  current: Schema.Natural,
+  best: Schema.Natural,
+  todayQualified: Schema.Boolean,
+});
+
+/** Decoded personal streak. */
+export type TaskStreak = typeof TaskStreak.Type;
+
+/** Personal streaks and the local date used to calculate the current runs. */
+export const TaskStreaks = Schema.Struct({
+  today: DateString,
+  streaks: Schema.Array(TaskStreak),
+});
+
+/** Decoded task streak snapshot. */
+export type TaskStreaks = typeof TaskStreaks.Type;
+
 /** Task definitions, expanded occurrences, and completion writes. */
 export class TasksGroup extends HttpApiGroup.make("tasks").add(
   HttpApiEndpoint.get("list", "/api/tasks", { success: Schema.Array(Task) }),
@@ -339,6 +368,14 @@ export class TasksGroup extends HttpApiGroup.make("tasks").add(
     query: TaskRoutineQuery,
     success: VersionedTaskRoutine,
     error: TaskErrors,
+  }),
+  HttpApiEndpoint.get("streaks", "/api/task-streaks", {
+    query: TaskStreaksQuery,
+    success: TaskStreaks,
+    error: [
+      NotFound.pipe(HttpApiSchema.status(404)),
+      DatabaseUnavailable.pipe(HttpApiSchema.status(503)),
+    ],
   }),
   HttpApiEndpoint.put("complete", "/api/task-completions", {
     query: completionQuery,

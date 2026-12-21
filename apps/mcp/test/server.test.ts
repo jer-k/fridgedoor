@@ -62,6 +62,11 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
     });
     assert.include(hints("rewards_get_member"), { readOnlyHint: true, idempotentHint: true });
     assert.include(hints("members_list"), { readOnlyHint: true, destructiveHint: false });
+    assert.include(hints("tasks_streaks"), {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
     assert.include(hints("lists_add_items"), {
       readOnlyHint: false,
       destructiveHint: false,
