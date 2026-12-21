@@ -1,0 +1,45 @@
+.fd-underline-tabs {
+  min-inline-size: 0;
+}
+
+.fd-underline-tabs-list {
+  display: flex;
+  column-gap: clamp(0.2em, 1.5vw, 1.25em);
+  border-block-end: 1px solid var(--fd-orchard-line);
+}
+
+.fd-underline-tab {
+  min-inline-size: var(--fd-orchard-target-size);
+  min-block-size: var(--fd-orchard-target-size);
+  max-inline-size: 100%;
+  padding-block: 0.35em;
+  padding-inline: clamp(0.18em, 1.1vw, 0.5em);
+  border: 0;
+  border-block-end: 3px solid transparent;
+  background: transparent;
+  color: var(--fd-orchard-muted);
+  font: inherit;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.fd-underline-tab[data-active] {
+  border-block-end-color: var(--fd-orchard-accent);
+  color: var(--fd-orchard-accent);
+}
+
+.fd-underline-tab[data-disabled] {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.fd-underline-tab:focus-visible,
+.fd-underline-tab-panel:focus-visible {
+  outline: 2px solid var(--fd-orchard-focus);
+  outline-offset: -2px;
+}
+
+.fd-underline-tab-panel:not([hidden]) {
+  padding-block-start: 0.85em;
+}

@@ -73,21 +73,20 @@ it.effect("refreshes the open household streaks after a peer undo without moving
       const play = yield* HtmlPlay.make(TaskBoardNoDeps, {
         ...boardProps,
         live: true,
-        showStreaks: true,
       });
 
-      const disclosure = HtmlLocator.role("button", { name: "Household streaks" });
+      const streaksTab = HtmlLocator.role("tab", { name: "Streaks" });
       const qualified = Locator.text("Qualified", { exact: true });
 
-      yield* play.focus(disclosure);
-      yield* play.click(disclosure);
+      yield* play.focus(streaksTab);
+      yield* play.click(streaksTab);
       yield* play.expect(qualified).toExist();
       yield* play.expect(Locator.text("3 days", { exact: true })).toExist();
       undone = true;
       yield* Queue.offer(changes, "changed");
       yield* play.expect(Locator.text("2 days", { exact: true })).toExist();
       yield* play.expect(qualified).toBeAbsent();
-      yield* play.expect(disclosure).toBeFocused();
+      yield* play.expect(streaksTab).toBeFocused();
     }).pipe(
       Effect.provide(
         Layer.merge(boardFake(chores, household, savedViews, Stream.fromQueue(changes)), reads),

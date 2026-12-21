@@ -1,7 +1,12 @@
 # Personal routines over HTTP
 
-Tasks → My routine starts with an explicit choice of one household member. It
-uses the typed [Tasks and Members API](../packages/domain/src/api.ts), so an
+The Tasks page has **Board**, **My routine**, and **Streaks** tabs. On Board,
+the view menu shows the current grouping and holds saved views, Add view, and
+Edit view. A link such as `/tasks?view=by-time-of-day` still opens Board in that
+saved view. Switching tabs keeps the Board selection and URL.
+
+My routine starts with an explicit choice of one household member each time
+you open the tab. It uses the typed [Tasks and Members API](../packages/domain/src/api.ts), so an
 HTTP client can follow the same flow with no browser state.
 
 Read the [household time zone](household-time-zone.md) first. Use the selected
@@ -91,7 +96,7 @@ For ordinary task-board writes, omit `expectedPersonalSlot`. A PUT can use
 ## Personal chore streaks
 
 My routine shows the selected member’s current streak, best streak and whether
-today qualified. Open **Household streaks** on the Tasks board to see the same
+today qualified. Open the **Streaks** tab to see the same
 information for every member.
 
 Read `GET /api/task-streaks` with the board's IANA `timeZone`. Use the

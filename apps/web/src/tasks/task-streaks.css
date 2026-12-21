@@ -8,6 +8,10 @@
   font-size: var(--fd-orchard-text-size);
 }
 
+.task-streaks[data-audience="household"] {
+  font-size: var(--task-font, var(--fd-orchard-text-size));
+}
+
 .task-streaks :is(h2, h3, p, dl, dd) {
   margin: 0;
 }
@@ -92,35 +96,4 @@
 
 .routine-panel .task-streaks {
   margin-block-start: 0.75rem;
-}
-
-.task-streaks-disclosure .task-streaks {
-  font-size: var(--task-font);
-  --fd-orchard-target-size: var(--task-target);
-}
-
-.task-header-with-streaks .editor-button.task-views-trigger {
-  border-color: var(--fd-orchard-line);
-  font-size: inherit;
-}
-
-.task-streaks-disclosure:not([hidden]) {
-  margin-block-end: var(--task-gap);
-}
-
-@media (max-width: 38rem) {
-  .task-header-actions.task-header-with-streaks {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.5em, 50% - 0.5rem)), 1fr));
-    align-items: stretch;
-    inline-size: 100%;
-  }
-
-  .task-header-with-streaks > .editor-button,
-  .task-header-with-streaks > div > :is(.task-views-trigger, .routine-trigger) {
-    min-inline-size: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    white-space: normal;
-  }
 }

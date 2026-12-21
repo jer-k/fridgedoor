@@ -1478,7 +1478,7 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
   await page.goto(`${emptyHousehold}/?view=by-person${density}`);
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Set up your household" })).toBeVisible();
-  await expect(page.getByRole("tablist", { name: "Task views" })).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "Tasks" })).toHaveCount(0);
   await expectNoPageOverflow(page);
 
   await page.getByRole("link", { name: "Add household members" }).tap();
@@ -2770,10 +2770,10 @@ test.describe("Wall idle return", () => {
     const plants = page.getByRole("button", { name: "Water the plants", exact: true });
     await expect(plants).toBeEnabled();
 
-    const views = page.getByRole("button", { name: "Views" });
+    const views = page.getByRole("button", { name: /^Board view:/ });
     await expect(views).toBeEnabled();
     await views.press("Enter");
-    const menu = page.getByRole("menu", { name: "Views" });
+    const menu = page.getByRole("menu", { name: "Board view" });
     await expect(menu).toBeVisible();
     await page.clock.fastForward(idleMs + 1_000);
     await expect(page).toHaveURL(tasks);

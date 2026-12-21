@@ -1,6 +1,7 @@
 import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { FirstRun } from "#components/first-run";
+import { UnderlineTabs } from "#components/underline-tabs";
 import { ListMembers } from "#queries/list-members";
 import {
   GetTaskRoutine,
@@ -11,7 +12,7 @@ import {
 } from "#queries/task-board";
 import { Command, Component, Mount, Subscription, UiSchema, type View } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { Menu, Tabs } from "effect/ui/kit";
+import { Menu } from "effect/ui/kit";
 import { Placement } from "@fridgedoor/components/dnd";
 import { DragArea } from "#components/drag-area";
 import type { Member } from "@fridgedoor/domain/members";
@@ -118,6 +119,8 @@ const completionErrors = {
   unavailable: "Couldn’t confirm the change. Check its status before trying again.",
 };
 
+const TaskTab = Schema.Literals(["board", "routine", "streaks"]);
+
 export const TaskBoardMessage = UiSchema.TaggedEnum({
   DroppedTask: { item: Schema.String, zone: Schema.String, placement: Placement },
   PickedMove: { source: DragSource, sectionId: Schema.String },
@@ -134,7 +137,9 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   RequestedCloseTaskViewEditor: {},
   CreatedTaskViewEditor: { viewId: Schema.String },
   FoundMissingView: { viewId: Schema.String },
-  SelectedViewTabs: { viewId: Schema.String },
+  PickedBoardView: { viewId: Schema.String },
+  SelectedTaskTab: { tab: TaskTab },
+  ChangedRoutinePending: { pending: Schema.Boolean },
   RequestedOpenTaskMenu: { menuId: Schema.String },
   RequestedCloseTaskMenu: { menuId: Schema.String },
   PickedTaskMenuAction: {
@@ -153,7 +158,6 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   DismissedError: {},
   FailedBoardRead: {},
   ClickedRetry: {},
-  ToggledHouseholdStreaks: {},
   ReceivedChange: {},
   ResumedBoard: {},
   ReadBoardClock: { now: Schema.Finite, timeZone: Schema.optional(Schema.String) },
@@ -295,8 +299,6 @@ const Board = Html.component({
     density: Schema.optional(Schema.Literal("wall")),
     timeZone: TaskOccurrenceQuery.fields.timeZone,
     live: Schema.Boolean,
-    showRoutine: Schema.optional(Schema.Boolean),
-    showStreaks: Schema.optional(Schema.Boolean),
     zoneReview: Schema.optional(ZoneReview),
     settingsHref: Schema.optional(Schema.String),
     initialTime: Schema.optional(Schema.Finite),
@@ -317,7 +319,8 @@ const Board = Html.component({
     announcement: Schema.String,
     editor: Schema.NullOr(BoardEditor),
     viewsMenuOpen: Schema.Boolean,
-    streaksOpen: Schema.Boolean,
+    tab: TaskTab,
+    routinePending: Schema.Boolean,
   }),
   restore: false,
   message: TaskBoardMessage,
@@ -964,6 +967,12 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
     );
 };
 
+const boardBusy = (model: {
+  readonly pendingWrites: ReadonlyArray<typeof CompletionPatch.Type>;
+  readonly pendingOrder: typeof TaskOrder.Type | null;
+  readonly routinePending: boolean;
+}) => model.pendingWrites.length > 0 || model.pendingOrder !== null || model.routinePending;
+
 export const TaskBoardNoDeps = Board.make({
   init: ({ props }) => ({
     live: props.live,
@@ -980,10 +989,15 @@ export const TaskBoardNoDeps = Board.make({
     announcement: "",
     editor: null,
     viewsMenuOpen: false,
-    streaksOpen: false,
+    tab: "board",
+    routinePending: false,
   }),
   update: {
-    ToggledHouseholdStreaks: ($) => $.evolve({ streaksOpen: !$.model.streaksOpen }),
+    SelectedTaskTab: ($, { tab }) =>
+      boardBusy($.model) || $.model.editor !== null
+        ? $.model
+        : $.evolve({ tab, openMenu: null, viewsMenuOpen: false }),
+    ChangedRoutinePending: ($, { pending }) => $.evolve({ routinePending: pending }),
     DroppedTask: ($, { item, zone, placement }) => {
       const source = Option.getOrUndefined(readDragSource(item));
       const target = dropTarget(zone, placement);
@@ -1073,8 +1087,8 @@ export const TaskBoardNoDeps = Board.make({
         ? $.model
         : $.emit(TaskBoardEvents.RequestedView({ viewId: fallback?.id }));
     },
-    SelectedViewTabs: ($, { viewId }) =>
-      $.evolve({ openMenu: null, heldStatuses: [] }).emit(
+    PickedBoardView: ($, { viewId }) =>
+      $.evolve({ viewsMenuOpen: false, openMenu: null, heldStatuses: [] }).emit(
         TaskBoardEvents.RequestedView({ viewId }),
       ),
     RequestedOpenTaskMenu: ($, { menuId }) => $.evolve({ openMenu: menuId }),
@@ -1190,13 +1204,17 @@ export const TaskBoardNoDeps = Board.make({
     const saved = getValue(views) ?? [];
     const view = selectedView(saved, h.props.viewId);
     const { timeZone, density } = h.props;
-    const streaksId = h.id("household-streaks");
     const boardNow = !model.live || model.sampledTimeZone === timeZone ? model.now : null;
 
     const range =
       model.now !== null && view !== undefined ? boardRange(model.now, timeZone, view.range) : null;
 
-    const dateText = range?.days.map(dayLabel);
+    const dateText =
+      model.tab === "board" && range !== null
+        ? range.days.map(dayLabel)
+        : boardNow === null
+          ? undefined
+          : [dayLabel(localDay(boardNow, timeZone))];
 
     const renderBoard = () => {
       if (
@@ -1439,8 +1457,11 @@ export const TaskBoardNoDeps = Board.make({
         ),
       );
 
+    const busy = boardBusy(model);
+    const tabLocked = busy || editor !== null;
+
     if (
-      editor === null &&
+      !tabLocked &&
       h.props.settingsHref !== undefined &&
       memberList.length === 0 &&
       getValue(tasks)?.length === 0 &&
@@ -1452,112 +1473,157 @@ export const TaskBoardNoDeps = Board.make({
       );
     }
 
+    const viewItems = saved.map(({ id, name }) => ({
+      id,
+      value: `view:${id}`,
+      label: name,
+      checked: id === view?.id,
+    }));
+
     const viewActions = [
       { value: "add", label: "Add view" },
       ...(view === undefined ? [] : [{ value: "edit", label: "Edit view" }]),
     ];
 
-    const busy = model.pendingWrites.length > 0 || model.pendingOrder !== null;
+    const viewPicker = () =>
+      Menu(h, {
+        key: "views",
+        props: {
+          open: model.viewsMenuOpen,
+          items: [...viewItems, ...viewActions],
+          disabled: !AsyncResult.isSuccess(views) || !AsyncResult.isSuccess(members),
+          align: "start",
+        },
+        onEmit: {
+          RequestedOpen: () => TaskBoardMessage.RequestedOpenViewsMenu(),
+          RequestedClose: () => TaskBoardMessage.RequestedCloseViewsMenu(),
+          Picked: ({ value }) => {
+            if (value === "add") return TaskBoardMessage.ClickedAddView();
 
-    const headerActions = h.props.showStreaks
-      ? "task-header-actions task-header-with-streaks"
-      : "task-header-actions";
+            if (value === "edit" && view !== undefined)
+              return TaskBoardMessage.ClickedEditView({ viewId: view.id });
+
+            const picked = viewItems.find((item) => item.value === value);
+
+            return picked === undefined || picked.checked
+              ? TaskBoardMessage.RequestedCloseViewsMenu()
+              : TaskBoardMessage.PickedBoardView({ viewId: picked.id });
+          },
+          Highlighted: () => undefined,
+          RequestedQuery: () => undefined,
+          Settled: () => undefined,
+        },
+        view: (menu) =>
+          h.div.class("task-view-picker").children(
+            menu
+              .trigger({ element: h.button.class("editor-button task-view-trigger") })
+              .attr("aria-label", view === undefined ? "Board view" : `Board view: ${view.name}`)
+              .children(
+                h.span.attr("dir", "auto").children(view?.name ?? "Board view"),
+                h.span.class("task-view-chevron").attr("aria-hidden", "true"),
+              ),
+            menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
+              menu
+                .popup(h.div)
+                .attr("data-part", "task-menu")
+                .children(
+                  viewItems.length === 0
+                    ? null
+                    : [
+                        menu
+                          .radioGroup(h.div.attr("aria-label", "Saved views"))
+                          .children(
+                            viewItems.map(({ value, label }) =>
+                              menu
+                                .radioItem({ element: h.div, value, closeOnClick: true })
+                                .attr("data-part", "task-menu-item")
+                                .children(
+                                  h.span
+                                    .class("task-view-check")
+                                    .attr("aria-hidden", "true")
+                                    .children("✓"),
+                                  h.span.attr("dir", "auto").children(label),
+                                ),
+                            ),
+                          ),
+                        menu.separator(h.div.class("task-view-separator")),
+                      ],
+                  viewActions.map(({ value, label }) =>
+                    menu
+                      .item({ element: h.div, value })
+                      .attr("data-part", "task-menu-item")
+                      .children(label),
+                  ),
+                ),
+            ),
+          ),
+      });
 
     return board.attr("aria-busy", busy ? "true" : undefined).children(
       h.header.attr("data-part", "task-header").children(
-        h.h1("Tasks"),
-        dateText === undefined
-          ? null
-          : h.p
-              .attr("data-part", "task-date")
-              .children(
-                dateText.length === 1 ? dateText[0] : `${dateText[0]} – ${dateText.at(-1)}`,
-              ),
-        h.div.class(headerActions).children(
-          h.button
-            .class("editor-button editor-primary")
-            .attrs({ type: "button", "aria-haspopup": "dialog" })
-            .disabled(
-              model.now === null ||
-                !AsyncResult.isSuccess(tasks) ||
-                !AsyncResult.isSuccess(members),
-            )
-            .on("click", TaskBoardMessage.ClickedAddTask())
-            .children("Add task"),
-          Menu(h, {
-            key: "views",
-            props: {
-              open: model.viewsMenuOpen,
-              items: viewActions,
-              disabled: !AsyncResult.isSuccess(views) || !AsyncResult.isSuccess(members),
-            },
-            onEmit: {
-              RequestedOpen: () => TaskBoardMessage.RequestedOpenViewsMenu(),
-              RequestedClose: () => TaskBoardMessage.RequestedCloseViewsMenu(),
-              Picked: ({ value }) => {
-                if (value === "add") return TaskBoardMessage.ClickedAddView();
-
-                if (view !== undefined)
-                  return TaskBoardMessage.ClickedEditView({ viewId: view.id });
-              },
-              Highlighted: () => undefined,
-              RequestedQuery: () => undefined,
-              Settled: () => undefined,
-            },
-            view: (menu) =>
-              h.div(
-                menu
-                  .trigger({ element: h.button.class("editor-button task-views-trigger") })
-                  .children("Views"),
-                menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
-                  menu
-                    .popup(h.div)
-                    .attrs({ "data-part": "task-menu", "aria-label": "Views" })
-                    .children(
-                      viewActions.map(({ value, label }) =>
-                        menu
-                          .item({ element: h.div.key(value), value })
-                          .attr("data-part", "task-menu-item")
-                          .children(label),
-                      ),
-                    ),
-                ),
-              ),
-          }),
-          h.props.showRoutine
-            ? TaskRoutineNoDeps(h, {
-                props: {
-                  zoneReview: h.props.zoneReview,
-                  now: boardNow,
-                  timeZone,
-                  density,
-                  disabled: busy,
-                },
-              })
-            : null,
-          h.props.showStreaks &&
-            h.button
-              .class("editor-button")
-              .attrs({
-                type: "button",
-                "aria-expanded": model.streaksOpen ? "true" : "false",
-                "aria-controls": streaksId,
-              })
-              .on("click", TaskBoardMessage.ToggledHouseholdStreaks())
-              .children("Household streaks"),
-        ),
-      ),
-      h.props.showStreaks &&
         h.div
-          .class("task-streaks-disclosure")
-          .attrs({ id: streaksId, hidden: model.streaksOpen ? undefined : "" })
+          .class("task-heading")
           .children(
-            model.streaksOpen && AsyncResult.isFailure(members)
-              ? h.p
-                  .attr("role", "status")
-                  .children("Couldn’t load household members. Use Retry on the task board.")
-              : model.streaksOpen &&
-                  TaskStreaksNoDeps(h, {
+            h.h1("Tasks"),
+            dateText === undefined
+              ? null
+              : h.p
+                  .attr("data-part", "task-date")
+                  .children(
+                    dateText.length === 1 ? dateText[0] : `${dateText[0]} – ${dateText.at(-1)}`,
+                  ),
+          ),
+        h.button
+          .class("editor-button editor-primary")
+          .attrs({ type: "button", "aria-haspopup": "dialog" })
+          .disabled(
+            model.routinePending ||
+              model.now === null ||
+              !AsyncResult.isSuccess(tasks) ||
+              !AsyncResult.isSuccess(members),
+          )
+          .on("click", TaskBoardMessage.ClickedAddTask())
+          .children("Add task"),
+      ),
+      h.props.settingsHref !== undefined &&
+        memberList.length === 0 &&
+        AsyncResult.isSuccess(members)
+        ? FirstRun(h, { props: { settingsHref: h.props.settingsHref } })
+        : null,
+      taskEditor,
+      viewEditor,
+      UnderlineTabs(h, {
+        key: "task-tabs",
+        label: "Tasks",
+        value: model.tab,
+        onSelect: (tab) => TaskBoardMessage.SelectedTaskTab({ tab }),
+        items: [
+          { value: "board", label: "Board", disabled: tabLocked && model.tab !== "board" },
+          { value: "routine", label: "My routine", disabled: tabLocked && model.tab !== "routine" },
+          { value: "streaks", label: "Streaks", disabled: tabLocked && model.tab !== "streaks" },
+        ],
+        renderPanel: (tab) =>
+          h.div(
+            tab === "board" && [viewPicker(), renderBoard()],
+            tab === "routine" &&
+              TaskRoutineNoDeps(h, {
+                props: { zoneReview: h.props.zoneReview, now: boardNow, timeZone, density },
+                onEmit: {
+                  ChangedPending: ({ pending }) =>
+                    TaskBoardMessage.ChangedRoutinePending({ pending }),
+                },
+              }),
+            tab === "streaks" &&
+              (AsyncResult.isFailure(members)
+                ? h.div(
+                    h.p.attr("role", "status").children("Couldn’t load household members."),
+                    h.button
+                      .class("editor-button")
+                      .attr("type", "button")
+                      .on("click", TaskBoardMessage.ClickedRetry())
+                      .children("Retry"),
+                  )
+                : TaskStreaksNoDeps(h, {
                     props: {
                       target: TaskStreakAudience.Household({ members: memberList }),
                       day:
@@ -1568,40 +1634,9 @@ export const TaskBoardNoDeps = Board.make({
                       zoneVersion: h.props.zoneReview?.version,
                       density,
                     },
-                  }),
+                  })),
           ),
-      h.props.settingsHref !== undefined &&
-        memberList.length === 0 &&
-        AsyncResult.isSuccess(members)
-        ? FirstRun(h, { props: { settingsHref: h.props.settingsHref } })
-        : null,
-      taskEditor,
-      viewEditor,
-      view === undefined
-        ? renderBoard()
-        : Tabs(h, {
-            props: { value: view.id, tabs: saved.map(({ id }) => ({ value: id })) },
-            onEmit: {
-              Selected: ({ value }) => TaskBoardMessage.SelectedViewTabs({ viewId: value }),
-            },
-            view: (tabs) =>
-              tabs.root(h.div).children(
-                tabs
-                  .list(h.div)
-                  .attrs({ "data-part": "task-view-tabs", "aria-label": "Task views" })
-                  .children(
-                    saved.map(({ id, name }) =>
-                      tabs
-                        .tab({ element: h.button.key(id), value: id })
-                        .attr("data-part", "task-view-tab")
-                        .children(name),
-                    ),
-                  ),
-                tabs
-                  .panel({ element: h.div.key(view.id), value: view.id })
-                  ?.children(renderBoard()),
-              ),
-          }),
+      }),
       h.span
         .attrs({
           "data-part": "task-announcement",

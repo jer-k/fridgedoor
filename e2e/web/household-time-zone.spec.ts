@@ -324,12 +324,12 @@ test("reports a stale routine check-off for the same person even when their new 
     }),
   ).toBeOK();
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
-  await page.getByRole("button", { name: "My routine", exact: true }).press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Today’s routine" });
-  const empty = dialog.getByText("You have no personal steps today.");
-  const alert = dialog.getByRole("alert");
-  await dialog.getByRole("button", { name: "Ada", exact: true }).tap();
-  const mark = dialog.getByRole("button", { name: "Mark Water the plants done" });
+  await page.getByRole("tab", { name: "My routine", exact: true }).press("Enter");
+  const routine = page.getByRole("tabpanel", { name: "My routine" });
+  const empty = routine.getByText("You have no personal steps today.");
+  const alert = routine.getByRole("alert");
+  await routine.getByRole("button", { name: "Ada", exact: true }).tap();
+  const mark = routine.getByRole("button", { name: "Mark Water the plants done" });
   await expect(mark).toBeEnabled();
 
   try {
@@ -347,8 +347,8 @@ test("reports a stale routine check-off for the same person even when their new 
   await setZone(request, origin, eastern, 2);
   await expect(mark).toBeEnabled();
   await expect(alert).toContainText(/time zone changed/i);
-  await dialog.getByRole("button", { name: "Change person" }).tap();
-  await dialog.getByRole("button", { name: "Max", exact: true }).tap();
+  await routine.getByRole("button", { name: "Change person" }).tap();
+  await routine.getByRole("button", { name: "Max", exact: true }).tap();
   await expect(empty).toBeVisible();
   await expect(alert).toHaveCount(0);
   expect(zones).toEqual([eastern]);

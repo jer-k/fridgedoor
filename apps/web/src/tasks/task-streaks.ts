@@ -142,7 +142,11 @@ export const TaskStreaksNoDeps = Html.component({
 
     return h.section
       .class("task-streaks")
-      .attrs({ "aria-labelledby": headingId, "data-density": density })
+      .attrs({
+        "aria-labelledby": headingId,
+        "data-density": density,
+        "data-audience": personal ? "personal" : "household",
+      })
       .children(
         heading
           .class("task-streak-heading")

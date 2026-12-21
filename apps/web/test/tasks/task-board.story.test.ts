@@ -18,7 +18,7 @@ it.effect("emits view selection without owning the URL and closes the task menu"
       .loaded("views", [])
       .loaded("tasks", [])
       .send(TaskBoardMessage.RequestedOpenTaskMenu({ menuId: "teeth" }))
-      .send(TaskBoardMessage.SelectedViewTabs({ viewId: "by-time-of-day" }))
+      .send(TaskBoardMessage.PickedBoardView({ viewId: "by-time-of-day" }))
       .emitted(TaskBoardEvents.RequestedView({ viewId: "by-time-of-day" }));
     expect(story.model.openMenu).toBeNull();
   }),

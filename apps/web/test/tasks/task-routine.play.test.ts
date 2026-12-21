@@ -34,7 +34,7 @@ import { streakReads, streakSnapshot } from "./task-streaks.cases.ts";
 it.effect("keeps the chosen person at midnight and drops clicks from an older routine", () => {
   const nextDay = "2026-12-02";
   const midnight = Date.parse(`${nextDay}T00:00:00Z`);
-  const props = { now: midnight - 1, timeZone: "UTC", disabled: false };
+  const props = { now: midnight - 1, timeZone: "UTC" };
 
   const step = {
     id: "teeth",
@@ -123,7 +123,6 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
       observed,
     } as const;
 
-    yield* play.click(HtmlLocator.role("button", { name: "My routine" }));
     yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
     yield* play.expect(mark).toExist();
     yield* play.expect(Locator.text("Pack school bag", { exact: true })).toExist();
@@ -132,7 +131,6 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     yield* play.expect(Locator.text("Qualified", { exact: true })).toExist();
 
     play.root.setProps({ ...props, now: midnight });
-    yield* play.expect(Locator.text("Dec 2")).toExist();
     yield* TestHost.settle;
     yield* play.expect(mark).toExist();
     yield* play.expect(Locator.text("Waiting for the board and server dates to match…")).toExist();
@@ -181,21 +179,18 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
     const write = yield* Deferred.make<never, "time-zone-changed">();
     const nextDay = "2026-12-02";
     const midnight = Date.parse(`${nextDay}T00:00:00Z`);
-    const props = { now: midnight - 1, timeZone: "UTC", disabled: false };
+    const props = { now: midnight - 1, timeZone: "UTC" };
     const mark = HtmlLocator.role("button", { name: "Mark Brush teeth done" });
-    const close = HtmlLocator.role("button", { name: "Close" });
+    const changePerson = HtmlLocator.role("button", { name: "Change person" });
     const alert = HtmlLocator.role("alert");
     const empty = Locator.text("You have no personal steps today.");
     let writes = 0;
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TaskRoutineNoDeps, props);
-      yield* play.click(HtmlLocator.role("button", { name: "My routine" }));
       yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
       yield* play.click(mark);
-      yield* play.expect(close).toHaveAttribute("aria-disabled", "true");
-      yield* play.click(close);
-      yield* play.expect(HtmlLocator.role("dialog")).toExist();
+      yield* play.expect(changePerson).toHaveAttribute("disabled", "");
 
       play.root.setProps({ ...props, now: midnight });
       yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
@@ -253,12 +248,12 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
   }),
 );
 
-it.effect("opens the opt-in dialog through TaskBoardNoDeps with synthetic services", () =>
+it.effect("opens the routine tab through TaskBoardNoDeps with synthetic services", () =>
   Effect.gen(function* () {
-    const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, showRoutine: true });
+    const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
 
-    yield* play.click(HtmlLocator.role("button", { name: "My routine" }));
-    yield* play.expect(HtmlLocator.role("dialog", { name: "Today’s routine" })).toExist();
+    yield* play.click(HtmlLocator.role("tab", { name: "My routine" }));
+    yield* play.expect(HtmlLocator.role("tabpanel", { name: "My routine" })).toExist();
     yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
     yield* play.expect(Locator.text("You have no personal steps today.")).toExist();
     yield* play.expect(Locator.text("2 stars available")).toExist();
@@ -285,8 +280,8 @@ it.effect("reopens a routine with its goal already reached without celebrating",
     });
 
     yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(TaskBoardNoDeps, { ...boardProps, showRoutine: true });
-      const routine = HtmlLocator.role("button", { name: "My routine" });
+      const play = yield* HtmlPlay.make(TaskBoardNoDeps, boardProps);
+      const routine = HtmlLocator.role("tab", { name: "My routine" });
       const ada = HtmlLocator.role("button", { name: "Ada" });
       const rewards = HtmlLocator.role("region", { name: "Rewards progress" });
       const starsToGo = Locator.text("1 star to go");
@@ -295,7 +290,7 @@ it.effect("reopens a routine with its goal already reached without celebrating",
       yield* play.click(routine);
       yield* play.click(ada);
       yield* play.expect(starsToGo).toExist();
-      yield* play.click(HtmlLocator.role("button", { name: "Close" }));
+      yield* play.click(HtmlLocator.role("tab", { name: "Board" }));
       yield* play.expect(rewards).toBeAbsent();
 
       readAccount = Deferred.await(latest);
