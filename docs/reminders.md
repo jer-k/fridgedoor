@@ -32,12 +32,18 @@ the most recent action per reminder are retained to make retries durable.
 All paths below begin with `/api/displays/:id/reminders`. Use the lowercase
 UUID v4 Display ID from the target browser.
 
-| Method and suffix          | Request and response                                                                                                                                                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /settings`            | Settings and revision. A display with no settings returns revision 0 and `enabled: false`.                                                                                                                                                             |
-| `PUT /settings`            | Replace `enabled`, `eventLeadMinutes` (number or null), `departures`, `chores` and `quietHours` (`{ start, end }` in HH:mm or null) using the observed `version`. Identical retries return the saved settings.                                         |
-| `GET`                      | Pass `timeZone` for the display's device zone. Returns `items`, the effective schedule `timeZone` and whether the display is in `quiet` hours. Each item contains `reminderId`, nullable `version`, `kind`, `title`, `dueAt` and nullable `expiresAt`. |
-| `POST /:reminderId/action` | Pass the same `timeZone`, the item's observed `version`, `action` (`snooze` or `dismiss`) and a fresh lowercase UUID v4 `operationId`. Returns the accepted action, its revision and the original `snoozedUntil` (null for dismissal).                 |
+| Method and suffix          | Request and response                                                                                                                                                                                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /settings`            | Settings and revision. A display with no settings returns revision 0 and `enabled: false`.                                                                                                                                                                              |
+| `PUT /settings`            | Replace `enabled`, `eventLeadMinutes` (number or null), `departures`, `chores` and `quietHours` (`{ start, end }` in HH:mm or null) using the observed `version`. Identical retries return the saved settings.                                                          |
+| `GET`                      | Pass `timeZone` for the display's device zone. Returns `items`, the effective schedule `timeZone` and whether the display is in `quiet` hours. Each item contains `reminderId`, nullable `version`, `kind`, `title`, `dueAt` nullable `expiresAt` and nullable `chore`. |
+| `POST /:reminderId/action` | Pass the same `timeZone`, the item's observed `version`, `action` (`snooze` or `dismiss`) and a fresh lowercase UUID v4 `operationId`. Returns the accepted action, its revision and the original `snoozedUntil` (null for dismissal).                                  |
+
+The top-level `dueAt` is the reminder threshold. For events and departures,
+`expiresAt` is the event start. For a chore, `chore` carries its scheduled
+`day`, `partOfDay` and `dueAt`. A null day is undated. A null chore due
+instant means there is no scheduled clock time, even if the reminder
+appears at 9 a.m. Display these values in the inbox's effective zone.
 
 Use the actual display zone. Ask the person at that display if needed.
 The server does not store the browser clock zone. Snooze deadlines are

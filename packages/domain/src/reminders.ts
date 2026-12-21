@@ -1,4 +1,4 @@
-import { TimeZone, UtcDateTime } from "@fridgedoor/calendar/model";
+import { DateString, TimeZone, UtcDateTime } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import {
   HttpApi,
@@ -9,6 +9,7 @@ import {
 } from "effect/http-api";
 import { DisplayId, DisplayLocalTime, DisplayVersion } from "./displays.ts";
 import { Conflict, DatabaseUnavailable } from "./shared.ts";
+import { PartOfDay } from "./tasks.ts";
 
 /** Daily quiet interval on the display's own clock. A start after the end crosses midnight. */
 export const ReminderQuietHours = Schema.Struct({
@@ -63,6 +64,13 @@ export const Reminder = Schema.Struct({
   title: Schema.String,
   dueAt: UtcDateTime,
   expiresAt: Schema.NullOr(UtcDateTime),
+  chore: Schema.NullOr(
+    Schema.Struct({
+      day: Schema.NullOr(DateString),
+      partOfDay: Schema.NullOr(PartOfDay),
+      dueAt: Schema.NullOr(UtcDateTime),
+    }),
+  ),
 });
 
 /** A display's currently actionable reminders and the effective household schedule zone. */

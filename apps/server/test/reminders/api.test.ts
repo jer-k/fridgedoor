@@ -207,6 +207,60 @@ describe.each([
       }),
   );
 
+  it.effect("separates same-title timed, overdue and undated chore reminders", () =>
+    Effect.gen(function* () {
+      const { server } = testServer(yield* database, "2026-11-02T01:15:00Z");
+      yield* Effect.gen(function* () {
+        const api = yield* client;
+        const params = { id: uuid() };
+        const query = { timeZone: "Asia/Tokyo" };
+        yield* api.reminders.updateSettings({ params, payload: settings });
+
+        for (const [id, schedule] of [
+          ["early", OnceSchedule.make({ due: utc("2026-11-01T23:10:00Z") })],
+          ["late", OnceSchedule.make({ due: utc("2026-11-02T00:05:00Z") })],
+          ["overdue", OnceSchedule.make({ due: date("2026-11-01") })],
+          ["anytime", OnceSchedule.make({})],
+        ] as const) {
+          yield* api.tasks.create({
+            payload: {
+              id,
+              title: "Water herbs",
+              schedule,
+              partsOfDay: [],
+              assignees: [],
+              completion: "any",
+              position: 0,
+            },
+          });
+        }
+
+        const list = api.reminders.list({ params, query });
+        const { items } = yield* list;
+        assert.deepEqual(
+          items.map((entry) => entry.chore),
+          [
+            { day: "2026-11-01", partOfDay: null, dueAt: null },
+            { day: "2026-11-02", partOfDay: null, dueAt: "2026-11-01T23:10:00Z" },
+            { day: null, partOfDay: null, dueAt: null },
+            { day: "2026-11-02", partOfDay: null, dueAt: "2026-11-02T00:05:00Z" },
+          ],
+        );
+        const early = items[1];
+        assert.isDefined(early);
+        yield* api.reminders.act({
+          params: { ...params, reminderId: early.reminderId },
+          query,
+          payload: { version: null, operationId: uuid(), action: "dismiss" },
+        });
+        assert.deepEqual(
+          (yield* list).items,
+          items.filter((entry) => entry !== early),
+        );
+      }).pipe(Effect.provide(server));
+    }),
+  );
+
   it.effect(
     "uses the device clock across midnight and DST while projecting chores in the household zone",
     () =>
@@ -240,6 +294,7 @@ describe.each([
           const [chore] = (yield* list).items;
           assert.isDefined(chore);
           assert.equal(chore.dueAt, "2026-11-01T00:00:00Z");
+          assert.deepEqual(chore.chore, { day: "2026-11-01", partOfDay: null, dueAt: null });
           setTime("2026-11-01T06:15:00Z");
           assert.isTrue((yield* list).quiet);
           setTime("2026-11-01T06:30:00Z");
@@ -310,6 +365,7 @@ describe.each([
           assert.isDefined(leave);
           assert.equal(leave.kind, "departure");
           assert.equal(leave.dueAt, "2026-06-01T23:45:00Z");
+          assert.isNull(leave.chore);
 
           const action = {
             params: { ...params, reminderId: leave.reminderId },

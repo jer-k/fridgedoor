@@ -52,13 +52,14 @@ const make = Effect.gen(function* () {
     dueAt: string,
     expiresAt: Item["expiresAt"],
     identity: ReadonlyArray<unknown>,
+    chore: Item["chore"] = null,
   ) {
     const reminderId = yield* digest.digestHex(
       Digest.sha256,
       encoder.encode(JSON.stringify([kind, ...identity])),
     );
 
-    return { reminderId, version: null, kind, title, dueAt, expiresAt };
+    return { reminderId, version: null, kind, title, dueAt, expiresAt, chore };
   });
 
   const readEvents = Effect.fnUntraced(function* (
@@ -162,12 +163,18 @@ const make = Effect.gen(function* () {
       if (before(now, dueAt)) continue;
 
       items.push(
-        yield* item("chore", title, dueAt.toString(), null, [
-          id,
-          due,
-          dueInstant,
-          partOfDay === null || due === null ? null : dueAt.toString(),
-        ]),
+        yield* item(
+          "chore",
+          title,
+          dueAt.toString(),
+          null,
+          [id, due, dueInstant, partOfDay === null || due === null ? null : dueAt.toString()],
+          {
+            day: due === null ? null : occurrence.day,
+            partOfDay,
+            dueAt: scheduled?.toString() ?? null,
+          },
+        ),
       );
     }
 
