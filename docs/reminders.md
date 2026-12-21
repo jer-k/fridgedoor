@@ -21,6 +21,12 @@ appear in the open app.
   event removes its old reminder. Editing an event's title leaves its
   reminder identity intact.
 
+A dismissal belongs to the occurrence and its scheduled time. Restoring
+the exact start of a moved occurrence restores its earlier action. A
+new travel revision has its own departure reminder. An undated one-off
+chore keeps the same dismissal until its schedule changes. Receipts and
+the most recent action per reminder are retained to make retries durable.
+
 ## HTTP API
 
 All paths below begin with `/api/displays/:id/reminders`. Use the lowercase
@@ -32,6 +38,11 @@ UUID v4 Display ID from the target browser.
 | `PUT /settings`            | Replace `enabled`, `eventLeadMinutes` (number or null), `departures`, `chores` and `quietHours` (`{ start, end }` in HH:mm or null) using the observed `version`. Identical retries return the saved settings.                                         |
 | `GET`                      | Pass `timeZone` for the display's device zone. Returns `items`, the effective schedule `timeZone` and whether the display is in `quiet` hours. Each item contains `reminderId`, nullable `version`, `kind`, `title`, `dueAt` and nullable `expiresAt`. |
 | `POST /:reminderId/action` | Pass the same `timeZone`, the item's observed `version`, `action` (`snooze` or `dismiss`) and a fresh lowercase UUID v4 `operationId`. Returns the accepted action, its revision and the original `snoozedUntil` (null for dismissal).                 |
+
+Use the actual display zone. Ask the person at that display if needed.
+The server does not store the browser clock zone. Snooze deadlines are
+UTC instants with up to three fractional digits. Compare instants after
+parsing them, since two timestamps may have different precision.
 
 A conflict returns 409. Refetch and review before issuing a new write.
 An exact action retry returns its saved receipt after restart, expiration

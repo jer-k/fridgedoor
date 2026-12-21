@@ -40,7 +40,7 @@ Domain paths are relative to `packages/domain/src`, server paths to
 folder. In it, `api.ts` holds the handlers, `store.ts` the SQL and
 `service.ts` rules that span Stores. Tests mirror these paths under
 `apps/server/test`. The number after each API
-group is its endpoint count. There are 131 endpoints in 23 groups. The
+group is its endpoint count. There are 135 endpoints in 24 groups. The
 `changes` group is described under [Shared pieces](#change-stream).
 
 | Area                  | Domain and API groups                                                                                | Server                                                                                                                                                                                                                             | Tables                                                                                                                                                                                                                        | Web                                                                                                                                             | Guides                                                                            |

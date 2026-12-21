@@ -50,7 +50,7 @@ preparation. Confirm the loss of any links. After a conflict, review both the
 event and the [checklist](calendar-api.md#guard-departure-preparation-when-replacing-an-event)
 again. Omitting the field skips this extra check.
 
-The server exposes 116 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 120 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.

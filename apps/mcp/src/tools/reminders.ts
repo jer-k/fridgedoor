@@ -5,7 +5,7 @@ const reminders = area("reminders");
 const id = "UUID v4 in Settings → Display on the target browser.";
 
 const timeZone =
-  "IANA time zone of the target display. Quiet hours use this clock. The household zone, when set, governs event and chore dates.";
+  "IANA time zone of the target display. Ask if unknown. Quiet hours use this clock. The household zone, when set, governs event and chore dates.";
 
 export const reminderTools = [
   reminders("getSettings", "reminders_get_settings", {
@@ -42,6 +42,7 @@ export const reminderTools = [
       id,
       timeZone,
       reminderId: "Reminder ID from reminders_list on this display.",
+      version: "The item's revision from reminders_list, null before the first action.",
       action: "Snooze for ten minutes, or dismiss the current occurrence reminder.",
       operationId:
         "New lowercase UUID v4 for this action. Reuse it with the same arguments on retry.",

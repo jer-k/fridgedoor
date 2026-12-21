@@ -329,9 +329,24 @@ test.describe("shared workerd roster", () => {
       const receipt = await responses[winner]?.json();
       expect(await inbox(first)).not.toContainEqual(expect.objectContaining({ title }));
       expect(await inbox(other)).toContainEqual(expect.objectContaining(item));
+      const snooze = { action: "snooze", version: null, operationId: crypto.randomUUID() };
+      const otherAction = path(other) + "/" + reminder.reminderId + "/action";
+      const sendSnooze = () => request.post(otherAction, { params, data: snooze });
+      const [original, duplicate] = await Promise.all([sendSnooze(), sendSnooze()]);
+      expect(original.status()).toBe(200);
+      expect(duplicate.status()).toBe(200);
+      const accepted = await original.json();
+      expect(accepted).toMatchObject({
+        action: "snooze",
+        version: snooze.operationId,
+        reminderId: reminder.reminderId,
+        snoozedUntil: expect.stringMatching(/T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u),
+      });
+      expect(await duplicate.json()).toEqual(accepted);
       const data = { taskId, occurrenceKey: "once", partOfDay: null, status: "done" };
       expect((await request.put("/api/task-completions", { params, data })).status()).toBe(200);
       expect(await inbox(other)).not.toContainEqual(expect.objectContaining({ title }));
+      expect(await (await sendSnooze()).json()).toEqual(accepted);
       expect(await (await request.post(action, { params, data: writes[winner] })).json()).toEqual(
         receipt,
       );
