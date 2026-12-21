@@ -1021,3 +1021,35 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
     }
   });
 }
+
+test("an interrupted context press cannot hide a new reminder on Tasks @pg", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await enableReminders(page, origin);
+  await page.goto(origin + "/tasks");
+  const add = page.getByRole("button", { name: "Add task", exact: true });
+  await expect(add).toBeVisible();
+
+  for (const [index, { button, ctrlKey }] of [
+    { button: 2, ctrlKey: false },
+    { button: 0, ctrlKey: true },
+    { button: 0, ctrlKey: false },
+  ].entries()) {
+    const title = `Check herbs ${index}`;
+    await add.dispatchEvent("pointerdown", {
+      button,
+      ctrlKey,
+      isPrimary: true,
+      pointerType: "mouse",
+    });
+
+    if (button === 0 && !ctrlKey) await add.dispatchEvent("contextmenu");
+    await chore(request, origin, `herbs-${index}`, title);
+    const action = dismiss(page, title);
+    await expect(action).toBeInViewport();
+    await action.press("Enter");
+    await expect(action).toHaveCount(0);
+  }
+});

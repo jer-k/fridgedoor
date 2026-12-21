@@ -26,6 +26,8 @@ function holdInboxHeight(root: HTMLElement, view: Window, signal: AbortSignal) {
     (event) => {
       if (!event.isPrimary) return;
       release();
+
+      if (event.button !== 0 || event.ctrlKey) return;
       const { target } = event;
 
       if (
@@ -62,6 +64,7 @@ function holdInboxHeight(root: HTMLElement, view: Window, signal: AbortSignal) {
     },
     options,
   );
+  view.addEventListener("contextmenu", release, options);
   view.addEventListener("blur", release, { signal });
   root.ownerDocument.addEventListener("visibilitychange", release, { signal });
   signal.addEventListener("abort", release, { once: true });
