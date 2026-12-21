@@ -38,11 +38,15 @@ export const AllowancePaymentSource = Schema.TaggedStruct("Payment", {});
 /** A reversal linked to its original entry. */
 export const AllowanceCorrectionSource = Schema.TaggedStruct("Correction", { entryId: Id, reason });
 
+/** A credit cleared by the household with a recorded reason. */
+export const AllowanceCreditClearanceSource = Schema.TaggedStruct("CreditCleared", { reason });
+
 const entrySource = Schema.Union([
   WeeklyAllowanceSource,
   ChoreAllowanceSource,
   AllowancePaymentSource,
   AllowanceCorrectionSource,
+  AllowanceCreditClearanceSource,
 ]);
 
 /** A closed week or live personal chore completion with a fixed amount and review revision. */
@@ -65,6 +69,7 @@ export const AllowanceEntry = Schema.Struct({
   amountMinor: Schema.Int,
   recordedAt: Schema.String,
   source: entrySource,
+  decline: Schema.optionalKey(Schema.Struct({ reason, earningEntryId: Id })),
 });
 
 /** A decoded immutable ledger entry. */
@@ -124,7 +129,13 @@ export const AllowancePayment = Schema.Struct({
   ),
 });
 
-/** Reverse one immutable earning or payment by adding a compensating entry. */
+/** Resolve the exact reviewed earnings as declined, with one reason for the selection. */
+export const AllowanceDecline = Schema.Struct({ ...AllowanceApproval.fields, reason });
+
+/** Clear the full reviewed credit in the ledger. The amount is its positive magnitude. */
+export const AllowanceCreditClearance = Schema.Struct({ ...AllowancePayment.fields, reason });
+
+/** Reverse an eligible ledger entry by adding a compensating entry. */
 export const AllowanceCorrection = Schema.Struct({ ...confirmed, entryId: Id, reason });
 
 /** The original durable result of a confirmed write, returned on an exact retry. */
@@ -186,6 +197,16 @@ export class AllowancesGroup extends HttpApiGroup.make("allowances").add(
   }),
   HttpApiEndpoint.post("markPaid", "/api/allowance-payments", {
     payload: AllowancePayment,
+    success: AllowanceReceipt,
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.post("decline", "/api/allowance-declines", {
+    payload: AllowanceDecline,
+    success: AllowanceReceipt,
+    error: writeErrors,
+  }),
+  HttpApiEndpoint.post("clearCredit", "/api/allowance-credit-clearances", {
+    payload: AllowanceCreditClearance,
     success: AllowanceReceipt,
     error: writeErrors,
   }),
