@@ -12,6 +12,7 @@ import {
   timeZone,
 } from "./task-completions-fixture.ts";
 import { TaskStore } from "../../src/tasks/store.ts";
+import { AllowancesStore } from "../../src/allowances/store.ts";
 import { MemberStore } from "../../src/members/store.ts";
 
 const rejectsWithoutChanges = Effect.fnUntraced(function* (
@@ -179,6 +180,45 @@ describe.each(completionDatabases)("Completion counterexamples on $dialect", ({ 
           }),
       );
     }
+
+    it.effect(
+      "preserves one priced personal Done and publication count on retry and closed-cycle rejection",
+      () =>
+        Effect.gen(function* () {
+          yield* setTime(localTime(0));
+          const fixture = yield* completionFixture("cycle");
+          const allowances = yield* AllowancesStore;
+          const [chore] = (yield* allowances.list()).chores;
+          assert.isDefined(chore);
+          const rule = yield* allowances.setChore(fixture.task.id, 250, chore.version);
+          yield* fixture.write(fixture.target(1, fixture.sam.id), "skipped");
+          const target = fixture.target();
+          const guard = yield* fixture.observe(target);
+          const before = yield* fixture.snapshot;
+          yield* fixture.write(target, "done", guard);
+          assert.equal((yield* fixture.snapshot).changes, before.changes + 1);
+          const review = allowances.review(fixture.ada.id);
+          const original = yield* review;
+          assert.deepEqual(
+            original.candidates.map(({ amountMinor }) => amountMinor),
+            [250],
+          );
+          assert.deepEqual((yield* allowances.review(fixture.sam.id)).candidates, []);
+          yield* allowances.setChore(fixture.task.id, 450, rule.version);
+          const closed = yield* fixture.snapshot;
+          assert.deepEqual(
+            closed.occurrences.map((row) => row.occurrenceKey),
+            [modelDate(1), modelDate(2)],
+          );
+          yield* fixture.write(target, "done", guard);
+          assert.deepEqual(yield* fixture.snapshot, closed);
+          assert.deepEqual(yield* review, original);
+          const fresh = yield* fixture.observe(target);
+          yield* rejectsWithoutChanges(fixture, fixture.write(target, "done", fresh));
+          assert.deepEqual(yield* review, original);
+          assert.deepEqual(yield* fixture.snapshot, closed);
+        }),
+    );
 
     it.effect(
       "rejects a fresh guarded no-op for a finished cycle but accepts its exact retry",

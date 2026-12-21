@@ -11,6 +11,7 @@ import { Clock, Context, Effect, Layer, Ref } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { HouseholdChanges } from "../../src/changes/household-changes.ts";
+import { AllowancesStore } from "../../src/allowances/store.ts";
 import { MemberStore } from "../../src/members/store.ts";
 import {
   taskCompletionsTable,
@@ -70,7 +71,7 @@ const wallClock = Layer.effect(
 ).pipe(Layer.provideMerge(Layer.effect(WallTime, Ref.make(0))));
 
 const tasksLayer = (url: string) =>
-  Layer.mergeAll(TaskStore.layer, MemberStore.layer).pipe(
+  Layer.mergeAll(TaskStore.layer, MemberStore.layer, AllowancesStore.layer).pipe(
     Layer.provide(Layer.succeed(TaskReorderHook, { positionChanged: () => Effect.void })),
     Layer.provide(countedChanges),
     Layer.provideMerge(Layer.effect(PublishedChanges, Ref.make(0))),

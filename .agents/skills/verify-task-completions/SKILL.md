@@ -238,6 +238,12 @@ same-payload no-op on the historical slot.
 | `CycleError`, `Current` | `applyCompletion` calls `validCompletionKey` for the applicable requests and checks for a later row on Undo. `currentCycle` and `cycleFinisher` compute the current key from the recorded finish.                                                                                                                                                                                                                                   |
 | Trace conversion        | `completionTrace` in `task-completions-trace.ts` projects recorded snapshots and store responses for everystate `conform`.                                                                                                                                                                                                                                                                                                          |
 
+A personal Done also calls `recordAllowanceCompletion` in the completion
+transaction with the new recognition version. Allowance postings and removal
+guards are outside the model. The store replay checks that an exact retry and
+a fresh guarded attempt on a closed cycle preserve the original bonus and
+publish no additional change.
+
 Files covered, in fingerprint order:
 
 - `apps/server/src/tasks/store.ts`
@@ -251,7 +257,7 @@ Files covered, in fingerprint order:
 - `apps/server/src/departure-preparation/store.ts`
 - `packages/domain/src/tasks.ts`
 
-**Covered fingerprint:** `sha256:7596461fd3295798b53692f8b097b22694b90701e4c9db481098b0a556c279b9`
+**Covered fingerprint:** `sha256:56dee8f818a4f9d8f4ce6a162689b3cae7c4bf10e38940dff11435aad796a273`
 
 To record a new fingerprint:
 

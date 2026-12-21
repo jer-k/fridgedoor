@@ -25,9 +25,13 @@ import { isolatedPostgresUrl } from "../isolated-postgres.ts";
 
 const server = (url: string, clock: Clock.Clock) =>
   HttpRouter.serve(
-    apiLayer(SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void })).pipe(
-      Layer.provide(Layer.succeed(Clock.Clock, clock)),
-    ),
+    apiLayer(
+      SyncScheduler.layer({
+        concurrency: 2,
+        start: () => Effect.void,
+        reschedule: () => Effect.void,
+      }),
+    ).pipe(Layer.provide(Layer.succeed(Clock.Clock, clock))),
     {
       disableListenLog: true,
       disableLogger: true,
