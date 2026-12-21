@@ -24,7 +24,7 @@ import {
   rewardsProgressLayer,
 } from "../rewards/rewards-progress.ts";
 import { MembersApi, TasksApi } from "../services/api.ts";
-import { localDay } from "./board-time.ts";
+import { localDay, taskClock } from "./board-time.ts";
 import { taskCompletionGuard, writeTaskCompletion } from "./task-completion.ts";
 import { TaskStreakAudience, TaskStreaksNoDeps, taskStreaksLayer } from "./task-streaks.ts";
 import "./task-routine.css";
@@ -196,9 +196,6 @@ const partNames = {
   afternoon: "Afternoon",
   evening: "Evening",
 } as const;
-
-const partName = ({ partOfDay }: RoutineStep["occurrence"]) =>
-  partOfDay === null ? "Anytime" : partNames[partOfDay];
 
 const Routine = Html.component({
   name: "TaskRoutine",
@@ -402,6 +399,16 @@ export const TaskRoutineNoDeps = Routine.make({
         ? model.error?.issue
         : undefined;
 
+    const stepTime = (occurrence: RoutineStep["occurrence"]) => {
+      const clock = taskClock(occurrence, timeZone);
+      const { partOfDay } = occurrence;
+
+      if (partOfDay === null) return clock ?? "Anytime";
+      const part = partNames[partOfDay];
+
+      return clock === null ? part : `${part} · ${clock}`;
+    };
+
     const stepButton = (
       { occurrence, slot }: RoutineStep,
       status: (typeof StepAction.Type)["status"],
@@ -424,7 +431,7 @@ export const TaskRoutineNoDeps = Routine.make({
           "aria-label":
             status === "done"
               ? `Mark ${occurrence.title} done`
-              : `Undo ${occurrence.title} (${partName(occurrence)})`,
+              : `Undo ${occurrence.title} (${stepTime(occurrence)})`,
           "aria-disabled": stepBlocked ? "true" : undefined,
         })
         .on(
@@ -492,7 +499,7 @@ export const TaskRoutineNoDeps = Routine.make({
           : h.section
               .class("routine-current")
               .children(
-                h.p.class("routine-part").children(`Do now · ${partName(current.occurrence)}`),
+                h.p.class("routine-part").children(`Do now · ${stepTime(current.occurrence)}`),
                 h.h3(
                   current.occurrence.icon === undefined
                     ? null
@@ -509,7 +516,7 @@ export const TaskRoutineNoDeps = Routine.make({
           : h.div
               .class("routine-next")
               .children(
-                h.p.class("routine-part").children(`Up next · ${partName(next.occurrence)}`),
+                h.p.class("routine-part").children(`Up next · ${stepTime(next.occurrence)}`),
                 h.p(next.occurrence.title),
               ),
         finishedSteps.length === 0
@@ -528,7 +535,7 @@ export const TaskRoutineNoDeps = Routine.make({
                           h.p
                             .class("routine-part")
                             .children(
-                              `${partName(step.occurrence)} · ${step.slot.status === "skipped" ? "Skipped" : "Done"}`,
+                              `${stepTime(step.occurrence)} · ${step.slot.status === "skipped" ? "Skipped" : "Done"}`,
                             ),
                         ),
                         stepButton(step, "undo"),

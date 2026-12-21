@@ -36,6 +36,7 @@ import {
   incompleteStatus,
   localDay,
   nextBoardRefresh,
+  taskClock,
 } from "./board-time.ts";
 import { AnimateSettling } from "./board-motion.ts";
 import {
@@ -889,7 +890,7 @@ const SlotControls = (
 
 const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: string): BoardNode => {
   const { occurrence, slots, late } = row;
-  const { title, icon, due, dueInstant } = occurrence;
+  const { title, icon } = occurrence;
   const finished = slots.every(({ status }) => status === "done" || status === "skipped");
   const missed = slots.every(({ status }) => status === "missed");
   const [firstSlot, ...remainingSlots] = slots;
@@ -916,12 +917,7 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
           })
           .children(h.span.attr("aria-hidden", "true").children("⠿"));
 
-  const time =
-    dueInstant !== null && due?._tag !== "Date"
-      ? new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone }).format(
-          new Date(dueInstant),
-        )
-      : null;
+  const time = taskClock(occurrence, timeZone);
 
   return rowElement
     .attrs({

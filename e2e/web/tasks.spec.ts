@@ -7,6 +7,7 @@ import {
   type Request,
 } from "@playwright/test";
 import { Schema } from "effect";
+import { ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { Member } from "../../packages/domain/src/members.ts";
 import {
   OnceSchedule,
@@ -1771,4 +1772,63 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   await retry.press("Enter");
   await expect(household.getByRole("heading", { name: "Household chore streaks" })).toBeFocused();
   await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
+});
+
+test.describe("timed routine steps", () => {
+  test.use({ locale: "en-US", timezoneId: "America/Los_Angeles" });
+  test("shows the board clock in the current, next and finished steps @phone", async ({
+    page,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(
+      new Date(),
+    );
+
+    await expect(
+      await request.post(origin + "/api/members", {
+        data: { id: "ada", name: "Ada", colour: "#27634c" },
+      }),
+    ).toBeOK();
+
+    for (const [position, { title, part, clock }] of [
+      { title: "Fill the bowl", part: "morning", clock: "10:45" },
+      { title: "Walk the dog", part: null, clock: "17:30" },
+      { title: "Put away toys", part: null, clock: null },
+    ].entries()) {
+      const due =
+        clock === null
+          ? undefined
+          : ZonedValue.make({ value: `${date}T${clock}:00`, timeZone: "America/Los_Angeles" });
+
+      await expect(
+        await request.post(origin + "/api/tasks", {
+          data: {
+            id: "routine-" + position,
+            title,
+            position,
+            completion: "each",
+            assignees: ["ada"],
+            partsOfDay: part ? [part] : [],
+            schedule: OnceSchedule.make(due ? { due } : {}),
+          },
+        }),
+      ).toBeOK();
+    }
+
+    await page.goto(origin + "/tasks");
+    await expect(page.getByText("5:30 PM", { exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "My routine" }).click();
+    await page.getByRole("button", { name: "Ada", exact: true }).click();
+    await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
+    await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
+    await page.getByRole("button", { name: "Mark Fill the bowl done" }).press("Enter");
+    await expect(page.getByText("Morning · 10:45 AM · Done")).toBeVisible();
+    await expect(page.getByText("Do now · 5:30 PM")).toBeVisible();
+    await expect(page.getByText("Up next · Anytime")).toBeVisible();
+    await page
+      .getByRole("button", { name: "Undo Fill the bowl (Morning · 10:45 AM)" })
+      .press("Enter");
+    await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
+  });
 });

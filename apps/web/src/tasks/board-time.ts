@@ -28,6 +28,17 @@ export function boardRange(now: number, timeZone: string, range: "today" | "week
   };
 }
 
+/** A clock deadline belongs to the board zone. All-day and untimed chores have none. */
+export const taskClock = (
+  { due, dueInstant }: Pick<TaskOccurrence, "due" | "dueInstant">,
+  timeZone: string,
+) =>
+  dueInstant !== null && due?._tag !== "Date"
+    ? new Intl.DateTimeFormat(undefined, { timeStyle: "short", timeZone })
+        .format(new Date(dueInstant))
+        .replace(/\s+/gu, "\u00a0")
+    : null;
+
 export const dayLabel = (day: string) =>
   new Intl.DateTimeFormat(undefined, {
     timeZone: "UTC",
