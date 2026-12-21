@@ -1,7 +1,7 @@
 import { ListTaskOccurrences, ListTaskViews } from "#queries/task-board";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { expect, it } from "@effect/vitest";
+import { assert, expect, it } from "@effect/vitest";
 import { Clock, Deferred, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import {
@@ -25,7 +25,9 @@ import { TaskBoardCases } from "./task-board.cases.ts";
 
 it.effect("completes the selected member slot in a time-of-day row", () =>
   Effect.gen(function* () {
-    const play = yield* HtmlPlay.fromCase(TaskBoardCases["compact-cards"]);
+    const fixture = TaskBoardCases["compact-cards"];
+    assert.isDefined(fixture);
+    const play = yield* HtmlPlay.fromCase(fixture);
     const task = "Pack the cooler and refill everyone's water bottles for the picnic";
     const ada = HtmlLocator.role("button", { name: `Mark ${task} done for Ada` });
     const max = HtmlLocator.role("button", { name: `Mark ${task} done for Max` });
