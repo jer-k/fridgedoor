@@ -28,6 +28,7 @@ const baseUrl = "https://household.example";
 const mcpUrl = "https://mcp.example/mcp";
 
 const idleScheduler = SyncScheduler.layer({
+  concurrency: 2,
   start: () => Effect.void,
   reschedule: () => Effect.void,
 });

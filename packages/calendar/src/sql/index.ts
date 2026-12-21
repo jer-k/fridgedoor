@@ -65,11 +65,16 @@ interface DataRow {
   readonly version: string;
 }
 
-interface SeriesRow extends DataRow {
+interface SeriesKey {
   readonly calendar_id: string;
   readonly uid: string;
-  readonly override_data: string | null;
 }
+
+type SeriesRow =
+  | (DataRow & SeriesKey & { readonly kind: "event" })
+  | (SeriesKey & { readonly kind: "override"; readonly data: string });
+
+type CalendarSeriesRow = SeriesRow | { readonly kind: "calendar"; readonly data: string };
 
 const CalendarJson = Schema.fromJsonString(Calendar);
 
@@ -121,22 +126,25 @@ function decodeCalendar(row: DataRow): Versioned<Calendar> {
   return { value: readCalendar(row.data), version: row.version };
 }
 
-function decodeSeries(rows: ReadonlyArray<SeriesRow>) {
-  const result = new Map<string, Versioned<{ event: Event; overrides: Override[] }>>();
+/** Masters precede their overrides in the SQL order. An override joins only the master just before it with the same calendar and UID. */
+function decodeSeries(rows: ReadonlyArray<CalendarSeriesRow>) {
+  const result: Array<Versioned<{ event: Event; overrides: Override[] }>> = [];
+  let master: SeriesKey | undefined;
 
   for (const row of rows) {
-    const key = JSON.stringify([row.calendar_id, row.uid]);
-    let entry = result.get(key);
-
-    if (entry === undefined) {
-      entry = { value: { event: readEvent(row.data), overrides: [] }, version: row.version };
-      result.set(key, entry);
+    if (row.kind === "event") {
+      master = row;
+      result.push({ value: { event: readEvent(row.data), overrides: [] }, version: row.version });
+    } else if (
+      row.kind === "override" &&
+      master?.calendar_id === row.calendar_id &&
+      master.uid === row.uid
+    ) {
+      result.at(-1)?.value.overrides.push(readOverride(row.data));
     }
-
-    if (row.override_data !== null) entry.value.overrides.push(readOverride(row.override_data));
   }
 
-  return [...result.values()];
+  return result;
 }
 
 /** Use one bound JSON value to keep large caller-supplied ID lists below either SQL dialect's parameter limit. */
@@ -253,54 +261,49 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
     return decodeCalendar(row);
   });
 
-  const seriesRows = () => sql`
-    SELECT e.calendar_id, e.uid, e.data, e.version, o.data AS override_data
-    FROM ${events} e LEFT JOIN ${overrides} o ON o.calendar_id = e.calendar_id AND o.uid = e.uid
+  const seriesRows = (scope: Statement.Fragment) => sql`
+    SELECT 'event' AS kind, calendar_id, uid, NULL AS recurrence_key, data, version
+    FROM ${events} WHERE ${scope}
+    UNION ALL
+    SELECT 'override', calendar_id, uid, recurrence_key, data, NULL
+    FROM ${overrides} WHERE ${scope}
   `;
 
-  /** Read calendar metadata, masters and overrides in one statement so ICS export sees a single snapshot during concurrent writes. */
+  const seriesOrder = sql`ORDER BY calendar_id, uid NULLS FIRST, recurrence_key NULLS FIRST`;
+
+  const readSeries = (scope: Statement.Fragment) =>
+    sql<SeriesRow>`${seriesRows(scope)} ${seriesOrder}`;
+
+  /** Read one row per calendar, master and override in a single statement so ICS export sees one snapshot during concurrent writes. */
   const calendarSeries = Effect.fn(function* (calendarId: string) {
-    const rows = yield* sql<{
-      readonly calendar_data: string;
-      readonly calendar_id: string;
-      readonly uid: string | null;
-      readonly data: string | null;
-      readonly version: string | null;
-      readonly override_data: string | null;
-    }>`
-      SELECT c.data AS calendar_data, c.id AS calendar_id, e.uid, e.data, e.version, o.data AS override_data
-      FROM ${calendars} c LEFT JOIN ${events} e ON e.calendar_id = c.id
-      LEFT JOIN ${overrides} o ON o.calendar_id = e.calendar_id AND o.uid = e.uid
-      WHERE c.id = ${calendarId} ORDER BY e.uid, o.recurrence_key
+    const rows = yield* sql<CalendarSeriesRow>`
+      SELECT 'calendar' AS kind, id AS calendar_id, NULL AS uid, NULL AS recurrence_key, data, NULL AS version
+      FROM ${calendars} WHERE id = ${calendarId}
+      UNION ALL
+      ${seriesRows(sql`calendar_id = ${calendarId}`)}
+      ${seriesOrder}
     `;
 
     const [first] = rows;
 
-    if (first === undefined) return yield* new NotFound({ id: calendarId });
-
-    const entries: SeriesRow[] = [];
-
-    for (const { calendar_id, uid, data, version, override_data } of rows) {
-      if (uid !== null && data !== null && version !== null) {
-        entries.push({ calendar_id, uid, data, version, override_data });
-      }
-    }
+    if (first?.kind !== "calendar") return yield* new NotFound({ id: calendarId });
 
     return yield* tryIcs(() => ({
-      calendar: readCalendar(first.calendar_data),
-      series: decodeSeries(entries),
+      calendar: readCalendar(first.data),
+      series: decodeSeries(rows),
     }));
   });
 
   const listEvents = (calendarId: string) =>
     calendarSeries(calendarId).pipe(Effect.map(({ series }) => series));
 
-  const getEvent = Effect.fn(function* (calendarId: string, uid: string) {
-    const rows = yield* sql<SeriesRow>`
-      ${seriesRows()} WHERE e.calendar_id = ${calendarId} AND e.uid = ${uid} ORDER BY o.recurrence_key
-    `;
+  const findEvent = (calendarId: string, uid: string) =>
+    readSeries(sql`calendar_id = ${calendarId} AND uid = ${uid}`).pipe(
+      Effect.map((rows) => decodeSeries(rows)[0]),
+    );
 
-    const [event] = decodeSeries(rows);
+  const getEvent = Effect.fn(function* (calendarId: string, uid: string) {
+    const event = yield* findEvent(calendarId, uid);
 
     if (event === undefined) return yield* new NotFound({ id: uid });
 
@@ -478,9 +481,8 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
         SELECT calendar_id, uid FROM ${overrides}
         WHERE ${filter} ${seriesFilter} AND start_bound <= ${to} AND end_bound >= ${from}
       )
-      ${seriesRows()}
-      JOIN candidates c ON c.calendar_id = e.calendar_id AND c.uid = e.uid
-      ORDER BY e.calendar_id, e.uid, o.recurrence_key
+      ${seriesRows(sql`(calendar_id, uid) IN (SELECT calendar_id, uid FROM candidates)`)}
+      ${seriesOrder}
     `;
 
     const all: Occurrence[] = [];
@@ -724,8 +726,8 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
 
     return yield* sql.withTransaction(
       Effect.gen(function* () {
-        const [row] = yield* sql<DataRow>`
-        SELECT data, version FROM ${calendars} WHERE id = ${calendarId} ${lock}
+        const [row] = yield* sql<Pick<DataRow, "version">>`
+        SELECT version FROM ${calendars} WHERE id = ${calendarId} ${lock}
       `;
 
         if (row === undefined) return yield* new NotFound({ id: calendarId });
@@ -1020,17 +1022,15 @@ const makeStore = Effect.fn(function* (options: CalendarStoreOptions) {
         const current = new Map<string, EditedSeries>();
 
         if (changes.replace) {
-          for (const { value } of (yield* calendarSeries(calendarId)).series) {
+          const rows = yield* readSeries(sql`calendar_id = ${calendarId}`);
+          const series = yield* tryIcs(() => decodeSeries(rows));
+
+          for (const { value } of series) {
             current.set(value.event.uid, value);
           }
         } else {
           for (const uid of new Set([...previousUids, ...produced.keys()])) {
-            const [found] = decodeSeries(
-              yield* sql<SeriesRow>`
-                ${seriesRows()} WHERE e.calendar_id = ${calendarId} AND e.uid = ${uid}
-                ORDER BY o.recurrence_key
-              `,
-            );
+            const found = yield* findEvent(calendarId, uid);
 
             if (found !== undefined) current.set(uid, found.value);
           }

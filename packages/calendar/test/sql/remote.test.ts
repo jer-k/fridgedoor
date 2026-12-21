@@ -131,6 +131,21 @@ describe.each(databases)("remote mirror ($dialect)", ({ client }) => {
         assert.isFalse(third.changed);
         assert.lengthOf(yield* store.listEvents(id), 1);
         assert.isNull((yield* store.listRemoteItems(id)).find(({ id }) => id === "c")?.uid ?? null);
+
+        const original = yield* store.getEvent(id, "dup");
+        const replacement = master("a", "dup", "First");
+        assert.isFalse((yield* apply([replacement, moved], [], true)).changed);
+        assert.deepEqual(yield* store.getEvent(id, "dup"), original);
+
+        assert.isTrue((yield* apply([replacement], [], true)).changed);
+        assert.deepEqual((yield* store.getEvent(id, "dup")).value.overrides, []);
+        assert.deepEqual(
+          (yield* store.listRemoteItems(id)).map(({ id }) => id),
+          ["a"],
+        );
+
+        const current = yield* store.getCalendar(id);
+        yield* store.deleteCalendar(id, current.version);
       }),
     );
   });

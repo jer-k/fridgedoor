@@ -1,10 +1,19 @@
-import { Cause, Clock, Context, Effect, Fiber, Layer, Random, Semaphore, type Scope } from "effect";
+import {
+  Cause,
+  Clock,
+  Context,
+  Effect,
+  Fiber,
+  Layer,
+  Order,
+  Random,
+  Semaphore,
+  type Scope,
+} from "effect";
 
 const maxBackoffSeconds = 86_400;
 
 const latestAttemptMillis = Date.parse("9999-12-31T23:59:59.999Z");
-
-const maxConcurrentPolls = 16;
 
 export const syncScheduleRetryMillis = 60_000;
 
@@ -15,6 +24,8 @@ interface Attempt {
 
 interface Source {
   readonly scheduled: (now: number, limit: number) => Effect.Effect<ReadonlyArray<Attempt> | null>;
+  /** Returns the live deadline, which can change after a dispatch reads the schedule. */
+  readonly retryAt: (id: string) => number | undefined;
   readonly poll: (id: string, cutoff: string) => Effect.Effect<void>;
 }
 
@@ -27,6 +38,7 @@ export interface PollSource<E1, E2> {
 }
 
 export interface SyncDriver {
+  readonly concurrency: number;
   readonly start: (
     dispatch: Effect.Effect<void, never, Scope.Scope>,
   ) => Effect.Effect<void, never, Scope.Scope>;
@@ -83,6 +95,7 @@ const makeScheduler = (driver: SyncDriver) =>
         const retries = new Map<string, number>();
 
         sources.push({
+          retryAt: (id) => retries.get(id),
           scheduled: (now, limit) =>
             Effect.gen(function* () {
               const expandedLimit = limit + retries.size;
@@ -139,30 +152,39 @@ const makeScheduler = (driver: SyncDriver) =>
       const now = yield* Clock.currentTimeMillis;
       const cutoff = new Date(now).toISOString();
       const fibers: Array<Fiber.Fiber<void>> = [];
+      const vacancies = driver.concurrency - polling.size;
+
+      if (vacancies <= 0) return fibers;
+
+      const candidates: Array<Attempt & { readonly source: Source }> = [];
 
       for (const source of sources) {
-        if (polling.size >= maxConcurrentPolls) break;
-
-        const attempts = yield* source.scheduled(now, maxConcurrentPolls + polling.size);
+        const attempts = yield* source.scheduled(now, vacancies + polling.size);
 
         for (const { id, at } of attempts ?? []) {
-          if (polling.size >= maxConcurrentPolls) break;
-
-          if (at > now || polling.has(id)) continue;
-
-          polling.add(id);
-
-          const fiber = yield* source.poll(id, cutoff).pipe(
-            Effect.ensuring(
-              Effect.sync(() => {
-                polling.delete(id);
-              }),
-            ),
-            Effect.forkScoped,
-          );
-
-          fibers.push(fiber);
+          if (at <= now) candidates.push({ id, at, source });
         }
+      }
+
+      candidates.sort((a, b) => a.at - b.at || Order.String(a.id, b.id));
+
+      for (const { id, at, source } of candidates) {
+        if (fibers.length >= vacancies || polling.size >= driver.concurrency) break;
+
+        if (polling.has(id) || (source.retryAt(id) ?? at) > now) continue;
+
+        polling.add(id);
+
+        const fiber = yield* source.poll(id, cutoff).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              polling.delete(id);
+            }),
+          ),
+          Effect.forkScoped,
+        );
+
+        fibers.push(fiber);
       }
 
       return fibers;
@@ -203,7 +225,8 @@ const makeScheduler = (driver: SyncDriver) =>
   });
 
 /**
- * Coordinates polling for every registered source with a shared concurrency cap of 16 calendars.
+ * Polls the oldest effective attempts across sources first. The runtime's shared poll window
+ * bounds memory and outbound connections to two scheduled polls on Node and one on Cloudflare.
  * Per-calendar locks are created on demand and freed when idle. Attempts use ±10% jitter and
  * doubling backoff after failures. Backoff caps at 24 hours and Retry-After can delay an attempt longer.
  */

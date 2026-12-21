@@ -1,16 +1,26 @@
 // @vitest-environment happy-dom
 import { assert, expect, it } from "@effect/vitest";
-import { Effect, Scheduler, Schema, Stream } from "effect";
+import { Effect, Predicate, Scheduler, Schema, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { Router, UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
+import { conform, init } from "everystate";
 import { setImmediate } from "node:timers/promises";
 import { vi } from "vitest";
 import { AppShell } from "../../src/shell/app-shell.ts";
 import { DisplayClient, displayIdStorageKey } from "../../src/display/display-preferences.ts";
 import { wallIdleStorageKey } from "../../src/display/wall-idle-preference.ts";
 import { AppRoute } from "../../src/routes.ts";
+
+import {
+  mountVerifiedWall,
+  verificationSettings,
+  verificationTasks,
+  verificationToday,
+} from "./wall-idle-return-harness.ts";
+import { wallIdleSpec } from "./wall-idle-return-spec.ts";
+import { FinishedIdleCheck, wallIdleTrace } from "./wall-idle-return-trace.ts";
 
 const Message = UiSchema.TaggedEnum({ ChangedRoute: { route: AppRoute } });
 
@@ -320,4 +330,184 @@ it.effect("renders a standalone wall shell without starting a timer", () =>
     expect(root.querySelector("[data-wall] nav")).not.toBeNull();
     expect(yield* timerCount).toBe(0);
   }),
+);
+
+const verificationRouter = Router.memory({
+  routes: AppRoute,
+  url: AppRoute.print(verificationTasks),
+});
+
+it.effect("rejects a delayed slideshow check after a dialog opens and closes", () =>
+  Effect.gen(function* () {
+    const wall = yield* mountVerifiedWall();
+    yield* wall.delayCheck;
+    yield* wall.advance(idleMs);
+    yield* wall.checked;
+    yield* wall.dialog(true);
+    yield* wall.dialog(false);
+    yield* wall.release;
+    expect(wall.overlay()).toBe("none");
+    yield* wall.advance(idleMs);
+    expect(wall.overlay()).toBe("night");
+  }).pipe(Effect.provide(verificationRouter)),
+);
+
+it.effect("rejects a delayed Today check after activity wakes the display", () =>
+  Effect.gen(function* () {
+    const wall = yield* mountVerifiedWall({ returning: true, photos: false });
+    yield* wall.delayCheck;
+    yield* wall.advance(idleMs);
+    yield* wall.checked;
+    wall.root
+      .querySelector(".app")
+      ?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    yield* settle;
+    yield* wall.release;
+    expect(wall.page()).toBe(AppRoute.print(verificationTasks));
+    yield* wall.advance(1);
+    expect(wall.overlay()).toBe("none");
+  }).pipe(Effect.provide(verificationRouter)),
+);
+
+it.effect("drops a delayed return when slideshow settings change during the check", () =>
+  Effect.gen(function* () {
+    const wall = yield* mountVerifiedWall({
+      returning: true,
+      photos: false,
+      start: new Date(2026, 11, 12, 12),
+    });
+
+    yield* wall.delayCheck;
+    yield* wall.advance(idleMs);
+    yield* wall.checked;
+    yield* wall.photos(true);
+    yield* wall.release;
+    expect(wall.page()).toBe(AppRoute.print(verificationTasks));
+    yield* wall.advance(idleMs);
+    expect(wall.page()).toBe(AppRoute.print(verificationToday));
+  }).pipe(Effect.provide(verificationRouter)),
+);
+
+it.effect("ignores a prior generation's reply when a fresh check is waiting", () =>
+  Effect.gen(function* () {
+    const wall = yield* mountVerifiedWall();
+    yield* wall.delayCheck;
+    yield* wall.advance(idleMs);
+    yield* wall.checked;
+
+    const idle = wall.frames.find(
+      (frame) =>
+        Predicate.isTagged(frame, "Update") &&
+        frame.component === "WallIdleReturn" &&
+        Predicate.isTagged(frame.message, "BecameIdle"),
+    );
+
+    if (!Predicate.isTagged(idle, "Update"))
+      throw new Error("The idle detector did not issue an idle check");
+    const { key } = Schema.decodeUnknownSync(Schema.Struct({ key: Schema.String }))(idle.message);
+
+    yield* wall.advance(60_000);
+    yield* wall.release;
+    expect(wall.overlay()).toBe("none");
+
+    yield* wall.delayCheck;
+    yield* wall.advance(idleMs);
+    yield* wall.checked;
+    yield* wall.dispatch(FinishedIdleCheck.make({ key, overlay: "night" }));
+    expect(wall.overlay()).toBe("none");
+
+    yield* wall.release;
+    expect(wall.overlay()).toBe("night");
+  }).pipe(Effect.provide(verificationRouter)),
+);
+
+it.effect("gates idle tracking and night wake keys on the current mode", () =>
+  Effect.gen(function* () {
+    const wall = yield* mountVerifiedWall({
+      start: new Date(2026, 11, 12, 22),
+      returning: true,
+    });
+
+    const key = () => {
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+
+      document.dispatchEvent(event);
+
+      return event.defaultPrevented;
+    };
+
+    expect(key()).toBe(false);
+    yield* wall.dialog(true);
+    yield* wall.advance(idleMs * 2);
+    expect(wall.overlay()).toBe("none");
+    expect(wall.page()).toBe(AppRoute.print(verificationTasks));
+    expect(key()).toBe(false);
+    yield* wall.dialog(false);
+    yield* wall.advance(idleMs);
+    expect(wall.overlay()).toBe("night");
+    expect(wall.root.querySelector("[data-idle-zone]")).toBeNull();
+    expect(key()).toBe(true);
+    yield* settle;
+    expect(wall.overlay()).toBe("none");
+    expect(key()).toBe(false);
+
+    yield* wall.navigate(verificationSettings);
+    expect(yield* timerCount).toBe(0);
+    expect(wall.root.querySelector("[data-watch-timers=true]")).toBeNull();
+  }).pipe(Effect.provide(verificationRouter)),
+);
+
+it.effect("a mounted run through slideshow, dim clock and wake conforms", () =>
+  Effect.gen(function* () {
+    yield* Effect.promise(() => init());
+    const wall = yield* mountVerifiedWall({ start: new Date(2026, 11, 12, 21, 55) });
+    yield* wall.timers(false);
+    yield* wall.advance(idleMs);
+    expect(wall.overlay()).toBe("none");
+    yield* wall.timers(true);
+    yield* wall.advance(idleMs);
+    expect(wall.overlay()).toBe("screensaver");
+    yield* wall.advance(60_000);
+    expect(wall.overlay()).toBe("night");
+
+    wall.root.querySelector<HTMLButtonElement>("[data-night]")?.click();
+    yield* settle;
+    expect(wall.overlay()).toBe("none");
+    yield* wall.hidden(true);
+    yield* wall.advance(idleMs);
+    expect(wall.overlay()).toBe("none");
+    yield* wall.hidden(false);
+    yield* wall.advance(idleMs);
+    expect(wall.overlay()).toBe("night");
+    yield* wall.navigate(verificationSettings);
+
+    const trace = wallIdleTrace(wall.frames);
+    const spec = wallIdleSpec("Photos");
+    const result = conform({ ...spec, trace });
+    expect(result.status, JSON.stringify({ trace: trace.split("\n"), result }, null, 2)).toBe(
+      "conforms",
+    );
+    expect(result.matched).toBe(trace.split("\n").length);
+
+    const tampered = wall.frames.map((frame) => {
+      if (
+        !Predicate.isTagged(frame, "Update") ||
+        frame.component !== "WallIdleReturn" ||
+        !Predicate.isTagged(frame.message, "WokeDisplay")
+      )
+        return frame;
+
+      const model: unknown = frame.model;
+
+      return Predicate.isObject(model)
+        ? { ...frame, model: { ...model, overlay: "night" } }
+        : frame;
+    });
+
+    expect(conform({ ...spec, trace: wallIdleTrace(tampered) }).status).toBe("mismatch");
+  }).pipe(Effect.provide(verificationRouter)),
 );

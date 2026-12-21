@@ -14,7 +14,11 @@ import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
 import { googleUrl, ics, makeFakeFeed, vevent } from "../fake-ics-feed.ts";
 import { isolatedPostgresUrl } from "../isolated-postgres.ts";
 
-const scheduler = SyncScheduler.layer({ start: () => Effect.void, reschedule: () => Effect.void });
+const scheduler = SyncScheduler.layer({
+  concurrency: 2,
+  start: () => Effect.void,
+  reschedule: () => Effect.void,
+});
 
 const pg = process.env["TEST_DATABASE_URL"];
 

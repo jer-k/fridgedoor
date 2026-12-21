@@ -9,6 +9,7 @@ import { RDatePeriod } from "../../src/model.ts";
 import {
   CalendarStore,
   InvalidTablePrefix,
+  NotFound,
   StaleWrite,
   calendarTables,
   migrateCalendar,
@@ -102,6 +103,174 @@ describe.each(databases)("calendar/sql ($dialect)", ({ client }) => {
           yield* sql`SELECT uid FROM ${sql(names.overrides)} WHERE calendar_id = ${id}`,
           [],
         );
+      }),
+    );
+
+    it.effect("reads each calendar and master payload once and keeps overrides in order", () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const otherId = SecureRandom.uuidV4Unsafe();
+        const emptyId = SecureRandom.uuidV4Unsafe();
+        const name = "Calendar payload marker";
+        const description = "Master payload marker".repeat(1024);
+        const agenda = calendar({ id, name });
+        yield* store.createCalendar(agenda);
+        yield* store.createCalendar(calendar({ id: otherId }));
+        const empty = calendar({ id: emptyId });
+        yield* store.createCalendar(empty);
+
+        const master = event({
+          calendarId: id,
+          uid: "a",
+          description,
+          rrule: { freq: "DAILY", count: 24 },
+        });
+
+        const overrides = Array.from({ length: 24 }, (_, index) => ({
+          recurrenceId: utc(`2026-01-${String(index + 1).padStart(2, "0")}T09:00:00Z`),
+          cancelled: false,
+          patch: { title: `Occurrence ${index + 1}` },
+        }));
+
+        const plain = yield* store.createEvent({
+          event: event({ calendarId: id, uid: "b" }),
+          overrides: [],
+        });
+
+        const created = yield* store.createEvent({
+          event: master,
+          overrides: overrides.toReversed(),
+        });
+
+        const other = yield* store.createEvent({
+          event: event({ calendarId: otherId, uid: master.uid }),
+          overrides: [],
+        });
+
+        const expected = { value: { event: master, overrides }, version: created.version };
+
+        const counts: Array<{ calendar: number; master: number }> = [];
+
+        const countPayloads: Statement.Transformer = (statement) =>
+          statement.values.pipe(
+            Effect.provideService(Statement.CurrentTransformer, undefined),
+            Effect.orDie,
+            Effect.tap((rows) =>
+              Effect.sync(() => {
+                const cells = rows.flat().filter(Schema.is(Schema.String));
+                counts.push({
+                  calendar: cells.filter((cell) => cell.includes(name)).length,
+                  master: cells.filter((cell) => cell.includes(description)).length,
+                });
+              }),
+            ),
+            Effect.as(statement),
+          );
+
+        const scoped = yield* Effect.gen(function* () {
+          const listed = yield* store.listEvents(id);
+          const fetched = yield* store.getEvent(id, master.uid);
+
+          const occurrences = yield* store.occurrences(
+            {
+              from: "2026-01-01T00:00:00Z",
+              to: "2026-01-02T00:00:00Z",
+              timeZone: "UTC",
+            },
+            [id, otherId],
+          );
+
+          return { listed, fetched, occurrences };
+        }).pipe(Effect.provideService(Statement.CurrentTransformer, countPayloads));
+
+        assert.deepEqual(scoped.listed, [expected, plain]);
+        assert.deepEqual(scoped.fetched, expected);
+        assert.sameMembers(
+          scoped.occurrences.map(({ event }) => event.calendarId),
+          [id, id, otherId],
+        );
+        assert.deepEqual(yield* store.listEvents(otherId), [other]);
+        assert.deepEqual(yield* store.listEvents(emptyId), []);
+        assert.strictEqual(
+          yield* store.exportIcs(emptyId),
+          serialize({ calendars: [empty], events: [], overrides: [] }),
+        );
+        assert.instanceOf(yield* store.listEvents(`${id}-missing`).pipe(Effect.flip), NotFound);
+        assert.instanceOf(yield* store.getEvent(id, "missing").pipe(Effect.flip), NotFound);
+
+        for (const calendarId of [id, otherId, emptyId]) {
+          const current = yield* store.getCalendar(calendarId);
+          yield* store.deleteCalendar(calendarId, current.version);
+        }
+
+        assert.deepEqual(counts, [
+          { calendar: 1, master: 1 },
+          { calendar: 0, master: 1 },
+          { calendar: 0, master: 1 },
+        ]);
+      }),
+    );
+
+    it.effect("preserves versions on an identical ICS snapshot and removes omitted rows", () =>
+      Effect.gen(function* () {
+        const store = yield* CalendarStore;
+        const id = SecureRandom.uuidV4Unsafe();
+        const agenda = calendar({ id });
+        yield* store.createCalendar(agenda);
+
+        const master = event({ calendarId: id, rrule: { freq: "DAILY", count: 3 } });
+        const omitted = event({ calendarId: id, uid: "omitted" });
+        const first = { recurrenceId: master.start, cancelled: false, patch: { title: "First" } };
+        const second = { recurrenceId: utc("2026-01-02T09:00:00Z"), cancelled: true };
+
+        const overrides = [first, second].map((override) => ({
+          calendarId: id,
+          uid: master.uid,
+          override,
+        }));
+
+        const snapshot = serialize({ calendars: [agenda], events: [master, omitted], overrides });
+
+        const apply = Effect.fn(function* (text: string) {
+          const current = yield* store.getCalendar(id);
+          const state = yield* store.getSyncState(id);
+
+          return yield* store.applyIcsFeed(
+            id,
+            current.version,
+            state?.version ?? null,
+            {
+              cursor: null,
+              etag: null,
+              lastSyncAt: null,
+            },
+            text,
+          );
+        });
+
+        assert.isTrue((yield* apply(snapshot)).changed);
+        const before = yield* store.getCalendar(id);
+        const series = yield* store.listEvents(id);
+        const initial = yield* store.getEvent(id, master.uid);
+        assert.lengthOf(series, 2);
+        assert.lengthOf(initial.value.overrides, 2);
+        assert.isFalse((yield* apply(snapshot)).changed);
+        assert.deepEqual(yield* store.getCalendar(id), before);
+        assert.deepEqual(yield* store.listEvents(id), series);
+
+        assert.isTrue(
+          (yield* apply(
+            serialize({ calendars: [agenda], events: [master], overrides: overrides.slice(0, 1) }),
+          )).changed,
+        );
+        const [remaining] = yield* store.listEvents(id);
+        assert.strictEqual(remaining?.value.event.uid, master.uid);
+        assert.deepEqual(remaining?.value.overrides, initial.value.overrides.slice(0, 1));
+        assert.instanceOf(yield* store.getEvent(id, omitted.uid).pipe(Effect.flip), NotFound);
+
+        const current = yield* store.getCalendar(id);
+        yield* store.deleteCalendar(id, current.version);
       }),
     );
 

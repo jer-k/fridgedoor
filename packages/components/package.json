@@ -44,7 +44,7 @@
     "@effect/vitest": "catalog:",
     "@fridgedoor/storybook-effect-ui": "workspace:*",
     "effect": "catalog:",
-    "everystate": "0.4.1",
+    "everystate": "0.4.13",
     "fast-check": "^4.11.0",
     "happy-dom": "catalog:"
   },

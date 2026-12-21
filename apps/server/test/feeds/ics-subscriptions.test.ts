@@ -59,6 +59,99 @@ const databases = [
 ];
 
 describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
+  layer(layerUrl(url, "ics_poll_recheck_test_"))((it) => {
+    it.effect.each(["remove", "postpone"] as const)(
+      "rechecks the ICS row after a queued %s commits",
+      (change) =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const store = yield* CalendarStore;
+          const id = SecureRandom.uuidV4Unsafe();
+
+          const fake = makeFakeFeed();
+          fake.replies.set(googleUrl, snapshot('"1"', recurring));
+
+          const idleScheduler = SyncScheduler.layer({
+            concurrency: 2,
+            start: () => Effect.void,
+            reschedule: () => Effect.void,
+          });
+
+          const services = yield* Layer.build(
+            IcsSubscriptions.layer.pipe(
+              Layer.provideMerge(idleScheduler),
+              Layer.provideMerge(HouseholdCalendarStore.layer),
+              Layer.provide(MemberStore.layer),
+              Layer.provide([fake.layer, IcsFeedPolicyLive]),
+            ),
+          );
+
+          const subscriptions = Context.get(services, IcsSubscriptions);
+          const scheduler = Context.get(services, SyncScheduler);
+          const householdCalendars = Context.get(services, HouseholdCalendarStore);
+
+          const remove = (version: string) =>
+            sql.withTransaction(
+              store
+                .deleteCalendar(id, version)
+                .pipe(Effect.andThen(householdCalendars.removeOwner(id))),
+            );
+
+          yield* Effect.addFinalizer(() =>
+            store.getCalendar(id).pipe(
+              Effect.flatMap(({ version }) => remove(version)),
+              Effect.ignore,
+            ),
+          );
+
+          const settings = {
+            value: calendar({ id }),
+            source: "ics" as const,
+            ownerId: null,
+            url: googleUrl,
+          };
+
+          const created = yield* subscriptions.save(settings);
+          const dueAt = Date.parse(created.sync?.nextAttemptAt ?? "");
+          assert.isFinite(dueAt);
+          yield* TestClock.setTime(dueAt);
+          const requestsAtSave = fake.requests.length;
+
+          const release = yield* Deferred.make<void>();
+          const captured = yield* Deferred.make<void>();
+          yield* scheduler.register({
+            name: "observer after ICS",
+            scheduled: () => Deferred.succeed(captured, undefined).pipe(Effect.as([])),
+            poll: () => Effect.die("unexpected poll"),
+          });
+
+          const hold = yield* scheduler
+            .withPermit(id)(Deferred.await(release))
+            .pipe(Effect.forkScoped({ startImmediately: true }));
+
+          const edit =
+            change === "remove"
+              ? scheduler.withPermit(id)(remove(created.version))
+              : subscriptions
+                  .save({ ...settings, pollIntervalSeconds: 20 }, created.version)
+                  .pipe(Effect.asVoid);
+
+          const committing = yield* edit.pipe(Effect.forkScoped({ startImmediately: true }));
+          const step = yield* scheduler.runStep.pipe(Effect.forkScoped);
+          yield* Deferred.await(captured);
+          yield* Deferred.succeed(release, undefined);
+          yield* Fiber.join(hold);
+          yield* Fiber.join(committing);
+
+          const next = yield* Fiber.join(step);
+          assert.equal(fake.requests.length, requestsAtSave);
+
+          if (change === "remove") assert.isNull(next);
+          else assert.isAbove(next ?? 0, dueAt);
+        }),
+    );
+  });
+
   layer(layerUrl(url, "ics_test_calendar_"))((it) => {
     it.effect("replaces the feed by UID, preserving versions and occurrence IDs on no-ops", () =>
       Effect.gen(function* () {
@@ -354,6 +447,7 @@ describe.each(databases)("ICS subscriptions ($dialect)", ({ url }) => {
         let scheduled: number | null = null;
 
         const scheduler = SyncScheduler.layer({
+          concurrency: 2,
           start: () => Effect.void,
           reschedule: (nextDue) =>
             Effect.gen(function* () {

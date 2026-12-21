@@ -18,6 +18,7 @@ export const alarmDriver = (
   const gate = Semaphore.makeUnsafe(1);
 
   return {
+    concurrency: 1,
     start: () => Effect.void,
     reschedule: (nextDue) =>
       gate.withPermit(
