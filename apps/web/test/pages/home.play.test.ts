@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { defaultReminderOptions } from "@fridgedoor/domain/reminders";
 import { expect, it } from "@effect/vitest";
 import {
   defaultDisplayAppearance,
@@ -21,6 +22,8 @@ import { AppRoute } from "../../src/routes.ts";
 import { household, savedViews } from "../tasks/board-fixtures.ts";
 
 const id = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
+
+const remindersPath = `/api/displays/${id}/reminders/settings`;
 
 const appearancePath = `/api/displays/${id}/appearance`;
 
@@ -46,6 +49,15 @@ function host(url: string, response: Effect.Effect<Response>) {
 
         if (url.pathname === "/api/task-views") {
           return HttpClientResponse.fromWeb(request, Response.json(savedViews));
+        }
+
+        if (url.pathname === remindersPath) {
+          calls.push(url.pathname);
+
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({ id, version: 0, ...defaultReminderOptions }),
+          );
         }
 
         if (url.pathname === appearancePath) {
@@ -121,6 +133,7 @@ it.effect("opens the saved home page and keeps the explicit task view and layout
     expect(calls.toSorted()).toEqual([
       `/api/displays/${id}`,
       appearancePath,
+      remindersPath,
       `/api/displays/${id}/today-layout`,
     ]);
   }),
@@ -133,7 +146,7 @@ it.effect("preserves a dated, filtered Calendar deep link without resolving home
     const { router, calls } = yield* host(url, Effect.never);
 
     expect(router.location().url).toBe(url);
-    expect(calls).toEqual([appearancePath]);
+    expect(calls.toSorted()).toEqual([appearancePath, remindersPath]);
   }),
 );
 

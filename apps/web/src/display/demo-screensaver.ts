@@ -20,7 +20,7 @@ const slides = [
 
 const Message = UiSchema.TaggedEnum({ ElapsedSlideTime: {} });
 
-const focusBeforeScreensaver = new WeakMap<Element, HTMLElement>();
+const focusBeforeScreensaver = new WeakMap<Element, () => HTMLElement | null>();
 
 /** Remember focus before the shell makes the household page inert. */
 export function rememberScreensaverFocus(document: Document) {
@@ -31,7 +31,10 @@ export function rememberScreensaverFocus(document: Document) {
   const focused = document.activeElement;
 
   if (focused instanceof HTMLElement && app.contains(focused)) {
-    focusBeforeScreensaver.set(app, focused);
+    const panelId = focused.closest("[data-screensaver-return]")?.id;
+    focusBeforeScreensaver.set(app, () =>
+      focused.isConnected || !panelId ? focused : document.getElementById(panelId),
+    );
   } else {
     focusBeforeScreensaver.delete(app);
   }
@@ -98,7 +101,7 @@ export const CaptureScreensaverWake = Mount.makeStream(
         if (target === null) return;
 
         const app = button.closest(".demo-screensaver")?.parentElement?.querySelector(".app");
-        const previous = app ? focusBeforeScreensaver.get(app) : undefined;
+        const restore = app ? focusBeforeScreensaver.get(app) : undefined;
 
         if (app) focusBeforeScreensaver.delete(app);
 
@@ -120,14 +123,15 @@ export const CaptureScreensaverWake = Mount.makeStream(
               button.removeEventListener("touchstart", touch);
               button.removeEventListener("touchend", touch);
 
-              if (previous === undefined) return;
+              if (restore === undefined) return;
 
               target.queueMicrotask(() => {
                 const { activeElement, body } = button.ownerDocument;
+                const previous = restore();
 
                 if (
                   (activeElement === body || activeElement === button) &&
-                  previous.isConnected &&
+                  previous?.isConnected &&
                   previous.closest("[inert]") === null
                 )
                   previous.focus({ preventScroll: true });

@@ -14,6 +14,8 @@ import { DisplayScreensaverClient } from "../../src/display/display-screensaver.
 import { wallIdleStorageKey } from "../../src/display/wall-idle-preference.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { AppShell } from "../../src/shell/app-shell.ts";
+import { activeInbox } from "../reminders/reminder-inbox.cases.ts";
+import { overnightSettings } from "../reminders/reminder-settings.cases.ts";
 
 const id = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
 
@@ -29,7 +31,7 @@ const advance = (ms: number) => TestClock.adjust(ms).pipe(Effect.andThen(settle)
 
 const Shell = Html.component({
   name: "ScreensaverShell",
-  props: Schema.Struct({ route: AppRoute }),
+  props: Schema.Struct({ route: AppRoute, reminders: Schema.optionalKey(Schema.Boolean) }),
   model: AppRoute,
   message: RouteMessage,
 }).make({
@@ -38,13 +40,22 @@ const Shell = Html.component({
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model, (route) => RouteMessage.ChangedRoute({ route })),
   ],
-  view: (h, route) => AppShell(h, { props: { route }, slots: { content: h.h1("Household") } }),
+  view: (h, route) =>
+    AppShell(h, {
+      props: {
+        route,
+        displayId: h.props.reminders === true ? id : null,
+        deviceTimeZone: "UTC",
+      },
+      slots: { content: h.h1("Household") },
+    }),
 });
 
 const mount = Effect.fnUntraced(function* (
   timers: typeof KitchenTimerList.Type.timers,
   scheduleEnabled: boolean,
   idleReturn = false,
+  reminders = false,
 ) {
   localStorage.setItem(displayIdStorageKey, id);
 
@@ -72,8 +83,14 @@ const mount = Effect.fnUntraced(function* (
 
   const started = yield* Clock.monotonicTimeNanos;
 
-  const http = HttpClient.make((request, url) =>
-    url.pathname === "/api/kitchen-timers"
+  const http = HttpClient.make((request, url) => {
+    if (url.pathname.endsWith("/reminders/settings"))
+      return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(overnightSettings)));
+
+    if (url.pathname.endsWith("/reminders"))
+      return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json(activeInbox)));
+
+    return url.pathname === "/api/kitchen-timers"
       ? Effect.map(Clock.monotonicTimeNanos, (now) =>
           HttpClientResponse.fromWeb(
             request,
@@ -83,10 +100,12 @@ const mount = Effect.fnUntraced(function* (
             }),
           ),
         )
-      : Effect.never,
-  ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+      : Effect.never;
+  }).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
-  yield* BrowserHost.mountEffect(Shell, Router.props(AppRoute), root, { head: false }).pipe(
+  const route = yield* Router.props(AppRoute);
+
+  yield* BrowserHost.mountEffect(Shell, { ...route, reminders }, root, { head: false }).pipe(
     Effect.provideService(HttpClient.HttpClient, http),
     Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
     Effect.provideService(DisplayClient, {
@@ -139,7 +158,9 @@ it.effect("rotates photos, consumes the wake key and gives the dim clock priorit
     yield* TestClock.setTime(new Date(2026, 11, 12, 21, 57).getTime());
 
     const route = yield* Router.Router;
-    const shell = yield* mount([], true);
+    const shell = yield* mount([], true, false, true);
+    const reminder = () => shell.root.querySelector(".reminder-row");
+    expect(reminder()).not.toBeNull();
     const content = shell.root.querySelector("h1");
     const priorFocus = shell.root.querySelector<HTMLElement>("nav a");
     assert.isNotNull(priorFocus);
@@ -150,6 +171,7 @@ it.effect("rotates photos, consumes the wake key and gives the dim clock priorit
     yield* advance(1);
     expect(shell.image()?.getAttribute("alt")).toContain("lake");
     expect(shell.root.querySelector(".app")?.hasAttribute("inert")).toBe(true);
+    expect(reminder()).toBeNull();
     yield* advance(10_000);
     expect(shell.image()?.getAttribute("alt")).toContain("desert");
 
@@ -166,6 +188,7 @@ it.effect("rotates photos, consumes the wake key and gives the dim clock priorit
     expect(route.location().url).toBe(AppRoute.print(tasks));
     expect(shell.root.querySelector("h1")).toBe(content);
     expect(document.activeElement).toBe(priorFocus);
+    expect(reminder()).not.toBeNull();
 
     yield* advance(50_000);
     yield* advance(69_999);
@@ -173,6 +196,7 @@ it.effect("rotates photos, consumes the wake key and gives the dim clock priorit
     yield* advance(1);
     expect(shell.image()).toBeNull();
     expect(shell.dimmed()).toBe(true);
+    expect(reminder()).toBeNull();
   }).pipe(Effect.provide(router)),
 );
 
