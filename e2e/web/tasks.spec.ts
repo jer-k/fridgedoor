@@ -1827,27 +1827,43 @@ test.describe("timed routine steps", () => {
     await page.goto(origin + "/tasks");
     await expect(page.getByText("5:30 PM", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add task", exact: true })).toBeEnabled();
-    const refresh = await holdNextRoutineRequest(page, /\/api\/members(?:\?|$)/u);
+    const membersUrl = /\/api\/members(?:\?|$)/u;
+    const refresh = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const completions: Request[] = [];
+    page.on("request", (sent) => {
+      if (sent.method() === "PUT" && sent.url().startsWith(origin + "/api/task-completions?"))
+        completions.push(sent);
+    });
+    await page.route(membersUrl, async (route) => {
+      refresh.resolve();
+      await release.promise;
+      await route.continue();
+    });
     const mark = page.getByRole("button", { name: "Mark Fill the bowl done" });
 
     try {
       await page.getByRole("tab", { name: "My routine" }).click();
-      await refresh.request;
+      await refresh.promise;
       await page.getByRole("button", { name: "Ada", exact: true }).press("Enter");
       await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
       await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
       await expect(mark).toBeDisabled();
+      await mark.press("Enter");
+      expect(completions).toHaveLength(0);
     } finally {
-      refresh.release();
+      release.resolve();
     }
 
     await expect(mark).toBeEnabled();
+    expect(completions).toHaveLength(0);
     await mark.press("Enter");
     await expect(page.getByText("Morning · 10:45 AM · Done")).toBeVisible();
     await expect(page.getByText("Do now · 5:30 PM")).toBeVisible();
     await expect(page.getByText("Up next · Anytime")).toBeVisible();
     const undo = page.getByRole("button", { name: "Undo Fill the bowl (Morning · 10:45 AM)" });
     await expect(undo).toBeEnabled();
+    expect(completions).toHaveLength(1);
     await undo.press("Enter");
     await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
   });
