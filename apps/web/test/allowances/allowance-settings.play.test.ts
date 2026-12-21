@@ -195,46 +195,59 @@ it.effect(
   },
 );
 
-it.effect("refreshes an open review when its saved schedule reaches Monday", () => {
-  const { state, layer } = allowanceFixture();
-  const week = HtmlLocator.role("checkbox", { name: /Week of 2026-12-14/, checked: false });
-  state.account = {
-    ...state.account,
-    weekly: {
-      ...state.account.weekly,
-      nextEffectiveFrom: "2026-12-21",
-      nextPayableFrom: "2026-12-28",
-    },
-  };
-  const candidates = state.candidates;
-  state.candidates = [];
+for (const wake of [false, true]) {
+  it.effect(
+    wake
+      ? "refetches a changed week on wake with the timer still suspended"
+      : "refreshes an open review when its saved schedule reaches Monday",
+    () => {
+      const { state, layer } = allowanceFixture();
+      const week = HtmlLocator.role("checkbox", { name: /Week of 2026-12-14/, checked: false });
+      state.account = {
+        ...state.account,
+        weekly: {
+          ...state.account.weekly,
+          nextEffectiveFrom: "2026-12-21",
+          nextPayableFrom: "2026-12-28",
+        },
+      };
+      const candidates = state.candidates;
+      state.candidates = [];
 
-  return Effect.gen(function* () {
-    yield* TestClock.setTime(Date.parse("2026-12-20T23:59:59Z"));
-    const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
-    yield* play.click(manage);
-    yield* play.expect(markPaid).toExist();
-    yield* play.expect(week).toBeAbsent();
-    yield* play.click(button("Edit weekly rate for Ada Rose"));
-    yield* play.type(HtmlLocator.role("textbox", { name: "Amount" }), "9.25");
-    state.candidates = candidates;
-    state.account = {
-      ...state.account,
-      weekly: {
-        ...state.account.weekly,
-        version: "monday",
-        nextEffectiveFrom: "2026-12-28",
-        nextPayableFrom: "2027-01-04",
-      },
-    };
-    yield* TestClock.adjust("1 second");
-    yield* play.expect(Locator.text("A new rate starts Monday 2026-12-21 in UTC.")).toExist();
-    yield* play.click(button("Save rate"));
-    yield* play.expect(Locator.text("This review changed", { exact: false })).toExist();
-    expect(state.account.weekly.amountMinor).toBe(500);
-    yield* play.click(button("Close"));
-    yield* play.expect(week).toExist();
-    yield* play.click(button("Edit weekly rate for Ada Rose"));
-    yield* play.expect(Locator.text("A new rate starts Monday 2026-12-28 in UTC.")).toExist();
-  }).pipe(Effect.provide([layer, TestHost.layer()]));
-});
+      return Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse("2026-12-20T23:59:59Z"));
+        const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
+        yield* play.click(manage);
+        yield* play.expect(markPaid).toExist();
+        yield* play.expect(week).toBeAbsent();
+        yield* play.click(button("Edit weekly rate for Ada Rose"));
+        yield* play.type(HtmlLocator.role("textbox", { name: "Amount" }), "9.25");
+
+        if (wake) yield* TestHost.setVisible(false);
+        state.candidates = candidates;
+        state.account = {
+          ...state.account,
+          weekly: {
+            ...state.account.weekly,
+            version: "monday",
+            nextEffectiveFrom: "2026-12-28",
+            nextPayableFrom: "2027-01-04",
+          },
+        };
+
+        if (wake) yield* TestHost.setVisible(true);
+        else yield* TestClock.adjust("1 second");
+        yield* TestHost.settle;
+        yield* play.expect(week).toExist();
+        yield* play.expect(Locator.text("A new rate starts Monday 2026-12-21 in UTC.")).toExist();
+        yield* play.click(button("Save rate"));
+        yield* play.expect(Locator.text("This review changed", { exact: false })).toExist();
+        expect(state.account.weekly.amountMinor).toBe(500);
+        yield* play.click(button("Close"));
+        yield* play.expect(week).toExist();
+        yield* play.click(button("Edit weekly rate for Ada Rose"));
+        yield* play.expect(Locator.text("A new rate starts Monday 2026-12-28 in UTC.")).toExist();
+      }).pipe(Effect.provide([layer, TestHost.layer()]));
+    },
+  );
+}

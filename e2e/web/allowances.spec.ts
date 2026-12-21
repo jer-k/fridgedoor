@@ -292,3 +292,61 @@ test("explains both blocked removals, then requires fresh confirmation after dec
   await expect(page.getByText("Your household has no members yet.")).toBeVisible();
   expect(deletes).toEqual([...pair, ...pair]);
 });
+
+test("requires a fresh touch after opening the approval dialog @phone", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Uses Chromium native touch dispatch.");
+  await setup(request, origin);
+  await setBonus(request, origin, task.id);
+  await complete(request, origin);
+  const approvals: string[] = [];
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  page.on("request", (event) => {
+    if (event.method() === "POST" && event.url().endsWith("/api/allowance-approvals"))
+      approvals.push(event.url());
+  });
+  await page.goto(origin + "/settings");
+  await button("Manage allowances").tap();
+  await page.getByRole("checkbox", { name: /Chore dishes/ }).check();
+  const review = button("Review selected earnings");
+  await review.scrollIntoViewIfNeeded();
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await review.tap();
+  const confirm = button("Confirm approval");
+  await expect(confirm).toBeVisible();
+  await page.clock.fastForward(150);
+
+  const point = await confirm.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+
+    if (!element.contains(document.elementFromPoint(x, y)))
+      throw new Error("Confirmation is covered");
+
+    return { x, y };
+  });
+
+  const touch = await page.context().newCDPSession(page);
+
+  try {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.clock.fastForward(500);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await page.clock.resume();
+    await touch.detach();
+  }
+
+  await expect(page.getByText("Press Confirm approval again to continue.")).toBeVisible();
+  expect(approvals).toHaveLength(0);
+  await confirm.tap();
+  await expect(page.getByText("Selected earnings approved.")).toBeVisible();
+  expect(approvals).toHaveLength(1);
+});
