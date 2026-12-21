@@ -59,6 +59,12 @@ const TaskBoardExample = Html.component({
 
 const compactCards = boardFake([
   ...chores.map((item) => (item.id === sharedDone.id ? sharedDone : item)),
+  exampleOccurrence("dishwasher", {
+    title: "Unload the dishwasher",
+    icon: "🍽️",
+    assignees: ["ada"],
+    slots: [{ memberId: null, status: "done", completedBy: "max", at: null }],
+  }),
   exampleOccurrence("recycling-bins", {
     title: "Take the recycling bins to the end of the driveway",
     icon: "♻️",

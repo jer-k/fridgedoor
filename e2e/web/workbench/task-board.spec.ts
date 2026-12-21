@@ -100,8 +100,7 @@ test("keeps the title clear of both task actions in a narrow app-shell column", 
 
   expect(toggle.y).toBeCloseTo(title.y);
   expect(toggle.x - (title.x + title.width)).toBeGreaterThanOrEqual(4);
-  expect(actions.x - (toggle.x + toggle.width)).toBeGreaterThanOrEqual(4);
-  expect(actions.y + actions.height / 2).toBeCloseTo(toggle.y + toggle.height / 2);
+  expect(actions.y).toBeGreaterThanOrEqual(toggle.y + toggle.height);
 });
 
 test("touch reorders chores and auto-scrolls to move one across member columns on a phone", async ({

@@ -13,25 +13,87 @@ const box = async (locator: Locator) => {
 };
 
 const scenarios = [
-  { width: 320, height: 568, colorScheme: "dark", scale: 200, wall: false },
-  { width: 390, height: 844, colorScheme: "light", scale: 100, wall: false },
-  { width: 1179, height: 820, colorScheme: "light", scale: 100, wall: false },
-  { width: 1920, height: 1080, colorScheme: "dark", scale: 100, wall: true },
+  {
+    width: 320,
+    height: 568,
+    colorScheme: "light",
+    fontSize: "16px",
+    wall: false,
+    utilities: "below",
+  },
+  {
+    width: 320,
+    height: 568,
+    colorScheme: "dark",
+    fontSize: "22px",
+    wall: false,
+    utilities: "below",
+  },
+  {
+    width: 320,
+    height: 568,
+    colorScheme: "dark",
+    fontSize: "200%",
+    wall: false,
+    utilities: "below",
+  },
+  {
+    width: 390,
+    height: 844,
+    colorScheme: "light",
+    fontSize: "16px",
+    wall: false,
+    utilities: "inline",
+  },
+  {
+    width: 1179,
+    height: 820,
+    colorScheme: "light",
+    fontSize: "16px",
+    wall: false,
+    utilities: "stacked",
+  },
+  {
+    width: 1600,
+    height: 900,
+    colorScheme: "dark",
+    fontSize: "16px",
+    wall: true,
+    utilities: "below",
+  },
+  {
+    width: 1920,
+    height: 1080,
+    colorScheme: "dark",
+    fontSize: "16px",
+    wall: true,
+    utilities: "below",
+  },
 ] as const;
 
-for (const { width, height, colorScheme, scale, wall } of scenarios) {
-  test(`aligns the completion column in ${width}px task cards`, async ({ page }) => {
+for (const { width, height, colorScheme, fontSize, wall, utilities } of scenarios) {
+  test(`aligns ${width}px task cards at ${fontSize} text with ${utilities} utilities`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme });
     const fixture = wall ? "compact-cards-wall" : "compact-cards";
     await page.goto(`${workbenchURL}TaskBoardExample/${fixture}?bare`);
 
-    if (scale !== 100) await page.addStyleTag({ content: `html { font-size: ${scale}%; }` });
+    await page.addStyleTag({ content: `html { font-size: ${fontSize}; }` });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
 
     const rows = [
       { name: longTitle, action: `Mark ${longTitle} done for Ada`, detail: "Late" },
       { name: "Brush teeth", action: "Mark Brush teeth done for Ada", detail: null },
       { name: "Set the table", action: "Undo Set the table for Ada", detail: "Done by Max" },
+      {
+        name: "Unload the dishwasher",
+        action: "Undo Unload the dishwasher for Ada",
+        detail: "Done by Max",
+      },
     ];
 
     const toggleLefts = [];
@@ -50,9 +112,19 @@ for (const { width, height, colorScheme, scale, wall } of scenarios) {
 
       expect(titleBox.y).toBeCloseTo(check.y);
       expect(titleBox.x + titleBox.width + 4).toBeLessThanOrEqual(check.x);
-      expect(check.x + check.width + 4).toBeLessThanOrEqual(menu.x);
-      expect(menu.x).toBeCloseTo(grip.x);
-      expect(menu.y + menu.height + 4).toBeLessThanOrEqual(grip.y);
+
+      if (utilities === "stacked") {
+        expect(check.x + check.width + 4).toBeLessThanOrEqual(menu.x);
+        expect(menu.x).toBeCloseTo(grip.x);
+        expect(menu.y + menu.height + 4).toBeLessThanOrEqual(grip.y);
+      } else {
+        expect(menu.y).toBeCloseTo(grip.y);
+        expect(menu.x + menu.width + 4).toBeLessThanOrEqual(grip.x);
+
+        if (utilities === "below") expect(menu.y).toBeGreaterThanOrEqual(check.y + check.height);
+        else expect(menu.y + menu.height / 2).toBeCloseTo(check.y + check.height / 2);
+      }
+
       expect(Math.min(check.width, check.height)).toBeGreaterThanOrEqual(wall ? 64 : 45);
       expect(Math.min(menu.width, menu.height, grip.width, grip.height)).toBeGreaterThanOrEqual(
         wall ? 56 : 44,
@@ -72,10 +144,44 @@ for (const { width, height, colorScheme, scale, wall } of scenarios) {
 
       if (detail !== null) await expect(row.getByText(detail, { exact: true })).toBeVisible();
 
+      if (name === "Unload the dishwasher" && fontSize !== "200%") {
+        const dishwasherLines = await title.evaluate((element) => {
+          const text = element.firstChild;
+
+          if (text === null) throw new Error("Expected the title text");
+
+          const start = (text.textContent ?? "").indexOf("dishwasher");
+          const word = document.createRange();
+
+          word.setStart(text, start);
+          word.setEnd(text, start + "dishwasher".length);
+
+          return word.getClientRects().length;
+        });
+
+        expect(dishwasherLines).toBe(1);
+      }
+
+      if (name === longTitle && fontSize === "200%") expect(titleBox.width).toBeGreaterThan(90);
+
       toggleLefts.push(check.x);
     }
 
     expect(Math.max(...toggleLefts) - Math.min(...toggleLefts)).toBeLessThan(1);
+
+    if (width === 390) {
+      const laneList = page.locator('[data-part="task-sections"]');
+
+      const secondLane = laneList.locator('[data-part="task-section"]').filter({
+        has: page.getByRole("heading", { name: "Max", exact: true }),
+      });
+
+      const [list, lane] = await Promise.all([box(laneList), box(secondLane)]);
+      const peek = list.x + list.width - lane.x;
+
+      expect(peek).toBeGreaterThanOrEqual(20);
+      expect(peek).toBeLessThanOrEqual(32);
+    }
   });
 }
 
@@ -94,16 +200,35 @@ test("keeps each member slot in the same completion column", async ({ page }) =>
   expect(adaBox.x).toBeCloseTo(maxBox.x);
   expect(adaBox.y).toBeCloseTo(titleBox.y);
   expect(adaBox.y + adaBox.height).toBeLessThan(maxBox.y);
-  await expect(row.getByText("Ada", { exact: true })).toBeVisible();
-  await expect(row.getByText("Max", { exact: true })).toBeVisible();
+  const adaChip = row.getByText("Ada", { exact: true });
+  const maxChip = row.getByText("Max", { exact: true });
+  const menu = row.getByRole("button", { name: "Actions for Brush teeth for Ada" });
+  const grip = row.getByRole("button", { name: "Reorder Brush teeth" });
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  for (const width of [320, 1179]) {
+    await page.setViewportSize({ width, height: 820 });
 
-  const [menu, grip] = await Promise.all([
-    box(row.getByRole("button", { name: "Actions for Brush teeth for Ada" })),
-    box(row.getByRole("button", { name: "Reorder Brush teeth" })),
-  ]);
+    const [adaLabel, maxLabel, firstCheck, secondCheck] = await Promise.all([
+      box(adaChip),
+      box(maxChip),
+      box(ada),
+      box(max),
+    ]);
 
-  expect(menu.y).toBeCloseTo(grip.y);
-  expect(grip.x - (menu.x + menu.width)).toBeGreaterThanOrEqual(4);
+    const firstGap = firstCheck.x - (adaLabel.x + adaLabel.width);
+    const secondGap = secondCheck.x - (maxLabel.x + maxLabel.width);
+
+    expect(Math.abs(firstGap - secondGap)).toBeLessThan(1);
+    expect(firstGap).toBeGreaterThanOrEqual(4);
+    expect(firstGap).toBeLessThanOrEqual(12);
+    expect(Math.abs(adaLabel.y - (firstCheck.y + firstCheck.height))).toBeLessThan(10);
+    expect(await adaChip.evaluate((label) => getComputedStyle(label).fontSize)).toBe("14px");
+  }
+
+  await ada.press("Tab");
+  await expect(menu).toBeFocused();
+  await menu.press("Tab");
+  await expect(grip).toBeFocused();
+  await grip.press("Tab");
+  await expect(max).toBeFocused();
 });

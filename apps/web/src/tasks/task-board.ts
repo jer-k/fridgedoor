@@ -790,7 +790,9 @@ const SlotControls = (
     .children(
       first
         ? null
-        : h.div.attr("data-part", "task-detail").children(SlotDetails(h, current, row, context)),
+        : h.div
+            .attrs({ "data-part": "task-detail", "data-slot-detail": "" })
+            .children(SlotDetails(h, current, row, context)),
       h.button
         .attrs({
           type: "button",
@@ -886,7 +888,8 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
   const { title, icon, due, dueInstant } = occurrence;
   const finished = slots.every(({ status }) => status === "done" || status === "skipped");
   const missed = slots.every(({ status }) => status === "missed");
-  const firstSlot = slots[0];
+  const [firstSlot, ...remainingSlots] = slots;
+  const multi = remainingSlots.length > 0;
   const { source, dragArea, landing } = context;
   const id = JSON.stringify(source);
   const marked = landing?.sectionId === context.sectionId && landing.rowId === occurrence.id;
@@ -901,7 +904,7 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
     dragArea === undefined || source === null
       ? null
       : dragArea
-          .handle(h.button, id)
+          .handle(h.button.key("grip"), id)
           .attrs({
             type: "button",
             "data-task-grip": "",
@@ -925,34 +928,40 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
     })
     .children(
       h.div.attr("data-part", "task-description").children(
-        h.div.attr("data-part", "task-heading").children(
-          h.button
-            .attrs({
-              "data-part": "task-title",
-              "aria-haspopup": "dialog",
-              type: "button",
-            })
-            .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
-            .children(title),
-          icon === undefined
-            ? null
-            : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
-        ),
+        h.button
+          .attrs({
+            "data-part": "task-title",
+            "aria-haspopup": "dialog",
+            type: "button",
+          })
+          .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
+          .children(title),
         h.div
-          .attr("data-part", "task-detail")
+          .attr("data-part", "task-notes")
           .children(
-            context.day === null ? null : h.span(context.day),
-            time === null ? null : h.span.attr("data-part", "task-time").children(time),
-            late ? h.span.attr("data-task-marker", "late").children("Late") : null,
-            firstSlot === undefined ? null : SlotDetails(h, firstSlot, row, context),
+            icon === undefined
+              ? null
+              : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
+            h.div
+              .attr("data-part", "task-detail")
+              .children(
+                context.day === null ? null : h.span(context.day),
+                time === null ? null : h.span.attr("data-part", "task-time").children(time),
+                late ? h.span.attr("data-task-marker", "late").children("Late") : null,
+                multi || firstSlot === undefined ? null : SlotDetails(h, firstSlot, row, context),
+              ),
           ),
+        multi && firstSlot !== undefined
+          ? h.div
+              .attrs({ "data-part": "task-detail", "data-slot-detail": "" })
+              .children(SlotDetails(h, firstSlot, row, context))
+          : null,
       ),
-      h.div
-        .attr("data-part", "task-slots")
-        .children(
-          slots.map((current, index) => SlotControls(h, current, row, context, index === 0)),
-        ),
-      grip,
+      h.div.attr("data-part", "task-slots").children(
+        firstSlot === undefined ? null : SlotControls(h, firstSlot, row, context, true),
+        grip,
+        remainingSlots.map((current) => SlotControls(h, current, row, context, false)),
+      ),
     );
 };
 
