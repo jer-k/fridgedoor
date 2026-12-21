@@ -237,7 +237,9 @@ export const ReminderSettingsNoDeps = Html.component({
       .attr("aria-labelledby", heading)
       .children(
         h.h2.attr("id", heading).children("Reminders"),
-        h.p("Show reminders while the app is open on this display."),
+        h.p(
+          "Reminders appear while this app is open. Tabs in this browser profile share snoozes and dismissals. Reminders pause when the display dims or the screensaver runs.",
+        ),
         choices !== null &&
           h.form.on("submit", Message.SubmittedSettings(), { preventDefault: true }).children(
             h.fieldset

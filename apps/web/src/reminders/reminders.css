@@ -25,11 +25,13 @@
   white-space: nowrap;
 }
 
-.reminder-inbox:focus[data-empty] .reminder-announcement {
-  position: static;
-  inline-size: auto;
-  block-size: auto;
-  clip-path: none;
+.reminder-empty {
+  display: none;
+  margin: 0;
+}
+
+.reminder-inbox:focus .reminder-empty {
+  display: block;
 }
 
 .reminder-fields {

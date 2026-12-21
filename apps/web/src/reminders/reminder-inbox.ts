@@ -11,6 +11,7 @@ import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
 import { RemindersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { guardReminderPress } from "./reminder-press.ts";
 import "./reminders.css";
 
 const Attempt = Schema.Struct({
@@ -136,6 +137,7 @@ export const KeepReminderFocus = Mount.make(
 
       yield* Effect.acquireRelease(
         Effect.sync(() => {
+          guardReminderPress(root, signal);
           rememberFocus();
           root.addEventListener("focusin", rememberFocus, { signal });
           root.addEventListener(
@@ -343,6 +345,7 @@ export const ReminderInboxNoDeps = Html.component({
           .attr("role", "status")
           .attr("data-visible", actionRejected ? "" : undefined)
           .children(notice === null || notice === "unconfirmed" ? "" : notices[notice]),
+        !visible && loaded && h.p.class("reminder-empty").children("No reminders due."),
         rows.length > 0 &&
           h.ul
             .class("reminder-items")
@@ -385,6 +388,11 @@ export const ReminderInboxNoDeps = Html.component({
                         .class("editor-button")
                         .attrs({
                           type: "button",
+                          "data-reminder-action": JSON.stringify([
+                            item.reminderId,
+                            item.version,
+                            "snooze",
+                          ]),
                           "aria-label": `Snooze 10 min for ${name}`,
                           "aria-disabled": blocked ? "true" : undefined,
                         })
@@ -394,6 +402,11 @@ export const ReminderInboxNoDeps = Html.component({
                         .class("editor-button")
                         .attrs({
                           type: "button",
+                          "data-reminder-action": JSON.stringify([
+                            item.reminderId,
+                            item.version,
+                            "dismiss",
+                          ]),
                           "aria-label": `Dismiss ${name}`,
                           "aria-disabled": blocked ? "true" : undefined,
                         })

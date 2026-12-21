@@ -16,9 +16,15 @@ const dismiss = (page: Page, title: string) =>
     .getByRole("complementary", { name: "Reminders", exact: true })
     .getByRole("button", { name: `Dismiss ${title}` });
 
-async function chore(request: APIRequestContext, origin: string, id: string, title: string) {
+async function chore(
+  request: APIRequestContext,
+  origin: string,
+  id: string,
+  title: string,
+  minutes = 60,
+) {
   const due = UtcValue.make({
-    value: Temporal.Now.instant().subtract({ hours: 1 }).toString({ smallestUnit: "second" }),
+    value: Temporal.Now.instant().subtract({ minutes }).toString({ smallestUnit: "second" }),
   });
 
   await expect(
@@ -315,4 +321,212 @@ test("distinguishes same-title times and leaves controls reachable on a busy nar
   await earlier.tap();
   await expect(earlier).toHaveCount(0);
   await expect(later).toBeEnabled();
+});
+
+async function stackedChores(page: Page, request: APIRequestContext, origin: string) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await chore(request, origin, "first", "Feed the cat", 90);
+  await chore(request, origin, "next", "Pack lunch");
+  await enableReminders(page, origin);
+  await page.goto(origin + "/tasks");
+
+  const first = dismiss(page, "Feed the cat");
+  const next = dismiss(page, "Pack lunch");
+  const writes: string[] = [];
+
+  page.on("request", (req) => {
+    if (req.method() === "POST" && actionRoute.test(req.url())) writes.push(req.url());
+  });
+
+  await first.tap({ trial: true });
+  const box = await first.boundingBox();
+
+  if (box === null) throw new Error("Expected a visible dismiss button");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+  const replaced = async () => {
+    await expect(first).toHaveCount(0);
+    await expect(next).toBeEnabled();
+    expect(
+      await next.evaluate((button, { x, y }) => document.elementFromPoint(x, y) === button, point),
+    ).toBe(true);
+  };
+
+  const complete = async () => {
+    await expect(
+      await request.put(origin + "/api/task-completions" + sessionZone, {
+        data: {
+          taskId: "first",
+          occurrenceKey: "once",
+          partOfDay: null,
+          memberId: null,
+          status: "done",
+        },
+      }),
+    ).toBeOK();
+    await replaced();
+  };
+
+  return { first, next, writes, point, replaced, complete };
+}
+
+test("a native touch held while a peer replaces a reminder cannot dismiss the next row @pg", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
+  const { next, writes, point, complete } = await stackedChores(page, request, origin);
+  const input = await page.context().newCDPSession(page);
+
+  try {
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await complete();
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(300);
+    expect(writes).toEqual([]);
+    await next.tap();
+    await expect(next).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+  } finally {
+    await input.detach();
+  }
+});
+
+test("a held Space cannot transfer to a peer replacement @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  const { first, next, writes, complete } = await stackedChores(page, request, origin);
+  await first.focus();
+  await page.keyboard.down("Space");
+  await complete();
+  await page.keyboard.up("Space");
+  await expect(page.getByRole("complementary", { name: "Reminders" })).toBeFocused();
+  expect(writes).toEqual([]);
+  await next.press("Space");
+  await expect(next).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+});
+
+test("a rapid second tap does not dismiss the reminder that moves underneath @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  const { next, point, writes, replaced } = await stackedChores(page, request, origin);
+  await page.touchscreen.tap(point.x, point.y);
+  await replaced();
+  await page.touchscreen.tap(point.x, point.y);
+  await page.waitForTimeout(550);
+  expect(writes).toHaveLength(1);
+  await next.tap();
+  await expect(next).toHaveCount(0);
+  expect(writes).toHaveLength(2);
+});
+
+test("removing the final reminder while pressed cannot activate a page control underneath @pg", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await chore(request, origin, "cat", "Feed the cat");
+  await enableReminders(page, origin);
+  await page.goto(origin + "/tasks");
+  const action = dismiss(page, "Feed the cat");
+  await action.tap({ trial: true });
+  const box = await action.boundingBox();
+
+  if (box === null) throw new Error("Expected dismiss target");
+  const point = { x: box.x + box.width - 16, y: box.y + box.height - 8 };
+  const log: string[] = [];
+  page.on("request", (r) => {
+    if (r.method() === "POST" && actionRoute.test(r.url())) log.push(r.url());
+  });
+  const input = await page.context().newCDPSession(page);
+
+  try {
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await expect(
+      await request.put(origin + "/api/task-completions" + sessionZone, {
+        data: {
+          taskId: "cat",
+          occurrenceKey: "once",
+          memberId: null,
+          partOfDay: null,
+          status: "done",
+        },
+      }),
+    ).toBeOK();
+    await expect(action).toHaveCount(0);
+    const underneath = page.getByRole("button", { name: "Household streaks", exact: true });
+    expect(
+      await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
+        point,
+      ),
+    ).toBe("Household streaks");
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(300);
+    expect(log).toEqual([]);
+    await expect(underneath).toHaveAttribute("aria-expanded", "false");
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(underneath).toHaveAttribute("aria-expanded", "true");
+  } finally {
+    await input.detach();
+  }
+});
+
+test("shows a focused empty state after a keyboard dismissal and hides it on Tab @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await chore(request, origin, "cat", "Feed the cat");
+  await enableReminders(page, origin);
+  await page.goto(origin + "/tasks");
+  const action = dismiss(page, "Feed the cat");
+  await action.press("Enter");
+  await expect(action).toHaveCount(0);
+  const inbox = page.getByRole("complementary", { name: "Reminders" });
+  await expect(inbox).toBeFocused();
+  await expect(inbox.getByText("No reminders due.")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(inbox.getByText("No reminders due.")).not.toBeVisible();
+});
+
+test("allows a native scroll beginning on Dismiss without submitting an action @pg", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
+  await chore(request, origin, "third", "Walk the dog", 40);
+  await chore(request, origin, "fourth", "Water herbs", 30);
+  const { writes, point } = await stackedChores(page, request, origin);
+  const list = page.getByRole("list", { name: "Due reminders" });
+  const input = await page.context().newCDPSession(page);
+
+  try {
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+
+    for (const delta of [8, 25, 45, 65, 85]) {
+      await input.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: point.x, y: point.y - delta }],
+      });
+    }
+
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(10);
+    expect(writes).toEqual([]);
+  } finally {
+    await input.detach();
+  }
 });
