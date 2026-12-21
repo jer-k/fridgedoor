@@ -236,6 +236,7 @@ test("keeps keyboard focus in settings when a focused field becomes disabled @ph
   });
 
   try {
+    const load = page.waitForResponse(settingsRoute);
     await page.goto(`${origin}/settings`);
     const settings = page.getByRole("region", { name: "Reminders", exact: true });
     const enabled = settings.getByRole("checkbox", { name: "Enable reminders on this display" });
@@ -255,6 +256,22 @@ test("keeps keyboard focus in settings when a focused field becomes disabled @ph
     await expect(settings).toBeFocused();
     resume.resolve();
     await expect(minutes).toBeEnabled();
+    await expect(settings).toBeFocused();
+    await minutes.focus();
+    const url = (await load).url();
+    await expect(
+      await request.put(url, {
+        data: {
+          version: 1,
+          enabled: true,
+          eventLeadMinutes: null,
+          departures: true,
+          chores: true,
+          quietHours: null,
+        },
+      }),
+    ).toBeOK();
+    await expect(minutes).toHaveCount(0);
     await expect(settings).toBeFocused();
   } finally {
     resume.resolve();

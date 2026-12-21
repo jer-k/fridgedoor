@@ -242,6 +242,9 @@ export const ReminderSettingsNoDeps = Html.component({
           controls: [
             ...(AsyncResult.isFailure(result) ? ["retry"] : []),
             ...(saving ? ["saving"] : []),
+            ...(choices?.eventAlerts ? ["lead"] : []),
+            ...(choices?.quiet ? ["quiet"] : []),
+            ...((dirty || conflict) && !saving ? ["discard"] : []),
           ],
         }),
       )
