@@ -170,11 +170,12 @@ test("touch reorders chores and auto-scrolls to move one across member columns o
 
     if (bounds === null) throw new Error("The columns are missing");
     await touch("touchMove", { x: bounds.x + bounds.width - 4, y });
-    await page.clock.runFor(270);
+    await page.clock.runFor(400);
     const destination = await sam.boundingBox();
 
     if (destination === null) throw new Error("Sam’s column is missing");
-    expect(await pane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(210);
+    expect(await pane.evaluate((element) => element.scrollLeft)).toBeGreaterThan(350);
+    expect(destination.x).toBeLessThan(bounds.x + bounds.width - 45);
     await touch("touchMove", {
       x: Math.min(destination.x + destination.width / 2, bounds.x + bounds.width - 45),
       y,
