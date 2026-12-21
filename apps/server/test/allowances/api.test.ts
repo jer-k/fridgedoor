@@ -634,4 +634,62 @@ describe.each([
         }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
       }),
   );
+
+  it.effect("serializes a reviewed payment against a second weekly approval", () =>
+    Effect.gen(function* () {
+      const url = yield* database;
+      const clock = yield* TestClock.make();
+
+      yield* Effect.gen(function* () {
+        const { allowances, members } = yield* client;
+        yield* members.create({ payload: member });
+        yield* clock.setTime(Date.parse("2030-01-06T23:59:59Z"));
+        const { account } = yield* allowances.review({ params });
+        yield* allowances.setWeekly({
+          params,
+          payload: { amountMinor: 501, version: account.weekly.version },
+        });
+        yield* clock.setTime(Date.parse("2030-01-21T00:00:00Z"));
+        const { candidates } = yield* allowances.review({ params });
+        const [one, two] = candidates;
+        assert.isDefined(one);
+        assert.isDefined(two);
+
+        const approval = ({ id, version }: typeof one) =>
+          allowances.approve({
+            payload: { ...confirm(), memberId: member.id, selections: [{ id, version }] },
+          });
+
+        yield* approval(one);
+        const current = yield* allowances.review({ params });
+
+        const pay = allowances.markPaid({
+          payload: {
+            ...confirm(),
+            amountMinor: 501,
+            memberId: member.id,
+            balanceVersion: current.account.balanceVersion,
+          },
+        });
+
+        const [payment, posted] = yield* Effect.all([pay.pipe(Effect.result), approval(two)], {
+          concurrency: "unbounded",
+        });
+
+        const updated = yield* allowances.review({ params });
+        assert.deepEqual(updated.candidates, []);
+
+        if (Result.isSuccess(payment)) {
+          assert.equal(payment.success.balanceMinor, 0);
+          assert.deepEqual(yield* pay, payment.success);
+          assert.equal(posted.balanceMinor, 501);
+        } else {
+          assert.equal(payment.failure._tag, "Conflict");
+          assert.equal(posted.balanceMinor, 1002);
+        }
+
+        assert.equal(updated.account.balanceMinor, posted.balanceMinor);
+      }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
+    }),
+  );
 });
