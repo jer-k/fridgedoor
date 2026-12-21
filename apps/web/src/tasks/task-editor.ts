@@ -426,7 +426,16 @@ export const TaskEditorNoDeps = Html.component({
       Match.valueTags(error, {
         Conflict: () => $.evolve({ busy: false, conflictVersion: version }),
         Deleted: () => $.evolve({ busy: false, deleted: true }),
-        Rejected: ({ reason }) => $.evolve({ busy: false, error: reason }),
+        Rejected: ({ reason, allowanceMemberId }) => {
+          const name =
+            $.props.members.find(({ id }) => id === allowanceMemberId)?.name ?? allowanceMemberId;
+
+          return $.evolve({
+            busy: false,
+            error:
+              name === undefined ? reason : `Review ${name} in Settings → Allowances. ${reason}`,
+          });
+        },
       }),
   },
   view: (h, model) => {

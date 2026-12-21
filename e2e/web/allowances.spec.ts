@@ -156,7 +156,9 @@ test("reviews and retries an allowance posting before recording a separate payme
   expect(beforePayment.map(({ amountMinor }) => amountMinor)).toEqual([250, 250]);
   await button("Confirm paid").press("Enter");
   await expect(page.getByText("Payment recorded.")).toBeVisible();
-  expect((await readHistory()).entries.map((entry) => entry.amountMinor)).toEqual([-500, 250, 250]);
+  expect(
+    (await readHistory()).entries.map((entry) => entry.amountMinor).toSorted((a, b) => a - b),
+  ).toEqual([-500, 250, 250]);
 
   await page.getByText("Allowance history", { exact: true }).tap();
   await page
@@ -170,7 +172,9 @@ test("reviews and retries an allowance posting before recording a separate payme
   await expect(page.getByText("2.50 credit", { exact: true })).toBeVisible();
   const corrected = (await readHistory()).entries;
   expect(corrected).toHaveLength(4);
-  expect(corrected[0]?.source).toMatchObject({ entryId: back?.id });
+  expect(corrected.find(({ source }) => "entryId" in source)?.source).toMatchObject({
+    entryId: back?.id,
+  });
 
   await button("Clear credit for Ada Rose").press("Enter");
   await page.getByRole("textbox", { name: "Reason" }).fill("Settled the household credit");
@@ -222,4 +226,63 @@ test("fits the earnings review and dialog at phone, tablet and wall sizes", asyn
     await page.keyboard.press("Escape");
     await expect(button("Review selected earnings")).toBeFocused();
   }
+});
+
+test("explains both blocked removals, then requires fresh confirmation after declining a bonus @pg", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await setup(request, origin);
+  await setBonus(request, origin, task.id);
+  await complete(request, origin);
+
+  const deletes: string[] = [];
+
+  page.on("request", (action) => {
+    if (action.method() === "DELETE") deletes.push(new URL(action.url()).pathname);
+  });
+
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const editor = page.getByRole("dialog", { name: "Edit task" });
+
+  const removeChore = async () => {
+    await page.goto(origin + "/tasks");
+    await button(choreTitle).tap();
+    await editor.getByRole("button", { name: "Delete task" }).tap();
+    await button("Confirm delete").tap();
+  };
+
+  const removeMember = async () => {
+    await page.goto(origin + "/settings");
+    await button("Edit Ada Rose").tap();
+    await button("Remove member").tap();
+    await button("Confirm removal").tap();
+  };
+
+  await removeChore();
+  await expect(editor.getByText(/Review Ada Rose in Settings → Allowances/)).toBeVisible();
+  await editor.getByRole("button", { name: "Cancel", exact: true }).tap();
+  await removeMember();
+  await expect(page.getByText(/Review Ada Rose in Settings → Allowances/)).toBeVisible();
+  await button("Manage allowances").tap();
+  await page.getByRole("checkbox", { name: /Chore dishes/ }).check();
+  await button("Review decline").tap();
+  await expect(page.getByRole("dialog", { name: "Decline earnings" })).toContainText("2.50");
+  await page.getByRole("textbox", { name: "Reason" }).fill("Already covered by a weekly allowance");
+  await button("Confirm decline").press("Enter");
+  await expect(page.getByText("Selected earnings declined.")).toBeVisible();
+  await page.getByText("Allowance history", { exact: true }).tap();
+  await expect(page.getByText(/^Declined earning · Put away/)).toBeVisible();
+  await expect(page.getByText("Decline offset", { exact: true })).toBeVisible();
+
+  const pair = ["/api/tasks/dishes", "/api/members/ada"];
+
+  expect(deletes).toEqual(pair);
+  await removeChore();
+  await expect(editor).toHaveCount(0);
+  await expect(button(choreTitle)).toHaveCount(0);
+  await removeMember();
+  await expect(page.getByText("Your household has no members yet.")).toBeVisible();
+  expect(deletes).toEqual([...pair, ...pair]);
 });

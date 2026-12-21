@@ -271,7 +271,7 @@ const errorNotice = (outcome: Model["outcome"], requestId: string | null) => {
 
 export const AllowanceSettingsNoDeps = Html.component({
   name: "AllowanceSettings",
-  props: Schema.Struct({ locale: Schema.String, wall: Schema.Boolean }),
+  props: Schema.Struct({ locale: Schema.String, wall: Schema.Boolean, timeZone: Schema.String }),
   model: Model,
   message: Message,
   restore: false,
@@ -407,6 +407,7 @@ export const AllowanceSettingsNoDeps = Html.component({
 type AllowanceView = Html.H<Message> & {
   readonly props: {
     readonly locale: string;
+    readonly timeZone: string;
     readonly wall: boolean;
   };
   readonly queries: {
@@ -485,7 +486,8 @@ const entryLabel = (entry: AllowanceEntry) => {
     : "Decline offset";
 };
 
-const entryDate = (locale: string, entry: AllowanceEntry) => stamp(locale, entry.recordedAt, "UTC");
+const entryDate = (locale: string, timeZone: string, entry: AllowanceEntry) =>
+  stamp(locale, entry.recordedAt, timeZone);
 
 function entryRoot(entry: AllowanceEntry, byId: ReadonlyMap<string, AllowanceEntry>) {
   let root = entry;
@@ -600,6 +602,7 @@ function historyView(
   entries: readonly AllowanceEntry[],
   accounts: readonly AllowanceAccount[] | undefined,
   locale: string,
+  timeZone: string,
 ) {
   const currentMembers = new Set(accounts?.map((account) => account.memberIncarnation));
 
@@ -638,19 +641,21 @@ function historyView(
                     entry.memberName,
                     previous ? " · Previous membership" : null,
                     " · Recorded ",
-                    h.time.attr("datetime", entry.recordedAt).children(entryDate(locale, entry)),
+                    h.time
+                      .attr("datetime", entry.recordedAt)
+                      .children(entryDate(locale, timeZone, entry)),
                   ),
                 linked !== undefined &&
                   h.span
                     .class("allowance-meta")
                     .children(
-                      `Reverses ${entryLabel(linked)} · ${allowanceAmount(linked.amountMinor)} · ${entryDate(locale, linked)}`,
+                      `Reverses ${entryLabel(linked)} · ${allowanceAmount(linked.amountMinor)} · ${entryDate(locale, timeZone, linked)}`,
                     ),
                 root !== entry &&
                   h.span
                     .class("allowance-meta")
                     .children(
-                      `Original entry: ${sourceLabel(root.source)} · ${entryDate(locale, root)}`,
+                      `Original entry: ${sourceLabel(root.source)} · ${entryDate(locale, timeZone, root)}`,
                     ),
                 details !== "" && h.span.class("allowance-meta").children(details),
               ),
@@ -668,7 +673,7 @@ function historyView(
                     }),
                     {
                       accessibleLabel:
-                        `Correct ${entryLabel(entry)} for ${entry.memberName} · ${entryDate(locale, entry)} ${details}`.trim(),
+                        `Correct ${entryLabel(entry)} for ${entry.memberName} · ${entryDate(locale, timeZone, entry)} ${details}`.trim(),
                     },
                   ),
               ),
@@ -703,6 +708,7 @@ function correctionReview(
   entry: AllowanceEntry,
   original: AllowanceEntry | null,
   locale: string,
+  timeZone: string,
 ) {
   const amount = allowanceAmount(Math.abs(entry.amountMinor));
 
@@ -715,18 +721,24 @@ function correctionReview(
     .class("allowance-stack")
     .children(
       h.p(
-        `Reverse ${entryLabel(entry)} · ${allowanceAmount(entry.amountMinor)} · recorded ${entryDate(locale, entry)}?`,
+        `Reverse ${entryLabel(entry)} · ${allowanceAmount(entry.amountMinor)} · recorded ${entryDate(locale, timeZone, entry)}?`,
       ),
       original &&
         h.p(
-          `Original entry: ${sourceLabel(original.source)} · recorded ${entryDate(locale, original)}.`,
+          `Original entry: ${sourceLabel(original.source)} · recorded ${entryDate(locale, timeZone, original)}.`,
         ),
       h.p(sourceDetails(locale, (original ?? entry).source)),
       h.p(direction),
     );
 }
 
-function confirmation(h: Html.H<Message>, model: Model, locale: string, wall: boolean) {
+function confirmation(
+  h: Html.H<Message>,
+  model: Model,
+  locale: string,
+  wall: boolean,
+  timeZone: string,
+) {
   const { draft, busy, value, outcome, requestId, ignoredPress } = model;
 
   const label =
@@ -825,7 +837,8 @@ function confirmation(h: Html.H<Message>, model: Model, locale: string, wall: bo
             h.p(
               `Clear the ${allowanceAmount(-account.balanceMinor)} credit? The balance will become 0.00. This records a ledger adjustment.`,
             ),
-          Correction: ({ entry, original }) => correctionReview(h, entry, original, locale),
+          Correction: ({ entry, original }) =>
+            correctionReview(h, entry, original, locale, timeZone),
         }),
         isRate(draft) &&
           h.div.class("editor-field").children(
@@ -881,7 +894,7 @@ function confirmation(h: Html.H<Message>, model: Model, locale: string, wall: bo
 }
 
 function allowanceView(h: AllowanceView, model: Model) {
-  const { locale, wall } = h.props;
+  const { locale, wall, timeZone } = h.props;
 
   const queryError = (message: string, action: string) =>
     h.div
@@ -917,7 +930,15 @@ function allowanceView(h: AllowanceView, model: Model) {
         .class("allowance-stack")
         .children(
           model.open &&
-            h.p("Use one household unit for all allowances. Enter amounts such as 2.50."),
+            h.p(
+              "Use one household unit for all allowances. Enter amounts such as 2.50. Payments are recorded here and made separately.",
+            ),
+          model.open &&
+            h.p
+              .class("allowance-meta")
+              .children(
+                "Anyone who can reach this server can read and change the ledger. Use a trusted household network.",
+              ),
           model.open && h.p.attr("role", "status").children(model.notice),
           model.open &&
             AsyncResult.match(h.queries.overview, {
@@ -990,11 +1011,17 @@ function allowanceView(h: AllowanceView, model: Model) {
                 onInitial: () => h.p.attr("role", "status").children("Loading history…"),
                 onFailure: () => queryError("Couldn’t load allowance history.", "Reload history"),
                 onSuccess: ({ value }) =>
-                  historyView(h, value.entries, current(h.queries.overview)?.accounts, locale),
+                  historyView(
+                    h,
+                    value.entries,
+                    current(h.queries.overview)?.accounts,
+                    locale,
+                    timeZone,
+                  ),
               }),
             ),
         ),
-      confirmation(h, model, locale, wall),
+      confirmation(h, model, locale, wall, timeZone),
     );
 }
 

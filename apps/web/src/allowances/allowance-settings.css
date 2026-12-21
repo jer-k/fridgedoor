@@ -8,7 +8,8 @@
   font-size: var(--fd-orchard-wall-text);
 }
 
-:is(.allowance-settings, .allowance-dialog) :is(.editor-button, input, select) {
+:is(.allowance-settings, .allowance-dialog)
+  :is(.editor-button, input:not([type="checkbox"]), select) {
   min-block-size: var(--fd-orchard-target-size, 44px);
 }
 
@@ -54,9 +55,7 @@
 .allowance-row,
 .allowance-candidate {
   padding: 0.75rem;
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-canvas);
+  border-block-start: 1px solid var(--fd-orchard-line);
 }
 
 .allowance-meta {

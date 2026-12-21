@@ -168,3 +168,28 @@ it.effect("shows both weekly dates and limits a saved bonus without personal slo
     expect(state.chore.amountMinor).toBe(0);
   }).pipe(Effect.provide([layer, TestHost.layer()]));
 });
+
+it.effect(
+  "uses the prior board day for payment history, linked reversals and correction review",
+  () => {
+    const { layer } = allowanceFixture();
+
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
+      yield* play.click(manage);
+      yield* play.click(markPaid);
+      yield* play.click(button("Confirm paid"));
+      yield* play.click(button(/^Correct Payment for Ada Rose · Dec 21, 2026.*9:00:00 PM GMT-8/));
+      yield* play.expect(Locator.text("recorded Dec 21, 2026", { exact: false })).toExist();
+      yield* play.type(reason, "Mistaken payment");
+      yield* play.click(button("Confirm correction"));
+      yield* play.expect(button(/^Correct Correction.*Dec 21, 2026.*9:00:00 PM GMT-8/)).toExist();
+      yield* play
+        .expect(Locator.text("Reverses Payment · −2.50 · Dec 21, 2026", { exact: false }))
+        .toExist();
+      yield* play
+        .expect(Locator.text("Original entry: Payment · Dec 21, 2026", { exact: false }))
+        .toExist();
+    }).pipe(Effect.provide([layer, TestHost.layer()]));
+  },
+);

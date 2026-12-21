@@ -22,6 +22,7 @@ const meta: Meta<Args> = {
   parameters: { effect: { layer: ({ data }) => cases[data].layer } },
   argTypes: {
     locale: { control: false },
+    timeZone: { control: false },
     wall: { control: "boolean" },
     data: { control: { type: "inline-radio" }, options: Object.keys(cases) },
   },
