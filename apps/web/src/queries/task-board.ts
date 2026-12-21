@@ -3,6 +3,8 @@ import {
   Task,
   TaskOccurrenceQuery,
   TaskRoutineQuery,
+  TaskStreaks,
+  TaskStreaksQuery,
   TaskView,
   VersionedTaskOccurrence,
   VersionedTaskRoutine,
@@ -75,6 +77,31 @@ export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTa
       (api) =>
         ({ zoneVersion: _version, ...query }) =>
           api.tasks.routine({ query }).pipe(Effect.mapError(() => new BoardReadFailed())),
+    ),
+  );
+}
+
+export class ReadTaskStreaks extends Query.Service<ReadTaskStreaks>()("tasks/ReadTaskStreaks", {
+  args: {
+    ...TaskStreaksQuery.fields,
+    memberRevisions: Schema.String,
+    day: TaskRoutineQuery.fields.day,
+    zoneVersion: Schema.optional(Schema.Natural),
+  },
+  success: TaskStreaks,
+  error: BoardReadFailed,
+  staleTime: 0,
+  idleTimeToLive: 0,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      TasksApi,
+      ({ tasks }) =>
+        ({ day: _day, zoneVersion: _version, memberRevisions: _members, ...query }) =>
+          tasks.streaks({ query }).pipe(
+            Effect.timeout("8 seconds"),
+            Effect.mapError(() => new BoardReadFailed()),
+          ),
     ),
   );
 }
