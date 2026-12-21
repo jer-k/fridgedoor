@@ -15,7 +15,9 @@ The API shows the next rate’s start and first payable dates in
 start date rolls over before a save, read the new dates and try again. A zero rate stops creating future
 weekly earnings. Each closed week keeps the rate that applied to it.
 
-Select a bonus for a chore with named personal slots. The first eligible
+Select a bonus for a chore with named personal slots. The allowance overview
+includes assignee names, day parts and the task ID to distinguish chores with
+the same title. Recheck them if the bonus edit conflicts. The first eligible
 done completion captures the title and amount. Each completion records its
 board time zone along with the instant and slot. Older bonus entries can lack
 the board zone, in which case UTC is the available display zone. Shared slots, skips and

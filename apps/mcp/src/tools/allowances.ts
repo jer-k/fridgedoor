@@ -19,7 +19,8 @@ const rate =
 
 export const allowanceTools = [
   allowance("list", "allowances_list", {
-    description: "Read current members, balances and allowance rate settings.",
+    description:
+      "Read current members, balances and allowance rate settings. Use assignee names, day parts and the exact task ID to distinguish same-title chore bonuses.",
   }),
   allowance("review", "allowances_review", {
     description:

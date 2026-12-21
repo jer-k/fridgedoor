@@ -345,6 +345,46 @@ describe.each([
       }),
   );
 
+  it.effect("shows assignees in order and rejects bonus edits after a member rename", () =>
+    Effect.gen(function* () {
+      const url = yield* database;
+      const clock = yield* TestClock.make();
+      yield* Effect.gen(function* () {
+        const { allowances, members, tasks } = yield* client;
+        const person = yield* members.create({ payload: member });
+        yield* members.create({ payload: { ...member, id: "sam", name: "Sam" } });
+        const taskId = "plants";
+        yield* tasks.create({
+          payload: {
+            id: taskId,
+            title: "Water plants",
+            assignees: ["sam", member.id],
+            completion: "each",
+            partsOfDay: ["morning", "evening"],
+            schedule: OnceSchedule.make({}),
+            position: 0,
+          },
+        });
+        const [chore] = (yield* allowances.list()).chores;
+        assert.isDefined(chore);
+        assert.deepEqual(chore.assigneeNames, ["Sam", "Ada"]);
+        assert.deepEqual(chore.partsOfDay, ["morning", "evening"]);
+        yield* members.update({ params, payload: { ...person, name: "Avery" } });
+        const rejected = yield* Effect.flip(
+          allowances.setChore({
+            params: { taskId },
+            payload: { amountMinor: 250, version: chore.version },
+          }),
+        );
+        assert.equal(rejected._tag, "Conflict");
+        const [current] = (yield* allowances.list()).chores;
+        assert.isDefined(current);
+        assert.deepEqual(current.assigneeNames, ["Sam", "Avery"]);
+        assert.equal(current.amountMinor, 0);
+      }).pipe(Effect.provide(server(url, clock)), Effect.scoped);
+    }),
+  );
+
   it.effect("guards bonus review, races, corrections and reused identifiers", () =>
     Effect.gen(function* () {
       const url = yield* database;
@@ -381,6 +421,8 @@ describe.each([
         const overview = yield* allowances.list();
         const [chore] = overview.chores;
         assert.isDefined(chore);
+        assert.deepEqual(chore.assigneeNames, [member.name]);
+        assert.deepEqual(chore.partsOfDay, []);
         const rule = yield* bonus(225, chore.version);
         yield* done();
 

@@ -47,9 +47,11 @@ interface ChoreRow {
   readonly id: string;
   readonly data: string;
   readonly task_version: string;
+  readonly task_incarnation: string;
   readonly rule_version: string | null;
   readonly amount_minor: number | null;
-  readonly eligible: number;
+  readonly assignee_name: string | null;
+  readonly assignee_version: string | null;
 }
 
 interface OfferRow {
@@ -66,22 +68,44 @@ interface OfferRow {
 
 const decodeTask = Schema.decodeUnknownSync(
   Schema.fromJsonString(
-    Schema.Struct({ title: TaskDetails.fields.title, completion: TaskDetails.fields.completion }),
+    Schema.Struct({
+      title: TaskDetails.fields.title,
+      completion: TaskDetails.fields.completion,
+      partsOfDay: TaskDetails.fields.partsOfDay,
+    }),
   ),
 );
 
 export const decodeEntry = Schema.decodeUnknownSync(Schema.fromJsonString(AllowanceEntry));
 
-const asChore = (row: ChoreRow): AllowanceChore => {
-  const task = decodeTask(row.data);
+const asChores = (rows: ReadonlyArray<ChoreRow>): AllowanceChore[] => {
+  const result: AllowanceChore[] = [];
 
-  return {
-    taskId: row.id,
-    taskTitle: task.title,
-    eligible: task.completion === "each" && row.eligible === 1,
-    version: JSON.stringify([row.task_version, row.rule_version, row.eligible]),
-    amountMinor: row.amount_minor ?? 0,
-  };
+  for (const group of Map.groupBy(rows, (row) => row.id).values()) {
+    const [row] = group;
+
+    if (row === undefined) continue;
+    const task = decodeTask(row.data);
+    const assigneeNames = group.flatMap(({ assignee_name }) =>
+      assignee_name === null ? [] : [assignee_name],
+    );
+    result.push({
+      taskId: row.id,
+      taskTitle: task.title,
+      assigneeNames,
+      partsOfDay: task.partsOfDay,
+      eligible: task.completion === "each" && assigneeNames.length > 0,
+      version: JSON.stringify([
+        row.task_incarnation,
+        row.task_version,
+        row.rule_version,
+        group.map(({ assignee_version }) => assignee_version),
+      ]),
+      amountMinor: row.amount_minor ?? 0,
+    });
+  }
+
+  return result;
 };
 
 const asAccount = (row: AccountRow, now: number, latest?: RateRow): AllowanceAccount => {
@@ -190,19 +214,20 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
   });
 
   const choreRows = (filter: Statement.Fragment) => sql<ChoreRow>`
-    SELECT t.id, t.data, t.version AS task_version, c.version AS rule_version, c.amount_minor,
-      CASE WHEN EXISTS (SELECT 1 FROM ${sql(taskAssigneesTable)} a WHERE a.task_id = t.id)
-        THEN 1 ELSE 0 END AS eligible
+    SELECT t.id, t.data, t.version AS task_version, t.incarnation AS task_incarnation, c.version AS rule_version, c.amount_minor,
+      m.name AS assignee_name, m.version AS assignee_version
     FROM ${sql(tasksTable)} t LEFT JOIN ${chores} c ON c.task_id = t.id
-    ${filter} ORDER BY t.id
+    LEFT JOIN ${sql(taskAssigneesTable)} a ON a.task_id = t.id
+    LEFT JOIN ${members} m ON m.id = a.member_id
+    ${filter} ORDER BY t.id, a.position
   `;
 
   const getChore = Effect.fn(function* (id: string) {
-    const [row] = yield* choreRows(sql`WHERE t.id = ${id}`);
+    const [row] = asChores(yield* choreRows(sql`WHERE t.id = ${id}`));
 
     if (row === undefined) return yield* new NotFound({ id });
 
-    return asChore(row);
+    return row;
   });
 
   const list = Effect.fn(function* () {
@@ -221,7 +246,7 @@ export function allowanceReads(sql: SqlClient.SqlClient) {
 
     return {
       accounts: rows.map((row) => asAccount(row, now, byMember.get(row.incarnation))),
-      chores: rules.map(asChore).filter((rule) => rule.eligible || rule.amountMinor > 0),
+      chores: asChores(rules).filter((rule) => rule.eligible || rule.amountMinor > 0),
     };
   });
 

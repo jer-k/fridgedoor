@@ -105,6 +105,8 @@ export type AllowanceAccount = typeof AllowanceAccount.Type;
 export const AllowanceChore = Schema.Struct({
   taskId: Id,
   taskTitle: Schema.String,
+  assigneeNames: Schema.Array(Schema.String),
+  partsOfDay: Schema.Array(PartOfDay),
   eligible: Schema.Boolean,
   amountMinor: rate,
   version: Version,
