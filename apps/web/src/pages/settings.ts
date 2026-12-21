@@ -72,13 +72,6 @@ export const SettingsPageNoDeps = Html.component({
           fallback: h.props.appearance ?? defaultDisplayAppearance,
         },
       }),
-      ReminderSettings(h, {
-        key: h.props.displayId ?? "loading-reminder-settings",
-        props: {
-          id: h.props.displayId ?? null,
-          unavailable: h.props.appearanceUnavailable === true,
-        },
-      }),
       NightScheduleSettings(h, {}),
       ScreensaverSettings(h, {
         key: h.props.displayId ?? "loading-screensaver",
@@ -92,6 +85,13 @@ export const SettingsPageNoDeps = Html.component({
         props: { id: h.props.displayId ?? null },
       }),
       WeatherSettings(h, {}),
+      ReminderSettings(h, {
+        key: h.props.displayId ?? "loading-reminder-settings",
+        props: {
+          id: h.props.displayId ?? null,
+          unavailable: h.props.appearanceUnavailable === true,
+        },
+      }),
       h.section.class("settings-panel").children(
         h.h2("About"),
         h.p.attr("role", "status").children(

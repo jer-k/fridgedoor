@@ -1,5 +1,5 @@
 .reminder-center {
-  display: contents;
+  display: flow-root;
 }
 
 .reminder-inbox {

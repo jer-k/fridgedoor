@@ -883,3 +883,141 @@ test("a queued second touch uses the input time even when delivered late @pg", a
     await input.detach();
   }
 });
+
+for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const) {
+  test(`keeps the private photo chooser under a press through late reminder ${arrival} @pg`, async ({
+    page,
+    request,
+    browserName,
+    emptyHousehold: origin,
+  }) => {
+    const touch = arrival === "touch" || arrival === "scroll";
+    test.skip(touch && browserName !== "chromium", "Native touch dispatch uses CDP");
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const id = crypto.randomUUID();
+    await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), id);
+
+    if (arrival !== "settings") {
+      await chore(request, origin, "tidy", "Tidy up");
+      await expect(
+        await request.put(`${origin}/api/displays/${id}/reminders/settings`, {
+          data: {
+            version: 0,
+            enabled: true,
+            eventLeadMinutes: null,
+            departures: false,
+            chores: true,
+            quietHours: null,
+          },
+        }),
+      ).toBeOK();
+    }
+
+    await page.route("**/screensaver/capability", (route) =>
+      route.fulfill({
+        json: { id, version: 1, enabled: true, privatePhotosAllowed: true },
+      }),
+    );
+    const started = Promise.withResolvers<void>();
+    const respond = Promise.withResolvers<void>();
+    await page.route(arrival === "settings" ? settingsRoute : "**/reminders?*", async (route) => {
+      started.resolve();
+      await respond.promise;
+      await route.continue();
+    });
+    const input = touch ? await page.context().newCDPSession(page) : null;
+
+    try {
+      await page.goto(origin + "/settings");
+      const choose = page.getByRole("button", { name: "Choose private photos" });
+      const save = page.getByRole("button", { name: "Save reminders" });
+
+      const due = page
+        .getByRole("complementary", { name: "Reminders" })
+        .getByText("Tidy up", { exact: true });
+
+      await started.promise;
+      await expect(choose).toBeEnabled();
+
+      if (arrival !== "settings") await expect(save).toBeVisible();
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty("overflow-anchor", "none");
+      });
+      await choose.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+      const bounds = await choose.boundingBox();
+
+      if (bounds === null) throw new Error("No chooser button");
+      const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+
+      if (input !== null)
+        await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      else {
+        await page.mouse.move(point.x, point.y);
+        await page.mouse.down();
+      }
+
+      respond.resolve();
+      await expect(arrival === "settings" ? save : due).toBeAttached();
+      expect(
+        await choose.evaluate(
+          (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
+          point,
+        ),
+      ).toBe(true);
+
+      const height = () =>
+        due.evaluate((label) => label.closest(".reminder-center")?.getBoundingClientRect().height);
+
+      if (arrival !== "settings") expect(await height()).toBe(0);
+
+      if (arrival === "blur" || arrival === "scroll") {
+        let picks = 0;
+        page.on("filechooser", () => {
+          picks += 1;
+        });
+
+        if (input !== null) {
+          const before = await page.evaluate(() => scrollY);
+
+          for (const dy of [50, 115, 180, 240])
+            await input.send("Input.dispatchTouchEvent", {
+              type: "touchMove",
+              touchPoints: [{ x: point.x, y: point.y - dy }],
+            });
+
+          await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+          await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+        } else {
+          await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+          await expect.poll(height).toBeGreaterThan(0);
+          await page.mouse.move(12, 12);
+          await page.mouse.up();
+        }
+
+        await expect.poll(height).toBeGreaterThan(0);
+        await dismiss(page, "Tidy up").tap();
+        await expect(due).toHaveCount(0);
+        expect(picks).toBe(0);
+
+        return;
+      }
+
+      const picked = page.waitForEvent("filechooser");
+
+      if (input !== null)
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      else await page.mouse.up();
+      await (await picked).setFiles([]);
+
+      if (arrival !== "settings") await expect.poll(height).toBeGreaterThan(0);
+      const fresh = page.waitForEvent("filechooser");
+
+      if (touch) await choose.tap();
+      else await choose.click();
+      await (await fresh).setFiles([]);
+    } finally {
+      respond.resolve();
+      await input?.detach();
+    }
+  });
+}
