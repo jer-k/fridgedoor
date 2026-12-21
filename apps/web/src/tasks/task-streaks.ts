@@ -1,0 +1,183 @@
+import { MemberAvatar } from "#components/member-avatar";
+import { ReadTaskStreaks } from "#queries/task-board";
+import { Member } from "@fridgedoor/domain/members";
+import { Id } from "@fridgedoor/domain/shared";
+import { TaskRoutineQuery, type TaskStreak } from "@fridgedoor/domain/tasks";
+import { Effect, Layer, Predicate, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { TasksApi } from "../services/api.ts";
+import "./task-streaks.css";
+
+export const TaskStreakAudience = UiSchema.TaggedEnum({
+  Personal: { memberId: Id, version: Member.fields.version },
+  Household: { members: Schema.Array(Member) },
+});
+
+const isPersonal = Predicate.isTagged("Personal");
+
+const Message = UiSchema.TaggedEnum({
+  ClickedRetry: {},
+  FocusedRetry: {},
+  BlurredRetry: {},
+  LoadedStreaks: {},
+  WaitedForServerDay: {},
+});
+
+const Heading = Html.ref("TaskStreaksHeading", "h3");
+
+export class RefreshTaskStreaks extends Command.Service<RefreshTaskStreaks>()(
+  "tasks/RefreshTaskStreaks",
+  { invalidates: () => [ReadTaskStreaks] },
+) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
+
+const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
+
+export const TaskStreaksNoDeps = Html.component({
+  name: "TaskStreaks",
+  props: Schema.Struct({
+    target: TaskStreakAudience,
+    timeZone: TaskRoutineQuery.fields.timeZone,
+    day: Schema.NullOr(TaskRoutineQuery.fields.day),
+    zoneVersion: Schema.optional(Schema.Natural),
+    density: Schema.optional(Schema.Literal("wall")),
+  }),
+  model: Schema.Struct({ retryFocused: Schema.Boolean }),
+  message: Message,
+  restore: false,
+  queries: {
+    streaks: {
+      query: ReadTaskStreaks,
+      dropPrevious: true,
+      args: ({ props: { day, timeZone, target, zoneVersion } }) => {
+        if (day === null) return undefined;
+
+        const memberRevisions = isPersonal(target)
+          ? target.version
+          : JSON.stringify(target.members.map(({ id, version }) => [id, version]));
+
+        const args = { day, timeZone, zoneVersion, memberRevisions };
+
+        return isPersonal(target) ? { ...args, memberId: target.memberId } : args;
+      },
+      onChange: (result) => (AsyncResult.isSuccess(result) ? Message.LoadedStreaks() : undefined),
+    },
+  },
+}).make({
+  init: () => ({ retryFocused: false }),
+  update: {
+    ClickedRetry: ($) =>
+      AsyncResult.isFailure($.queries.streaks) && !$.queries.streaks.waiting
+        ? $.run(RefreshTaskStreaks.make())
+        : $.model,
+    WaitedForServerDay: ($) =>
+      AsyncResult.isSuccess($.queries.streaks) &&
+      !$.queries.streaks.waiting &&
+      $.props.day !== null &&
+      $.queries.streaks.value.today !== $.props.day
+        ? $.run(RefreshTaskStreaks.make())
+        : $.model,
+    FocusedRetry: ($) => $.evolve({ retryFocused: true }),
+    BlurredRetry: ($) => $.evolve({ retryFocused: false }),
+    LoadedStreaks: ($) =>
+      $.model.retryFocused
+        ? $.evolve({ retryFocused: false }).run(HtmlCommand.focus(Heading, () => Component.noop))
+        : $.model,
+  },
+  subscriptions: ({ props, queries: { streaks } }) => [
+    props.day !== null &&
+      AsyncResult.isSuccess(streaks) &&
+      streaks.value.today !== props.day &&
+      Subscription.make("server-day", props.day, () =>
+        Stream.tick("30 seconds").pipe(Stream.drop(1), Stream.as(Message.WaitedForServerDay())),
+      ),
+  ],
+  view: (h) => {
+    const { target, density } = h.props;
+    const { streaks } = h.queries;
+    const personal = isPersonal(target);
+    const headingId = h.id("task-streaks-heading");
+    const heading = personal ? h.h3 : h.h2;
+
+    const counts = ({ current, best, todayQualified }: TaskStreak) =>
+      h.dl
+        .class("task-streak-counts")
+        .children(
+          h.div(h.dt("Current"), h.dd(days(current))),
+          h.div(h.dt("Best"), h.dd(days(best))),
+          h.div(h.dt("Today"), h.dd(todayQualified ? "Qualified" : "Not yet")),
+        );
+
+    const rows = (entries: ReadonlyArray<TaskStreak>) => {
+      if (isPersonal(target)) {
+        const streak = entries.find(({ memberId }) => memberId === target.memberId);
+
+        return streak === undefined ? h.p("No streak yet.") : counts(streak);
+      }
+
+      const byMember = new Map(entries.map((streak) => [streak.memberId, streak]));
+      const members = target.members.filter(({ id }) => byMember.has(id));
+
+      return members.length === 0
+        ? h.p("No household members to show.")
+        : h.ul.class("task-streak-people").children(
+            members.map((member) => {
+              const streak = byMember.get(member.id);
+
+              return h.li
+                .key(member.id)
+                .children(
+                  h.h3(
+                    MemberAvatar(h, { member, decorative: true }),
+                    h.span.attr("dir", "auto").children(member.name),
+                  ),
+                  streak === undefined ? null : counts(streak),
+                );
+            }),
+          );
+    };
+
+    return h.section
+      .class("task-streaks")
+      .attrs({ "aria-labelledby": headingId, "data-density": density })
+      .children(
+        heading
+          .class("task-streak-heading")
+          .ref(Heading)
+          .attrs({ id: headingId, tabindex: "-1" })
+          .children(personal ? "Chore streak" : "Household chore streaks"),
+        h.p.class("task-streak-help").children("One personal chore marked done makes today count."),
+        h.div
+          .attrs({
+            "aria-busy": streaks.waiting ? "true" : undefined,
+            "aria-live": personal ? "polite" : undefined,
+          })
+          .children(
+            AsyncResult.isSuccess(streaks)
+              ? streaks.value.today === h.props.day
+                ? rows(streaks.value.streaks)
+                : h.p("Waiting for the board and server dates to match…")
+              : streaks.waiting || AsyncResult.isInitial(streaks)
+                ? h.p("Loading chore streaks…")
+                : h.p.attr("role", "status").children("Couldn’t load chore streaks."),
+          ),
+        AsyncResult.isFailure(streaks) &&
+          h.button
+            .class("editor-button")
+            .attrs({ type: "button", "aria-disabled": streaks.waiting ? "true" : undefined })
+            .on("focus", Message.FocusedRetry())
+            .on("blur", Message.BlurredRetry())
+            .on("click", Message.ClickedRetry())
+            .children("Retry streaks"),
+      );
+  },
+});
+
+export const taskStreaksLayer = Layer.merge(RefreshTaskStreaks.layer, ReadTaskStreaks.layer);
+
+export const TaskStreaks = TaskStreaksNoDeps.pipe(
+  Component.provide(taskStreaksLayer.pipe(Layer.provide(TasksApi.layer))),
+);

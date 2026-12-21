@@ -1,4 +1,4 @@
-import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
+import { ListTaskOccurrences, ListTasks, ReadTaskStreaks } from "#queries/task-board";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Drawer } from "effect/ui/kit";
@@ -86,7 +86,7 @@ export class DeleteTask extends Command.Service<DeleteTask>()("tasks/DeleteTask"
   args: { id: Task.fields.id, version: Task.fields.version },
   success: Schema.Void,
   error: EditorWriteError,
-  invalidates: () => [ListTasks, ListTaskOccurrences],
+  invalidates: () => [ListTasks, ListTaskOccurrences, ReadTaskStreaks],
 }) {
   static readonly layer = this.toLayer(
     Effect.map(

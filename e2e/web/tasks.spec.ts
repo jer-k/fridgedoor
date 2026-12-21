@@ -1651,3 +1651,90 @@ test("does not complete the next routine step under a held Mark done", async ({
   await expect(routine.getByText("2 of 2 finished")).toBeVisible();
   expect(writes).toEqual(["PUT"]);
 });
+
+test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}, testInfo) => {
+  const wall = testInfo.project.name.includes("wall");
+
+  if (testInfo.project.name.includes("phone"))
+    await page.setViewportSize({ width: 320, height: 640 });
+
+  const member = { id: "ada", name: "Ada Rivera-Hernández", colour: "#367951" };
+  await expect(await request.post(origin + "/api/members", { data: member })).toBeOK();
+
+  const task = {
+    id: "herbs",
+    title: "Water herbs",
+    position: 0,
+    assignees: [member.id],
+    completion: "each",
+    schedule: OnceSchedule.make({}),
+    partsOfDay: [],
+  };
+
+  await expect(await request.post(origin + "/api/tasks", { data: task })).toBeOK();
+  await page.goto(origin + "/tasks" + (wall ? "?density=wall" : ""));
+  const toggle = page.getByRole("button", { name: "Household streaks" });
+  const household = page.getByRole("region", { name: "Household chore streaks" });
+  await toggle.press("Enter");
+  await expect(household).toContainText(member.name);
+  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const box = await toggle.boundingBox();
+
+  if (!box) throw new Error("Missing household streaks control");
+  expect(box.height).toBeGreaterThanOrEqual(wall ? 56 : 44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+
+  const trigger = page.getByRole("button", { name: "My routine" });
+  await trigger.tap();
+  const dialog = page.getByRole("dialog", { name: "Today’s routine" });
+  await dialog.getByRole("button", { name: member.name, exact: true }).tap();
+  const personal = dialog.getByRole("region", { name: "Chore streak" });
+  await expect(personal.getByText("Not yet", { exact: true })).toBeVisible();
+
+  const expectAboveStreak = async (button: Locator) => {
+    const action = await button.boundingBox();
+    const panel = await personal.boundingBox();
+
+    if (!action || !panel) throw new Error("Missing routine action or streak panel");
+    expect(action.y + action.height).toBeLessThanOrEqual(panel.y);
+  };
+
+  const done = dialog.getByRole("button", { name: "Mark Water herbs done" });
+  await expectAboveStreak(done);
+  await done.tap();
+  await expect(personal.getByText("Qualified")).toBeVisible();
+  await expect(personal.getByText("1 day", { exact: true })).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: "Change person" })).toBeEnabled();
+  await expectAboveStreak(dialog.getByRole("button", { name: /Undo Water herbs/ }));
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(household.getByText("Qualified")).toBeVisible();
+  const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  await expect(
+    await request.delete(origin + "/api/task-completions", {
+      params: { taskId: task.id, occurrenceKey: "once", memberId: member.id, timeZone },
+    }),
+  ).toBeOK();
+  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
+  await expect(household.getByText("0 days", { exact: true })).toHaveCount(2);
+  await expect(trigger).toBeFocused();
+  await toggle.tap();
+  await expect(household).toBeHidden();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "24px";
+  });
+  expect(await toggle.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
+  await page.route("**/api/task-streaks?*", (route) => route.abort(), { times: 1 });
+  await toggle.press("Enter");
+  const retry = household.getByRole("button", { name: "Retry streaks" });
+  await retry.press("Enter");
+  await expect(household.getByRole("heading", { name: "Household chore streaks" })).toBeFocused();
+  await expect(household.getByText("Not yet", { exact: true })).toBeVisible();
+});

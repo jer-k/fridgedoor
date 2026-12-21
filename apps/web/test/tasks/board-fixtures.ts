@@ -28,6 +28,7 @@ import {
 import { DeleteTask, SaveTask } from "../../src/tasks/task-editor.ts";
 import { DeleteView, SaveView } from "../../src/tasks/task-view-editor.ts";
 import { progressAccount, rewardsProgressReads } from "../rewards/rewards-progress.cases.ts";
+import { streakReads, streakSnapshot } from "./task-streaks.cases.ts";
 
 export const day = "2026-12-01";
 
@@ -224,6 +225,7 @@ export const boardFake = (
 
       return Layer.mergeAll(
         boardRewards,
+        streakReads((query) => Effect.succeed(streakSnapshot(query, members))),
         ListMembers.toLayer(() => Effect.succeed(members)),
         ListTaskViews.toLayer(() => Effect.sync(() => currentViews)),
         ListTasks.toLayer(() => Effect.sync(() => tasks)),

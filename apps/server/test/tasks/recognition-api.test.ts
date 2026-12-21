@@ -113,6 +113,113 @@ describe.each([
   const testServer = Layer.unwrap(Effect.map(isolatedDatabase(url), server));
 
   layer(testServer, { buildPerTest: true, excludeTestServices: true })((it) => {
+    it.effect("keeps recorded days when a westward move puts a completion ahead of today", () =>
+      Effect.gen(function* () {
+        const { members, tasks } = yield* client;
+        const clock = yield* ServerTime;
+        const east = { timeZone: "Asia/Tokyo" };
+        const west = { timeZone: "America/Los_Angeles" };
+        yield* members.create({ payload: member });
+        const read = tasks.streaks({ query: west });
+
+        const finish = Effect.fnUntraced(function* (id: string, instant: string) {
+          yield* Ref.set(clock, Date.parse(instant));
+          yield* tasks.create({ payload: { ...details, id } });
+          yield* tasks.complete({
+            query: east,
+            payload: { ...target, taskId: id, status: "done" },
+          });
+        });
+
+        yield* finish("first", "2026-11-01T15:15:00Z");
+        assert.deepEqual(yield* read, {
+          today: "2026-11-01",
+          streaks: [{ memberId: member.id, current: 0, best: 1, todayQualified: false }],
+        });
+        yield* finish("second", "2026-11-02T15:15:00Z");
+        assert.deepEqual(yield* read, {
+          today: "2026-11-02",
+          streaks: [{ memberId: member.id, current: 1, best: 2, todayQualified: true }],
+        });
+        yield* Ref.set(clock, Date.parse("2026-11-03T08:00:00Z"));
+        assert.deepEqual(yield* read, {
+          today: "2026-11-03",
+          streaks: [{ memberId: member.id, current: 2, best: 2, todayQualified: true }],
+        });
+      }),
+    );
+
+    it.effect("reads streaks from distinct live personal completion days across DST and undo", () =>
+      Effect.gen(function* () {
+        const { members, tasks, taskRecognition } = yield* client;
+        const clock = yield* ServerTime;
+        const board = { timeZone: "America/Los_Angeles" };
+        const query = { ...board, memberId: member.id };
+        const read = tasks.streaks({ query });
+        const at = (instant: string) => Ref.set(clock, Date.parse(instant));
+
+        const finish = (taskId: string, status: "done" | "skipped" = "done") =>
+          tasks.complete({ query: board, payload: { ...target, taskId, status } });
+
+        const check = (today: string, current: number, best: number, todayQualified: boolean) =>
+          Effect.map(read, (snapshot) =>
+            assert.deepEqual(snapshot, {
+              today,
+              streaks: [{ memberId: member.id, current, best, todayQualified }],
+            }),
+          );
+
+        assert.instanceOf(yield* read.pipe(Effect.flip), NotFound);
+        const ada = yield* members.create({ payload: member });
+        yield* members.create({ payload: { ...member, id: "sam", name: "Sam" } });
+
+        for (const id of ["first", "second", "duplicate", "skipped"]) {
+          yield* tasks.create({ payload: { ...details, id } });
+        }
+
+        yield* tasks.create({ payload: { ...details, id: "shared", completion: "any" } });
+
+        yield* at("2026-03-08T07:55:00Z");
+        yield* finish("first");
+        yield* check("2026-03-07", 1, 1, true);
+
+        yield* at("2026-03-09T06:55:00Z");
+        yield* check("2026-03-08", 1, 1, false);
+        yield* finish("second");
+        yield* finish("duplicate");
+        yield* check("2026-03-08", 2, 2, true);
+        assert.isTrue(
+          (yield* taskRecognition.list({ query: {} })).every((row) => row.starredAt === null),
+        );
+
+        yield* at("2026-03-09T07:00:00Z");
+        yield* finish("skipped", "skipped");
+        yield* finish("shared");
+        yield* check("2026-03-09", 2, 2, false);
+        const { streaks } = yield* tasks.streaks({ query: board });
+        assert.deepEqual(streaks[1], {
+          memberId: "sam",
+          current: 0,
+          best: 0,
+          todayQualified: false,
+        });
+        assert.deepEqual((yield* tasks.streaks({ query: zone })).streaks, streaks);
+
+        yield* tasks.undo({ query: { ...query, taskId: "second", occurrenceKey: "once" } });
+        yield* check("2026-03-09", 2, 2, false);
+        yield* tasks.undo({ query: { ...query, taskId: "duplicate", occurrenceKey: "once" } });
+        yield* check("2026-03-09", 0, 1, false);
+        yield* finish("second");
+        yield* check("2026-03-09", 1, 1, true);
+        yield* at("2026-03-11T07:00:00Z");
+        yield* check("2026-03-11", 0, 1, false);
+
+        yield* members.remove({ params: { memberId: ada.id }, query: { version: ada.version } });
+        yield* members.create({ payload: { ...member, name: "New Ada" } });
+        yield* check("2026-03-11", 0, 0, false);
+      }),
+    );
+
     it.effect(
       "lists only done personal slots and binds approval to every part of their identity",
       () =>

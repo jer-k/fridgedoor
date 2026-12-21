@@ -323,6 +323,15 @@ test.describe("shared workerd roster", () => {
         ).ok(),
       ).toBe(true);
 
+      const streaks = async () => {
+        const response = await request.get("/api/task-streaks", { params: { ...zone, memberId } });
+        expect(response.status()).toBe(200);
+
+        return (await response.json()).streaks;
+      };
+
+      expect(await streaks()).toEqual([{ memberId, current: 1, best: 1, todayQualified: true }]);
+
       const [candidate] = await (
         await request.get("/api/task-recognition", { params: { taskId } })
       ).json();
@@ -364,6 +373,7 @@ test.describe("shared workerd roster", () => {
       });
 
       expect(undone.status()).toBe(204);
+      expect(await streaks()).toEqual([{ memberId, current: 0, best: 0, todayQualified: false }]);
       expect(await (await request.get(accountPath)).json()).toMatchObject({
         balance: { earned: 0, spent: 1, available: 0, shortfall: 1 },
       });
