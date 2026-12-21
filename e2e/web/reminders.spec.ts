@@ -950,7 +950,18 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
       await expect(choose).toBeEnabled();
 
       if (arrival !== "settings") await expect(save).toBeVisible();
-      await page.evaluate(() => {
+      await expect(page.getByText("Your household has no members yet.")).toBeVisible();
+      await expect(page.getByText("Your household has no calendars yet.")).toBeVisible();
+      await expect(page.getByText("No countdowns yet.")).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Home layout" })).toBeEnabled();
+
+      await expect(page.getByRole("button", { name: "Save time zone" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "System", exact: true })).toBeEnabled();
+      await expect(page.getByRole("switch", { name: "Enable dim clock" })).toBeEnabled();
+      await expect(page.getByRole("switch", { name: "Enable demo slideshow" })).toBeEnabled();
+
+      await page.evaluate(async () => {
+        await document.fonts.ready;
         document.documentElement.style.setProperty("overflow-anchor", "none");
       });
       await choose.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
@@ -959,6 +970,14 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
       if (bounds === null) throw new Error("No chooser button");
       const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
 
+      const hitsChooser = () =>
+        choose.evaluate(
+          (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
+          point,
+        );
+
+      expect(await hitsChooser()).toBe(true);
+
       if (input !== null)
         await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
       else {
@@ -966,14 +985,10 @@ for (const arrival of ["settings", "inbox", "touch", "scroll", "blur"] as const)
         await page.mouse.down();
       }
 
+      expect(await hitsChooser()).toBe(true);
       respond.resolve();
       await expect(arrival === "settings" ? save : due).toBeAttached();
-      expect(
-        await choose.evaluate(
-          (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
-          point,
-        ),
-      ).toBe(true);
+      expect(await hitsChooser()).toBe(true);
 
       const height = () =>
         due.evaluate((label) => label.closest(".reminder-center")?.getBoundingClientRect().height);
