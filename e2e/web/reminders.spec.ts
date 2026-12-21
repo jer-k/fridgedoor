@@ -278,7 +278,8 @@ test("distinguishes same-title times and leaves controls reachable on a busy nar
   const editor = page.getByRole("dialog", { name: "Add task", exact: true });
 
   await expect(editor).toBeVisible();
-  await editor.getByRole("button", { name: "Close", exact: true }).tap();
+  await editor.getByRole("button", { name: "Cancel", exact: true }).tap();
+  await expect(editor).toHaveCount(0);
 
   const localDay = new Intl.DateTimeFormat("en-US", {
     calendar: "gregory",
