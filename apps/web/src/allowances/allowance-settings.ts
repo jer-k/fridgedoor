@@ -66,6 +66,25 @@ type Model = typeof Model.Type;
 
 const heading = Html.ref("AllowanceHeading", "h2");
 
+/** A peer can settle the review and remove its trigger before the dialog closes. */
+const RestoreAllowanceFocus = Mount.make(
+  "RestoreAllowanceFocus",
+  { args: { open: Schema.Boolean, triggerId: Schema.NullOr(Schema.String) } },
+  (title: HTMLHeadingElement, _, changes) =>
+    Stream.runForEach(changes, ({ open, triggerId }) =>
+      Effect.sync(() => {
+        if (open || triggerId === null) return;
+        const doc = title.ownerDocument;
+        const trigger = doc.getElementById(triggerId);
+
+        if (trigger && !trigger.matches(":disabled")) return;
+        queueMicrotask(() => {
+          if (title.isConnected && doc.activeElement === doc.body) title.focus();
+        });
+      }),
+    ).pipe(Effect.as(Component.noop)),
+);
+
 const GuardAllowancePress = Mount.makeStream(
   "GuardAllowancePress",
   {},
@@ -1008,7 +1027,13 @@ function allowanceView(h: AllowanceView, model: Model) {
     .attr("data-density", wall ? "wall" : undefined)
     .children(
       h.div.class("allowance-heading").children(
-        h.h2.ref(heading).attr("tabindex", "-1").children("Allowances"),
+        h.h2
+          .ref(heading)
+          .attr("tabindex", "-1")
+          .onMount(
+            RestoreAllowanceFocus({ open: model.draft !== null, triggerId: model.triggerId }),
+          )
+          .children("Allowances"),
         h.button
           .class("editor-button")
           .attrs({

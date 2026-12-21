@@ -105,6 +105,10 @@ test("reviews and retries an allowance posting before recording a separate payme
     expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
 
+  const spaced = button(`Edit bonus for ${choreTitle} · Chore ${otherTask.id}`);
+  await spaced.press("Enter");
+  await button("Close").press("Enter");
+  await expect(spaced).toBeFocused();
   await button(`Edit bonus for ${choreTitle} · Chore dishes`).press("Enter");
   await expect(page.getByRole("dialog").getByText("Chore dishes", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Amount" }).fill("2.50");
@@ -366,4 +370,47 @@ test("requires a fresh touch after opening the approval dialog @phone", async ({
   await confirm.tap();
   await expect(page.getByText("Selected earnings approved.")).toBeVisible();
   expect(approvals).toHaveLength(1);
+});
+
+test("returns focus to Allowances when a peer settles an open confirmation @pg", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await setup(request, origin);
+  await setBonus(request, origin, task.id);
+  await complete(request, origin);
+  const peer = await page.context().newPage();
+
+  const review = async (tab: typeof page) => {
+    await tab.goto(origin + "/settings");
+    const button = (name: string) => tab.getByRole("button", { name, exact: true });
+    await button("Manage allowances").click();
+    await tab.getByRole("checkbox", { name: new RegExp(choreTitle) }).check();
+    await button("Review selected earnings").press("Enter");
+    await expect(button("Confirm approval")).toBeVisible();
+
+    return button;
+  };
+
+  const first = await review(page);
+  const second = await review(peer);
+  await second("Confirm approval").press("Enter");
+  await expect(peer.getByText("Selected earnings approved.")).toBeVisible();
+  await peer.close();
+  await page.bringToFront();
+  await expect(page.getByText("No earnings are waiting for approval.")).toBeVisible();
+  await first("Close").press("Enter");
+  const title = page.getByRole("heading", { name: "Allowances", exact: true });
+  await expect(title).toBeFocused();
+  await page.route("**/api/allowance-payments", async (route) => {
+    await expect(await route.fetch()).toBeOK();
+    await route.abort();
+  });
+  await first("Mark paid for Ada Rose").press("Enter");
+  await first("Confirm paid").press("Enter");
+  await expect(first("Retry same request")).toBeVisible();
+  await first("Close").press("Enter");
+  await expect(title).toBeFocused();
+  await expect(first("Mark paid for Ada Rose")).toHaveCount(0);
 });
