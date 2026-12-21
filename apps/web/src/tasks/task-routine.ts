@@ -107,15 +107,16 @@ const routineQueries = [ListMembers, GetTaskRoutine, ReadTaskStreaks];
 
 const sameWriteScope = Schema.toEquivalence(WriteScope);
 
+/** Acquire before the preflight read. The pending subscription keeps the block through refetch. */
+const holdNavigation = Effect.serviceOption(Router.Router).pipe(
+  Effect.flatMap((router) =>
+    Option.isSome(router) ? router.value.block("task-routine-write") : Effect.void,
+  ),
+);
+
 const protectRoutineWrite = Subscription.make(
   "task-routine-write",
-  Stream.callback<never>(() =>
-    Effect.serviceOption(Router.Router).pipe(
-      Effect.flatMap((router) =>
-        Option.isSome(router) ? router.value.block("task-routine-write") : Effect.void,
-      ),
-    ),
-  ),
+  Stream.callback<never>(() => holdNavigation),
 );
 
 export class RefreshRoutine extends Command.Service<RefreshRoutine>()("tasks/RefreshRoutine", {
@@ -136,6 +137,7 @@ export class WriteRoutineStep extends Command.Service<WriteRoutineStep>()(
   static readonly layer = this.toLayer(
     Effect.map(TasksApi, (api) =>
       Effect.fnUntraced(function* (action) {
+        yield* holdNavigation;
         const { memberId, day, timeZone, status, observed } = action;
 
         const write = Effect.gen(function* () {
@@ -246,7 +248,10 @@ const Routine = Html.component({
 });
 
 export const TaskRoutineNoDeps = Routine.make({
-  init: () => ({ memberId: null, pending: null, error: null, rejectedTimeZone: null }),
+  init: ($) =>
+    $.set({ memberId: null, pending: null, error: null, rejectedTimeZone: null }).run(
+      RefreshRoutine.make(),
+    ),
   update: {
     PickedMember: ($, { memberId }) =>
       $.model.memberId !== null ||
@@ -352,9 +357,6 @@ export const TaskRoutineNoDeps = Routine.make({
   },
   subscriptions: ({ model }) => [
     model.pending !== null && protectRoutineWrite,
-    Subscription.make("opened-routine", true, () =>
-      Stream.make(TaskRoutineMessage.RequestedRefresh()),
-    ),
     HtmlSubscription.onVisibility((visible) =>
       visible ? TaskRoutineMessage.RequestedRefresh() : undefined,
     ),
@@ -597,6 +599,14 @@ export const TaskRoutineNoDeps = Routine.make({
               .class("editor-button")
               .attr("type", "button")
               .attr("aria-disabled", busy ? "true" : undefined)
+              .on(
+                "keydown",
+                ({ key, repeat }) =>
+                  repeat && (key === "Enter" || key === " ")
+                    ? TaskRoutineMessage.IgnoredRepeat()
+                    : undefined,
+                { preventDefault: true },
+              )
               .on(
                 "click",
                 busy

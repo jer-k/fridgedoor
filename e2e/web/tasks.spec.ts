@@ -842,7 +842,7 @@ test("requires a fresh routine action when the displayed revisions change", asyn
   await page.goto(`${origin}/tasks?view=by-time-of-day`);
   await page.getByRole("tab", { name: "My routine", exact: true }).tap();
   const routine = page.getByRole("tabpanel", { name: "My routine" });
-  const heading = routine.getByRole("heading", { name: "Today’s routine" });
+  const heading = routine.getByRole("heading", { name: "Today’s routine", exact: true });
 
   const today = page
     .getByRole("navigation", { name: "Main navigation" })
@@ -1800,14 +1800,14 @@ test.describe("timed routine steps", () => {
     ).toBeOK();
 
     for (const [position, { title, part, clock }] of [
-      { title: "Fill the bowl", part: "morning", clock: "10:45" },
-      { title: "Walk the dog", part: null, clock: "17:30" },
+      { title: "Fill the bowl", part: "morning", clock: "13:45" },
+      { title: "Walk the dog", part: null, clock: "20:30" },
       { title: "Put away toys", part: null, clock: null },
     ].entries()) {
       const due =
         clock === null
           ? undefined
-          : ZonedValue.make({ value: `${date}T${clock}:00`, timeZone: "America/Los_Angeles" });
+          : ZonedValue.make({ value: `${date}T${clock}:00`, timeZone: "America/New_York" });
 
       await expect(
         await request.post(origin + "/api/tasks", {
@@ -1830,13 +1830,15 @@ test.describe("timed routine steps", () => {
     await page.getByRole("button", { name: "Ada", exact: true }).click();
     await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
     await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
-    await page.getByRole("button", { name: "Mark Fill the bowl done" }).press("Enter");
+    const mark = page.getByRole("button", { name: "Mark Fill the bowl done" });
+    await expect(mark).toBeEnabled();
+    await mark.press("Enter");
     await expect(page.getByText("Morning · 10:45 AM · Done")).toBeVisible();
     await expect(page.getByText("Do now · 5:30 PM")).toBeVisible();
     await expect(page.getByText("Up next · Anytime")).toBeVisible();
-    await page
-      .getByRole("button", { name: "Undo Fill the bowl (Morning · 10:45 AM)" })
-      .press("Enter");
+    const undo = page.getByRole("button", { name: "Undo Fill the bowl (Morning · 10:45 AM)" });
+    await expect(undo).toBeEnabled();
+    await undo.press("Enter");
     await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
   });
 });
