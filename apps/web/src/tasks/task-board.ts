@@ -673,7 +673,6 @@ type BoardHtml = Html.H<typeof TaskBoardMessage.Type>;
 interface RowContext {
   readonly viewId: string;
   readonly sectionId: string;
-  readonly layout: TaskView["layout"];
   readonly byId: ReadonlyMap<string, typeof Member.Type>;
   readonly observedOccurrence: VersionedTaskOccurrence | undefined;
   readonly openMenu: string | null;
@@ -729,7 +728,7 @@ const SlotControls = (
   current: Slot,
   row: BoardRow,
   context: RowContext,
-  inline: boolean,
+  first: boolean,
 ) => {
   const { viewId, sectionId, byId, openMenu, day, busySlots, source } = context;
   const { occurrence, credit } = row;
@@ -789,98 +788,96 @@ const SlotControls = (
       "data-state": current.status,
     })
     .children(
-      inline ? null : SlotDetails(h, current, row, context),
-      h.div.attr("data-part", "task-slot-actions").children(
-        h.button
-          .attrs({
-            type: "button",
-            "data-part": "task-toggle",
-            "data-completion-action": JSON.stringify([menuId, slot.target, isDone, observed]),
-            "aria-label": isDone
-              ? `Undo ${label}`
-              : `Mark ${title} done${memberSuffix}${daySuffix}`,
-            "aria-pressed": isDone ? "true" : "false",
-          })
-          .disabled(isSkipped || isMissed || busy || observed === undefined)
-          .on("click", () =>
-            observed === undefined
-              ? undefined
-              : TaskBoardMessage.ClickedDoneToggle({ slot, pressed: isDone, observed }),
-          )
-          .children(
-            h.span
-              .attrs({ "data-part": "task-check", "aria-hidden": "true" })
-              .style({ "--task-check-fill": assigned?.colour }),
-          ),
-        menuItems.length === 0
-          ? null
-          : Menu(h, {
-              key: menuId,
-              props: {
-                open: menuOpen,
-                items: menuItems,
-                disabled: busy,
-              },
-              onEmit: {
-                RequestedOpen: () => TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
-                RequestedClose: () => TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
-                Picked: ({ value }) => {
-                  if (value === "undo" || value === "skipped") {
-                    return completion?.value === value
-                      ? TaskBoardMessage.PickedTaskMenuAction({
-                          slot,
-                          status: value,
-                          observed: completion.observed,
-                        })
-                      : undefined;
-                  }
+      first
+        ? null
+        : h.div.attr("data-part", "task-detail").children(SlotDetails(h, current, row, context)),
+      h.button
+        .attrs({
+          type: "button",
+          "data-part": "task-toggle",
+          "data-completion-action": JSON.stringify([menuId, slot.target, isDone, observed]),
+          "aria-label": isDone ? `Undo ${label}` : `Mark ${title} done${memberSuffix}${daySuffix}`,
+          "aria-pressed": isDone ? "true" : "false",
+        })
+        .disabled(isSkipped || isMissed || busy || observed === undefined)
+        .on("click", () =>
+          observed === undefined
+            ? undefined
+            : TaskBoardMessage.ClickedDoneToggle({ slot, pressed: isDone, observed }),
+        )
+        .children(
+          h.span
+            .attrs({ "data-part": "task-check", "aria-hidden": "true" })
+            .style({ "--task-check-fill": assigned?.colour }),
+        ),
+      menuItems.length === 0
+        ? null
+        : Menu(h, {
+            key: menuId,
+            props: {
+              open: menuOpen,
+              items: menuItems,
+              disabled: busy,
+            },
+            onEmit: {
+              RequestedOpen: () => TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
+              RequestedClose: () => TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
+              Picked: ({ value }) => {
+                if (value === "undo" || value === "skipped") {
+                  return completion?.value === value
+                    ? TaskBoardMessage.PickedTaskMenuAction({
+                        slot,
+                        status: value,
+                        observed: completion.observed,
+                      })
+                    : undefined;
+                }
 
-                  return source === null
-                    ? undefined
-                    : TaskBoardMessage.PickedMove({ source, sectionId: value });
-                },
-                Highlighted: () => undefined,
-                RequestedQuery: () => undefined,
-                Settled: () => undefined,
+                return source === null
+                  ? undefined
+                  : TaskBoardMessage.PickedMove({ source, sectionId: value });
               },
-              view: (menu) =>
-                h.div(
+              Highlighted: () => undefined,
+              RequestedQuery: () => undefined,
+              Settled: () => undefined,
+            },
+            view: (menu) =>
+              h.div.attr("data-part", "task-slot-menu").children(
+                menu
+                  .trigger({ element: h.button })
+                  .attrs({
+                    "aria-label": `Actions for ${label}`,
+                    "data-part": "task-menu-trigger",
+                  })
+                  .children("⋯"),
+                menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
                   menu
-                    .trigger({ element: h.button })
-                    .attrs({
-                      "aria-label": `Actions for ${label}`,
-                      "data-part": "task-menu-trigger",
-                    })
-                    .children("⋯"),
-                  menu.positioner(h.div.attr("data-part", "task-menu-positioner")).children(
-                    menu
-                      .popup(h.div)
-                      .attr("data-part", "task-menu")
-                      .children(
-                        menuItems.map(({ value, label }) => {
-                          const action =
-                            value === completion?.value
-                              ? { status: completion.value, label, observed: completion.observed }
-                              : source === null
-                                ? undefined
-                                : { source, sectionId: value };
+                    .popup(h.div)
+                    .attr("data-part", "task-menu")
+                    .children(
+                      menuItems.map(({ value, label }) => {
+                        const action =
+                          value === completion?.value
+                            ? { status: completion.value, label, observed: completion.observed }
+                            : source === null
+                              ? undefined
+                              : { source, sectionId: value };
 
-                          return menu
-                            .item({ element: h.div.key(value), value })
-                            .attr("data-part", "task-menu-item")
-                            .attr(
-                              taskMenuTouchAttribute,
-                              menuOpen && action !== undefined
-                                ? JSON.stringify({ viewId, sectionId, slot, action })
-                                : undefined,
-                            )
-                            .children(label);
-                        }),
-                      ),
-                  ),
+                        return menu
+                          .item({ element: h.div.key(value), value })
+                          .attr("data-part", "task-menu-item")
+                          .attr(
+                            taskMenuTouchAttribute,
+                            menuOpen && action !== undefined
+                              ? JSON.stringify({ viewId, sectionId, slot, action })
+                              : undefined,
+                          )
+                          .children(label);
+                      }),
+                    ),
                 ),
-            }),
-      ),
+              ),
+          }),
     );
 };
 
@@ -889,7 +886,6 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
   const { title, icon, due, dueInstant } = occurrence;
   const finished = slots.every(({ status }) => status === "done" || status === "skipped");
   const missed = slots.every(({ status }) => status === "missed");
-  const inline = context.layout === "columns" && slots.length === 1;
   const firstSlot = slots[0];
   const { source, dragArea, landing } = context;
   const id = JSON.stringify(source);
@@ -926,38 +922,37 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
       "data-task-row-id": occurrence.id,
       "data-task-drop": marked ? (landing.after ? "after" : "before") : undefined,
       "data-state": missed ? "missed" : finished ? "finished" : "open",
-      "data-inline-controls": inline ? "" : undefined,
     })
     .children(
-      h.div.attr("data-part", "task-summary").children(
-        grip,
-        h.div.attr("data-part", "task-description").children(
+      h.div.attr("data-part", "task-description").children(
+        h.div.attr("data-part", "task-heading").children(
+          h.button
+            .attrs({
+              "data-part": "task-title",
+              "aria-haspopup": "dialog",
+              type: "button",
+            })
+            .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
+            .children(title),
           icon === undefined
             ? null
             : h.span.attrs({ "data-part": "task-icon", "aria-hidden": "true" }).children(icon),
-          h.div(
-            h.button
-              .attrs({
-                "data-part": "task-title",
-                "aria-haspopup": "dialog",
-                type: "button",
-              })
-              .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
-              .children(title),
-            h.div
-              .attr("data-part", "task-detail")
-              .children(
-                context.day === null ? null : h.span(context.day),
-                time,
-                late ? h.span.attr("data-task-marker", "late").children("Late") : null,
-                inline && firstSlot !== undefined ? SlotDetails(h, firstSlot, row, context) : null,
-              ),
-          ),
         ),
+        h.div
+          .attr("data-part", "task-detail")
+          .children(
+            context.day === null ? null : h.span(context.day),
+            time === null ? null : h.span.attr("data-part", "task-time").children(time),
+            late ? h.span.attr("data-task-marker", "late").children("Late") : null,
+            firstSlot === undefined ? null : SlotDetails(h, firstSlot, row, context),
+          ),
       ),
       h.div
         .attr("data-part", "task-slots")
-        .children(slots.map((current) => SlotControls(h, current, row, context, inline))),
+        .children(
+          slots.map((current, index) => SlotControls(h, current, row, context, index === 0)),
+        ),
+      grip,
     );
 };
 
@@ -1307,7 +1302,6 @@ export const TaskBoardNoDeps = Board.make({
                               {
                                 viewId: view.id,
                                 sectionId: section.id,
-                                layout: view.layout,
                                 byId,
                                 observedOccurrence: board.observedOccurrences.get(
                                   row.occurrence.id,
