@@ -90,6 +90,10 @@ For ordinary task-board writes, omit `expectedPersonalSlot`. A PUT can use
 
 ## Personal chore streaks
 
+My routine shows the selected member’s current streak, best streak and whether
+today qualified. Open **Household streaks** on the Tasks board to see the same
+information for every member.
+
 Read `GET /api/task-streaks` with the board's IANA `timeZone`. Use the
 household's configured zone, or the selected device's zone if unset. Send
 `memberId` to read one current member, or omit it for all current household
