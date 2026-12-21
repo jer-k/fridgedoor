@@ -75,11 +75,11 @@ const RestoreAllowanceFocus = Mount.make(
       Effect.sync(() => {
         if (open || triggerId === null) return;
         const doc = title.ownerDocument;
-        const trigger = doc.getElementById(triggerId);
-
-        if (trigger && !trigger.matches(":disabled")) return;
         queueMicrotask(() => {
-          if (title.isConnected && doc.activeElement === doc.body) title.focus();
+          if (!title.isConnected || doc.activeElement !== doc.body) return;
+          const trigger = doc.getElementById(triggerId);
+          const target = trigger && !trigger.matches(":disabled") ? trigger : title;
+          target.focus();
         });
       }),
     ).pipe(Effect.as(Component.noop)),

@@ -397,12 +397,27 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   const second = await review(peer);
   await second("Confirm approval").press("Enter");
   await expect(peer.getByText("Selected earnings approved.")).toBeVisible();
-  await peer.close();
   await page.bringToFront();
   await expect(page.getByText("No earnings are waiting for approval.")).toBeVisible();
   await first("Close").press("Enter");
   const title = page.getByRole("heading", { name: "Allowances", exact: true });
   await expect(title).toBeFocused();
+  const pay = first("Mark paid for Ada Rose");
+  await pay.press("Enter");
+  await second("Mark paid for Ada Rose").press("Enter");
+  await second("Confirm paid").press("Enter");
+  await expect(peer.getByText("Payment recorded.")).toBeVisible();
+  await expect(page.getByText("Mark paid", { exact: true })).toHaveCount(0);
+  await peer.getByText("Allowance history", { exact: true }).click();
+  await peer.getByRole("button", { name: /^Correct Payment for/ }).press("Enter");
+  await peer.getByRole("textbox", { name: "Reason" }).fill("Recorded on the wrong day");
+  await second("Confirm correction").press("Enter");
+  await expect(peer.getByText("Correction recorded.")).toBeVisible();
+  await peer.close();
+  await page.bringToFront();
+  await expect(page.getByText("Mark paid", { exact: true })).toBeVisible();
+  await first("Close").press("Enter");
+  await expect(pay).toBeFocused();
   await page.route("**/api/allowance-payments", async (route) => {
     await expect(await route.fetch()).toBeOK();
     await route.abort();
