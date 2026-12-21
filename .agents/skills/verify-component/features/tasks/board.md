@@ -79,6 +79,7 @@ log should show one completion result per write and one selection per menu choic
 
 ```sh
 b tap --role button --name 'Board view: By person'
+b clock run 250
 b tap --role menuitemradio --name 'By time of day'
 b expect --role button --name 'Board view: By time of day'
 b expect --role heading --name Morning
@@ -87,6 +88,7 @@ l expect-entry "$(last PickedBoardView)" --message viewId=by-time-of-day \
 l expect-state --path /TaskBoardExample --model viewId=by-time-of-day
 snap by-time-of-day
 b tap --role button --name 'Board view: By time of day'
+b clock run 250
 b tap --role menuitemradio --name 'By person'
 b expect --role button --name 'Board view: By person'
 b expect --role heading --name Ada
