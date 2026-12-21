@@ -210,6 +210,10 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
       settings.getByRole("checkbox", { name: "Enable reminders on this display" }),
     ).toBeEnabled();
     await expect(settings).toBeFocused();
+    const checkbox = settings.getByRole("checkbox", { name: "Enable reminders on this display" });
+    const focused = await checkbox.boundingBox();
+    await checkbox.focus();
+    expect(await checkbox.boundingBox()).toEqual(focused);
   } finally {
     respond.resolve();
   }
@@ -690,10 +694,12 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     const bounds = await button.boundingBox();
 
     if (bounds === null) throw new Error("Missing reminder action");
-    const activeReads = reads.length;
-    await page.clock.runFor(25_000);
-    await expect.poll(() => reads.length).toBeGreaterThan(activeReads);
-    await page.clock.runFor(100_000);
+    const activePoll = page.waitForResponse(
+      (response) => response.url().startsWith(display + "/reminders?") && response.ok(),
+    );
+    await page.clock.fastForward(25_000);
+    await activePoll;
+    await page.clock.fastForward(123_000);
     await expect(wake).toBeVisible();
     await expect(page.locator(".reminder-items")).toHaveCount(0);
     const pausedReads = reads.length;
@@ -704,6 +710,25 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     await expect(button).toBeVisible();
     expect(reads.length).toBeGreaterThan(pausedReads);
     expect(actions).toEqual([]);
+
+    if (mode === "screensaver") {
+      await expect(page.locator('[data-screensaver-timers="clear"]')).toHaveCount(1);
+      await button.focus();
+      const poll = page.waitForResponse(
+        (response) => response.url().startsWith(display + "/reminders?") && response.ok(),
+      );
+      await page.clock.fastForward(25_000);
+      await poll;
+      await expect(button).toBeFocused();
+      await page.clock.fastForward(123_000);
+      await expect(wake).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(wake).toBeHidden();
+      await expect(button).toBeVisible();
+      await expect(page.getByRole("complementary", { name: "Reminders" })).toBeFocused();
+      expect(actions).toEqual([]);
+    }
+
     await page.clock.runFor(1000);
     await button.tap();
     await expect(button).toHaveCount(0);

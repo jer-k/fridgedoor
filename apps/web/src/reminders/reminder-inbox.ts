@@ -270,6 +270,8 @@ export const ReminderInboxNoDeps = Html.component({
     return h.aside
       .class("reminder-inbox")
       .attrs({
+        id: h.id("reminder-inbox"),
+        "data-screensaver-return": "",
         "aria-label": "Reminders",
         "data-density": h.props.wall ? "wall" : undefined,
         "data-empty": visible ? undefined : "",

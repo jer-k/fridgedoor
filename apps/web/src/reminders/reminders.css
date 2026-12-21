@@ -13,9 +13,12 @@
   margin: 0;
 }
 
-.reminder-settings:focus-visible,
 .reminder-inbox:focus-visible {
   padding: 0.5rem;
+}
+
+.reminder-settings:focus-visible,
+.reminder-inbox:focus-visible {
   outline: 2px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }

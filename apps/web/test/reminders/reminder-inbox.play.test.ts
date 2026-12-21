@@ -155,6 +155,14 @@ it.effect("preserves an exact retry through a pause and can recover with a read 
     yield* TestClock.adjust("3 seconds");
     yield* settle;
     expect(root.querySelector(".reminder-action-status")?.textContent).toBe("");
+    mounted.send(ReminderInboxMessage.FinishedAction({ retry: null, notice: "stale" }));
+    yield* settle;
+    yield* TestClock.adjust("3 seconds");
+    yield* settle;
+    expect(root.querySelector(".reminder-action-status")?.textContent).toContain("expired");
+    yield* TestClock.adjust("7 seconds");
+    yield* settle;
+    expect(root.querySelector(".reminder-action-status")?.textContent).toBe("");
     expect(
       root
         .querySelector<HTMLButtonElement>('button[aria-label="Dismiss Feed the cat"]')

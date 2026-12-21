@@ -77,7 +77,7 @@ export const GuardReminderPress = Mount.make("GuardReminderPress", {}, (root: HT
           button.getAttribute("data-reminder-action") === start.identity &&
           button.getAttribute("aria-disabled") !== "true"
         ) {
-          if (start.identity !== null)
+          if (start.button.matches("button"))
             previous = { x: event.clientX, y: event.clientY, at: event.timeStamp };
 
           return;
