@@ -4,6 +4,7 @@ import { Task } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { MembersApi, TaskRecognitionApi, TasksApi } from "../services/api.ts";
+import { retryFailedRead } from "./retry-failed-read.ts";
 
 const RecognitionReview = Schema.Struct({
   completions: Schema.Array(TaskRecognition),
@@ -20,7 +21,12 @@ export class RecognitionReadFailed extends Schema.TaggedError<
 
 export class GetRecognitionReview extends Query.Service<GetRecognitionReview>()(
   "household/GetRecognitionReview",
-  { success: RecognitionReview, error: RecognitionReadFailed, staleTime: 0 },
+  {
+    success: RecognitionReview,
+    error: RecognitionReadFailed,
+    staleTime: 0,
+    refetchInterval: retryFailedRead,
+  },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(

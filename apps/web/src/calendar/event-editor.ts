@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import {
   CheckSeriesOccurrence,
   GetStoredEvent,
@@ -181,7 +182,7 @@ export const EditLocalEventActionNoDeps = Html.component({
   view: (h) => {
     const { stored, checked } = h.queries;
 
-    if (AsyncResult.isFailure(checked) && !checked.waiting) {
+    if (AsyncResult.isFailure(checked)) {
       return h.span
         .attr("role", "status")
         .children("Couldn’t load repeat editing. Reload Calendar to try again.");
@@ -190,7 +191,7 @@ export const EditLocalEventActionNoDeps = Html.component({
     if (editTarget(h.props, stored, checked) === undefined) return h.span();
 
     return Button(h, {
-      props: { disabled: stored.waiting || checked.waiting, focusableWhenDisabled: true },
+      props: { disabled: readWaiting(stored) || readWaiting(checked), focusableWhenDisabled: true },
       onPress: EditActionMessage.PressedEdit(),
     })
       .class("calendar-action")

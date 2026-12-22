@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { Query } from "effect/ui";
 import { DisplayAppearanceClient } from "../display/display-appearance.ts";
 import { DisplayReadFailed } from "../display/display-preferences.ts";
+import { retryDisplayRead } from "./retry-failed-read.ts";
 
 export class GetDisplayAppearance extends Query.Service<GetDisplayAppearance>()(
   "display/GetDisplayAppearance",
@@ -11,6 +12,7 @@ export class GetDisplayAppearance extends Query.Service<GetDisplayAppearance>()(
     success: DisplayAppearance,
     error: DisplayReadFailed,
     staleTime: "0 seconds",
+    refetchInterval: retryDisplayRead,
   },
 ) {
   static readonly layer = this.toLayer(

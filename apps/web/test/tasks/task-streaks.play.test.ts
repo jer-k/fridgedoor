@@ -1,5 +1,5 @@
 import { BoardReadFailed } from "#queries/task-board";
-import { it } from "@effect/vitest";
+import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer, Queue, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
@@ -16,31 +16,53 @@ import {
 } from "./board-fixtures.ts";
 import { streakReads, streakSnapshot, TaskStreakCases } from "./task-streaks.cases.ts";
 
-it.effect("keeps retry focused while loading and focuses the recovered streak heading", () =>
+it.effect("keeps the error and retry focus through automatic attempts and a manual retry", () =>
   Effect.gen(function* () {
     const recovered = yield* Deferred.make<void>();
-    let failed = true;
+    let attempts = 0;
+    let failing = true;
 
     const layer = streakReads((query) =>
-      failed
-        ? Effect.fail(new BoardReadFailed())
-        : Deferred.await(recovered).pipe(Effect.as(streakSnapshot(query))),
+      Effect.suspend(() => {
+        attempts++;
+
+        return failing
+          ? Effect.sleep("1 second").pipe(Effect.andThen(Effect.fail(new BoardReadFailed())))
+          : Deferred.await(recovered).pipe(Effect.as(streakSnapshot(query)));
+      }),
     );
 
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TaskStreaksNoDeps, TaskStreakCases.defaults.props);
       const retry = HtmlLocator.role("button", { name: "Retry streaks" });
       const heading = HtmlLocator.role("heading", { name: "Chore streak" });
+      const error = Locator.text("Couldn’t load chore streaks.", { exact: true });
+      const loading = Locator.text("Loading chore streaks…", { exact: true });
+      const manual = Locator.text("Retrying chore streaks…", { exact: true });
 
-      yield* play.expect(HtmlLocator.role("status")).toHaveText("Couldn’t load chore streaks.");
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(error).toExist();
       yield* play.focus(retry);
-      failed = false;
+
+      for (const attempt of [2, 3]) {
+        yield* TestClock.adjust("5 seconds");
+        expect(attempts).toBe(attempt);
+        yield* play.expect(error).toExist();
+        yield* play.expect(loading).toBeAbsent();
+        yield* play.expect(manual).toBeAbsent();
+        yield* play.expect(retry).toHaveAttribute("aria-disabled", false);
+        yield* play.expect(retry).toBeFocused();
+        yield* TestClock.adjust("1 second");
+      }
+
+      failing = false;
       yield* play.click(retry);
-      yield* play.expect(retry).toHaveAttribute("aria-disabled", "true");
+      yield* play.expect(manual).toExist();
       yield* play.expect(retry).toBeFocused();
       yield* Deferred.succeed(recovered, undefined);
       yield* play.expect(Locator.text("Qualified", { exact: true })).toExist();
       yield* play.expect(heading).toBeFocused();
+      yield* play.expect(manual).toBeAbsent();
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(TestHost.layer())),
 );

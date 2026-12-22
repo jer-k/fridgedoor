@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { SectionHeader } from "#components/section-header";
 import { ListMembers } from "#queries/list-members";
 import { GetMemberRewards, ListRewardReceipts, ListRewards } from "#queries/rewards";
@@ -1273,7 +1274,7 @@ function RewardsView(h: RewardsH, model: Model) {
     reviewing &&
     reviewIsCurrent(redemption.review, settled(h.queries.account), settled(h.queries.catalog));
 
-  const checkingReview = h.queries.account.waiting || h.queries.catalog.waiting;
+  const checkingReview = readWaiting(h.queries.account) || readWaiting(h.queries.catalog);
 
   const reviewReadFailed =
     AsyncResult.isFailure(h.queries.account) || AsyncResult.isFailure(h.queries.catalog);

@@ -87,30 +87,35 @@ it.effect("shows archived goals and shortfalls while browsing only active catalo
   }),
 );
 
-it.effect("hides stale readings and skips celebrations across a failure or member recreation", () =>
-  Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
-    scene.loaded("account", progressAccount);
-    scene.loadFailed("account", new RewardsReadFailed());
-    scene.expect(progress).toBeAbsent();
-    scene.expect(HtmlLocator.role("button", { name: "Refresh rewards" })).toExist();
+it.effect(
+  "keeps the last balance through a transient failure and skips celebrations across a failure or member recreation",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
+      scene.loaded("account", progressAccount);
+      scene.loadFailed("account", new RewardsReadFailed());
+      scene.expect(progress).toHaveAttribute("value", "2");
+      scene.expect(HtmlLocator.role("button", { name: "Refresh rewards" })).toExist();
 
-    scene.loaded("account", reachedAccount);
-    scene.expect(celebrating).toBeAbsent();
-    scene.loaded("account", progressAccount);
-    scene.loaded("account", { ...reachedAccount, memberIncarnation: "ada-recreated" });
-    scene.expect(goalReached).toExist();
-    scene.expect(celebrating).toBeAbsent();
+      scene.loaded("account", reachedAccount);
+      scene.expect(celebrating).toBeAbsent();
+      scene.loaded("account", progressAccount);
+      scene.loaded("account", { ...reachedAccount, memberIncarnation: "ada-recreated" });
+      scene.expect(goalReached).toExist();
+      scene.expect(celebrating).toBeAbsent();
 
-    scene.loaded("account", { ...reachedAccount, memberId: "max" });
-    scene.expect(goalReached).toBeAbsent();
+      scene.loaded("account", { ...reachedAccount, memberId: "max" });
+      scene.expect(goalReached).toBeAbsent();
 
-    scene.loaded("account", progressAccount).loaded("account", reachedAccount);
-    scene.expect(celebrating).toExist();
-    scene.loadFailed("account", new RewardsReadFailed());
-    scene.expect(celebrating).toBeAbsent();
-    scene.expect(goalReached).toBeAbsent();
-  }),
+      scene.loaded("account", progressAccount).loaded("account", reachedAccount);
+      scene.expect(celebrating).toExist();
+      scene.loadFailed("account", new RewardsReadFailed());
+      scene.expect(celebrating).toBeAbsent();
+      scene.expect(Locator.text("5 stars available")).toExist();
+      scene.loadFailed("account", new RewardsReadFailed({ permanent: true }));
+      scene.expect(goalReached).toBeAbsent();
+      scene.expect(progress).toBeAbsent();
+    }),
 );
 
 it.effect("hides the balance while offline and keeps Today read-only and quiet", () =>

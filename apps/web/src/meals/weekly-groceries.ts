@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { DateString } from "@fridgedoor/calendar/model";
 import {
   WeekGroceriesCommit,
@@ -586,7 +587,10 @@ export const WeeklyGroceriesNoDeps = Html.component({
       restore: false,
       dropPrevious: true,
       onChange: (result) =>
-        !result.waiting && !AsyncResult.isInitial(result) ? Message.SettledReview() : undefined,
+        !result.waiting &&
+        (AsyncResult.isSuccess(result) || Option.contains(AsyncResult.error(result), "missing"))
+          ? Message.SettledReview()
+          : undefined,
     },
   },
 }).make({
@@ -631,7 +635,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
       const latest = currentReview($.model, $.queries.week);
 
       if (Option.contains(AsyncResult.error($.queries.week), "missing"))
-        return $.evolve({ problem: "missing" });
+        return problem === "missing" ? $.model : $.evolve({ problem: "missing" });
 
       if (latest === undefined) return $.model;
 
@@ -831,7 +835,8 @@ export const WeeklyGroceriesNoDeps = Html.component({
     const priorDestination = observed !== null && observed.destination.id !== listId;
     const destinations = Option.getOrElse(AsyncResult.value(h.queries.lists), () => []);
 
-    const readRecovery = problem === "read" || (latest === undefined && !h.queries.week.waiting);
+    const readRecovery =
+      problem === "read" || (latest === undefined && !readWaiting(h.queries.week));
 
     const recovery =
       problem === "missing"
@@ -843,7 +848,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
             })
           : readRecovery
             ? action(h, "Retry loading", Message.ClickedReload(), {
-                disabled: !online || h.queries.week.waiting || h.queries.lists.waiting,
+                disabled: !online || readWaiting(h.queries.week) || readWaiting(h.queries.lists),
               })
             : action(h, "Load latest review", Message.ClickedLatest(), {
                 disabled: !online || latest === undefined,
@@ -979,7 +984,7 @@ export const WeeklyGroceriesNoDeps = Html.component({
                               ),
                             observed === null &&
                               problem === null &&
-                              (h.queries.week.waiting || h.queries.lists.waiting) &&
+                              (readWaiting(h.queries.week) || readWaiting(h.queries.lists)) &&
                               h.p
                                 .attr("role", "status")
                                 .children("Checking the dinner plan and destination…"),

@@ -312,9 +312,9 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
 
   if (!latest || !snapshot) {
     if (
-      (AsyncResult.isFailure(stored) && !stored.waiting) ||
-      (AsyncResult.isFailure(preparation) && !preparation.waiting) ||
-      (AsyncResult.isFailure(checked) && !checked.waiting)
+      AsyncResult.isFailure(stored) ||
+      AsyncResult.isFailure(preparation) ||
+      AsyncResult.isFailure(checked)
     )
       return "Couldn’t check the event and checklist.";
 

@@ -162,9 +162,7 @@ it.effect("maps HTTP and calendar API errors without exposing response details",
     const occurrences = yield* ListEventOccurrences.get(range).pipe(Effect.flip);
     const encode = Schema.encodeSync(CalendarReadFailed);
 
-    for (const failure of [calendars, occurrences]) {
-      expect(failure).toStrictEqual(new CalendarReadFailed());
-      expect(Object.keys(encode(failure))).toEqual(["_tag"]);
-    }
+    expect(encode(calendars)).toEqual(encode(new CalendarReadFailed()));
+    expect(encode(occurrences)).toEqual(encode(new CalendarReadFailed({ permanent: true })));
   }).pipe(Effect.provide(layer));
 });

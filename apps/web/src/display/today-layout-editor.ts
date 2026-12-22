@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { DragArea, DragAreaEvents, reorder } from "#components/drag-area";
 import { GetTodayLayout } from "#queries/get-today-layout";
 import {
@@ -452,7 +453,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
                   .class("today-layout-scroll")
                   .children(
                     widgets === undefined &&
-                      result.waiting &&
+                      readWaiting(result) &&
                       h.p.attr("role", "status").children("Loading layout…"),
                     AsyncResult.isFailure(result) &&
                       h.div
@@ -463,7 +464,7 @@ export const TodayLayoutEditorNoDeps = Html.component({
                             .children("Couldn’t load this display’s layout."),
                           h.button
                             .class("editor-button")
-                            .disabled(result.waiting)
+                            .disabled(readWaiting(result))
                             .on("click", Message.ClickedRetry())
                             .children("Retry loading layout"),
                         ),

@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import {
   GetIngredientDestination,
   GetIngredientMeal,
@@ -314,13 +315,13 @@ function picking(
       .children("The selected meal changed. Close this review and open the selected meal.");
   }
 
-  if (AsyncResult.isFailure(meal) && !meal.waiting) {
+  if (AsyncResult.isFailure(meal)) {
     return Option.contains(AsyncResult.error(meal), "missing")
       ? h.p.attr("role", "alert").children("This meal is no longer available.")
       : readFailure(h, "Couldn’t load this meal.");
   }
 
-  if (AsyncResult.isFailure(lists) && !lists.waiting) {
+  if (AsyncResult.isFailure(lists)) {
     return readFailure(h, "Couldn’t load lists.");
   }
 
@@ -382,11 +383,10 @@ function picking(
         .children("The selected list is no longer available. Choose another list."),
     list !== undefined &&
       AsyncResult.isFailure(destination) &&
-      !destination.waiting &&
       readFailure(h, "Couldn’t load the selected list."),
     list !== undefined &&
       listRows === undefined &&
-      destination.waiting &&
+      readWaiting(destination) &&
       h.p.attr("role", "status").children("Loading list…"),
     listRows !== undefined &&
       h.fieldset.children(
@@ -578,9 +578,9 @@ export const IngredientReviewNoDeps = Html.component({
                     const changed = latest !== undefined && !sameReview(latest, review);
 
                     const waiting =
-                      h.queries.lists.waiting ||
-                      h.queries.destination.waiting ||
-                      h.queries.meal.waiting;
+                      readWaiting(h.queries.lists) ||
+                      readWaiting(h.queries.destination) ||
+                      readWaiting(h.queries.meal);
 
                     const needsReview = changed || (latest === undefined && !waiting);
 

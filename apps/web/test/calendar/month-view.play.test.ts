@@ -17,7 +17,7 @@ import {
   ChangeEventPreparation,
   RefreshEventPreparation,
 } from "../../src/calendar/event-preparation-editor.ts";
-import { SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
+import { RefreshEventTravel, SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
 import {
   MonthViewEvents,
   MonthViewMessage,
@@ -39,6 +39,7 @@ const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
       SetPreparationCompletion.toLayer(() => Effect.die("Unexpected preparation completion")),
       RefreshEventPreparation.layer,
       GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      RefreshEventTravel.layer,
       SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
     ),
   ),

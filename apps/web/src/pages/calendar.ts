@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { ScheduleReview, SaveScheduleChange } from "../calendar/schedule-review.ts";
 import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
@@ -51,7 +52,11 @@ import {
   eventPreparationEditor,
   RefreshEventPreparation,
 } from "../calendar/event-preparation-editor.ts";
-import { eventTravelEditor, SaveEventTravel } from "../calendar/event-travel-editor.ts";
+import {
+  eventTravelEditor,
+  RefreshEventTravel,
+  SaveEventTravel,
+} from "../calendar/event-travel-editor.ts";
 import { JumpToDate } from "../calendar/jump-to-date.ts";
 import {
   calendarMonthLabel,
@@ -746,7 +751,7 @@ export const CalendarPageNoDeps = Html.component({
               selection: review,
               zoneConfirmed: h.props.zoneReview?.confirmed ?? true,
               calendarState:
-                calendars.waiting || members.waiting
+                readWaiting(calendars) || readWaiting(members)
                   ? "checking"
                   : !AsyncResult.isSuccess(calendars) || !AsyncResult.isSuccess(members)
                     ? "failed"
@@ -781,6 +786,7 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
     Layer.mergeAll(
       GetStoredEvent.layer,
       GetEventTravel.layer,
+      RefreshEventTravel.layer,
       SaveEventTravel.layer,
       GetDeparturePreparation.layer,
       ListPreparationChoices.layer,

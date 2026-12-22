@@ -126,7 +126,7 @@ function currentValue<A, E>(result: AsyncResult.AsyncResult<A, E>) {
 function currentResource<A, E>(result: AsyncResult.AsyncResult<A, E>) {
   return AsyncResult.isSuccess(result) && !result.waiting
     ? { value: result.value }
-    : { unavailable: AsyncResult.isFailure(result) && !result.waiting };
+    : { unavailable: AsyncResult.isFailure(result) };
 }
 
 type Message = typeof Message.Type;
@@ -694,8 +694,8 @@ export const MealsPageNoDeps = Html.component({
         : openTrigger;
 
     const reviewDay =
-      ingredientReview !== null && AsyncResult.isSuccess(days)
-        ? days.value.find(({ date }) => date === ingredientReview.date)
+      ingredientReview !== null
+        ? AsyncResult.getOrElse(days, () => []).find(({ date }) => date === ingredientReview.date)
         : undefined;
 
     const reviewTrigger =
@@ -775,7 +775,7 @@ export const MealsPageNoDeps = Html.component({
           currentDinner: currentResource(currentDinner),
           currentMeal:
             recipeConflict === null
-              ? { unavailable: AsyncResult.isFailure(currentMeal) && !currentMeal.waiting }
+              ? { unavailable: AsyncResult.isFailure(currentMeal) }
               : { value: recipeConflict },
           mealChanged: attempt === null && recipeConflict !== null,
         }),

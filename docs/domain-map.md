@@ -112,7 +112,11 @@ The web client aborts an attempt after 45 seconds without response headers
 or 45 seconds without body bytes. The server sends a keepalive comment every
 15 seconds, so an idle stream can stay open. After a timeout the client
 reports the disconnection and reconnects with its usual backoff. Pages
-refetch on the new stream's `ready` or `changed` signal.
+refetch on the new stream's `ready` or `changed` signal. Watched household
+queries retry transient read failures after five seconds and retain their
+last good value. A successful read stops retries. A permanent response,
+such as a missing ID, waits for another invalidation or a manual refresh.
+Weather conditions and the reminder inbox use their own polling intervals.
 
 ### Runtime ports
 

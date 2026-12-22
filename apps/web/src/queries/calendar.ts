@@ -8,21 +8,27 @@ import {
   SeriesValidationUnavailable,
 } from "../calendar/load-series-validator.ts";
 import { CalendarApi } from "../services/api.ts";
+import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
 
 export class CalendarReadFailed extends Schema.TaggedError<
   CalendarReadFailed,
   { readonly brand: unique symbol }
->()("CalendarReadFailed", {}) {}
+>()("CalendarReadFailed", { permanent: Schema.optionalKey(Schema.Boolean) }) {}
 
 export class ListCalendars extends Query.Service<ListCalendars>()("calendar/ListCalendars", {
   success: Schema.Array(StoredCalendar),
   error: CalendarReadFailed,
   staleTime: "30 seconds",
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
       CalendarApi,
-      (api) => () => api.calendars.list().pipe(Effect.mapError(() => new CalendarReadFailed())),
+      (api) => () =>
+        api.calendars.list().pipe(
+          Effect.timeout("30 seconds"),
+          Effect.mapError(() => new CalendarReadFailed()),
+        ),
     ),
   );
 }
@@ -35,15 +41,19 @@ export class ListEventOccurrences extends Query.Service<ListEventOccurrences>()(
     success: Schema.Array(Occurrence),
     error: CalendarReadFailed,
     staleTime: "30 seconds",
+    refetchInterval: retryFailedRead,
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(CalendarApi, (api) => (query) => {
       if (query.calendars?.length === 0 || query.members?.length === 0) return Effect.succeed([]);
 
-      return api.events
-        .occurrences({ query })
-        .pipe(Effect.mapError(() => new CalendarReadFailed()));
+      return api.events.occurrences({ query }).pipe(
+        Effect.timeout("30 seconds"),
+        Effect.mapError(
+          (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+        ),
+      );
     }),
   );
 }
@@ -54,12 +64,18 @@ export class GetStoredEvent extends Query.Service<GetStoredEvent>()("calendar/Ge
   success: StoredEvent,
   error: CalendarReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
       CalendarApi,
       (api) => (params) =>
-        api.events.get({ params }).pipe(Effect.mapError(() => new CalendarReadFailed())),
+        api.events.get({ params }).pipe(
+          Effect.timeout("30 seconds"),
+          Effect.mapError(
+            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+          ),
+        ),
     ),
   );
 }

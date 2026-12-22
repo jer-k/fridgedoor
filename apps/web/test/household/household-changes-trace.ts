@@ -8,7 +8,16 @@ export type ConnectionFrame =
 /** Recorded input, transport and screen events, with the state available at each boundary. */
 export type Frame = (
   | ConnectionFrame
-  | { readonly kind: "silence" | "recovery" | "write" | "committed" | "fetch" }
+  | {
+      readonly kind:
+        | "silence"
+        | "recovery"
+        | "write"
+        | "committed"
+        | "fetch"
+        | "failedRead"
+        | "retryRead";
+    }
   | { readonly kind: "rendered" }
 ) & {
   readonly state?: {
@@ -27,6 +36,8 @@ const observations = {
   recovery: { action: "NetworkRecovers" },
   write: { action: "BeginWrite", params: ["household"] },
   committed: { action: "Commit" },
+  failedRead: { action: "FinishRead", params: [true] },
+  retryRead: { action: "RetryRead" },
   fetch: { action: "StartRead" },
   rendered: { action: "FinishRead", params: [false] },
 };

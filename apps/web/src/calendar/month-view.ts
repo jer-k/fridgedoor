@@ -25,7 +25,7 @@ import {
   eventPreparationEditor,
   RefreshEventPreparation,
 } from "./event-preparation-editor.ts";
-import { eventTravelEditor, SaveEventTravel } from "./event-travel-editor.ts";
+import { eventTravelEditor, RefreshEventTravel, SaveEventTravel } from "./event-travel-editor.ts";
 import {
   occurrenceDay,
   occurrenceDetailsStatus,
@@ -434,6 +434,7 @@ export const MonthView = MonthViewNoDeps.pipe(
       ListEventOccurrences.layer,
       GetStoredEvent.layer,
       GetEventTravel.layer,
+      RefreshEventTravel.layer,
       SaveEventTravel.layer,
       GetDeparturePreparation.layer,
       ListPreparationChoices.layer,

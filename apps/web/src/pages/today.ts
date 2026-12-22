@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview } from "#domain/zone-review";
 import { GetTodayLayout } from "#queries/get-today-layout";
 import type { TodayLayout } from "@fridgedoor/domain/displays";
@@ -184,7 +185,7 @@ export const TodayPageNoDeps = Html.component({
                 h.p.attr("role", "status").children("Couldn’t load this display’s layout."),
                 h.button
                   .class("today-action")
-                  .disabled(result.waiting)
+                  .disabled(readWaiting(result))
                   .on("click", Message.ReceivedLayoutChange())
                   .children("Retry layout"),
               ),

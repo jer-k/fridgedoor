@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { GetDisplayScreensaver } from "#queries/get-display-screensaver";
 import {
   DisplayId,
@@ -331,7 +332,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
                   ? h.button
                       .class("display-settings-switch")
                       .attr("type", "button")
-                      .disabled(result.waiting)
+                      .disabled(readWaiting(result))
                       .on("click", Message.RequestedRefresh())
                       .children("Reload saved settings")
                   : h.div.class("screensaver-settings-actions").children(
@@ -393,7 +394,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
                         h.button
                           .class("display-settings-switch")
                           .attr("type", "button")
-                          .disabled(result.waiting)
+                          .disabled(readWaiting(result))
                           .on("click", Message.RequestedRefresh())
                           .children("Retry loading screensaver"),
                       ),

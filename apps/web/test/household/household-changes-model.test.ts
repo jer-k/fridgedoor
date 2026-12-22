@@ -45,6 +45,7 @@ describe("the household changes model", () => {
     ["Delivery", "dropChange", "invariant", "CoalescingKeepsLatest"],
     ["Delivery", "duplicate", "invariant", "OneConnection"],
     ["Reconnect", "silenceResets", "invariant", "BackoffBounded"],
+    ["Delivery", "noReadRetry", "liveness", "EventuallyFresh"],
     ["Delivery", "staleRead", "liveness", "EventuallyFresh"],
     ["Reconnect", "noHeaderTimeout", "liveness", "SilentLinkDetected"],
     ["Reconnect", "noBodyTimeout", "liveness", "SilentLinkDetected"],

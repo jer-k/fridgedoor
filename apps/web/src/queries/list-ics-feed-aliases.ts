@@ -2,6 +2,7 @@ import { IcsFeedAlias } from "@fridgedoor/domain/ics-feed-aliases";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { CalendarFeedsApi } from "../services/api.ts";
+import { retryFailedRead } from "./retry-failed-read.ts";
 
 export class IcsFeedAliasesReadFailed extends Schema.TaggedError<
   IcsFeedAliasesReadFailed,
@@ -10,13 +11,21 @@ export class IcsFeedAliasesReadFailed extends Schema.TaggedError<
 
 export class ListIcsFeedAliases extends Query.Service<ListIcsFeedAliases>()(
   "calendar/ListIcsFeedAliases",
-  { success: Schema.Array(IcsFeedAlias), error: IcsFeedAliasesReadFailed, staleTime: 0 },
+  {
+    success: Schema.Array(IcsFeedAlias),
+    error: IcsFeedAliasesReadFailed,
+    staleTime: 0,
+    refetchInterval: retryFailedRead,
+  },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
       CalendarFeedsApi,
       (api) => () =>
-        api.icsFeedAliases.list().pipe(Effect.mapError(() => new IcsFeedAliasesReadFailed())),
+        api.icsFeedAliases.list().pipe(
+          Effect.timeout("30 seconds"),
+          Effect.mapError(() => new IcsFeedAliasesReadFailed()),
+        ),
     ),
   );
 }

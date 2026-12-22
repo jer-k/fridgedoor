@@ -66,7 +66,7 @@ export const AppNoDeps = Html.component({
                       ),
                     state.failed &&
                       retry(h.button.class("editor-button").attr("type", "button"))
-                        .disabled(state.waiting)
+                        .disabled(state.waiting && !state.failed)
                         .children("Retry time zone"),
                   ],
                 );

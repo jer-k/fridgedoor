@@ -1,7 +1,8 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { GetMemberRewards, ListRewards } from "#queries/rewards";
 import type { MemberRewards } from "@fridgedoor/domain/rewards";
 import { Id } from "@fridgedoor/domain/shared";
-import { Effect, Layer, Schema, Stream } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
@@ -19,6 +20,7 @@ const Message = UiSchema.TaggedEnum({
   FocusedRetry: { area: RetryArea },
   BlurredRetry: { area: RetryArea },
   ClickedRetry: { area: RetryArea },
+  FinishedRetry: {},
   RequestedRefresh: {},
   LostUpdates: {},
   ChangedConnectivity: { online: Schema.Boolean },
@@ -43,9 +45,6 @@ export class RefreshRewardsProgress extends Command.Service<RefreshRewardsProgre
 ) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
-
-const canRetry = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
-  AsyncResult.isFailure(result) && !result.waiting;
 
 function matchingAccount(
   result: AsyncResult.AsyncResult<MemberRewards, unknown>,
@@ -89,6 +88,7 @@ export const RewardsProgressNoDeps = Html.component({
     celebrated: Schema.NullOr(Schema.String),
     celebrating: Schema.NullOr(Schema.String),
     focusedRetry: Schema.NullOr(RetryArea),
+    retrying: Schema.NullOr(RetryArea),
   }),
   message: Message,
   restore: false,
@@ -104,7 +104,7 @@ export const RewardsProgressNoDeps = Html.component({
       query: ListRewards,
       dropPrevious: true,
       args: ({ model }) => (model.online && model.browsing ? {} : undefined),
-      onChange: () => Message.ObservedCatalog(),
+      onChange: (result) => (AsyncResult.isSuccess(result) ? Message.ObservedCatalog() : undefined),
     },
   },
 }).make({
@@ -115,10 +115,13 @@ export const RewardsProgressNoDeps = Html.component({
     celebrated: null,
     celebrating: null,
     focusedRetry: null,
+    retrying: null,
   }),
   update: {
     ObservedAccount: ($) => {
       const result = $.queries.account;
+
+      if (AsyncResult.isFailure(result) && $.model.observed === null) return $.model;
       const account = $.model.online ? matchingAccount(result, $.props.memberId) : undefined;
 
       const goal = account === undefined || $.props.mode !== "routine" ? null : activeGoal(account);
@@ -172,9 +175,16 @@ export const RewardsProgressNoDeps = Html.component({
       $.model.online &&
       $.props.memberId !== null &&
       (area === "account" || ($.props.mode === "routine" && $.model.browsing)) &&
-      canRetry($.queries[area])
-        ? $.run(RefreshRewardsProgress.make())
+      $.model.retrying === null &&
+      AsyncResult.isFailure<unknown, unknown>($.queries[area])
+        ? $.evolve({ retrying: area }).run(
+            RefreshRewardsProgress.make().pipe(
+              Command.as(Message.FinishedRetry()),
+              Command.afterRefetch("8 seconds"),
+            ),
+          )
         : $.model,
+    FinishedRetry: ($) => $.evolve({ retrying: null }),
     RequestedRefresh: ($) => ($.model.online ? $.run(RefreshRewardsProgress.make()) : $.model),
     LostUpdates: ($) =>
       $.model.online
@@ -216,55 +226,68 @@ export const RewardsProgressNoDeps = Html.component({
               ),
             ),
         ],
-  view: (h, { online, browsing, celebrating }) => {
+  view: (h, { online, browsing, celebrating, retrying }) => {
     const { density, memberId, mode } = h.props;
     const { account: accountRead, catalog: catalogRead } = h.queries;
-    const account = online ? matchingAccount(accountRead, memberId) : undefined;
+    const lastAccount = AsyncResult.getOrElse(accountRead, () => undefined);
+
+    const removed = Option.exists(
+      AsyncResult.error(accountRead),
+      (error) => error.permanent === true,
+    );
+
+    const account =
+      online && !removed && lastAccount?.memberId === memberId ? lastAccount : undefined;
+
     const goal = account?.goal;
     const observation = account === undefined ? null : activeGoal(account);
     const reached = observation?.reached === true;
-    const showCelebration = reached && celebrating === observation.key;
+
+    const showCelebration =
+      AsyncResult.isSuccess(accountRead) && reached && celebrating === observation.key;
+
     const headingId = h.id("rewards-progress-heading");
     const catalogId = h.id("rewards-catalog");
     const heading = mode === "routine" ? h.h3 : h.h2;
 
-    const retry = (area: typeof RetryArea.Type, waiting: boolean, label: string) =>
-      h.button
-        .class("editor-button")
-        .attrs({ type: "button", "aria-disabled": waiting ? "true" : undefined })
-        .on("focus", Message.FocusedRetry({ area }))
-        .on("blur", Message.BlurredRetry({ area }))
-        .on("click", Message.ClickedRetry({ area }))
-        .children(label);
+    const retry = (area: typeof RetryArea.Type, label: string) =>
+      h.div(
+        h.p
+          .attr("role", "alert")
+          .children(
+            area === "catalog" ? "Couldn’t load available rewards." : "Couldn’t check your stars.",
+          ),
+        h.button
+          .class("editor-button")
+          .attrs({ type: "button", "aria-disabled": retrying !== null ? "true" : undefined })
+          .on("focus", Message.FocusedRetry({ area }))
+          .on("blur", Message.BlurredRetry({ area }))
+          .on("click", Message.ClickedRetry({ area }))
+          .children(label),
+        retrying === area && h.p.attr("role", "status").children("Refreshing rewards…"),
+      );
 
     const refreshing = (label: string) => h.p.class("rewards-progress-refreshing").children(label);
 
     const catalog = () => {
       if (!online) return h.p("Connect to see available rewards.");
 
-      if (!AsyncResult.isSuccess(catalogRead))
-        return h.div
-          .attr("aria-busy", catalogRead.waiting ? "true" : undefined)
-          .children(
-            catalogRead.waiting || AsyncResult.isInitial(catalogRead)
-              ? h.p("Loading rewards…")
-              : h.p
-                  .key("failure")
-                  .attr("role", "alert")
-                  .children("Couldn’t load available rewards."),
-            AsyncResult.isFailure(catalogRead) &&
-              retry("catalog", catalogRead.waiting, "Retry rewards catalog"),
-          );
+      const available = AsyncResult.getOrElse(catalogRead, () => undefined)?.filter(
+        ({ archived }) => !archived,
+      );
 
-      const available = catalogRead.value.filter(({ archived }) => !archived);
+      if (available === undefined)
+        return AsyncResult.isFailure(catalogRead)
+          ? retry("catalog", "Retry rewards catalog")
+          : h.p("Loading rewards…");
 
       return h.div
         .class("rewards-progress-read")
-        .attr("aria-busy", catalogRead.waiting ? "true" : undefined)
+        .attr("aria-busy", readWaiting(catalogRead) ? "true" : undefined)
         .children(
           h.div
             .class("rewards-progress-reading")
-            .attr("aria-hidden", catalogRead.waiting ? "true" : undefined)
+            .attr("aria-hidden", readWaiting(catalogRead) ? "true" : undefined)
             .children(
               available.length === 0
                 ? h.p("There are no rewards available yet.")
@@ -281,7 +304,8 @@ export const RewardsProgressNoDeps = Html.component({
                       ),
                     ),
             ),
-          catalogRead.waiting && refreshing("Loading rewards…"),
+          readWaiting(catalogRead) && refreshing("Loading rewards…"),
+          AsyncResult.isFailure(catalogRead) && retry("catalog", "Retry rewards catalog"),
         );
     };
 
@@ -292,27 +316,18 @@ export const RewardsProgressNoDeps = Html.component({
       if (!online)
         return h.p.attr("role", "status").children("You’re offline. Connect to see your stars.");
 
-      if (account === undefined) {
-        const loading = accountRead.waiting || AsyncResult.isInitial(accountRead);
-
-        return h.div
-          .attr("aria-busy", accountRead.waiting ? "true" : undefined)
-          .children(
-            loading
-              ? h.p("Checking your stars…")
-              : h.p.key("failure").attr("role", "alert").children("Couldn’t check your stars."),
-            AsyncResult.isFailure(accountRead) &&
-              retry("account", accountRead.waiting, "Refresh rewards"),
-          );
-      }
+      if (account === undefined)
+        return AsyncResult.isFailure(accountRead)
+          ? retry("account", "Refresh rewards")
+          : h.p("Checking your stars…");
 
       return h.div
         .class("rewards-progress-read")
-        .attr("aria-busy", accountRead.waiting ? "true" : undefined)
+        .attr("aria-busy", readWaiting(accountRead) ? "true" : undefined)
         .children(
           h.div
             .class("rewards-progress-account", "rewards-progress-reading")
-            .attr("aria-hidden", accountRead.waiting ? "true" : undefined)
+            .attr("aria-hidden", readWaiting(accountRead) ? "true" : undefined)
             .children(
               mode === "today" && h.p.attr("dir", "auto").children(account.memberName),
               h.p(h.strong(`${stars(account.balance.available)} available`)),
@@ -344,7 +359,8 @@ export const RewardsProgressNoDeps = Html.component({
                         ],
                   ),
             ),
-          accountRead.waiting && refreshing("Checking your stars…"),
+          readWaiting(accountRead) && refreshing("Checking your stars…"),
+          AsyncResult.isFailure(accountRead) && retry("account", "Refresh rewards"),
         );
     };
 

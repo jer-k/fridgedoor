@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { GetDisplayAppearance } from "#queries/get-display-appearance";
 import {
   DisplayAppearance,
@@ -323,7 +324,7 @@ export const AppearanceSettingsNoDeps = Html.component({
                     h.button
                       .class("appearance-button")
                       .attr("type", "button")
-                      .disabled(result.waiting)
+                      .disabled(readWaiting(result))
                       .on("click", AppearanceMessage.ClickedRetry())
                       .children("Retry loading appearance"),
                   ),
