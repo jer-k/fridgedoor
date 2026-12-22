@@ -477,6 +477,11 @@ it.effect("refreshes visible weather by revision and pauses forecast polling unt
     const changes = yield* Queue.unbounded<Uint8Array>();
     const changed = Queue.offer(changes, new TextEncoder().encode('data: "changed"\n\n'));
 
+    const keepalives = Stream.tick("15 seconds").pipe(
+      Stream.drop(1),
+      Stream.as(new TextEncoder().encode(": keepalive\n\n")),
+    );
+
     const reading = {
       version: 1,
       status: "fresh",
@@ -502,7 +507,7 @@ it.effect("refreshes visible weather by revision and pauses forecast polling unt
     let opened = 0;
 
     const http = todayHttp(Effect.succeed(household), () => undefined, {
-      changes: Stream.fromQueue(changes),
+      changes: Stream.merge(Stream.fromQueue(changes), keepalives, { haltStrategy: "left" }),
       openedChanges: () => {
         opened++;
       },

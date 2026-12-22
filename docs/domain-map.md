@@ -106,6 +106,11 @@ calls it. `CalendarStore` keeps its own stream for calendar writes, and
 the `changes` group, and its `stream` endpoint (`GET /api/changes`) sends the
 merged stream as server-sent events. In the web app, `services/household-changes.ts` keeps the
 connection open, reconnects with backoff and tells pages to refetch.
+The web client aborts an attempt after 45 seconds without response headers
+or 45 seconds without body bytes. The server sends a keepalive comment every
+15 seconds, so an idle stream can stay open. After a timeout the client
+reports the disconnection and reconnects with its usual backoff. Pages
+refetch on the new stream's `ready` or `changed` signal.
 
 ### Runtime ports
 
