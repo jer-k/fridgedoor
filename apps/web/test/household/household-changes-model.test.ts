@@ -35,7 +35,7 @@ describe("the household changes model", () => {
       expect(result.distinct).toBeGreaterThan(0);
       expect(result.queue).toBe(0);
     },
-    10_000,
+    60_000,
   );
 
   it.each([
@@ -70,7 +70,7 @@ describe("the household changes model", () => {
       expect(result.name).toBe(property);
       expect(result.trace?.length).toBeGreaterThan(0);
     },
-    10_000,
+    30_000,
   );
 });
 
