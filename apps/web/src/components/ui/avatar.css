@@ -1,0 +1,15 @@
+@layer utilities {
+  .fd-ui-avatar {
+    background: color-mix(
+      in srgb,
+      var(--fd-ui-avatar-color, var(--fd-orchard-accent)) 22%,
+      var(--fd-orchard-surface)
+    );
+    letter-spacing: normal;
+  }
+
+  .fd-ui-avatar-small {
+    inline-size: max(1.75em, 2.4 * var(--fd-ui-text-caption));
+    block-size: max(1.75em, 2.4 * var(--fd-ui-text-caption));
+  }
+}
