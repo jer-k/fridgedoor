@@ -265,7 +265,7 @@ const make = Effect.gen(function* () {
       return replay ?? (yield* new Conflict({ id: reminderId }));
     }
 
-    return yield* store.setAction(id, reminderId, displayTimeZone, settings.version, request, now);
+    return yield* store.setAction(id, reminderId, displayTimeZone, settings.version, request);
   });
 
   return { list, act };
