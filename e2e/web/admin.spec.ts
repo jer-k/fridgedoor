@@ -161,3 +161,24 @@ test("Settings keeps both drafts when restoring visibility triggers a failed acc
   await expect(member).toHaveValue("Not saved");
   await expect(zone).toHaveValue("Asia/Tokyo");
 });
+
+test("Save name keeps keyboard focus after a failed save and a successful retry @phone", async ({
+  page,
+  adminHousehold,
+}) => {
+  await page.goto(adminHousehold + "/admin");
+  const name = page.getByRole("textbox", { name: "Household name" });
+  const save = page.getByRole("button", { name: "Save name" });
+  await name.fill("Keyboard household");
+  await page.route(adminHousehold + "/api/admin", (route) => route.fulfill({ status: 503 }), {
+    times: 1,
+  });
+  await save.press("Enter");
+  await expect(page.getByText(/Couldn’t confirm the save/)).toBeVisible();
+  await expect(save).toBeFocused();
+  await expect(name).toHaveValue("Keyboard household");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Household name saved.")).toBeVisible();
+  await expect(save).toBeFocused();
+  await expect(name).toHaveValue("Keyboard household");
+});

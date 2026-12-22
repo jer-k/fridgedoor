@@ -278,6 +278,7 @@ export const AdminPageNoDeps = Html.component({
               ),
             h.div.class("editor-actions").children(
               h.button
+                .key("refresh")
                 .class("editor-button")
                 .attr("type", "button")
                 .id(retry)
@@ -288,6 +289,7 @@ export const AdminPageNoDeps = Html.component({
                 ),
               phase === "review" &&
                 h.button
+                  .key("keep")
                   .class("editor-button")
                   .attr("type", "button")
                   .on("click", Message.KeptName())
@@ -296,12 +298,14 @@ export const AdminPageNoDeps = Html.component({
                 draft !== null &&
                 (phase === "review" || phase === "editing" || phase === "failed") &&
                 h.button
+                  .key("discard")
                   .class("editor-button")
                   .attr("type", "button")
                   .on("click", Message.DiscardedName())
                   .children("Discard draft"),
               authorized &&
                 h.button
+                  .key("save")
                   .class("editor-button editor-primary")
                   .attr("type", "submit")
                   .ref(saveButton)
