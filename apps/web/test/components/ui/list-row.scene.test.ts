@@ -72,7 +72,7 @@ describe("ListRow", () => {
 
       scene
         .expect(button("Set the table"))
-        .toHaveAttributes({ type: "button", "aria-description": "Kit · Evening" })
+        .toHaveAttributes({ type: "button", id: "row-table", "aria-description": "Kit · Evening" })
         .expect(button("Set the table"))
         .toHaveText("Set the table");
     }),

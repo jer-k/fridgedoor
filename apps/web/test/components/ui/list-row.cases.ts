@@ -95,6 +95,7 @@ const rows = (
             onPress: Message.MovedChore({ id }),
           }),
           onPress: open(id),
+          id: `row-${id}`,
         }),
       );
     case "single":

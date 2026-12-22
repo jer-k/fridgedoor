@@ -57,6 +57,8 @@ export type ListRowOptions<M, L, T> = {
    * `leading` and `trailing` still work on their own.
    */
   readonly onPress?: NoInfer<M> | undefined;
+  /** The title button's `id`. Pass it as a dialog's `triggerId` so focus returns to this row. */
+  readonly id?: string | undefined;
 };
 
 /**
@@ -67,16 +69,16 @@ export const ListRow = <M, L = never, T = never>(
   h: Html.H<M>,
   options: ListRowOptions<M, L, T>,
 ): View.Element<M, NoInfer<L | T>> => {
-  const { detail, key, leading, onPress, title, trailing } = options;
+  const { detail, id, key, leading, onPress, title, trailing } = options;
 
   const heading =
     onPress === undefined
-      ? h.span.class(titleText).children(title)
+      ? h.span.class(titleText).attr("dir", "auto").children(title)
       : KitButton(h, {
           element: h.button.class(`${titleText} ${pressable}`),
           onPress,
         })
-          .attr("aria-description", detail)
+          .attrs({ id, dir: "auto", "aria-description": detail })
           .children(title);
 
   return View.build(h.li.key(key).class(row), [
@@ -92,6 +94,7 @@ export const ListRow = <M, L = never, T = never>(
             detail !== undefined &&
               h.span
                 .class("block text-caption text-muted tabular-nums wrap-anywhere")
+                .attr("dir", "auto")
                 .children(detail),
           ),
         trailing !== undefined &&
