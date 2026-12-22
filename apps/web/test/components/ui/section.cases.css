@@ -1,0 +1,23 @@
+.fd-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--fd-ui-spacing) * 8);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.fd-section-narrow {
+  box-sizing: border-box;
+  inline-size: 320px;
+  max-inline-size: 100%;
+}
+
+.fd-section-card {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: calc(var(--fd-ui-spacing) * 4);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+}
