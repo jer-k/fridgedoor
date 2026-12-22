@@ -37,7 +37,10 @@ export type AlertOptions<M, R> = {
   /** Defaults to `info`. */
   readonly tone?: AlertTone | undefined;
   readonly title?: string | undefined;
-  /** One control that acts on the message, such as a "Try again" Button. */
+  /**
+   * One control that acts on the message, such as a "Try again" Button. Use the
+   * secondary variant, since a quiet one looks out of line under the text.
+   */
   readonly action?: View.Element<M, R> | undefined;
 } & (
   | {

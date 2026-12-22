@@ -171,7 +171,6 @@ export const AlertShowcase = Html.component({
               message: samples[tone].message,
               action: Button(h, {
                 label: samples[tone].action,
-                variant: tone === "info" || tone === "success" ? "quiet" : "secondary",
                 onPress: retry,
               }),
             }),
@@ -192,7 +191,7 @@ export const AlertShowcase = Html.component({
             tone: "danger",
             title: alertExamples.unbroken.props.title,
             message: alertExamples.unbroken.props.message,
-            action: Button(h, { label: "Try again", variant: "quiet", onPress: retry }),
+            action: Button(h, { label: "Try again", onPress: retry }),
           }),
         ),
       ),
