@@ -15,6 +15,7 @@ import {
   VersionedTaskOccurrence,
   VersionedTaskRoutine,
 } from "../../packages/domain/src/tasks.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
 async function addHouseholdMember(request: APIRequestContext, origin = "") {
@@ -287,6 +288,9 @@ test.describe("task board read recovery", () => {
       ]);
 
       await expect(completed).toBeOK();
+
+      if (recovery === "manual Retry") await failReadsUntilNextClick(page, "/api/task-occurrences");
+
       await allowReads();
 
       if (recovery === "manual Retry") await retry.tap();
@@ -1766,12 +1770,15 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
   expect(await streaksTab.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
     true,
   );
-  await page.route("**/api/task-streaks?*", (route) => route.abort(), { times: 1 });
+  await page.route("**/api/task-streaks?*", (route) => route.abort());
   await streaksTab.press("Enter");
   const retry = household.getByRole("button", { name: "Retry streaks" });
+  await expect(retry).toBeVisible();
+  await failReadsUntilNextClick(page, "/api/task-streaks");
+  await page.unroute("**/api/task-streaks?*");
   await retry.press("Enter");
   await expect(household.getByRole("heading", { name: "Household chore streaks" })).toBeFocused();
-  await page.route("**/api/members", (route) => route.abort(), { times: 1 });
+  await failReadsUntilNextClick(page, "/api/members");
   await expect(
     await request.post(origin + "/api/members", { data: { ...member, id: "ben", name: "Ben" } }),
   ).toBeOK();

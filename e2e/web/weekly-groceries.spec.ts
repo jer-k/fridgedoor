@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from "@playwr
 import { Schema } from "effect";
 import { DinnerDay } from "../../packages/domain/src/dinners.ts";
 import { SharedListDetail } from "../../packages/domain/src/lists.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
 const monday = "2026-12-14";
@@ -244,6 +245,7 @@ test("keeps live recovery within reach partway down a short 320px review", async
   await expect(pantry).toBeChecked();
   expect(await body.evaluate((element) => element.scrollTop)).toBe(offset);
 
+  await failReadsUntilNextClick(page, "/api/dinner-groceries/review");
   failRead = false;
   await pressEnabled(retry);
   await expect(reason).toHaveCount(0);
@@ -265,6 +267,7 @@ test("keeps live recovery within reach partway down a short 320px review", async
   ).toBeOK();
   await expect(retry).toBeEnabled();
   await expect(reason).toHaveText(/destination changed/);
+  await failReadsUntilNextClick(page, "/api/dinner-groceries/review");
   failRead = false;
   await pressEnabled(retry);
   await pressEnabled(latest);

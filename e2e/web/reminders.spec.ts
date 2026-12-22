@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { UtcValue } from "../../packages/calendar/src/model.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
 
@@ -201,6 +202,7 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
 
     await expect(retry).toBeEnabled();
     await retry.focus();
+    await failReadsUntilNextClick(page, "/reminders/settings");
     failing = false;
     await retry.press("Enter");
     await started.promise;
@@ -246,6 +248,7 @@ test("keeps keyboard focus in settings when a focused field becomes disabled @ph
     await chore(request, origin, "peer-change", "Water seedlings");
     await expect(enabled).toBeDisabled();
     await expect(settings).toBeFocused();
+    await failReadsUntilNextClick(page, "/reminders/settings");
     offline = false;
     await settings.getByRole("button", { name: "Retry loading reminders" }).press("Enter");
     await expect(enabled).toBeEnabled();
