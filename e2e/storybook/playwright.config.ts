@@ -15,8 +15,8 @@ export default defineConfig({
   outputDir: "../../test-results/storybook",
   use: { baseURL, browserName: "chromium", reducedMotion: "reduce" },
   projects: [
-    { name: "phone", use: { viewport: { width: 390, height: 844 } } },
-    { name: "wall", use: { viewport: { width: 1920, height: 1080 } } },
+    { name: "phone", use: { viewport: { width: 390, height: 844 }, colorScheme: "dark" } },
+    { name: "wall", use: { viewport: { width: 1920, height: 1080 }, colorScheme: "light" } },
   ],
   webServer: {
     cwd: "../../apps/web",

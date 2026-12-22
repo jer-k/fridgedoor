@@ -1,3 +1,11 @@
+:root:has(#storybook-root > .effect-story[data-theme="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(#storybook-root > .effect-story[data-theme="light"]) {
+  color-scheme: light;
+}
+
 .effect-story {
   background: Canvas;
   color: CanvasText;

@@ -35,8 +35,11 @@ enough time for a failure report.
 
 Run `pnpm test:storybook` to build the static Storybook and check every story
 in its index. Playwright opens each story in Chromium at 390×844 in light mode
-and 1920×1080 in dark wall mode. Stories keep their own overrides and default
-args. New stories join the suite automatically.
+and 1920×1080 in dark wall mode. Each browser prefers the opposite color
+scheme to catch styles that ignore the Storybook theme. The suite also measures
+the Carousel numbers against the canvas because axe can leave single digits
+for manual review. Stories keep their own overrides and default args. New
+stories join the suite automatically.
 
 The tests read the same axe results shown in Storybook’s **Accessibility**
 panel. A violation, render error or missing audit fails the test. Use

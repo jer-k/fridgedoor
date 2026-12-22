@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { contrast } from "../support/contrast.ts";
 
 const index = new URL("../../apps/web/build/storybook-static/index.json", import.meta.url);
 
@@ -76,5 +77,15 @@ for (const { type, id } of entries) {
     expect(result.violations, "Expected an axe report with no violations").toEqual([]);
     expect(result.audit).toBe("passed");
     expect(result.status).toBe("success");
+
+    if (id === "components-carousel--photos") {
+      const numbers = story.getByRole("tablist", { name: "Choose photo" }).getByRole("tab");
+      await expect(numbers).toHaveText(["1", "2", "3", "4", "5", "6"]);
+
+      for (const number of await numbers.all()) {
+        const { ratio } = await contrast(number, ".effect-story");
+        expect(ratio, "Carousel number against the story canvas").toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 }
