@@ -4,18 +4,32 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
 
+interface HouseholdOptions {
+  readonly demoData?: boolean;
+  readonly allowLocalCalendarFeed?: boolean;
+  readonly adminDemo?: boolean;
+  readonly adminCredentials?: { readonly email: string; readonly password: string };
+}
+
 async function withHouseholdServer(
   page: Page,
   databaseUrl: string,
   use: (origin: string) => Promise<void>,
-  demoData: boolean,
-  allowLocalCalendarFeed: boolean,
+  {
+    demoData = false,
+    allowLocalCalendarFeed = false,
+    adminDemo = false,
+    adminCredentials,
+  }: HouseholdOptions,
 ) {
   const server = spawn(process.execPath, ["apps/server/test/isolated-household-server.ts"], {
     env: {
       ...process.env,
       ...(allowLocalCalendarFeed && { CALENDAR_ALLOWED_HOSTS: "127.0.0.1" }),
       NODE_ENV: "test",
+      FRIDGEDOOR_ADMIN_EMAIL: adminCredentials?.email,
+      FRIDGEDOOR_ADMIN_PASSWORD: adminCredentials?.password,
+      FRIDGEDOOR_ADMIN_DEMO: String(adminDemo),
       DATABASE_URL: databaseUrl,
       FRIDGEDOOR_DEMO_DATA: String(demoData),
       FRIDGEDOOR_DEMO_TIME_ZONE: "America/Los_Angeles",
@@ -71,12 +85,12 @@ async function withHouseholdServer(
 export async function isolatedHousehold(
   page: Page,
   use: (origin: string) => Promise<void>,
-  { demoData = false, allowLocalCalendarFeed = false } = {},
+  options: HouseholdOptions = {},
 ) {
   const pgUrl = process.env["TEST_DATABASE_URL"];
 
   if (pgUrl === undefined) {
-    await withHouseholdServer(page, ":memory:", use, demoData, allowLocalCalendarFeed);
+    await withHouseholdServer(page, ":memory:", use, options);
 
     return;
   }
@@ -84,11 +98,7 @@ export async function isolatedHousehold(
   await Effect.runPromise(
     Effect.scoped(
       isolatedPostgresUrl(pgUrl).pipe(
-        Effect.flatMap((url) =>
-          Effect.promise(() =>
-            withHouseholdServer(page, url, use, demoData, allowLocalCalendarFeed),
-          ),
-        ),
+        Effect.flatMap((url) => Effect.promise(() => withHouseholdServer(page, url, use, options))),
       ),
     ),
   );

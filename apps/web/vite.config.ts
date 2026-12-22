@@ -3,7 +3,7 @@ import { DevToolsVite } from "@effect/ui-devtools/node";
 import { defineConfig, normalizePath, type Plugin } from "vite";
 
 const proxy = {
-  "/api": `http://localhost:${process.env["SERVER_PORT"] ?? 3000}`,
+  "/api": { target: `http://localhost:${process.env["SERVER_PORT"] ?? 3000}`, changeOrigin: false },
 };
 
 const cacheDirs = new Map([

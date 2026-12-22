@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
 
+import { adminBindings } from "./apps/server/src/cloudflare/admin-bindings.ts";
 import { appStage } from "./apps/server/src/cloudflare/app-stage.ts";
 import { demoDataForStage } from "./apps/server/src/cloudflare/demo-stage.ts";
 
@@ -91,6 +92,11 @@ export default Alchemy.Stack(
 
     const secretBindings = yield* configBindings;
 
+    const admin = yield* adminBindings(
+      process.env,
+      dev && stage === "e2e" ? "test" : "preview" in routing ? "preview" : "install",
+    );
+
     const connection = store === "hyperdrive" ? yield* hyperdrive(dev) : undefined;
 
     const storageBindings: Record<string, Cloudflare.Hyperdrive.Connection> = {};
@@ -110,6 +116,7 @@ export default Alchemy.Stack(
       },
       env: {
         ...secretBindings,
+        ...admin,
         FRIDGEDOOR_STORE: store,
         FRIDGEDOOR_DEMO_DATA: demo ? "true" : "false",
         HOUSEHOLD: Cloudflare.DurableObject("Household", { storage: "sqlite" }),
