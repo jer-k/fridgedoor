@@ -72,10 +72,12 @@ test("a fresh shared wall never asks for credentials and cancellation waits for 
   expect(prompts).toBe(1);
   await page.evaluate(() => {
     window.dispatchEvent(new Event("focus"));
+
     for (const value of ["hidden", "visible"]) {
       Object.defineProperty(document, "visibilityState", { configurable: true, value });
       document.dispatchEvent(new Event("visibilitychange"));
     }
+
     window.dispatchEvent(new Event("offline"));
     window.dispatchEvent(new Event("online"));
   });
