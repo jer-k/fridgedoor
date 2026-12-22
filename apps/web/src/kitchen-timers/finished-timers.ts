@@ -40,13 +40,14 @@ function nextDeadline(snapshot: TimedKitchenTimerList | null, now: number) {
 const sampleAtDeadline = (deadline: number) =>
   Stream.fromEffect(
     Effect.gen(function* () {
-      const now = yield* monotonicMillis;
+      let now = yield* monotonicMillis;
 
-      if (now < deadline) yield* Effect.sleep(Math.ceil(deadline - now));
+      while (now < deadline) {
+        yield* Effect.sleep(Math.ceil(deadline - now));
+        now = yield* monotonicMillis;
+      }
 
-      const sampled = yield* monotonicMillis;
-
-      return Message.ReachedTimerDeadline({ now: Math.max(sampled, deadline) });
+      return Message.ReachedTimerDeadline({ now });
     }),
   );
 
