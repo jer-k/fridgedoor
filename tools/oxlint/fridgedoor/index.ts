@@ -2,6 +2,7 @@ import { eslintCompatPlugin } from "@oxlint/plugins";
 
 import { noArbitraryTailwindRule } from "./rules/no-arbitrary-tailwind.ts";
 import { noInlineCommentsRule } from "./rules/no-inline-comments.ts";
+import { noKitControlsRule } from "./rules/no-kit-controls.ts";
 import { noLibraryRestyleRule } from "./rules/no-library-restyle.ts";
 import { noPackageColorLiteralsRule } from "./rules/no-package-color-literals.ts";
 import { noPackageUiImportsRule } from "./rules/no-package-ui-imports.ts";
@@ -13,6 +14,7 @@ export default eslintCompatPlugin({
   rules: {
     "no-arbitrary-tailwind": noArbitraryTailwindRule,
     "no-inline-comments": noInlineCommentsRule,
+    "no-kit-controls": noKitControlsRule,
     "no-library-restyle": noLibraryRestyleRule,
     "no-package-color-literals": noPackageColorLiteralsRule,
     "no-package-ui-imports": noPackageUiImportsRule,

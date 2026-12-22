@@ -126,6 +126,10 @@ Controls.
   `h.input`, `h.select`, `h.textarea` or `h.h1`. Older files are listed in
   `rawControlFiles` in `oxlint.config.ts`. Remove a file when it converts;
   a test fails for an entry that no longer violates.
+- `fridgedoor/no-kit-controls`: outside `components/ui/`, no value imports
+  of the Effect UI kit's controls or `Field`. Overlays, behavior and types
+  stay allowed. Older files are listed in `kitControlFiles`, which works
+  like `rawControlFiles`.
 - `fridgedoor/no-arbitrary-tailwind`: no arbitrary values, properties or
   variants. `components/ui/` may read the variables the kit measures, as in
   `w-(--anchor-width)`, and use `data-[…]:` and `aria-[…]:` variants.
