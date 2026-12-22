@@ -1,11 +1,14 @@
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, it, layer } from "@effect/vitest";
 import { fetchIcsFeed } from "@fridgedoor/calendar/sync";
+import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
 import { NetAddress } from "effect/net";
-import { IcsFeedHttpLive, IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { IcsFeedPolicy } from "../../src/feeds/feed-policy.ts";
+import { NodeApp } from "../../src/node/app.ts";
+import { IcsFeedHttpLive, IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { ics, vevent } from "../fake-ics-feed.ts";
 
 const network = (allowedHosts: string) =>
@@ -104,6 +107,52 @@ const FeedServer = HttpRouter.serve(
 ).pipe(Layer.provideMerge(NodeHttpServer.layerTest));
 
 layer(FeedServer)((it) => {
+  it.effect("reports a provisioned feed as scheduled through the full Node startup path", () =>
+    Effect.gen(function* () {
+      const { address } = yield* HttpServer.HttpServer;
+
+      if (!NetAddress.isInetAddress(address)) return yield* Effect.die("Expected a TCP listener");
+
+      const aliasId = "bf8f53c2-07c4-4619-b85c-5ea4494c5731";
+      const url = `http://127.0.0.1:${address.port}/private-feed.ics`;
+
+      const app = NodeApp.pipe(
+        Layer.provideMerge(Layer.fresh(NodeHttpServer.layerTest)),
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({
+              DATABASE_URL: ":memory:",
+              CALENDAR_ALLOWED_HOSTS: "127.0.0.1",
+              FRIDGEDOOR_PRIVATE_ICS_ALIASES_ENABLED: "true",
+              FRIDGEDOOR_PRIVATE_ICS_ALIASES: JSON.stringify([
+                { id: aliasId, label: "School", url },
+              ]),
+            }),
+          ),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        const server = yield* HttpServer.HttpServer;
+
+        const client = yield* HttpApiClient.make(FridgedoorApi, {
+          baseUrl: HttpServer.formatAddress(server.address),
+        });
+
+        const created = yield* client.icsFeedAliases.subscribe({
+          params: { aliasId },
+          payload: { ownerId: null, timeZone: "America/Chicago" },
+        });
+
+        const saved = yield* client.calendars.get({ params: { calendarId: created.value.id } });
+        assert.deepEqual(yield* client.calendars.list(), [saved]);
+        assert.isNull(saved.sync?.lastError);
+        assert.isString(saved.sync?.lastSyncAt);
+        assert.isString(saved.sync?.nextAttemptAt);
+      }).pipe(Effect.provide(app));
+    }),
+  );
+
   it.effect("checks socket DNS results and permits explicit hostname and CIDR exceptions", () =>
     Effect.gen(function* () {
       const { address } = yield* HttpServer.HttpServer;
