@@ -93,8 +93,9 @@ const make = Effect.gen(function* () {
     sql.withTransaction,
     Effect.catchTag("SqlError", () => Effect.fail(new DatabaseUnavailable())),
     Effect.flatMap((result) =>
-      result instanceof PairingLimited ? Effect.fail(result) : requireMatch(result),
+      result instanceof PairingLimited ? Effect.fail(result) : Effect.succeed(result),
     ),
+    Effect.flatMap(requireMatch),
   );
 
   const status = Effect.fnUntraced(

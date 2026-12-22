@@ -1228,3 +1228,55 @@ test("lists and calls MCP tools on workerd against the stage app API", async ({ 
     );
   }
 });
+
+test("consumes the display code once on workerd and preserves preferences on unlink", async ({
+  request,
+}) => {
+  const headers = { "x-fridgedoor-admin": "1" };
+  const id = crypto.randomUUID();
+
+  const proof = {
+    id,
+    token: crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", ""),
+  };
+
+  const start = await request.post("/api/display-pairing/start", { headers, data: proof });
+  expect(start.status()).toBe(200);
+  const { code } = await start.json();
+  const endpoint = "/api/admin/displays";
+  const name = "Garden";
+
+  const approve = (value: string) =>
+    request.post(endpoint + "/approve", { headers, data: { code: value, name } });
+
+  expect((await approve("INVALID1")).status()).toBe(409);
+  const approved = await approve(code);
+  expect(approved.status()).toBe(200);
+  const { linkId, revision } = await approved.json();
+  expect((await approve(code)).status()).toBe(409);
+
+  const status = async () =>
+    (await request.post("/api/display-pairing/status", { headers, data: proof })).json();
+
+  expect(await status()).toEqual({ state: "linked", linkId, name });
+  const preferences = { version: 0, density: "wall", launch: "today", wallIdleReturn: true };
+
+  const saved = await request.put(endpoint, {
+    headers,
+    data: { linkId, revision, name, preferences },
+  });
+
+  expect(saved.status()).toBe(200);
+  expect(await (await request.get(endpoint)).json()).toContainEqual(await saved.json());
+  expect(
+    (
+      await request.post("/api/display-pairing/unlink", { headers, data: { ...proof, linkId } })
+    ).ok(),
+  ).toBe(true);
+  expect(await status()).toEqual({ state: "unlinked" });
+  expect(await (await request.get("/api/displays/" + id)).json()).toEqual({
+    ...preferences,
+    id,
+    version: 1,
+  });
+});

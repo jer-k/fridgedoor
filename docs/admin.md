@@ -2,7 +2,8 @@
 
 Each installation serves one household. Open **Settings → Household administration**
 or visit `/admin` from a personal device. The administrator can name the
-household, set its [time zone](household-time-zone.md) and manage members.
+household, set its [time zone](household-time-zone.md) and manage members and
+[paired displays](display-pairing.md).
 A member identifies someone on the board and has no login credentials.
 
 ## Guided setup
@@ -99,11 +100,15 @@ must remain private even when administration is enabled.
 - `POST /api/members`, `PUT` or `DELETE /api/members/:memberId`, and
   `PUT /api/household/time-zone` require authorization in protected mode.
   Their existing payloads and concurrency rules are unchanged.
+- `/api/admin/displays` and its approval and unlink routes use administrator
+  access. Their GET does not challenge. The display browser uses
+  `/api/display-pairing/*` with a local proof and no administrator login.
+  See the [pairing contract](display-pairing.md#access-and-http-contract).
 
 Send `X-Fridgedoor-Admin: 1` on all protected mutations and on demo name
-writes. Browser requests must come from the same origin. The API does not
+writes, as well as every display pairing and named display mutation. Browser requests must come from the same origin. The API does not
 grant cross-origin preflights. Missing or incorrect credentials return
 401 `AdminRequired`. Disabled administration, configuration errors and
 rejected write intent return 403 `AdminForbidden`. Writes never challenge
-the browser. The three admin operations have no MCP tools and MCP never
+the browser. Administration and pairing have no MCP tools and MCP never
 forwards administrator credentials.
