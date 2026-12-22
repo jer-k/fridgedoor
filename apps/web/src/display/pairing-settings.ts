@@ -59,21 +59,28 @@ function received(
   const status = result.status ?? model.status;
   const pending = status?.state === "pending";
   const sameCode = pending && status.expiresAt === model.challenge?.expiresAt;
+  const sameGeneration = result.generation === null || result.generation === model.generation;
+  const limitedStart = started && result.issue === "limited";
+  const confirmed = !started || result.status !== null || limitedStart;
 
-  const confirmed = !started || result.status !== null || result.issue === "limited";
+  const challenge =
+    result.challenge ??
+    (sameCode && confirmed && result.issue !== "changed" && (sameGeneration || limitedStart)
+      ? model.challenge
+      : null);
 
   const expired =
     (status?.state === "unlinked" && (model.expired || model.status?.state === "pending")) ||
     (pending &&
-      model.expired &&
-      model.status?.state === "pending" &&
-      status.expiresAt === model.status.expiresAt);
+      (status.remainingMs === 0 ||
+        (model.expired &&
+          model.status?.state === "pending" &&
+          status.expiresAt === model.status.expiresAt)));
 
   return {
     status,
-    challenge:
-      result.challenge ??
-      (sameCode && confirmed && result.issue !== "changed" ? model.challenge : null),
+    challenge: expired ? null : challenge,
+    generation: expired || challenge === null ? null : (result.generation ?? model.generation),
     confirming:
       status?.state === "linked" && status.linkId === model.confirming ? model.confirming : null,
     issue: result.issue ?? (pending && model.issue === "limited" ? "limited" : null),
@@ -102,6 +109,7 @@ export const PairingSettingsNoDeps = Html.component({
     $.set({
       status: null,
       challenge: null,
+      generation: null,
       issue: null,
       saving: true,
       confirming: null,

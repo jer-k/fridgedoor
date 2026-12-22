@@ -6,7 +6,7 @@ import {
 import { DisplayId } from "@fridgedoor/domain/displays";
 import { Clock, Context, Effect, Layer, Predicate, Redacted, Result, Schema, Stream } from "effect";
 import { DisplayPairingApi } from "../services/api.ts";
-import { beginPairing, PairingProofStore } from "./pairing-proof.ts";
+import { beginPairing, PairingProofStore, pairingStartLeaseMs } from "./pairing-proof.ts";
 
 export const PairingAction = Schema.Union([
   Schema.Struct({ action: Schema.Literal("status") }),
@@ -27,6 +27,7 @@ export const PairingResult = Schema.Struct({
   status: Schema.NullOr(PairingStatus),
   challenge: Schema.NullOr(PairingChallenge),
   issue: Schema.NullOr(PairingIssue),
+  generation: Schema.NullOr(Schema.String),
 });
 
 const unlinked = { state: "unlinked" } as const;
@@ -43,6 +44,22 @@ function failure<E>(error: E): typeof PairingIssue.Type {
   return "unavailable";
 }
 
+const measureRemaining = Effect.gen(function* () {
+  const wall = yield* Clock.currentTimeMillis;
+  const monotonic = yield* Clock.monotonicTimeNanos;
+
+  return Effect.fnUntraced(function* (remainingMs: number) {
+    const elapsedWall = (yield* Clock.currentTimeMillis) - wall;
+    const elapsedMonotonic = Number((yield* Clock.monotonicTimeNanos) - monotonic) / 1_000_000;
+
+    return Math.max(0, remainingMs - Math.ceil(Math.max(0, elapsedWall, elapsedMonotonic)));
+  });
+});
+
+interface StartLease {
+  generation: string | null;
+}
+
 const make = Effect.gen(function* () {
   const { displayPairing } = yield* DisplayPairingApi;
   const store = yield* PairingProofStore;
@@ -50,6 +67,7 @@ const make = Effect.gen(function* () {
   const run = Effect.fnUntraced(function* (
     id: string,
     action: typeof PairingAction.Type,
+    lease: StartLease,
   ): Effect.fn.Return<typeof PairingResult.Type, typeof PairingIssue.Type> {
     const now = yield* Clock.currentTimeMillis;
     let busy = false;
@@ -58,14 +76,22 @@ const make = Effect.gen(function* () {
     const stored = yield* store.change(id, (current) => {
       rotate = current !== null;
       busy =
-        current !== null && current.startingUntil > now && current.startingUntil <= now + 30_000;
+        current !== null &&
+        current.startingUntil > now &&
+        current.startingUntil <= now + 2 * pairingStartLeaseMs;
 
-      return action.action === "start" && !busy ? beginPairing(current, now) : current;
+      if (action.action !== "start" || busy) return current;
+
+      const proof = beginPairing(current, now);
+      lease.generation = proof.generation;
+
+      return proof;
     });
 
     if (busy && action.action !== "status") return yield* Effect.fail("changed" as const);
 
-    if (stored === null) return { status: unlinked, challenge: null, issue: null };
+    if (stored === null)
+      return { status: unlinked, challenge: null, issue: null, generation: null };
 
     let proof = stored;
     let payload = { id, token: proof.token };
@@ -73,15 +99,25 @@ const make = Effect.gen(function* () {
 
     if (action.action === "start") {
       const start = (rotate: boolean) =>
-        Effect.result(
-          displayPairing
-            .start({ payload: { ...payload, rotate } })
-            .pipe(Effect.timeout("6 seconds")),
-        );
+        Effect.gen(function* () {
+          const remainingAfter = yield* measureRemaining;
 
-      let reply = yield* start(rotate);
+          const reply = yield* Effect.result(
+            displayPairing
+              .start({ payload: { ...payload, rotate } })
+              .pipe(Effect.timeout("6 seconds")),
+          );
 
-      if (rotate && Result.isFailure(reply) && Predicate.isTagged(reply.failure, "Conflict")) {
+          return { reply, remainingAfter };
+        });
+
+      let started = yield* start(rotate);
+
+      if (
+        rotate &&
+        Result.isFailure(started.reply) &&
+        Predicate.isTagged(started.reply.failure, "Conflict")
+      ) {
         const previous = yield* displayPairing
           .status({ payload })
           .pipe(Effect.timeout("6 seconds"), Effect.mapError(failure));
@@ -90,17 +126,27 @@ const make = Effect.gen(function* () {
           const generation = proof.generation;
           const fresh = beginPairing(null, yield* Clock.currentTimeMillis);
 
-          const selected = yield* store.change(id, (saved) =>
-            saved?.generation === generation ? fresh : saved,
-          );
+          const selected = yield* store.change(id, (saved) => {
+            if (saved?.generation !== generation) return saved;
 
-          if (selected !== fresh) return yield* Effect.fail("changed" as const);
+            lease.generation = fresh.generation;
+
+            return fresh;
+          });
+
+          if (selected !== fresh) {
+            lease.generation = null;
+
+            return yield* Effect.fail("changed" as const);
+          }
 
           proof = fresh;
           payload = { id, token: fresh.token };
-          reply = yield* start(false);
+          started = yield* start(false);
         }
       }
+
+      const { reply, remainingAfter } = started;
 
       const current = yield* store.change(id, (saved) =>
         saved?.generation === proof.generation
@@ -112,10 +158,16 @@ const make = Effect.gen(function* () {
           : saved,
       );
 
+      lease.generation = null;
+
       if (current?.generation !== proof.generation) return yield* Effect.fail("changed" as const);
 
       if (Result.isSuccess(reply) && codePattern.test(Redacted.value(reply.success.code))) {
-        const challenge = reply.success;
+        const remainingMs = yield* remainingAfter(reply.success.remainingMs);
+
+        if (remainingMs <= 0) return yield* Effect.fail("changed" as const);
+
+        const challenge = { ...reply.success, remainingMs };
 
         return {
           status: {
@@ -125,6 +177,7 @@ const make = Effect.gen(function* () {
           },
           challenge,
           issue: null,
+          generation: proof.generation,
         };
       }
 
@@ -143,13 +196,16 @@ const make = Effect.gen(function* () {
           saved?.generation === proof.generation ? null : saved,
         );
 
-        if (current === null) return { status: unlinked, challenge: null, issue: null };
+        if (current === null)
+          return { status: unlinked, challenge: null, issue: null, generation: null };
 
         return yield* Effect.fail("changed" as const);
       }
 
       issue = failure(reply.failure);
     }
+
+    const remainingAfter = yield* measureRemaining;
 
     const status = yield* displayPairing.status({ payload }).pipe(
       Effect.timeout("6 seconds"),
@@ -177,13 +233,42 @@ const make = Effect.gen(function* () {
     const recovered =
       action.action === "unlink" ? status.state === "unlinked" : status.state === "linked";
 
-    return { status, challenge: null, issue: recovered ? null : issue };
+    return {
+      status:
+        status.state === "pending"
+          ? { ...status, remainingMs: yield* remainingAfter(status.remainingMs) }
+          : status,
+      challenge: null,
+      issue: recovered ? null : issue,
+      generation: current?.generation ?? null,
+    };
   });
 
   const request = (id: string, action: typeof PairingAction.Type) =>
-    run(id, action).pipe(
-      Effect.catch((issue) => Effect.succeed({ status: null, challenge: null, issue })),
-    );
+    Effect.suspend(() => {
+      const lease: StartLease = { generation: null };
+
+      const release = Effect.suspend(() => {
+        const { generation } = lease;
+
+        if (generation === null) return Effect.void;
+
+        return store
+          .change(id, (saved) =>
+            saved?.generation === generation && saved.startingUntil !== 0
+              ? { ...saved, startingUntil: 0 }
+              : saved,
+          )
+          .pipe(Effect.ignore);
+      });
+
+      return run(id, action, lease).pipe(
+        Effect.ensuring(release),
+        Effect.catch((issue) =>
+          Effect.succeed({ status: null, challenge: null, issue, generation: null }),
+        ),
+      );
+    });
 
   const presence = (id: string) =>
     Stream.tick("90 seconds").pipe(
