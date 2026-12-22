@@ -163,3 +163,50 @@ it.effect(
       }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, http)));
     }).pipe(Effect.provide(TestHost.layer())),
 );
+
+it.effect("declines a pantry review from a different list snapshot before confirming", () =>
+  Effect.gen(function* () {
+    const { state, commits, reviews, http } = weekFixture();
+    const baseline = state.snapshot;
+
+    const changes = http.pipe(
+      HttpClient.transform((reply, request) =>
+        request.url.endsWith("/api/dinner-groceries/review")
+          ? reply.pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  if (reviews.at(-1)?.pantryExcludedIds.length) state.snapshot = baseline;
+                }),
+              ),
+            )
+          : reply,
+      ),
+    );
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
+      yield* play.click(open);
+      yield* play.change(list, "groceries");
+      yield* play.click(first);
+      yield* play.click(secondPantry);
+
+      state.snapshot = {
+        ...baseline,
+        reviewVersion: "c".repeat(64),
+        ingredients: baseline.ingredients.map((group) =>
+          group.text === "2 limes"
+            ? { ...group, activeMatchCount: group.activeMatchCount + 1 }
+            : group,
+        ),
+      };
+
+      yield* play.click(button("Review selection"));
+      yield* play.expect(HtmlLocator.role("alert")).toHaveText(/destination changed/);
+      yield* play.expect(button("Add 1 item")).toBeAbsent();
+      expect(reviews.some(({ pantryExcludedIds }) => pantryExcludedIds.includes(secondLime))).toBe(
+        true,
+      );
+      expect(commits).toEqual([]);
+    }).pipe(Effect.provide(Layer.succeed(HttpClient.HttpClient, changes)));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
