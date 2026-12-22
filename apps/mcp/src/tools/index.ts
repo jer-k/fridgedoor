@@ -39,6 +39,9 @@ export const tools = [
 ];
 
 export const exclusions = {
+  "admin.access": "Installation administrator access configuration.",
+  "admin.get": "Installation administration and browser credentials.",
+  "admin.update": "Installation administration and browser credentials.",
   "system.health": "Operational health check.",
   "changes.stream": "Long-lived change stream.",
   "google.startAuthorization": "Browser OAuth and authorization credentials.",

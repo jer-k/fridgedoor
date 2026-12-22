@@ -36,6 +36,9 @@ interface Metadata {
   readonly conflictAdvice?: string;
 }
 
+export const adminWriteGuidance =
+  "MCP can make this change only when both admin credentials are unset. On protected installations, direct the administrator to /admin in a browser. Never request credentials.";
+
 const commonDescriptions = new Map(
   Object.entries({
     calendarId: "Calendar ID returned by calendars_list.",
