@@ -10,6 +10,7 @@ import { PgClient } from "@effect/sql-pg";
 import { SqliteClient } from "@effect/sql-sqlite-do";
 import { ConfigProvider, Effect, Layer, ManagedRuntime, Redacted } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
+import { AdminConfiguration } from "../admin/access.ts";
 import { apiLayer } from "../api.ts";
 import { calendarPrefix, migratedDatabase } from "../database.ts";
 import { DemoInitialization } from "../demo-data.ts";
@@ -21,6 +22,9 @@ interface Env {
   readonly HOUSEHOLD: DurableObjectNamespace;
   readonly ASSETS: Fetcher;
   readonly HYPERDRIVE?: Hyperdrive;
+  readonly FRIDGEDOOR_ADMIN_DEMO?: "true" | "false";
+  readonly FRIDGEDOOR_ADMIN_EMAIL?: string;
+  readonly FRIDGEDOOR_ADMIN_PASSWORD?: string;
   readonly FRIDGEDOOR_STORE: "do-sqlite" | "hyperdrive";
   readonly FRIDGEDOOR_DEMO_DATA?: "true" | "false";
   readonly FRIDGEDOOR_DEMO_TIME_ZONE?: string;
@@ -55,7 +59,13 @@ const makeHousehold = async (state: DurableObjectState, env: Env) => {
     Layer.succeed(SyncScheduler, scheduler),
   );
 
-  const api = apiLayer(platform).pipe(
+  const admin = AdminConfiguration.layer.pipe(
+    Layer.provide(
+      ConfigProvider.layer(ConfigProvider.fromUnknown(env, { preserveEmptyStrings: true })),
+    ),
+  );
+
+  const api = apiLayer(platform, undefined, admin).pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
   );
 

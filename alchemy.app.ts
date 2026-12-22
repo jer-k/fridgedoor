@@ -7,6 +7,7 @@ import { demoDataForStage } from "./apps/server/src/cloudflare/demo-stage.ts";
 
 const configBindings = Effect.gen(function* () {
   const names = [
+    "FRIDGEDOOR_ADMIN_DEMO",
     "CALENDAR_TABLE_PREFIX",
     "FRIDGEDOOR_DEMO_TIME_ZONE",
     "CALENDAR_ICS_MAX_BYTES",

@@ -17,6 +17,7 @@ export const AdminAccess = Schema.Struct({
 export type AdminAccess = typeof AdminAccess.Type;
 
 const version = Schema.Natural.check(Schema.isLessThanOrEqualTo(2_147_483_647));
+
 const name = Schema.Trimmed.check(Schema.isBetweenLength(1, 100));
 
 /** One household per installation. A name is absent until the first save. */
