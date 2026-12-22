@@ -1,0 +1,103 @@
+@layer utilities {
+  .fd-overlay-motion {
+    transition-property: opacity, scale, translate;
+  }
+
+  .fd-overlay-motion:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+  }
+
+  .fd-dialog-viewport {
+    padding-block: max(1rem, env(safe-area-inset-top))
+      calc(var(--keyboard-inset, 0px) + max(1rem, env(safe-area-inset-bottom)));
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+
+  .fd-dialog-footer {
+    padding-block-end: calc(var(--fd-ui-spacing) * 5);
+  }
+
+  @media (width < 40rem) {
+    .fd-dialog-viewport {
+      padding-block-end: var(--keyboard-inset, 0px);
+      padding-inline: 0;
+    }
+
+    .fd-dialog-footer {
+      padding-block-end: max(calc(var(--fd-ui-spacing) * 5), env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fd-overlay-motion:is([data-starting-style], [data-ending-style]) {
+      scale: 0.97;
+    }
+
+    @media (width < 40rem) {
+      .fd-dialog-motion:is([data-starting-style], [data-ending-style]) {
+        opacity: 1;
+        scale: 1;
+        translate: 0 100%;
+      }
+    }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .fd-dialog-body::after {
+      content: "";
+      position: sticky;
+      inset-block-end: 0;
+      flex: none;
+      block-size: 1px;
+      margin-block-start: -1px;
+      background: var(--fd-orchard-line);
+      opacity: 0;
+      animation: fd-dialog-divider linear both;
+      animation-timeline: scroll(nearest);
+      animation-range: calc(100% - 2px) 100%;
+    }
+  }
+
+  @keyframes fd-dialog-divider {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+    }
+  }
+
+  @media (height < 30rem) {
+    .fd-dialog-viewport {
+      padding-block-start: max(0.5rem, env(safe-area-inset-top));
+    }
+  }
+
+  .fd-dialog-viewport {
+    container: fd-dialog / size;
+  }
+
+  @container fd-dialog (height < 22rem) {
+    .fd-dialog-header {
+      padding-block: calc(var(--fd-ui-spacing) * 2) calc(var(--fd-ui-spacing) * 1);
+    }
+
+    .fd-dialog-header > h2 {
+      font-size: var(--fd-ui-text-heading);
+    }
+
+    .fd-dialog-header > p {
+      position: absolute;
+      overflow: hidden;
+      clip-path: inset(50%);
+      inline-size: 1px;
+      block-size: 1px;
+      white-space: nowrap;
+    }
+
+    .fd-dialog-footer {
+      padding-block: calc(var(--fd-ui-spacing) * 1.5) calc(var(--fd-ui-spacing) * 2);
+    }
+  }
+}

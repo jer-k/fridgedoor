@@ -1,0 +1,318 @@
+import { Schema } from "effect";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { DialogInteraction, DialogTrigger } from "effect/ui/kit";
+import { Case } from "effect/ui/testing";
+import { Button } from "../../../src/components/ui/button.ts";
+import { Dialog, type DialogPart } from "../../../src/components/ui/dialog.ts";
+import { plus } from "../../../src/components/ui/icons/plus.ts";
+import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import "./dialog.cases.css";
+
+/** Every dialog the showcase can open. */
+export const dialogKinds = [
+  "short",
+  "description",
+  "long",
+  "readOnly",
+  "longLabels",
+  "longTitle",
+  "refuses",
+  "nested",
+  "elsewhere",
+] as const;
+
+const Kind = Schema.Literals(dialogKinds);
+
+type Kind = typeof Kind.Type;
+
+const Message = UiSchema.TaggedEnum({
+  OpenedDialog: { kind: Kind },
+  PressedElsewhere: { method: DialogInteraction },
+  ClosedDialog: {},
+  SubmittedDialog: {},
+  RefusedClose: {},
+  DiscardedChanges: {},
+  OpenedRecipe: {},
+  ClosedRecipe: {},
+  SubmittedRecipe: {},
+});
+
+type Message = typeof Message.Type;
+
+const model = Schema.Struct({
+  open: Schema.NullOr(Kind),
+  method: Schema.NullOr(DialogInteraction),
+  recipe: Schema.Boolean,
+  refused: Schema.Int,
+  saved: Schema.Int,
+  recipes: Schema.Int,
+});
+
+type Model = typeof model.Type;
+
+const init = (): Model => ({
+  open: null,
+  method: null,
+  recipe: false,
+  refused: 0,
+  saved: 0,
+  recipes: 0,
+});
+
+const names: Record<Kind, string> = {
+  short: "Rename list",
+  description: "Add dinner",
+  long: "Plan the party",
+  readOnly: "Show event",
+  longLabels: "Move dinner",
+  longTitle: "Show long title",
+  refuses: "Edit note",
+  nested: "Edit dinner",
+  elsewhere: "Add chore",
+};
+
+type Close = DialogPart<Message>;
+
+const field = <M>(h: Html.H<M>, label: string, value = "") =>
+  h.label
+    .key(label)
+    .class("fd-dialog-field")
+    .children(label, h.input.attr("type", "text").attr("name", label).attr("value", value));
+
+const text = <M>(h: Html.H<M>, content: string) =>
+  h.p.key(content).class("fd-dialog-text").children(content);
+
+const partyFields = [
+  "Who is coming",
+  "When it starts",
+  "When it ends",
+  "Where it happens",
+  "Food",
+  "Drinks",
+  "Cake",
+  "Candles",
+  "Plates and cups",
+  "Games",
+  "Music",
+  "Presents",
+  "Who sets up",
+  "Who cleans up",
+];
+
+const cancelSave = (h: Html.H<Message>, save: string) => (close: Close) => [
+  Button(h, { key: "cancel", label: "Cancel", part: close }),
+  Button(h, { key: "save", label: save, variant: "primary", type: "submit" }),
+];
+
+const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
+  const shared = {
+    id: `dialog-${kind}`,
+    open: state.open === kind,
+    onClose: Message.ClosedDialog(),
+  };
+
+  const opener = {
+    ...shared,
+    onOpen: Message.OpenedDialog({ kind }),
+    trigger: (part: Close) => Button(h, { label: names[kind], part }),
+  };
+
+  const submit = Message.SubmittedDialog();
+
+  switch (kind) {
+    case "short":
+      return Dialog(h, {
+        ...opener,
+        title: "Rename list",
+        onSubmit: submit,
+        children: [field(h, "List name", "Groceries")],
+        actions: cancelSave(h, "Save"),
+      });
+    case "description":
+      return Dialog(h, {
+        ...opener,
+        title: "Add dinner",
+        description: "For Tuesday",
+        onSubmit: submit,
+        children: [field(h, "Dinner name")],
+        actions: cancelSave(h, "Save"),
+      });
+    case "long":
+      return Dialog(h, {
+        ...opener,
+        title: "Plan the party",
+        description: "Saturday afternoon",
+        keepOpenOnOutsidePress: true,
+        onSubmit: submit,
+        children: partyFields.map((label) => field(h, label)),
+        actions: cancelSave(h, "Save plan"),
+      });
+    case "readOnly":
+      return Dialog(h, {
+        ...opener,
+        title: "Piano lesson",
+        focusTitle: true,
+        children: [text(h, "Thursday, 4:30 – 5:15 PM"), text(h, "Kit · Ms. Alvarez’s house")],
+        actions: (close) => [Button(h, { label: "Close", part: close })],
+      });
+    case "longLabels":
+      return Dialog(h, {
+        ...opener,
+        title: "Move dinner",
+        onSubmit: submit,
+        children: [text(h, "Slow-cooked chicken and vegetable casserole moves to Friday.")],
+        actions: (close) => [
+          Button(h, { key: "keep", label: "Keep it on Tuesday evening", part: close }),
+          Button(h, {
+            key: "move",
+            label: "Move it and update the grocery list",
+            variant: "primary",
+            type: "submit",
+          }),
+        ],
+      });
+    case "longTitle":
+      return Dialog(h, {
+        ...opener,
+        title: "Supercalifragilisticexpialidocioushouseholdcelebration",
+        description: "Pneumonoultramicroscopicsilicovolcanoconiosisawareness",
+        children: [text(h, "Donaudampfschifffahrtsgesellschaftskapitänskajüte")],
+        actions: (close) => [Button(h, { label: "Close", part: close })],
+      });
+    case "refuses":
+      return Dialog(h, {
+        ...opener,
+        onClose: Message.RefusedClose(),
+        title: "Edit note",
+        onSubmit: submit,
+        children: [
+          field(h, "Note", "Feed the cat"),
+          h.p
+            .key("status")
+            .class("fd-dialog-text")
+            .attr("role", "status")
+            .children(state.refused > 0 ? "Save or discard your changes first." : ""),
+        ],
+        actions: (close) => [
+          Button(h, { key: "cancel", label: "Cancel", part: close }),
+          Button(h, {
+            key: "discard",
+            label: "Discard",
+            variant: "danger",
+            onPress: Message.DiscardedChanges(),
+          }),
+          Button(h, { key: "save", label: "Save", variant: "primary", type: "submit" }),
+        ],
+      });
+    case "nested":
+      return Dialog(h, {
+        ...opener,
+        title: "Edit dinner",
+        onSubmit: submit,
+        children: [
+          field(h, "Dinner name", "Tacos"),
+          Dialog(h, {
+            id: "dialog-recipe",
+            open: state.recipe,
+            onOpen: Message.OpenedRecipe(),
+            onClose: Message.ClosedRecipe(),
+            onSubmit: Message.SubmittedRecipe(),
+            trigger: (part) => Button(h, { label: "Add recipe", icon: plus, part }),
+            title: "Add recipe",
+            children: [field(h, "Recipe name")],
+            actions: cancelSave(h, "Add"),
+          }),
+        ],
+        actions: cancelSave(h, "Save"),
+      });
+    case "elsewhere":
+      return h.div.class("fd-showcase-row__examples").children(
+        DialogTrigger(h, {
+          element: h.button.id("chore-trigger").class("fd-dialog-plain"),
+          props: { open: shared.open, popupId: shared.id },
+          onPress: ({ method }) => Message.PressedElsewhere({ method }),
+        }).children(names[kind]),
+        Dialog(h, {
+          ...shared,
+          triggerId: "chore-trigger",
+          openMethod: state.method,
+          title: "Add chore",
+          onSubmit: submit,
+          children: [field(h, "Chore name")],
+          actions: cancelSave(h, "Save"),
+        }),
+      );
+  }
+};
+
+/**
+ * The dialog of one kind and the button that opens it, or every kind when no
+ * `kind` is given.
+ */
+export const DialogExample = Html.component({
+  name: "DialogExample",
+  props: Schema.Struct({ kind: Schema.optional(Kind) }),
+  model,
+  message: Message,
+}).make({
+  init,
+  update: {
+    OpenedDialog: ($, { kind }) => $.evolve({ open: kind, refused: 0 }),
+    PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method }),
+    ClosedDialog: ($) => $.evolve({ open: null }),
+    SubmittedDialog: ($) => $.evolve({ open: null, saved: $.model.saved + 1 }),
+    RefusedClose: ($) => $.evolve({ refused: $.model.refused + 1 }),
+    DiscardedChanges: ($) => $.evolve({ open: null }),
+    OpenedRecipe: ($) => $.evolve({ recipe: true }),
+    ClosedRecipe: ($) => $.evolve({ recipe: false }),
+    SubmittedRecipe: ($) => $.evolve({ recipe: false, recipes: $.model.recipes + 1 }),
+  },
+  view: (h, state) => {
+    const { kind } = h.props;
+    const output = h.output(`Saved: ${state.saved}, recipes: ${state.recipes}`);
+    const draw = (each: Kind) => dialog(h, each, state);
+
+    return kind === undefined
+      ? h.div
+          .class("fd-showcase")
+          .children(
+            ShowcaseRow(
+              h,
+              "Forms",
+              draw("short"),
+              draw("description"),
+              draw("long"),
+              draw("refuses"),
+            ),
+            ShowcaseRow(h, "Reading", draw("readOnly")),
+            ShowcaseRow(h, "Long text", draw("longLabels"), draw("longTitle")),
+            ShowcaseRow(h, "Nested", draw("nested")),
+            ShowcaseRow(h, "Trigger drawn elsewhere", draw("elsewhere")),
+            output,
+          )
+      : h.div
+          .class("fd-showcase")
+          .style({ padding: "1rem" })
+          .children(h.div.class("fd-showcase-row__examples").children(draw(kind)), output);
+  },
+});
+
+/** Dialog props for the workbench, the story and tests. */
+export const dialogExamples = {
+  short: { props: { kind: "short" } },
+  description: { props: { kind: "description" } },
+  long: { props: { kind: "long" } },
+  readOnly: { props: { kind: "readOnly" } },
+  longLabels: { props: { kind: "longLabels" } },
+  longTitle: { props: { kind: "longTitle" } },
+  refuses: { props: { kind: "refuses" } },
+  nested: { props: { kind: "nested" } },
+  elsewhere: { props: { kind: "elsewhere" } },
+} as const;
+
+/** Dialog states as cases. */
+export const DialogCases = Case.make(DialogExample, dialogExamples);
+
+/** Dialog's entry in the library overview. */
+export const showcase: Showcase = { group: "Overlays", name: "Dialog", component: DialogExample };
