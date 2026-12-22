@@ -299,6 +299,18 @@ const makeDinnerStore = Effect.gen(function* () {
     orElse: () => Effect.void,
   });
 
+  /** Match the weekly lock order before protecting the meal from deletion. */
+  const mealForDinner = (id: string) =>
+    sql.onDialectOrElse({
+      pg: () =>
+        sql`LOCK TABLE ${dinners} IN ROW EXCLUSIVE MODE`.pipe(
+          Effect.andThen(
+            sql<{ id: string }>`SELECT id FROM ${meals} WHERE id = ${id} FOR KEY SHARE`,
+          ),
+        ),
+      orElse: () => mealById(id),
+    });
+
   const setDinner = Effect.fn(
     function* (date: string, { dinner, version: expected }: DinnerWrite) {
       if (expected === null && dinner === null) {
@@ -314,7 +326,7 @@ const makeDinnerStore = Effect.gen(function* () {
       const version = SecureRandom.uuidV4Unsafe();
 
       if (mealId !== null) {
-        const [meal] = yield* mealById(mealId);
+        const [meal] = yield* mealForDinner(mealId);
 
         if (meal === undefined) return yield* new NotFound({ id: mealId });
       }
