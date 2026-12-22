@@ -93,15 +93,6 @@ export const Button = <M, const Label extends string, R = never>(
 ): View.Element<M, R> => {
   const { accessibleLabel, describedBy, icon, id, key, label, ref, trailingIcon } = options;
 
-  if (
-    accessibleLabel !== undefined &&
-    !accessibleLabel.toLowerCase().includes(label.toLowerCase())
-  ) {
-    throw new Error(
-      `Button: accessibleLabel "${accessibleLabel}" must contain the visible label "${label}"`,
-    );
-  }
-
   const text: string = label;
   const pending = options.pending === true;
   const disabled = options.disabled === true && !pending;
@@ -146,6 +137,7 @@ export const Button = <M, const Label extends string, R = never>(
   return View.build(button, [
     h.span
       .class("inline-flex min-w-0 max-w-full items-center justify-center gap-icon")
+      .class((icon !== undefined || trailingIcon !== undefined) && "text-start")
       .class(pending && "opacity-0")
       .children(
         icon !== undefined && Icon(h, { icon }),

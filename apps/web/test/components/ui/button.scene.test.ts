@@ -115,6 +115,18 @@ describe("Button", () => {
     }),
   );
 
+  it.effect("start-aligns a label only beside an icon", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ButtonShowcase, {});
+
+      scene
+        .expect(HtmlLocator.role("button", { name: "Add dinner" }))
+        .toExist()
+        .expect(Locator.className("text-start"))
+        .toHaveCount(4);
+    }),
+  );
+
   it.effect("replaces every class a part sets", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(Sneaky, {});

@@ -43,7 +43,7 @@
   --fd-orchard-accent-hover: color-mix(
     in srgb,
     var(--fd-orchard-accent) 88%,
-    var(--fd-orchard-ink)
+    var(--fd-orchard-on-accent)
   );
   --fd-orchard-fill: color-mix(in srgb, var(--fd-orchard-ink) 9%, transparent);
   --fd-orchard-fill-hover: color-mix(in srgb, var(--fd-orchard-ink) 14%, transparent);
