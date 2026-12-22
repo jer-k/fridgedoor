@@ -1,0 +1,128 @@
+@layer theme, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "./";
+
+@theme inline {
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+  --leading-*: initial;
+  --tracking-*: initial;
+
+  --color-canvas: var(--fd-orchard-canvas);
+  --color-surface: var(--fd-orchard-surface);
+  --color-tint: var(--fd-orchard-tint);
+  --color-ink: var(--fd-orchard-ink);
+  --color-muted: var(--fd-orchard-muted);
+  --color-line: var(--fd-orchard-line);
+  --color-accent: var(--fd-orchard-accent);
+  --color-accent-hover: var(--fd-orchard-accent-hover);
+  --color-accent-surface: var(--fd-orchard-accent-surface);
+  --color-on-accent: var(--fd-orchard-on-accent);
+  --color-control: var(--fd-orchard-control-border);
+  --color-focus: var(--fd-orchard-focus);
+  --color-warning: var(--fd-orchard-warning);
+  --color-warning-surface: var(--fd-orchard-warning-surface);
+  --color-danger: var(--fd-orchard-danger);
+  --color-danger-surface: var(--fd-orchard-danger-surface);
+  --color-danger-surface-hover: var(--fd-orchard-danger-surface-hover);
+  --color-fill: var(--fd-orchard-fill);
+  --color-fill-hover: var(--fd-orchard-fill-hover);
+  --color-scrim: var(--fd-orchard-scrim);
+
+  --font-sans: var(--fd-orchard-font);
+  --font-serif: var(--fd-orchard-heading-font);
+
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --font-weight-heading: 560;
+
+  --text-caption: var(--fd-ui-text-caption);
+  --text-caption--line-height: 1.4;
+  --text-body: var(--fd-ui-text-body);
+  --text-body--line-height: 1.4;
+  --text-heading: var(--fd-ui-text-heading);
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.02em;
+  --text-subtitle: var(--fd-ui-text-subtitle);
+  --text-subtitle--line-height: 1.2;
+  --text-subtitle--letter-spacing: -0.02em;
+  --text-title: var(--fd-ui-text-title);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.035em;
+  --text-display: var(--fd-ui-text-display);
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.035em;
+
+  --spacing: var(--fd-ui-spacing);
+  --spacing-target: var(--fd-orchard-target-size);
+  --spacing-icon: 0.45em;
+  --spacing-label: 1.5em;
+  --spacing-inset: 1.05em;
+
+  --radius-inner: 0.5rem;
+  --radius-control: var(--fd-orchard-control-radius);
+  --radius-card: var(--fd-orchard-panel-radius);
+  --radius-pill: calc(infinity * 1px);
+
+  --shadow-panel: var(--fd-orchard-panel-shadow);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --transition-duration-press: 120ms;
+  --transition-duration-menu: 160ms;
+  --transition-duration-menu-exit: 120ms;
+  --transition-duration-dialog: 240ms;
+  --transition-duration-dialog-exit: 180ms;
+
+  --transition-property-press: scale, background-color, color;
+
+  --animate-spin: fd-ui-spin 1s linear infinite;
+  --animate-busy: fd-ui-busy 800ms ease-in-out infinite alternate;
+
+  @keyframes fd-ui-spin {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  @keyframes fd-ui-busy {
+    from {
+      opacity: 0.35;
+    }
+  }
+}
+
+@utility tap-transparent {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer theme {
+  :where(:root, [data-density="standard"]) {
+    --fd-ui-spacing: 0.25rem;
+    --fd-ui-text-caption: 0.875rem;
+    --fd-ui-text-body: 1rem;
+    --fd-ui-text-heading: 1.25rem;
+    --fd-ui-text-subtitle: 1.5rem;
+    --fd-ui-text-title: 2.25rem;
+    --fd-ui-text-display: 3.5rem;
+  }
+
+  :where([data-density="wall"], .app[data-wall]) {
+    --fd-ui-spacing: calc(1rem / 3);
+    --fd-ui-text-caption: 1.125rem;
+    --fd-ui-text-body: 1.375rem;
+    --fd-ui-text-heading: 1.75rem;
+    --fd-ui-text-subtitle: 2.125rem;
+    --fd-ui-text-title: 3rem;
+    --fd-ui-text-display: 4.75rem;
+  }
+}

@@ -1,0 +1,141 @@
+# Component library
+
+`apps/web/src/components/ui/` is the app's shared component library. Build
+UI from it rather than styling raw elements. `button.ts` is the pattern
+every other component copies. The Storybook page **Library/Overview** shows
+everything it holds.
+
+## Building a component
+
+1. Write `components/ui/<name>.ts`. Build on the Effect UI kit where it has
+   the part, and draw it as a plain view function, `Name(h, options)`.
+2. Style it with theme utilities in string literals, written out in full.
+   Tailwind finds classes by scanning the source text of `components/ui/`,
+   and only there: `` `gap-icon${x}` `` generates nothing, and Tailwind
+   classes do nothing elsewhere in the app. A word such as `hidden` in a
+   comment generates that utility too, so check that no app class has the
+   same name.
+3. There is no preflight reset. Set each element's box sizing, margin,
+   border, background, font, color and appearance yourself.
+4. Add `test/components/ui/<name>.cases.ts` with cases, a `<Name>Showcase`
+   and a `showcase` export, plus a scene test and, for one story,
+   `<name>.stories.ts` titled `Library/<Group>/<Name>`.
+
+Adding a component edits no shared file. The overview finds showcases, and
+lint and Storybook match by folder. CSS that utilities can't express goes in
+`components/ui/<name>.css`, imported by `<name>.ts`, inside
+`@layer utilities`.
+
+## Closed API
+
+A component takes options that name intent, such as `variant`, and returns a
+finished `View.Element`, which has no `.class()` or `.style()`. It takes no
+`class`, `className` or `style`. To place one, wrap it in your own element.
+To change how it looks, add an option to the library.
+
+A kit part is applied through `part`:
+
+```ts
+Button(h, { label: "Settings", part: dialog.trigger });
+Button(h, { label: "More", part: (element) => menu.trigger({ element }) });
+```
+
+`part` receives a plain `<button>` builder that already has the `id`, `key`,
+`describedBy` and `disabled` options, since a part reads them. The button then
+writes its own attributes and replaces `class`. A part handles the press, so
+`part` excludes `onPress` and `pending`. A part's service requirements stay
+in the result's type.
+
+`pending` keeps the button's width, name and focus, and sends no press. The
+element it submits or commands should still ignore repeat requests, and
+announce progress in a `role="status"` element.
+
+## Tokens
+
+`components/ui/theme.css` maps the Orchard variables into Tailwind with
+`@theme inline`, so nested `data-theme`, `data-palette` and `data-density`
+retheme their contents. Tailwind's default colors, type, radius, shadow and
+motion scales are removed. Add a token here only when no existing one fits.
+
+| Kind   | Utilities                                                                                                                                                                                                                                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Color  | `canvas`, `surface`, `tint`, `ink`, `muted`, `line`, `accent`, `accent-hover`, `accent-surface`, `on-accent`, `control`, `focus`, `warning`, `warning-surface`, `danger`, `danger-surface`, `danger-surface-hover`, `fill`, `fill-hover`, `scrim` |
+| Type   | `text-caption`, `text-body`, `text-heading`, `text-subtitle`, `text-title`, `text-display`                                                                                                                                                        |
+| Family | `font-sans` (Figtree), `font-serif` (Fraunces, headings only)                                                                                                                                                                                     |
+| Weight | `font-normal` 400, `font-semibold` 600, `font-heading` 560                                                                                                                                                                                        |
+| Size   | `min-h-target`, `gap-icon` (0.45em), `px-inset` (1.05em), `min-w-label`                                                                                                                                                                           |
+| Radius | `rounded-inner` 8px, `rounded-control` 12px, `rounded-card` 20px, `rounded-pill`                                                                                                                                                                  |
+| Shadow | `shadow-panel`                                                                                                                                                                                                                                    |
+
+`inner` is concentric inside a `control` corner with 4px of padding.
+
+## Density
+
+Density comes from tokens, never from a prop or variant. Under
+`data-density="wall"` or `.app[data-wall]`, type sizes, the target size
+(44px to 56px) and the spacing unit (4px to 5.33px, so `gap-3` goes from
+12px to 16px) grow. A nested `data-density="standard"` restores them.
+
+| Type     | caption | body | heading | subtitle | title | display |
+| -------- | ------- | ---- | ------- | -------- | ----- | ------- |
+| Standard | 14      | 16   | 20      | 24       | 36    | 56      |
+| Wall     | 18      | 22   | 28      | 34       | 48    | 76      |
+
+## Motion
+
+| Token                             | Value                                |
+| --------------------------------- | ------------------------------------ |
+| `duration-press`                  | 120ms                                |
+| `duration-menu`, `-menu-exit`     | 160ms, 120ms                         |
+| `duration-dialog`, `-dialog-exit` | 240ms, 180ms                         |
+| `ease-out`                        | `cubic-bezier(0.23, 1, 0.32, 1)`     |
+| `transition-press`                | `scale`, `background-color`, `color` |
+| `animate-spin`, `animate-busy`    | spinner, and its still replacement   |
+
+Name the properties a transition moves; never `transition: all`. Put movement
+behind `motion-safe:`. Short fades may stay. `hover:` applies only on devices
+that hover.
+
+## Icons
+
+Each icon is one file in `components/ui/icons/` exporting an `IconGlyph`, so
+pages bundle only what they import:
+
+```ts
+import { plus } from "#components/ui/icons/plus";
+
+Button(h, { label: "Add dinner", icon: plus });
+Icon(h, { icon: plus, label: "Add" });
+```
+
+`Icon` is decorative unless labelled, and sized in `em`. The shapes come from
+[Lucide](../apps/web/public/licenses/lucide-isc.txt). To add one, add a file.
+
+## Showcases and stories
+
+Each `<name>.cases.ts` exports `showcase: Showcase` from
+`test/components/ui/showcase.ts`: a group (Layout, Actions, Forms, Overlays,
+Feedback or Display), a display name, and a component with no required props
+that draws every variant and state. `library.cases.ts` collects them; a test
+fails for a cases file without one. A story varies one component through
+Controls.
+
+## Lint
+
+- `fridgedoor/no-raw-controls`: outside `components/ui/`, no `h.button`,
+  `h.input`, `h.select`, `h.textarea` or `h.h1`. Older files are listed in
+  `rawControlFiles` in `oxlint.config.ts`. Remove a file when it converts;
+  a test fails for an entry that no longer violates.
+- `fridgedoor/no-arbitrary-tailwind`: no arbitrary values, properties or
+  variants. `components/ui/` may read the variables the kit measures, as in
+  `w-(--anchor-width)`, and use `data-[…]:` and `aria-[…]:` variants.
+- `fridgedoor/no-library-restyle`: outside `components/ui/`, no chaining onto
+  a library component, no `class`, `className` or `style` options, no styling
+  inside `part`, and no new `IconGlyph`.
+
+## Unlayered CSS beats utilities
+
+Tailwind's utilities are in a cascade layer. Every other stylesheet in the
+app and packages is unlayered, so any of its rules that matches a library
+element wins, whatever its specificity. See
+[What to remove when pages convert](component-library-conversion.md).

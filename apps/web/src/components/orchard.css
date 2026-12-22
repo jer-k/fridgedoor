@@ -32,6 +32,22 @@
   --fd-orchard-control-border: light-dark(#898171, #938878);
   --fd-orchard-focus: var(--fd-orchard-accent);
   --fd-orchard-warning: light-dark(#873d20, #ffbd91);
+  --fd-orchard-warning-surface: light-dark(#f8e6d8, #4a3324);
+  --fd-orchard-danger: light-dark(#9b2c22, #ffb4a6);
+  --fd-orchard-danger-surface: light-dark(#f8e4de, #4a2a24);
+  --fd-orchard-danger-surface-hover: color-mix(
+    in srgb,
+    var(--fd-orchard-danger-surface) 94%,
+    var(--fd-orchard-danger)
+  );
+  --fd-orchard-accent-hover: color-mix(
+    in srgb,
+    var(--fd-orchard-accent) 88%,
+    var(--fd-orchard-on-accent)
+  );
+  --fd-orchard-fill: color-mix(in srgb, var(--fd-orchard-ink) 9%, transparent);
+  --fd-orchard-fill-hover: color-mix(in srgb, var(--fd-orchard-ink) 14%, transparent);
+  --fd-orchard-scrim: light-dark(#29292173, #000000a6);
   --fd-orchard-font: Figtree, system-ui, sans-serif;
   --fd-orchard-heading-font: Fraunces, Georgia, "Times New Roman", serif;
   --fd-orchard-heading-spacing: -0.035em;

@@ -68,7 +68,8 @@ const preview: Preview = {
       dataset: {
         theme: globals["theme"] === "system" ? undefined : globals["theme"],
         density: globals["density"],
-        orchard: /^(App|Display|Household|Tasks)\//.test(title) ? "" : undefined,
+        orchard: /^(App|Display|Household|Library|Tasks)\//.test(title) ? "" : undefined,
+        palette: globals["palette"] === "orchard" ? undefined : globals["palette"],
       },
     }),
   ],
@@ -98,8 +99,22 @@ const preview: Preview = {
         dynamicTitle: true,
       },
     },
+    palette: {
+      description: "Orchard palette",
+      toolbar: {
+        title: "Palette",
+        icon: "paintbrush",
+        items: [
+          { value: "orchard", title: "Orchard" },
+          { value: "cider", title: "Cider" },
+          { value: "plum", title: "Plum" },
+          { value: "slate", title: "Slate" },
+        ],
+        dynamicTitle: true,
+      },
+    },
   },
-  initialGlobals: { theme: "light", density: "standard" },
+  initialGlobals: { theme: "light", density: "standard", palette: "orchard" },
   parameters: { layout: "fullscreen", a11y: { test: "error" } },
 };
 

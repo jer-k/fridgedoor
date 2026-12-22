@@ -32,6 +32,11 @@ the browser's fallback fonts. Both families use the SIL Open Font License
 [Figtree license](../../public/licenses/figtree-ofl.txt) ·
 [Fraunces license](../../public/licenses/fraunces-ofl.txt)
 
+The shared component library in `ui/` copies some of its icons from Lucide,
+under the ISC license (some shapes from Feather, under MIT).
+[Lucide license](../../public/licenses/lucide-isc.txt) ·
+[Component library guide](../../../../docs/component-library.md)
+
 ## MemberAvatar
 
 ```ts

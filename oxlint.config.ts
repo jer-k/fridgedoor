@@ -1,5 +1,79 @@
 import { defineConfig } from "oxlint";
 
+/**
+ * Files that drew raw controls before the component library. Remove a file
+ * when it converts. A test fails for an entry that no longer violates, so
+ * the list only shrinks.
+ */
+export const rawControlFiles = [
+  "apps/web/src/allowances/allowance-settings.ts",
+  "apps/web/src/announcements/today-announcements.ts",
+  "apps/web/src/app.ts",
+  "apps/web/src/calendar/calendar-settings.ts",
+  "apps/web/src/calendar/event-editor.ts",
+  "apps/web/src/calendar/event-preparation-editor.ts",
+  "apps/web/src/calendar/event-travel-editor.ts",
+  "apps/web/src/calendar/ics-feed-setup.ts",
+  "apps/web/src/calendar/jump-to-date.ts",
+  "apps/web/src/calendar/month-view.ts",
+  "apps/web/src/calendar/occurrence-details.ts",
+  "apps/web/src/calendar/people-view.ts",
+  "apps/web/src/calendar/schedule-review.ts",
+  "apps/web/src/calendar/time-views.ts",
+  "apps/web/src/components/agenda.ts",
+  "apps/web/src/components/calendar-details.ts",
+  "apps/web/src/components/chore-progress-card.ts",
+  "apps/web/src/components/editor-dialog.ts",
+  "apps/web/src/components/member-picker.ts",
+  "apps/web/src/components/mini-month.ts",
+  "apps/web/src/components/month-grid.ts",
+  "apps/web/src/components/preparation-items.ts",
+  "apps/web/src/components/time-grid.ts",
+  "apps/web/src/components/underline-tabs.ts",
+  "apps/web/src/components/view-switcher.ts",
+  "apps/web/src/countdowns/countdown-settings.ts",
+  "apps/web/src/display/appearance-settings.ts",
+  "apps/web/src/display/display-settings.ts",
+  "apps/web/src/display/night-schedule-settings.ts",
+  "apps/web/src/display/pairing-settings.ts",
+  "apps/web/src/display/screensaver-settings.ts",
+  "apps/web/src/display/today-layout-editor.ts",
+  "apps/web/src/household/household-settings.ts",
+  "apps/web/src/household/household-time-zone-settings.ts",
+  "apps/web/src/household/named-displays.ts",
+  "apps/web/src/household/recognition-settings.ts",
+  "apps/web/src/household/rewards-settings.ts",
+  "apps/web/src/household/setup-summary.ts",
+  "apps/web/src/kitchen-timers/kitchen-timers.ts",
+  "apps/web/src/lists/list-items.ts",
+  "apps/web/src/lists/list-templates-dialog.ts",
+  "apps/web/src/lists/shared-list-panel.ts",
+  "apps/web/src/lists/shopping-aisles.ts",
+  "apps/web/src/meals/ingredient-review.ts",
+  "apps/web/src/meals/meal-editor.ts",
+  "apps/web/src/meals/recipe-fields.ts",
+  "apps/web/src/meals/recipe-library.ts",
+  "apps/web/src/meals/weekly-groceries.ts",
+  "apps/web/src/pages/admin.ts",
+  "apps/web/src/pages/calendar.ts",
+  "apps/web/src/pages/lists.ts",
+  "apps/web/src/pages/meals.ts",
+  "apps/web/src/pages/settings.ts",
+  "apps/web/src/pages/today.ts",
+  "apps/web/src/reminders/reminder-inbox.ts",
+  "apps/web/src/reminders/reminder-settings.ts",
+  "apps/web/src/rewards/rewards-progress.ts",
+  "apps/web/src/shell/app-shell.ts",
+  "apps/web/src/tasks/editor-controls.ts",
+  "apps/web/src/tasks/task-board.ts",
+  "apps/web/src/tasks/task-editor.ts",
+  "apps/web/src/tasks/task-routine.ts",
+  "apps/web/src/tasks/task-streaks.ts",
+  "apps/web/src/tasks/task-view-editor.ts",
+  "apps/web/src/today/today-dashboard.ts",
+  "apps/web/src/weather/weather-settings.ts",
+];
+
 export default defineConfig({
   categories: {
     correctness: "error",
@@ -34,6 +108,12 @@ export default defineConfig({
     },
   ],
   overrides: [
+    {
+      files: rawControlFiles,
+      rules: {
+        "fridgedoor/no-raw-controls": "off",
+      },
+    },
     {
       files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
       rules: {
@@ -178,9 +258,12 @@ export default defineConfig({
     },
   ],
   rules: {
+    "fridgedoor/no-arbitrary-tailwind": "error",
     "fridgedoor/no-inline-comments": "error",
+    "fridgedoor/no-library-restyle": "error",
     "fridgedoor/no-package-color-literals": "error",
     "fridgedoor/no-package-ui-imports": "error",
+    "fridgedoor/no-raw-controls": "error",
     "oxc/no-accumulating-spread": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",

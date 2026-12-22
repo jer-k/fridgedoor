@@ -159,6 +159,8 @@ The web app follows Effect UI's "Organizing an Effect UI app" guide.
   `routes.ts`.
 - `components/` holds app components and subscriptions shared by several
   features, such as `components/calendar-clock.ts`. It imports no feature.
+- `components/ui/` is the shared component library, styled with Tailwind. See
+  [Component library](component-library.md).
 - `shell/` holds the app shell and wall-idle return, which compose features
   for every page. Only `app.ts` imports it.
 - `pages/` imports anything above, and only `app.ts` imports pages.
