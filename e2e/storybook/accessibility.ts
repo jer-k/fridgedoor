@@ -20,7 +20,11 @@ interface StoryFinished {
 
 declare global {
   interface Window {
-    __STORYBOOK_ADDONS_CHANNEL__?: { last(event: "storyFinished"): [StoryFinished] | undefined };
+    __STORYBOOK_ADDONS_CHANNEL__?: {
+      last(event: "storyFinished"): [StoryFinished] | undefined;
+      last(event: "storyErrored"): [{ title: string; description: string }] | undefined;
+      last(event: "storyThrewException"): [{ message: string }] | undefined;
+    };
   }
 }
 
@@ -37,7 +41,16 @@ for (const { type, id } of entries) {
     await page.goto(`/iframe.html?viewMode=story&id=${encodeURIComponent(id)}&globals=${globals}`);
 
     const finished = await page.waitForFunction(() => {
-      const event = window.__STORYBOOK_ADDONS_CHANNEL__?.last("storyFinished")?.[0];
+      const channel = window.__STORYBOOK_ADDONS_CHANNEL__;
+      const error = channel?.last("storyErrored")?.[0];
+
+      if (error) throw new Error(`${error.title}: ${error.description}`);
+
+      const exception = channel?.last("storyThrewException")?.[0];
+
+      if (exception) throw new Error(exception.message);
+
+      const event = channel?.last("storyFinished")?.[0];
 
       if (!event) return;
 
@@ -56,7 +69,6 @@ for (const { type, id } of entries) {
 
     if (!result) throw new Error(`Missing Storybook result for ${id}`);
 
-    expect(errors).toEqual([]);
     expect(result.storyId).toBe(id);
     const story = page.locator("#storybook-root .effect-story");
 
@@ -87,5 +99,8 @@ for (const { type, id } of entries) {
         expect(ratio, "Carousel number against the story canvas").toBeGreaterThanOrEqual(4.5);
       }
     }
+
+    await expect(page.locator("body")).not.toContainClass("sb-show-errordisplay");
+    expect(errors).toEqual([]);
   });
 }
