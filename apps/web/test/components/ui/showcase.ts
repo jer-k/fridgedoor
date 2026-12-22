@@ -1,5 +1,4 @@
-import type { Component } from "effect/ui";
-import type { View } from "effect/ui";
+import type { Component, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import "./showcase.css";
 

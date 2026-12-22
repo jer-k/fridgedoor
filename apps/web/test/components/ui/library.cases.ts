@@ -71,16 +71,25 @@ const section = <M>(h: Html.H<M>, title: string, content: View.Input<M, any>) =>
     .key(anchor(title))
     .class("fd-library__section")
     .id(anchor(title))
-    .children(h.h2.children(title), content);
+    .children(h.h3.children(title), content);
 
-const links = <M>(h: Html.H<M>, group: string, names: ReadonlyArray<string>) =>
-  h.li.key(group).children(
-    h.span.class("fd-library__group-name").children(group),
-    names.map((name) =>
-      h.a
-        .key(name)
-        .attr("href", `#${anchor(name)}`)
-        .children(name),
+const group = <M>(h: Html.H<M>, title: string, ...sections: ReadonlyArray<View.Input<M, any>>) =>
+  h.section
+    .key(title)
+    .class("fd-library__group")
+    .attr("aria-labelledby", anchor(`group-${title}`))
+    .children(h.h2.id(anchor(`group-${title}`)).children(title), ...sections);
+
+const links = <M>(h: Html.H<M>, title: string, names: ReadonlyArray<string>) =>
+  h.li.key(title).children(
+    h.span.class("fd-library__group-name").children(title),
+    h.div.class("fd-library__links").children(
+      names.map((name) =>
+        h.a
+          .key(name)
+          .attr("href", `#${anchor(name)}`)
+          .children(name),
+      ),
     ),
   );
 
@@ -97,78 +106,83 @@ const LibraryOverview = Html.component({
       h.nav.attr("aria-label", "Sections").children(
         h.ul.children(
           links(h, "Foundations", foundations),
-          librarySections.map(({ group, showcases }) =>
+          librarySections.map((entry) =>
             links(
               h,
-              group,
-              showcases.map((showcase) => showcase.name),
+              entry.group,
+              entry.showcases.map((showcase) => showcase.name),
             ),
           ),
         ),
       ),
-      section(
+      group(
         h,
-        "Type",
-        h.div.class("fd-library__types").children(
-          types.map(({ name, sample, sizes, serif }) =>
-            h.div.key(name).children(
-              h.p.class("fd-library__note").children(`${name} · ${sizes}`),
-              h.p
-                .class(serif ? "fd-library__serif" : "fd-library__sans")
-                .style({ fontSize: `var(--fd-ui-text-${name})` })
-                .children(sample),
+        "Foundations",
+        section(
+          h,
+          "Type",
+          h.div.class("fd-library__types").children(
+            types.map(({ name, sample, sizes, serif }) =>
+              h.div.key(name).children(
+                h.p.class("fd-library__note").children(`${name} · ${sizes}`),
+                h.p
+                  .class(serif ? "fd-library__serif" : "fd-library__sans")
+                  .style({ fontSize: `var(--fd-ui-text-${name})` })
+                  .children(sample),
+              ),
             ),
           ),
         ),
-      ),
-      section(
-        h,
-        "Colors",
-        h.ul.class("fd-library__tiles").children(
-          colors.map((name) =>
-            h.li.key(name).children(
-              h.span.class("fd-library__swatch").style({
-                background: `var(--fd-orchard-${name})`,
-              }),
-              name,
+        section(
+          h,
+          "Colors",
+          h.ul.class("fd-library__tiles").children(
+            colors.map((name) =>
+              h.li.key(name).children(
+                h.span.class("fd-library__swatch").style({
+                  background: `var(--fd-orchard-${name})`,
+                }),
+                name,
+              ),
             ),
           ),
         ),
-      ),
-      section(
-        h,
-        "Corners",
-        h.ul
-          .class("fd-library__tiles")
-          .children(
-            corners.map(({ name, radius }) =>
-              h.li
-                .key(name)
-                .children(h.span.class("fd-library__corner").style({ borderRadius: radius }), name),
+        section(
+          h,
+          "Corners",
+          h.ul
+            .class("fd-library__tiles")
+            .children(
+              corners.map(({ name, radius }) =>
+                h.li
+                  .key(name)
+                  .children(
+                    h.span.class("fd-library__corner").style({ borderRadius: radius }),
+                    name,
+                  ),
+              ),
             ),
-          ),
-      ),
-      section(
-        h,
-        "Icons",
-        h.ul
-          .class("fd-library__tiles")
-          .children(
-            Array.from(iconGlyphs, ([name, icon]) =>
-              h.li.key(name).children(Icon(h, { icon, size: 1.75 }), name),
+        ),
+        section(
+          h,
+          "Icons",
+          h.ul
+            .class("fd-library__tiles")
+            .children(
+              Array.from(iconGlyphs, ([name, icon]) =>
+                h.li.key(name).children(Icon(h, { icon, size: 1.75 }), name),
+              ),
             ),
-          ),
+        ),
       ),
-      librarySections.map(({ group, showcases }) =>
-        h.div
-          .key(group)
-          .class("fd-library__group")
-          .children(
-            h.p.class("fd-library__eyebrow").children(group),
-            showcases.map((showcase) =>
-              section(h, showcase.name, showcase.component(h, { key: showcase.name })),
-            ),
+      librarySections.map((entry) =>
+        group(
+          h,
+          entry.group,
+          entry.showcases.map((showcase) =>
+            section(h, showcase.name, showcase.component(h, { key: showcase.name })),
           ),
+        ),
       ),
     ),
 });

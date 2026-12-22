@@ -45,7 +45,9 @@ describe("Library overview", () => {
       scene
         .expect(HtmlLocator.role("link", { name: "Button" }))
         .toHaveAttribute("href", "#library-button")
-        .expect(HtmlLocator.role("heading", { name: "Button" }))
+        .expect(HtmlLocator.role("heading", { name: "Actions", level: 2 }))
+        .toExist()
+        .expect(HtmlLocator.role("heading", { name: "Button", level: 3 }))
         .toExist()
         .expect(Locator.attr("id", "library-button"))
         .toExist();
