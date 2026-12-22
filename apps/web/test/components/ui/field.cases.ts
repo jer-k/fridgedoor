@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Checkbox, CheckboxGroup, Input, RadioGroup, Select } from "effect/ui/kit";
+import { Checkbox, CheckboxGroup, Input, RadioGroup, Select, Switch } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { Field, type FieldControl, type FieldText } from "../../../src/components/ui/field.ts";
 import { Icon } from "../../../src/components/ui/icon.ts";
@@ -17,6 +17,8 @@ const Message = UiSchema.TaggedEnum({
   PickedRepeat: { value: Schema.String },
   OpenedRepeat: {},
   ClosedRepeat: {},
+  ToggledRemind: { checked: Schema.Boolean },
+  ToggledPacked: { checked: Schema.Boolean },
 });
 
 type Message = typeof Message.Type;
@@ -28,6 +30,9 @@ const model = Schema.Struct({
   cook: Schema.NullOr(Schema.String),
   repeat: Schema.NullOr(Schema.String),
   open: Schema.Boolean,
+  remind: Schema.Boolean,
+  packed: Schema.Boolean,
+  toggles: Schema.Int,
 });
 
 type Model = typeof model.Type;
@@ -39,9 +44,20 @@ const init = (): Model => ({
   cook: "Kit",
   repeat: "Every week",
   open: false,
+  remind: true,
+  packed: false,
+  toggles: 0,
 });
 
-const fixtures = ["input", "textarea", "checkboxes", "radios", "select"] as const;
+const fixtures = [
+  "input",
+  "textarea",
+  "checkboxes",
+  "radios",
+  "select",
+  "switch",
+  "checkbox",
+] as const;
 
 type Fixture = (typeof fixtures)[number];
 
@@ -164,6 +180,41 @@ const draw = (
     });
   }
 
+  if (fixture === "switch") {
+    return Field(h, {
+      ...text,
+      key,
+      kind: "switch",
+      control: (field) =>
+        Switch(h, {
+          props: { checked: values.remind, disabled: field.disabled },
+          onToggle: ({ checked }) => Message.ToggledRemind({ checked }),
+          view: (parts) =>
+            parts
+              .root(field.part(h.button.class("fd-field-fixture__switch")))
+              .children(parts.thumb(h.span.class("fd-field-fixture__thumb"))),
+        }),
+    });
+  }
+
+  if (fixture === "checkbox") {
+    return Field(h, {
+      ...text,
+      key,
+      kind: "checkbox",
+      control: (field) =>
+        Checkbox(h, {
+          key: "box",
+          props: { checked: values.packed, disabled: field.disabled },
+          onEmit: { Toggled: ({ checked }) => Message.ToggledPacked({ checked }) },
+          view: (checkbox) =>
+            checkbox
+              .root(field.part(h.button.class("fd-field-fixture__box")))
+              .children(checkbox.indicator(h.span.class("fd-field-fixture__mark"))),
+        }),
+    });
+  }
+
   return Field(h, {
     ...text,
     key,
@@ -221,6 +272,7 @@ const exampleProps = Schema.Struct({
   labelHidden: Schema.optional(Schema.Boolean),
   narrow: Schema.optional(Schema.Boolean),
   pair: Schema.optional(Schema.Boolean),
+  stacked: Schema.optional(Schema.Boolean),
 });
 
 export const FieldExample = Html.component({
@@ -238,6 +290,8 @@ export const FieldExample = Html.component({
     PickedRepeat: ($, { value }) => $.evolve({ repeat: value }),
     OpenedRepeat: ($) => $.evolve({ open: true }),
     ClosedRepeat: ($) => $.evolve({ open: false }),
+    ToggledRemind: ($, { checked }) => $.evolve({ remind: checked, toggles: $.model.toggles + 1 }),
+    ToggledPacked: ($, { checked }) => $.evolve({ packed: checked, toggles: $.model.toggles + 1 }),
   },
   view: (h, values) => {
     const { fixture, label, hint, error, optional, disabled, labelHidden } = h.props;
@@ -245,6 +299,7 @@ export const FieldExample = Html.component({
 
     return h.div
       .class("fd-showcase fd-field-fixture")
+      .attr("data-toggles", `${values.toggles}`)
       .children(
         h.props.pair === true
           ? h.div
@@ -255,7 +310,11 @@ export const FieldExample = Html.component({
               )
           : h.div
               .class(h.props.narrow === true ? "fd-showcase-narrow fd-field-fixture__narrow" : "")
-              .children(draw(h, values, fixture, text)),
+              .children(
+                draw(h, values, fixture, text),
+                h.props.stacked === true &&
+                  draw(h, values, fixture, { label: "Set the table", key: "second" }),
+              ),
       );
   },
 });
@@ -299,6 +358,27 @@ export const fieldExamples = {
     },
   },
   pair: { props: { ...name, error: "Give the dinner a name", pair: true } },
+  switch: { props: { fixture: "switch", label: "Remind me" } },
+  checkbox: { props: { fixture: "checkbox", label: "Pack school bag" } },
+  rows: {
+    props: {
+      fixture: "checkbox",
+      label: "Pack school bag",
+      hint: "Kit · Morning",
+      stacked: true,
+      narrow: true,
+    },
+  },
+  longRow: {
+    props: {
+      fixture: "switch",
+      label: "Remind everyone to take the recycling and the garden waste out tonight",
+      hint: "Supercalifragilisticexpialidocioushouseholdreminderwithextrabells",
+      error: longError,
+      optional: true,
+      narrow: true,
+    },
+  },
 } as const;
 
 /** Field states as cases. */
@@ -318,42 +398,52 @@ export const FieldShowcase = Html.component({
 
     const { input, textarea, checkboxes, radios, select } = fieldExamples;
 
-    return h.div
-      .class("fd-showcase")
-      .children(
-        ShowcaseRow(
-          h,
-          "Around any control",
-          show("input", { ...input.props, hint: "Shown on the wall" }),
-          show("textarea", { ...textarea.props, optional: true }),
-          show("checkboxes", checkboxes.props),
-          show("radios", radios.props),
-          show("select", select.props),
-        ),
-        ShowcaseRow(
-          h,
-          "With an error",
-          show("error", fieldExamples.error.props),
-          show("hint-error", fieldExamples.hintAndError.props),
-          show("radios-error", { ...radios.props, error: "Pick who cooks" }),
-          show("select-error", { ...select.props, error: "Pick how often it repeats" }),
-        ),
-        ShowcaseRow(
-          h,
-          "Disabled and hidden label",
-          show("disabled", fieldExamples.disabled.props),
-          show("disabled-days", { ...checkboxes.props, disabled: true }),
-          show("disabled-select", { ...select.props, disabled: true }),
-          show("hidden", fieldExamples.labelHidden.props),
-        ),
-        ShowcaseRow(
-          h,
-          "Side by side, long and unbroken text",
-          show("pair", fieldExamples.pair.props),
-          show("long", fieldExamples.long.props),
-          show("unbroken", fieldExamples.unbroken.props),
-        ),
-      );
+    return h.div.class("fd-showcase").children(
+      ShowcaseRow(
+        h,
+        "Around any control",
+        show("input", { ...input.props, hint: "Shown on the wall" }),
+        show("textarea", { ...textarea.props, optional: true }),
+        show("checkboxes", checkboxes.props),
+        show("radios", radios.props),
+        show("select", select.props),
+      ),
+      ShowcaseRow(
+        h,
+        "With an error",
+        show("error", fieldExamples.error.props),
+        show("hint-error", fieldExamples.hintAndError.props),
+        show("radios-error", { ...radios.props, error: "Pick who cooks" }),
+        show("select-error", { ...select.props, error: "Pick how often it repeats" }),
+      ),
+      ShowcaseRow(
+        h,
+        "Disabled and hidden label",
+        show("disabled", fieldExamples.disabled.props),
+        show("disabled-days", { ...checkboxes.props, disabled: true }),
+        show("disabled-select", { ...select.props, disabled: true }),
+        show("hidden", fieldExamples.labelHidden.props),
+      ),
+      ShowcaseRow(
+        h,
+        "Label beside a switch or checkbox",
+        show("switch", { ...fieldExamples.switch.props, hint: "A nudge on the wall" }),
+        show("rows", fieldExamples.rows.props),
+        show("checkbox-error", {
+          ...fieldExamples.checkbox.props,
+          error: "Pack it before you leave",
+        }),
+        show("switch-disabled", { ...fieldExamples.switch.props, disabled: true }),
+        show("long-row", fieldExamples.longRow.props),
+      ),
+      ShowcaseRow(
+        h,
+        "Side by side, long and unbroken text",
+        show("pair", fieldExamples.pair.props),
+        show("long", fieldExamples.long.props),
+        show("unbroken", fieldExamples.unbroken.props),
+      ),
+    );
   },
 });
 

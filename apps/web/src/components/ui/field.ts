@@ -3,13 +3,17 @@ import type { Html } from "effect/ui/html";
 import { Field as KitField } from "effect/ui/kit";
 import { Icon } from "./icon.ts";
 import { circleAlert } from "./icons/circle-alert.ts";
+import "./field.css";
 
 const root = "relative m-0 box-border grid min-w-0 grid-cols-1 content-start gap-1.5 font-sans";
 
 const stack = "grid min-w-0 grid-cols-1 gap-1.5";
 
-const name =
-  "m-0 box-border block min-w-0 justify-self-start p-0 text-start text-body font-semibold wrap-anywhere";
+const name = "m-0 box-border block min-w-0 p-0 text-start text-body font-semibold wrap-anywhere";
+
+const row = "relative m-0 box-border flex min-w-0 items-start font-sans";
+
+const slot = "m-0 box-border flex h-target shrink-0 items-center";
 
 const note = "m-0 box-border min-w-0 p-0 text-start text-caption wrap-anywhere";
 
@@ -69,12 +73,20 @@ export interface FieldText {
   readonly labelHidden?: boolean | undefined;
 }
 
-/** A field's text and its control. `kind` says how the control takes focus. */
+/**
+ * A field's text and its control. `kind` names the control: how it takes
+ * focus, and where the label goes.
+ */
 export type FieldOptions<M, R> = FieldText &
   (
     | {
-        /** One focusable element: an input, textarea, native select or button. */
-        readonly kind?: "control" | undefined;
+        /**
+         * One focusable element: an input, textarea, native select or button.
+         * The label goes above it, except for a `switch`, which it starts the
+         * row of, and a `checkbox`, which it follows. Pressing the label of
+         * either of those toggles it.
+         */
+        readonly kind?: "control" | "switch" | "checkbox" | undefined;
         readonly control: (field: FieldControl) => View.Input<M, R>;
       }
     | {
@@ -96,6 +108,7 @@ export type FieldOptions<M, R> = FieldText &
  */
 export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): View.Node<M, R> => {
   const { error, hint, key, label, labelHidden, optional } = options;
+  const beside = options.kind === "switch" || options.kind === "checkbox";
 
   return KitField(h, {
     key,
@@ -111,6 +124,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
         name,
         disabled ? "text-muted" : "text-ink",
         labelHidden === true && "sr-only",
+        "justify-self-start",
       ]
         .filter(Boolean)
         .join(" ");
@@ -162,20 +176,49 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
         ];
       };
 
-      return field
-        .root(h.div.class(root))
-        .children(
-          ...control(),
-          hint !== undefined && field.description(h.p.class(`${note} text-muted`)).children(hint),
-          field
-            .error(h.p.class(`${note} flex items-start gap-1.5 text-danger`))
-            ?.children(
-              h.span
-                .class("flex h-lh shrink-0 items-center")
-                .children(Icon(h, { icon: circleAlert })),
-              h.span.class("min-w-0").children(error),
-            ),
-        );
+      const notes = [
+        hint !== undefined && field.description(h.p.class(`${note} text-muted`)).children(hint),
+        field
+          .error(h.p.class(`${note} flex items-start gap-1.5 text-danger`))
+          ?.class(beside && "mt-1")
+          .children(
+            h.span
+              .class("flex h-lh shrink-0 items-center")
+              .children(Icon(h, { icon: circleAlert })),
+            h.span.class("min-w-0").children(error),
+          ),
+      ];
+
+      if (options.kind === "switch" || options.kind === "checkbox") {
+        const last = options.kind === "switch";
+        const noted = hint !== undefined || (invalid && !disabled);
+
+        const rowLabel = [
+          name,
+          disabled ? "text-muted" : "cursor-pointer text-ink",
+          labelHidden === true
+            ? "sr-only"
+            : "fd-field-row-label w-full touch-manipulation select-none tap-transparent",
+          labelHidden !== true && noted && "fd-field-row-label--noted",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        const press = field
+          .label(h.label.class(slot))
+          .class(labelHidden === true ? "min-w-target" : last ? "ps-3" : "pe-3")
+          .class(!disabled && "cursor-pointer")
+          .children(options.control({ part: field.control, disabled, invalid }));
+
+        const words = h.div
+          .class("grid min-w-0 flex-1 grid-cols-1 content-start")
+          .class(labelHidden === true && "min-h-target content-center")
+          .children(field.label(h.label.class(rowLabel)).children(text), ...notes);
+
+        return field.root(h.div.class(row)).children(last ? [words, press] : [press, words]);
+      }
+
+      return field.root(h.div.class(root)).children(...control(), ...notes);
     },
   });
 };

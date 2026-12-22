@@ -17,6 +17,8 @@ const arrangements = [
   { example: fieldExamples.checkboxes, name: "Cooking days", target: "checkbox" },
   { example: fieldExamples.radios, name: "Who cooks", target: "radio" },
   { example: fieldExamples.select, name: "Repeat", target: "combobox" },
+  { example: fieldExamples.switch, name: "Remind me", target: "switch" },
+  { example: fieldExamples.checkbox, name: "Pack school bag", target: "checkbox" },
 ] as const;
 
 const described = { hint: "Shown on the wall", error: "Pick something" };
@@ -177,6 +179,18 @@ describe("Field", () => {
         .toExist()
         .expect(Locator.tag("label"))
         .toHaveAttribute("class", /sr-only/);
+    }),
+  );
+
+  it.effect("points a row's text and control labels at the control", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(FieldExample, fieldExamples.switch.props);
+
+      scene
+        .expect(Locator.tag("label"))
+        .toHaveCount(2)
+        .expect(Locator.attr("for", /control/))
+        .toHaveCount(2);
     }),
   );
 

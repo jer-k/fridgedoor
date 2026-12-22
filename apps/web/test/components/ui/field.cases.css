@@ -123,6 +123,46 @@ button.fd-field-fixture__input {
   background: var(--fd-orchard-accent);
 }
 
+.fd-field-fixture__switch {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-items: center;
+  inline-size: 3em;
+  block-size: 1.75em;
+  margin: 0;
+  padding: 0.1875em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fd-orchard-control-border);
+  font-size: var(--fd-ui-text-body);
+}
+
+.fd-field-fixture__switch[data-checked] {
+  justify-content: flex-end;
+  background: var(--fd-orchard-accent);
+}
+
+.fd-field-fixture__switch[aria-invalid="true"] {
+  outline: 1px solid var(--fd-orchard-danger);
+}
+
+.fd-field-fixture__switch:disabled {
+  opacity: 0.5;
+}
+
+.fd-field-fixture__switch:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.fd-field-fixture__thumb {
+  inline-size: 1.375em;
+  block-size: 1.375em;
+  border-radius: 50%;
+  background: var(--fd-orchard-surface);
+}
+
 .fd-field-fixture__positioner {
   margin: 0;
   padding: 0;

@@ -13,7 +13,10 @@ const meta: Meta = {
   component: componentStory(input.component),
   args: input.args,
   argTypes: {
-    fixture: { control: "radio", options: ["input", "textarea", "checkboxes", "radios", "select"] },
+    fixture: {
+      control: "radio",
+      options: ["input", "textarea", "checkboxes", "radios", "select", "switch", "checkbox"],
+    },
     label: { control: "text" },
     hint: { control: "text" },
     error: { control: "text" },
@@ -22,6 +25,7 @@ const meta: Meta = {
     labelHidden: { control: "boolean" },
     narrow: { control: "boolean" },
     pair: { control: "boolean" },
+    stacked: { control: "boolean" },
   },
 };
 

@@ -19,3 +19,20 @@ describe("Field with a real Select", () => {
     }).pipe(Effect.provide(TestHost.layer())),
   );
 });
+
+describe("Field beside a real Switch and Checkbox", () => {
+  for (const toggle of [
+    { example: FieldCases.switch, target: "switch", name: "Remind me", after: "false" },
+    { example: FieldCases.checkbox, target: "checkbox", name: "Pack school bag", after: "true" },
+  ] as const) {
+    it.effect(`toggles the ${toggle.target}`, () =>
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.fromCase(toggle.example);
+        const control = role(toggle.target, { name: toggle.name });
+
+        yield* play.click(control);
+        yield* play.expect(control).toHaveAttribute("aria-checked", toggle.after);
+      }).pipe(Effect.provide(TestHost.layer())),
+    );
+  }
+});
