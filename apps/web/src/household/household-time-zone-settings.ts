@@ -1,3 +1,4 @@
+import { SetupProgress } from "./setup-progress.ts";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { HouseholdTimeZone } from "@fridgedoor/domain/household-time-zone";
 import { Effect, Layer, Predicate, Schema, Stream } from "effect";
@@ -92,6 +93,13 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
     phase: Phase,
     denial: Schema.NullOr(Schema.String),
   }),
+  reads: {
+    setup: {
+      owner: SetupProgress,
+      optional: true,
+      report: ({ draft }) => (draft === null ? null : "zone"),
+    },
+  },
   message: Message,
   restore: false,
 }).make({

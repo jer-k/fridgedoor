@@ -88,7 +88,11 @@ export const AppNoDeps = Html.component({
                 Meals: (route) => timeZone !== null && MealsPage(h, { props: { route, timeZone } }),
                 Admin: (route) =>
                   AdminPage(h, {
-                    props: { wall: route.search.density === "wall", householdTimeZone: state },
+                    props: {
+                      wall: route.search.density === "wall",
+                      boardView: route.search.view,
+                      householdTimeZone: state,
+                    },
                   }),
                 Settings: (route) =>
                   SettingsPage(h, {

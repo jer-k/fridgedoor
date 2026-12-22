@@ -20,7 +20,9 @@ Use the same URL for `TEST_DATABASE_URL` to run the Postgres integration tests.
 
 Keep the server on a trusted network. To name your household and restrict
 member and time-zone changes, configure [household administration](docs/admin.md)
-on the server and open `/admin` over HTTPS. Other shared features remain open.
+on the server and open `/admin` over HTTPS. Choose **Guided setup** to name
+your household, choose a time zone, add members and connect calendars.
+Calendar management and other shared features remain open.
 
 See `apps/server/.env.example` for the remaining server settings.
 `CALENDAR_TABLE_PREFIX` names the calendar store tables and their migration

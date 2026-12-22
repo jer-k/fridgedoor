@@ -67,6 +67,8 @@ export const SettingsPageNoDeps = Html.component({
       h.section.class("settings-panel").children(
         h.h2("Administration"),
         mode === "protected" && h.p("Sign in to edit the household name, members and time zone."),
+        (mode === "protected" || mode === "demo") &&
+          h.p("Open household administration for guided setup. You can return at any time."),
         mode === "misconfigured" &&
           h.p("Check the server’s administrator configuration to enable household changes."),
         mode === "demo" &&

@@ -45,7 +45,11 @@ function fixture(mode: AdminAccess["mode"], responses: Response[]) {
       if (path === "/api/changes")
         return respond(new Response(null, { headers: { "content-type": "text/event-stream" } }));
 
-      if (path === "/api/members" && request.method === "GET") return respond(Response.json([]));
+      if (
+        ["/api/members", "/api/calendars", "/api/ics-feed-aliases"].includes(path) &&
+        request.method === "GET"
+      )
+        return respond(Response.json([]));
       requests.push(`${request.method} ${path}`);
 
       if (path === "/api/admin/access") return respond(Response.json({ mode }));
@@ -214,3 +218,20 @@ it.effect(
     }).pipe(Effect.provide([api.layer, TestHost.layer()]));
   },
 );
+
+it.effect("keeps name edits separate from saved setup values without another sign-in", () => {
+  const api = fixture("protected", [Response.json({ name: "Elm House", version: 2 })]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(AdminPage, props);
+    yield* play.type(name, "Birch House");
+    yield* play.click(button("Guided setup"));
+    yield* play.expect(Locator.text("Elm House")).toExist();
+    yield* play.expect(Locator.text("Unsaved changes")).toExist();
+    yield* play.expect(Locator.text("Finish and open Today")).toBeAbsent();
+    yield* play.click(button("Close guide"));
+    yield* play.expect(name).toHaveValue("Birch House");
+    expect(api.requests).toEqual(["GET /api/admin/access", "GET /api/admin"]);
+    expect(api.writes).toEqual([]);
+  }).pipe(Effect.provide([api.layer, TestHost.layer()]));
+});

@@ -23,9 +23,6 @@ const admin = AdminConfiguration.layer.pipe(
 export const NodeApp = HttpRouter.serve(
   Layer.merge(apiLayer(platform, WeatherProviderNode, admin), assets),
 ).pipe(
-  Layer.provide([
-    DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)),
-    NodeIcsFeedAliases,
-    nodePrivatePhotos(),
-  ]),
+  Layer.provide([DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)), nodePrivatePhotos()]),
+  Layer.provide(NodeIcsFeedAliases),
 );

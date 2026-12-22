@@ -5,6 +5,38 @@ or visit `/admin` from a personal device. The administrator can name the
 household, set its [time zone](household-time-zone.md) and manage members.
 A member identifies someone on the board and has no login credentials.
 
+## Guided setup
+
+On a new board, **Tasks → Add household members** takes you to Settings.
+On an installation with administration enabled, open **Household
+administration → Guided setup**. Opening Tasks or Settings does not
+request a sign-in. On a private installation, use a personal device.
+
+Choose any step from the overview. Each form saves independently.
+
+1. **Household name** shows the name from your last successful read or save.
+   Use **Refresh access** here to check for another administrator's name change.
+2. **Time zone** lets you keep each device’s local time, including on a
+   new installation. You only need to save if you want to change the setting.
+3. **Family members** lets you add people for chores and calendar ownership.
+4. **Calendars** is optional. Create a local calendar or choose an
+   [ICS feed provisioned by the operator](ics-subscriptions.md).
+   Both forms start with the saved household time zone or this device's
+   zone. For [Google](google-setup.md) and [CalDAV](caldav-setup.md),
+   follow the operator guides to connect the account and link its calendars.
+   Calendar management remains shared on the trusted network through
+   Settings and the existing APIs.
+
+The overview shows saved values and counts. If a read fails, retry it
+before assuming the list is empty. Changes on another device do not
+advance the guide. You can switch steps with drafts open. Save or discard
+them before choosing **Finish and open Today**. This works with no
+calendars and no shared time zone.
+
+Leaving the page or reloading discards unsaved edits. Reopen **Guided
+setup** to continue from the saved household data. There is no separate
+setup record, required step or automatic redirect.
+
 ## Private installation
 
 1. Keep the server and MCP on a trusted network. Use HTTPS for deployment,
