@@ -8,7 +8,7 @@ import {
   DisplayId,
   DisplayPalette,
 } from "@fridgedoor/domain/displays";
-import { Layer, Schema } from "effect";
+import { Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Component, Head } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -59,7 +59,7 @@ export const SettingsPageNoDeps = Html.component({
       .attr("data-density", h.props.wall ? "wall" : undefined);
 
     const access = h.queries.access;
-    const mode = AsyncResult.isSuccess(access) ? access.value.mode : null;
+    const mode = Option.getOrNull(AsyncResult.value(access))?.mode;
     const localEditors = mode === "demo" || mode === "disabled";
 
     return page.children(
@@ -74,7 +74,7 @@ export const SettingsPageNoDeps = Html.component({
         mode === "disabled" &&
           h.p("Administration is off. You can still edit members and the time zone here."),
         AsyncResult.isFailure(access) &&
-          h.p.attr("role", "alert").children("Couldn’t check administrator access."),
+          h.p.attr("role", "alert").children("Couldn’t check administrator access. Retrying…"),
         AsyncResult.isInitial(access) &&
           h.p.attr("role", "status").children("Checking administrator access…"),
         h.a

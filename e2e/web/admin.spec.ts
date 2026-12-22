@@ -41,9 +41,10 @@ test("edits the public demo with deliberate writes and reviews a competing name 
 
   const name = page.getByRole("textbox", { name: "Household name" });
   await name.fill("  Sample household  ");
-  await button("Save name").click();
+  await name.press("Enter");
   await expect(page.getByText("Household name saved.")).toBeVisible();
   await expect(name).toHaveValue("Sample household");
+  await expect(name).toBeFocused();
   await name.fill("My draft");
 
   const peer = await request.put(`${adminHousehold}/api/admin`, {
@@ -54,12 +55,14 @@ test("edits the public demo with deliberate writes and reviews a competing name 
   await expect(peer).toBeOK();
   await button("Save name").click();
   await expect(page.getByText(/household name changed on another device/)).toBeVisible();
-  await button("Refresh access").click();
+  await button("Refresh access").press("Enter");
+  await expect(button("Refresh access")).toBeFocused();
   await expect(page.getByText(/Current name: Z/)).toBeVisible();
   await expect(button("Save name")).toBeDisabled();
   await expect(name).toHaveValue("My draft");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await button("Keep my draft").click();
+  await button("Keep my draft").press("Enter");
+  await expect(button("Save name")).toBeFocused();
   await button("Save name").click();
   await expect(page.getByText("Household name saved.")).toBeVisible();
 
@@ -129,4 +132,32 @@ test("keeps protected reads off Settings and waits for a deliberate sign-in retr
   await expect(zone).toBeVisible();
   expect(attempts).toBe(2);
   expect((await add.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+});
+
+test("Settings keeps both drafts when restoring visibility triggers a failed access check @phone", async ({
+  page,
+  adminHousehold,
+}) => {
+  const url = adminHousehold + "/api/admin/access";
+  await page.goto(adminHousehold + "/settings");
+  await page.getByRole("button", { name: "Add member" }).click();
+  const member = page.getByRole("textbox", { name: "Name", exact: true });
+  const zone = page.getByRole("combobox", { name: "Time zone" });
+  await member.fill("Not saved");
+  await zone.selectOption("Asia/Tokyo");
+  await page.route(url, (route) => route.fulfill({ status: 503 }), { times: 1 });
+  await page.evaluate(() => {
+    for (const value of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+  const warning = page.getByText(/Couldn’t check administrator access/);
+  await expect(warning).toBeVisible();
+  await expect(member).toHaveValue("Not saved");
+  await expect(zone).toHaveValue("Asia/Tokyo");
+  await page.waitForResponse((response) => response.url() === url && response.ok());
+  await expect(warning).toBeHidden();
+  await expect(member).toHaveValue("Not saved");
+  await expect(zone).toHaveValue("Asia/Tokyo");
 });

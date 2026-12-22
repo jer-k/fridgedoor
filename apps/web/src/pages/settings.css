@@ -43,7 +43,7 @@
   outline-offset: 2px;
 }
 
-.admin-page button:disabled {
+.admin-page button:is(:disabled, [aria-disabled="true"]) {
   background: var(--fd-orchard-surface);
   border-color: var(--fd-orchard-control-border);
   color: var(--fd-orchard-muted);

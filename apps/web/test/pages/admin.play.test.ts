@@ -126,20 +126,20 @@ it.effect(
       const play = yield* HtmlPlay.make(AdminPage, props);
       yield* play.expect(Locator.text("Open public demo")).toExist();
       yield* play.type(name, " ");
-      yield* play.expect(save).toBeDisabled();
+      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.type(name, "X".repeat(101));
-      yield* play.expect(save).toBeDisabled();
+      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.type(name, "X".repeat(100));
-      yield* play.expect(save).toBeDisabled(false);
+      yield* play.expect(save).toHaveAttribute("aria-disabled", false);
       yield* play.type(name, "  Home ");
       yield* play.click(save);
       yield* play.expect(Locator.text("changed on another device")).toExist();
-      yield* play.expect(save).toBeDisabled();
+      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.click(refresh);
       yield* play.click(refresh);
       yield* play.expect(Locator.text("Current name: Other")).toExist();
       yield* play.expect(name).toHaveValue("  Home ");
-      yield* play.expect(save).toBeDisabled();
+      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.click(button("Keep my draft"));
       yield* play.click(save);
       yield* play.expect(name).toHaveValue("Home");
@@ -176,7 +176,7 @@ it.effect(
       yield* play.click(refresh);
       yield* play.click(button("Discard draft"));
       yield* play.expect(name).toHaveValue("New");
-      yield* play.expect(save).toBeDisabled();
+      yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
     }).pipe(Effect.provide([api.layer, TestHost.layer()]));
   },
 );

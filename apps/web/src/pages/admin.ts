@@ -1,12 +1,17 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { AdminAccess, AdminHousehold } from "@fridgedoor/domain/admin";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { Command, Component, Head, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { HouseholdTimeZoneSettings } from "../household/household-time-zone-settings.ts";
 import { HouseholdTimeZoneState } from "../household/household-time-zone-scope.ts";
 import { AdminApi } from "../services/api.ts";
 import "./settings.css";
+
+const saveButton = Html.ref("SaveHouseholdName", "button");
+
+const focusSave = HtmlCommand.focus(saveButton, () => Component.noop);
 
 const Message = UiSchema.TaggedEnum({
   RequestedAccess: {},
@@ -170,9 +175,9 @@ export const AdminPageNoDeps = Html.component({
         ? $.evolve({
             phase: "editing",
             draft: { ...$.model.draft, version: $.model.saved.version },
-          })
+          }).run(focusSave)
         : $.model,
-    DiscardedName: ($) => $.evolve({ draft: null, phase: "editing" }),
+    DiscardedName: ($) => $.evolve({ draft: null, phase: "editing" }).run(focusSave),
   },
   view: (h, model) => {
     const { mode, saved, draft, phase } = model;
@@ -183,6 +188,7 @@ export const AdminPageNoDeps = Html.component({
 
     const authorized = saved !== null && !loading && !signIn && phase !== "unavailable";
     const hint = h.id("name-hint");
+    const retry = h.id("admin-retry");
 
     return h.div
       .class("settings-page admin-page")
@@ -191,6 +197,7 @@ export const AdminPageNoDeps = Html.component({
         h.h1("Household administration"),
         h.form
           .class("settings-panel")
+          .onMount(KeepPanelFocus({ controls: authorized ? ["name"] : [], fallbackId: retry }))
           .on("submit", Message.SubmittedName())
           .children(
             mode === "demo" &&
@@ -235,7 +242,7 @@ export const AdminPageNoDeps = Html.component({
                       "aria-invalid": invalid ? "true" : undefined,
                       "aria-describedby": hint,
                     })
-                    .disabled(saving)
+                    .attr("readonly", saving ? "" : undefined)
                     .on("input", ({ value }) => Message.UpdatedName({ name: value })),
                 ),
                 h.p
@@ -273,7 +280,8 @@ export const AdminPageNoDeps = Html.component({
               h.button
                 .class("editor-button")
                 .attr("type", "button")
-                .disabled(loading || saving)
+                .id(retry)
+                .attr("aria-disabled", loading || saving ? "true" : undefined)
                 .on("click", Message.RequestedAccess())
                 .children(
                   signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access",
@@ -296,7 +304,8 @@ export const AdminPageNoDeps = Html.component({
                 h.button
                   .class("editor-button editor-primary")
                   .attr("type", "submit")
-                  .disabled(nameWrite(model) === null)
+                  .ref(saveButton)
+                  .attr("aria-disabled", nameWrite(model) === null ? "true" : undefined)
                   .children("Save name"),
             ),
           ),
