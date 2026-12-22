@@ -1,0 +1,52 @@
+.fd-toolbar-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fd-ui-spacing);
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--fd-ui-spacing);
+  border: 0;
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-fill);
+  font: 600 var(--fd-ui-text-body) / 1.4 var(--fd-orchard-font);
+}
+
+.fd-toolbar-switch label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: var(--fd-orchard-target-size);
+  min-inline-size: var(--fd-orchard-target-size);
+  padding-inline: calc(var(--fd-ui-spacing) * 3);
+  border-radius: 0.5rem;
+  color: var(--fd-orchard-muted);
+  cursor: pointer;
+}
+
+.fd-toolbar-switch label:has(:checked) {
+  background: var(--fd-orchard-accent);
+  color: var(--fd-orchard-on-accent);
+}
+
+.fd-toolbar-switch label:has(:focus-visible) {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.fd-toolbar-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fd-toolbar-switch legend {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
