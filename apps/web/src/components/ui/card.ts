@@ -14,7 +14,7 @@ export type CardOptions<M, R, C extends View.Children<M>> = {
       readonly title: string;
       /** Match the surrounding heading hierarchy. Defaults to 2. */
       readonly headingLevel?: 2 | 3 | 4 | 5 | 6 | undefined;
-      /** One control beside the title, such as a quiet "Edit" button. */
+      /** One quiet control beside the title, such as an "Edit" button. */
       readonly action?: View.Element<M, R> | undefined;
     }
   | {
@@ -47,9 +47,10 @@ export const Card = <M, const C extends View.Children<M>, R = never>(
       .class("flex min-w-0 flex-wrap items-center gap-3")
       .children(
         h[`h${headingLevel}`]
-          .class("m-0 min-w-0 flex-1 basis-28 font-serif text-heading font-heading text-ink")
+          .class("m-0 min-w-0 flex-1 basis-28 py-0.5 font-serif text-heading font-heading text-ink")
           .children(title),
-        action !== undefined && h.div.class("ms-auto flex min-w-0 max-w-full").children(action),
+        action !== undefined &&
+          h.div.class("-my-2 ms-auto flex min-w-0 max-w-full").children(action),
       );
 
   return View.build(root, [header, children]);
