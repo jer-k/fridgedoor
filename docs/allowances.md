@@ -26,7 +26,10 @@ done completion captures the title and amount. Each completion records its
 board time zone along with the instant and slot. Older bonus entries can lack
 the board zone, in which case UTC is the available display zone. Shared slots, skips and
 completions made before a bonus was configured earn no bonus. Undo removes
-the candidate from review. Completing the same slot again with bonuses
+the candidate from review. Approve or decline all pending bonuses for a chore
+before turning its bonus off. You can turn it off after the last pending
+completion is undone. A positive amount change keeps pending bonuses at their
+earned amounts. Completing the same slot again with bonuses
 enabled can restore an unposted candidate at its original rate. Each member
 can receive the bonus only once for that task slot. Rate changes and later
 completion edits leave posted earnings intact. Newly created members and
@@ -79,6 +82,11 @@ The app has no identities for approvers or payment accounts.
 | `POST /api/allowance-declines`          | Confirm the same fields as approval with a reason.                                             |
 | `POST /api/allowance-credit-clearances` | Confirm the positive magnitude of the full credit, member ID, balance version and reason.      |
 | `POST /api/allowance-corrections`       | Confirm an unreversed `entryId` and a nonempty `reason` of up to 240 characters.               |
+
+Turning a saved chore bonus off while a live, unposted earning exists returns
+HTTP 409 `AllowanceReviewRequired` with the chore ID in `id` and an affected
+member ID in `memberId`. A stale version returns `Conflict` first. Saving zero
+again with the current version returns the existing setting.
 
 Responses use `Cache-Control: no-store`. Writes reject unexpected fields.
 Each confirmed POST requires `confirmed: true` and a new lowercase UUID

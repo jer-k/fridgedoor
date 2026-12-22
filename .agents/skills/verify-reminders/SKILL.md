@@ -233,4 +233,4 @@ projection and store, the calendar and task inputs, travel revision, household
 zone, app shell, reminder UI and query code. Re-run the model, replays and
 conformance before updating it. No files covered by another suite changed.
 
-**Covered fingerprint:** `sha256:6212844315fd2dc0c337b65f130e61a8898b416d82c565887b694a2d2d806b4e`
+**Covered fingerprint:** `sha256:02a8a81b9543ae4ae27ce9f290667ae603ddc3aad20c8f35ad762d7bb49585a5`

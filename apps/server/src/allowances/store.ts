@@ -25,6 +25,7 @@ import {
   allowanceReceiptsTable,
 } from "./migration.ts";
 import { allowanceReads, decodeEntry } from "./read.ts";
+import { checkPendingChoreBonuses } from "./removal.ts";
 
 type Posting =
   | typeof AllowanceApproval.Type
@@ -102,6 +103,8 @@ const make = Effect.gen(function* () {
       }
 
       if (current.amountMinor === amountMinor) return current;
+
+      if (amountMinor === 0) yield* checkPendingChoreBonuses(sql, id);
 
       yield* sql`INSERT INTO ${chores} (task_id, incarnation, amount_minor, version)
         SELECT id, incarnation, ${amountMinor}, ${SecureRandom.uuidV4Unsafe()} FROM ${sql(tasksTable)} WHERE id = ${id}

@@ -150,6 +150,36 @@ it.effect("reports invalid writes and stale reviews separately from lost respons
   }).pipe(Effect.provide([layer, TestHost.layer()]));
 });
 
+it.effect("keeps the bonus draft and focuses the pending approval message", () => {
+  const { state, layer } = allowanceFixture({ requireBonusReview: true });
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(AllowanceSettings, allowanceProps);
+    yield* play.click(manage);
+    yield* play.click(button(/^Edit bonus for/));
+    const amount = HtmlLocator.role("textbox", { name: "Amount" });
+    const save = button("Save bonus");
+
+    yield* play.type(amount, "0.00");
+    yield* play.click(save);
+    yield* play
+      .expect(
+        Locator.text(
+          "Ada Rose has a bonus for this chore waiting for approval. Approve or decline it before turning the bonus off.",
+        ),
+      )
+      .toBeFocused();
+    yield* play.expect(amount).toHaveValue("0.00");
+    yield* play.expect(retry).toBeAbsent();
+    expect(state.chore.amountMinor).toBe(250);
+
+    yield* play.type(amount, "3.00");
+    yield* play.click(save);
+    yield* play.expect(Locator.text("Chore bonus saved.")).toExist();
+    expect(state.chore.amountMinor).toBe(300);
+  }).pipe(Effect.provide([layer, TestHost.layer()]));
+});
+
 it.effect("shows both weekly dates and limits a saved bonus without personal slots to 0.00", () => {
   const { state, writes, layer } = allowanceFixture({ disableOnly: true });
 

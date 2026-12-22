@@ -127,7 +127,8 @@ test("reviews and retries an allowance posting before recording a separate payme
   await button("Close").press("Enter");
   await expect(page.getByRole("heading", { name: "Allowances", exact: true })).toBeFocused();
   await page.getByText("Chore bonuses", { exact: true }).tap();
-  await button(`Edit bonus for ${choreTitle} · Chore dishes`).press("Enter");
+  const editBonus = button(`Edit bonus for ${choreTitle} · Chore dishes`);
+  await editBonus.press("Enter");
   await expect(page.getByRole("dialog").getByText("Chore dishes", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Amount" }).fill("2.50");
   await button("Save bonus").press("Enter");
@@ -135,6 +136,28 @@ test("reviews and retries an allowance posting before recording a separate payme
 
   await complete(request, origin);
   await complete(request, origin, otherTask.id);
+
+  await test.step("require approval before turning the chore bonus off", async () => {
+    await editBonus.press("Enter");
+    await rate.fill("0.00");
+
+    const denied = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().endsWith("/api/allowance-chores/dishes"),
+    );
+
+    await button("Save bonus").press("Enter");
+    expect((await denied).status()).toBe(409);
+    await expect(
+      page.getByText(
+        "Ada Rose has a bonus for this chore waiting for approval. Approve or decline it before turning the bonus off.",
+        { exact: true },
+      ),
+    ).toBeFocused();
+    await expect(rate).toHaveValue("0.00");
+    await button("Close").press("Enter");
+  });
 
   for (const name of [/Chore dishes(?!-)/, new RegExp(`Chore ${otherTask.id}`)]) {
     const candidate = page.getByRole("checkbox", { name });
@@ -183,6 +206,15 @@ test("reviews and retries an allowance posting before recording a separate payme
   await expect(page.getByText("Selected earnings approved.")).toBeVisible();
   expect(writes).toHaveLength(2);
   expect(writes[1]).toBe(writes[0]);
+
+  await test.step("turn the chore bonus off after approval", async () => {
+    await editBonus.press("Enter");
+    await rate.fill("0.00");
+    await button("Save bonus").press("Enter");
+    await expect(page.getByText("Chore bonus saved.")).toBeVisible();
+    const { chores } = overview(await (await request.get(origin + "/api/allowances")).json());
+    expect(chores.find(({ taskId }) => taskId === task.id)?.amountMinor).toBe(0);
+  });
 
   await button("Mark paid for Ada Rose").tap();
   const payment = page.getByRole("dialog", { name: "Record payment" });

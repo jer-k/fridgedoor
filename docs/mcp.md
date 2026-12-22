@@ -141,7 +141,10 @@ member balance again and confirm before generating a new UUID. [Rewards](rewards
 
 Get separate explicit confirmation for each allowance approval,
 decline, credit clearance, offline payment record or correction. Retry unknown outcomes with the same
-UUID and arguments. [Allowances](allowances.md)
+UUID and arguments. Before setting a chore bonus to zero with
+`allowances_set_chore`, approve or decline its pending bonuses. On
+`AllowanceReviewRequired`, use `allowances_review` with the returned member ID.
+[Allowances](allowances.md)
 
 The household endpoints expose filters and date ranges where available,
 with no cursor pagination. Unpaged collections that can grow with household
@@ -179,7 +182,7 @@ named list. Feed aliases return all configured aliases.
 | Tasks                          | `tasks_list`, `tasks_get`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_reorder`, `tasks_occurrences`, `tasks_routine`, `tasks_streaks`, `tasks_complete`, `tasks_undo`                                                                                                                              |
 | Task views                     | `task_views_list`, `task_views_create`, `task_views_update`, `task_views_delete`                                                                                                                                                                                                                               |
 | Task recognition               | `task_recognition_list`, `task_recognition_set`                                                                                                                                                                                                                                                                |
-| Allowances                     | `allowances_list`, `allowances_review`, `allowances_history`, `allowances_set_weekly`, `allowances_set_chore`, `allowances_approve`, `allowances_mark_paid`, `allowances_decline`, `allowances_clear_credit`, `allowances_correct`                                                                             |
+| Allowances                     | `allowances_list`, `allowances_review`, `allowances_history`, `allowances_set_weekly`, `allowances_set_chore` ([pending bonuses](allowances.md#http-contract)), `allowances_approve`, `allowances_mark_paid`, `allowances_decline`, `allowances_clear_credit`, `allowances_correct`                            |
 | Rewards                        | `rewards_list`, `rewards_create`, `rewards_update`, `rewards_archive`, `rewards_get_member`, `rewards_set_goal`, `rewards_history`, `rewards_redeem`                                                                                                                                                           |
 | Weather                        | `weather_settings_get`, `weather_settings_set`, `weather_get`                                                                                                                                                                                                                                                  |
 

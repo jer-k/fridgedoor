@@ -6,8 +6,9 @@ import {
   WeeklyAllowanceSource,
 } from "@fridgedoor/domain/allowances";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
+import { AllowanceReviewRequired } from "@fridgedoor/domain/shared";
 import { OnceSchedule } from "@fridgedoor/domain/tasks";
-import { Clock, Effect, Layer, Predicate, Result } from "effect";
+import { Clock, Effect, Layer, Predicate, Result, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, HttpRouter, HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -434,6 +435,20 @@ describe.each([
         const removeTask = tasks.remove({ params: { taskId }, query: { version: task.version } });
         assert.equal((yield* Effect.flip(removePerson))._tag, "AllowanceReviewRequired");
         assert.equal((yield* Effect.flip(removeTask))._tag, "AllowanceReviewRequired");
+        const expected = new AllowanceReviewRequired({ id: taskId, memberId: member.id });
+
+        const response = yield* (yield* HttpClient.HttpClient).execute(
+          HttpClientRequest.put(`/api/allowance-chores/${taskId}`).pipe(
+            HttpClientRequest.bodyJsonUnsafe({ amountMinor: 0, version: rule.version }),
+          ),
+        );
+
+        assert.equal(response.status, 409);
+        assert.deepEqual(
+          yield* response.json,
+          Schema.encodeSync(AllowanceReviewRequired)(expected),
+        );
+        assert.deepEqual(yield* bonus(0, rule.version).pipe(Effect.flip), expected);
         yield* bonus(375, rule.version);
         yield* undo();
         assert.deepEqual((yield* allowances.review({ params })).candidates, []);
