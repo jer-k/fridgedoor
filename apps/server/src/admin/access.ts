@@ -73,8 +73,10 @@ export const AdminGateLive = Layer.effect(
       basic: (response, { credential, group, endpoint }) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
+
           const administration =
             group.identifier === "admin" || group.identifier === "namedDisplays";
+
           const write = endpoint.method !== "GET";
 
           yield* HttpEffect.appendPreResponseHandler((_request, resolved) =>

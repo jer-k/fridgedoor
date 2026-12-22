@@ -146,11 +146,13 @@ describe.each([
           const invalid = yield* post(start, { ...request, extra: "unexpected" }, header);
           assert.equal(invalid.status, 400);
           assert.notInclude(yield* invalid.text, request.token);
+
           const invalidApproval = yield* post(
             "/api/admin/displays/approve",
             { code: request.token, name },
             admin,
           );
+
           assert.equal(invalidApproval.status, 400);
           assert.notInclude(yield* invalidApproval.text, request.token);
           const issued = yield* post(start, request, header);
@@ -187,10 +189,12 @@ describe.each([
           const raw = Redacted.value(code);
           assert.match(raw, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/u);
           const pasted = Redacted.make(` ${raw.slice(0, 4).toLowerCase()} - ${raw.slice(4)} `);
+
           const approve = phone.approve({
             payload: { code: pasted, name },
             responseMode: "response-only",
           });
+
           const pair = yield* Effect.all([approve, approve], { concurrency: 2 });
           assert.deepEqual(pair.map((r) => r.status).sort(), [200, 409]);
           assert.equal((yield* approve).status, 409);
@@ -224,6 +228,7 @@ describe.each([
             density: "wall" as const,
             wallIdleReturn: true,
           };
+
           const local = yield* displays.update({ params: { id }, payload: preferences });
           const payload = { name: "Den", linkId, revision, preferences };
           assert.equal((yield* Effect.flip(phone.update({ payload })))._tag, "Conflict");
@@ -246,10 +251,12 @@ describe.each([
           assert.notEqual(next.linkId, linkId);
           assert.deepEqual(next.preferences, saved.preferences);
           assert.deepEqual(yield* wall.status({ payload: proof }), { state: "unlinked" });
+
           const edit = {
             ...payload,
             preferences: { ...preferences, version: next.preferences.version },
           };
+
           assert.equal((yield* Effect.flip(phone.update({ payload: edit })))._tag, "Conflict");
           assert.equal(
             (yield* Effect.flip(wall.unlink({ payload: { ...other, linkId } })))._tag,
@@ -277,17 +284,29 @@ describe.each([
 
         for (let n = 0; n < 10; n++) assert.equal((yield* expired)._tag, "Conflict");
         assert.equal((yield* expired)._tag, "PairingLimited");
-        advance(60_000);
+        advance(-120_000);
+        assert.equal(
+          (yield* Effect.flip(
+            phone.approve({ payload: { code: Redacted.make("INVALID1"), name } }),
+          ))._tag,
+          "Conflict",
+        );
+        advance(180_000);
         assert.equal((yield* expired)._tag, "Conflict");
         const begin = () => wall.start({ payload: { ...proof, id: SecureRandom.uuidV4Unsafe() } });
 
+        const slot = { ...proof, id: SecureRandom.uuidV4Unsafe() };
+        yield* wall.start({ payload: slot });
+
         for (let n = 0; n < 2; n++) {
-          for (let m = 0; m < 16; m++) yield* begin();
+          for (let m = n === 0 ? 1 : 0; m < 16; m++) yield* begin();
           assert.equal((yield* Effect.flip(begin()))._tag, "PairingLimited");
           advance(60_000);
         }
 
-        assert.equal((yield* Effect.flip(begin()))._tag, "PairingLimited");
+        for (let m = 0; m < 16; m++)
+          assert.equal((yield* Effect.flip(begin()))._tag, "PairingLimited");
+        assert.equal((yield* Effect.flip(wall.start({ payload: slot })))._tag, "PairingLimited");
         advance(240_000);
         yield* begin();
       }).pipe(Effect.provide(server));

@@ -46,13 +46,14 @@ const make = Effect.gen(function* () {
   const reserve = Effect.fnUntraced(function* (action: "start" | "approve") {
     const now = yield* Clock.currentTimeMillis;
     const cutoff = now - 60_000;
+    const future = now + 60_000;
 
     const [reserved] = yield* sql`
       UPDATE ${attempts}
-      SET started = CASE WHEN started <= ${cutoff} THEN ${now} ELSE started END,
-          attempts = CASE WHEN started <= ${cutoff} THEN 1 ELSE attempts + 1 END
+      SET started = CASE WHEN started <= ${cutoff} OR started > ${future} THEN ${now} ELSE started END,
+          attempts = CASE WHEN started <= ${cutoff} OR started > ${future} THEN 1 ELSE attempts + 1 END
       WHERE action = ${action}
-        AND (started <= ${cutoff} OR attempts < ${action === "start" ? 16 : 10})
+        AND (started <= ${cutoff} OR started > ${future} OR attempts < ${action === "start" ? 16 : 10})
       RETURNING action`;
 
     if (!reserved) return yield* new PairingLimited();
@@ -66,6 +67,7 @@ const make = Effect.gen(function* () {
         SecureRandom.randomBytesUnsafe(8),
         (byte) => pairingAlphabet[byte & 31],
       ).join("");
+
       const codeHash = yield* hash(code);
       const tokenHash = yield* hash(Redacted.value(token));
       const now = yield* reserve("start");
@@ -76,8 +78,7 @@ const make = Effect.gen(function* () {
       const [capacity] = yield* sql<{ count: number | string }>`
         SELECT COUNT(*) AS count FROM ${links} WHERE link_id IS NULL AND display_id <> ${id}`;
 
-      if (capacity === undefined || Number(capacity.count) >= 32)
-        return yield* new PairingLimited();
+      if (capacity === undefined || Number(capacity.count) >= 32) return new PairingLimited();
 
       const [issued] = yield* sql`
         INSERT INTO ${links} (display_id, token_hash, code_hash, expires_at, last_seen)
@@ -91,7 +92,9 @@ const make = Effect.gen(function* () {
     },
     sql.withTransaction,
     Effect.catchTag("SqlError", () => Effect.fail(new DatabaseUnavailable())),
-    Effect.flatMap(requireMatch),
+    Effect.flatMap((result) =>
+      result instanceof PairingLimited ? Effect.fail(result) : requireMatch(result),
+    ),
   );
 
   const status = Effect.fnUntraced(
