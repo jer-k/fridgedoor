@@ -1,5 +1,7 @@
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { expect, it } from "@effect/vitest";
 import { Effect, Layer, Queue, Stream } from "effect";
+import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
@@ -87,6 +89,34 @@ it.effect("retries the first read and preserves the selected draft through a fai
         Layer.mergeAll(
           fixture.layer,
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
+        ).pipe(Layer.provideMerge(TestHost.layer())),
+      ),
+    );
+  }),
+);
+
+it.effect("keeps the retry button enabled while an automatic retry is in flight", () =>
+  Effect.gen(function* () {
+    let attempts = 0;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TimeZoneExample, {});
+      yield* play.expect(retry).toBeDisabled(false);
+
+      yield* TestClock.adjust("5 seconds");
+      yield* TestHost.settle;
+      expect(attempts).toBe(2);
+      yield* play.expect(retry).toBeDisabled(false);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          timeZoneFixture(null).layer,
+          Layer.succeed(HouseholdChanges, Stream.never),
+          GetHouseholdTimeZone.toLayer(() =>
+            Effect.suspend(() =>
+              ++attempts === 1 ? Effect.fail("unavailable" as const) : Effect.never,
+            ),
+          ),
         ).pipe(Layer.provideMerge(TestHost.layer())),
       ),
     );
