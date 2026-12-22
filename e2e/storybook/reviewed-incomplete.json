@@ -1,0 +1,523 @@
+{
+  "phone/app-app-shell--app-shell": {
+    "color-contrast": [
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_toy_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_max_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_cat_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_sam_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_bin_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_mail_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ]
+    ]
+  },
+  "phone/app-components-calendar-pager--months": {
+    "color-contrast": [
+      ["button[aria-label=\"Next month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"],
+      ["button[aria-label=\"Previous month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"]
+    ]
+  },
+  "phone/app-meals-recipes--recipe-library": {
+    "aria-valid-attr-value": [
+      ["#_1b_MealsPage-dinner_19_recipe_19_2026_19_12_19_02"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_11_19_30"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_01"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_02"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_03"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_04"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_05"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_06"],
+      ["#_1b_MealsPage-edit_19_meal_19_bean_19_tacos"],
+      ["#_1b_MealsPage-edit_19_meal_19_roast_19_chicken"],
+      ["#_1b_MealsPage-edit_19_meal_19_tomato_19_soup"],
+      ["#_1b_MealsPage-new_19_meal"],
+      ["#_1b_MealsPage-read_19_meal_19_bean_19_tacos"],
+      ["#_1b_MealsPage-read_19_meal_19_roast_19_chicken"],
+      ["#_1b_MealsPage-read_19_meal_19_tomato_19_soup"]
+    ]
+  },
+  "phone/app-month-grid--household-month": {
+    "color-contrast": [["button[data-continues-after=\"\"]"]]
+  },
+  "phone/app-time-grid--time-grid": {
+    "color-contrast": [
+      [
+        "button[data-calendar-occurrence=\"[\\\"household\\\",\\\"repair\\\"]\"] > span[data-part=\"event-interval\"][aria-hidden=\"true\"] > span[data-part=\"event-label\"] > span[data-part=\"event-title\"][dir=\"auto\"]"
+      ]
+    ]
+  },
+  "phone/calendar-month--household-calendar": {
+    "color-contrast": [
+      [
+        "button[data-calendar-occurrence=\"[\\\"test-calendar\\\",\\\"road-trip\\\"]\"][data-continues-after=\"\"][data-all-day=\"\"]"
+      ],
+      [
+        "button[data-calendar-occurrence=\"[\\\"test-calendar\\\",\\\"road-trip\\\"]\"][data-continues-before=\"\"][data-all-day=\"\"]"
+      ],
+      [
+        "div[data-calendar-day=\"2026-11-22\"] > button[data-continues-before=\"\"][data-all-day=\"\"][data-spans-days=\"\"]"
+      ]
+    ]
+  },
+  "phone/calendar-month--month": {
+    "color-contrast": [
+      [
+        "button[data-calendar-occurrence=\"[\\\"test-calendar\\\",\\\"road-trip\\\"]\"][data-continues-after=\"\"][data-all-day=\"\"]"
+      ],
+      [
+        "button[data-calendar-occurrence=\"[\\\"test-calendar\\\",\\\"road-trip\\\"]\"][data-continues-before=\"\"][data-all-day=\"\"]"
+      ],
+      [
+        "div[data-calendar-day=\"2026-11-22\"] > button[data-continues-before=\"\"][data-all-day=\"\"][data-spans-days=\"\"]"
+      ]
+    ]
+  },
+  "phone/calendar-week-day--household-week": {
+    "color-contrast": [
+      ["span[data-part=\"hour-label\"]:nth-child(15)"],
+      ["span[data-part=\"hour-label\"]:nth-child(16)"],
+      ["span[data-part=\"hour-label\"]:nth-child(17)"],
+      ["span[data-part=\"hour-label\"]:nth-child(18)"],
+      ["span[data-part=\"hour-label\"]:nth-child(19)"],
+      ["span[data-part=\"hour-label\"]:nth-child(20)"],
+      ["span[data-part=\"hour-label\"]:nth-child(21)"],
+      ["span[data-part=\"hour-label\"]:nth-child(22)"],
+      ["span[data-part=\"hour-label\"]:nth-child(23)"],
+      ["span[data-part=\"hour-label\"]:nth-child(24)"],
+      ["span[data-part=\"hour-label\"]:nth-child(7)"]
+    ]
+  },
+  "phone/calendar-week-day--time-grid-view": {
+    "color-contrast": [
+      ["span[data-part=\"hour-label\"]:nth-child(15)"],
+      ["span[data-part=\"hour-label\"]:nth-child(16)"],
+      ["span[data-part=\"hour-label\"]:nth-child(17)"],
+      ["span[data-part=\"hour-label\"]:nth-child(18)"],
+      ["span[data-part=\"hour-label\"]:nth-child(19)"],
+      ["span[data-part=\"hour-label\"]:nth-child(20)"],
+      ["span[data-part=\"hour-label\"]:nth-child(21)"],
+      ["span[data-part=\"hour-label\"]:nth-child(22)"],
+      ["span[data-part=\"hour-label\"]:nth-child(23)"],
+      ["span[data-part=\"hour-label\"]:nth-child(24)"],
+      ["span[data-part=\"hour-label\"]:nth-child(7)"]
+    ]
+  },
+  "phone/components-carousel--photo-wall": {
+    "color-contrast": [
+      [
+        "#_1b_CarouselDemo_1b_Carousel_2j__2l_-slide-1011 > figure > figcaption > .photo-caption-title"
+      ],
+      ["time[datetime=\"2025-08-09\"]"]
+    ]
+  },
+  "phone/components-carousel--photos": {
+    "color-contrast": [["#_1b_CarouselExample_1b_Carousel_2j_photos_2l_-slide-Dunes > h2"]]
+  },
+  "phone/components-pager--day-pager": {
+    "color-contrast": [
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(10)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(11)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(12)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(13)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(14)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(15)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(16)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(17)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(18)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(19)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(20)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(21)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(22)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(23)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(24)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(6)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(7)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(8)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(9)"
+      ]
+    ]
+  },
+  "phone/display-appearance--appearance": {
+    "color-contrast": [
+      ["span[data-palette=\"orchard\"] > .appearance-preview-card > .appearance-preview-accent"]
+    ]
+  },
+  "phone/recipes-paged-week--week-pager": {
+    "color-contrast": [
+      [
+        "button[data-calendar-occurrence=\"[\\\"family\\\",\\\"swim\\\"]\"] > span[data-part=\"event-title\"]"
+      ],
+      ["span[data-part=\"event-time\"]"]
+    ]
+  },
+  "phone/tasks-task-board--task-board": {
+    "color-contrast": [
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_toy_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_max_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_cat_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_sam_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_bin_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_mail_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ]
+    ]
+  },
+  "wall/app-app-shell--app-shell": {
+    "color-contrast": [
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_toy_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_max_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_cat_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_sam_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_bin_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_AppShellExample_1b_AppShell_2j__2l__1b__2j_content_2l__1b_TaskBoard_2j__2l__1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_mail_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ]
+    ]
+  },
+  "wall/app-components-calendar-pager--months": {
+    "color-contrast": [
+      ["button[aria-label=\"Next month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"],
+      ["button[aria-label=\"Previous month\"] > .fd-icon-button__icon[aria-hidden=\"true\"]"]
+    ]
+  },
+  "wall/app-meals-recipes--recipe-library": {
+    "aria-valid-attr-value": [
+      ["#_1b_MealsPage-dinner_19_recipe_19_2026_19_12_19_02"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_11_19_30"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_01"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_02"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_03"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_04"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_05"],
+      ["#_1b_MealsPage-edit_19_dinner_19_2026_19_12_19_06"],
+      ["#_1b_MealsPage-edit_19_meal_19_bean_19_tacos"],
+      ["#_1b_MealsPage-edit_19_meal_19_roast_19_chicken"],
+      ["#_1b_MealsPage-edit_19_meal_19_tomato_19_soup"],
+      ["#_1b_MealsPage-new_19_meal"],
+      ["#_1b_MealsPage-read_19_meal_19_bean_19_tacos"],
+      ["#_1b_MealsPage-read_19_meal_19_roast_19_chicken"],
+      ["#_1b_MealsPage-read_19_meal_19_tomato_19_soup"]
+    ]
+  },
+  "wall/app-time-grid--time-grid": {
+    "color-contrast": [
+      ["span[data-part=\"hour-label\"]:nth-child(13)"],
+      ["span[data-part=\"hour-label\"]:nth-child(14)"],
+      ["span[data-part=\"hour-label\"]:nth-child(15)"],
+      ["span[data-part=\"hour-label\"]:nth-child(16)"],
+      ["span[data-part=\"hour-label\"]:nth-child(17)"],
+      ["span[data-part=\"hour-label\"]:nth-child(18)"],
+      ["span[data-part=\"hour-label\"]:nth-child(19)"],
+      ["span[data-part=\"hour-label\"]:nth-child(20)"],
+      ["span[data-part=\"hour-label\"]:nth-child(21)"],
+      ["span[data-part=\"hour-label\"]:nth-child(22)"],
+      ["span[data-part=\"hour-label\"]:nth-child(23)"],
+      ["span[data-part=\"hour-label\"]:nth-child(24)"]
+    ]
+  },
+  "wall/calendar-agenda--home-screen": {
+    "color-contrast": [
+      ["button[data-part=\"day-button\"]"],
+      [
+        "li[data-part=\"event-row\"]:nth-child(1) > button[data-part=\"event\"][data-today=\"\"][type=\"button\"] > span[data-part=\"event-time\"]"
+      ],
+      [
+        "li[data-part=\"event-row\"]:nth-child(1) > button[data-part=\"event\"][data-today=\"\"][type=\"button\"] > span[data-part=\"event-title\"]"
+      ],
+      [
+        "li[data-part=\"event-row\"]:nth-child(2) > button[data-part=\"event\"][data-today=\"\"][type=\"button\"] > span[data-part=\"event-time\"]"
+      ],
+      [
+        "li[data-part=\"event-row\"]:nth-child(2) > button[data-part=\"event\"][data-today=\"\"][type=\"button\"] > span[data-part=\"event-title\"]"
+      ],
+      [
+        "li[data-part=\"event-row\"]:nth-child(3) > button[data-part=\"event\"][data-today=\"\"][type=\"button\"] > span[data-part=\"event-time\"]"
+      ],
+      [
+        "li[data-part=\"event-row\"]:nth-child(3) > button[data-part=\"event\"][data-today=\"\"][type=\"button\"] > span[data-part=\"event-title\"]"
+      ]
+    ]
+  },
+  "wall/calendar-week-day--household-week": {
+    "color-contrast": [
+      ["span[data-part=\"hour-label\"]:nth-child(15)"],
+      ["span[data-part=\"hour-label\"]:nth-child(16)"],
+      ["span[data-part=\"hour-label\"]:nth-child(17)"],
+      ["span[data-part=\"hour-label\"]:nth-child(18)"],
+      ["span[data-part=\"hour-label\"]:nth-child(19)"],
+      ["span[data-part=\"hour-label\"]:nth-child(20)"],
+      ["span[data-part=\"hour-label\"]:nth-child(21)"],
+      ["span[data-part=\"hour-label\"]:nth-child(22)"],
+      ["span[data-part=\"hour-label\"]:nth-child(23)"],
+      ["span[data-part=\"hour-label\"]:nth-child(24)"],
+      ["span[data-part=\"hour-label\"]:nth-child(7)"]
+    ]
+  },
+  "wall/calendar-week-day--time-grid-view": {
+    "color-contrast": [
+      ["span[data-part=\"hour-label\"]:nth-child(15)"],
+      ["span[data-part=\"hour-label\"]:nth-child(16)"],
+      ["span[data-part=\"hour-label\"]:nth-child(17)"],
+      ["span[data-part=\"hour-label\"]:nth-child(18)"],
+      ["span[data-part=\"hour-label\"]:nth-child(19)"],
+      ["span[data-part=\"hour-label\"]:nth-child(20)"],
+      ["span[data-part=\"hour-label\"]:nth-child(21)"],
+      ["span[data-part=\"hour-label\"]:nth-child(22)"],
+      ["span[data-part=\"hour-label\"]:nth-child(23)"],
+      ["span[data-part=\"hour-label\"]:nth-child(24)"]
+    ]
+  },
+  "wall/components-carousel--photo-wall": {
+    "color-contrast": [
+      [
+        "#_1b_CarouselDemo_1b_Carousel_2j__2l_-slide-1011 > figure > figcaption > .photo-caption-title"
+      ],
+      ["time[datetime=\"2025-08-09\"]"]
+    ]
+  },
+  "wall/components-carousel--photos": {
+    "color-contrast": [["#_1b_CarouselExample_1b_Carousel_2j_photos_2l_-slide-Dunes > h2"]]
+  },
+  "wall/components-dashboard-grid--workspace": {
+    "color-contrast": [
+      ["button[aria-label=\"Narrow Activity\"]"],
+      ["button[aria-label=\"Narrow Overview\"]"]
+    ]
+  },
+  "wall/components-pager--day-pager": {
+    "color-contrast": [
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(10)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(11)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(12)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(13)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(14)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(15)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(16)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(17)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(18)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(19)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(20)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(21)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(22)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(23)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(24)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(7)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(8)"
+      ],
+      [
+        "article[data-offset=\"0\"] > div > div[aria-label=\"Daily schedule\"][role=\"region\"] > ol > li:nth-child(9)"
+      ]
+    ]
+  },
+  "wall/display-appearance--appearance": {
+    "color-contrast": [
+      ["span[data-palette=\"orchard\"] > .appearance-preview-card > .appearance-preview-accent"]
+    ]
+  },
+  "wall/tasks-task-board--task-board": {
+    "color-contrast": [
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_ada_y__18__y__2j__2k__y_toy_2k__y__18__2k__y_ada_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_max_y__18__y__2j__2k__y_teeth_2k__y__18__2k__y_max_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_rosa_y__18__y__2j__2k__y_cat_2k__y__18__2k__y_rosa_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_bag_2k__y__18__2k__y_sam_2k__y__2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_plants_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_member_1m_sam_y__18__y__2j__2k__y_table_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_bin_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ],
+      [
+        "#_1b_TaskBoard_1b_Tabs_2j_task_19_tabs_2l__1b_DragArea_2j_by_19_person_2l__1b_Menu_2j__2j__y_unassigned_y__18__y__2j__2k__y_mail_2k__y__18_null_2l__y__2l__2l_-trigger-0"
+      ]
+    ]
+  }
+}

@@ -48,6 +48,16 @@ with `pnpm exec playwright show-report playwright-report/storybook` or download
 the `storybook-accessibility` artifact from Check. Findings axe could not
 resolve appear under **Needs manual review** in the test attachments.
 
+New inconclusive findings fail CI. The [reviewed baseline](../e2e/storybook/reviewed-incomplete.json)
+records the exact axe target arrays under each layout, story ID and rule.
+If a target changes, inspect it in that layout even if the total count stayed
+the same. Check contrast against the rendered background, or open the dialog
+and verify its ID and focus return for a deferred ARIA reference. Fix defects
+first. If axe still cannot decide, add only the targets you verified and
+include the evidence in the PR. Remove obsolete entries when a finding is
+resolved. A missing finding does not fail a run, and the baseline never
+excuses a violation.
+
 Use `pnpm storybook` to inspect a reported element or try other Controls
 presets. Exercise keyboard navigation, focus and interactive states separately.
 

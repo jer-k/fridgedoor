@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import type AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { contrast } from "../support/contrast.ts";
@@ -10,6 +11,12 @@ const entries: Array<{ type: string; id: string }> = Object.values(
 );
 
 type Audit = Awaited<ReturnType<AxeBuilder["analyze"]>>;
+
+type Target = Audit["incomplete"][number]["nodes"][number]["target"];
+
+const reviewed: Record<string, Record<string, Target[]>> = JSON.parse(
+  readFileSync(new URL("./reviewed-incomplete.json", import.meta.url), "utf8"),
+);
 
 /** Storybook emits storyFinished after the accessibility addon's asynchronous afterEach. */
 interface StoryFinished {
@@ -75,7 +82,9 @@ for (const { type, id } of entries) {
     await expect(story).toHaveAttribute("data-theme", theme);
     await expect(story.locator(":scope > *").first()).toBeAttached();
 
-    if (result.incomplete?.length) {
+    if (!Array.isArray(result.incomplete)) throw new Error("Missing axe incomplete results");
+
+    if (result.incomplete.length) {
       info.annotations.push({
         type: "Manual review",
         description: result.incomplete.map((rule) => rule.id).join(", "),
@@ -89,6 +98,25 @@ for (const { type, id } of entries) {
     expect(result.violations, "Expected an axe report with no violations").toEqual([]);
     expect(result.audit).toBe("passed");
     expect(result.status).toBe("success");
+
+    if (result.incomplete.length) {
+      const baseline = reviewed[`${info.project.name}/${id}`];
+
+      const unreviewed = result.incomplete.flatMap((rule) => {
+        const targets = baseline?.[rule.id] ?? [];
+
+        if (!rule.nodes.length) throw new Error(`Missing axe targets for ${rule.id}`);
+
+        return rule.nodes
+          .filter((node) => !targets.some((target) => isDeepStrictEqual(target, node.target)))
+          .map((node) => ({ rule: rule.id, target: node.target }));
+      });
+
+      expect(
+        unreviewed,
+        "New inconclusive axe findings. See Needs manual review and docs/ci.md",
+      ).toEqual([]);
+    }
 
     if (id === "components-carousel--photos") {
       const numbers = story.getByRole("tablist", { name: "Choose photo" }).getByRole("tab");

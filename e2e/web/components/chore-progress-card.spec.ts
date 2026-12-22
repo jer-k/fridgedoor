@@ -14,6 +14,13 @@ test("updates the shared slot by touch, then undoes it by keyboard at phone widt
   const shared = chores.getByRole("checkbox", { name: "Set the table, Ada, Max" });
   const progress = chores.getByRole("progressbar", { name: "Chore progress" });
   await expect(progress).toHaveAttribute("aria-valuetext", "1 of 6 done");
+  const labelId = await progress.getAttribute("aria-labelledby");
+
+  if (!labelId) throw new Error("Missing chore progress label reference");
+  await expect(progress.getByText("Chore progress", { exact: true })).toHaveAttribute(
+    "id",
+    labelId,
+  );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   const target = await shared.boundingBox();

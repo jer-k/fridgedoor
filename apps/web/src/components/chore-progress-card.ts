@@ -152,8 +152,10 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
               view: (progress) =>
                 progress
                   .root(h.div.class("chore-progress-track"))
-                  .attr("aria-label", "Chore progress")
-                  .children(progress.indicator(h.div.class("chore-progress-fill"))),
+                  .children(
+                    progress.label(h.span.attr("hidden", "")).children("Chore progress"),
+                    progress.indicator(h.div.class("chore-progress-fill")),
+                  ),
             }),
             h.ul.key("chore-rows").class("chore-progress-list").attr("role", "list").children(rows),
           ],
