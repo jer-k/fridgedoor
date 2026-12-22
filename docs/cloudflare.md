@@ -37,8 +37,13 @@ The supplied stack always publishes public URLs. Use private Node or
 [Docker](docker.md) on a trusted network for a real household.
 
 The app stack reads the shell over the optional project `.env` file.
-Alchemy rejects `--env-file` with this explicit provider list. For local
-development use synthetic credentials only. Set both or neither. Empty or
+An exported blank overrides a value in that file. Select the Alchemy
+profile with `--profile` or an exported `ALCHEMY_PROFILE`. The app stack
+ignores that key in `.env`, so check the target account before deploying
+or destroying a stage. Alchemy rejects `--env-file` with this explicit
+provider list.
+
+For local development use synthetic credentials only. Set both or neither. Empty or
 partial input stops local startup. Local state may retain secrets in
 recoverable form. The local E2E stage ignores operator credentials and
 explicitly opens a synthetic admin demo.

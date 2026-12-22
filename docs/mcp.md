@@ -40,8 +40,9 @@ a distinct connection name. [Claude Code setup](https://code.claude.com/docs/en/
 
 The MCP endpoint is unauthenticated. Anyone who can reach it can read
 household data and make changes that the API allows without credentials.
-Keep private deployments on a trusted network and use only demo data in
-public Previews. MCP rejects requests with a browser `Origin` header.
+Keep private deployments on a trusted network and use only demo data on
+every public Worker, including the base and Previews. MCP rejects requests
+with a browser `Origin` header.
 It never forwards caller credentials or exposes installation admin tools.
 
 The app server controls `members_create`, `members_update`, `members_delete`
