@@ -242,10 +242,11 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   The `e2e` stage always starts without demo data.
   `FRIDGEDOOR_DEMO_TIME_ZONE` sets the sample schedules’ time zone and defaults
   to `America/Los_Angeles`. Initialization is recorded once per database.
-- **API access**: the API is unauthenticated on every runtime. Run Node on a
-  trusted household network. The base Worker and PR Previews are public,
-  and anyone with a URL can read and change that deployment's data. Use only
-  demo data in Previews. Authentication is planned. See `docs/cloudflare.md`.
+- **API access**: use a trusted household network. Optional household
+  administration protects member and time zone changes. Other household
+  operations stay open. Use HTTPS for administration and keep credentials
+  on the server. Public Previews explicitly open administration for demo
+  data only. See `docs/admin.md` and `docs/cloudflare.md`.
 - **Weather**: `FRIDGEDOOR_WEATHER_PROVIDER=open-meteo` opts private Node
   installs into weather. Keep it off for Workers, demo mode, CI and
   `NODE_ENV=test`. Use synthetic coordinates and fake providers in tests.

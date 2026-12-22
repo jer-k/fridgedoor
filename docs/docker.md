@@ -18,6 +18,11 @@ through as container environment variables.
 
 Keep the published port on a trusted network or behind an authenticated proxy.
 
+Compose passes through `FRIDGEDOOR_ADMIN_EMAIL` and `FRIDGEDOOR_ADMIN_PASSWORD`
+from the operator environment. Supply both through a secret manager or
+leave both unset. Use HTTPS and restrict direct access to the backend port.
+See [household administration](admin.md) for the exact access boundary.
+
 ## Demo household
 
 To initialize a fresh app volume with sample members, tasks and calendars, run:

@@ -8,7 +8,7 @@ settings are shared by all displays. Cloudflare Workers, including public
 Previews, keep the provider off. Node also keeps it off in demo mode, when
 `CI` is set, or when `NODE_ENV=test`.
 
-The household API is unauthenticated. Anyone who can reach it can read and
+The weather API is unauthenticated. Anyone who can reach it can read and
 change the saved settings, including the approximate location on an opted-in
 server. Keep that server on a trusted household network. Leave the provider
 off for public deployments, demos, and shared test environments.

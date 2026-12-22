@@ -176,7 +176,7 @@ kept in server memory for 10 minutes and can be used once.
 
 ## Security notes
 
-- **The fridgedoor API has no authentication.** Anyone who can reach the
+- **Calendar connections remain open on the household network.** Anyone who can reach the
   server can read calendars, connect or remove Google accounts, and create
   Google-backed calendars. Keep the server on a trusted network such as your
   home LAN or tailnet.

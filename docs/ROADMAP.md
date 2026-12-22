@@ -374,8 +374,8 @@ maths has property tests.
 - Extracting `packages/calendar` into its own repo and publishing it
 - Encrypting stored Google refresh tokens and CalDAV passwords at rest.
   Database backups currently contain these credentials.
-- API authentication. The server API is unauthenticated and meant for a
-  trusted household network.
+- Broader API authentication. Outside [household administration](admin.md),
+  the API relies on a trusted household network.
 
 ## Prior art
 
