@@ -87,3 +87,24 @@ The database stores the deadline or the paused remainder, so timers
 survive server restarts. The server derives expiry on demand without
 persisting ticks or scheduling a job. The API supplies state for displays
 that are open or reconnect later.
+
+### Clock boundaries
+
+The midpoint estimate can differ from the server deadline by up to half the
+read's round-trip time while both clocks advance at the same rate and the
+server samples between send and receive. Rendering also depends on when the
+display can paint. The active panel samples its clock once per second. The
+dim clock samples each estimated deadline and waits again if a scheduled
+wake arrives before its monotonic clock reaches that deadline.
+
+If the display reaches zero first, Dismiss can return `409`. The panel
+shows its change-conflict message and refetches. A fresh sample can briefly
+show the timer running again. The screensaver guard uses the latest
+completed read, so it can clear again until the revised local deadline.
+The guard blocks when it has no successful result or its latest read failed.
+
+The server deadline uses the server's wall clock. A forward step can bring
+expiry forward. A backward step can increase a running or newly paused
+timer's remaining time, and an undismissed expired timer can appear running
+again. When a device's monotonic clock stops during sleep, its offline
+countdown can lag until it gets a fresh server sample.

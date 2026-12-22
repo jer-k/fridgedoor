@@ -211,4 +211,4 @@ the single line below with the value printed by that failure and run the
 tests again. The SHA-256 covers the path and content of each file and
 survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:6a1af01f0d740c390a6c89aaff9d431ab7d50e5b76591c2fd0d726e6fadc3fc9`
+**Covered fingerprint:** `sha256:d537ed21b307c58ea4ab6b42ea7b3b369007bc1dc8cf2bc846ccd6b3d756dc33`
