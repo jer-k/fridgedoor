@@ -11,7 +11,10 @@ import {
 import { allowanceSpec } from "./allowances-spec.ts";
 import { ledgerRecorder } from "./allowances-trace.ts";
 
-const checkTrace = Effect.fnUntraced(function* (config: "Race" | "History", trace: Observation[]) {
+const checkTrace = Effect.fnUntraced(function* (
+  config: "Race" | "Redo" | "History",
+  trace: Observation[],
+) {
   yield* Effect.promise(() => init());
   const spec = allowanceSpec(config);
   const result = conform({ ...spec, trace });
@@ -74,6 +77,41 @@ describe.each(databases)("Allowance ledger conformance on $dialect", ({ fixtureL
           yield* observe({ action: "Deliver", params: [1, false] }, yield* earn);
 
           yield* checkTrace("Race", trace);
+        }).pipe(f.withClock);
+      }),
+    );
+
+    it.effect("matches an approval reviewed before the chore was undone and completed again", () =>
+      Effect.gen(function* () {
+        const f = yield* allowanceFixture(2);
+
+        yield* Effect.gen(function* () {
+          yield* f.earn();
+          yield* f.earn(2);
+          const { trace, observe } = ledgerRecorder(f, 2, yield* f.changes);
+          yield* observe();
+          const stale = approval(1, yield* f.candidate());
+          yield* observe({ action: "Observe", params: [1, "approve", 1] });
+          yield* f.undo();
+          yield* observe({ action: "Undo", params: [1] });
+          yield* f.earn();
+          yield* observe({ action: "Redo", params: [1] });
+          yield* observe(
+            { action: "Deliver", params: [1, false] },
+            yield* Effect.result(f.allowance.approve(stale)),
+          );
+
+          const fresh = approval(2, yield* f.candidate());
+          yield* observe({ action: "Observe", params: [2, "approve", 1] });
+          yield* observe(
+            { action: "Deliver", params: [2, false] },
+            yield* Effect.result(f.allowance.approve(fresh)),
+          );
+          expect(trace.flatMap(({ state }) => state?.["outcome"] ?? [])).toEqual([
+            "Conflict",
+            "receipt",
+          ]);
+          yield* checkTrace("Redo", trace);
         }).pipe(f.withClock);
       }),
     );

@@ -13,25 +13,26 @@ the ledger.
 
 ## What is verified
 
-| Property            | What it checks                                                                                                                                 | Harm if it breaks                                                                      | `Broken` switch                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `Balances`          | The active balance equals the sum of its entries and every receipt records its own ledger prefix.                                              | A member can be paid the wrong amount.                                                 | `wrong-receipt` adds one unit to the captured receipt.              |
-| `EarningOnce`       | A resolved earning key stays claimed through later actions.                                                                                    | Multiple reviews can double what is owed.                                              | `double-earning` lets a late approval claim the same key.           |
-| `ReviewedPosting`   | A fresh posting matches its captured version, amount and account.                                                                              | A stale approval or settlement changes money the household did not confirm.            | `ignore-review` accepts stale or amended arguments.                 |
-| `OriginalReceipt`   | An exact delivery repeats its receipt and changed arguments conflict.                                                                          | A lost response makes a committed write look rejected.                                 | `lose-retry` rejects the original request after its first commit.   |
-| `LinkedAdjustments` | Declines append an equal linked offset in the same commit. Reversals have unique predecessors and a chain nets to zero or its original amount. | Declining can create a debt or reversing a correction can change the same money twice. | `omit-offset` posts only the earning.                               |
-| `SafeLifetimes`     | Member deletion requires zero balance and no pending earning. Reuse starts fresh.                                                              | Deleting a member loses an unpaid earning or debt.                                     | `remove-unsettled` bypasses the removal check.                      |
-| `AtomicPublication` | Each committed write publishes once. Rejections and exact retries leave the ledger and publications alone.                                     | Other devices can miss changes or react to a write that never happened.                | `publish-rejection` publishes the first rejected delivery.          |
-| `WeeklyEarnings`    | A closed week has the rate from its effective date and a claimed week stays out of review. The open week is unavailable.                       | A rate edit can retroactively change an earning.                                       | `edit-open-week` applies the change one Monday too soon.            |
-| `WeeklyReview`      | A rate edit requires its reviewed target Monday, schedule revision and zone.                                                                   | An initial rate can be saved in the wrong zone during a settings change.               | `ignore-zone-lock` lets a stale fallback zone reach the first save. |
-| `ChoreSnapshot`     | The first eligible completion fixes title and price, undo hides its pending bonus, and eligible recompletion restores it.                      | A household can lose a bonus or pay a new rate for work already done.                  | `reprice` replaces the snapshot on eligible recompletion.           |
-| `TaskLifetime`      | Task removal cannot discard a pending bonus.                                                                                                   | Removing a task loses an earning.                                                      | `drop-task-offer` removes the task even when review is pending.     |
-| `DialogBindsReview` | A new request uses the snapshot shown in the dialog.                                                                                           | Confirmation can pay or approve something that changed behind the dialog.              | `send-refetch` sends the latest background review.                  |
-| `DialogRetry`       | An uncertain request resends the same wire payload and request ID.                                                                             | A repeat payment can look like a different request.                                    | `change-retry` changes the request ID.                              |
-| `FreshRequest`      | A new confirmation gets its own request ID.                                                                                                    | A new selection or amount can collide with an earlier request.                         | `reuse-request` reuses the previous ID on a fresh confirmation.     |
+| Property            | What it checks                                                                                                                                 | Harm if it breaks                                                                      | `Broken` switch                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Balances`          | The active balance equals the sum of its entries and every receipt records its own ledger prefix.                                              | A member can be paid the wrong amount.                                                 | `wrong-receipt` adds one unit to the captured receipt.                                                                                     |
+| `EarningOnce`       | A resolved earning key stays claimed through later actions.                                                                                    | Multiple reviews can double what is owed.                                              | `double-earning` lets a late approval claim the same key.                                                                                  |
+| `ReviewedPosting`   | A fresh posting matches its captured version, amount and account.                                                                              | A stale approval or settlement changes money the household did not confirm.            | `ignore-review` accepts stale or amended arguments. `ignore-completion` accepts an approval reviewed before the chore was completed again. |
+| `OriginalReceipt`   | An exact delivery repeats its receipt and changed arguments conflict.                                                                          | A lost response makes a committed write look rejected.                                 | `lose-retry` rejects the original request after its first commit.                                                                          |
+| `LinkedAdjustments` | Declines append an equal linked offset in the same commit. Reversals have unique predecessors and a chain nets to zero or its original amount. | Declining can create a debt or reversing a correction can change the same money twice. | `omit-offset` posts only the earning.                                                                                                      |
+| `SafeLifetimes`     | Member deletion requires zero balance and no pending earning. Reuse starts fresh.                                                              | Deleting a member loses an unpaid earning or debt.                                     | `remove-unsettled` bypasses the removal check.                                                                                             |
+| `AtomicPublication` | Each committed write publishes once. Rejections and exact retries leave the ledger and publications alone.                                     | Other devices can miss changes or react to a write that never happened.                | `publish-rejection` publishes the first rejected delivery.                                                                                 |
+| `WeeklyEarnings`    | A closed week has the rate from its effective date and a claimed week stays out of review. The open week is unavailable.                       | A rate edit can retroactively change an earning.                                       | `edit-open-week` applies the change one Monday too soon.                                                                                   |
+| `WeeklyReview`      | A rate edit requires its reviewed target Monday, schedule revision and zone.                                                                   | An initial rate can be saved in the wrong zone during a settings change.               | `ignore-zone-lock` lets a stale fallback zone reach the first save.                                                                        |
+| `ChoreSnapshot`     | The first eligible completion fixes title and price, undo hides its pending bonus, and eligible recompletion restores it.                      | A household can lose a bonus or pay a new rate for work already done.                  | `reprice` replaces the snapshot on eligible recompletion.                                                                                  |
+| `TaskLifetime`      | Task removal cannot discard a pending bonus.                                                                                                   | Removing a task loses an earning.                                                      | `drop-task-offer` removes the task even when review is pending.                                                                            |
+| `DialogBindsReview` | A new request uses the snapshot shown in the dialog.                                                                                           | Confirmation can pay or approve something that changed behind the dialog.              | `send-refetch` sends the latest background review.                                                                                         |
+| `DialogRetry`       | An uncertain request resends the same wire payload and request ID.                                                                             | A repeat payment can look like a different request.                                    | `change-retry` changes the request ID.                                                                                                     |
+| `FreshRequest`      | A new confirmation gets its own request ID.                                                                                                    | A new selection or amount can collide with an earlier request.                         | `reuse-request` reuses the previous ID on a fresh confirmation.                                                                            |
 
-`AllowanceLedger` has three configs. `Race` explores competing approvals,
-declines, payments, undo and member lifetimes. `History` spends its
+`AllowanceLedger` has four configs. `Race` explores competing approvals,
+declines, payments, undo and member lifetimes. `Redo` adds completing an
+undone chore again, which gives its earning a new version. `History` spends its
 request budget on reversing a decline twice. `Credit` reaches a negative
 balance by correcting an already paid earning and then explores
 settlement. `AllowanceWeekly` represents local weeks and rate reviews.
@@ -63,6 +64,7 @@ Native Everystate exhaustive searches on the implementation machine:
 | Config    | Distinct states | Seconds |
 | --------- | --------------: | ------: |
 | `Race`    |          20,694 |   0.366 |
+| `Redo`    |          13,968 |   0.222 |
 | `History` |             309 |   0.047 |
 | `Credit`  |           2,023 |   0.093 |
 | `Weekly`  |         291,062 |   3.064 |
@@ -104,7 +106,8 @@ History order can differ from insertion order.
   slots priced at one and two units. The request slots stand for captured
   deliveries from two devices. Each slot represents one request ID, with
   an original and an amended delivery. An exact redelivery can be late
-  or follow a lost response. `Race` has three IDs. `History` has three
+  or follow a lost response. `Race` has three IDs. `Redo` has two, for a
+  stale approval and a fresh one, and completes each slot again once. `History` has three
   for one decline and two linked corrections. `Credit` has four for
   earning, payment, correction and credit clearance.
 - One model delivery posts one earning at a time. SQL tests exercise
@@ -112,7 +115,8 @@ History order can differ from insertion order.
   insert, and a batch of earnings at different rates.
 - The weekly model has five successive local Mondays, three edits at
   rates 0, 1 or 2, two captured reviews and one household zone change.
-  Weeks advance monotonically. SQL replays cover the DST boundary,
+  Four weeks cannot reach a rate that turns on, off and on again in
+  different closed weeks. Weeks advance monotonically. SQL replays cover the DST boundary,
   a household zone different from the saved zone, and clock rewinds.
 - The chore model has one slot, two task lifetimes, two titles, three rates
   and up to four completion or undo transitions per lifetime. It keeps the
@@ -226,7 +230,7 @@ fault. These runs excluded the fingerprint test.
 | Model action or observation                            | Code                                                                                                          |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | `Observe`, `Deliver`, `Commit`, `Previous`, `Reject`   | API payload schemas, `AllowancesStore`, the shared lock and the receipts and entries tables.                  |
-| `Remove`, `Recreate`, `Undo`                           | Member and task stores, removal guards, task recognition, completion revisions and offer snapshots.           |
+| `Remove`, `Recreate`, `Undo`, `Redo`                   | Member and task stores, removal guards, task recognition, completion revisions and offer snapshots.           |
 | `Advance`, `ChangeZone`, `Save`, `Claim`               | `weekStart`, weekly candidate calculation, `setWeekly`, the household time zone store and posted earning IDs. |
 | `Edit`, `Complete`, `Claim`                            | Task edit, bonus setting and `recordAllowanceCompletion`.                                                     |
 | `Open`, `Confirm`, `Refetch`, `Lose`, `Retry`, `Close` | `AllowanceSettings`, amount formatting and the allowance queries.                                             |

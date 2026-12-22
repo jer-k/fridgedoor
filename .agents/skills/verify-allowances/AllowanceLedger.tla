@@ -2,13 +2,14 @@
 EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS Broken, Mode, Requests, Limit
-VARIABLES entries, saved, captured, live, incarnation, revisions, pending,
+VARIABLES entries, saved, captured, live, incarnation, revisions, pending, completions,
           balance, changes, lifecycleWrites, outcome, returned, reviewOK, lifetimeOK, retryOK
 
 Ids == 1..Requests
+Racing == Mode \in {"race", "redo"}
 EmptyRequest == [kind |-> "", key |-> 0, version |-> 0, amount |-> 0, account |-> 0]
 EmptyReceipt == [request |-> EmptyRequest, balance |-> 0, first |-> 0, last |-> 0]
-State == <<entries, saved, captured, live, incarnation, revisions, pending,
+State == <<entries, saved, captured, live, incarnation, revisions, pending, completions,
            balance, changes, lifecycleWrites, outcome, returned, reviewOK, lifetimeOK, retryOK>>
 
 Init ==
@@ -19,6 +20,7 @@ Init ==
   /\ incarnation = 1
   /\ revisions = 0
   /\ pending = {1, 2}
+  /\ completions = [key \in 1..2 |-> 1]
   /\ balance = 0
   /\ changes = 0
   /\ lifecycleWrites = 0
@@ -46,25 +48,26 @@ Observe(i, kind, key) ==
                           [] OTHER -> TRUE
   /\ CASE Earning(kind) -> Open(key) /\ (Mode # "history" \/ (key = 1 /\ kind = "decline"))
        [] Settlement(kind) -> key = 0 /\ Charge(kind) > 0 /\ Mode # "history"
-       [] OTHER -> Mode # "race" /\ key \in Indices /\ entries[key].account = incarnation /\ Tip(key)
+       [] OTHER -> ~Racing /\ key \in Indices /\ entries[key].account = incarnation /\ Tip(key)
   /\ captured' = [captured EXCEPT ![i] = [
         kind |-> kind, key |-> key, account |-> incarnation,
-        version |-> IF Earning(kind) THEN 1 ELSE revisions,
+        version |-> IF Earning(kind) THEN completions[key] ELSE revisions,
         amount |-> CASE Earning(kind) -> Amount(key)
                      [] Settlement(kind) -> Charge(kind)
                      [] OTHER -> entries[key].amount]]
-  /\ UNCHANGED <<entries, saved, live, incarnation, revisions, pending, balance,
+  /\ UNCHANGED <<entries, saved, live, incarnation, revisions, pending, completions, balance,
                  changes, lifecycleWrites, outcome, returned, reviewOK, lifetimeOK, retryOK>>
 
 Matches(r) ==
   /\ r.account = incarnation
-  /\ IF Earning(r.kind) THEN r.version = 1 /\ r.amount = Amount(r.key)
+  /\ IF Earning(r.kind) THEN r.version = completions[r.key] /\ r.amount = Amount(r.key)
      ELSE IF Settlement(r.kind) THEN r.amount = Charge(r.kind) /\ r.version = revisions
      ELSE TRUE
 
 Authorized(r) ==
   /\ live
-  /\ (Matches(r) \/ (Broken = "ignore-review" /\ r.account = incarnation /\ r.kind # "correct"))
+  /\ (Matches(r) \/ (Broken = "ignore-review" /\ r.account = incarnation /\ r.kind # "correct")
+               \/ (Broken = "ignore-completion" /\ r.account = incarnation /\ Earning(r.kind) /\ r.version = 1))
   /\ CASE Earning(r.kind) -> r.key \in pending /\ (~Claimed(r.key) \/ Broken = "double-earning")
        [] Settlement(r.kind) -> Charge(r.kind) > 0
        [] OTHER -> r.key \in Indices /\ entries[r.key].account = incarnation /\ Tip(r.key)
@@ -117,10 +120,10 @@ Deliver(i, amended) ==
          r == IF amended THEN [original EXCEPT !.version = 9] ELSE original
      IN IF saved[i] # EmptyReceipt THEN Previous(i, r)
         ELSE IF Authorized(r) THEN Commit(i, r) ELSE Reject
-  /\ UNCHANGED <<captured, live, incarnation, pending, lifecycleWrites, lifetimeOK>>
+  /\ UNCHANGED <<captured, live, incarnation, pending, completions, lifecycleWrites, lifetimeOK>>
 
 Remove ==
-  /\ Mode = "race" /\ live /\ incarnation = 1
+  /\ Racing /\ live /\ incarnation = 1
   /\ LET safe == balance = 0 /\ \A key \in pending: ~Open(key)
          allowed == safe \/ Broken = "remove-unsettled"
      IN /\ live' = ~allowed
@@ -130,17 +133,27 @@ Remove ==
         /\ outcome' = IF allowed THEN "removed" ELSE "AllowanceReviewRequired"
         /\ balance' = IF allowed THEN 0 ELSE balance
   /\ returned' = EmptyReceipt
-  /\ UNCHANGED <<entries, saved, captured, incarnation, revisions, pending, reviewOK, retryOK>>
+  /\ UNCHANGED <<entries, saved, captured, incarnation, revisions, pending, completions, reviewOK, retryOK>>
 
 Recreate ==
-  /\ Mode = "race" /\ ~live /\ incarnation = 1
+  /\ Racing /\ ~live /\ incarnation = 1
   /\ live' = TRUE /\ incarnation' = 2 /\ pending' = {} /\ balance' = 0
   /\ lifecycleWrites' = lifecycleWrites + 1 /\ changes' = changes + 1
-  /\ UNCHANGED <<entries, saved, captured, revisions, outcome, returned, reviewOK, lifetimeOK, retryOK>>
+  /\ UNCHANGED <<entries, saved, captured, revisions, completions, outcome, returned, reviewOK, lifetimeOK, retryOK>>
 
 Undo(key) ==
-  /\ Mode = "race" /\ live /\ key \in pending
+  /\ Racing /\ live /\ key \in pending
   /\ pending' = pending \ {key}
+  /\ lifecycleWrites' = lifecycleWrites + 1 /\ changes' = changes + 1
+  /\ UNCHANGED <<entries, saved, captured, live, incarnation, revisions, completions, balance, outcome,
+                 returned, reviewOK, lifetimeOK, retryOK>>
+
+\* Completing the slot again restores the pending earning under a new completion version.
+Redo(key) ==
+  /\ Mode = "redo" /\ live /\ incarnation = 1
+  /\ key \notin pending /\ completions[key] = 1
+  /\ pending' = pending \cup {key}
+  /\ completions' = [completions EXCEPT ![key] = 2]
   /\ lifecycleWrites' = lifecycleWrites + 1 /\ changes' = changes + 1
   /\ UNCHANGED <<entries, saved, captured, live, incarnation, revisions, balance, outcome,
                  returned, reviewOK, lifetimeOK, retryOK>>
@@ -150,7 +163,7 @@ Next ==
        Observe(i, kind, key)
   \/ \E i \in Ids, amended \in BOOLEAN: Deliver(i, amended)
   \/ Remove \/ Recreate
-  \/ \E key \in 1..2: Undo(key)
+  \/ \E key \in 1..2: Undo(key) \/ Redo(key)
 
 Spec == Init /\ [][Next]_State
 

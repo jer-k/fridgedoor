@@ -8,6 +8,7 @@ const directory = resolve(repository, ".agents/skills/verify-allowances");
 
 export const configs = {
   Race: "AllowanceLedger",
+  Redo: "AllowanceLedger",
   Credit: "AllowanceLedger",
   History: "AllowanceLedger",
   Weekly: "AllowanceWeekly",

@@ -12,6 +12,7 @@ const mutations = [
   ["Race", "wrong-receipt", "Balances"],
   ["Race", "double-earning", "EarningOnce"],
   ["Race", "ignore-review", "ReviewedPosting"],
+  ["Redo", "ignore-completion", "ReviewedPosting"],
   ["Race", "lose-retry", "OriginalReceipt"],
   ["History", "omit-offset", "LinkedAdjustments"],
   ["Race", "remove-unsettled", "SafeLifetimes"],
@@ -38,7 +39,7 @@ describe("the allowance model", () => {
       expect(result.distinct).toBeGreaterThan(0);
       expect(result.queue).toBe(0);
     },
-    45_000,
+    120_000,
   );
 
   it.each(mutations)(
@@ -57,7 +58,7 @@ describe("the allowance model", () => {
       expect(others.status, JSON.stringify(others)).toBe("ok");
       expect(others.queue).toBe(0);
     },
-    45_000,
+    120_000,
   );
 });
 
