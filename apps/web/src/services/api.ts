@@ -16,8 +16,12 @@ const areaClient = <const Names extends ReadonlyArray<keyof Groups>>(
 ): Effect.Effect<AreaClient<Names[number]>, never, HttpClient.HttpClient> =>
   Effect.map(HttpApiClient.make(FridgedoorApi), Struct.pick(names));
 
-/** Only administration writes carry the deliberate-write marker. Authentication stays in the browser. */
-const adminClient = <Name extends "admin" | "members" | "householdTimeZone">(name: Name) =>
+/** Administration and display association requests carry the deliberate-write marker. Authentication stays in the browser. */
+const adminClient = <
+  Name extends "admin" | "members" | "householdTimeZone" | "displayPairing" | "namedDisplays",
+>(
+  name: Name,
+) =>
   Effect.map(
     HttpApiClient.make(FridgedoorApi, {
       transformClient: HttpClient.mapRequest((request) =>
@@ -33,6 +37,20 @@ export class AdminApi extends Context.Service<AdminApi, AreaClient<"admin">>()(
   "fridgedoor/AdminApi",
 ) {
   static readonly layer = Layer.effect(this, adminClient("admin"));
+}
+
+export class DisplayPairingApi extends Context.Service<
+  DisplayPairingApi,
+  AreaClient<"displayPairing">
+>()("fridgedoor/DisplayPairingApi") {
+  static readonly layer = Layer.effect(this, adminClient("displayPairing"));
+}
+
+export class NamedDisplaysApi extends Context.Service<
+  NamedDisplaysApi,
+  AreaClient<"namedDisplays">
+>()("fridgedoor/NamedDisplaysApi") {
+  static readonly layer = Layer.effect(this, adminClient("namedDisplays"));
 }
 
 /** Server health. */
