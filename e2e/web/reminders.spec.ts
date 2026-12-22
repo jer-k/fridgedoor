@@ -1,6 +1,7 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { UtcValue } from "../../packages/calendar/src/model.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
 
 test.use({ hasTouch: true, locale: "en-US", timezoneId: "UTC" });
@@ -726,6 +727,7 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     request,
     emptyHousehold: origin,
   }) => {
+    await keepHouseholdChangesAlive(page);
     await page.setViewportSize({ width: 1180, height: 820 });
     await chore(request, origin, "cat", "Feed the cat");
 
@@ -747,6 +749,22 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     const now = Date.parse("2026-12-12T22:10:00Z");
     await page.clock.install({ time: now });
     await page.clock.pauseAt(now + 5000);
+    const pending = new Set<Request>();
+    page.on("request", (req) => {
+      if (/\/api\/(?!changes$)/u.test(req.url())) pending.add(req);
+    });
+    page.on("requestfinished", (req) => pending.delete(req));
+    page.on("requestfailed", (req) => pending.delete(req));
+
+    const advanceAwake = async (ms: number) => {
+      const step = 3000;
+
+      for (let elapsed = 0; elapsed < ms; elapsed += step) {
+        await expect.poll(() => pending.size).toBe(0);
+        await page.clock.runFor(Math.min(step, ms - elapsed));
+      }
+    };
+
     const reads: string[] = [];
     const actions: string[] = [];
 
@@ -770,7 +788,7 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
 
     await page.clock.fastForward(25_000);
     await activePoll;
-    await page.clock.fastForward(123_000);
+    await advanceAwake(123_000);
     await expect(wake).toBeVisible();
     await expect(page.locator(".reminder-items")).toHaveCount(0);
     const pausedReads = reads.length;
@@ -793,7 +811,7 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
       await page.clock.fastForward(25_000);
       await poll;
       await expect(button).toBeFocused();
-      await page.clock.fastForward(123_000);
+      await advanceAwake(123_000);
       await expect(wake).toBeVisible();
       await page.keyboard.press("Enter");
       await expect(wake).toBeHidden();
