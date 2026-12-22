@@ -9,14 +9,14 @@ async function openPager(page: Page, fixture: string) {
   return pager;
 }
 
-/** WebKit can ignore the first Page Down after a page loads on a slow CI runner. */
+/** WebKit can ignore Page Down for several seconds after a page loads on a slow CI runner. */
 async function scrollWithPageDown(scroller: Locator) {
   await expect(async () => {
     await scroller.press("PageDown");
     await expect
       .poll(() => scroller.evaluate((element) => element.scrollTop), { timeout: 1_000 })
       .toBeGreaterThan(0);
-  }).toPass({ timeout: 5_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 async function swipeHorizontally(page: Page, target: Locator, fraction: number) {
