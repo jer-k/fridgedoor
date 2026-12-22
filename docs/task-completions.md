@@ -68,7 +68,8 @@ curl --request DELETE --get "$base/api/task-completions" \
   board day. A new action in a different zone returns HTTP 409
   `HouseholdTimeZoneMismatch`. Refresh the setting and board before acting.
   An exact guarded retry can replay a saved result after a zone change.
-  An unguarded retry counts as a new action even if the slot already matches.
+  Unguarded requests still validate the current board zone. A request that
+  leaves the slot unchanged keeps its version and publishes no change.
 
 - If the task, target slot, or named actor has changed, the server returns
   `409 Conflict` with the task ID. This includes an intervening completion

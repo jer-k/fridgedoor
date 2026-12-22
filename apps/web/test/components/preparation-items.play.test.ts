@@ -10,6 +10,8 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
+import { conform, init, type Observation } from "everystate";
+import { readFileSync } from "node:fs";
 import {
   PreparationItemsMessage,
   PreparationItemsNoDeps,
@@ -161,7 +163,11 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
 
         play.root.setProps({
           ...dialogProps,
-          checklist: { ...checklist, items: [{ ...item, linkId: "replacement" }] },
+          checklist: {
+            ...checklist,
+            travelVersion: "travel-2",
+            items: [{ ...item, linkId: "replacement" }],
+          },
         });
         yield* Deferred.succeed(release, undefined);
         yield* play.expect(retry).toExist();
@@ -171,6 +177,52 @@ it.layer(TestHost.layer())("PreparationItems", (it) => {
           .toHaveText("Preparation changed. Check the latest status before choosing again.");
         assert.deepStrictEqual(calls, [first, first]);
         yield* play.expect(retry).toBeAbsent();
+
+        const revisions = [checklist.travelVersion, "travel-2"];
+        const ids = Array.from(new Set(calls.map(({ body }) => decodePayload(body).operationId)));
+
+        const sent = ({ body }: typeof first) => {
+          const request = decodePayload(body);
+
+          return {
+            revision: revisions.indexOf(request.travelVersion) + 1,
+            id: ids.indexOf(request.operationId) + 1,
+          };
+        };
+
+        const [initial, repeated] = calls;
+        assert.isDefined(initial);
+        assert.isDefined(repeated);
+
+        const trace: Observation[] = [
+          { state: { revision: 1, phase: "idle" } },
+          { action: "Review", state: { draft: 1 } },
+          { action: "Send", state: { sent: sent(initial) } },
+          { action: "Refresh", params: [2, 2], state: { revision: 2 } },
+          { action: "Lose", state: { phase: "uncertain" } },
+          { action: "Retry", state: { sent: sent(repeated) } },
+        ];
+
+        yield* Effect.promise(() => init());
+
+        const directory = new URL(
+          "../../../../.agents/skills/verify-departure-checklists/",
+          import.meta.url,
+        );
+
+        const spec = {
+          root: "DepartureWeb",
+          modules: { DepartureWeb: readFileSync(new URL("DepartureWeb.tla", directory), "utf8") },
+          config: readFileSync(new URL("Web.cfg", directory), "utf8"),
+        };
+
+        const result = conform({ ...spec, trace });
+        assert.strictEqual(result.status, "conforms", JSON.stringify(result));
+        assert.strictEqual(result.matched, trace.length);
+        const corrupt = { action: "Retry", state: { sent: { ...sent(repeated), id: 2 } } };
+        const mismatch = conform({ ...spec, trace: [...trace.slice(0, -1), corrupt] });
+        assert.strictEqual(mismatch.status, "mismatch", JSON.stringify(mismatch));
+        assert.strictEqual(mismatch.line, 6);
       }),
   );
 
