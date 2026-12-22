@@ -62,7 +62,8 @@ display `id` and `token` (64 lowercase hexadecimal characters) in JSON.
 The server stores only digests of codes and tokens. No Basic login is needed.
 
 - `POST /api/display-pairing/start` returns `code`, `expiresAt` and
-  `remainingMs`. Only a matching token can rotate a pending code. An active
+  `remainingMs`. Use `rotate: false` with a fresh token to create a challenge.
+  With `rotate: true`, only a matching pending code can be replaced. An active
   link must be removed first.
 - `POST /api/display-pairing/status` returns `state` of `unlinked`, `pending`
   (with expiry and remaining duration), or `linked` (with `linkId` and `name`).

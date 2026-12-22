@@ -86,7 +86,7 @@ export class PairingGate extends HttpApiMiddleware.Service<PairingGate>()(
 export class DisplayPairingGroup extends HttpApiGroup.make("displayPairing")
   .add(
     HttpApiEndpoint.post("start", "/api/display-pairing/start", {
-      payload: Schema.Struct(proof),
+      payload: Schema.Struct({ ...proof, rotate: Schema.Boolean }),
       success: PairingChallenge,
       error: [conflict, limited, unavailable],
     }),

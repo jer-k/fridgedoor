@@ -354,3 +354,37 @@ it.effect("reuses proof when a start can still commit after an unlinked read", (
     expect(new Set(api.tokens).size).toBe(1);
   }).pipe(Effect.provide(api.layer));
 });
+
+it.effect("a failed manual status check leaves a valid code available", () => {
+  const api = fixture([challenge(), lost(), lost()]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Settings, { id, demo: false });
+    yield* play.click(start);
+    yield* TestClock.adjust("4 seconds");
+    yield* play.expect(code).toExist();
+    yield* play.click(button("Check pairing status"));
+    yield* play.expect(Locator.text("Couldn’t confirm pairing")).toExist();
+    yield* play.expect(code).toExist();
+  }).pipe(Effect.provide(api.layer));
+});
+
+it.effect("keeps the proof when an uncertain rotation sees the previous pending row expire", () => {
+  const api = fixture([
+    challenge(),
+    lost(),
+    Response.json(pending),
+    Response.json({ state: "unlinked" }),
+    challenge(),
+  ]);
+
+  return Effect.gen(function* () {
+    const client = yield* DisplayPairingClient;
+    yield* client.request(id, { action: "start" });
+    yield* client.request(id, { action: "start" });
+    yield* client.request(id, { action: "status" });
+    yield* client.request(id, { action: "start" });
+    expect(api.tokens).toHaveLength(5);
+    expect(new Set(api.tokens).size).toBe(1);
+  }).pipe(Effect.provide(api.layer));
+});

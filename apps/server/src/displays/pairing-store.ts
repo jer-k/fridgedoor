@@ -62,7 +62,7 @@ const make = Effect.gen(function* () {
   });
 
   const start = Effect.fnUntraced(
-    function* ({ id, token }: Proof) {
+    function* ({ id, token, rotate }: Proof & { readonly rotate: boolean }) {
       const code = Array.from(
         SecureRandom.randomBytesUnsafe(8),
         (byte) => pairingAlphabet[byte & 31],
@@ -80,13 +80,15 @@ const make = Effect.gen(function* () {
 
       if (capacity === undefined || Number(capacity.count) >= 32) return new PairingLimited();
 
-      const [issued] = yield* sql`
-        INSERT INTO ${links} (display_id, token_hash, code_hash, expires_at, last_seen)
-        VALUES (${id}, ${tokenHash}, ${codeHash}, ${expiresAt}, ${now})
-        ON CONFLICT (display_id) DO UPDATE SET
-          code_hash = excluded.code_hash, expires_at = excluded.expires_at, last_seen = excluded.last_seen
-        WHERE ${links}.link_id IS NULL AND ${links}.token_hash = excluded.token_hash
-        RETURNING display_id`;
+      const [issued] = rotate
+        ? yield* sql`
+            UPDATE ${links} SET code_hash = ${codeHash}, expires_at = ${expiresAt}, last_seen = ${now}
+            WHERE display_id = ${id} AND link_id IS NULL AND token_hash = ${tokenHash}
+            RETURNING display_id`
+        : yield* sql`
+            INSERT INTO ${links} (display_id, token_hash, code_hash, expires_at, last_seen)
+            VALUES (${id}, ${tokenHash}, ${codeHash}, ${expiresAt}, ${now})
+            ON CONFLICT (display_id) DO NOTHING RETURNING display_id`;
 
       return issued ? { code: Redacted.make(code), expiresAt, remainingMs: expiresAt - now } : null;
     },

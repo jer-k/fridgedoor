@@ -19,7 +19,7 @@ export const PairingMessage = UiSchema.TaggedEnum({
   ClickedRetry: {},
   ReachedExpiry: { expiresAt: Schema.Natural },
   ReceivedStatus: { result: PairingResult },
-  FinishedRequest: { result: PairingResult },
+  FinishedRequest: { result: PairingResult, started: Schema.Boolean },
 });
 
 const Message = PairingMessage;
@@ -35,7 +35,11 @@ export class RequestPairing extends Command.Service<RequestPairing>()("display/R
         ({ id, request }) =>
           client
             .request(id, request)
-            .pipe(Effect.map((result) => Message.FinishedRequest({ result }))),
+            .pipe(
+              Effect.map((result) =>
+                Message.FinishedRequest({ result, started: request.action === "start" }),
+              ),
+            ),
     ),
   );
 }
@@ -47,12 +51,16 @@ const Model = Schema.Struct({
   expired: Schema.Boolean,
 });
 
-function received(model: typeof Model.Type, result: typeof PairingResult.Type): typeof Model.Type {
+function received(
+  model: typeof Model.Type,
+  result: typeof PairingResult.Type,
+  started = false,
+): typeof Model.Type {
   const status = result.status ?? model.status;
   const pending = status?.state === "pending";
   const sameCode = pending && status.expiresAt === model.challenge?.expiresAt;
 
-  const confirmed = !model.saving || result.status !== null || result.issue === "limited";
+  const confirmed = !started || result.status !== null || result.issue === "limited";
 
   const expired =
     (status?.state === "unlinked" && (model.expired || model.status?.state === "pending")) ||
@@ -167,7 +175,7 @@ export const PairingSettingsNoDeps = Html.component({
         RequestPairing.make({ id: $.props.id, request: { action: "unlink", linkId: confirming } }),
       );
     },
-    FinishedRequest: ($, { result }) => received($.model, result),
+    FinishedRequest: ($, { result, started }) => received($.model, result, started),
     ReceivedStatus: ($, { result }) => ($.model.saving ? $.model : received($.model, result)),
     ReachedExpiry: ($, { expiresAt }) =>
       $.model.status?.state === "pending" && $.model.status.expiresAt === expiresAt

@@ -100,7 +100,7 @@ describe.each([
 
           const post = (
             path: string,
-            body: Record<string, string>,
+            body: Record<string, string | boolean>,
             headers: Record<string, string>,
           ) =>
             client.execute(
@@ -111,7 +111,7 @@ describe.each([
             );
 
           const start = "/api/display-pairing/start";
-          const request = { id, token: Redacted.value(proof.token) };
+          const request = { id, token: Redacted.value(proof.token), rotate: false };
           const list = yield* client.get("/api/admin/displays");
           assert.equal(list.status, 401);
           assert.isUndefined(list.headers["www-authenticate"]);
@@ -171,10 +171,17 @@ describe.each([
         yield* Effect.gen(function* () {
           const { displayPairing: wall, displays } = yield* api(header);
           const { namedDisplays: phone } = yield* api(admin);
-          const first = yield* wall.start({ payload: proof });
-          const { code, expiresAt, remainingMs } = yield* wall.start({ payload: proof });
+          const first = yield* wall.start({ payload: { ...proof, rotate: false } });
+
+          const { code, expiresAt, remainingMs } = yield* wall.start({
+            payload: { ...proof, rotate: true },
+          });
+
           assert.equal(remainingMs, 300_000);
-          assert.equal((yield* Effect.flip(wall.start({ payload: other })))._tag, "Conflict");
+          assert.equal(
+            (yield* Effect.flip(wall.start({ payload: { ...other, rotate: false } })))._tag,
+            "Conflict",
+          );
           assert.deepEqual(yield* wall.status({ payload: other }), { state: "unlinked" });
           assert.deepEqual(yield* wall.status({ payload: proof }), {
             state: "pending",
@@ -206,7 +213,10 @@ describe.each([
           assert.deepEqual(original.preferences, { id, version: 0, ...defaultDisplayDetails });
 
           for (const payload of [proof, other])
-            assert.equal((yield* Effect.flip(wall.start({ payload })))._tag, "Conflict");
+            assert.equal(
+              (yield* Effect.flip(wall.start({ payload: { ...payload, rotate: true } })))._tag,
+              "Conflict",
+            );
           assert.equal(
             (yield* Effect.flip(wall.unlink({ payload: { ...other, linkId } })))._tag,
             "Conflict",
@@ -246,7 +256,11 @@ describe.each([
           );
           yield* phone.unlink({ payload: { linkId, revision: saved.revision } });
           assert.deepEqual(yield* wall.status({ payload: proof }), { state: "unlinked" });
-          const replacement = yield* wall.start({ payload: other });
+          assert.equal(
+            (yield* Effect.flip(wall.start({ payload: { ...proof, rotate: true } })))._tag,
+            "Conflict",
+          );
+          const replacement = yield* wall.start({ payload: { ...other, rotate: false } });
           const next = yield* phone.approve({ payload: { name, code: replacement.code } });
           assert.notEqual(next.linkId, linkId);
           assert.deepEqual(next.preferences, saved.preferences);
@@ -275,7 +289,7 @@ describe.each([
       const { server, advance } = testServer(yield* database, { FRIDGEDOOR_ADMIN_DEMO: "true" });
       yield* Effect.gen(function* () {
         const { displayPairing: wall, namedDisplays: phone } = yield* api(header);
-        const { code } = yield* wall.start({ payload: proof });
+        const { code } = yield* wall.start({ payload: { ...proof, rotate: false } });
         advance(299_999);
         assert.equal((yield* wall.status({ payload: proof })).state, "pending");
         advance(1);
@@ -293,9 +307,11 @@ describe.each([
         );
         advance(180_000);
         assert.equal((yield* expired)._tag, "Conflict");
-        const begin = () => wall.start({ payload: { ...proof, id: SecureRandom.uuidV4Unsafe() } });
 
-        const slot = { ...proof, id: SecureRandom.uuidV4Unsafe() };
+        const begin = () =>
+          wall.start({ payload: { ...proof, rotate: false, id: SecureRandom.uuidV4Unsafe() } });
+
+        const slot = { ...proof, rotate: false, id: SecureRandom.uuidV4Unsafe() };
         yield* wall.start({ payload: slot });
 
         for (let n = 0; n < 2; n++) {
@@ -306,7 +322,10 @@ describe.each([
 
         for (let m = 0; m < 16; m++)
           assert.equal((yield* Effect.flip(begin()))._tag, "PairingLimited");
-        assert.equal((yield* Effect.flip(wall.start({ payload: slot })))._tag, "PairingLimited");
+        assert.equal(
+          (yield* Effect.flip(wall.start({ payload: { ...slot, rotate: true } })))._tag,
+          "PairingLimited",
+        );
         advance(240_000);
         yield* begin();
       }).pipe(Effect.provide(server));
@@ -325,7 +344,7 @@ for (const env of [
       Effect.gen(function* () {
         const { displayPairing, namedDisplays } = yield* api(admin);
         assert.equal(
-          (yield* Effect.flip(displayPairing.start({ payload: proof })))._tag,
+          (yield* Effect.flip(displayPairing.start({ payload: { ...proof, rotate: false } })))._tag,
           "AdminForbidden",
         );
         assert.equal((yield* Effect.flip(namedDisplays.list()))._tag, "AdminForbidden");

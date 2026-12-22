@@ -53,8 +53,10 @@ const make = Effect.gen(function* () {
   ): Effect.fn.Return<typeof PairingResult.Type, typeof PairingIssue.Type> {
     const now = yield* Clock.currentTimeMillis;
     let busy = false;
+    let rotate = false;
 
-    const proof = yield* store.change(id, (current) => {
+    const stored = yield* store.change(id, (current) => {
+      rotate = current !== null;
       busy =
         current !== null && current.startingUntil > now && current.startingUntil <= now + 30_000;
 
@@ -63,15 +65,42 @@ const make = Effect.gen(function* () {
 
     if (busy && action.action !== "status") return yield* Effect.fail("changed" as const);
 
-    if (proof === null) return { status: unlinked, challenge: null, issue: null };
+    if (stored === null) return { status: unlinked, challenge: null, issue: null };
 
-    const payload = { id, token: proof.token };
+    let proof = stored;
+    let payload = { id, token: proof.token };
     let issue: typeof PairingIssue.Type | null = null;
 
     if (action.action === "start") {
-      const reply = yield* Effect.result(
-        displayPairing.start({ payload }).pipe(Effect.timeout("6 seconds")),
-      );
+      const start = (rotate: boolean) =>
+        Effect.result(
+          displayPairing
+            .start({ payload: { ...payload, rotate } })
+            .pipe(Effect.timeout("6 seconds")),
+        );
+
+      let reply = yield* start(rotate);
+
+      if (rotate && Result.isFailure(reply) && Predicate.isTagged(reply.failure, "Conflict")) {
+        const previous = yield* displayPairing
+          .status({ payload })
+          .pipe(Effect.timeout("6 seconds"), Effect.mapError(failure));
+
+        if (previous.state === "unlinked") {
+          const generation = proof.generation;
+          const fresh = beginPairing(null, yield* Clock.currentTimeMillis);
+
+          const selected = yield* store.change(id, (saved) =>
+            saved?.generation === generation ? fresh : saved,
+          );
+
+          if (selected !== fresh) return yield* Effect.fail("changed" as const);
+
+          proof = fresh;
+          payload = { id, token: fresh.token };
+          reply = yield* start(false);
+        }
+      }
 
       const current = yield* store.change(id, (saved) =>
         saved?.generation === proof.generation
@@ -130,7 +159,9 @@ const make = Effect.gen(function* () {
     const current = yield* store.change(id, (saved) => {
       if (saved?.generation !== proof.generation || busy) return saved;
 
-      if (status.state !== "unlinked")
+      if (status.state === "pending") return saved;
+
+      if (status.state === "linked")
         return saved.unconfirmedUntil === 0 ? saved : { ...saved, unconfirmedUntil: 0 };
 
       return saved.unconfirmedUntil > now && saved.unconfirmedUntil <= now + 315_000 ? saved : null;

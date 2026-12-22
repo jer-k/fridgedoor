@@ -1240,7 +1240,11 @@ test("consumes the display code once on workerd and preserves preferences on unl
     token: crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", ""),
   };
 
-  const start = await request.post("/api/display-pairing/start", { headers, data: proof });
+  const start = await request.post("/api/display-pairing/start", {
+    headers,
+    data: { ...proof, rotate: false },
+  });
+
   expect(start.status()).toBe(200);
   const { code } = await start.json();
   const endpoint = "/api/admin/displays";

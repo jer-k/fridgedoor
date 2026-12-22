@@ -212,3 +212,86 @@ test("serializes pairing starts across tabs and keeps the code through an access
     { adminDemo: true },
   );
 });
+
+test("a stale Settings tab cannot reuse a revoked browser proof for the next link @phone @pg", async ({
+  page: wall,
+  browser,
+}) => {
+  await isolatedHousehold(
+    wall,
+    async (origin) => {
+      const phone = await browser.newPage();
+      const stale = await wall.context().newPage();
+
+      try {
+        const settings = origin + "/settings";
+        await wall.goto(settings);
+        await expect(button(wall, "Get pairing code")).toBeEnabled();
+        await stale.goto(settings);
+        await expect(button(stale, "Get pairing code")).toBeEnabled();
+        await phone.goto(origin + "/admin");
+        await button(phone, "Manage displays").click();
+        await wall.route("**/api/display-pairing/status", (route) => route.abort());
+        await approve(phone, wall, "First");
+        await expect(button(phone, /^Edit First · /u)).toBeEnabled();
+
+        const previous = await wall.evaluateHandle(async () => {
+          const id = localStorage.getItem("fridgedoor.display-id");
+
+          if (!id) throw new Error("No display ID");
+
+          const token = await new Promise<string>((resolve, reject) => {
+            const open = indexedDB.open("fridgedoor-display-pairing", 1);
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const db = open.result;
+              const entry = db.transaction("proofs").objectStore("proofs").get(id);
+              entry.onsuccess = () => resolve(entry.result.token);
+              entry.onerror = () => reject(entry.error);
+              db.close();
+            };
+          });
+
+          return { id, token };
+        });
+
+        await button(phone, /^Unlink First · /u).click();
+        await button(phone, "Confirm unlink").click();
+        await expect(phone.getByText("No displays linked yet.")).toBeVisible();
+        await approve(phone, stale, "Second");
+        await expect(button(phone, /^Edit Second · /u)).toBeEnabled();
+        await wall.unroute("**/api/display-pairing/status");
+
+        const { linkId, preferences } = (
+          await (await phone.request.get(origin + "/api/admin/displays")).json()
+        )[0];
+
+        const result = await wall.evaluate(
+          async ({ previous, linkId }) => {
+            const post = (operation: string, body: Record<string, string>) =>
+              fetch("/api/display-pairing/" + operation, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-Fridgedoor-Admin": "1" },
+                body: JSON.stringify(body),
+              });
+
+            const { state } = await (await post("status", previous)).json();
+            const response = await post("unlink", { ...previous, linkId });
+
+            return { state, status: response.status, id: previous.id };
+          },
+          { previous, linkId },
+        );
+
+        await previous.dispose();
+        expect(result).toEqual({ state: "unlinked", status: 409, id: preferences.id });
+        await stale.reload();
+        await expect(stale.getByText("Linked as Second")).toBeVisible();
+      } finally {
+        await stale.close();
+        await phone.close();
+      }
+    },
+    { adminDemo: true },
+  );
+});
