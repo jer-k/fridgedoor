@@ -37,7 +37,7 @@ Expected(display) ==
 Projection(display) ==
   {kind \in Sources:
      enabled /\ (~quiet \/ Broken = "ignore-quiet") /\ Due(kind)
-     /\ Action(display, kind) >= 0
+     /\ (Action(display, kind) >= 0 \/ Broken = "show-dismissed")
      /\ (time >= Action(display, kind) \/ Broken = "early-return")
      /\ (kind # "chore" \/ Broken # "drop-chore")}
 Versions(display) == [kind \in Projection(display) |-> ItemVersion(display, kind)]
@@ -113,7 +113,9 @@ DeliverChore ==
   /\ UNCHANGED <<time, moved, travel, cycle, lifetime, renamed, status, enabled, quiet,
                  dismissalOK, isolationOK>>
 
-DismissalLifetime == dismissalOK
+DismissalLifetime ==
+  /\ dismissalOK
+  /\ \A display \in Displays: \A kind \in Projection(display): Action(display, kind) # -1
 DisplayIsolation == isolationOK
 
 Next ==

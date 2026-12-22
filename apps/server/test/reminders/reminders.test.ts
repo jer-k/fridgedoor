@@ -16,6 +16,7 @@ const mutations = [
   ["Receipts", "accept-amended", "OriginalReceipt"],
   ["Receipts", "notify-retry", "AtomicPublication"],
   ["Visibility", "clear-dismissal", "DismissalLifetime"],
+  ["Visibility", "show-dismissed", "DismissalLifetime"],
   ["Visibility", "share-dismissal", "DisplayIsolation"],
   ["Visibility", "early-return", "SnoozeWindow"],
   ["Sources", "ignore-quiet", "VisibleItems"],
