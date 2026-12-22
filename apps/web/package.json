@@ -26,6 +26,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/ui-devtools": "catalog:",
     "@fridgedoor/storybook-effect-ui": "workspace:*",
+    "@storybook/addon-a11y": "11.0.2",
     "@types/node": "catalog:",
     "storybook": "11.0.2",
     "vite": "catalog:"

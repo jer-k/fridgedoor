@@ -7,7 +7,7 @@ enough time for a failure report.
 ## Which tests run
 
 - Check runs formatting, lint, type checks, Effect diagnostics, the Storybook
-  package test and a Docker smoke test. The Vitest job always supplies
+  package and accessibility tests and a Docker smoke test. The Vitest job always supplies
   `TEST_DATABASE_URL`. Database suites register SQLite unconditionally and
   add Postgres when that variable is set. Keep testing each API over HTTP.
   The MCP package checks that every API endpoint has a tool or a documented
@@ -30,6 +30,41 @@ enough time for a failure report.
   Run workflow**. It includes every supported project on both Node stores,
   all workbench sizes and both workerd stores. Use it before releases and
   for broad changes to storage, input handling or responsive layout.
+
+## Storybook accessibility
+
+Run `pnpm test:storybook` to build the static Storybook and check every story
+in its index. Playwright opens each story in Chromium at 390×844 in light mode
+and 1920×1080 in dark wall mode. Each browser prefers the opposite color
+scheme to catch styles that ignore the Storybook theme. The suite also measures
+the Carousel numbers against the canvas because axe can leave single digits
+for manual review. Stories keep their own overrides and default args. New
+stories join the suite automatically.
+
+The tests read the same axe results shown in Storybook’s **Accessibility**
+panel. A violation, render error or missing audit fails the test. Use
+`pnpm test:storybook --grep task-board` to narrow a run. Open the local report
+with `pnpm exec playwright show-report playwright-report/storybook` or download
+the `storybook-accessibility` artifact from Check. Findings axe could not
+resolve appear under **Needs manual review** in the test attachments.
+
+New inconclusive findings fail CI. The [reviewed baseline](../e2e/storybook/reviewed-incomplete.json)
+records the exact axe target arrays under each layout, story ID and rule.
+Inspect changed targets even when the total count stays the same. Recheck
+contrast against the rendered background whenever text or background colors,
+images or gradients change. The selector can stay the same while the text
+becomes unreadable. For a deferred ARIA reference, open the dialog and
+verify its ID and focus return.
+
+Fix defects first. If axe still cannot decide, add only the targets you
+verified and include the evidence in the PR. Compare the Linux CI artifact
+with the local report before removing entries. For example, axe can flag a
+different calendar event on macOS and Linux. Keep both reviewed targets
+until the finding is resolved on the platform that reported it. A missing
+finding does not fail a run, and the baseline never excuses a violation.
+
+Use `pnpm storybook` to inspect a reported element or try other Controls
+presets. Exercise keyboard navigation, focus and interactive states separately.
 
 ## Adding coverage
 

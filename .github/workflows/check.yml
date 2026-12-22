@@ -57,6 +57,22 @@ jobs:
           browsers: chromium
       - run: pnpm --filter @fridgedoor/storybook-effect-ui verify:package
 
+  storybook-accessibility:
+    name: Storybook accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          browsers: chromium
+      - run: pnpm test:storybook
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && hashFiles('playwright-report/storybook/index.html') != '' }}
+        with:
+          name: storybook-accessibility
+          path: playwright-report/storybook/
+
   docker:
     name: Docker smoke
     runs-on: ubuntu-latest

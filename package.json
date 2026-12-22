@@ -10,6 +10,7 @@
     "build": "pnpm --recursive --filter \"./apps/*\" build",
     "storybook": "pnpm --filter @fridgedoor/web storybook",
     "build:storybook": "pnpm --filter @fridgedoor/web build-storybook",
+    "test:storybook": "pnpm build:storybook && playwright test --config e2e/storybook",
     "storybook:deploy": "pnpm build:storybook && alchemy deploy --config alchemy.storybook.ts --stage main",
     "storybook:preview": "pnpm build:storybook && alchemy deploy --config alchemy.storybook.ts",
     "storybook:destroy": "alchemy destroy --config alchemy.storybook.ts",

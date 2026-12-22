@@ -471,7 +471,13 @@ test("distinguishes members with the same name and balance throughout payment an
     const name = "Alex · Member " + id;
     await picker.selectOption({ label: name });
     await expect(button("Edit weekly rate for " + name)).toBeVisible();
-    await page.getByRole("checkbox", { name: new RegExp(choreTitle) }).check();
+    const candidate = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
+
+    await expect(candidate).toBeEnabled();
+    await expect(candidate).not.toBeChecked();
+    await candidate.press("Space");
+    await expect(candidate).toBeChecked();
+    await expect(page.getByText("1 selected · 5.00", { exact: true })).toBeVisible();
     await button("Review selected earnings").press("Enter");
     await expect(dialog).toContainText(name);
     await button("Confirm approval").press("Enter");

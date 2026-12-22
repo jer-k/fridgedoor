@@ -359,6 +359,9 @@ importers:
       '@fridgedoor/storybook-effect-ui':
         specifier: workspace:*
         version: link:../../packages/storybook-effect-ui
+      '@storybook/addon-a11y':
+        specifier: 11.0.2
+        version: 11.0.2(storybook@11.0.2(react@19.3.1))
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -1838,6 +1841,11 @@ packages:
   '@sindresorhus/is@4.6.0':
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
     engines: {node: '>=10'}
+
+  '@storybook/addon-a11y@11.0.2':
+    resolution: {integrity: sha512-0Jk+HDYRmikMs3SpxR0zR+qhS7JwLFHnf1XjPyaPEbOt/C0wZ4uSNRtvLS/360xTYtBCtUKsOhTQfUh2gEsUTA==}
+    peerDependencies:
+      storybook: ^11.0.2
 
   '@storybook/builder-vite@11.0.2':
     resolution: {integrity: sha512-uJBiXV8Jt+mmekGIWdpXQmlP9C0Fs6/bn5YMyOf6j0TBoQk/aHXD45RIXF+kr04iTJXFlzPOd+drcErQFvpSxA==}
@@ -3614,6 +3622,11 @@ snapshots:
   '@rolldown/pluginutils@1.1.1': {}
 
   '@sindresorhus/is@4.6.0': {}
+
+  '@storybook/addon-a11y@11.0.2(storybook@11.0.2(react@19.3.1))':
+    dependencies:
+      axe-core: 4.10.3
+      storybook: 11.0.2(react@19.3.1)
 
   '@storybook/builder-vite@11.0.2(storybook@11.0.2(react@19.3.1))(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))':
     dependencies:

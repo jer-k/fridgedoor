@@ -1,5 +1,14 @@
+:root:has(#storybook-root > .effect-story[data-theme="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(#storybook-root > .effect-story[data-theme="light"]) {
+  color-scheme: light;
+}
+
 .effect-story {
-  background: var(--fd-calendar-card);
+  background: Canvas;
+  color: CanvasText;
   min-block-size: 100vh;
   padding: clamp(12px, 2vw, 32px);
 }

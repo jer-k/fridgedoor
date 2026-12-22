@@ -87,6 +87,7 @@ pnpm test         # Vitest (add --run for a single run)
 pnpm google:connect --server URL  # connect a Google account through a loopback redirect
 pnpm storybook    # Storybook on :6006, with DevTools on :4777
 pnpm build:storybook  # static Storybook in apps/web/build/storybook-static
+pnpm test:storybook  # build Storybook and run axe on each story in Chromium
 pnpm storybook:deploy  # update the public base Storybook Worker
 pnpm storybook:preview --stage pr-42
 pnpm storybook:destroy --stage pr-42
@@ -108,7 +109,7 @@ changes behavior. A change with no runtime effect says so instead. See
 complete the [visual review](#visual-review-for-ui-changes) before marking ready.
 
 CI runs static checks, one Vitest job with both SQLite and Postgres, the
-Storybook package test and the Docker smoke test in `check.yml`. On PRs
+Storybook package and accessibility tests and the Docker smoke test in `check.yml`. On PRs
 and pushes to main, `e2e.yml` runs the quick matrix. It runs every browser
 scenario on representative devices, repeats selected workflows on Postgres
 and tests both workerd stores. Nightly and manual E2E runs exercise every
