@@ -106,6 +106,11 @@ calls it. `CalendarStore` keeps its own stream for calendar writes, and
 the `changes` group, and its `stream` endpoint (`GET /api/changes`) sends the
 merged stream as server-sent events. In the web app, `services/household-changes.ts` keeps the
 connection open, reconnects with backoff and tells pages to refetch.
+The web client aborts an attempt after 45 seconds without response headers
+or 45 seconds without body bytes. The server sends a keepalive comment every
+15 seconds, so an idle stream can stay open. After a timeout the client
+reports the disconnection and reconnects with its usual backoff. Pages
+refetch on the new stream's `ready` or `changed` signal.
 
 ### Runtime ports
 
@@ -152,14 +157,14 @@ The web app follows Effect UI's "Organizing an Effect UI app" guide.
   for every page. Only `app.ts` imports it.
 - `pages/` imports anything above, and only `app.ts` imports pages.
 
-`services/api.ts` gives each area its own client service, built from the
-area's API groups. A query or Command asks only for the clients of the areas
-it reaches, so its requirements list them:
+`services/api.ts` defines the per-area clients. A query or Command asks
+only for the clients of the areas it reaches. `HouseholdConnection` builds
+the changes endpoint with a transport scoped to each connection attempt.
 
 | Client                    | API groups                           |
 | ------------------------- | ------------------------------------ |
 | `SystemApi`               | `system`                             |
-| `ChangesApi`              | `changes`                            |
+| `changesEndpoint`         | `changes.stream`                     |
 | `MembersApi`              | `members`                            |
 | `CalendarApi`             | `calendars`, `events`                |
 | `CalendarFeedsApi`        | `icsFeedAliases`, `google`, `caldav` |
@@ -176,9 +181,9 @@ it reaches, so its requirements list them:
 | `DisplaysApi`             | `displays`                           |
 | `WeatherApi`              | `weather`                            |
 
-`services/household-changes.ts` and `display/display-preferences.ts`
-provide their own clients. Each component provides the clients its queries
-and Commands need, as `TodayDashboard` provides seven. Commands refresh queries by naming them, often
+`display/display-preferences.ts` provides `DisplayClient`. Each component
+provides the clients its queries and Commands need. `TodayDashboard`
+provides seven area client layers. Commands refresh queries by naming them, often
 one entry, as in `invalidates: (params) => [GetSharedList.entry(params)]`.
 That is more precise than a `Query.Tag`, which refetches every query that
 carries it, so the app uses no tags. The household change stream refetches

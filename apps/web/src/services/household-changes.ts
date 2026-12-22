@@ -1,5 +1,6 @@
 import { Clock, Context, Duration, Effect, Layer, Stream } from "effect";
-import { ChangesApi } from "./api.ts";
+import { HttpClient, type HttpClientResponse } from "effect/http";
+import { changesEndpoint } from "./api.ts";
 
 const initialDelay = 1000;
 
@@ -7,19 +8,62 @@ const maxDelay = 30000;
 
 const stableConnection = Duration.toNanosUnsafe("30 seconds");
 
+const connectionTimeout = "45 seconds";
+
+/** Watch the raw body so SSE keepalive comments count as activity. */
+const watchBody = (
+  http: HttpClient.HttpClient,
+  onBytes: Effect.Effect<void>,
+  onSilence: Effect.Effect<void>,
+) =>
+  http.pipe(
+    HttpClient.transformResponse(
+      Effect.map((response): HttpClientResponse.HttpClientResponse =>
+        Object.create(response, {
+          stream: {
+            get: () =>
+              response.stream.pipe(
+                Stream.filter((bytes) => bytes.byteLength > 0),
+                Stream.tap(() => onBytes),
+                Stream.timeoutOrElse({
+                  duration: connectionTimeout,
+                  orElse: () => Stream.fromEffectDrain(onSilence),
+                }),
+              ),
+          },
+        }),
+      ),
+    ),
+    HttpClient.withScope,
+  );
+
 export class HouseholdConnection extends Context.Service<
   HouseholdConnection,
   Stream.Stream<"ready" | "changed" | "disconnected">
 >()("services/HouseholdConnection") {
   static readonly layer = Layer.effect(
     this,
-    Effect.flatMap(ChangesApi, (api) =>
+    Effect.flatMap(HttpClient.HttpClient, (http) =>
       Stream.suspend(() => {
         let delay = initialDelay;
 
-        const connect = Stream.unwrap(
+        const connect = Stream.fromEffect(
           Effect.gen(function* () {
-            const changes = yield* api.changes.stream();
+            let lastByteAt: bigint | undefined;
+            let timedOut = false;
+
+            const transport = watchBody(
+              http,
+              Effect.map(Clock.monotonicTimeNanos, (now) => {
+                lastByteAt = now;
+              }),
+              Effect.sync(() => {
+                timedOut = true;
+              }),
+            );
+
+            const stream = yield* changesEndpoint(transport);
+            const changes = yield* stream().pipe(Effect.timeout(connectionTimeout));
             const connectedAt = yield* Clock.monotonicTimeNanos;
 
             return changes.pipe(
@@ -29,13 +73,15 @@ export class HouseholdConnection extends Context.Service<
                   Effect.gen(function* () {
                     const disconnectedAt = yield* Clock.monotonicTimeNanos;
 
-                    if (disconnectedAt - connectedAt >= stableConnection) delay = initialDelay;
+                    const activeUntil = timedOut ? (lastByteAt ?? connectedAt) : disconnectedAt;
+
+                    if (activeUntil - connectedAt >= stableConnection) delay = initialDelay;
                   }),
                 ),
               ),
             );
           }),
-        ).pipe(Stream.ignore);
+        ).pipe(Stream.flatten, Stream.scoped, Stream.ignore);
 
         const backoff = Stream.fromEffectDrain(
           Effect.suspend(() => {
@@ -53,7 +99,7 @@ export class HouseholdConnection extends Context.Service<
         );
       }).pipe(Stream.share({ capacity: 1, strategy: "sliding", replay: 1 })),
     ),
-  ).pipe(Layer.provide(ChangesApi.layer));
+  );
 }
 
 export class HouseholdChanges extends Context.Service<

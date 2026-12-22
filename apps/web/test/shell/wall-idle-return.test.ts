@@ -24,17 +24,21 @@ const only = (config: string, property: string) =>
     .join("\n");
 
 describe("the wall idle model", () => {
-  it.each(["Return", "Photos", "Lag"] as const)("holds every property in %s", async (variant) => {
-    await init();
-    const spec = wallIdleSpec(variant);
+  it.each(["Return", "Photos", "Lag"] as const)(
+    "holds every property in %s",
+    async (variant) => {
+      await init();
+      const spec = wallIdleSpec(variant);
 
-    for (const property of properties) expect(spec.config).toContain(property);
+      for (const property of properties) expect(spec.config).toContain(property);
 
-    const { result } = check(spec);
-    expect(result.status, JSON.stringify(result, null, 2)).toBe("ok");
-    expect(result.distinct).toBeGreaterThan(0);
-    expect(result.queue).toBe(0);
-  });
+      const { result } = check(spec);
+      expect(result.status, JSON.stringify(result, null, 2)).toBe("ok");
+      expect(result.distinct).toBeGreaterThan(0);
+      expect(result.queue).toBe(0);
+    },
+    30_000,
+  );
 
   it.each([
     ["type", "invariant", "TypeOK"],

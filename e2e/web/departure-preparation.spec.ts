@@ -12,6 +12,7 @@ import {
 } from "../../packages/domain/src/departure-preparation.ts";
 import { OnceSchedule, type TaskDetails } from "../../packages/domain/src/tasks.ts";
 import { weatherAttribution, type HouseholdWeather } from "../../packages/domain/src/weather.ts";
+import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
 
 const timeZone = "America/Los_Angeles";
@@ -324,6 +325,7 @@ test("shows live preparation and keeps the wall layout through countdown rollove
 
   await page.clock.install({ time: evening.epochMilliseconds - 1000 });
   await page.clock.pauseAt(evening.epochMilliseconds);
+  await keepHouseholdChangesAlive(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${emptyHousehold}/today?view=by-person&density=wall`);
   const prep = page.getByRole("button", { name: "Prep: 0/1 done", exact: true });

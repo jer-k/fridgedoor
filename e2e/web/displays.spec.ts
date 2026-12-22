@@ -8,6 +8,7 @@ import {
 import { Conflict, DatabaseUnavailable } from "../../packages/domain/src/shared.ts";
 import { contrast } from "../support/contrast.ts";
 import { test as isolatedTest } from "../support/isolated-household.ts";
+import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 
 function displaySettings(page: Page) {
   const panel = page.getByRole("region", { name: "Display" });
@@ -143,6 +144,7 @@ test("disables idle return on an open wall page after a direct API write", async
   const now = Date.now();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1_000);
+  await keepHouseholdChangesAlive(page);
   await page.goto("/settings");
   const display = displaySettings(page);
   const endpoint = `/api/displays/${await display.id.innerText()}`;
@@ -157,7 +159,7 @@ test("disables idle return on an open wall page after a direct API write", async
 
   await page.goto("/tasks?density=wall");
   await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
-  await page.clock.fastForward(60_000);
+  await page.clock.runFor(60_000);
 
   const disabled = await request.put(endpoint, {
     data: { ...details, version: 1, wallIdleReturn: false },
@@ -167,7 +169,7 @@ test("disables idle return on an open wall page after a direct API write", async
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("fridgedoor.display-preferences")))
     .toContain('"wallIdleReturn":false');
-  await page.clock.fastForward(121_000);
+  await page.clock.runFor(121_000);
   await expect(page).toHaveURL(/\/tasks\?density=wall$/u);
 });
 
@@ -182,6 +184,7 @@ test.describe("scheduled dim clock", () => {
     const now = Date.parse("2026-12-12T06:10:00Z");
     await page.clock.install({ time: now });
     await page.clock.pauseAt(now + 1_000);
+    await keepHouseholdChangesAlive(page);
     await page.goto("/settings");
 
     const panel = page.getByRole("region", { name: "Dim clock" });

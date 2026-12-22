@@ -23,12 +23,9 @@ export class SystemApi extends Context.Service<SystemApi, AreaClient<"system">>(
   static readonly layer = Layer.effect(this, areaClient("system"));
 }
 
-/** The household change stream. */
-export class ChangesApi extends Context.Service<ChangesApi, AreaClient<"changes">>()(
-  "fridgedoor/ChangesApi",
-) {
-  static readonly layer = Layer.effect(this, areaClient("changes"));
-}
+/** Build the household stream client with a transport scoped to a single connection. */
+export const changesEndpoint = <E, R>(httpClient: HttpClient.HttpClient.With<E, R>) =>
+  HttpApiClient.endpoint(FridgedoorApi, { group: "changes", endpoint: "stream", httpClient });
 
 /** Shared household time zone. */
 export class HouseholdTimeZoneApi extends Context.Service<
