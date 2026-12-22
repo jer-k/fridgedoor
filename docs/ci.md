@@ -50,13 +50,18 @@ resolve appear under **Needs manual review** in the test attachments.
 
 New inconclusive findings fail CI. The [reviewed baseline](../e2e/storybook/reviewed-incomplete.json)
 records the exact axe target arrays under each layout, story ID and rule.
-If a target changes, inspect it in that layout even if the total count stayed
-the same. Check contrast against the rendered background, or open the dialog
-and verify its ID and focus return for a deferred ARIA reference. Fix defects
-first. If axe still cannot decide, add only the targets you verified and
-include the evidence in the PR. Remove obsolete entries when a finding is
-resolved. A missing finding does not fail a run, and the baseline never
-excuses a violation.
+Inspect changed targets even when the total count stays the same. Recheck
+contrast against the rendered background whenever text or background colors,
+images or gradients change. The selector can stay the same while the text
+becomes unreadable. For a deferred ARIA reference, open the dialog and
+verify its ID and focus return.
+
+Fix defects first. If axe still cannot decide, add only the targets you
+verified and include the evidence in the PR. Compare the Linux CI artifact
+with the local report before removing entries. For example, axe can flag a
+different calendar event on macOS and Linux. Keep both reviewed targets
+until the finding is resolved on the platform that reported it. A missing
+finding does not fail a run, and the baseline never excuses a violation.
 
 Use `pnpm storybook` to inspect a reported element or try other Controls
 presets. Exercise keyboard navigation, focus and interactive states separately.
