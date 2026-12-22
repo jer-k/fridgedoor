@@ -15,6 +15,7 @@ import { SharedList } from "../../packages/domain/src/lists.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { drag } from "../support/browser-interactions.ts";
 import { test } from "../support/isolated-household.ts";
+import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 
 async function addMember(page: Page, name: string, colour: string) {
   await page.getByRole("button", { name: "Add member" }).tap();
@@ -1145,6 +1146,7 @@ test.describe("Today dashboard", () => {
       const now = Date.parse("2026-12-12T06:10:00Z");
       await page.clock.install({ time: now });
       await page.clock.pauseAt(now + 1_000);
+      await keepHouseholdChangesAlive(page);
 
       await page.addInitScript(
         (id) => localStorage.setItem("fridgedoor.display-id", id),
@@ -1298,7 +1300,9 @@ test.describe("Today dashboard", () => {
         holdReads = false;
 
         if (recovery === "Retry chores") {
-          await chores.getByRole("button", { name: recovery }).press("Enter");
+          const retry = chores.getByRole("button", { name: recovery });
+          await expect(retry).toBeEnabled();
+          await retry.press("Enter");
           await expect(check).toBeChecked();
           await expect(check).toBeEnabled();
         }

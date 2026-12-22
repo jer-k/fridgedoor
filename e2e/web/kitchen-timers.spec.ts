@@ -6,6 +6,7 @@ import {
 } from "../../packages/domain/src/kitchen-timers.ts";
 import { contrast } from "../support/contrast.ts";
 import { test } from "../support/isolated-household.ts";
+import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 
 const readTimers = Schema.decodeUnknownSync(KitchenTimerList);
 
@@ -50,6 +51,7 @@ test.describe("dim clock timers", () => {
 
       await page.clock.install({ time: now });
       await page.clock.pauseAt(now + 1000);
+      await keepHouseholdChangesAlive(page);
       await page.addInitScript((displayId) => {
         localStorage.setItem("fridgedoor.display-id", displayId);
         document.addEventListener(
@@ -157,7 +159,7 @@ test.describe("dim clock timers", () => {
         }
 
         await waitForIdle(2);
-        await page.clock.fastForward(121_000);
+        await page.clock.runFor(121_000);
         await expect(finished).toBeVisible();
         await expect(wake).toBeFocused();
       }
@@ -223,7 +225,7 @@ test.describe("dim clock timers", () => {
         });
 
         try {
-          await page.clock.fastForward(121_000);
+          await page.clock.runFor(121_000);
           await expect(wake).toBeFocused();
           await held.promise;
           expect(await finished.count()).toBe(0);

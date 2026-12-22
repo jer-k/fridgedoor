@@ -81,6 +81,12 @@ Use a copy of the config with the relevant `Legacy` value to reproduce a
 deliberate break. Exit status 12 means a safety violation and 13 means a
 liveness violation.
 
+For browser E2E tests that advance an awake page with `clock.runFor`,
+opt in to `keepHouseholdChangesAlive` before navigation when the test
+requires a healthy feed. The helper adds SSE comments in page time while
+forwarding real server events. To simulate sleep, leave the feed unmodified
+and let the reconnect backoff elapse on wake.
+
 ## Read a counterexample
 
 In the header-wait case, `BeginAttempt` starts the HTTP request,

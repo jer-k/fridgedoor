@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
+import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
+import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
+import { test } from "../support/isolated-household.ts";
 
 function settings(page: Page) {
   const panel = page.getByRole("region", { name: "Photo screensaver" });
@@ -21,8 +23,8 @@ async function displayUrl(page: Page) {
   return `/api/displays/${id}`;
 }
 
-async function instrumentIdleDeadlines(page: Page) {
-  await page.addInitScript(() => {
+async function instrumentIdleDeadlines(page: Page, slideMs?: number) {
+  await page.addInitScript((slideMs) => {
     document.addEventListener(
       "readystatechange",
       () => {
@@ -36,19 +38,23 @@ async function instrumentIdleDeadlines(page: Page) {
           if (delay !== undefined && delay >= 119_000 && delay <= 120_000)
             document.documentElement.dataset["e2ePhotoIdleDeadlines"] = String(++idleDeadlines);
 
+          if (slideMs !== undefined && delay === slideMs)
+            document.documentElement.dataset["e2ePhotoSlideDeadline"] = "";
+
           return timer;
         };
       },
       { once: true },
     );
-  });
+  }, slideMs);
 }
 
 test("reviews live per-display settings before saving a pending change", async ({
   page,
   request,
+  emptyHousehold: origin,
 }) => {
-  await page.goto("/settings");
+  await page.goto(`${origin}/settings`);
   const form = settings(page);
   await expect(form.toggle).toBeEnabled();
   await expect(form.toggle).not.toBeChecked();
@@ -62,7 +68,7 @@ test("reviews live per-display settings before saving a pending change", async (
   await form.idle.fill("120");
   await form.slide.fill("10");
 
-  const endpoint = `${await displayUrl(page)}/screensaver`;
+  const endpoint = `${origin}${await displayUrl(page)}/screensaver`;
   await expect(
     await request.put(endpoint, {
       data: { version: 0, enabled: false, idleSeconds: 600, slideSeconds: 60 },
@@ -97,12 +103,14 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   page,
   request,
   browserName,
+  emptyHousehold: origin,
 }) => {
   const now = Date.parse("2026-12-12T18:00:00Z");
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1000);
-  await page.goto("/settings");
-  const display = await displayUrl(page);
+  await keepHouseholdChangesAlive(page);
+  await page.goto(`${origin}/settings`);
+  const display = origin + (await displayUrl(page));
   await expect(
     await request.put(`${display}/screensaver`, {
       data: { version: 0, enabled: true, idleSeconds: 120, slideSeconds: 10 },
@@ -110,9 +118,9 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   ).toBeOK();
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await instrumentIdleDeadlines(page);
+  await instrumentIdleDeadlines(page, 10_000);
 
-  const wall = "/tasks?density=wall";
+  const wall = `${origin}/tasks?density=wall`;
   await page.goto(wall);
   const region = page.getByRole("region", { name: "Photo screensaver" });
   const heading = page.getByRole("heading", { name: "Tasks", level: 1 });
@@ -146,6 +154,7 @@ test("rotates local wall images and uses the first touch or key only to wake", a
     "box-shadow",
     "rgb(23, 29, 33) 0px 0px 0px 4px",
   );
+  await expect(page.locator("html")).toHaveAttribute("data-e2e-photo-slide-deadline", "");
   await page.clock.runFor(11_000);
   await expect(region.getByRole("img", { name: /desert hills/u })).toBeVisible();
 
@@ -191,7 +200,7 @@ test("rotates local wall images and uses the first touch or key only to wake", a
     await expect(calendarLink).not.toHaveAttribute("data-activations", /.+/u);
     await expect(page).toHaveURL(wall);
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL("/calendar?density=wall");
+    await expect(page).toHaveURL(`${origin}/calendar?density=wall`);
     await expect(calendarLink).toHaveAttribute("data-activations", "1");
   }
 
@@ -215,7 +224,7 @@ test("rotates local wall images and uses the first touch or key only to wake", a
       await expect(page).toHaveURL(wall);
       await expect(calendarLink).not.toHaveAttribute("data-activations", /.+/u);
       await page.touchscreen.tap(point.x, point.y);
-      await expect(page).toHaveURL("/calendar?density=wall");
+      await expect(page).toHaveURL(`${origin}/calendar?density=wall`);
       await expect(calendarLink).toHaveAttribute("data-activations", "1");
     } finally {
       await input.detach();
@@ -223,13 +232,13 @@ test("rotates local wall images and uses the first touch or key only to wake", a
   }
 });
 
-async function configurePrivateDisplay(page: Page, request: APIRequestContext) {
+async function configurePrivateDisplay(page: Page, request: APIRequestContext, origin: string) {
   const now = Date.parse("2026-12-12T18:00:00Z");
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1000);
   await instrumentIdleDeadlines(page);
-  await page.goto("/settings");
-  const endpoint = `${await displayUrl(page)}/screensaver`;
+  await page.goto(`${origin}/settings`);
+  const endpoint = `${origin}${await displayUrl(page)}/screensaver`;
 
   const configured = await request.put(endpoint, {
     data: { version: 0, enabled: true, idleSeconds: 120, slideSeconds: 30 },
@@ -242,7 +251,7 @@ async function configurePrivateDisplay(page: Page, request: APIRequestContext) {
   return { now, endpoint, id, version };
 }
 
-async function privatePhotoFixture(page: Page, info: TestInfo) {
+async function privatePhotoFixture(page: Page, info: TestInfo, origin: string) {
   const outgoingWrites: string[] = [];
   const outgoingMediaUrls: string[] = [];
   page.on("request", (entry) => {
@@ -259,7 +268,7 @@ async function privatePhotoFixture(page: Page, info: TestInfo) {
   const remove = panel.getByRole("button", { name: "Remove private photos from this browser" });
   const privatePhoto = page.getByRole("img", { name: "Private photo", exact: true });
   const bundled = page.getByRole("img", { name: /still lake|desert hills|winding path/u });
-  const wall = "/tasks?density=wall";
+  const wall = `${origin}/tasks?density=wall`;
   const wake = page.getByRole("button", { name: "Wake display" });
 
   const path = info.outputPath("synthetic-private.jpg");
@@ -345,8 +354,9 @@ test("keeps private playback local and falls back on stale permission, revocatio
   page,
   request,
   context,
+  emptyHousehold: origin,
 }, info) => {
-  const { now, endpoint, id, version } = await configurePrivateDisplay(page, request);
+  const { now, endpoint, id, version } = await configurePrivateDisplay(page, request, origin);
   let allowed = true;
   let reportedVersion = version;
   let holdNext: PromiseWithResolvers<void> | null = null;
@@ -356,7 +366,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   const delayed = Promise.withResolvers<void>();
   const staleReply = Promise.withResolvers<void>();
 
-  await context.route(`**${endpoint}/capability`, async (route) => {
+  await context.route(`${endpoint}/capability`, async (route) => {
     if (failChecks) {
       await route.abort();
 
@@ -386,6 +396,8 @@ test("keeps private playback local and falls back on stale permission, revocatio
     }
   });
 
+  await keepHouseholdChangesAlive(page);
+
   const {
     panel,
     choose,
@@ -398,7 +410,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
     localApproval,
     outgoingWrites,
     outgoingMediaUrls,
-  } = await privatePhotoFixture(page, info);
+  } = await privatePhotoFixture(page, info, origin);
 
   const firstPicker = page.waitForEvent("filechooser");
   await expect(choose).toBeEnabled();
@@ -425,7 +437,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(bundled).toBeVisible();
   await expect(privatePhoto).toBeHidden();
 
-  await page.goto("/settings");
+  await page.goto(`${origin}/settings`);
   await approve.click();
   await expect(panel.getByRole("status")).toContainText("playback is approved");
   await approve.press("Space");
@@ -470,7 +482,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(bundled).toBeVisible();
   expect(await localApproval()).toBeNull();
 
-  await page.goto("/settings");
+  await page.goto(`${origin}/settings`);
   allowed = true;
   await recheck();
   await expect(approve).toBeEnabled();
@@ -484,7 +496,7 @@ test("keeps private playback local and falls back on stale permission, revocatio
   await expect(privatePhoto).toBeHidden();
 
   reportedVersion = version;
-  await page.goto("/settings");
+  await page.goto(`${origin}/settings`);
   await expect(approve).toBeEnabled();
   await approve.click();
   await expect(panel.getByRole("status")).toContainText("playback is approved");
@@ -527,11 +539,12 @@ test("removes private photos offline and requires fresh approval after replaceme
   page,
   request,
   context,
+  emptyHousehold: origin,
 }, info) => {
-  const { endpoint, id, version } = await configurePrivateDisplay(page, request);
+  const { endpoint, id, version } = await configurePrivateDisplay(page, request, origin);
   let reportedVersion = version;
 
-  await context.route(`**${endpoint}/capability`, (route) =>
+  await context.route(`${endpoint}/capability`, (route) =>
     route.fulfill({
       headers: { "Cache-Control": "no-store" },
       json: { id, version: reportedVersion, enabled: true, privatePhotosAllowed: true },
@@ -549,7 +562,7 @@ test("removes private photos offline and requires fresh approval after replaceme
     localApproval,
     outgoingWrites,
     outgoingMediaUrls,
-  } = await privatePhotoFixture(page, info);
+  } = await privatePhotoFixture(page, info, origin);
 
   await select();
   await context.setOffline(true);
@@ -570,7 +583,7 @@ test("removes private photos offline and requires fresh approval after replaceme
   const peer = await context.newPage();
 
   try {
-    await peer.goto("/settings");
+    await peer.goto(`${origin}/settings`);
     await page.bringToFront();
     await recheck();
     await expect(choose).toBeEnabled();
@@ -636,7 +649,7 @@ test("removes private photos offline and requires fresh approval after replaceme
   const other = await context.newPage();
 
   try {
-    await other.goto("/settings");
+    await other.goto(`${origin}/settings`);
     const remote = other.getByRole("region", { name: "Private photos on this browser" });
     const replace = remote.getByRole("button", { name: "Choose private photos" });
     const peerApprove = remote.getByRole("button", { name: "Approve playback on this browser" });
@@ -691,9 +704,10 @@ test("removes approved photos when Settings opens during a stalled check or a di
   page,
   request,
   context,
+  emptyHousehold: origin,
 }, info) => {
-  const { endpoint, id, version } = await configurePrivateDisplay(page, request);
-  const capability = `**${endpoint}/capability`;
+  const { endpoint, id, version } = await configurePrivateDisplay(page, request, origin);
+  const capability = `${endpoint}/capability`;
 
   await context.route(capability, (route) =>
     route.fulfill({
@@ -701,6 +715,8 @@ test("removes approved photos when Settings opens during a stalled check or a di
       json: { id, version, enabled: true, privatePhotosAllowed: true },
     }),
   );
+
+  await keepHouseholdChangesAlive(page);
 
   const {
     panel,
@@ -714,7 +730,7 @@ test("removes approved photos when Settings opens during a stalled check or a di
     localApproval,
     outgoingWrites,
     outgoingMediaUrls,
-  } = await privatePhotoFixture(page, info);
+  } = await privatePhotoFixture(page, info, origin);
 
   const storeApproved = async () => {
     await select();
@@ -734,7 +750,7 @@ test("removes approved photos when Settings opens during a stalled check or a di
   };
 
   await storeApproved();
-  await page.goto("/lists");
+  await page.goto(`${origin}/lists`);
   const pending = Promise.withResolvers<void>();
 
   await page.route(capability, async (route) => {
@@ -761,10 +777,10 @@ test("removes approved photos when Settings opens during a stalled check or a di
   await expect(privatePhoto).toBeHidden();
 
   for (const offline of [false, true]) {
-    await page.goto("/settings");
+    await page.goto(`${origin}/settings`);
     await storeApproved();
     await page.route("**/api/changes", (route) => route.abort());
-    await page.goto("/lists");
+    await page.goto(`${origin}/lists`);
     await expect(page.getByText("Reconnecting to the household…")).toBeVisible();
     await page.route("**/api/**", (route) => route.abort());
 

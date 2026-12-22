@@ -302,6 +302,11 @@ test("updates departures through DST, occurrence moves, member changes and wake 
 
   await moved;
   await settleReads();
+
+  const reconnected = page.waitForResponse(
+    (response) => response.url() === `${emptyHousehold}/api/changes` && response.ok(),
+  );
+
   await page.clock.fastForward(60 * 60_000);
   await expect(departure).toHaveText("Leave by 11:20 PM");
   await expect(page.getByText("Moved music lesson", { exact: true })).toBeVisible();
@@ -318,6 +323,8 @@ test("updates departures through DST, occurrence moves, member changes and wake 
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  await page.clock.resume();
+  await reconnected;
   await expect(departure).toHaveText("Leave by 12:10 AM");
 
   await setTravel(request, `${events}/lesson/travel`, null);
