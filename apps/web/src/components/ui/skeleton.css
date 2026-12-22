@@ -1,0 +1,13 @@
+@layer utilities {
+  @media (prefers-reduced-motion: no-preference) {
+    .fd-ui-skeleton-pulse {
+      animation: fd-ui-skeleton-pulse 1600ms ease-in-out 400ms infinite alternate;
+    }
+  }
+
+  @keyframes fd-ui-skeleton-pulse {
+    to {
+      opacity: 0.45;
+    }
+  }
+}
