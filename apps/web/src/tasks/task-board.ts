@@ -1250,7 +1250,7 @@ export const TaskBoardNoDeps = Board.make({
         return h.div
           .class("onboarding")
           .children(
-            h.h3("Add your first task"),
+            h.h2("Add your first task"),
             h.p("Start with a chore or routine you want the household to see."),
             h.button
               .class("editor-button editor-primary")
@@ -1313,7 +1313,7 @@ export const TaskBoardNoDeps = Board.make({
                   .children(
                     section.title === null
                       ? null
-                      : h.h3
+                      : h.h2
                           .attr("data-part", "task-section-title")
                           .children(
                             section.member === undefined ? null : MemberDot(h, section.member),

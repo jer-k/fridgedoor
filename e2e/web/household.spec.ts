@@ -1491,7 +1491,7 @@ test("sets up a household, assigns the first task, completes it and undoes it @p
 
   await page.getByRole("navigation").getByRole("link", { name: "Tasks" }).tap();
   await expect(page).toHaveURL(`${emptyHousehold}/tasks?view=by-person${density}`);
-  await expect(page.getByRole("heading", { name: "Add your first task" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add your first task", level: 2 })).toBeVisible();
   await page.getByRole("button", { name: "Add first task" }).tap();
   const drawer = page.getByRole("dialog", { name: "Add task" });
   await drawer.getByRole("textbox", { name: "Title" }).fill("Feed the cat");

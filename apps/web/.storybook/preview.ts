@@ -100,7 +100,7 @@ const preview: Preview = {
     },
   },
   initialGlobals: { theme: "light", density: "standard" },
-  parameters: { layout: "fullscreen" },
+  parameters: { layout: "fullscreen", a11y: { test: "error" } },
 };
 
 export default preview;

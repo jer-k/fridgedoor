@@ -153,7 +153,7 @@ body {
   font-weight: 560;
 }
 
-.onboarding :is(h2, h3),
+.onboarding h2,
 .settings-panel h2 {
   margin-block: 0 0.5rem;
 }

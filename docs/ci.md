@@ -7,7 +7,7 @@ enough time for a failure report.
 ## Which tests run
 
 - Check runs formatting, lint, type checks, Effect diagnostics, the Storybook
-  package test and a Docker smoke test. The Vitest job always supplies
+  package and accessibility tests and a Docker smoke test. The Vitest job always supplies
   `TEST_DATABASE_URL`. Database suites register SQLite unconditionally and
   add Postgres when that variable is set. Keep testing each API over HTTP.
   The MCP package checks that every API endpoint has a tool or a documented
@@ -30,6 +30,23 @@ enough time for a failure report.
   Run workflow**. It includes every supported project on both Node stores,
   all workbench sizes and both workerd stores. Use it before releases and
   for broad changes to storage, input handling or responsive layout.
+
+## Storybook accessibility
+
+Run `pnpm test:storybook` to build the static Storybook and check every story
+in its index. Playwright opens each story in Chromium at 390×844 in light mode
+and 1920×1080 in dark wall mode. Stories keep their own overrides and default
+args. New stories join the suite automatically.
+
+The tests read the same axe results shown in Storybook’s **Accessibility**
+panel. A violation, render error or missing audit fails the test. Use
+`pnpm test:storybook --grep task-board` to narrow a run. Open the local report
+with `pnpm exec playwright show-report playwright-report/storybook` or download
+the `storybook-accessibility` artifact from Check. Findings axe could not
+resolve appear under **Needs manual review** in the test attachments.
+
+Use `pnpm storybook` to inspect a reported element or try other Controls
+presets. Exercise keyboard navigation, focus and interactive states separately.
 
 ## Adding coverage
 

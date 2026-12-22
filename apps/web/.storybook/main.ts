@@ -10,6 +10,7 @@ const config: StorybookConfig = {
   },
   core: { disableWhatsNewNotifications: true, disableTelemetry: true },
   staticDirs: ["../public"],
+  addons: ["@storybook/addon-a11y"],
   viteFinal: (config, { configType }) => {
     if (configType === "DEVELOPMENT") {
       config.plugins = [...(config.plugins ?? []), DevToolsVite.plugin({ port: 4777, fields })];
