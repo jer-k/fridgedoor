@@ -6,6 +6,7 @@ import {
   env,
   type ProgressInfo,
 } from "@huggingface/transformers";
+import { fetchModelFile } from "./model-fetch.ts";
 
 const modelId = "HuggingFaceTB/SmolVLM-256M-Instruct";
 
@@ -29,6 +30,8 @@ function report(message: Report) {
 }
 
 env.allowLocalModels = false;
+
+env.fetch = fetchModelFile;
 
 if (env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
 

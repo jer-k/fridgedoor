@@ -115,9 +115,11 @@ export const Playground = Html.component({
       $.evolve({
         busy: false,
         error:
-          ($.model.device === "webgpu"
+          ($.model.loadMs && $.model.device === "webgpu"
             ? "Scan failed. Try CPU · WASM."
-            : "Scan failed. Check your connection and try again.") +
+            : $.model.loadMs
+              ? "Scan failed."
+              : "Model loading failed.") +
           "\n" +
           error,
       }),
