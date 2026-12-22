@@ -49,10 +49,10 @@ and `household_time_zone_update`. Member and time zone reads stay open.
 These rules leave other household tools available without authentication.
 
 - With both `FRIDGEDOOR_ADMIN_EMAIL` and `FRIDGEDOOR_ADMIN_PASSWORD` set
-  to nonblank values, these four tools return `AdminRequired`. Ask the
+  to valid values, these four tools return `AdminRequired`. Ask the
   administrator to make the change at `/admin` using the browser's HTTP
   Basic authentication prompt.
-- If either value is blank or only one is set, the four tools return
+- If either value is blank, only one is set or the email is invalid, the four tools return
   `AdminForbidden`, even with `FRIDGEDOOR_ADMIN_DEMO=true`. Ask the
   operator to check the configuration.
 - With both credentials unset, these four writes remain open. Installation

@@ -1,8 +1,8 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
-import { Config, Effect, Layer, Option, Redacted } from "effect";
+import { Config, ConfigProvider, Effect, Layer, Option, Redacted } from "effect";
 
-import { adminBindings } from "./apps/server/src/cloudflare/admin-bindings.ts";
+import { adminBindings, workerConfig } from "./apps/server/src/cloudflare/admin-bindings.ts";
 import { appStage } from "./apps/server/src/cloudflare/app-stage.ts";
 import { demoDataForStage } from "./apps/server/src/cloudflare/demo-stage.ts";
 
@@ -65,7 +65,15 @@ const state = Layer.unwrap(
 
 export default Alchemy.Stack(
   "fridgedoor-app",
-  { providers: Cloudflare.providers(), state },
+  {
+    providers: Cloudflare.providers(),
+    state,
+    secrets: [
+      Alchemy.Secrets.DotEnv(),
+      Alchemy.Secrets.ProcessEnv(),
+      ConfigProvider.layer(Effect.map(ConfigProvider.ConfigProvider, workerConfig)),
+    ],
+  },
   Effect.gen(function* () {
     const { stage } = yield* Alchemy.Stack;
     const { dev } = yield* Alchemy.AlchemyContext;
@@ -92,10 +100,7 @@ export default Alchemy.Stack(
 
     const secretBindings = yield* configBindings;
 
-    const admin = yield* adminBindings(
-      process.env,
-      dev && stage === "e2e" ? "test" : "preview" in routing ? "preview" : "install",
-    );
+    const admin = yield* adminBindings(!dev ? "public" : stage === "e2e" ? "test" : "local");
 
     const connection = store === "hyperdrive" ? yield* hyperdrive(dev) : undefined;
 

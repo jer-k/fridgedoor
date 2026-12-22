@@ -31,15 +31,17 @@ branch lacks that stack.
 Anyone with a deployment URL can read and change its data through the app
 or API and through MCP. PR Previews explicitly enable the [open admin demo](admin.md)
 independently of data seeding. Use only synthetic data. The public workflows
-supply no administrator credentials. Alchemy rejects admin credentials
-on named Preview deployments, including manual ones.
+supply no administrator credentials. Alchemy rejects administrator credentials
+on every deployed stage, including manual deployments of the base Worker.
+The supplied stack always publishes public URLs. Use private Node or
+[Docker](docker.md) on a trusted network for a real household.
 
-For an independently operated base Worker on a private network, Alchemy
-binds `FRIDGEDOOR_ADMIN_EMAIL` and `FRIDGEDOOR_ADMIN_PASSWORD` as Worker secrets.
-Supply both or neither. Empty or partial input stops deployment. The same
-applies to local development. Local state may retain secrets in recoverable
-form. Use synthetic values only in development. The local E2E stage ignores
-operator credentials and explicitly opens a synthetic admin demo.
+The app stack reads the shell over the optional project `.env` file.
+Alchemy rejects `--env-file` with this explicit provider list. For local
+development use synthetic credentials only. Set both or neither. Empty or
+partial input stops local startup. Local state may retain secrets in
+recoverable form. The local E2E stage ignores operator credentials and
+explicitly opens a synthetic admin demo.
 
 ## Trust model
 

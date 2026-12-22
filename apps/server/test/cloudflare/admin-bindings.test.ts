@@ -1,38 +1,68 @@
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, Exit, Redacted } from "effect";
-import { adminBindings } from "../../src/cloudflare/admin-bindings.ts";
+import { Config, ConfigProvider, Effect, Exit, Redacted } from "effect";
+import { adminBindings, workerConfig } from "../../src/cloudflare/admin-bindings.ts";
 
 const credentials = {
   FRIDGEDOOR_ADMIN_EMAIL: "admin@example.test",
   FRIDGEDOOR_ADMIN_PASSWORD: "synthetic",
 };
 
+const sources = (env: Record<string, string>, file = "") =>
+  workerConfig(
+    ConfigProvider.orElse(
+      ConfigProvider.fromEnvRecord(env, { preserveEmptyStrings: true }),
+      ConfigProvider.fromDotEnvContents(file, { preserveEmptyStrings: true }),
+    ),
+  );
+
+const bindings = (
+  stage: Parameters<typeof adminBindings>[0],
+  provider: ConfigProvider.ConfigProvider,
+) => adminBindings(stage).pipe(Effect.provideService(ConfigProvider.ConfigProvider, provider));
+
 describe("Administrator Worker bindings", () => {
-  it.effect("leaves demos uncredentialed and binds both secrets on private installs", () =>
+  it.effect("keeps public and E2E Workers uncredentialed and local credentials redacted", () =>
     Effect.gen(function* () {
-      assert.deepEqual(yield* adminBindings({}, "preview"), {});
-      assert.deepEqual(yield* adminBindings({ FRIDGEDOOR_ADMIN_DEMO: "true" }, "install"), {});
-      assert.deepEqual(yield* adminBindings(credentials, "test"), {
+      assert.deepEqual(yield* bindings("public", sources({ FRIDGEDOOR_ADMIN_DEMO: "true" })), {});
+      assert.deepEqual(yield* bindings("test", sources(credentials)), {
         FRIDGEDOOR_ADMIN_DEMO: "true",
       });
-      const bindings = yield* adminBindings(credentials, "install");
-      assert.deepEqual(Object.keys(bindings), Object.keys(credentials));
-      assert.isTrue(Object.values(bindings).every(Redacted.isRedacted));
-      assert.notInclude(JSON.stringify(bindings), credentials.FRIDGEDOOR_ADMIN_PASSWORD);
+      const local = yield* bindings("local", sources(credentials));
+      assert.deepEqual(Object.keys(local), Object.keys(credentials));
+      assert.isTrue(Object.values(local).every(Redacted.isRedacted));
+      assert.notInclude(JSON.stringify(local), credentials.FRIDGEDOOR_ADMIN_PASSWORD);
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(bindings("public", sources(credentials)))));
     }),
   );
 
-  it.effect("stops on partial or blank values and never sends credentials to a Preview", () =>
+  it.effect("rejects partial and blank credentials from either source, even in demo mode", () =>
     Effect.gen(function* () {
-      for (const env of [
-        { FRIDGEDOOR_ADMIN_EMAIL: "" },
-        { FRIDGEDOOR_ADMIN_PASSWORD: "synthetic" },
-        { ...credentials, FRIDGEDOOR_ADMIN_PASSWORD: "  " },
+      for (const provider of [
+        sources({ FRIDGEDOOR_ADMIN_EMAIL: "" }),
+        sources({ FRIDGEDOOR_ADMIN_PASSWORD: "synthetic" }),
+        sources({ ...credentials, FRIDGEDOOR_ADMIN_PASSWORD: "  " }),
+        sources({ FRIDGEDOOR_ADMIN_DEMO: "true" }, "FRIDGEDOOR_ADMIN_EMAIL="),
+        sources({}, "FRIDGEDOOR_ADMIN_PASSWORD=synthetic"),
+        sources(
+          { FRIDGEDOOR_ADMIN_PASSWORD: "" },
+          "FRIDGEDOOR_ADMIN_EMAIL=admin@example.test\nFRIDGEDOOR_ADMIN_PASSWORD=synthetic",
+        ),
       ]) {
-        assert.isTrue(Exit.isFailure(yield* Effect.exit(adminBindings(env, "install"))));
+        for (const stage of ["local", "public"] as const) {
+          assert.isTrue(Exit.isFailure(yield* Effect.exit(bindings(stage, provider))));
+        }
       }
+    }),
+  );
 
-      assert.isTrue(Exit.isFailure(yield* Effect.exit(adminBindings(credentials, "preview"))));
+  it.effect("still treats blank optional workflow variables as unset", () =>
+    Effect.gen(function* () {
+      const store = yield* Config.String("FRIDGEDOOR_STORE").pipe(
+        Config.withDefault("do-sqlite"),
+        Effect.provideService(ConfigProvider.ConfigProvider, sources({ FRIDGEDOOR_STORE: "" })),
+      );
+
+      assert.strictEqual(store, "do-sqlite");
     }),
   );
 });
