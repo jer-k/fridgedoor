@@ -102,6 +102,70 @@ test.describe("browser HTTP Basic", () => {
   test.use({
     httpCredentials: { username: adminCredentials.email, password: adminCredentials.password },
   });
+  test("guides a fresh household from Tasks and resumes saved setup without requiring a shared zone or calendars @pg @phone", async ({
+    page,
+    installation,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
+    const start = button("Guided setup");
+    const finish = page.getByRole("link", { name: "Finish and open Today" });
+    const reads: string[] = [];
+    page.on("request", (r) => {
+      if (r.url() === installation + "/api/admin" && r.method() === "GET") reads.push(r.url());
+    });
+    await page.goto(installation + "/tasks?view=by-person");
+    await page.getByRole("link", { name: "Add household members" }).tap();
+    await expect(page.getByText(/for guided setup/)).toBeVisible();
+    expect(reads).toHaveLength(0);
+    await page.getByRole("link", { name: "Household administration" }).tap();
+    await start.tap();
+    await expect(page.getByRole("heading", { name: "Set up your household" })).toBeFocused();
+    await expect(button(/Family members None yet/)).toBeVisible();
+    await expect(button(/Time zone Each device’s time zone/)).toBeVisible();
+    await button(/Household name Not named yet/).tap();
+    await page.getByRole("textbox", { name: "Household name" }).fill("Cedar House");
+    await button("Save name").tap();
+    await expect(page.getByText("Household name saved.")).toBeVisible();
+    await button("Next: Time zone").tap();
+    await expect(button("Save time zone")).toBeDisabled();
+    await button("Next: Family members").tap();
+    await page.reload();
+    await start.tap();
+    const resumedReads = reads.length;
+    await expect(button(/Household name Cedar House/)).toBeVisible();
+    await button(/Family members None yet/).tap();
+    await button("Add member").tap();
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Jules");
+    await button("Save member").tap();
+    await expect(button("Edit Jules")).toBeVisible();
+    await button("Next: Calendars").tap();
+    await expect(page.getByText(/Anyone on your household network/)).toBeVisible();
+    await button("Review setup").tap();
+    await expect(button(/Family members 1 member/)).toBeVisible();
+    await expect(button(/Calendars None yet/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await finish.tap();
+    await expect(page).toHaveURL(installation + "/today?view=by-person");
+    await page.getByRole("link", { name: "Tasks", exact: true }).tap();
+    await expect(button("Add task")).toBeEnabled();
+    await page.getByRole("tab", { name: "My routine" }).tap();
+    await expect(button("Jules")).toBeVisible();
+    expect(reads).toHaveLength(resumedReads);
+    await page.goto(installation + "/admin");
+    await expect(start).toBeVisible();
+    await expect(button("Edit Jules")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Set up your household" })).toHaveCount(0);
+
+    expect(await (await request.get(installation + "/api/household/time-zone")).json()).toEqual({
+      timeZone: null,
+      version: 0,
+    });
+  });
+
   test("native authentication covers all household writes and rejects another origin @phone", async ({
     page,
     installation,

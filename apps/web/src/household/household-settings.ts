@@ -1,3 +1,4 @@
+import { SetupProgress } from "./setup-progress.ts";
 import { ListMembers } from "#queries/list-members";
 import { ListTaskOccurrences, ListTasks } from "#queries/task-board";
 import { Member, MemberDetails } from "@fridgedoor/domain/members";
@@ -162,6 +163,13 @@ export const HouseholdSettingsNoDeps = Html.component({
     error: Schema.NullOr(Schema.String),
   }),
   restore: false,
+  reads: {
+    setup: {
+      owner: SetupProgress,
+      optional: true,
+      report: ({ draft }) => (draft === null ? null : "members"),
+    },
+  },
   message: Message,
   queries: { members: { query: ListMembers, args: () => ({}) } },
 }).make({

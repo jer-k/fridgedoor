@@ -1,3 +1,4 @@
+import { SetupProgress } from "../household/setup-progress.ts";
 import { ListCalendars, ListEventOccurrences, type CalendarReadFailed } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
 import { Calendar, TimeZone } from "@fridgedoor/calendar/model";
@@ -279,6 +280,13 @@ export const CalendarSettingsNoDeps = Html.component({
     ),
   }),
   restore: false,
+  reads: {
+    setup: {
+      owner: SetupProgress,
+      optional: true,
+      report: ({ draft }) => (draft === null ? null : "calendars"),
+    },
+  },
   message: Message,
   queries: {
     calendars: { query: ListCalendars, args: () => ({}) },

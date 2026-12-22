@@ -1,3 +1,4 @@
+import { SetupProgress } from "../household/setup-progress.ts";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListIcsFeedAliases } from "#queries/list-ics-feed-aliases";
 import { ListMembers } from "#queries/list-members";
@@ -137,6 +138,13 @@ export const IcsFeedSetupNoDeps = Html.component({
     subscribed: Schema.Boolean,
   }),
   restore: false,
+  reads: {
+    setup: {
+      owner: SetupProgress,
+      optional: true,
+      report: ({ draft }) => (draft === null ? null : "calendars"),
+    },
+  },
   message: Message,
   queries: {
     aliases: { query: ListIcsFeedAliases, args: () => ({}) },
@@ -246,6 +254,16 @@ export const IcsFeedSetupNoDeps = Html.component({
             .attr("role", "status")
             .attr("tabindex", "-1")
             .children("Subscription added."),
+        h.reads.setup !== undefined &&
+          AsyncResult.isFailure(aliasesResult) &&
+          h.div(
+            h.p.attr("role", "alert").children("Couldn’t check for available ICS feeds."),
+            h.button
+              .class("editor-button")
+              .attr("type", "button")
+              .on("click", Message.ClickedRefreshChoices())
+              .children("Retry feed choices"),
+          ),
         canOpen &&
           h.button
             .class("editor-button")

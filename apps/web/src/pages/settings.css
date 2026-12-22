@@ -50,11 +50,56 @@
   cursor: default;
 }
 
-.admin-editors {
+.admin-editors > :not([hidden]) + :not([hidden]),
+.setup-actions {
   margin-block-start: 1rem;
 }
 
 .admin-page .editor-actions > .editor-button {
   max-inline-size: 100%;
   flex: 1 0 auto;
+}
+
+.setup-title {
+  font-family: var(--fd-orchard-heading-font);
+  scroll-margin-block: 1rem;
+}
+
+.setup-button,
+.setup-instructions {
+  margin-block-end: 1rem;
+}
+
+.setup-instructions summary {
+  align-content: center;
+  min-block-size: var(--fd-orchard-target-size, 44px);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.setup-summary ol {
+  display: grid;
+  gap: 0.65rem;
+  padding-inline-start: 1.5em;
+}
+
+.setup-summary .setup-choice {
+  display: grid;
+  gap: 0.25em;
+  inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.setup-choice span {
+  color: var(--fd-orchard-muted);
+  font-weight: 400;
+}
+
+.setup-choice span + span {
+  font-weight: 650;
+}
+
+.admin-page > .settings-panel + .admin-editors {
+  margin-block-start: 1rem;
 }
