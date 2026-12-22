@@ -22,7 +22,7 @@ const linkId = "cb25c134-0812-4be7-bb23-925258827b35";
 
 const linked = { state: "linked", linkId, name: "Kitchen" };
 
-const pending = { state: "pending", expiresAt: 300_000 };
+const pending = { state: "pending", expiresAt: 300_000, remainingMs: 300_000 };
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
@@ -107,7 +107,12 @@ function fixture(responses: (Response | (() => Response))[], initial: PairingPro
   };
 }
 
-const challenge = () => Response.json({ code: "ABCD2345", expiresAt: pending.expiresAt });
+const challenge = () =>
+  Response.json({
+    code: "ABCD2345",
+    expiresAt: pending.expiresAt,
+    remainingMs: pending.remainingMs,
+  });
 
 const lost = () => Response.json(new DatabaseUnavailable(), { status: 503 });
 
@@ -117,7 +122,7 @@ it.effect(
     const api = fixture([
       challenge(),
       Response.json(pending),
-      Response.json({ code: "WXYZ9876", expiresAt: 304_000 }),
+      Response.json({ code: "WXYZ9876", expiresAt: 304_000, remainingMs: 300_000 }),
       Response.json(linked),
       lost(),
       Response.json({ state: "unlinked" }),
@@ -165,7 +170,7 @@ it.effect(
   "hides a code at its deadline even if status fails and recovers a lost start without auto-rotating",
   () => {
     const api = fixture([
-      Response.json({ code: "ABCD2345", expiresAt: 5_000 }),
+      Response.json({ code: "ABCD2345", expiresAt: 5_000, remainingMs: 5_000 }),
       lost(),
       lost(),
       Response.json(pending),
@@ -174,6 +179,7 @@ it.effect(
 
     return Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Settings, { id, demo: false });
+      yield* TestClock.adjust("10 minutes");
       yield* play.click(start);
       yield* play.expect(code).toExist();
       yield* TestClock.adjust("5 seconds");
@@ -272,5 +278,25 @@ it.effect("never requests or restores a code on reload and explains a limited ro
     yield* play.click(rotate);
     yield* play.expect(Locator.text("Too many pairing attempts")).toExist();
     expect(new Set(api.tokens).size).toBe(1);
+  }).pipe(Effect.provide(api.layer));
+});
+
+it.effect("keeps the active code visible through a limited rotation and the next poll", () => {
+  const api = fixture([
+    challenge(),
+    Response.json(new PairingLimited(), { status: 429 }),
+    Response.json(pending),
+    Response.json(pending),
+  ]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Settings, { id, demo: false });
+    yield* play.click(start);
+    yield* play.expect(code).toExist();
+    yield* play.click(rotate);
+    yield* play.expect(Locator.text("Too many pairing attempts")).toExist();
+    yield* TestClock.adjust("4 seconds");
+    yield* play.expect(code).toExist();
+    yield* play.expect(Locator.text("Too many pairing attempts")).toExist();
   }).pipe(Effect.provide(api.layer));
 });

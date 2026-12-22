@@ -66,6 +66,7 @@ it.effect("mounts display pairing only when administration is protected or in de
 
     for (const mode of ["protected", "demo", "disabled", "misconfigured"] as const) {
       scene.loaded("access", { mode });
+      scene.loadFailed("access", "unavailable");
       expect(Scene.children(scene.view, PairingSettings)).toHaveLength(
         mode === "protected" || mode === "demo" ? 1 : 0,
       );

@@ -136,8 +136,7 @@ export const SettingsPageNoDeps = Html.component({
           unavailable: h.props.appearanceUnavailable === true,
         },
       }),
-      AsyncResult.isSuccess(access) &&
-        (mode === "demo" || mode === "protected") &&
+      (mode === "demo" || mode === "protected") &&
         (h.props.displayId
           ? PairingSettings(h, {
               key: h.props.displayId,

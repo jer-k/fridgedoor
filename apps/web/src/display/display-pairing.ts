@@ -82,7 +82,11 @@ const make = Effect.gen(function* () {
         const challenge = reply.success;
 
         return {
-          status: { state: "pending", expiresAt: challenge.expiresAt },
+          status: {
+            state: "pending",
+            expiresAt: challenge.expiresAt,
+            remainingMs: challenge.remainingMs,
+          },
           challenge,
           issue: null,
         };

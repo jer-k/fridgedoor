@@ -423,7 +423,7 @@ export const NamedDisplaysNoDeps = Html.component({
             open &&
               h.div.class("named-display-content").children(
                 h.p(
-                  "Changes to the start page, layout and idle return apply the next time the display opens Home. Private photos and playback approvals stay unchanged.",
+                  "The start page and layout apply the next time the display opens Home. Idle return can change while a wall page is open. Private photos and playback approvals stay unchanged.",
                 ),
                 draft === null ? ApprovalForm(h, model) : DisplayEditor(h, model, draft),
                 h.h3("Linked displays"),

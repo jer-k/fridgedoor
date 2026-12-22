@@ -1,6 +1,6 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { DisplayId } from "@fridgedoor/domain/displays";
-import { Clock, Effect, Layer, Redacted, Schema, Stream } from "effect";
+import { Effect, Layer, Redacted, Schema, Stream } from "effect";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import {
@@ -65,7 +65,7 @@ function received(model: typeof Model.Type, result: typeof PairingResult.Type): 
       result.challenge ?? (sameCode && result.issue !== "changed" ? model.challenge : null),
     confirming:
       status?.state === "linked" && status.linkId === model.confirming ? model.confirming : null,
-    issue: result.issue,
+    issue: result.issue ?? (pending && model.issue === "limited" ? "limited" : null),
     saving: false,
     expired,
   };
@@ -76,7 +76,7 @@ const issues = {
   unavailable: "Couldn’t confirm pairing. Check the connection and try again.",
   limited: "Too many pairing attempts. Wait a few minutes before requesting another code.",
   conflict: "Pairing changed. Check the display in household administration before trying again.",
-  changed: "Pairing changed in another tab. Check the status again.",
+  changed: "Pairing may still be finishing. Check the status again.",
   forbidden: "Pairing is unavailable. Check that household administration is enabled.",
 } satisfies Record<typeof PairingIssue.Type, string>;
 
@@ -123,16 +123,17 @@ export const PairingSettingsNoDeps = Html.component({
         ),
       pending &&
         !model.expired &&
-        Subscription.make("ExpirePairingCode", status.expiresAt, (expiresAt) =>
-          Stream.fromEffect(
-            Effect.gen(function* () {
-              const now = yield* Clock.currentTimeMillis;
+        Subscription.make(
+          "ExpirePairingCode",
+          [status.expiresAt, status.remainingMs] as const,
+          ([expiresAt, remainingMs]) =>
+            Stream.fromEffect(
+              Effect.gen(function* () {
+                yield* Effect.sleep(remainingMs);
 
-              if (expiresAt > now) yield* Effect.sleep(expiresAt - now);
-
-              return Message.ReachedExpiry({ expiresAt });
-            }),
-          ),
+                return Message.ReachedExpiry({ expiresAt });
+              }),
+            ),
         ),
     ];
   },
@@ -140,7 +141,7 @@ export const PairingSettingsNoDeps = Html.component({
     ClickedGetCode: ($) =>
       $.model.saving || $.model.status?.state === "linked"
         ? $.model
-        : $.evolve({ saving: true, challenge: null, issue: null, expired: false }).run(
+        : $.evolve({ saving: true, issue: null, expired: false }).run(
             RequestPairing.make({ id: $.props.id, request: { action: "start" } }),
           ),
     ClickedRetry: ($) =>
@@ -220,7 +221,9 @@ export const PairingSettingsNoDeps = Html.component({
                   ]
                 : h.p("Waiting for approval. If you don’t have the code, request a new one."),
               h.p(
-                `Codes last five minutes. This one expires at ${new Date(status.expiresAt).toLocaleTimeString()}.`,
+                status.remainingMs <= 60_000
+                  ? "Code expires in under a minute."
+                  : `Code expires in about ${Math.ceil(status.remainingMs / 60_000)} minutes.`,
               ),
             ),
         expired &&
