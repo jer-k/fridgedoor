@@ -6,7 +6,15 @@ import { preparePhoto } from "./photo.ts";
 
 const Device = Schema.Literals(["webgpu", "wasm"]);
 
-const request = { image: Schema.String, device: Device, prompt: Schema.String };
+const Engine = Schema.Literals(["ocr", "smolvlm"]);
+
+const request = {
+  singleBlock: Schema.Boolean,
+  engine: Engine,
+  image: Schema.String,
+  device: Device,
+  prompt: Schema.String,
+};
 
 export const Message = UiSchema.TaggedEnum({
   ChosePhoto: { files: Schema.Array(Schema.instanceOf(File)) },
@@ -14,7 +22,9 @@ export const Message = UiSchema.TaggedEnum({
   ClickedSample: {},
   ChangedPrompt: { prompt: Schema.String },
   SelectedDevice: { device: Device },
+  SelectedEngine: { engine: Engine },
   ClickedScan: {},
+  ClickedRetryLayout: {},
   ClickedStop: {},
   LoadedBytes: { bytes: Schema.Finite },
   StartedReading: { bytes: Schema.Finite, loadMs: Schema.Finite },
@@ -55,7 +65,10 @@ function received(report: Report) {
 const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElement, args) =>
   Stream.callback<typeof Message.Type>((queue) =>
     Effect.callback<never>((_, signal) => {
-      const worker = new Worker(new URL("./inference.ts", import.meta.url), { type: "module" });
+      const worker =
+        args.engine === "ocr"
+          ? new Worker(new URL("./ocr.ts", import.meta.url), { type: "module" })
+          : new Worker(new URL("./inference.ts", import.meta.url), { type: "module" });
 
       signal.addEventListener("abort", () => worker.terminate(), { once: true });
       worker.onmessage = (event: MessageEvent<Report>) =>
@@ -67,12 +80,22 @@ const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElemen
             error: event.message || "Could not start the model worker. Reload and try again.",
           }),
         );
-      worker.postMessage(args);
+      worker.postMessage(
+        args.engine === "ocr" ? { image: args.image, singleBlock: args.singleBlock } : args,
+      );
     }),
   ),
 );
 
-const empty = { bytes: 0, loadMs: 0, inferenceMs: 0, text: "", error: "", busy: false };
+const empty = {
+  singleBlock: false,
+  bytes: 0,
+  loadMs: 0,
+  inferenceMs: 0,
+  text: "",
+  error: "",
+  busy: false,
+};
 
 const seconds = (ms: number) => (ms ? (ms / 1000).toFixed(2) + " s" : "—");
 
@@ -93,6 +116,7 @@ export const Playground = Html.component({
   init: ($) => ({
     ...empty,
     image: $.props.sample,
+    engine: "ocr",
     device: $.props.gpu ? "webgpu" : "wasm",
     prompt: "What events are listed and when does each take place?",
   }),
@@ -102,8 +126,11 @@ export const Playground = Html.component({
     PreparedPhoto: ($, { image }) => $.evolve({ image }),
     ClickedSample: ($) => $.evolve({ ...empty, image: $.props.sample }),
     ChangedPrompt: ($, { prompt }) => $.evolve({ ...empty, prompt }),
+    SelectedEngine: ($, { engine }) => $.evolve({ ...empty, engine }),
     SelectedDevice: ($, { device }) => $.evolve({ ...empty, device }),
     ClickedScan: ($) => $.evolve({ ...empty, busy: true }),
+    ClickedRetryLayout: ($) =>
+      $.evolve({ ...empty, busy: true, singleBlock: !$.model.singleBlock }),
     ClickedStop: ($) => $.evolve(empty),
     LoadedBytes: ($, { bytes }) => $.evolve({ bytes }),
     StartedReading: ($, { bytes, loadMs }) => $.evolve({ bytes, loadMs }),
@@ -115,17 +142,20 @@ export const Playground = Html.component({
       $.evolve({
         busy: false,
         error:
-          ($.model.loadMs && $.model.device === "webgpu"
-            ? "Scan failed. Try CPU · WASM."
-            : $.model.loadMs
-              ? "Scan failed."
-              : "Model loading failed.") +
+          ($.model.engine === "ocr"
+            ? "OCR failed."
+            : $.model.loadMs && $.model.device === "webgpu"
+              ? "Scan failed. Try CPU · WASM."
+              : $.model.loadMs
+                ? "Scan failed."
+                : "Model loading failed.") +
           "\n" +
           error,
       }),
   },
   view: (h, model) => {
-    const { image, device, prompt, bytes, loadMs, inferenceMs, busy, error, text } = model;
+    const { engine, image, device, prompt, bytes, loadMs, inferenceMs, busy, error, text } = model;
+    const ocr = engine === "ocr";
     const disabled = busy || h.isRunning(Prepare);
 
     const photo = (label: string, camera: boolean) =>
@@ -183,67 +213,120 @@ export const Playground = Html.component({
           h.div
             .class("row")
             .children(
-              h.h2("SmolVLM · 256M"),
+              h.h2("Scanner"),
               h.span
                 .class("support")
-                .children(h.props.gpu ? "WebGPU available" : "WebGPU unavailable"),
+                .children(
+                  ocr ? "English · CPU" : h.props.gpu ? "WebGPU available" : "WebGPU unavailable",
+                ),
             ),
-          h.div.class("switch").children(
+          h.div.class("switch engines").children(
             h.button
-              .attr("aria-pressed", device === "webgpu" ? "true" : "false")
-              .disabled(disabled || !h.props.gpu)
-              .on("click", Message.SelectedDevice({ device: "webgpu" }))
-              .children("WebGPU"),
+              .attr("aria-pressed", ocr ? "true" : "false")
+              .disabled(disabled)
+              .on("click", Message.SelectedEngine({ engine: "ocr" }))
+              .children("Tesseract OCR"),
             h.button
-              .attr("aria-pressed", device === "wasm" ? "true" : "false")
+              .attr("aria-pressed", ocr ? "false" : "true")
               .disabled(disabled)
-              .on("click", Message.SelectedDevice({ device: "wasm" }))
-              .children("CPU · WASM"),
+              .on("click", Message.SelectedEngine({ engine: "smolvlm" }))
+              .children("SmolVLM 256M"),
           ),
-          h.details(
-            h.summary("Model prompt"),
-            h.textarea
-              .attr("aria-label", "Model prompt")
-              .attr("rows", "4")
-              .attr("maxlength", "500")
-              .value(prompt)
-              .disabled(disabled)
-              .on("input", ({ value }) => Message.ChangedPrompt({ prompt: value })),
-          ),
+          !ocr &&
+            h.div.class("switch").children(
+              h.button
+                .attr("aria-pressed", device === "webgpu" ? "true" : "false")
+                .disabled(disabled || !h.props.gpu)
+                .on("click", Message.SelectedDevice({ device: "webgpu" }))
+                .children("WebGPU"),
+              h.button
+                .attr("aria-pressed", device === "wasm" ? "true" : "false")
+                .disabled(disabled)
+                .on("click", Message.SelectedDevice({ device: "wasm" }))
+                .children("CPU · WASM"),
+            ),
+          !ocr &&
+            h.details(
+              h.summary("Model prompt"),
+              h.textarea
+                .attr("aria-label", "Model prompt")
+                .attr("rows", "4")
+                .attr("maxlength", "500")
+                .value(prompt)
+                .disabled(disabled)
+                .on("input", ({ value }) => Message.ChangedPrompt({ prompt: value })),
+            ),
           h.button
             .class("scan")
-            .disabled(h.isRunning(Prepare) || !prompt.trim())
+            .disabled(h.isRunning(Prepare) || (!ocr && !prompt.trim()))
             .on("click", busy ? Message.ClickedStop() : Message.ClickedScan())
             .children(busy ? "Stop scan" : "Scan schedule"),
           busy
             ? h.p
                 .class("status")
                 .attr("role", "status")
-                .onMount(Scan({ image, device, prompt }))
+                .onMount(Scan({ engine, image, device, prompt, singleBlock: model.singleBlock }))
                 .children(
                   loadMs
                     ? "Reading schedule…"
-                    : bytes
-                      ? "Loading model · " + size
-                      : "Starting model…",
+                    : ocr
+                      ? "Loading OCR…"
+                      : bytes
+                        ? "Loading model · " + size
+                        : "Starting model…",
                 )
-            : h.p.class("hint").children("First scan downloads about 300 MB. Wi-Fi recommended."),
+            : h.p
+                .class("hint")
+                .children(
+                  ocr
+                    ? "First scan downloads about 7 MB."
+                    : "First scan downloads about 300 MB. Wi-Fi recommended.",
+                ),
           error && h.div.class("error").attr("role", "alert").children(error),
           h.div
             .class("output")
             .attr("aria-live", "polite")
             .children(
-              h.h2("Raw model output"),
+              h.h2(
+                ocr
+                  ? model.singleBlock
+                    ? "Text · One block"
+                    : "Text · One column"
+                  : "Raw model output",
+              ),
               (inferenceMs > 0 || !!text) &&
-                h.p("The model can invent dates or skip rows. Check against the image."),
+                h.p(
+                  ocr
+                    ? "Check each row and the year against the image."
+                    : "The model can invent dates or skip rows. Check against the image.",
+                ),
               inferenceMs || text
-                ? h.pre(text || "The model returned no text.")
+                ? h.pre(
+                    text ||
+                      (ocr ? "No text found. Try a closer photo." : "The model returned no text."),
+                  )
                 : h.p("Check the result against the photo before using any dates."),
+              ocr &&
+                inferenceMs > 0 &&
+                h.button
+                  .class("link retry")
+                  .disabled(disabled)
+                  .on("click", Message.ClickedRetryLayout())
+                  .children(model.singleBlock ? "Retry as one column" : "Retry as one block"),
             ),
           h.dl(
-            h.div(h.dt("Model files"), h.dd(size)),
+            ocr
+              ? h.div(
+                  h.dt("Lines"),
+                  h.dd(
+                    inferenceMs
+                      ? String(text.split("\n").filter((line) => line.trim()).length)
+                      : "—",
+                  ),
+                )
+              : h.div(h.dt("Model files"), h.dd(size)),
             h.div(h.dt("Load time"), h.dd(seconds(loadMs))),
-            h.div(h.dt("Inference"), h.dd(seconds(inferenceMs))),
+            h.div(h.dt(ocr ? "Reading" : "Inference"), h.dd(seconds(inferenceMs))),
           ),
         ),
       ),

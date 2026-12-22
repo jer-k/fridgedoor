@@ -8,7 +8,8 @@
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "vite": "catalog:"

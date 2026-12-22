@@ -9,6 +9,7 @@ it.effect(
     Effect.gen(function* () {
       const story = yield* Story.make(Playground, { sample: "sample", gpu: false });
 
+      story.send(Message.SelectedEngine({ engine: "smolvlm" }));
       expect(story.model).toMatchObject({ device: "wasm", busy: false });
       story
         .send(Message.ClickedScan())
@@ -24,6 +25,7 @@ it.effect("retains the result until a new input is selected", () =>
   Effect.gen(function* () {
     const story = yield* Story.make(Playground, { sample: "sample", gpu: true });
 
+    story.send(Message.SelectedEngine({ engine: "smolvlm" }));
     expect(story.model.device).toBe("webgpu");
     story
       .send(Message.ClickedScan())
@@ -31,5 +33,36 @@ it.effect("retains the result until a new input is selected", () =>
     expect(story.model).toMatchObject({ busy: false, text: "May 7", inferenceMs: 123 });
     story.send(Message.ChangedPrompt({ prompt: "Read every row." }));
     expect(story.model).toMatchObject({ text: "", inferenceMs: 0 });
+  }),
+);
+
+it.effect("retries OCR on the same image and clears stale results when switching engines", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(Playground, { sample: "sample", gpu: true });
+
+    expect(story.model).toMatchObject({ engine: "ocr", singleBlock: false });
+    story
+      .send(Message.PreparedPhoto({ image: "photo" }))
+      .send(Message.ClickedScan())
+      .send(Message.FinishedScan({ text: "Book fair", inferenceMs: 120 }))
+      .send(Message.ClickedRetryLayout());
+    expect(story.model).toMatchObject({
+      image: "photo",
+      busy: true,
+      singleBlock: true,
+      text: "",
+      inferenceMs: 0,
+    });
+    story
+      .send(Message.FinishedScan({ text: "May 3 Book fair", inferenceMs: 80 }))
+      .send(Message.SelectedEngine({ engine: "smolvlm" }));
+    expect(story.model).toMatchObject({
+      engine: "smolvlm",
+      image: "photo",
+      busy: false,
+      singleBlock: false,
+      text: "",
+      inferenceMs: 0,
+    });
   }),
 );
