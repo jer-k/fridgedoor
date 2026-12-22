@@ -8,6 +8,7 @@
   }
 
   .fd-dialog-viewport {
+    container: fd-dialog / size;
     padding-block: max(1rem, env(safe-area-inset-top))
       calc(var(--keyboard-inset, 0px) + max(1rem, env(safe-area-inset-bottom)));
     padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
@@ -72,10 +73,6 @@
     .fd-dialog-viewport {
       padding-block-start: max(0.5rem, env(safe-area-inset-top));
     }
-  }
-
-  .fd-dialog-viewport {
-    container: fd-dialog / size;
   }
 
   @container fd-dialog (height < 22rem) {
