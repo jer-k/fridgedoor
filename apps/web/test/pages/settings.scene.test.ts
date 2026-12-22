@@ -1,9 +1,10 @@
 import { HtmlScene } from "effect/ui/html/testing";
-import { Locator } from "effect/ui/testing";
-import { it } from "@effect/vitest";
+import { Locator, Scene } from "effect/ui/testing";
+import { expect, it } from "@effect/vitest";
 import { Health } from "@fridgedoor/domain/health";
 import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect } from "effect";
+import { PairingSettings } from "../../src/display/pairing-settings.ts";
 import { SettingsPageNoDeps } from "../../src/pages/settings.ts";
 
 const props = {
@@ -54,4 +55,20 @@ it.effect(
         .toHaveAttributes({ href: "/admin?view=family&density=wall" });
       scene.expect(Locator.text("Sign in to edit")).toExist();
     }),
+);
+
+it.effect("mounts display pairing only when administration is protected or in demo mode", () =>
+  Effect.gen(function* () {
+    const displayId = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
+    const scene = yield* HtmlScene.make(SettingsPageNoDeps, { ...props, displayId });
+    scene.keepPending("health").keepPending("access");
+    expect(Scene.children(scene.view, PairingSettings)).toHaveLength(0);
+
+    for (const mode of ["protected", "demo", "disabled", "misconfigured"] as const) {
+      scene.loaded("access", { mode });
+      expect(Scene.children(scene.view, PairingSettings)).toHaveLength(
+        mode === "protected" || mode === "demo" ? 1 : 0,
+      );
+    }
+  }),
 );
