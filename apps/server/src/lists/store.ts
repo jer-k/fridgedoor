@@ -595,7 +595,11 @@ const makeListStore = Effect.gen(function* () {
 
     const positions = new Map(current.map(({ id, position }) => [id, position]));
 
-    if (aisleIds.length !== positions.size || !aisleIds.every((id) => positions.has(id))) {
+    if (
+      aisleIds.length !== positions.size ||
+      new Set(aisleIds).size !== aisleIds.length ||
+      !aisleIds.every((id) => positions.has(id))
+    ) {
       return yield* new Conflict({ id: listId });
     }
 
