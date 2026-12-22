@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { Schema } from "effect";
 import { GroupedSharedList } from "../../packages/domain/src/lists.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
 const readGrouped = Schema.decodeUnknownSync(GroupedSharedList);
@@ -111,6 +112,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
     await expect(produce.last()).toBeEnabled();
     await produce.last().press("Space");
     await expect(produce).toHaveText(["Pears", "Oats"]);
+    await failReadsUntilNextClick(page, "/api/lists/groceries");
     await page.unroute(list);
     await button(page, "Retry list").tap();
     await expect(button(page, "Retry list")).toBeHidden();

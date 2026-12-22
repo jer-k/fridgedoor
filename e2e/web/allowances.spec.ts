@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Predicate, Schema } from "effect";
 import { AllowanceChore, AllowanceEntry } from "../../packages/domain/src/allowances.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
@@ -28,6 +28,14 @@ const history = Schema.decodeUnknownSync(Schema.Struct({ entries: Schema.Array(A
 async function setup(request: APIRequestContext, origin: string) {
   await expect(await request.post(origin + "/api/members", { data: member })).toBeOK();
   await expect(await request.post(origin + "/api/tasks", { data: task })).toBeOK();
+}
+
+/** Wait for the panels above to load so they cannot move the button during the tap. */
+async function openAllowances(page: Page) {
+  const open = page.getByRole("button", { name: "Manage allowances", exact: true });
+  await expect(open).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Loading/ })).toHaveCount(0);
+  await open.tap();
 }
 
 async function setBonus(request: APIRequestContext, origin: string, id: string, amountMinor = 250) {
@@ -79,7 +87,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   });
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Manage allowances").tap();
+  await openAllowances(page);
   await button("Edit weekly rate for Ada Rose").press("Enter");
   await expect(page.getByRole("dialog").getByRole("heading")).toBeFocused();
   await expect(page.getByRole("dialog")).toContainText(/starts Monday \d{4}-\d{2}-\d{2}/);
@@ -244,7 +252,7 @@ test("fits the earnings review and dialog at phone, tablet and wall sizes", asyn
       });
 
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    await button("Manage allowances").tap();
+    await openAllowances(page);
     const candidate = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
     await candidate.check();
     await button("Review selected earnings").press("Enter");
@@ -302,7 +310,7 @@ test("explains both blocked removals, then requires fresh confirmation after dec
   await editor.getByRole("button", { name: "Cancel", exact: true }).tap();
   await removeMember();
   await expect(page.getByText(/Review Ada Rose in Settings → Allowances/)).toBeVisible();
-  await button("Manage allowances").tap();
+  await openAllowances(page);
   await page.getByRole("checkbox", { name: /Chore dishes/ }).check();
   await button("Review decline").tap();
   await expect(page.getByRole("dialog", { name: "Decline earnings" })).toContainText("2.50");
@@ -341,7 +349,7 @@ test("requires a fresh touch after opening the approval dialog @phone", async ({
       approvals.push(event.url());
   });
   await page.goto(origin + "/settings");
-  await button("Manage allowances").tap();
+  await openAllowances(page);
   await page.getByRole("checkbox", { name: /Chore dishes/ }).check();
   const review = button("Review selected earnings");
   await review.scrollIntoViewIfNeeded();
@@ -395,7 +403,7 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   const review = async (tab: typeof page) => {
     await tab.goto(origin + "/settings");
     const button = (name: string) => tab.getByRole("button", { name, exact: true });
-    await button("Manage allowances").click();
+    await openAllowances(tab);
     await tab.getByRole("checkbox", { name: new RegExp(choreTitle) }).check();
     await button("Review selected earnings").press("Enter");
     await expect(button("Confirm approval")).toBeVisible();
@@ -463,7 +471,7 @@ test("distinguishes members with the same name and balance throughout payment an
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(origin + "/settings");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Manage allowances").click();
+  await openAllowances(page);
   const picker = page.getByRole("combobox", { name: "Member", exact: true });
   const dialog = page.getByRole("dialog");
 

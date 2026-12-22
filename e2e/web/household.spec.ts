@@ -14,6 +14,7 @@ import { DinnerDay, Meal } from "../../packages/domain/src/dinners.ts";
 import { SharedList } from "../../packages/domain/src/lists.ts";
 import { AfterCompletionSchedule, OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { drag } from "../support/browser-interactions.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 
@@ -655,6 +656,7 @@ test.describe("Meals planner", () => {
     await expect(library.getByRole("alert")).toHaveText("Couldn’t load saved meals.");
     await expect(search).toBeFocused();
     await expect(search).toHaveValue("limes");
+    await failReadsUntilNextClick(page, "/api/meals");
     failListRead = false;
     await library.getByRole("button", { name: "Retry", exact: true }).press("Enter");
     await expect(library.getByRole("alert")).toBeHidden();

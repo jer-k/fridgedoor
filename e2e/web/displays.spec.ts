@@ -7,6 +7,7 @@ import {
 } from "../../packages/domain/src/displays.ts";
 import { Conflict, DatabaseUnavailable } from "../../packages/domain/src/shared.ts";
 import { contrast } from "../support/contrast.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test as isolatedTest } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 
@@ -612,6 +613,7 @@ isolatedTest(
       }),
     ).toBeOK();
     await expect(page.getByRole("button", { name: "Retry layout", exact: true })).toBeVisible();
+    await failReadsUntilNextClick(page, "/today-layout");
     readFails = false;
     await page.getByRole("button", { name: "Retry layout", exact: true }).tap();
     await expect(page.getByRole("button", { name: "Retry layout", exact: true })).toBeHidden();
@@ -729,6 +731,7 @@ isolatedTest(
     const retryCalendar = page.getByRole("button", { name: "Try again", exact: true });
     await expect(retryCalendar).toBeVisible();
     await retryCalendar.focus();
+    await failReadsUntilNextClick(page, "/api/calendars");
     await page.unroute(calendars);
     await page.keyboard.press("Enter");
     await expect(retryCalendar).toBeHidden();

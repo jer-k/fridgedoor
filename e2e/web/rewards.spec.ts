@@ -4,6 +4,7 @@ import { expect, type APIRequestContext, type Locator } from "@playwright/test";
 import { Schema } from "effect";
 import { TaskRecognition } from "../../packages/domain/src/task-recognition.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
 test.use({ locale: "en-US", timezoneId: "Pacific/Honolulu", hasTouch: true });
@@ -349,6 +350,7 @@ test("returns focus inside the short routine panel when both rewards reads recov
     await expect(retry).toBeEnabled();
     await retry.focus();
     await retry.evaluate((element) => element.scrollIntoView({ block: "start" }));
+    await failReadsUntilNextClick(page, `/api/member-rewards/${member.id}`, "/api/rewards");
     fail = false;
     await retry.press("Enter");
     await expect(progress.getByRole("progressbar")).toHaveAttribute("value", "1");

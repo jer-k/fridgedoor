@@ -1,5 +1,6 @@
 import { AdminRequired } from "../../packages/domain/src/admin.ts";
 import { expect, test as base } from "@playwright/test";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { isolatedHousehold } from "../support/isolated-household.ts";
 
 const test = base.extend<{ adminHousehold: string }>({
@@ -242,6 +243,7 @@ test("failed setup reads stay distinct from empty lists and recover on request @
   await page.goto(adminHousehold + "/admin");
   await page.getByRole("button", { name: "Guided setup" }).click();
   await expect(page.getByRole("button", { name: /Calendars Couldn’t load/ })).toBeVisible();
+  await failReadsUntilNextClick(page, "/api/calendars");
   await page.unroute(calendars);
   await page.getByRole("button", { name: "Retry lists" }).press("Enter");
   await expect(page.getByRole("button", { name: /Calendars None yet/ })).toBeVisible();
@@ -263,7 +265,8 @@ test("setup keeps the chosen ICS feed and defaults to the effective board zone @
       data: { timeZone, version: 0 },
     }),
   ).toBeOK();
-  await page.route(aliases, (r) => r.abort());
+  let failing = true;
+  await page.route(aliases, (r) => (failing ? r.abort() : r.fulfill({ json: [alias] })));
   const writes: unknown[] = [];
   await page.route(aliases + "/" + alias.id + "/subscription", (r) => {
     writes.push(r.request().postDataJSON());
@@ -275,8 +278,8 @@ test("setup keeps the chosen ICS feed and defaults to the effective board zone @
   await button("Guided setup").click();
   await button(/^Calendars None yet/).click();
   await expect(page.getByText("Couldn’t check for available ICS feeds.")).toBeVisible();
-  await page.unroute(aliases);
-  await page.route(aliases, (r) => r.fulfill({ json: [alias] }));
+  await failReadsUntilNextClick(page, "/api/ics-feed-aliases");
+  failing = false;
   await button("Retry feed choices").press("Enter");
   await expect(page.getByRole("group", { name: "ICS feeds" })).toBeFocused();
   await button("Add ICS subscription").click();
