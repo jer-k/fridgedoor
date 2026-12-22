@@ -17,6 +17,7 @@ import {
 import { HomePage } from "./pages/home.ts";
 import { ListsPage } from "./pages/lists.ts";
 import { MealsPage } from "./pages/meals.ts";
+import { AdminPage } from "./pages/admin.ts";
 import { SettingsPage } from "./pages/settings.ts";
 import { TasksPage } from "./pages/tasks.ts";
 import { TodayPage } from "./pages/today.ts";
@@ -85,10 +86,15 @@ export const AppNoDeps = Html.component({
                   timeZone !== null && TasksPage(h, { props: { route, timeZone, zoneReview } }),
                 Lists: (route) => ListsPage(h, { props: { route } }),
                 Meals: (route) => timeZone !== null && MealsPage(h, { props: { route, timeZone } }),
+                Admin: (route) =>
+                  AdminPage(h, {
+                    props: { wall: route.search.density === "wall", householdTimeZone: state },
+                  }),
                 Settings: (route) =>
                   SettingsPage(h, {
                     props: {
                       wall: route.search.density === "wall",
+                      boardView: route.search.view,
                       displayId: id,
                       appearanceUnavailable: unavailable,
                       appearance,

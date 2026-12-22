@@ -1,6 +1,6 @@
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Context, Effect, Layer, Struct } from "effect";
-import type { HttpClient } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 
 type Groups = HttpApiClient.ForApi<typeof FridgedoorApi>;
@@ -15,6 +15,25 @@ const areaClient = <const Names extends ReadonlyArray<keyof Groups>>(
   ...names: Names
 ): Effect.Effect<AreaClient<Names[number]>, never, HttpClient.HttpClient> =>
   Effect.map(HttpApiClient.make(FridgedoorApi), Struct.pick(names));
+
+/** Only administration writes carry the deliberate-write marker. Authentication stays in the browser. */
+const adminClient = <Name extends "admin" | "members" | "householdTimeZone">(name: Name) =>
+  Effect.map(
+    HttpApiClient.make(FridgedoorApi, {
+      transformClient: HttpClient.mapRequest((request) =>
+        request.method === "GET"
+          ? request
+          : HttpClientRequest.setHeader(request, "X-Fridgedoor-Admin", "1"),
+      ),
+    }),
+    Struct.pick([name]),
+  );
+
+export class AdminApi extends Context.Service<AdminApi, AreaClient<"admin">>()(
+  "fridgedoor/AdminApi",
+) {
+  static readonly layer = Layer.effect(this, adminClient("admin"));
+}
 
 /** Server health. */
 export class SystemApi extends Context.Service<SystemApi, AreaClient<"system">>()(
@@ -32,14 +51,14 @@ export class HouseholdTimeZoneApi extends Context.Service<
   HouseholdTimeZoneApi,
   AreaClient<"householdTimeZone">
 >()("fridgedoor/HouseholdTimeZoneApi") {
-  static readonly layer = Layer.effect(this, areaClient("householdTimeZone"));
+  static readonly layer = Layer.effect(this, adminClient("householdTimeZone"));
 }
 
 /** Household members. */
 export class MembersApi extends Context.Service<MembersApi, AreaClient<"members">>()(
   "fridgedoor/MembersApi",
 ) {
-  static readonly layer = Layer.effect(this, areaClient("members"));
+  static readonly layer = Layer.effect(this, adminClient("members"));
 }
 
 /** Calendars and events, including event travel and departures. */

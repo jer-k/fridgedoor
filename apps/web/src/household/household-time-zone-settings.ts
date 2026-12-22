@@ -6,6 +6,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { calendarTimeZones } from "../calendar/calendar-time-zones.ts";
 import { HouseholdTimeZoneApi } from "../services/api.ts";
 import { HouseholdTimeZoneState, RefreshHouseholdTimeZone } from "./household-time-zone-scope.ts";
+import { adminWriteError } from "./admin-error.ts";
 import "./household-time-zone.css";
 
 export const HouseholdTimeZoneSettingsMessage = UiSchema.TaggedEnum({
@@ -17,6 +18,7 @@ export const HouseholdTimeZoneSettingsMessage = UiSchema.TaggedEnum({
   RequestedRetry: {},
   SavedTimeZone: {},
   RejectedTimeZone: {},
+  DeniedTimeZone: { reason: Schema.String },
   UnconfirmedTimeZone: {},
 });
 
@@ -45,10 +47,15 @@ export class SaveHouseholdTimeZone extends Command.Service<SaveHouseholdTimeZone
             Effect.timeout("6 seconds"),
             Effect.match({
               onSuccess: () => Message.SavedTimeZone(),
-              onFailure: (error) =>
-                Predicate.isTagged(error, "Conflict")
+              onFailure: (error) => {
+                const reason = adminWriteError(error);
+
+                if (reason !== null) return Message.DeniedTimeZone({ reason });
+
+                return Predicate.isTagged(error, "Conflict")
                   ? Message.RejectedTimeZone()
-                  : Message.UnconfirmedTimeZone(),
+                  : Message.UnconfirmedTimeZone();
+              },
             }),
           ),
     ),
@@ -80,11 +87,15 @@ const isZoneChoice = Schema.is(HouseholdTimeZone.fields.timeZone);
 export const HouseholdTimeZoneSettingsNoDeps = Html.component({
   name: "HouseholdTimeZoneSettings",
   props: HouseholdTimeZoneState,
-  model: Schema.Struct({ draft: Schema.NullOr(HouseholdTimeZone), phase: Phase }),
+  model: Schema.Struct({
+    draft: Schema.NullOr(HouseholdTimeZone),
+    phase: Phase,
+    denial: Schema.NullOr(Schema.String),
+  }),
   message: Message,
   restore: false,
 }).make({
-  init: () => ({ draft: null, phase: "editing" }),
+  init: () => ({ draft: null, phase: "editing", denial: null }),
   subscriptions: ({ props, model }) => [
     editState(props, model.draft, model.phase).confirmed &&
       Subscription.make("confirmed-household-time-zone", Stream.succeed(Message.SavedTimeZone())),
@@ -101,6 +112,7 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
                 ? null
                 : { version: draft?.version ?? saved.version, timeZone },
             phase: "editing",
+            denial: null,
           })
         : $.model;
     },
@@ -108,7 +120,7 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
       const { draft, phase } = $.model;
 
       return draft !== null && editState($.props, draft, phase).canSave
-        ? $.evolve({ phase: "saving" }).run(
+        ? $.evolve({ phase: "saving", denial: null }).run(
             focusSave,
             SaveHouseholdTimeZone.make(draft).pipe(Command.afterRefetch("6 seconds")),
           )
@@ -119,7 +131,7 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
       const { fresh, confirmed, review } = editState($.props, draft, phase);
 
       return draft !== null && phase === "unconfirmed" && fresh && !confirmed && !review
-        ? $.evolve({ phase: "saving" }).run(
+        ? $.evolve({ phase: "saving", denial: null }).run(
             focusSave,
             SaveHouseholdTimeZone.make(draft).pipe(Command.afterRefetch("6 seconds")),
           )
@@ -139,19 +151,21 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
         ? $.evolve({
             draft: draft.timeZone === saved.timeZone ? null : { ...draft, version },
             phase: "editing",
+            denial: null,
           }).run(focusSave)
         : $.model;
     },
     DiscardedTimeZone: ($) =>
       $.model.phase === "saving"
         ? $.model
-        : $.evolve({ draft: null, phase: "editing" }).run(focusSave),
+        : $.evolve({ draft: null, phase: "editing", denial: null }).run(focusSave),
     RequestedRetry: ($) => $.run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop)),
     SavedTimeZone: ($) => $.evolve({ phase: "saved", draft: null }),
+    DeniedTimeZone: ($, { reason }) => $.evolve({ phase: "editing", denial: reason }),
     RejectedTimeZone: ($) => $.evolve({ phase: "conflict" }),
     UnconfirmedTimeZone: ($) => $.evolve({ phase: "unconfirmed" }),
   },
-  view: (h, { draft, phase }) => {
+  view: (h, { draft, phase, denial }) => {
     const { saved, deviceTimeZone, failed, waiting } = h.props;
     const { fresh, confirmed, review, busy, editable, canSave } = editState(h.props, draft, phase);
     const value = draft === null ? saved?.timeZone : draft.timeZone;
@@ -240,6 +254,7 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
                       ? ["Use this device’s time zone (", zoneLabel(deviceTimeZone), ")"]
                       : ["Selected: ", zoneLabel(value ?? "")],
                   ),
+              denial !== null && h.p.attr("role", "alert").children(denial),
               busy && h.p.attr("role", "status").children("Saving time zone…"),
               (phase === "saved" || confirmed) &&
                 h.p.attr("role", "status").children("Household time zone saved."),

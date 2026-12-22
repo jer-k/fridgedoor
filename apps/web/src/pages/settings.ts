@@ -1,5 +1,6 @@
 import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
+import { GetAdminAccess } from "#queries/get-admin-access";
 import { GetHealth } from "#queries/get-health";
 import {
   defaultDisplayAppearance,
@@ -24,13 +25,15 @@ import { HouseholdTimeZoneState } from "../household/household-time-zone-scope.t
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { ReminderSettings } from "../reminders/reminder-settings.ts";
-import { SystemApi } from "../services/api.ts";
+import { AppRoute } from "../routes.ts";
+import { AdminApi, SystemApi } from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
 import "./settings.css";
 
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
   props: Schema.Struct({
+    boardView: Schema.optional(Schema.String),
     wall: Schema.optionalKey(Schema.Boolean),
     timeZone: Schema.NullOr(Schema.String),
     householdTimeZone: HouseholdTimeZoneState,
@@ -42,7 +45,10 @@ export const SettingsPageNoDeps = Html.component({
   }),
   model: Schema.Struct({ locale: Schema.String }),
   message: Schema.Never,
-  queries: { health: { query: GetHealth, args: () => ({}) } },
+  queries: {
+    access: { query: GetAdminAccess, args: () => ({}) },
+    health: { query: GetHealth, args: () => ({}) },
+  },
 }).make({
   init: () => ({ locale: Intl.DateTimeFormat().resolvedOptions().locale }),
   update: {},
@@ -52,10 +58,37 @@ export const SettingsPageNoDeps = Html.component({
       .class("settings-page")
       .attr("data-density", h.props.wall ? "wall" : undefined);
 
+    const access = h.queries.access;
+    const mode = AsyncResult.isSuccess(access) ? access.value.mode : null;
+    const localEditors = mode === "demo" || mode === "disabled";
+
     return page.children(
       h.h1("Settings"),
-      HouseholdSettings(h, { props: { live: false } }),
-      HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
+      h.section.class("settings-panel").children(
+        h.h2("Administration"),
+        mode === "protected" && h.p("Sign in to edit the household name, members and time zone."),
+        mode === "misconfigured" &&
+          h.p("Check the server’s administrator configuration to enable household changes."),
+        mode === "demo" &&
+          h.p("Open public demo. Anyone can edit this household. Use sample data only."),
+        mode === "disabled" &&
+          h.p("Administration is off. You can still edit members and the time zone here."),
+        AsyncResult.isFailure(access) &&
+          h.p.attr("role", "alert").children("Couldn’t check administrator access."),
+        AsyncResult.isInitial(access) &&
+          h.p.attr("role", "status").children("Checking administrator access…"),
+        h.a
+          .class("editor-button admin-link")
+          .attr(
+            "href",
+            AppRoute.Admin.href({
+              search: { view: h.props.boardView, density: h.props.wall ? "wall" : undefined },
+            }),
+          )
+          .children("Household administration"),
+      ),
+      localEditors && HouseholdSettings(h, { props: { live: false } }),
+      localEditors && HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
       RecognitionSettings(h, {
         props: { wall: h.props.wall === true, timeZone: h.props.timeZone },
       }),
@@ -116,5 +149,8 @@ export const SettingsPageNoDeps = Html.component({
 });
 
 export const SettingsPage = SettingsPageNoDeps.pipe(
-  Component.provide(GetHealth.layer.pipe(Layer.provide(SystemApi.layer))),
+  Component.provide([
+    GetHealth.layer.pipe(Layer.provide(SystemApi.layer)),
+    GetAdminAccess.layer.pipe(Layer.provide(AdminApi.layer)),
+  ]),
 );

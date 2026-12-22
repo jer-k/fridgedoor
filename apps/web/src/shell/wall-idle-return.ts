@@ -65,6 +65,7 @@ export function isWallIdleView(route: typeof AppRoute.Type) {
     !AppRoute.guards.NotFound(route) &&
     !AppRoute.guards.Home(route) &&
     !AppRoute.guards.Settings(route) &&
+    !AppRoute.guards.Admin(route) &&
     route.search.density === "wall"
   );
 }

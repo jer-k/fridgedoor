@@ -9,6 +9,7 @@ import { Html } from "effect/ui/html";
 import { AlertDialog } from "effect/ui/kit";
 import { MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { adminWriteError } from "./admin-error.ts";
 
 const colours = [
   ["Forest", "#27634c"],
@@ -70,7 +71,9 @@ export class SaveMember extends Command.Service<SaveMember>()("household/SaveMem
             original !== null &&
             (Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error))
               ? Message.FoundChangedMember()
-              : Message.FailedSaveMember({ reason: "Couldn’t save this member. Try again." }),
+              : Message.FailedSaveMember({
+                  reason: adminWriteError(error) ?? "Couldn’t save this member. Try again.",
+                }),
         }),
       );
     }),
@@ -130,7 +133,9 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
 
                   return Effect.succeed(
                     Message.FailedRemoveMember({
-                      reason: "Couldn’t remove this member. Check the member list and try again.",
+                      reason:
+                        adminWriteError(error) ??
+                        "Couldn’t remove this member. Check the member list and try again.",
                     }),
                   );
                 },
