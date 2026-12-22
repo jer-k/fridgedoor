@@ -10,8 +10,7 @@ import { Query } from "effect/ui";
 import { DeparturePreparationApi } from "../services/api.ts";
 import { CalendarReadFailed } from "./calendar.ts";
 import { GetEventTravel } from "./travel.ts";
-
-const readFailure = () => new CalendarReadFailed();
+import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
 
 export class GetDeparturePreparation extends Query.Service<GetDeparturePreparation>()(
   "calendar/GetDeparturePreparation",
@@ -20,15 +19,19 @@ export class GetDeparturePreparation extends Query.Service<GetDeparturePreparati
     success: DeparturePreparation,
     error: CalendarReadFailed,
     staleTime: 0,
+    refetchInterval: retryFailedRead,
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
       DeparturePreparationApi,
       (api) => (params) =>
-        api.departurePreparation
-          .get({ params })
-          .pipe(Effect.timeout("6 seconds"), Effect.mapError(readFailure)),
+        api.departurePreparation.get({ params }).pipe(
+          Effect.timeout("6 seconds"),
+          Effect.mapError(
+            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+          ),
+        ),
     ),
   );
 }
@@ -40,15 +43,19 @@ export class ListPreparationChoices extends Query.Service<ListPreparationChoices
     success: PreparationChoices,
     error: CalendarReadFailed,
     staleTime: 0,
+    refetchInterval: retryFailedRead,
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
       DeparturePreparationApi,
       (api) => (request) =>
-        api.departurePreparation
-          .choices(request)
-          .pipe(Effect.timeout("6 seconds"), Effect.mapError(readFailure)),
+        api.departurePreparation.choices(request).pipe(
+          Effect.timeout("6 seconds"),
+          Effect.mapError(
+            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+          ),
+        ),
     ),
   );
 }
@@ -60,15 +67,19 @@ export class ListDeparturePreparation extends Query.Service<ListDeparturePrepara
     success: Schema.Array(PreparationChecklist),
     error: CalendarReadFailed,
     staleTime: 0,
+    refetchInterval: retryFailedRead,
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(
       DeparturePreparationApi,
       (api) => (query) =>
-        api.departurePreparation
-          .list({ query })
-          .pipe(Effect.timeout("6 seconds"), Effect.mapError(readFailure)),
+        api.departurePreparation.list({ query }).pipe(
+          Effect.timeout("6 seconds"),
+          Effect.mapError(
+            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+          ),
+        ),
     ),
   );
 }

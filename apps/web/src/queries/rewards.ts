@@ -3,11 +3,12 @@ import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { RewardsApi } from "../services/api.ts";
+import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
 
 export class RewardsReadFailed extends Schema.TaggedError<
   RewardsReadFailed,
   { readonly brand: unique symbol }
->()("RewardsReadFailed", {}) {}
+>()("RewardsReadFailed", { permanent: Schema.optionalKey(Schema.Boolean) }) {}
 
 const readFailed = () => new RewardsReadFailed();
 
@@ -15,6 +16,7 @@ export class ListRewards extends Query.Service<ListRewards>()("household/ListRew
   success: Schema.Array(Reward),
   error: RewardsReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -34,6 +36,7 @@ export class GetMemberRewards extends Query.Service<GetMemberRewards>()(
     success: MemberRewards,
     error: RewardsReadFailed,
     staleTime: 0,
+    refetchInterval: retryFailedRead,
     idleTimeToLive: 0,
   },
 ) {
@@ -42,9 +45,12 @@ export class GetMemberRewards extends Query.Service<GetMemberRewards>()(
       RewardsApi,
       ({ rewards }) =>
         (params) =>
-          rewards
-            .getMember({ params })
-            .pipe(Effect.timeout("8 seconds"), Effect.mapError(readFailed)),
+          rewards.getMember({ params }).pipe(
+            Effect.timeout("8 seconds"),
+            Effect.mapError(
+              (error) => new RewardsReadFailed({ permanent: permanentReadError(error) }),
+            ),
+          ),
     ),
   );
 }
@@ -55,6 +61,7 @@ export class ListRewardReceipts extends Query.Service<ListRewardReceipts>()(
     success: Schema.Array(RewardReceipt),
     error: RewardsReadFailed,
     staleTime: 0,
+    refetchInterval: retryFailedRead,
   },
 ) {
   static readonly layer = this.toLayer(

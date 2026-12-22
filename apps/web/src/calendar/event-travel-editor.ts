@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import {
   GetDeparturePreparation,
   ListDeparturePreparation,
@@ -23,6 +24,7 @@ const Message = UiSchema.TaggedEnum({
   SubmittedTravel: {},
   ClearedTravel: {},
   ClickedRetryLoad: {},
+  FinishedRetryRead: {},
   ClickedRetrySave: {},
   ClickedUseLatest: {},
   FinishedSave: { issue: Schema.NullOr(Issue) },
@@ -35,11 +37,15 @@ const focusMinutes = HtmlCommand.Focus.make({
   options: { preventScroll: true },
 }).pipe(Command.asNoop);
 
-const RefreshEventTravel = Command.make(
+export class RefreshEventTravel extends Command.Service<RefreshEventTravel>()(
   "calendar/RefreshEventTravel",
-  { args: GetEventTravel.args.fields },
-  (params) => GetEventTravel.invalidate(params),
-);
+  {
+    args: GetEventTravel.args.fields,
+    invalidates: (params) => [GetEventTravel.entry(params)],
+  },
+) {
+  static readonly layer = this.toLayer(() => Effect.void);
+}
 
 export class SaveEventTravel extends Command.Service<SaveEventTravel>()(
   "calendar/SaveEventTravel",
@@ -105,6 +111,7 @@ export const EventTravelEditorNoDeps = Html.component({
     draft: Schema.NullOr(Draft),
     submitted: Schema.NullOr(EventTravel),
     saving: Schema.Boolean,
+    retrying: Schema.Boolean,
     issue: Schema.NullOr(Issue),
     saved: Schema.Boolean,
   }),
@@ -115,7 +122,14 @@ export const EventTravelEditorNoDeps = Html.component({
     preparation: { query: GetDeparturePreparation, args: ({ props }) => props.params },
   },
 }).make({
-  init: () => ({ draft: null, submitted: null, saving: false, issue: null, saved: false }),
+  init: () => ({
+    draft: null,
+    submitted: null,
+    saving: false,
+    retrying: false,
+    issue: null,
+    saved: false,
+  }),
   update: {
     ChangedMinutes: ($, { text }) => {
       const { draft, submitted, issue } = $.model;
@@ -179,7 +193,16 @@ export const EventTravelEditorNoDeps = Html.component({
         save($.props.params, payload),
       );
     },
-    ClickedRetryLoad: ($) => $.run(RefreshEventTravel.make($.props.params).pipe(Command.asNoop)),
+    ClickedRetryLoad: ($) =>
+      $.model.retrying
+        ? $.model
+        : $.evolve({ retrying: true }).run(
+            RefreshEventTravel.make($.props.params).pipe(
+              Command.as(Message.FinishedRetryRead()),
+              Command.afterRefetch("30 seconds"),
+            ),
+          ),
+    FinishedRetryRead: ($) => $.evolve({ retrying: false }),
     ClickedRetrySave: ($) => {
       const { saving, submitted, issue } = $.model;
 
@@ -213,7 +236,7 @@ export const EventTravelEditorNoDeps = Html.component({
         saved: issue === null,
       }),
   },
-  view: (h, { draft, submitted, saving, issue, saved }) => {
+  view: (h, { draft, submitted, saving, issue, saved, retrying }) => {
     const result = h.queries.travel;
     const current = AsyncResult.getOrElse(result, () => null);
 
@@ -225,8 +248,8 @@ export const EventTravelEditorNoDeps = Html.component({
         current !== null &&
         !sameVersion(draft.base, current));
 
-    const locked = saving || issue !== null || conflict || current === null;
-    const busy = saving || result.waiting;
+    const locked = saving || issue !== null || conflict || !AsyncResult.isSuccess(result);
+    const busy = saving || readWaiting(result);
     const text = draft?.text ?? current?.travelMinutes?.toString() ?? "";
     const minutes = readMinutes(text);
     const invalid = draft !== null && minutes === null && !locked;
@@ -264,6 +287,7 @@ export const EventTravelEditorNoDeps = Html.component({
               .attr("type", "button")
               .on("click", Message.ClickedRetryLoad())
               .children("Retry travel time"),
+            retrying && h.p.attr("role", "status").children("Retrying travel time…"),
           ),
         (current !== null || draft !== null || submitted !== null) &&
           h.form
@@ -360,7 +384,7 @@ export const EventTravelEditorNoDeps = Html.component({
                 .class("calendar-action")
                 .attrs({
                   type: "button",
-                  "aria-disabled": busy ? "true" : undefined,
+                  "aria-disabled": busy || !AsyncResult.isSuccess(result) ? "true" : undefined,
                 })
                 .on("click", Message.ClickedUseLatest())
                 .children("Use latest version"),
@@ -371,9 +395,12 @@ export const EventTravelEditorNoDeps = Html.component({
 
 export const EventTravelEditor = EventTravelEditorNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(GetEventTravel.layer, GetDeparturePreparation.layer, SaveEventTravel.layer).pipe(
-      Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer]),
-    ),
+    Layer.mergeAll(
+      GetEventTravel.layer,
+      GetDeparturePreparation.layer,
+      RefreshEventTravel.layer,
+      SaveEventTravel.layer,
+    ).pipe(Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer])),
   ),
 );
 

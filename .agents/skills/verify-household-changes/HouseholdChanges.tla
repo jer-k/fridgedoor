@@ -198,6 +198,13 @@ FinishRead(failed) ==
     /\ shown' = IF failed \/ Legacy = "staleRead" THEN shown ELSE screen.snapshot
     /\ UNCHANGED <<phase, offline, db, tx, link, wire, shared, late>>
 
+\* A watched read with a transient failure arms the interval until the next fetch.
+RetryRead ==
+    /\ Legacy /= "noReadRetry"
+    /\ screen.read = "idle" /\ screen.failed
+    /\ screen' = [screen EXCEPT !.read = "queued"]
+    /\ UNCHANGED <<phase, shown, offline, db, tx, link, wire, shared, late>>
+
 \* The HouseholdConnection subscription can pull any of its three event kinds.
 DeliverSignal == \E kind \in Kinds : Deliver(kind)
 
@@ -206,14 +213,14 @@ Next ==
     \/ Commit \/ Rollback \/ Publish
     \/ BeginAttempt \/ Headers \/ SubscribeHousehold \/ SubscribeCalendar \/ SendReady
     \/ KeepAlive \/ CleanClose \/ NetworkGoesSilent \/ NetworkRecovers \/ SilenceDeadline \/ BackoffElapsed
-    \/ JoinLate \/ DeliverLate \/ DeliverSignal \/ StartRead \/ FinishRead(FALSE) \/ FinishRead(TRUE)
+    \/ JoinLate \/ DeliverLate \/ DeliverSignal \/ StartRead \/ RetryRead \/ FinishRead(FALSE) \/ FinishRead(TRUE)
 
 Spec == Init /\ [][Next]_vars
     /\ WF_vars(Publish)
     /\ WF_vars(BeginAttempt) /\ WF_vars(Headers) /\ WF_vars(BackoffElapsed) /\ WF_vars(SilenceDeadline)
     /\ WF_vars(SubscribeHousehold) /\ WF_vars(SubscribeCalendar) /\ WF_vars(SendReady)
     /\ \A s \in Sources : WF_vars(ForwardChange(s))
-    /\ WF_vars(DeliverSignal) /\ WF_vars(DeliverLate) /\ WF_vars(StartRead)
+    /\ WF_vars(DeliverSignal) /\ WF_vars(DeliverLate) /\ WF_vars(StartRead) /\ WF_vars(RetryRead)
     /\ WF_vars(FinishRead(FALSE) \/ FinishRead(TRUE))
 
 TypeOK ==
@@ -244,6 +251,6 @@ BackoffBounded == link.wait \in Delays /\ link.delay \in Delays /\ ~link.badRese
 OneConnection == link.requests <= 1
 SilentLinkDetected == link.silent ~> (phase = "waiting")
 EventuallyFresh ==
-    ((<>[]Available) /\ ([]<> ~screen.failed))
+    ((<>[]Available) /\ SF_vars(FinishRead(FALSE)))
     => <>[](shown = db /\ ~offline /\ ~late.offline)
 =============================================================================

@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { GetWeatherSettings } from "#queries/weather";
 import {
   WeatherLocation,
@@ -225,7 +226,7 @@ export const WeatherSettingsNoDeps = Html.component({
           h.p("Couldn’t load weather settings."),
           h.button
             .attr("type", "button")
-            .disabled(result.waiting)
+            .disabled(readWaiting(result))
             .on("click", Message.ReceivedSettingsChange())
             .children("Retry weather settings"),
         );
@@ -315,7 +316,7 @@ export const WeatherSettingsNoDeps = Html.component({
               saved.location !== null &&
                 h.button
                   .attr("type", "button")
-                  .disabled(locked || result.waiting)
+                  .disabled(locked || readWaiting(result))
                   .on("click", Message.SubmittedWeather({ clearLocation: true }))
                   .children("Clear weather location"),
             ),
@@ -338,12 +339,12 @@ export const WeatherSettingsNoDeps = Html.component({
               !conflict &&
                 h.button
                   .attr("type", "button")
-                  .disabled(result.waiting)
+                  .disabled(readWaiting(result))
                   .on("click", Message.ClickedRetrySave())
                   .children("Retry save"),
               h.button
                 .attr("type", "button")
-                .disabled(result.waiting)
+                .disabled(readWaiting(result))
                 .on("click", Message.ClickedUseSavedSettings())
                 .children("Use saved settings"),
             ),

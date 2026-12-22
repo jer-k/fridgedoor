@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { ListAnnouncements } from "#queries/announcements";
 import {
   Announcement,
@@ -326,7 +327,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
           );
     },
     ClickedRetryLoading: ($) =>
-      $.model.online && AsyncResult.isFailure($.queries.notes) && !$.queries.notes.waiting
+      $.model.online && AsyncResult.isFailure($.queries.notes)
         ? $.run(RefreshAnnouncements.make())
         : $.model,
     ClickedRetry: ($) => {
@@ -539,7 +540,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
                           h,
                           "Retry loading",
                           Message.ClickedRetryLoading(),
-                          !online || result.waiting,
+                          !online || readWaiting(result),
                         ),
                       ),
                   retry !== null &&

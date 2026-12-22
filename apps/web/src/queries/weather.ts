@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Query } from "effect/ui";
 import { WeatherApi } from "../services/api.ts";
+import { retryFailedRead } from "./retry-failed-read.ts";
 
 export class WeatherReadFailed extends Schema.TaggedError<
   WeatherReadFailed,
@@ -19,6 +20,7 @@ export class GetWeatherSettings extends Query.Service<GetWeatherSettings>()("wea
   success: WeatherSettings,
   error: WeatherReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(WeatherApi, (api) => () => weatherRead(api.weather.getSettings())),

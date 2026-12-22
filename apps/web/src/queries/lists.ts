@@ -2,6 +2,7 @@ import { GroupedSharedList, ListId, SharedList, SharedListDetail } from "@fridge
 import { Effect, Predicate, Schema } from "effect";
 import { Query } from "effect/ui";
 import { ListsApi } from "../services/api.ts";
+import { retryFailedRead } from "./retry-failed-read.ts";
 
 export class ListsReadFailed extends Schema.TaggedError<
   ListsReadFailed,
@@ -14,6 +15,7 @@ export class ListSharedLists extends Query.Service<ListSharedLists>()("lists/Lis
   success: Schema.Array(SharedList),
   error: ListsReadFailed,
   staleTime: "30 seconds",
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -32,6 +34,7 @@ export class GetSharedList extends Query.Service<GetSharedList>()("lists/GetShar
   success: SharedListDetail,
   error: ListsReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -52,6 +55,7 @@ export class GetGroupedList extends Query.Service<GetGroupedList>()("lists/GetGr
   success: GroupedSharedList,
   error: ListsReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(

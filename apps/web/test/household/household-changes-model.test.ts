@@ -35,7 +35,7 @@ describe("the household changes model", () => {
       expect(result.distinct).toBeGreaterThan(0);
       expect(result.queue).toBe(0);
     },
-    10_000,
+    60_000,
   );
 
   it.each([
@@ -45,6 +45,7 @@ describe("the household changes model", () => {
     ["Delivery", "dropChange", "invariant", "CoalescingKeepsLatest"],
     ["Delivery", "duplicate", "invariant", "OneConnection"],
     ["Reconnect", "silenceResets", "invariant", "BackoffBounded"],
+    ["Delivery", "noReadRetry", "liveness", "EventuallyFresh"],
     ["Delivery", "staleRead", "liveness", "EventuallyFresh"],
     ["Reconnect", "noHeaderTimeout", "liveness", "SilentLinkDetected"],
     ["Reconnect", "noBodyTimeout", "liveness", "SilentLinkDetected"],
@@ -69,7 +70,7 @@ describe("the household changes model", () => {
       expect(result.name).toBe(property);
       expect(result.trace?.length).toBeGreaterThan(0);
     },
-    10_000,
+    30_000,
   );
 });
 

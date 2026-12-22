@@ -1,4 +1,8 @@
+import { ListMembers } from "#queries/list-members";
+import { GetSharedList } from "#queries/lists";
+import { ListsApi, MembersApi } from "../../src/services/api.ts";
 import { expect, it } from "@effect/vitest";
+import { NotFound } from "@fridgedoor/domain/shared";
 import type { Countdown } from "@fridgedoor/domain/countdowns";
 import { Clock, Context, Deferred, Effect, Fiber, Layer, Queue, Stream } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
@@ -250,6 +254,9 @@ it.effect("conforms committed writes through body silence, reconnect and countdo
     let offline = false;
     let bodyOpen = false;
     let reachable = true;
+    let failRead = false;
+    let retryObserved = false;
+    const failedRead = yield* Deferred.make<void>();
 
     const record = (frame: Frame) => {
       if (frame.kind === "event") offline = frame.event === "disconnected";
@@ -274,7 +281,18 @@ it.effect("conforms committed writes through body silence, reconnect and countdo
 
     const http = HttpClient.make((request) =>
       Effect.sync(() => {
+        if (retryObserved) {
+          record({ kind: "retryRead" });
+          retryObserved = false;
+        }
+
         record({ kind: "fetch" });
+
+        if (failRead) {
+          failRead = false;
+
+          return HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }));
+        }
 
         return HttpClientResponse.fromWeb(
           request,
@@ -303,7 +321,18 @@ it.effect("conforms committed writes through body silence, reconnect and countdo
     yield* ListCountdowns.changes({}).pipe(
       Stream.runForEach((result) =>
         Effect.gen(function* () {
-          if (result.waiting || !AsyncResult.isSuccess(result)) return;
+          if (result.waiting) return;
+
+          if (AsyncResult.isFailure(result)) {
+            shown = Number(AsyncResult.getOrElse(result, () => [])[0]?.name);
+            record({ kind: "failedRead" });
+            retryObserved = true;
+            yield* Deferred.succeed(failedRead, undefined);
+
+            return;
+          }
+
+          if (!AsyncResult.isSuccess(result)) return;
 
           const value = result.value[0];
           expect(value).toBeDefined();
@@ -344,8 +373,12 @@ it.effect("conforms committed writes through body silence, reconnect and countdo
     reachable = true;
     record({ kind: "recovery" });
     yield* TestClock.adjust(1_000);
+    failRead = true;
     yield* Queue.offer(secondBody, ready);
     expect(yield* Queue.take(run.events)).toBe("ready");
+    yield* Deferred.await(failedRead);
+    expect(shown).toBe(1);
+    yield* TestClock.adjust("5 seconds");
     expect(yield* Queue.take(rendered)).toBe(2);
 
     const spec = householdChangesSpec("BodyDelivery");
@@ -392,7 +425,7 @@ it.effect("conforms committed writes through body silence, reconnect and countdo
 );
 
 it.effect(
-  "replaces a pending countdown read, while a final failed read waits for another trigger",
+  "replaces a pending countdown read and recovers from a failed read without another household change",
   () =>
     Effect.gen(function* () {
       const wire = yield* Queue.unbounded<Uint8Array>();
@@ -490,6 +523,14 @@ it.effect(
       expect(AsyncResult.isFailure(failed)).toBe(true);
       expect(AsyncResult.getOrElse(failed, () => [])[0]?.name).toBe("Committed write");
 
+      yield* TestClock.adjust(4_999);
+      expect(yield* Queue.clear(requests)).toEqual([]);
+      yield* TestClock.adjust(1);
+      expect(yield* Queue.clear(requests)).toEqual([5]);
+      expect(AsyncResult.getOrElse(yield* Queue.take(results), () => [])[0]?.name).toBe(
+        "Latest write",
+      );
+
       for (let i = 0; i < 4; i++) {
         yield* TestClock.adjust(15_000);
         yield* Queue.offer(wire, keepalive);
@@ -499,11 +540,99 @@ it.effect(
       expect(run.requests).toHaveLength(1);
       expect(yield* Queue.clear(requests)).toEqual([]);
       expect(yield* Queue.clear(results)).toEqual([]);
+    }),
+);
 
-      yield* Queue.offer(wire, changed);
-      expect(yield* Queue.take(requests)).toBe(5);
-      expect(AsyncResult.getOrElse(yield* Queue.take(results), () => [])[0]?.name).toBe(
-        "Latest write",
+it.effect(
+  "a missing list stays idle until an invalidation, and unwatch cancels a transient retry",
+  () =>
+    Effect.gen(function* () {
+      let requests = 0;
+      let status = 404;
+      const listId = "list";
+
+      const http = HttpClient.make((request) =>
+        Effect.sync(() => {
+          requests++;
+          const body = status === 404 ? new NotFound({ id: listId }) : null;
+
+          return HttpClientResponse.fromWeb(request, Response.json(body, { status }));
+        }),
+      ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
+      yield* Effect.gen(function* () {
+        const results = yield* Queue.unbounded<unknown>();
+
+        const watcher = yield* GetSharedList.changes({ listId }).pipe(
+          Stream.filter((result) => AsyncResult.isFailure(result) && !result.waiting),
+          Stream.runForEach((result) => Queue.offer(results, AsyncResult.error(result))),
+          Effect.forkChild({ startImmediately: true }),
+        );
+
+        expect(yield* Queue.take(results)).toMatchObject({ value: { missing: true } });
+        yield* TestClock.adjust("1 minute");
+        expect(requests).toBe(1);
+
+        status = 503;
+        yield* GetSharedList.invalidate({ listId });
+        expect(yield* Queue.take(results)).toMatchObject({ value: { missing: false } });
+        expect(requests).toBe(2);
+        yield* Fiber.interrupt(watcher);
+        yield* TestClock.adjust("1 minute");
+        expect(requests).toBe(2);
+      }).pipe(
+        Effect.provide(
+          Layer.merge(
+            Query.layer(),
+            GetSharedList.layer.pipe(
+              Layer.provide(ListsApi.layer),
+              Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
+            ),
+          ),
+        ),
       );
     }),
+);
+
+it.effect("times out a hung member read after 30 seconds and retries it", () =>
+  Effect.gen(function* () {
+    const requests = yield* Queue.unbounded<AbortSignal>();
+    let attempts = 0;
+
+    const http = HttpClient.make((request, _url, signal) =>
+      ++attempts === 1
+        ? Queue.offer(requests, signal).pipe(Effect.andThen(Effect.never))
+        : Effect.succeed(HttpClientResponse.fromWeb(request, Response.json([]))),
+    ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
+    yield* Effect.gen(function* () {
+      const results = yield* Queue.unbounded<string>();
+
+      yield* ListMembers.changes({}).pipe(
+        Stream.filter((result) => !result.waiting && !AsyncResult.isInitial(result)),
+        Stream.runForEach((result) => Queue.offer(results, result._tag)),
+        Effect.forkChild({ startImmediately: true }),
+      );
+      const first = yield* Queue.take(requests);
+      yield* TestClock.adjust(29_999);
+      expect(first.aborted).toBe(false);
+      expect(yield* Queue.clear(results)).toEqual([]);
+      yield* TestClock.adjust(1);
+      expect(first.aborted).toBe(true);
+      expect(yield* Queue.clear(results)).toEqual(["Failure"]);
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* Queue.clear(results)).toEqual(["Success"]);
+      expect(attempts).toBe(2);
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          Query.layer(),
+          ListMembers.layer.pipe(
+            Layer.provide(MembersApi.layer),
+            Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
+          ),
+        ),
+      ),
+    );
+  }),
 );

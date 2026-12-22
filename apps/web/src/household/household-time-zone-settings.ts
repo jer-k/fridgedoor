@@ -174,7 +174,7 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
     UnconfirmedTimeZone: ($) => $.evolve({ phase: "unconfirmed" }),
   },
   view: (h, { draft, phase, denial }) => {
-    const { saved, deviceTimeZone, failed, waiting } = h.props;
+    const { saved, deviceTimeZone, failed } = h.props;
     const { fresh, confirmed, review, busy, editable, canSave } = editState(h.props, draft, phase);
     const value = draft === null ? saved?.timeZone : draft.timeZone;
     const heading = h.id("household-time-zone-heading");
@@ -228,7 +228,6 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
               h.button
                 .class("editor-button")
                 .attr("type", "button")
-                .disabled(waiting)
                 .on("click", Message.RequestedRetry())
                 .children("Retry time zone"),
             ),

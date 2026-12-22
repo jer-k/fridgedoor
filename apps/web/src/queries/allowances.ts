@@ -8,11 +8,12 @@ import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { AllowancesApi } from "../services/api.ts";
+import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
 
 export class AllowancesReadFailed extends Schema.TaggedError<
   AllowancesReadFailed,
   { readonly brand: unique symbol }
->()("AllowancesReadFailed", {}) {}
+>()("AllowancesReadFailed", { permanent: Schema.optionalKey(Schema.Boolean) }) {}
 
 const read = <A, E>(effect: Effect.Effect<A, E>) =>
   effect.pipe(
@@ -27,6 +28,7 @@ export class ListAllowances extends Query.Service<ListAllowances>()("allowances/
   }),
   error: AllowancesReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -46,6 +48,7 @@ export class ReviewAllowances extends Query.Service<ReviewAllowances>()("allowan
   }),
   error: AllowancesReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
   idleTimeToLive: 0,
 }) {
   static readonly layer = this.toLayer(
@@ -53,7 +56,12 @@ export class ReviewAllowances extends Query.Service<ReviewAllowances>()("allowan
       AllowancesApi,
       ({ allowances }) =>
         (params) =>
-          read(allowances.review({ params })),
+          allowances.review({ params }).pipe(
+            Effect.timeout("8 seconds"),
+            Effect.mapError(
+              (error) => new AllowancesReadFailed({ permanent: permanentReadError(error) }),
+            ),
+          ),
     ),
   );
 }
@@ -62,6 +70,7 @@ export class AllowanceHistory extends Query.Service<AllowanceHistory>()("allowan
   success: Schema.Struct({ entries: Schema.Array(AllowanceEntry) }),
   error: AllowancesReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(

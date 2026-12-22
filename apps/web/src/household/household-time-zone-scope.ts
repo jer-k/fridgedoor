@@ -1,6 +1,6 @@
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { HouseholdTimeZone } from "@fridgedoor/domain/household-time-zone";
-import { Effect, Layer, Option, Schema, Stream } from "effect";
+import { Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -31,13 +31,7 @@ export const HouseholdTimeZoneScope = Html.component({
   update: {
     RequestedRefresh: ($) => $.run(RefreshHouseholdTimeZone.make().pipe(Command.asNoop)),
   },
-  subscriptions: ({ queries: { setting } }) => [
-    AsyncResult.isFailure(setting) &&
-      !setting.waiting &&
-      Subscription.make(
-        "retry-household-time-zone",
-        Stream.fromEffect(Effect.as(Effect.sleep("30 seconds"), Message.RequestedRefresh())),
-      ),
+  subscriptions: () => [
     Subscription.make(
       "household-time-zone-changes",
       Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.RequestedRefresh())),

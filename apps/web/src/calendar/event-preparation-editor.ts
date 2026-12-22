@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { PreparationItemsNoDeps, preparationSlotDetails } from "#components/preparation-items";
@@ -37,6 +38,7 @@ const Message = UiSchema.TaggedEnum({
   SubmittedLink: {},
   ClickedUnlink: { linkId: Id, base: Revisions },
   ClickedRetryLoad: {},
+  FinishedRetryRead: {},
   ClickedRetryChange: {},
   ClickedReviewLatest: {},
   SucceededChange: { version: PreparationChanged.fields.version },
@@ -157,6 +159,7 @@ export const EventPreparationEditorNoDeps = Html.component({
     submitted: Schema.NullOr(PreparationChange),
     issue: Schema.NullOr(Issue),
     saving: Schema.Boolean,
+    retrying: Schema.Boolean,
   }),
   message: Message,
   restore: false,
@@ -164,13 +167,18 @@ export const EventPreparationEditorNoDeps = Html.component({
     preparation: { query: GetDeparturePreparation, args: ({ props }) => props.params },
     choices: {
       query: ListPreparationChoices,
-      args: ({ props: { params, timeZone }, queries }) =>
-        available(queries.preparation)?.canLink ? { params, query: { timeZone } } : undefined,
+      args: ({ props: { params, timeZone }, queries }) => {
+        const preparation = AsyncResult.getOrElse(queries.preparation, () => null);
+
+        return preparation?._tag === "Available" && preparation.canLink
+          ? { params, query: { timeZone } }
+          : undefined;
+      },
       dropPrevious: true,
     },
   },
 }).make({
-  init: () => ({ draft: null, submitted: null, issue: null, saving: false }),
+  init: () => ({ draft: null, submitted: null, issue: null, saving: false, retrying: false }),
   update: {
     ChangedSlot: ($, { key }) => {
       if ($.props.suspended || $.model.saving || $.model.issue !== null) return $.model;
@@ -244,7 +252,15 @@ export const EventPreparationEditorNoDeps = Html.component({
       return $.evolve({ submitted: payload, saving: true }).run(submit($.props.params, payload));
     },
     ClickedRetryLoad: ($) =>
-      $.run(RefreshEventPreparation.make({ params: $.props.params, timeZone: $.props.timeZone })),
+      $.model.retrying
+        ? $.model
+        : $.evolve({ retrying: true }).run(
+            RefreshEventPreparation.make({
+              params: $.props.params,
+              timeZone: $.props.timeZone,
+            }).pipe(Command.as(Message.FinishedRetryRead()), Command.afterRefetch("30 seconds")),
+          ),
+    FinishedRetryRead: ($) => $.evolve({ retrying: false }),
     ClickedRetryChange: ($) => {
       const { saving, submitted, issue } = $.model;
 
@@ -311,7 +327,7 @@ export const EventPreparationEditorNoDeps = Html.component({
         saving: false,
       }),
   },
-  view: (h, { draft, submitted, issue, saving }) => {
+  view: (h, { draft, submitted, issue, saving, retrying }) => {
     const { preparation, choices } = h.queries;
     const current = available(preparation);
     const lastKnown = AsyncResult.getOrElse(preparation, () => null);
@@ -321,9 +337,10 @@ export const EventPreparationEditorNoDeps = Html.component({
     const input = h.id("preparation-slot");
     const summary = h.id("preparation-selection");
     const picked = draft === null ? "" : choiceKey(draft.choice);
-    const options = eligible?.choices ?? [];
+    const lastChoices = AsyncResult.getOrElse(choices, () => null);
+    const options = lastChoices?._tag === "Available" ? lastChoices.choices : [];
     const hasPicked = draft !== null && options.some((item) => choiceKey(item) === picked);
-    const busy = saving || preparation.waiting || choices.waiting;
+    const busy = saving || readWaiting(preparation) || readWaiting(choices);
     const aligned = !!current?.canLink && !!eligible?.canLink && sameRevisions(current, eligible);
 
     const staleDraft =
@@ -384,19 +401,25 @@ export const EventPreparationEditorNoDeps = Html.component({
             h.p.attr("role", "alert").children("Couldn’t load departure preparation."),
             action
               .attr("type", "button")
-              .disabled(busy)
+              .disabled(saving)
               .on("click", Message.ClickedRetryLoad())
               .children("Retry preparation"),
+            retrying && h.p.attr("role", "status").children("Retrying preparation…"),
           ),
         lastKnown?._tag === "Available" &&
           PreparationItemsNoDeps(h, {
             props: {
-              checklist: current,
+              checklist: lastKnown,
               zoneReview: h.props.zoneReview,
               members,
               timeZone: h.props.timeZone,
               canComplete: !suspended && (current?.canLink ?? false),
-              waiting: suspended || saving || preparation.waiting || issue !== null,
+              waiting:
+                suspended ||
+                saving ||
+                !AsyncResult.isSuccess(preparation) ||
+                preparation.waiting ||
+                issue !== null,
               unlink:
                 current === null
                   ? undefined

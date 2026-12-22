@@ -28,7 +28,7 @@ export function occurrenceDay(
 
 /** Explain why the saved occurrence is read-only while its replacement is unavailable. */
 export function occurrenceDetailsStatus<M>(h: Html.H<M>, result: OccurrenceRead, retry: M) {
-  return result && !result.waiting && AsyncResult.isFailure(result)
+  return result && AsyncResult.isFailure(result)
     ? h.div(
         h.p.attr("role", "alert").children("Couldn’t refresh this event."),
         h.button
@@ -52,7 +52,7 @@ export function scheduleStatus<M>(
   return {
     title: `Schedule for ${dateLabel}`,
     content:
-      result && !result.waiting && AsyncResult.isFailure(result)
+      result && AsyncResult.isFailure(result)
         ? h.div(
             h.p.attr("role", "alert").children("Couldn’t refresh this schedule."),
             h.button

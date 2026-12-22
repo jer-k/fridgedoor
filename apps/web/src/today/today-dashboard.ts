@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
@@ -135,6 +136,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedRetry: {},
   ClickedMembersRetry: {},
   ClickedChoresRetry: {},
+  FinishedMembersRetry: {},
   ToggledChore: {
     timeZone: Schema.String,
     day: DayFields.day,
@@ -445,6 +447,7 @@ export const TodayDashboardNoDeps = Html.component({
     selection: Schema.NullOr(Selection),
     pendingChores: Schema.Array(Schema.String),
     overdueChoreRefresh: Schema.Boolean,
+    retryingMembers: Schema.Boolean,
     choreError: Schema.NullOr(ChoreWriteFailure),
     rejectedChoreTimeZone: Schema.NullOr(RejectedZone),
   }),
@@ -507,6 +510,7 @@ export const TodayDashboardNoDeps = Html.component({
     openPreparation: null,
     pendingChores: [],
     overdueChoreRefresh: false,
+    retryingMembers: false,
     choreError: null,
     rejectedChoreTimeZone: null,
   }),
@@ -524,20 +528,13 @@ export const TodayDashboardNoDeps = Html.component({
         choreError: previousDay === day ? choreError : null,
       });
 
-      const { dinner } = $.queries;
-
-      const next =
-        previousDay === day && AsyncResult.isFailure(dinner) && !dinner.waiting
-          ? sampled.run(RefreshToday.make({ area: "dinner" }))
-          : sampled;
-
       const chores = AsyncResult.getOrElse($.queries.chores, () => []);
 
       return previous !== null &&
         previousDay === day &&
         Date.parse(now) >= nextBoardRefresh(Date.parse(previous), timeZone, chores)
-        ? next.run(RefreshToday.make({ area: "chores" }))
-        : next;
+        ? sampled.run(RefreshToday.make({ area: "chores" }))
+        : sampled;
     },
     ReceivedHouseholdChange: ($) => $.run(RefreshToday.make({ area: "all" })),
     OpenedPreparation: ($, { departure, checklist }) =>
@@ -570,7 +567,16 @@ export const TodayDashboardNoDeps = Html.component({
         ? $.evolve({ selection: null })
         : $.model,
     ClickedRetry: ($) => $.run(RefreshToday.make({ area: "calendar" })),
-    ClickedMembersRetry: ($) => $.run(RefreshToday.make({ area: "members" })),
+    ClickedMembersRetry: ($) =>
+      $.model.retryingMembers
+        ? $.model
+        : $.evolve({ retryingMembers: true }).run(
+            RefreshToday.make({ area: "members" }).pipe(
+              Command.as(Message.FinishedMembersRetry()),
+              Command.afterRefetch("30 seconds"),
+            ),
+          ),
+    FinishedMembersRetry: ($) => $.evolve({ retryingMembers: false }),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
     ToggledChore: ($, { day, target, checked, observed, timeZone }) => {
       const result = $.queries.chores;
@@ -731,6 +737,7 @@ export const TodayDashboardNoDeps = Html.component({
       selection: storedSelection,
       pendingChores,
       overdueChoreRefresh,
+      retryingMembers,
       choreError,
       rejectedChoreTimeZone,
       openPreparation,
@@ -782,7 +789,7 @@ export const TodayDashboardNoDeps = Html.component({
           ),
         h.button
           .class("today-action")
-          .disabled(chores.waiting)
+          .disabled(readWaiting(chores))
           .on(
             "click",
             choreTimeZoneBlocked
@@ -814,7 +821,7 @@ export const TodayDashboardNoDeps = Html.component({
                 ),
               h.button
                 .class("today-action")
-                .disabled(chores.waiting && !overdue)
+                .disabled(readWaiting(chores) && !overdue)
                 .on("click", Message.ClickedChoresRetry())
                 .children("Retry chores"),
             )
@@ -930,7 +937,7 @@ export const TodayDashboardNoDeps = Html.component({
 
     const displayedDeparture = isUpcoming ? departure : openPreparation?.departure;
     const displayedChecklist = openPreparation?.checklist ?? nextChecklist;
-    const preparationWaiting = preparation.waiting || h.queries.departures.waiting;
+    const preparationWaiting = readWaiting(preparation) || readWaiting(h.queries.departures);
 
     const preparationFailed =
       AsyncResult.isFailure(preparation) || AsyncResult.isFailure(h.queries.departures);
@@ -995,9 +1002,10 @@ export const TodayDashboardNoDeps = Html.component({
           h.p.attr("role", "alert").children("Couldn’t load household members."),
           h.button
             .class("today-action")
-            .disabled(members.waiting)
+            .disabled(retryingMembers)
             .on("click", Message.ClickedMembersRetry())
             .children("Retry members"),
+          retryingMembers && h.p.attr("role", "status").children("Retrying members…"),
           memberId !== null &&
             h.button
               .class("today-action")

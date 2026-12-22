@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { SetupProgress } from "../household/setup-progress.ts";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
@@ -277,9 +278,9 @@ export const IcsFeedSetupNoDeps = Html.component({
             h.button
               .class("editor-button")
               .attr("type", "button")
-              .attr("aria-disabled", aliasesResult.waiting ? "true" : undefined)
+              .attr("aria-disabled", readWaiting(aliasesResult) ? "true" : undefined)
               .on("click", () =>
-                aliasesResult.waiting ? undefined : Message.ClickedRefreshChoices(),
+                readWaiting(aliasesResult) ? undefined : Message.ClickedRefreshChoices(),
               )
               .children("Retry feed choices"),
           ),
@@ -314,7 +315,7 @@ export const IcsFeedSetupNoDeps = Html.component({
     const refreshChoices = h.button
       .class("editor-button")
       .attr("type", "button")
-      .disabled(busy || aliasesResult.waiting || membersResult.waiting)
+      .disabled(busy || readWaiting(aliasesResult) || readWaiting(membersResult))
       .on("click", Message.ClickedRefreshChoices())
       .children("Refresh choices");
 

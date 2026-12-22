@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { ListKitchenTimers, monotonicMillis } from "#queries/kitchen-timers";
 import { KitchenTimerId, StartKitchenTimer } from "@fridgedoor/domain/kitchen-timers";
 import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
@@ -422,7 +423,7 @@ export const KitchenTimersNoDeps = Html.component({
                   unavailable &&
                     h.button
                       .class("editor-button")
-                      .disabled(!online || result.waiting)
+                      .disabled(!online || readWaiting(result))
                       .on("click", Message.ClickedRefresh())
                       .children("Retry loading timers"),
                   timers.length > 0 && timerRows(h, timers, locked || !current),

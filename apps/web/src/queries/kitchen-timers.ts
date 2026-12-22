@@ -2,6 +2,7 @@ import { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
 import { Clock, Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { KitchenTimersApi } from "../services/api.ts";
+import { retryFailedRead } from "./retry-failed-read.ts";
 
 export const monotonicMillis = Clock.monotonicTimeNanos.pipe(
   Effect.map((nanos) => Number(nanos) / 1_000_000),
@@ -22,6 +23,7 @@ export class ListKitchenTimers extends Query.Service<ListKitchenTimers>()(
     success: TimedKitchenTimerList,
     error: Schema.Literal("unavailable"),
     staleTime: 0,
+    refetchInterval: retryFailedRead,
     idleTimeToLive: 0,
   },
 ) {

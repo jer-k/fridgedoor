@@ -23,6 +23,8 @@ export function householdChangesSpec(config: (typeof configs)[number]) {
 /** The repository paths described by the coverage record. */
 export const coveredFiles = [
   "apps/web/src/services/household-changes.ts",
+  "apps/web/src/queries/countdowns.ts",
+  "apps/web/src/queries/retry-failed-read.ts",
   "apps/server/src/changes/household-changes.ts",
   "apps/server/src/changes/api.ts",
   "packages/domain/src/changes.ts",

@@ -37,7 +37,7 @@ import {
   ChangeEventPreparation,
   RefreshEventPreparation,
 } from "../../src/calendar/event-preparation-editor.ts";
-import { SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
+import { RefreshEventTravel, SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
@@ -62,6 +62,7 @@ const eventEditorLayer = Layer.mergeAll(
   GetEventTravel.toLayer(() =>
     Effect.succeed({ travelMinutes: null, version: null, eventVersion: "1" }),
   ),
+  RefreshEventTravel.layer,
   SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
   SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
   SaveScheduleChange.toLayer(() => Effect.die("Unexpected schedule change")),
@@ -1188,6 +1189,7 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
           ),
           preparationLayer,
           GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+          RefreshEventTravel.layer,
           SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
           SaveScheduleChange.toLayer(() => Effect.die("Unexpected schedule change")),

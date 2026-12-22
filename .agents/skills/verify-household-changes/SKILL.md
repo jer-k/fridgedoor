@@ -9,22 +9,24 @@ A committed write publishes an invalidation on one of two process-local buses.
 The SSE stream sends `ready` after subscribing to both. An open screen
 invalidates its reads after `ready` or `changed`. The browser reconnects
 after a clean close or 45 seconds without response headers or body bytes.
-The server sends keepalive comments at 15-second intervals.
+The server sends keepalive comments at 15-second intervals. A watched household
+read retries five seconds after a transient failure, including when the stream
+has stayed connected. The query retains its last good value while it retries.
 
 The TLA+ model is checked with the workspace pin of [everystate](https://github.com/mattzcarey/everystate), 0.4.13.
 
 ## What is verified
 
-| Property                | Rule                                                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TypeOK`                | The database, transport, subscriptions, buffers, timers and read stay in their modeled ranges.                                                              |
-| `ReadyAfterSubscribed`  | Both server buses are listening when `ready` is emitted. The initial refetch covers commits before subscription.                                            |
-| `NoSignalBeforeCommit`  | A notification can refer only to a visible committed revision. A rollback discards its registered callback.                                                 |
-| `CoalescingKeepsLatest` | A version published on a subscribed bus stays covered by pending or delivered work, including late-subscriber replay.                                       |
-| `BackoffBounded`        | Backoff uses 1, 2, 4, 8, 16 and 30 seconds, with a reset after a stable connection.                                                                         |
-| `OneConnection`         | Another subscriber to the shared layer uses its open request and replay slot.                                                                               |
-| `SilentLinkDetected`    | A silent header wait or open body reaches request teardown and the `disconnected` broadcast.                                                                |
-| `EventuallyFresh`       | After writes stop, given stable reachability and a successful final refetch, screens display the last committed revision and recover their connected state. |
+| Property                | Rule                                                                                                                                                                    |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TypeOK`                | The database, transport, subscriptions, buffers, timers and read stay in their modeled ranges.                                                                          |
+| `ReadyAfterSubscribed`  | Both server buses are listening when `ready` is emitted. The initial refetch covers commits before subscription.                                                        |
+| `NoSignalBeforeCommit`  | A notification can refer only to a visible committed revision. A rollback discards its registered callback.                                                             |
+| `CoalescingKeepsLatest` | A version published on a subscribed bus stays covered by pending or delivered work, including late-subscriber replay.                                                   |
+| `BackoffBounded`        | Backoff uses 1, 2, 4, 8, 16 and 30 seconds, with a reset after a stable connection.                                                                                     |
+| `OneConnection`         | Another subscriber to the shared layer uses its open request and replay slot.                                                                                           |
+| `SilentLinkDetected`    | A silent header wait or open body reaches request teardown and the `disconnected` broadcast.                                                                            |
+| `EventuallyFresh`       | After writes stop, given stable reachability and eventual success if reads keep running, screens display the last committed revision and recover their connected state. |
 
 - `Delivery.cfg` permits two commits with either source, rollbacks, overlapping reads, a late subscriber and failed refetches on a healthy connection.
 - `Reconnect.cfg` permits one commit, one clean close before an outage, stalled headers or a silent body, repeated retries while down, recovery, and a late subscriber. A stranded attempt remains silent when future requests become reachable.
@@ -59,7 +61,8 @@ against an isolated schema there as well as SQLite.
   server commits revision 1 and sends `changed`. The Query displays 1.
   The server commits revision 2 during body silence. The test observes
   the abort before `disconnected`, then recovery, the reconnect's `ready`,
-  and revision 2 displayed. The checker rejects a stale value at the final
+  a failed refetch that retains revision 1, and revision 2 displayed after the
+  five-second retry. The checker rejects a stale value at the final
   render and rejects `disconnected` at the abort position while the
   response body is still open.
 - Everystate matches whole state variables. The model exposes the displayed
@@ -118,12 +121,12 @@ observe its interruption and the replacement fetch. Query's
 `invalidateEntry` calls `replaceFetch`, the replacement waits for cleanup,
 and `onFetchExit` disregards a result from a superseded fetch.
 
-A final refetch that fails on a healthy stream can leave the screen stale
-until another trigger. `ListCountdowns` has an eight-second timeout and no
-retry, and the watched cache stores the failure with its previous success.
-The replay observes zero retries during a full minute of healthy SSE
-keepalives, then a new `changed` causes a successful read. Retrying failures
-is a product decision. Keep the assumption visible in `EventuallyFresh`.
+The countdown replay fails a read on a healthy stream, observes the previous
+success, and recovers five seconds later without another signal. Further
+keepalives produce no reads after success. A separate list replay verifies
+that a missing ID waits for invalidation and that unwatching cancels a
+transient retry. The `noReadRetry` mutation leaves a final failed read idle,
+which violates `EventuallyFresh` when the displayed revision is stale.
 
 A slow subscriber can miss `disconnected` when a later `ready` or
 `changed` replaces it. A subscriber that saw the loss receives a later
@@ -137,7 +140,7 @@ disconnect and reconnect and tests subscribers joining on either side.
 Review changes to the paths in the coverage record, the typed
 `changesEndpoint` adapter in `apps/web/src/services/api.ts`, Effect or
 everystate upgrades, and affected consumer handlers. The fingerprint flags
-edits to the four focused source files. The calendar SQL file is deliberately
+edits to the six focused source files. The calendar SQL file is deliberately
 outside the fingerprint. The database replay pins its subscription ordering
 and post-commit behavior directly.
 
@@ -149,6 +152,7 @@ record=$(git show "HEAD:$skill" | rg '^\*\*Covered fingerprint:\*\* `sha256:[0-9
 reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 [ -n "$reviewed" ] && git diff "$reviewed" -- \
   apps/web/src/services/household-changes.ts \
+  apps/web/src/queries/{countdowns,retry-failed-read}.ts \
   apps/server/src/changes/{household-changes,api}.ts packages/domain/src/changes.ts
 ```
 
@@ -166,7 +170,8 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
   The finite bound represents writes stopping. Revisions are ghost values,
   since SSE carries no revision. A read samples committed state when it
   starts. Invalidation drops the pending generation and queues another, with
-  finite interrupted cleanup. The query is watched continuously.
+  finite interrupted cleanup. The query is watched continuously. The model treats all read failures as
+  transient. The replay separately checks a permanent failure and unwatching.
 - **Buffers.** Each server bus has one sliding slot. The model coalesces
   server merge, transport delivery and client publication into a forwarding
   action and models the latest useful event of each shared chunk. Revisions
@@ -193,14 +198,16 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
   healthy stream. `Deliver` and `DeliverLate` describe live subscribers
   continuing to consume scheduled work. `StartRead` and the disjunction of
   successful and failed `FinishRead` describe fetchers starting and settling
-  after finite cleanup. There is no fairness for writes, network recovery,
+  after finite cleanup. `RetryRead` represents the watched entry’s five-second
+  interval expiring after a failed attempt. There is no fairness for writes, network recovery,
   late joins, keepalive timing, or read success specifically.
 - **Liveness environment.** `EventuallyFresh` assumes that new connections
-  become and remain reachable (`<>[]Available`) and that a final failed
-  read cannot be the last settled outcome (`[]<> ~screen.failed`). A
-  fetcher with a final failure needs another trigger and successful read
-  to meet this assumption. Intentional quiescence and suspended execution
-  are abstracted as stuttering, so the configs disable deadlock checking.
+  become and remain reachable (`<>[]Available`). If a successful completion
+  is enabled infinitely often, one eventually occurs
+  (`SF_vars(FinishRead(FALSE))`). This allows a failed read to be the final
+  outcome of a finite series of attempts, so the spec needs a retry to make
+  progress. Intentional quiescence and suspended execution are abstracted as
+  stuttering, so the configs disable deadlock checking.
 
 ## Not covered
 
@@ -228,6 +235,7 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 | `CleanClose`, `SilenceDeadline`, `NetworkGoesSilent`, `NetworkRecovers` | HTTP request scope, response-header timeout, raw body watchdog and the surrounding reconnect path.                                            |
 | `JoinLate`, `DeliverLate`, `Deliver`                                    | `Stream.share` sliding capacity and replay, `HouseholdChanges` filter, and raw consumers in Lists, Rewards Progress and Private Photo Access. |
 | `StartRead`, `FinishRead`                                               | Effect UI Query cache's `startFetch`, `replaceFetch` and `onFetchExit`, exercised with `ListCountdowns`.                                      |
+| `RetryRead`                                                             | Effect UI Query’s watched `refetchInterval` and `retryFailedRead` in the web queries.                                                         |
 | Trace projection                                                        | `householdChangesTrace` in `apps/web/test/household/household-changes-trace.ts`.                                                              |
 
 The file list lives in `apps/web/test/household/household-changes-spec.ts`.
@@ -235,4 +243,4 @@ After reviewing the covered behavior, record the SHA-256 printed by the
 fingerprint test, then run the tests again. It covers paths and contents
 and survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:21f6fdd8d807a47a902db7d1329420dbb8b28cfd366ea5627e900efd52a1c13f`
+**Covered fingerprint:** `sha256:f663fb1c2b364745ab4c2298af2ccc4a29717d85cca388c85131bddf2f231fa8`

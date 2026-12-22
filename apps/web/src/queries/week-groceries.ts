@@ -2,6 +2,7 @@ import { WeekGroceriesReview, WeekGroceriesReviewRequest } from "@fridgedoor/dom
 import { Effect, Predicate, Schema } from "effect";
 import { Query } from "effect/ui";
 import { MealsApi } from "../services/api.ts";
+import { retryFailedRead } from "./retry-failed-read.ts";
 
 export class GetWeekGroceries extends Query.Service<GetWeekGroceries>()("meals/GetWeekGroceries", {
   args: {
@@ -9,8 +10,9 @@ export class GetWeekGroceries extends Query.Service<GetWeekGroceries>()("meals/G
     listId: WeekGroceriesReviewRequest.fields.listId,
   },
   success: WeekGroceriesReview,
-  error: Schema.Literals(["missing", "unavailable"]),
+  error: Schema.Literals(["missing", "invalid", "unavailable"]),
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(
@@ -20,7 +22,11 @@ export class GetWeekGroceries extends Query.Service<GetWeekGroceries>()("meals/G
           dinners.reviewWeekGroceries({ payload: { ...args, pantryExcludedIds: [] } }).pipe(
             Effect.timeout("10 seconds"),
             Effect.mapError((error) =>
-              Predicate.isTagged("NotFound")(error) ? "missing" : "unavailable",
+              Predicate.isTagged("NotFound")(error)
+                ? "missing"
+                : Predicate.isTagged(error, "InvalidWeekGroceries")
+                  ? "invalid"
+                  : "unavailable",
             ),
           ),
     ),

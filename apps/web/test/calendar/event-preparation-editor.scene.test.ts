@@ -1,3 +1,6 @@
+import { SetPreparationCompletion } from "#components/preparation-items";
+import { CalendarReadFailed } from "#queries/calendar";
+import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { it } from "@effect/vitest";
 import {
   PreparationAvailable,
@@ -6,14 +9,16 @@ import {
   PreparationLink,
   PreparationUnlink,
 } from "@fridgedoor/domain/departure-preparation";
-import { Effect } from "effect";
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
-import { Locator } from "effect/ui/testing";
+import { Effect, Layer, Queue } from "effect";
+import { TestClock } from "effect/testing";
+import { HtmlLocator, HtmlPlay, HtmlScene } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { Story } from "effect/ui/testing";
 import {
   ChangeEventPreparation,
   EventPreparationEditorMessage as Message,
   EventPreparationEditorNoDeps,
+  RefreshEventPreparation,
 } from "../../src/calendar/event-preparation-editor.ts";
 
 const params = { calendarId: "home", uid: "practice" };
@@ -193,4 +198,60 @@ it.effect(
       scene.expect(link).toHaveAttribute("aria-disabled", "true");
       scene.expect(link).toHaveAttribute("aria-describedby", false);
     }),
+);
+
+it.effect("keeps the selected chore and read-only checklist through failed retries", () =>
+  Effect.gen(function* () {
+    const starts = yield* Queue.unbounded<void>();
+    let failing = false;
+
+    const layer = Layer.mergeAll(
+      GetDeparturePreparation.toLayer(() => Effect.succeed(checklist(initial, [linked]))),
+      ListPreparationChoices.toLayer(() =>
+        failing
+          ? Queue.offer(starts, undefined).pipe(
+              Effect.andThen(Effect.sleep("1 second")),
+              Effect.andThen(Effect.fail(new CalendarReadFailed())),
+            )
+          : Effect.succeed(choices(initial, [selected])),
+      ),
+      RefreshEventPreparation.layer,
+      ChangeEventPreparation.toLayer(() => Effect.die("The test does not write")),
+      SetPreparationCompletion.toLayer(() => Effect.die("The test does not write")),
+    );
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(EventPreparationEditorNoDeps, props);
+      const retry = HtmlLocator.role("button", { name: "Retry preparation" });
+
+      yield* play.expect(choice).toExist();
+      yield* play.change(choice, selectedKey);
+      yield* play.expect(link).toHaveAttribute("aria-disabled", false);
+
+      failing = true;
+      play.root.send(Message.ClickedRetryLoad());
+      yield* play.expect(link).toHaveAttribute("aria-disabled", "true");
+      yield* Queue.take(starts);
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(alert).toHaveText("Couldn’t load departure preparation.");
+      yield* play.focus(retry);
+
+      for (const next of [true, false]) {
+        yield* TestClock.adjust("5 seconds");
+        yield* Queue.take(starts);
+        yield* play.expect(alert).toHaveText("Couldn’t load departure preparation.");
+        yield* play.expect(retry).toHaveAttribute("disabled", false);
+        yield* play.expect(retry).toBeFocused();
+        yield* play.expect(choice).toHaveValue(selectedKey);
+        yield* play.expect(link).toHaveAttribute("aria-disabled", "true");
+        yield* TestClock.adjust("1 second");
+        failing = next;
+      }
+
+      yield* TestClock.adjust("5 seconds");
+      yield* play.expect(alert).toBeAbsent();
+      yield* play.expect(choice).toHaveValue(selectedKey);
+      yield* play.expect(link).toHaveAttribute("aria-disabled", false);
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(TestHost.layer())),
 );

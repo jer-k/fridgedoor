@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { SetupProgress } from "../household/setup-progress.ts";
 import { ListCalendars, ListEventOccurrences, type CalendarReadFailed } from "#queries/calendar";
 import { ListMembers } from "#queries/list-members";
@@ -651,7 +652,7 @@ export const CalendarSettingsNoDeps = Html.component({
           h.button
             .class("editor-button")
             .attr("type", "button")
-            .disabled(busy || calendars.waiting || membersResult.waiting)
+            .disabled(busy || readWaiting(calendars) || readWaiting(membersResult))
             .on("click", Message.ClickedRefreshCalendars())
             .children("Refresh calendars and owners"),
         draft === null
@@ -674,7 +675,7 @@ export const CalendarSettingsNoDeps = Html.component({
                   h.button
                     .class("editor-button")
                     .attr("type", "button")
-                    .disabled(calendars.waiting)
+                    .disabled(readWaiting(calendars))
                     .on("click", Message.ReviewedCalendarVersion({ version: current.version }))
                     .children("Keep my selection on this version"),
                 issue === "created" &&

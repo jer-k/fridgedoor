@@ -2,6 +2,7 @@ import { Countdown } from "@fridgedoor/domain/countdowns";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { CountdownsApi } from "../services/api.ts";
+import { retryFailedRead } from "./retry-failed-read.ts";
 
 export class CountdownsReadFailed extends Schema.TaggedError<
   CountdownsReadFailed,
@@ -12,6 +13,7 @@ export class ListCountdowns extends Query.Service<ListCountdowns>()("countdowns/
   success: Schema.Array(Countdown),
   error: CountdownsReadFailed,
   staleTime: 0,
+  refetchInterval: retryFailedRead,
 }) {
   static readonly layer = this.toLayer(
     Effect.map(

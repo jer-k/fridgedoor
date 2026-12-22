@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { MemberAvatar } from "#components/member-avatar";
 import { ReadTaskStreaks } from "#queries/task-board";
 import { Member } from "@fridgedoor/domain/members";
@@ -19,6 +20,7 @@ const isPersonal = Predicate.isTagged("Personal");
 
 const Message = UiSchema.TaggedEnum({
   ClickedRetry: {},
+  FinishedRetryRead: {},
   FocusedRetry: {},
   BlurredRetry: {},
   LoadedStreaks: {},
@@ -45,7 +47,7 @@ export const TaskStreaksNoDeps = Html.component({
     zoneVersion: Schema.optional(Schema.Natural),
     density: Schema.optional(Schema.Literal("wall")),
   }),
-  model: Schema.Struct({ retryFocused: Schema.Boolean }),
+  model: Schema.Struct({ retryFocused: Schema.Boolean, retrying: Schema.Boolean }),
   message: Message,
   restore: false,
   queries: {
@@ -67,12 +69,18 @@ export const TaskStreaksNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ retryFocused: false }),
+  init: () => ({ retryFocused: false, retrying: false }),
   update: {
     ClickedRetry: ($) =>
-      AsyncResult.isFailure($.queries.streaks) && !$.queries.streaks.waiting
-        ? $.run(RefreshTaskStreaks.make())
-        : $.model,
+      $.model.retrying
+        ? $.model
+        : $.evolve({ retrying: true }).run(
+            RefreshTaskStreaks.make().pipe(
+              Command.as(Message.FinishedRetryRead()),
+              Command.afterRefetch("30 seconds"),
+            ),
+          ),
+    FinishedRetryRead: ($) => $.evolve({ retrying: false }),
     WaitedForServerDay: ($) =>
       AsyncResult.isSuccess($.queries.streaks) &&
       !$.queries.streaks.waiting &&
@@ -95,9 +103,10 @@ export const TaskStreaksNoDeps = Html.component({
         Stream.tick("30 seconds").pipe(Stream.drop(1), Stream.as(Message.WaitedForServerDay())),
       ),
   ],
-  view: (h) => {
+  view: (h, { retrying }) => {
     const { target, density } = h.props;
     const { streaks } = h.queries;
+    const last = AsyncResult.getOrElse(streaks, () => undefined);
     const personal = isPersonal(target);
     const headingId = h.id("task-streaks-heading");
     const heading = personal ? h.h3 : h.h2;
@@ -156,26 +165,27 @@ export const TaskStreaksNoDeps = Html.component({
         h.p.class("task-streak-help").children("One personal chore marked done makes today count."),
         h.div
           .attrs({
-            "aria-busy": streaks.waiting ? "true" : undefined,
+            "aria-busy": readWaiting(streaks) ? "true" : undefined,
             "aria-live": personal ? "polite" : undefined,
           })
           .children(
-            AsyncResult.isSuccess(streaks)
-              ? streaks.value.today === h.props.day
-                ? rows(streaks.value.streaks)
-                : h.p("Waiting for the board and server dates to match…")
-              : streaks.waiting || AsyncResult.isInitial(streaks)
-                ? h.p("Loading chore streaks…")
-                : h.p.attr("role", "status").children("Couldn’t load chore streaks."),
+            last !== undefined &&
+              (last.today === h.props.day
+                ? rows(last.streaks)
+                : h.p("Waiting for the board and server dates to match…")),
+            AsyncResult.isInitial(streaks) && h.p("Loading chore streaks…"),
+            AsyncResult.isFailure(streaks) &&
+              h.p.attr("role", "status").children("Couldn’t load chore streaks."),
           ),
         AsyncResult.isFailure(streaks) &&
           h.button
             .class("editor-button")
-            .attrs({ type: "button", "aria-disabled": streaks.waiting ? "true" : undefined })
+            .attr("type", "button")
             .on("focus", Message.FocusedRetry())
             .on("blur", Message.BlurredRetry())
             .on("click", Message.ClickedRetry())
             .children("Retry streaks"),
+        retrying && h.p.attr("role", "status").children("Retrying chore streaks…"),
       );
   },
 });

@@ -1,3 +1,4 @@
+import { readWaiting } from "#queries/retry-failed-read";
 import { SectionHeader } from "#components/section-header";
 import { ListCountdowns } from "#queries/countdowns";
 import {
@@ -178,7 +179,7 @@ function ConflictReview(
                   Draft.guards.Delete(draft) ? "Review this countdown" : "Keep editing my draft",
                 ),
             ]
-          : result.waiting
+          : readWaiting(result)
             ? h.p.attr("role", "status").children("Loading the current version…")
             : h.button
                 .class("editor-button")
@@ -463,7 +464,7 @@ export const CountdownSettingsNoDeps = Html.component({
             h.p.class("editor-error").attr("role", "alert").children("Couldn’t load countdowns."),
             h.button
               .class("editor-button")
-              .disabled(countdowns.waiting)
+              .disabled(readWaiting(countdowns))
               .on("click", Message.ClickedReload())
               .children("Reload countdowns"),
           ),
