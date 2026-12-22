@@ -277,7 +277,8 @@ test("setup keeps the chosen ICS feed and defaults to the effective board zone @
   await expect(page.getByText("Couldn’t check for available ICS feeds.")).toBeVisible();
   await page.unroute(aliases);
   await page.route(aliases, (r) => r.fulfill({ json: [alias] }));
-  await button("Retry feed choices").click();
+  await button("Retry feed choices").press("Enter");
+  await expect(page.getByRole("group", { name: "ICS feeds" })).toBeFocused();
   await button("Add ICS subscription").click();
   const setup = page.getByRole("form", { name: "Add ICS subscription" });
   const feed = setup.getByRole("combobox", { name: "Feed" });
@@ -294,4 +295,48 @@ test("setup keeps the chosen ICS feed and defaults to the effective board zone @
   await setup.getByRole("button", { name: "Cancel" }).click();
   await button("Review setup").click();
   await expect(page.getByRole("link", { name: "Finish and open Today" })).toBeVisible();
+});
+
+test("guided member and time zone steps recover access in place without losing edits @phone", async ({
+  page,
+  adminHousehold,
+}) => {
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true });
+  await page.goto(adminHousehold + "/admin");
+  const name = page.getByRole("textbox", { name: "Household name" });
+  await name.fill("X");
+  await name.clear();
+  await button("Guided setup").click();
+  await expect(page.getByRole("link", { name: "Finish and open Today" })).toBeVisible();
+  await button(/^Family members/).click();
+  await button("Add member").click();
+  const member = page.getByRole("textbox", { name: "Name", exact: true });
+  await member.fill("Morgan");
+  await page.route(adminHousehold + "/api/members", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 401, json: new AdminRequired() })
+      : route.continue(),
+  );
+  await button("Save member").press("Enter");
+  await expect(page.getByText(/Refresh access in Household administration/)).toBeVisible();
+  await page.unroute(adminHousehold + "/api/members");
+  await page.route(
+    adminHousehold + "/api/admin",
+    (route) => route.fulfill({ status: 401, json: new AdminRequired() }),
+    { times: 1 },
+  );
+  await button("Refresh access").press("Enter");
+  await expect(button("Sign in again")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: /Add family members/ })).toBeFocused();
+  await expect(member).toHaveValue("Morgan");
+  await button("Save member").click();
+  await expect(button("Edit Morgan")).toBeVisible();
+  await button("Setup overview").click();
+  await button(/^Time zone/).click();
+  const zone = page.getByRole("combobox", { name: "Time zone" });
+  await zone.selectOption("Asia/Tokyo");
+  await button("Refresh access").press("Enter");
+  await expect(page.getByRole("heading", { name: /Set the time zone/ })).toBeFocused();
+  await expect(zone).toHaveValue("Asia/Tokyo");
 });

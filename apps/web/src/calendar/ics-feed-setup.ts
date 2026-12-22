@@ -1,3 +1,4 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { SetupProgress } from "../household/setup-progress.ts";
 import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
 import { ListIcsFeedAliases } from "#queries/list-ics-feed-aliases";
@@ -247,21 +248,39 @@ export const IcsFeedSetupNoDeps = Html.component({
     const canOpen = available && AsyncResult.isSuccess(aliasesResult);
 
     if (draft === null) {
-      return h.div.class("calendar-ics-setup").children(
+      const guide = h.reads.setup !== undefined;
+      const retry = guide && AsyncResult.isFailure(aliasesResult);
+      const container = h.div.class("calendar-ics-setup");
+
+      return (
+        guide
+          ? container
+              .attr("tabindex", "-1")
+              .attr("role", "group")
+              .attr("aria-label", "ICS feeds")
+              .onMount(KeepPanelFocus({ controls: retry ? ["retry"] : [] }))
+          : container
+      ).children(
+        guide &&
+          !available &&
+          AsyncResult.isSuccess(aliasesResult) &&
+          h.p.attr("role", "status").children("No ICS feeds are available."),
         subscribed &&
           h.p
             .ref(Feedback)
             .attr("role", "status")
             .attr("tabindex", "-1")
             .children("Subscription added."),
-        h.reads.setup !== undefined &&
-          AsyncResult.isFailure(aliasesResult) &&
+        retry &&
           h.div(
             h.p.attr("role", "alert").children("Couldn’t check for available ICS feeds."),
             h.button
               .class("editor-button")
               .attr("type", "button")
-              .on("click", Message.ClickedRefreshChoices())
+              .attr("aria-disabled", aliasesResult.waiting ? "true" : undefined)
+              .on("click", () =>
+                aliasesResult.waiting ? undefined : Message.ClickedRefreshChoices(),
+              )
               .children("Retry feed choices"),
           ),
         canOpen &&

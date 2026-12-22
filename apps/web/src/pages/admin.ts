@@ -174,7 +174,7 @@ export const AdminPageNoDeps = Html.component({
     FailedAccess: ($, { signIn }) => $.evolve({ phase: signIn ? "signIn" : "unavailable" }),
     LoadedHousehold: ($, { mode, household }) => {
       const { draft } = $.model;
-      const keep = draft !== null && draft.name.trim() !== household.name;
+      const keep = draft !== null && draft.name.trim() !== (household.name ?? "");
 
       return $.evolve({
         mode,
@@ -187,7 +187,10 @@ export const AdminPageNoDeps = Html.component({
       $.model.saved === null
         ? $.model
         : $.evolve({
-            draft: { name, version: $.model.draft?.version ?? $.model.saved.version },
+            draft:
+              name === "" && $.model.saved.name === null
+                ? null
+                : { name, version: $.model.draft?.version ?? $.model.saved.version },
             phase:
               $.model.phase === "saved" || $.model.phase === "failed" ? "editing" : $.model.phase,
           }),
@@ -230,9 +233,25 @@ export const AdminPageNoDeps = Html.component({
         const authorized = saved !== null && !loading && !signIn && phase !== "unavailable";
         const hint = h.id("name-hint");
         const retry = h.id("admin-retry");
+        const heading = h.id("setup-heading");
+
+        const refresh = h.button
+          .key("refresh")
+          .class("editor-button")
+          .attr("type", "button")
+          .id(retry)
+          .attr("aria-disabled", loading || saving ? "true" : undefined)
+          .on("click", Message.RequestedAccess())
+          .children(signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access");
 
         return h.div
           .class("settings-page admin-page")
+          .onMount(
+            KeepPanelFocus({
+              controls: authorized ? ["name"] : [],
+              fallbackId: authorized && guide !== null ? heading : retry,
+            }),
+          )
           .attr("data-density", h.props.wall ? "wall" : undefined)
           .children(
             h.h1("Household administration"),
@@ -255,6 +274,7 @@ export const AdminPageNoDeps = Html.component({
                     .children("Guided setup")
                 : h.h2
                     .key("step")
+                    .id(heading)
                     .ref(guideHeading)
                     .attr("tabindex", "-1")
                     .class("setup-title")
@@ -278,7 +298,6 @@ export const AdminPageNoDeps = Html.component({
               .key("household-name")
               .attr("hidden", authorized && guide !== null && guide !== "name" ? "" : undefined)
               .class("settings-panel")
-              .onMount(KeepPanelFocus({ controls: authorized ? ["name"] : [], fallbackId: retry }))
               .on("submit", Message.SubmittedName())
               .children(
                 mode === "disabled" &&
@@ -352,16 +371,7 @@ export const AdminPageNoDeps = Html.component({
                         ),
                   ),
                 h.div.class("editor-actions").children(
-                  h.button
-                    .key("refresh")
-                    .class("editor-button")
-                    .attr("type", "button")
-                    .id(retry)
-                    .attr("aria-disabled", loading || saving ? "true" : undefined)
-                    .on("click", Message.RequestedAccess())
-                    .children(
-                      signIn ? "Sign in again" : saved === null ? "Retry access" : "Refresh access",
-                    ),
+                  (!authorized || guide === null || guide === "name") && refresh,
                   phase === "review" &&
                     h.button
                       .key("keep")
@@ -454,6 +464,7 @@ export const AdminPageNoDeps = Html.component({
                 .key("step-controls")
                 .class("editor-actions setup-actions")
                 .children(
+                  (guide === "members" || guide === "zone") && refresh,
                   guide !== "calendars" &&
                     h.button
                       .class("editor-button")

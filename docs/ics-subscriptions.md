@@ -2,8 +2,8 @@
 
 In **Settings → Calendars**, choose **Add ICS subscription** when the server
 has provisioned feeds. Choose a feed by label and select a household member or
-**No owner**. The time zone starts with your device’s zone and is used for
-event times that come without a zone. Review your choices and select
+**No owner**. Event times without a zone use the selection in this form.
+It starts with the household time zone, or this device’s zone when none is set. Review your choices and select
 **Subscribe** to download the first snapshot.
 
 If the server’s reply is interrupted, **Retry subscription** sends the same
@@ -14,7 +14,8 @@ while you’re setting it up, refresh the choices or select another feed.
 ## Recover an existing subscription
 
 In **Settings → Calendars**, an ICS subscription shows its current sync status
-and the last successful sync in your device’s time zone. **Refresh now** makes
+and the last successful sync in the household time zone, or this device’s
+zone when none is set. **Refresh now** makes
 one server-side attempt using the saved feed address. A failure keeps the saved
 events available for everyday use. When the feed is reachable again, choose
 **Refresh now** to recover. A manual refresh also works when automatic sync is
