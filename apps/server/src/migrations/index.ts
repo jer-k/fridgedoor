@@ -1,3 +1,4 @@
+import { migrateDisplayPairing } from "../displays/pairing-migration.ts";
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
@@ -578,4 +579,5 @@ export const migrations = {
     )`;
     yield* sql`INSERT INTO ${table} (singleton, name, version) VALUES (1, NULL, 0)`;
   }),
+  "34_display_pairing": migrateDisplayPairing,
 };

@@ -43,12 +43,17 @@ export type NamedDisplay = typeof NamedDisplay.Type;
 export const PairingChallenge = Schema.Struct({
   code: Schema.Redacted(Schema.String),
   expiresAt: Schema.Natural,
+  remainingMs: Schema.Natural,
 });
 
 /** Status for the browser holding the matching proof. No secret is returned on reconnect. */
 export const PairingStatus = Schema.Union([
   Schema.Struct({ state: Schema.Literal("unlinked") }),
-  Schema.Struct({ state: Schema.Literal("pending"), expiresAt: Schema.Natural }),
+  Schema.Struct({
+    state: Schema.Literal("pending"),
+    expiresAt: Schema.Natural,
+    remainingMs: Schema.Natural,
+  }),
   Schema.Struct({ state: Schema.Literal("linked"), linkId: DisplayId, name: DisplayName }),
 ]);
 
@@ -62,8 +67,11 @@ export class PairingLimited extends Schema.TaggedError<
 >()("PairingLimited", {}) {}
 
 const conflict = Conflict.pipe(HttpApiSchema.status(409));
+
 const limited = PairingLimited.pipe(HttpApiSchema.status(429));
+
 const unavailable = DatabaseUnavailable.pipe(HttpApiSchema.status(503));
+
 const strict = { onExcessProperty: "error", reportInput: false } as const;
 
 /** Pairing is enabled only with administration and needs an intentional same-origin request. */

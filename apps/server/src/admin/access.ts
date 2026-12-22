@@ -1,3 +1,4 @@
+import { PairingGate } from "@fridgedoor/domain/display-pairing";
 import {
   AdminForbidden,
   AdminGate,
@@ -72,7 +73,8 @@ export const AdminGateLive = Layer.effect(
       basic: (response, { credential, group, endpoint }) =>
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
-          const administration = group.identifier === "admin";
+          const administration =
+            group.identifier === "admin" || group.identifier === "namedDisplays";
           const write = endpoint.method !== "GET";
 
           yield* HttpEffect.appendPreResponseHandler((_request, resolved) =>
@@ -89,7 +91,7 @@ export const AdminGateLive = Layer.effect(
             config.mode === "protected" &&
             !(yield* config.accepts(credential.username, credential.password))
           ) {
-            if (!write)
+            if (!write && group.identifier === "admin")
               yield* HttpEffect.appendPreResponseHandler((_request, resolved) =>
                 Effect.succeed(
                   HttpServerResponse.setHeader(
@@ -108,5 +110,25 @@ export const AdminGateLive = Layer.effect(
           return yield* response;
         }),
     }),
+  ),
+);
+
+export const PairingGateLive = Layer.effect(
+  PairingGate,
+  Effect.map(AdminConfiguration, ({ mode }) =>
+    PairingGate.of((response) =>
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+
+        yield* HttpEffect.appendPreResponseHandler((_request, resolved) =>
+          Effect.succeed(HttpServerResponse.setHeader(resolved, "cache-control", "no-store")),
+        );
+
+        if ((mode !== "protected" && mode !== "demo") || !deliberateWrite(request.headers))
+          return yield* new AdminForbidden();
+
+        return yield* response;
+      }),
+    ),
   ),
 );

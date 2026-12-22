@@ -4,7 +4,7 @@ import { Layer } from "effect";
 import { HttpServer, type HttpClient } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import type { SqlClient } from "effect/sql";
-import { AdminConfiguration, AdminGateLive } from "./admin/access.ts";
+import { AdminConfiguration, AdminGateLive, PairingGateLive } from "./admin/access.ts";
 import { AdminHandlers } from "./admin/api.ts";
 import { AdminStore } from "./admin/store.ts";
 import { AllowancesHandlers } from "./allowances/api.ts";
@@ -28,6 +28,8 @@ import { DinnersHandlers, MealsHandlers } from "./dinners/api.ts";
 import { WeekGroceriesService } from "./dinners/groceries-service.ts";
 import { WeekGroceriesStore } from "./dinners/groceries-store.ts";
 import { DinnerStore } from "./dinners/store.ts";
+import { DisplayPairingHandlers, NamedDisplaysHandlers } from "./displays/pairing-api.ts";
+import { DisplayPairingStore } from "./displays/pairing-store.ts";
 import { DisplaysHandlers } from "./displays/api.ts";
 import { DisplayAppearanceStore } from "./displays/appearance.ts";
 import { NightScheduleStore } from "./displays/night-schedules.ts";
@@ -85,13 +87,22 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     DinnersHandlers,
     MealsHandlers,
     DisplaysHandlers,
+    DisplayPairingHandlers,
+    NamedDisplaysHandlers,
     CountdownsHandlers,
     WeatherHandlers,
     KitchenTimersHandlers,
     AnnouncementsHandlers,
     HttpServer.layerServices,
   ]),
-  Layer.provide([AdminGateLive, AdminStore.layer, CalendarService.layer, ReminderService.layer]),
+  Layer.provide([
+    PairingGateLive,
+    DisplayPairingStore.layer,
+    AdminGateLive,
+    AdminStore.layer,
+    CalendarService.layer,
+    ReminderService.layer,
+  ]),
   Layer.provide(ReminderStore.layer),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(DeparturePreparationStore.layer),
