@@ -6,6 +6,7 @@ const StoredProof = Schema.Struct({
   token: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u)),
   generation: Schema.String,
   startingUntil: Schema.Natural,
+  unconfirmedUntil: Schema.Natural,
 });
 
 const isStored = Schema.is(StoredProof);
@@ -14,6 +15,7 @@ export interface PairingProof {
   readonly token: Redacted.Redacted<string>;
   readonly generation: string;
   readonly startingUntil: number;
+  readonly unconfirmedUntil: number;
 }
 
 type Edit = (current: PairingProof | null) => PairingProof | null;
@@ -106,5 +108,6 @@ export function beginPairing(current: PairingProof | null, now: number): Pairing
     token: current?.token ?? Redacted.make(Hex.encode(crypto.getRandomValues(new Uint8Array(32)))),
     generation: Hex.encode(crypto.getRandomValues(new Uint8Array(16))),
     startingUntil: now + 15_000,
+    unconfirmedUntil: now + 300_000,
   };
 }

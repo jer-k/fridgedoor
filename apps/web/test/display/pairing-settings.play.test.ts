@@ -195,7 +195,7 @@ it.effect(
 );
 
 it.effect("recovers a new link on the same display after a stale unlink", () => {
-  const proof = { ...beginPairing(null, 0), startingUntil: 0 };
+  const proof = { ...beginPairing(null, 0), unconfirmedUntil: 0, startingUntil: 0 };
 
   const api = fixture(
     [
@@ -219,6 +219,7 @@ it.effect("recovers a new link on the same display after a stale unlink", () => 
 it.effect("reports presence quietly every 90 seconds and stops sending once unlinked", () => {
   const api = fixture([Response.json(linked), lost(), Response.json({ state: "unlinked" })], {
     ...beginPairing(null, 0),
+    unconfirmedUntil: 0,
     startingUntil: 0,
   });
 
@@ -234,7 +235,7 @@ it.effect("reports presence quietly every 90 seconds and stops sending once unli
 });
 
 it.effect("keeps a newer tab’s proof when an older status reply reports unlinked", () => {
-  const prior = { ...beginPairing(null, 0), startingUntil: 0 };
+  const prior = { ...beginPairing(null, 0), unconfirmedUntil: 0, startingUntil: 0 };
   const newer = beginPairing(prior, 1);
 
   const api = fixture(
@@ -267,7 +268,7 @@ it.effect("never requests or restores a code on reload and explains a limited ro
       Response.json(new PairingLimited(), { status: 429 }),
       Response.json(pending),
     ],
-    { ...beginPairing(null, 0), startingUntil: 0 },
+    { ...beginPairing(null, 0), unconfirmedUntil: 0, startingUntil: 0 },
   );
 
   return Effect.gen(function* () {
@@ -298,5 +299,58 @@ it.effect("keeps the active code visible through a limited rotation and the next
     yield* TestClock.adjust("4 seconds");
     yield* play.expect(code).toExist();
     yield* play.expect(Locator.text("Too many pairing attempts")).toExist();
+  }).pipe(Effect.provide(api.layer));
+});
+
+it.effect("keeps an expired code expired if rotation and status both fail", () => {
+  const api = fixture([
+    Response.json({ code: "ABCD2345", expiresAt: 3000, remainingMs: 3000 }),
+    lost(),
+    lost(),
+  ]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Settings, { id, demo: false });
+    yield* play.click(start);
+    yield* TestClock.adjust("3 seconds");
+    yield* play.expect(Locator.text("Pairing code expired")).toExist();
+    yield* play.click(rotate);
+    yield* play.expect(Locator.text("Couldn’t confirm pairing")).toExist();
+    yield* play.expect(Locator.text("Pairing code expired")).toExist();
+    yield* play.expect(Locator.text("Waiting for approval")).toBeAbsent();
+    yield* play.expect(code).toBeAbsent();
+  }).pipe(Effect.provide(api.layer));
+});
+
+it.effect("hides a possibly replaced code until a rotation is confirmed", () => {
+  const api = fixture([challenge(), lost(), lost()]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Settings, { id, demo: false });
+    yield* play.click(start);
+    yield* play.expect(code).toExist();
+    yield* play.click(rotate);
+    yield* play.expect(Locator.text("Couldn’t confirm pairing")).toExist();
+    yield* play.expect(code).toBeAbsent();
+  }).pipe(Effect.provide(api.layer));
+});
+
+it.effect("reuses proof when a start can still commit after an unlinked read", () => {
+  const api = fixture([
+    lost(),
+    Response.json({ state: "unlinked" }),
+    Response.json({ state: "unlinked" }),
+    challenge(),
+  ]);
+
+  return Effect.gen(function* () {
+    const client = yield* DisplayPairingClient;
+    yield* client.request(id, { action: "start" });
+    yield* TestClock.adjust("20 seconds");
+    yield* client.request(id, { action: "status" });
+    const reply = yield* client.request(id, { action: "start" });
+    expect(reply.status?.state).toBe("pending");
+    expect(api.tokens).toHaveLength(4);
+    expect(new Set(api.tokens).size).toBe(1);
   }).pipe(Effect.provide(api.layer));
 });

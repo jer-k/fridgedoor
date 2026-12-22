@@ -52,6 +52,8 @@ function received(model: typeof Model.Type, result: typeof PairingResult.Type): 
   const pending = status?.state === "pending";
   const sameCode = pending && status.expiresAt === model.challenge?.expiresAt;
 
+  const confirmed = !model.saving || result.status !== null || result.issue === "limited";
+
   const expired =
     (status?.state === "unlinked" && (model.expired || model.status?.state === "pending")) ||
     (pending &&
@@ -62,7 +64,8 @@ function received(model: typeof Model.Type, result: typeof PairingResult.Type): 
   return {
     status,
     challenge:
-      result.challenge ?? (sameCode && result.issue !== "changed" ? model.challenge : null),
+      result.challenge ??
+      (sameCode && confirmed && result.issue !== "changed" ? model.challenge : null),
     confirming:
       status?.state === "linked" && status.linkId === model.confirming ? model.confirming : null,
     issue: result.issue ?? (pending && model.issue === "limited" ? "limited" : null),
@@ -141,7 +144,7 @@ export const PairingSettingsNoDeps = Html.component({
     ClickedGetCode: ($) =>
       $.model.saving || $.model.status?.state === "linked"
         ? $.model
-        : $.evolve({ saving: true, issue: null, expired: false }).run(
+        : $.evolve({ saving: true, issue: null }).run(
             RequestPairing.make({ id: $.props.id, request: { action: "start" } }),
           ),
     ClickedRetry: ($) =>
@@ -211,22 +214,27 @@ export const PairingSettingsNoDeps = Html.component({
         pending &&
           !expired &&
           !saving &&
-          h.div
-            .attr("role", "status")
-            .children(
-              code !== null
-                ? [
-                    h.p("Enter this code in household administration on your other device."),
-                    h.strong.class("pairing-code").children(`${code.slice(0, 4)} ${code.slice(4)}`),
-                  ]
-                : h.p("Waiting for approval. If you don’t have the code, request a new one."),
-              h.p(
-                status.remainingMs <= 60_000
-                  ? "Code expires in under a minute."
-                  : `Code expires in about ${Math.ceil(status.remainingMs / 60_000)} minutes.`,
+          h.div.children(
+            h.div
+              .attr("role", "status")
+              .children(
+                code !== null
+                  ? [
+                      h.p("Enter this code in household administration on your other device."),
+                      h.strong
+                        .class("pairing-code")
+                        .children(`${code.slice(0, 4)} ${code.slice(4)}`),
+                    ]
+                  : h.p("Waiting for approval. If you don’t have the code, request a new one."),
               ),
+            h.p(
+              status.remainingMs <= 60_000
+                ? "Code expires in under a minute."
+                : `Code expires in about ${Math.ceil(status.remainingMs / 60_000)} minutes.`,
             ),
+          ),
         expired &&
+          !saving &&
           h.p
             .attr("role", "status")
             .children("Pairing code expired. Request a new code to try again."),

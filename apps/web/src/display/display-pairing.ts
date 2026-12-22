@@ -55,7 +55,8 @@ const make = Effect.gen(function* () {
     let busy = false;
 
     const proof = yield* store.change(id, (current) => {
-      busy = current !== null && current.startingUntil > now;
+      busy =
+        current !== null && current.startingUntil > now && current.startingUntil <= now + 30_000;
 
       return action.action === "start" && !busy ? beginPairing(current, now) : current;
     });
@@ -73,7 +74,13 @@ const make = Effect.gen(function* () {
       );
 
       const current = yield* store.change(id, (saved) =>
-        saved?.generation === proof.generation ? { ...saved, startingUntil: 0 } : saved,
+        saved?.generation === proof.generation
+          ? {
+              ...saved,
+              startingUntil: 0,
+              unconfirmedUntil: Result.isSuccess(reply) ? 0 : saved.unconfirmedUntil,
+            }
+          : saved,
       );
 
       if (current?.generation !== proof.generation) return yield* Effect.fail("changed" as const);
@@ -120,11 +127,20 @@ const make = Effect.gen(function* () {
       Effect.mapError((error) => issue ?? failure(error)),
     );
 
-    const current = yield* store.change(id, (saved) =>
-      status.state === "unlinked" && saved?.generation === proof.generation && !busy ? null : saved,
-    );
+    const current = yield* store.change(id, (saved) => {
+      if (saved?.generation !== proof.generation || busy) return saved;
 
-    if (status.state === "unlinked" ? current !== null : current?.generation !== proof.generation)
+      if (status.state !== "unlinked")
+        return saved.unconfirmedUntil === 0 ? saved : { ...saved, unconfirmedUntil: 0 };
+
+      return saved.unconfirmedUntil > now && saved.unconfirmedUntil <= now + 315_000 ? saved : null;
+    });
+
+    if (
+      current === null
+        ? status.state !== "unlinked"
+        : current.generation !== proof.generation || (busy && status.state === "unlinked")
+    )
       return yield* Effect.fail("changed" as const);
 
     const recovered =
