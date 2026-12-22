@@ -20,8 +20,11 @@ or remove links, so use sample data only.
 
 Reloading Settings hides the code. If approval hasn't happened, choose
 **Get new pairing code**. A new code replaces the previous one. A pending
-request belongs to one browser. If the browser loses its stored proof, wait
-for the old code to expire. Attempts share a household limit.
+request belongs to one browser. Another tab clears a replaced code after it
+checks the current pairing status. When a start response arrives late,
+Settings shortens the displayed lifetime to account for the time spent
+waiting. If the browser loses its stored proof, wait for the old code to
+expire. Attempts share a household limit.
 
 ## Edit or remove a link
 
@@ -90,4 +93,10 @@ A 409 means the code, proof, link or revision no longer matches. Refresh
 before deciding what to do next. A 429 means the installation has reached
 16 starts or 10 approval attempts in a one-minute window, or 32 pending
 displays. Invalid guesses count. Wait before trying again. New starts remove
-expired entries. The server rejects expired codes even before cleanup.
+expired entries. Approval checks expiry against the server clock after any
+wait for the pending row, even before cleanup.
+
+A named display edit publishes a household change when it writes a
+preferences row. A name-only edit that already has those saved preferences
+is quiet. Starting, approving, listing, reporting presence and either kind
+of unlink are quiet. Rejected requests publish no household change.

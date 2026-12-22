@@ -59,8 +59,15 @@ function received(
   const status = result.status ?? model.status;
   const pending = status?.state === "pending";
   const sameCode = pending && status.expiresAt === model.challenge?.expiresAt;
+  const sameGeneration = result.generation === null || result.generation === model.generation;
+  const limitedStart = started && result.issue === "limited";
+  const confirmed = !started || result.status !== null || limitedStart;
 
-  const confirmed = !started || result.status !== null || result.issue === "limited";
+  const challenge =
+    result.challenge ??
+    (sameCode && confirmed && result.issue !== "changed" && (sameGeneration || limitedStart)
+      ? model.challenge
+      : null);
 
   const expired =
     (status?.state === "unlinked" && (model.expired || model.status?.state === "pending")) ||
@@ -71,9 +78,8 @@ function received(
 
   return {
     status,
-    challenge:
-      result.challenge ??
-      (sameCode && confirmed && result.issue !== "changed" ? model.challenge : null),
+    challenge,
+    generation: challenge === null ? null : (result.generation ?? model.generation),
     confirming:
       status?.state === "linked" && status.linkId === model.confirming ? model.confirming : null,
     issue: result.issue ?? (pending && model.issue === "limited" ? "limited" : null),
@@ -102,13 +108,14 @@ export const PairingSettingsNoDeps = Html.component({
     $.set({
       status: null,
       challenge: null,
+      generation: null,
       issue: null,
       saving: true,
       confirming: null,
       expired: false,
     }).run(RequestPairing.make({ id: $.props.id, request: { action: "status" } })),
   subscriptions: ({ props, model }) => {
-    const { status, saving, issue } = model;
+    const { status, challenge, saving, issue } = model;
     const pending = status?.state === "pending";
 
     const retry = issue === "unavailable" || issue === "changed";
@@ -136,7 +143,7 @@ export const PairingSettingsNoDeps = Html.component({
         !model.expired &&
         Subscription.make(
           "ExpirePairingCode",
-          [status.expiresAt, status.remainingMs] as const,
+          [status.expiresAt, challenge?.remainingMs ?? status.remainingMs] as const,
           ([expiresAt, remainingMs]) =>
             Stream.fromEffect(
               Effect.gen(function* () {

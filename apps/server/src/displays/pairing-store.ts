@@ -156,12 +156,24 @@ const make = Effect.gen(function* () {
     function* ({ code, name }: { code: Redacted.Redacted<string>; name: string }) {
       const compact = Redacted.value(code).replace(/[\s-]/gu, "").toUpperCase();
       const codeHash = yield* hash(compact);
-      const now = yield* reserve("approve");
+      yield* reserve("approve");
+
+      const lock = sql.onDialectOrElse({
+        pg: () => sql` FOR UPDATE`,
+        orElse: () => sql``,
+      });
+
+      const [pending] = yield* sql<{ display_id: string }>`
+        SELECT display_id FROM ${links} WHERE code_hash = ${codeHash}${lock}`;
+
+      if (pending === undefined) return null;
+
+      const now = yield* Clock.currentTimeMillis;
 
       const [row] = yield* sql<LinkedRow>`
         UPDATE ${links} SET name = ${name}, link_id = ${SecureRandom.uuidV4Unsafe()},
           code_hash = NULL, expires_at = NULL, revision = 1
-        WHERE code_hash = ${codeHash} AND expires_at > ${now} AND link_id IS NULL
+        WHERE display_id = ${pending.display_id} AND expires_at > ${now} AND link_id IS NULL
         RETURNING display_id, link_id, name, revision, last_seen`;
 
       return row === undefined ? null : yield* read(row);

@@ -102,12 +102,15 @@ export class PairingProofStore extends Context.Service<
   });
 }
 
+/** Covers the start, status, and fallback start timeouts and the IndexedDB transactions between them. */
+export const pairingStartLeaseMs = 40_000;
+
 /** Each explicit start claims a new generation even when rotating the same token. */
 export function beginPairing(current: PairingProof | null, now: number): PairingProof {
   return {
     token: current?.token ?? Redacted.make(Hex.encode(crypto.getRandomValues(new Uint8Array(32)))),
     generation: Hex.encode(crypto.getRandomValues(new Uint8Array(16))),
-    startingUntil: now + 15_000,
+    startingUntil: now + pairingStartLeaseMs,
     unconfirmedUntil: now + 300_000,
   };
 }
