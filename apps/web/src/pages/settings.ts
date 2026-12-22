@@ -16,6 +16,7 @@ import webPackage from "../../package.json" with { type: "json" };
 import { AppearanceSettings } from "../display/appearance-settings.ts";
 import { DisplaySettings } from "../display/display-settings.ts";
 import { NightScheduleSettings } from "../display/night-schedule-settings.ts";
+import { PairingSettings } from "../display/pairing-settings.ts";
 import { PrivatePhotoSettings } from "../display/private-photo-settings.ts";
 import { ScreensaverSettings } from "../display/screensaver-settings.ts";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
@@ -135,6 +136,20 @@ export const SettingsPageNoDeps = Html.component({
           unavailable: h.props.appearanceUnavailable === true,
         },
       }),
+      (mode === "demo" || mode === "protected") &&
+        (h.props.displayId
+          ? PairingSettings(h, {
+              key: h.props.displayId,
+              props: { id: h.props.displayId, demo: mode === "demo" },
+            })
+          : h.props.appearanceUnavailable &&
+            h.section
+              .class("settings-panel")
+              .children(
+                h.h2("Display pairing"),
+                mode === "demo" && h.p("Public demo. Use sample data only."),
+                h.p("Pairing needs browser storage. Allow site data on this device and reload."),
+              )),
       h.section.class("settings-panel").children(
         h.h2("About"),
         h.p.attr("role", "status").children(

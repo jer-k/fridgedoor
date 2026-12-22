@@ -53,7 +53,7 @@ const make = Effect.gen(function* () {
           : yield* sql<DisplayRow>`
             UPDATE ${table}
             SET version = version + 1, launch = ${launch}, density = ${density}, wall_idle_return = ${idle}
-            WHERE id = ${id} AND version = ${version}
+            WHERE id = ${id} AND version = ${version} AND version < 2147483647
               AND (launch <> ${launch} OR density <> ${density} OR wall_idle_return <> ${idle})
             RETURNING id, version, launch, density, wall_idle_return
           `;
@@ -64,13 +64,13 @@ const make = Effect.gen(function* () {
 
       return row;
     },
-    sql.withTransaction,
     Effect.mapError(() => new DatabaseUnavailable()),
   );
 
-  const update = Effect.fnUntraced(function* (
+  const save = Effect.fnUntraced(function* (
     id: string,
     { version, ...details }: typeof DisplayWrite.Type,
+    allowReplay: boolean,
   ) {
     const row = yield* write(id, version, details);
 
@@ -80,7 +80,7 @@ const make = Effect.gen(function* () {
 
     if (
       current.version > 0 &&
-      (version === current.version || version === current.version - 1) &&
+      (version === current.version || (allowReplay && version === current.version - 1)) &&
       current.launch === details.launch &&
       current.density === details.density &&
       current.wallIdleReturn === details.wallIdleReturn
@@ -90,7 +90,15 @@ const make = Effect.gen(function* () {
     return yield* new Conflict({ id });
   });
 
-  return { get, update };
+  const update = (id: string, input: typeof DisplayWrite.Type) =>
+    save(id, input, true).pipe(
+      sql.withTransaction,
+      Effect.catchTag("SqlError", () => Effect.fail(new DatabaseUnavailable())),
+    );
+
+  const updateReviewed = (id: string, input: typeof DisplayWrite.Type) => save(id, input, false);
+
+  return { get, update, updateReviewed };
 });
 
 export class DisplayStore extends Context.Service<DisplayStore, Effect.Success<typeof make>>()(

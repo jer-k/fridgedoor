@@ -9,6 +9,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { DisplayAppearanceClient, readCachedAppearance } from "./display-appearance.ts";
+import { DisplayPairingClient } from "./display-pairing.ts";
 import { DisplayClient, ensureDisplayId, readDisplayId } from "./display-preferences.ts";
 
 const Message = UiSchema.TaggedEnum({
@@ -50,7 +51,11 @@ export const DisplayAppearanceScope = Html.component({
 
     return { id, cached: id === null ? null : readCachedAppearance(id), resolved: false };
   },
-  subscriptions: () => [
+  subscriptions: ({ model }) => [
+    model.id !== null &&
+      Subscription.make("ReportDisplayPresence", model.id, (id) =>
+        Stream.unwrap(Effect.map(DisplayPairingClient, (client) => client.presence(id))),
+      ),
     Subscription.make(
       "ObserveAppearanceDisplay",
       Stream.unwrap(
@@ -94,6 +99,7 @@ export const DisplayAppearanceScope = Html.component({
   },
 });
 
-export const displayAppearanceScopeLayer = GetDisplayAppearance.layer.pipe(
-  Layer.provide(DisplayAppearanceClient.layer),
+export const displayAppearanceScopeLayer = Layer.merge(
+  GetDisplayAppearance.layer.pipe(Layer.provide(DisplayAppearanceClient.layer)),
+  DisplayPairingClient.layer,
 );

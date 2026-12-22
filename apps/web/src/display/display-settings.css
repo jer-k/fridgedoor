@@ -109,3 +109,18 @@
 .settings-panel.display-settings [role="alert"] {
   color: var(--fd-orchard-warning);
 }
+
+.pairing-settings {
+  overflow-wrap: anywhere;
+}
+
+.pairing-settings .pairing-code {
+  font-family: ui-monospace, monospace;
+  font-size: clamp(1.5rem, 7vw, 2.25rem);
+  letter-spacing: 0.06em;
+  overflow-wrap: normal;
+}
+
+.pairing-settings .editor-button {
+  max-inline-size: 100%;
+}

@@ -63,13 +63,18 @@ Hiding **Announcements** removes its card and posting shortcut from Today.
 If someone changes the layout while either dialog is open, you can keep
 working in that dialog until you close it.
 
+## Manage displays from a phone
+
+Use [display pairing](display-pairing.md) to name a wall display and edit its
+Home preferences without signing in on the wall.
+
 ## Direct API access
 
 Copy the **Display ID** shown in Settings to manage that browser from a
 direct client. A client managing its own installation can generate a
 lowercase UUIDv4 and retain it locally. Browser IDs are scoped to the
 browser profile and site origin. The ID identifies a row in the household
-database. It carries no authentication, and the API has no display list.
+database. It carries no authentication. Only approved links appear in the administrator’s display list.
 
 Read the current settings before writing. A valid ID with no saved record
 returns the defaults with version `0`.

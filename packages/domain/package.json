@@ -15,6 +15,7 @@
     "./countdowns": "./src/countdowns.ts",
     "./departure-preparation": "./src/departure-preparation.ts",
     "./dinners": "./src/dinners.ts",
+    "./display-pairing": "./src/display-pairing.ts",
     "./displays": "./src/displays.ts",
     "./google": "./src/google.ts",
     "./health": "./src/health.ts",

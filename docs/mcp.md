@@ -190,9 +190,15 @@ typed clients before reading or saving the expanded layout. See [Today layout AP
 
 ### Excluded API endpoints
 
+Existing display tools still use the public display ID on the trusted LAN.
+[Display pairing](display-pairing.md) stays between the browser and the
+administrator. Never give a code, browser token or login to an MCP client.
+
 | Endpoint IDs                                                                                                               | Reason                                           |
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `admin.access`, `admin.get`, `admin.update`                                                                                | Installation administration and credentials      |
+| `displayPairing.start`, `displayPairing.status`, `displayPairing.unlink`                                                   | Browser proof and pairing codes                  |
+| `namedDisplays.list`, `namedDisplays.approve`, `namedDisplays.update`, `namedDisplays.unlink`                              | Administrator credentials and display links      |
 | `google.startAuthorization`, `google.completeAuthorization`                                                                | Browser OAuth flow and authorization credentials |
 | `google.listAccounts`, `google.connect`, `google.disconnect`, `caldav.listAccounts`, `caldav.connect`, `caldav.disconnect` | Account management and credentials               |
 | `google.listCalendars`, `caldav.listCalendars`                                                                             | Require account IDs that tools cannot discover   |

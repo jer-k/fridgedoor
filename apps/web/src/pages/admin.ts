@@ -9,6 +9,7 @@ import { SetupProgress, SetupStep } from "../household/setup-progress.ts";
 import { HouseholdSettings } from "../household/household-settings.ts";
 import { HouseholdTimeZoneSettings } from "../household/household-time-zone-settings.ts";
 import { HouseholdTimeZoneState } from "../household/household-time-zone-scope.ts";
+import { NamedDisplays } from "../household/named-displays.ts";
 import { AdminApi } from "../services/api.ts";
 import "./settings.css";
 
@@ -458,6 +459,11 @@ export const AdminPageNoDeps = Html.component({
                       }),
                     ),
                 ),
+            saved !== null &&
+              h.div
+                .key("displays")
+                .attr("hidden", authorized && guide === null ? undefined : "")
+                .children(NamedDisplays(h, {})),
             authorized &&
               step !== null &&
               h.div

@@ -8,6 +8,7 @@ import { ChangesGroup } from "./changes.ts";
 import { CountdownsGroup } from "./countdowns.ts";
 import { DeparturePreparationGroup } from "./departure-preparation.ts";
 import { DinnersGroup, MealsGroup } from "./dinners.ts";
+import { DisplayPairingGroup, NamedDisplaysGroup } from "./display-pairing.ts";
 import { DisplaysGroup } from "./displays.ts";
 import { GoogleGroup } from "./google.ts";
 import { SystemGroup } from "./health.ts";
@@ -45,6 +46,8 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   DinnersGroup,
   MealsGroup,
   DisplaysGroup,
+  DisplayPairingGroup,
+  NamedDisplaysGroup,
   RemindersGroup,
   CountdownsGroup,
   WeatherGroup,

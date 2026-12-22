@@ -35,6 +35,8 @@ export type ApiFailure =
 
 const advice = new Map(
   Object.entries({
+    PairingLimited:
+      "Wait one minute and retry pairing in the browser. Never request a pairing code or token.",
     AdminRequired:
       "Ask the administrator to make this change in a browser at /admin. Never request credentials or retry through MCP.",
     AdminForbidden:
