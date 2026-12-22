@@ -20,15 +20,15 @@ export interface SectionOptions<M, C extends View.Children<M>, R = never> {
 
 /**
  * A named part of a page that holds cards or lists. Use it under a page's
- * title to group them; use a card when the group needs its own surface.
+ * title to group them; use a card when the group needs its own surface. The
+ * header is as tall as a control even without an `action`, so titles in
+ * neighboring sections line up.
  */
 export const Section = <M, const C extends View.Children<M>, R = never>(
   h: Html.H<M>,
   options: SectionOptions<M, C, R>,
 ): View.Element<M, R | View.Requirements<C[number]>> => {
   const { action, children, detail, title } = options;
-  const hasAction = action !== undefined;
-  const overhang = hasAction && detail === undefined;
 
   const root = h.section
     .class(
@@ -38,11 +38,10 @@ export const Section = <M, const C extends View.Children<M>, R = never>(
 
   return View.build(root, [
     h.div
-      .class("flex min-w-0 flex-wrap items-center gap-x-3")
-      .class(overhang ? "gap-y-4" : "gap-y-2")
+      .class("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2")
       .children(
         h.div
-          .class("max-w-full min-w-0 grow wrap-anywhere")
+          .class("flex min-h-target max-w-full min-w-0 grow flex-col justify-center wrap-anywhere")
           .children(
             h[`h${options.headingLevel ?? 2}`]
               .class("m-0 font-serif text-subtitle font-heading")
@@ -50,11 +49,7 @@ export const Section = <M, const C extends View.Children<M>, R = never>(
             detail !== undefined &&
               h.p.class("m-0 mt-1 text-caption text-muted tabular-nums").children(detail),
           ),
-        hasAction &&
-          h.div
-            .class("max-w-full min-w-0")
-            .class(overhang && "-my-2")
-            .children(action),
+        action !== undefined && h.div.class("max-w-full min-w-0").children(action),
       ),
     children.length > 0 && h.div.class("flex min-w-0 flex-col gap-4").children(children),
   ]);
