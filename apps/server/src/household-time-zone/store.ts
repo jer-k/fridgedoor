@@ -7,6 +7,7 @@ import { Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 import { householdTimeZoneTable } from "../migrations/index.ts";
+import { rewardTransaction } from "../rewards/write.ts";
 
 const readSetting = Effect.fnUntraced(function* (
   sql: SqlClient.SqlClient,
@@ -55,6 +56,7 @@ export const requireHouseholdTimeZone = Effect.fnUntraced(function* (
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const { notify } = yield* HouseholdChanges;
+  const transact = rewardTransaction(sql);
 
   const get = readSetting(sql);
 
@@ -78,7 +80,7 @@ const make = Effect.gen(function* () {
 
       return next;
     },
-    sql.withTransaction,
+    transact,
     Effect.catchTag("SqlError", () => Effect.fail(new DatabaseUnavailable())),
   );
 

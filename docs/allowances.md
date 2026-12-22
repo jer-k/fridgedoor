@@ -10,8 +10,10 @@ hundredths. Task stars and rewards retain their own balances.
 Set a weekly rate for each member. A new rate starts next Monday in the
 member's allowance schedule zone. The first positive rate saves the current
 household time zone, with UTC as the fallback. Subsequent device or household
-zone changes leave that schedule in its saved zone. Weeks run Monday to Sunday
-and appear in review at the start of the following Monday.
+zone changes leave that schedule in its saved zone. A zone change that commits
+before the first rate save invalidates a review in the previous default zone.
+Weeks run Monday to Sunday and appear in review at the start of the
+following Monday.
 The API shows the next rate’s start and first payable dates in
 `weekly.nextEffectiveFrom` and `weekly.nextPayableFrom`. If the reviewed
 start date rolls over before a save, read the new dates and try again. A zero rate stops creating future
