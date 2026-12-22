@@ -404,9 +404,9 @@ it.effect("keeps the proof when an uncertain rotation sees the previous pending 
   }).pipe(Effect.provide(api.layer));
 });
 
-it.effect("blocks a second tab through the slow conflict, status and fresh start path", () =>
+it.effect("refuses a start within the lease and stops a superseded fallback after it", () =>
   Effect.gen(function* () {
-    const final = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
     const sent = yield* Deferred.make<void>();
     const old = { ...beginPairing(null, 0), startingUntil: 0 };
 
@@ -417,9 +417,10 @@ it.effect("blocks a second tab through the slow conflict, status and fresh start
         ),
         Effect.sleep("5.5 seconds").pipe(Effect.as(Response.json({ state: "unlinked" }))),
         Deferred.succeed(sent, undefined).pipe(
-          Effect.andThen(Deferred.await(final)),
+          Effect.andThen(Deferred.await(release)),
           Effect.as(challenge()),
         ),
+        challenge(),
       ],
       old,
       (write) => (write === 1 ? Effect.sleep("4.5 seconds") : Effect.void),
@@ -428,24 +429,130 @@ it.effect("blocks a second tab through the slow conflict, status and fresh start
     yield* Effect.gen(function* () {
       const client = yield* DisplayPairingClient;
       const first = yield* client.request(id, { action: "start" }).pipe(Effect.forkChild);
-      yield* TestClock.adjust("15.25 seconds");
-      const overlap = yield* client.request(id, { action: "start" });
-      expect(overlap.issue).toBe("changed");
-      yield* TestClock.adjust("1 second");
+      yield* TestClock.adjust("14.75 seconds");
+      const initial = api.proof();
+
+      const refused = yield* client
+        .request(id, { action: "start" })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+
+      yield* TestClock.adjust(0);
+      expect(api.requests).toHaveLength(2);
+      expect(api.proof()).toBe(initial);
+      expect((yield* Fiber.join(refused)).issue).toBe("changed");
+
+      yield* TestClock.adjust("500 millis");
+      const second = yield* client.request(id, { action: "start" }).pipe(Effect.forkChild);
       yield* Deferred.await(sent);
-      expect((yield* client.request(id, { action: "start" })).issue).toBe("changed");
-      yield* Deferred.succeed(final, undefined);
-      expect((yield* Fiber.join(first)).challenge).not.toBeNull();
-      const saved = api.proof();
-      expect(saved).not.toBeNull();
-      expect(api.tokens).toEqual([
-        api.tokens[0],
-        api.tokens[0],
-        saved && Redacted.value(saved.token),
+      const newer = api.proof();
+      expect(newer?.generation).not.toBe(initial?.generation);
+
+      yield* TestClock.adjust("750 millis");
+      expect(yield* Fiber.join(first)).toEqual({
+        status: null,
+        challenge: null,
+        issue: "changed",
+        generation: null,
+      });
+      expect(api.proof()).toBe(newer);
+      expect(api.requests).toEqual([
+        "/api/display-pairing/start",
+        "/api/display-pairing/status",
+        "/api/display-pairing/start",
       ]);
-      expect(api.tokens[0]).not.toBe(api.tokens[2]);
+
+      yield* Deferred.succeed(release, undefined);
+      const winner = yield* Fiber.join(second);
+      expect(winner.challenge).not.toBeNull();
+      expect(winner.generation).toBe(newer?.generation);
     }).pipe(Effect.provide(api.layer));
   }),
+);
+
+it.effect("releases the start lease after the fallback status read fails", () => {
+  const old = { ...beginPairing(null, 0), startingUntil: 0 };
+
+  const api = fixture(
+    [Response.json(new Conflict({ id }), { status: 409 }), lost(), challenge()],
+    old,
+  );
+
+  return Effect.gen(function* () {
+    const client = yield* DisplayPairingClient;
+    expect((yield* client.request(id, { action: "start" })).issue).toBe("unavailable");
+    expect(api.proof()?.startingUntil).toBe(0);
+    expect(api.proof()?.unconfirmedUntil).toBe(old.unconfirmedUntil);
+    expect(api.proof()?.token).toBe(old.token);
+
+    const retry = yield* client.request(id, { action: "start" });
+    expect(retry.challenge).not.toBeNull();
+    expect(api.requests).toHaveLength(3);
+  }).pipe(Effect.provide(api.layer));
+});
+
+it.effect("releases only the owned lease when a fallback start is interrupted", () =>
+  Effect.gen(function* () {
+    for (const superseded of [false, true]) {
+      const sent = yield* Deferred.make<void>();
+      const old = { ...beginPairing(null, 0), startingUntil: 0 };
+
+      const api = fixture(
+        [
+          Response.json(new Conflict({ id }), { status: 409 }),
+          Response.json({ state: "unlinked" }),
+          Deferred.succeed(sent, undefined).pipe(Effect.andThen(Effect.never)),
+        ],
+        old,
+      );
+
+      yield* Effect.gen(function* () {
+        const client = yield* DisplayPairingClient;
+        const request = yield* client.request(id, { action: "start" }).pipe(Effect.forkChild);
+        yield* Deferred.await(sent);
+        const owned = api.proof();
+        expect(owned?.token).not.toBe(old.token);
+
+        const newer = beginPairing(owned, 1);
+
+        if (superseded) api.replace(newer);
+
+        yield* Fiber.interrupt(request);
+
+        if (superseded) expect(api.proof()).toBe(newer);
+        else expect(api.proof()).toEqual({ ...owned, startingUntil: 0 });
+      }).pipe(Effect.provide(api.layer));
+    }
+  }),
+);
+
+it.effect(
+  "resynchronizes the expiry timer from a slow successful poll before later polls fail",
+  () => {
+    const api = fixture([
+      challenge(),
+      Effect.sleep("1 second").pipe(Effect.as(Response.json({ ...pending, remainingMs: 7_000 }))),
+      lost(),
+      lost(),
+    ]);
+
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Settings, { id, demo: false });
+      yield* play.click(start);
+      yield* play.expect(code).toExist();
+      yield* TestClock.adjust("4 seconds");
+      expect(api.requests.filter((path) => path.endsWith("/status"))).toHaveLength(1);
+      yield* TestClock.adjust("1 second");
+      yield* play.expect(Locator.text("Code expires in under a minute.")).toExist();
+
+      yield* TestClock.adjust("5.999 seconds");
+      expect(api.requests.filter((path) => path.endsWith("/status"))).toHaveLength(2);
+      yield* play.expect(code).toExist();
+
+      yield* TestClock.adjust("1 millis");
+      yield* play.expect(code).toBeAbsent();
+      yield* play.expect(Locator.text("Pairing code expired")).toExist();
+    }).pipe(Effect.provide(api.layer));
+  },
 );
 
 it.effect("does not present a successful start reply delivered after its usable lifetime", () => {

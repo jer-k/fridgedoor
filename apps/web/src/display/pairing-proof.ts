@@ -102,8 +102,8 @@ export class PairingProofStore extends Context.Service<
   });
 }
 
-/** Covers the start, status, and fallback start timeouts and the IndexedDB transactions between them. */
-export const pairingStartLeaseMs = 40_000;
+/** Gives an in-flight start time to finish before another tab can claim the proof. */
+export const pairingStartLeaseMs = 15_000;
 
 /** Each explicit start claims a new generation even when rotating the same token. */
 export function beginPairing(current: PairingProof | null, now: number): PairingProof {

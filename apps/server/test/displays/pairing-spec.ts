@@ -14,6 +14,7 @@ export const configs = {
   Attempts: "PairingAttempts",
   Capacity: "PairingAttempts",
   Browser: "PairingBrowser",
+  StatusTimer: "PairingStatusTimer",
   View: "PairingView",
   Presence: "PairingPresence",
 } as const;

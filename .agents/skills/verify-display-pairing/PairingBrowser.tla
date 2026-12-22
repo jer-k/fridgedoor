@@ -6,7 +6,7 @@ VARIABLES serial, generation, lease, now, requests, shown, code, deadline, viola
 State == <<serial, generation, lease, now, requests, shown, code, deadline, violation, observed>>
 
 Tabs == 1..2
-Idle == [kind |-> "idle", generation |-> 0, code |-> 0, until |-> 0]
+Idle == [kind |-> "idle", generation |-> 0, code |-> 0]
 Init ==
   /\ serial = 0 /\ generation = 0 /\ lease = 0 /\ now = 0
   /\ requests = [t \in Tabs |-> Idle]
@@ -19,16 +19,15 @@ Tick ==
 
 Begin(t) ==
   /\ requests[t] = Idle /\ serial < 2
-  /\ LET available == now >= lease
-         inFlight == \E p \in Tabs: requests[p].kind \in {"start", "fallback"} /\ now < requests[p].until
+  /\ LET available == now >= lease \/ Broken = "ignore-lease"
      IN /\ serial' = IF available THEN serial + 1 ELSE serial
         /\ generation' = IF available THEN serial' ELSE generation
-        /\ lease' = IF available THEN now + (IF Broken = "short-lease" THEN 1 ELSE 3) ELSE lease
+        /\ lease' = IF available THEN now + 2 ELSE lease
         /\ requests' = IF available THEN [requests EXCEPT ![t] =
-                            [Idle EXCEPT !.kind = "start", !.generation = generation', !.until = now + 3]] ELSE requests
+                            [Idle EXCEPT !.kind = "start", !.generation = generation']] ELSE requests
         /\ shown' = IF available THEN [shown EXCEPT ![t] = 0] ELSE shown
         /\ observed' = IF available THEN "sent" ELSE "changed"
-        /\ violation' = IF violation = "none" /\ available /\ inFlight
+        /\ violation' = IF violation = "none" /\ available /\ now < lease
                         THEN "lease" ELSE violation
   /\ UNCHANGED <<now, code, deadline>>
 
@@ -53,10 +52,15 @@ Fallback(t) ==
 Finish(t, reply) ==
   /\ reply # "code" \/ (requests[t].code # 0 /\ requests[t].kind = "start")
   /\ requests[t] # Idle
+  /\ reply # "failed-check" \/ requests[t].kind = "fallback"
+  /\ reply # "interrupted" \/ requests[t].kind \in {"start", "fallback"}
   /\ LET req == requests[t]
          matches == req.generation = generation
-         change == matches \/ Broken = "stale-reply"
          starting == req.kind \in {"start", "fallback"}
+         change == matches \/ (starting /\ Broken = "stale-start")
+                           \/ (~starting /\ Broken = "stale-reply")
+         failed == reply \in {"failed-check", "interrupted"}
+         release == change /\ starting /\ (~failed \/ Broken # "strand-lease")
          replace == change /\ req.kind = "fallback" /\ reply = "unlinked" /\ serial < 2
          clear == change /\ reply = "unlinked" /\
                   (req.kind = "unlink" \/ (req.kind = "status" /\ Broken = "drop-uncertain"))
@@ -64,11 +68,12 @@ Finish(t, reply) ==
          visible == change /\ reply = "code" /\ (valid \/ Broken = "show-stale-code")
      IN /\ serial' = IF replace THEN serial + 1 ELSE serial
         /\ generation' = IF replace THEN serial' ELSE IF clear THEN 0 ELSE generation
-        /\ lease' = IF change /\ starting THEN now ELSE lease
+        /\ lease' = IF release THEN now ELSE lease
         /\ shown' = [shown EXCEPT ![t] = IF visible THEN req.code ELSE 0]
         /\ observed' = IF change THEN reply ELSE "changed"
         /\ violation' = IF violation # "none" THEN violation
-                        ELSE IF ~matches /\ change THEN "fresh"
+                        ELSE IF ~matches /\ change THEN IF starting THEN "ownership" ELSE "fresh"
+                        ELSE IF matches /\ failed /\ now < lease' THEN "stranded"
                         ELSE IF req.kind = "status" /\ clear THEN "uncertain"
                         ELSE IF visible /\ ~valid THEN "code" ELSE "none"
   /\ requests' = [requests EXCEPT ![t] = Idle]
@@ -86,9 +91,10 @@ Next ==
   \/ \E t \in Tabs: CommitStart(t)
   \/ \E t \in Tabs: Fallback(t)
   \/ \E t \in Tabs, k \in {"unlink", "status"}: Observe(t, k)
-  \/ \E t \in Tabs, reply \in {"lost", "unlinked", "linked", "code"}: Finish(t, reply)
+  \/ \E t \in Tabs, reply \in {"lost", "unlinked", "linked", "code", "failed-check", "interrupted"}: Finish(t, reply)
 
-StartLease == violation # "lease"
+StartOwnership == violation \notin {"lease", "ownership"}
+LeaseRelease == violation # "stranded"
 FreshReply == violation # "fresh"
 UncertainProof == violation # "uncertain"
 CheckedCode == violation # "code"

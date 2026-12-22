@@ -12,26 +12,28 @@ See the [pairing contract](../../../docs/display-pairing.md).
 
 ## What is verified
 
-| Property               | What it checks                                                                                     | Harm if it breaks                                                                    | `Broken` switch                                                                    |
-| ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `IssuedOnce`           | An approval consumes the current code on the display that was issued it.                           | A rotated or already used code can authorize a link.                                 | `ignore-code` accepts a code that is no longer current.                            |
-| `LiveAtAdmission`      | Approval checks current time after obtaining the pending row lock.                                 | A code can be accepted after expiring in the lock queue.                             | `pre-lock-clock` uses the earlier time.                                            |
-| `ProofIsolation`       | Browser operations check the proof. Foreign status returns unlinked.                               | Another browser can act against or identify the pending or linked display.           | `wrong-proof` permits foreign rotation. `read-wrong-proof` permits foreign status. |
-| `PrivateChallenge`     | Only a successful start or rotation returns a code to its requester.                               | An unrelated browser receives a code in a rejected start.                            | `leak-challenge` discloses a pending challenge.                                    |
-| `ActiveLink`           | A first start cannot replace an active link.                                                       | Another start silently revokes an administrator's approved display.                  | `overwrite-link` replaces an active link.                                          |
-| `CurrentReview`        | Edits and administrator unlinks require the reviewed identity and revision.                        | An older draft can change a replacement link or remove a newer revision.             | `stale-review` admits a stale review.                                              |
-| `AtomicPreferences`    | A conflicting preferences write leaves name and revision unchanged.                                | A rejected Save changes some of the values.                                          | `partial-edit` persists the name and revision on conflict.                         |
-| `PreservedPreferences` | Removing a link preserves preferences.                                                             | Revoking management resets the display.                                              | `erase-prefs` clears preferences on unlink.                                        |
-| `Publication`          | A committed preference write publishes once. Rejections and link-only writes publish zero.         | Displays miss a settings change or refresh for a rejected write.                     | `publish-rejection` publishes on rejection.                                        |
-| `PresenceIdentity`     | A separate presence write affects only the identity returned by the status read.                   | An old browser appears to have contacted the replacement link.                       | `touch-display` writes presence by display ID.                                     |
-| `AttemptBudget`        | A window admits up to 16 starts and 10 approvals.                                                  | An exhausted window admits an extra attempt.                                         | `extra-attempt` admits an eleventh approval.                                       |
-| `FailedGuessCounts`    | An ordinary miss consumes an approval attempt.                                                     | A rejected guess leaves the budget untouched.                                        | `rollback-miss` rolls back the miss.                                               |
-| `PendingCapacity`      | Competing starts cannot take more than 32 pending slots.                                           | Both writers claim the last slot.                                                    | `stale-capacity` uses the old capacity check at insertion.                         |
-| `StartLease`           | Another start is blocked through the bounded request and storage path.                             | Competing tabs start from different proof generations while recovery is in progress. | `short-lease` expires the lease before that path finishes.                         |
-| `FreshReply`           | A stale reply cannot publish a result or replace or clear the newer proof.                         | A stale reply displays a different link or discards the current proof.               | `stale-reply` applies results from an older generation.                            |
-| `UncertainProof`       | An unlinked status during an uncertain start preserves its proof.                                  | A request that commits late leaves its browser unable to rotate the code.            | `drop-uncertain` deletes the proof.                                                |
-| `CheckedCode`          | A successful but expired delayed start response cannot display its code.                           | The wall displays a code that expired before the response arrived.                   | `show-stale-code` displays it.                                                     |
-| `CurrentCodeOnRead`    | A successful status check invalidates an older tab's code, including when expiry timestamps match. | The wall keeps advertising a replaced code after a current check.                    | `expiry-only` treats equal expiry as enough to retain the code.                    |
+| Property                     | What it checks                                                                                                                                      | Harm if it breaks                                                          | `Broken` switch                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `IssuedOnce`                 | An approval consumes the current code on the display that was issued it.                                                                            | A rotated or already used code can authorize a link.                       | `ignore-code` accepts a code that is no longer current.                                          |
+| `LiveAtAdmission`            | Approval checks current time after obtaining the pending row lock.                                                                                  | A code can be accepted after expiring in the lock queue.                   | `pre-lock-clock` uses the earlier time.                                                          |
+| `ProofIsolation`             | Browser operations check the proof. Foreign status returns unlinked.                                                                                | Another browser can act against or identify the pending or linked display. | `wrong-proof` permits foreign rotation. `read-wrong-proof` permits foreign status.               |
+| `PrivateChallenge`           | Only a successful start or rotation returns a code to its requester.                                                                                | An unrelated browser receives a code in a rejected start.                  | `leak-challenge` discloses a pending challenge.                                                  |
+| `ActiveLink`                 | A first start cannot replace an active link.                                                                                                        | Another start silently revokes an administrator's approved display.        | `overwrite-link` replaces an active link.                                                        |
+| `CurrentReview`              | Edits and administrator unlinks require the reviewed identity and revision.                                                                         | An older draft can change a replacement link or remove a newer revision.   | `stale-review` admits a stale review.                                                            |
+| `AtomicPreferences`          | A conflicting preferences write leaves name and revision unchanged.                                                                                 | A rejected Save changes some of the values.                                | `partial-edit` persists the name and revision on conflict.                                       |
+| `PreservedPreferences`       | Removing a link preserves preferences.                                                                                                              | Revoking management resets the display.                                    | `erase-prefs` clears preferences on unlink.                                                      |
+| `Publication`                | A committed preference write publishes once. Rejections and link-only writes publish zero.                                                          | Displays miss a settings change or refresh for a rejected write.           | `publish-rejection` publishes on rejection.                                                      |
+| `PresenceIdentity`           | A separate presence write affects only the identity returned by the status read.                                                                    | An old browser appears to have contacted the replacement link.             | `touch-display` writes presence by display ID.                                                   |
+| `AttemptBudget`              | A window admits up to 16 starts and 10 approvals.                                                                                                   | An exhausted window admits an extra attempt.                               | `extra-attempt` admits an eleventh approval.                                                     |
+| `FailedGuessCounts`          | An ordinary miss consumes an approval attempt.                                                                                                      | A rejected guess leaves the budget untouched.                              | `rollback-miss` rolls back the miss.                                                             |
+| `PendingCapacity`            | Competing starts cannot take more than 32 pending slots.                                                                                            | Both writers claim the last slot.                                          | `stale-capacity` uses the old capacity check at insertion.                                       |
+| `StartOwnership`             | A second start inside the lease is blocked. A superseded start can neither issue a fallback nor display a code or change the newer proof.           | A stale tab takes over pairing after another tab has claimed it.           | `ignore-lease` allows a start during the lease. `stale-start` accepts a superseded start result. |
+| `LeaseRelease`               | A failed fallback status or a fiber interruption releases the owned lease.                                                                          | A finished request delays an immediate retry.                              | `strand-lease` retains the lease on those exits.                                                 |
+| `FreshReply`                 | A stale reply cannot publish a result or replace or clear the newer proof.                                                                          | A stale reply displays a different link or discards the current proof.     | `stale-reply` applies results from an older generation.                                          |
+| `UncertainProof`             | An unlinked status during an uncertain start preserves its proof.                                                                                   | A request that commits late leaves its browser unable to rotate the code.  | `drop-uncertain` deletes the proof.                                                              |
+| `CheckedCode`                | A successful but expired delayed start response cannot display its code.                                                                            | The wall displays a code that expired before the response arrived.         | `show-stale-code` displays it.                                                                   |
+| `StatusResynchronizesExpiry` | A successful pending poll sets the local expiry from the current server duration minus time spent waiting. Later poll failures preserve that timer. | The wall displays an expired code even after a successful poll.            | `fixed-timer` holds the initial timer. `uncorrected-status` uses the full reply duration.        |
+| `CurrentCodeOnRead`          | A successful status check invalidates an older tab's code, including when expiry timestamps match.                                                  | The wall keeps advertising a replaced code after a current check.          | `expiry-only` treats equal expiry as enough to retain the code.                                  |
 
 The real HTTP test separately checks the secret boundary. Successful starts
 return the raw code only to their caller. No response includes browser tokens
@@ -42,8 +44,9 @@ logs disclose no code. This uses synthetic values and the real HTTP logger.
 and unlinking. `Expiry` separates submission, clock movement and admission.
 `Presence` separates a status read from its quiet write. `Attempts` and
 `Capacity` isolate the counter and pending-row limits. `Browser` explores two
-tabs, uncertain responses and generations. `View` isolates the next successful
-read after another tab rotates a code.
+tabs, uncertain responses and generations. `StatusTimer` follows a shortened
+server deadline through a delayed successful poll and subsequent failures.
+`View` isolates the next successful read after another tab rotates a code.
 
 ## Run it
 
@@ -62,15 +65,16 @@ its serialized connection. All model and mutant tests have a 120-second
 timeout. The baseline and each run with only its broken invariant removed
 must exhaust with an empty queue.
 
-| Config   | Distinct states | WASM seconds |
-| -------- | --------------: | -----------: |
-| Link     |          11,159 |        0.926 |
-| Expiry   |              90 |        0.003 |
-| Attempts |             374 |        0.006 |
-| Capacity |               7 |        0.002 |
-| Browser  |          34,901 |        0.462 |
-| View     |             176 |        0.004 |
-| Presence |              14 |        0.004 |
+| Config      | Distinct states | WASM seconds |
+| ----------- | --------------: | -----------: |
+| Link        |          11,159 |        0.907 |
+| Expiry      |              90 |        0.005 |
+| Attempts    |             374 |        0.005 |
+| Capacity    |               7 |        0.004 |
+| Browser     |          45,429 |        0.925 |
+| StatusTimer |             134 |        0.004 |
+| View        |             176 |        0.004 |
+| Presence    |              14 |        0.002 |
 
 The SQL trace observes actual preference versions, reply states and
 publications through approve, lost-response retry, edit conflict and unlink.
@@ -85,9 +89,18 @@ Issue the code, queue approval, move past the deadline and admit the request.
 The stale sample admits the approval. The database replay holds the row
 across the deadline and checks the rejected approval and empty list.
 
-For `short-lease` in `Browser.cfg`, start in tab 1, advance past the old
-lease and start in tab 2 while tab 1 is still waiting. The client replay
-uses storage and transport delays and checks that tab 2 sends no POST.
+For `stale-start` in `Browser.cfg`, give the first rotation a conflict,
+hold its fallback status, let the lease end and start in tab 2. A late
+unlinked status lets tab 1 replace the new proof and send a fresh start.
+The client replay exercises both sides of the lease boundary, checks the
+request count and confirms that the new lease and proof survive tab 1's
+reply. With `strand-lease`, fail the fallback status or interrupt the
+request before expiry. The old lease survives and delays the next start.
+With `fixed-timer` or `uncorrected-status` in `StatusTimer.cfg`, start
+with a local clock behind the server deadline and deliver a delayed
+successful poll. The old or unadjusted timer still displays the code when
+the trusted deadline arrives.
+
 In `View.cfg`, start in both tabs without moving time and read from the
 first. With `expiry-only`, its invalid code stays visible despite the read.
 
@@ -129,8 +142,12 @@ start result or a status read. Use synthetic credentials and proof values.
 - `Browser` uses two generations, two tabs and four time steps. It
   represents pending responses and lost results, including a stale reply
   after a successful second start or an external generation change.
-  It abstracts the HTTP and IndexedDB phases into a bounded lease and
-  compares expiry at presentation. `View` checks the state after the next
+  A start can outlast its lease. The model separates waiting on a
+  request from whether the proof is still owned, and abstracts a
+  fallback start at the point that its compare-and-swap succeeds.
+  It omits longer sequences with multiple successive claimants.
+  `StatusTimer` uses one issued code, a stale local timer, one successful
+  poll and a later failure. `View` checks the state after the next
   successful read and allows a stale tab to continue displaying before
   that read. The browser does not model all combinations of independently
   stepped server, device and monotonic clocks. Recovery assumes the device
@@ -162,18 +179,12 @@ start result or a status read. Use synthetic credentials and proof values.
   row wait let an approval through after its deadline. Approval now locks
   the matching pending row, then samples time and consumes it. SQLite's
   writer is already held by the attempt reservation.
-- **Start lease.** The first rotation and fallback status can take up to
-  twelve seconds of HTTP time. IndexedDB before those calls and before
-  storing the fresh proof can take the old fifteen-second lease past its
-  end. The fallback already renews the lease when it installs a fresh
-  token, so eighteen seconds of HTTP alone was not the counterexample.
-  In the replay, storage plus the two slow requests leaves a boundary
-  where a second tab previously sent a rotation. A forty-second lease
-  covers the bounded storage and request path. After the original
-  behavior admitted tab 2, tab 1's generation check rejected its
-  superseded reply; whichever matching request the server processed last
-  determined the pending code. Late writes that commit after a client
-  timeout remain separate from display of their responses.
+- **Lease release after failure.** A rotation conflict followed by a
+  failed status read used to return its issue while leaving the browser
+  lease set. The requesting fiber now cleans up the lease it owns on
+  exit, including interruption, while preserving its uncertain proof.
+  The replay retries immediately after the status failure and interrupts
+  a fallback start with and without a newer generation already stored.
 - **Late response and equal expiry.** The requesting tab subtracts
   conservative request elapsed time from the advertised lifetime and
   discards a reply whose usable time ran out before delivery. Status now
@@ -181,6 +192,11 @@ start result or a status read. Use synthetic credentials and proof values.
   the previous code after a successful read from a newer generation
   even when the server expiry timestamp is identical. A limited start
   in the current tab may keep the prior code when status confirms it.
+- **Expiry after a successful poll.** Start and pending status responses
+  both deduct the measured wall or monotonic elapsed time. A successful
+  poll replaces the local timer's duration with the adjusted server
+  observation. The UI replay receives a short duration after a slow read,
+  then loses later reads and still hides the code at the corrected deadline.
 
 ### Audit findings and owner decisions
 
@@ -221,10 +237,18 @@ start result or a status read. Use synthetic credentials and proof values.
   normally refreshes the server observation. A frozen tab cannot redraw
   the panel. Whether the browser's monotonic timer advances during sleep
   depends on platform and timer delivery, so the visible text can lag on
-  wake until the timer or the next successful read runs. The panel keeps
-  its original local timer for a code through ordinary status updates.
+  wake until the timer or the next successful read runs. A successful
+  pending poll corrects the local timer; a failed poll leaves the last
+  successful deadline in place.
   Decide whether to mask the code across wake, tab activation, offline
   periods or all three until a fresh check.
+- The fifteen-second start lease may elapse after a rotation conflict
+  while the first tab is waiting on status or storage. In that schedule
+  the second tab can claim the proof. The first tab's status read does
+  not write a challenge, and its generation check blocks a fallback
+  start and any proof change. In-flight server requests that commit after
+  a timeout remain a separate case. The lease bounds how long an
+  abandoned tab can block a new start when no cleanup can run.
 - `startingUntil` and `unconfirmedUntil` remain persisted wall-clock
   deadlines. A large forward step can end either guard. A backwards
   step outside their plausibility windows can also clear either guard;
@@ -247,35 +271,43 @@ start result or a status read. Use synthetic credentials and proof values.
   cannot replace or clear newer proof. Ordinary pending, linked and
   unlinked status results also pass that generation check. When storage
   has already been cleared, a late unlinked result is harmless and may
-  still report unlinked. Transport or storage failures can return their
-  issue before reaching a generation check, with no proof write.
+  still report unlinked. Normal first and fallback start outcomes release
+  their own lease during the response write, including HTTP failure or
+  timeout. A failed fallback status or a fiber interruption releases it
+  through the exit finalizer. A storage operation that ambiguously fails
+  after attempting to write a new generation also takes that cleanup path.
+  A request refused as busy never owns the lease. A superseded request
+  leaves the new generation alone. If the page is terminated or storage
+  remains unavailable, the persisted lease expires on its own.
 
 ### Fault injection
 
 Each row temporarily changed shipped code. The tests ran without the
 fingerprint check and the source was restored between runs.
 
-| Property             | Temporary shipped fault                                 | Observed failure                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| IssuedOnce           | Removed the code predicate at admission.                | Approval no longer rejected the replaced code.                                                                                                                   |
-| LiveAtAdmission      | Used the clock from reservation.                        | PostgreSQL admitted the code held through expiry.                                                                                                                |
-| ProofIsolation       | Removed the status proof predicate.                     | Foreign status returned details.                                                                                                                                 |
-| PrivateChallenge     | Returned a challenge when no row was issued.            | A rejected first start produced a challenge.                                                                                                                     |
-| ActiveLink           | Replaced an active row on first start conflict.         | The active-link rejection failed.                                                                                                                                |
-| CurrentReview        | Ignored the administrator unlink revision.              | Both the edit and stale unlink succeeded.                                                                                                                        |
-| AtomicPreferences    | Removed the edit transaction.                           | The conflicting edit changed the stored link.                                                                                                                    |
-| PreservedPreferences | Deleted preferences during administrator unlink.        | The retained settings assertion failed.                                                                                                                          |
-| Publication          | Published a preference change during approval.          | SQL conformance diverged on publication.                                                                                                                         |
-| PresenceIdentity     | Updated presence by display ID.                         | The delayed write updated the replacement's presence. The initial overlapping SQL replay missed this fault, so the replay now pauses before executing the write. |
-| AttemptBudget        | Raised the approval limit to eleven.                    | Both contenders returned Conflict.                                                                                                                               |
-| FailedGuessCounts    | Rolled back the transaction on a miss.                  | Misses left the counter below the boundary.                                                                                                                      |
-| PendingCapacity      | Accepted a thirty-third pending row.                    | The last-slot contender succeeded.                                                                                                                               |
-| StartLease           | Restored the fifteen-second lease.                      | Tab 2 sent a start during tab 1's fallback.                                                                                                                      |
-| FreshReply           | Ignored the status reply generation.                    | Browser conformance diverged on the final line.                                                                                                                  |
-| UncertainProof       | Deleted proof on an unlinked read.                      | Recovery no longer reused the saved proof.                                                                                                                       |
-| CheckedCode          | Returned a challenge after its usable duration elapsed. | The component did not report the delayed result as changed.                                                                                                      |
-| CurrentCodeOnRead    | Compared only expiry when retaining a code.             | The replaced code remained visible after polling.                                                                                                                |
-| Secret boundary      | Logged a generated synthetic code.                      | The real HTTP test caught the disclosure.                                                                                                                        |
+| Property                   | Temporary shipped fault                                                                                              | Observed failure                                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IssuedOnce                 | Removed the code predicate at admission.                                                                             | Approval no longer rejected the replaced code.                                                                                                                   |
+| LiveAtAdmission            | Used the clock from reservation.                                                                                     | PostgreSQL admitted the code held through expiry.                                                                                                                |
+| ProofIsolation             | Removed the status proof predicate.                                                                                  | Foreign status returned details.                                                                                                                                 |
+| PrivateChallenge           | Returned a challenge when no row was issued.                                                                         | A rejected first start produced a challenge.                                                                                                                     |
+| ActiveLink                 | Replaced an active row on first start conflict.                                                                      | The active-link rejection failed.                                                                                                                                |
+| CurrentReview              | Ignored the administrator unlink revision.                                                                           | Both the edit and stale unlink succeeded.                                                                                                                        |
+| AtomicPreferences          | Removed the edit transaction.                                                                                        | The conflicting edit changed the stored link.                                                                                                                    |
+| PreservedPreferences       | Deleted preferences during administrator unlink.                                                                     | The retained settings assertion failed.                                                                                                                          |
+| Publication                | Published a preference change during approval.                                                                       | SQL conformance diverged on publication.                                                                                                                         |
+| PresenceIdentity           | Updated presence by display ID.                                                                                      | The delayed write updated the replacement's presence. The initial overlapping SQL replay missed this fault, so the replay now pauses before executing the write. |
+| AttemptBudget              | Raised the approval limit to eleven.                                                                                 | Both contenders returned Conflict.                                                                                                                               |
+| FailedGuessCounts          | Rolled back the transaction on a miss.                                                                               | Misses left the counter below the boundary.                                                                                                                      |
+| PendingCapacity            | Accepted a thirty-third pending row.                                                                                 | The last-slot contender succeeded.                                                                                                                               |
+| StartOwnership             | Disabled the busy guard. Skipped the fallback generation check. Separately ignored the final start reply generation. | The early contender sent a POST; the stale fallback issued another request; a stale successful reply returned its code.                                          |
+| LeaseRelease               | Removed the exit cleanup. Separately omitted its generation guard.                                                   | The failed-status and interruption replays retained a lease, or an interrupted old request cleared the newer lease.                                              |
+| FreshReply                 | Ignored the status reply generation.                                                                                 | Browser conformance diverged on the final line.                                                                                                                  |
+| UncertainProof             | Deleted proof on an unlinked read.                                                                                   | Recovery no longer reused the saved proof.                                                                                                                       |
+| CheckedCode                | Returned a challenge after its usable duration elapsed.                                                              | The component did not report the delayed result as changed.                                                                                                      |
+| StatusResynchronizesExpiry | Held the initial timer. Separately removed elapsed-time adjustment from pending status.                              | The expired code was still visible after the successful poll and later read failure.                                                                             |
+| CurrentCodeOnRead          | Compared only expiry when retaining a code.                                                                          | The replaced code remained visible after polling.                                                                                                                |
+| Secret boundary            | Logged a generated synthetic code.                                                                                   | The real HTTP test caught the disclosure.                                                                                                                        |
 
 ## Coverage record
 
@@ -284,4 +316,4 @@ migration, pairing and preference stores, browser client, IndexedDB proof
 store and both pairing views. Rerun the models, replays, conformance and
 handler checks before recording a new fingerprint.
 
-**Covered fingerprint:** `sha256:e3b050e71e8d0a9d8c3de8c667ead48173d6e3af6bbbb332a4c05d270ad0c6f5`
+**Covered fingerprint:** `sha256:a3a4383069618b75c9891e0e0da94386444673b0d388c3a8a7ed4c751d8ecbaf`

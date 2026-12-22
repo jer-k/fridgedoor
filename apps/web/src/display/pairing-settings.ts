@@ -72,14 +72,15 @@ function received(
   const expired =
     (status?.state === "unlinked" && (model.expired || model.status?.state === "pending")) ||
     (pending &&
-      model.expired &&
-      model.status?.state === "pending" &&
-      status.expiresAt === model.status.expiresAt);
+      (status.remainingMs === 0 ||
+        (model.expired &&
+          model.status?.state === "pending" &&
+          status.expiresAt === model.status.expiresAt)));
 
   return {
     status,
-    challenge,
-    generation: challenge === null ? null : (result.generation ?? model.generation),
+    challenge: expired ? null : challenge,
+    generation: expired || challenge === null ? null : (result.generation ?? model.generation),
     confirming:
       status?.state === "linked" && status.linkId === model.confirming ? model.confirming : null,
     issue: result.issue ?? (pending && model.issue === "limited" ? "limited" : null),
@@ -115,7 +116,7 @@ export const PairingSettingsNoDeps = Html.component({
       expired: false,
     }).run(RequestPairing.make({ id: $.props.id, request: { action: "status" } })),
   subscriptions: ({ props, model }) => {
-    const { status, challenge, saving, issue } = model;
+    const { status, saving, issue } = model;
     const pending = status?.state === "pending";
 
     const retry = issue === "unavailable" || issue === "changed";
@@ -143,7 +144,7 @@ export const PairingSettingsNoDeps = Html.component({
         !model.expired &&
         Subscription.make(
           "ExpirePairingCode",
-          [status.expiresAt, challenge?.remainingMs ?? status.remainingMs] as const,
+          [status.expiresAt, status.remainingMs] as const,
           ([expiresAt, remainingMs]) =>
             Stream.fromEffect(
               Effect.gen(function* () {

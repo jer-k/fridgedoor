@@ -21,9 +21,9 @@ or remove links, so use sample data only.
 Reloading Settings hides the code. If approval hasn't happened, choose
 **Get new pairing code**. A new code replaces the previous one. A pending
 request belongs to one browser. Another tab clears a replaced code after it
-checks the current pairing status. When a start response arrives late,
-Settings shortens the displayed lifetime to account for the time spent
-waiting. If the browser loses its stored proof, wait for the old code to
+checks the current pairing status. Successful status checks also resynchronize
+the displayed lifetime with the server. Settings accounts for the time spent
+waiting for start and status responses. If the browser loses its stored proof, wait for the old code to
 expire. Attempts share a household limit.
 
 ## Edit or remove a link
