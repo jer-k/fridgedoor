@@ -41,7 +41,8 @@ export const allowanceTools = [
     destructive: true,
   }),
   allowance("setChore", "allowances_set_chore", {
-    description: "Set the bonus amount for future personal completions of one chore.",
+    description:
+      "Set the bonus amount for future personal completions of one chore. Approve or decline any pending bonuses for this chore before setting it to zero.",
     fields: { version: "Chore version from allowances_list.", amountMinor: rate },
     destructive: true,
   }),

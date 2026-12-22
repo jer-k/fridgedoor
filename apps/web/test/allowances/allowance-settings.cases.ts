@@ -15,7 +15,7 @@ import {
   type AllowanceEntry,
   type AllowanceReceipt,
 } from "@fridgedoor/domain/allowances";
-import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
+import { AllowanceReviewRequired, Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Case } from "effect/ui/testing";
@@ -100,13 +100,18 @@ const decodeRate = Schema.decodeUnknownSync(
   ),
 );
 
-type FixtureResponse = Readonly<Record<string, Schema.Json>> | Conflict | DatabaseUnavailable;
+type FixtureResponse =
+  | Readonly<Record<string, Schema.Json>>
+  | AllowanceReviewRequired
+  | Conflict
+  | DatabaseUnavailable;
 
 export function allowanceFixture(
   options: {
     readonly empty?: boolean;
     readonly unavailable?: boolean;
     readonly disableOnly?: boolean;
+    readonly requireBonusReview?: boolean;
   } = {},
 ) {
   const state = {
@@ -231,6 +236,12 @@ export function allowanceFixture(
 
           if (version !== state.chore.version)
             return json(new Conflict({ id: state.chore.taskId }), 409);
+
+          if (options.requireBonusReview && amountMinor === 0)
+            return json(
+              new AllowanceReviewRequired({ id: state.chore.taskId, memberId: initial.memberId }),
+              409,
+            );
 
           state.chore = { ...state.chore, amountMinor, version: `rule-${writes.length + 1}` };
 

@@ -7,7 +7,14 @@ import {
   HttpApiGroup,
   HttpApiSchema,
 } from "effect/http-api";
-import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
+import {
+  AllowanceReviewRequired,
+  Conflict,
+  DatabaseUnavailable,
+  Id,
+  NotFound,
+  Version,
+} from "./shared.ts";
 import { PartOfDay } from "./tasks.ts";
 
 const limit = 2_147_483_647;
@@ -205,7 +212,7 @@ export class AllowancesGroup extends HttpApiGroup.make("allowances").add(
     params: { taskId: Id },
     payload: rateWrite,
     success: AllowanceChore,
-    error: writeErrors,
+    error: [...writeErrors, AllowanceReviewRequired.pipe(HttpApiSchema.status(409))],
   })
     .middleware(AllowanceResponsePolicy)
     .annotate(HttpApi.PayloadParseOptions, strict),
