@@ -1,4 +1,5 @@
 import { HttpApi } from "effect/http-api";
+import { AdminGroup } from "./admin.ts";
 import { AllowancesGroup } from "./allowances.ts";
 import { AnnouncementsGroup } from "./announcements.ts";
 import { CalDavGroup } from "./caldav.ts";
@@ -24,6 +25,7 @@ import { WeatherGroup } from "./weather.ts";
 /** Shared HTTP contract for the household server and its clients. */
 export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   SystemGroup,
+  AdminGroup,
   ChangesGroup,
   MembersGroup,
   HouseholdTimeZoneGroup,
