@@ -11,7 +11,7 @@ const radio =
   "group relative m-0 box-border flex min-h-target min-w-target appearance-none border-0 bg-transparent px-0 py-1 font-sans text-body font-semibold touch-manipulation select-none tap-transparent outline-0 focus-visible:z-10";
 
 const face =
-  "box-border flex min-w-0 flex-1 items-center justify-center rounded-inner px-1 py-1 text-center wrap-break-word before:w-2.5 after:w-2.5 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus";
+  "box-border flex min-w-0 flex-1 items-center justify-center rounded-inner px-1 py-1 text-center hyphens-auto wrap-break-word before:w-2.5 after:w-2.5 group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus";
 
 const unchecked =
   "bg-transparent text-muted group-enabled:group-hover:text-ink group-enabled:group-active:bg-fill group-enabled:group-active:text-ink group-enabled:group-active:transition-press group-enabled:group-active:duration-press group-enabled:group-active:ease-out";
@@ -54,6 +54,7 @@ const rowsOf = <Item>(items: ReadonlyArray<Item>): ReadonlyArray<ReadonlyArray<I
  * Switches how the same content is viewed, such as Day, Week or Month. It is a
  * radio group built on the kit's `RadioGroup`: one Tab stop, and arrow keys
  * move and select. To switch between sections of a page, use Tabs instead.
+ * Keep labels to a word or two, since options share the width equally.
  */
 export const SegmentedControl = <M, const Value extends string>(
   h: Html.H<M>,
