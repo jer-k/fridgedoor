@@ -85,6 +85,7 @@ for (const mode of ["disabled", "misconfigured"] as const) {
       yield* play.expect(name).toBeAbsent();
       yield* play.expect(button("Add member")).toBeAbsent();
       yield* play.expect(button("Save time zone")).toBeAbsent();
+      yield* play.expect(button("Manage displays")).toBeAbsent();
       expect(api.requests).toEqual(["GET /api/admin/access"]);
     }).pipe(Effect.provide([api.layer, TestHost.layer()]));
   });
@@ -101,6 +102,7 @@ it.effect("waits for an explicit retry after a canceled browser prompt", () => {
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(AdminPage, props);
     yield* play.expect(name).toBeAbsent();
+    yield* play.expect(button("Manage displays")).toBeAbsent();
     yield* play.expect(button("Add member")).toBeAbsent();
     yield* TestHost.settle;
     expect(api.requests).toEqual(["GET /api/admin/access", "GET /api/admin"]);
@@ -235,3 +237,32 @@ it.effect("keeps name edits separate from saved setup values without another sig
     expect(api.writes).toEqual([]);
   }).pipe(Effect.provide([api.layer, TestHost.layer()]));
 });
+
+it.effect(
+  "loads displays only on demand outside the guide and preserves administration drafts",
+  () => {
+    const api = fixture("protected", [
+      Response.json({ name: "Home", version: 3 }),
+      Response.json([]),
+    ]);
+
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(AdminPage, props);
+      yield* play.type(name, "New name");
+      yield* play.click(button("Manage displays"));
+      yield* play.expect(Locator.text("No displays linked yet.")).toExist();
+      const displayName = HtmlLocator.label("Display name");
+      yield* play.type(displayName, "Den");
+      yield* play.click(button("Guided setup"));
+      yield* play.expect(button("Refresh displays")).toBeAbsent();
+      yield* play.click(button("Close guide"));
+      yield* play.expect(name).toHaveValue("New name");
+      yield* play.expect(displayName).toHaveValue("Den");
+      expect(api.requests).toEqual([
+        "GET /api/admin/access",
+        "GET /api/admin",
+        "GET /api/admin/displays",
+      ]);
+    }).pipe(Effect.provide([api.layer, TestHost.layer()]));
+  },
+);
