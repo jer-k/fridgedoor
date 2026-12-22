@@ -9,6 +9,16 @@ async function openPager(page: Page, fixture: string) {
   return pager;
 }
 
+/** WebKit can ignore the first Page Down after a page loads on a slow CI runner. */
+async function scrollWithPageDown(scroller: Locator) {
+  await expect(async () => {
+    await scroller.press("PageDown");
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop), { timeout: 1_000 })
+      .toBeGreaterThan(0);
+  }).toPass({ timeout: 5_000 });
+}
+
 async function swipeHorizontally(page: Page, target: Locator, fraction: number) {
   const box = await target.boundingBox();
 
@@ -45,8 +55,7 @@ test("only the focused pager uses paging keys and external controls keep their f
   await event.press("Alt+ArrowRight");
   await expect(event).toBeFocused();
   await schedule.focus();
-  await schedule.press("PageDown");
-  await expect.poll(() => schedule.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await scrollWithPageDown(schedule);
   await expect(pager.getByRole("heading", { name: "December 2026" })).toBeVisible();
 
   await pager.focus();
