@@ -36,11 +36,32 @@ codex mcp list
 For a PR Preview, substitute the MCP endpoint from the PR comment and use
 a distinct connection name. [Claude Code setup](https://code.claude.com/docs/en/mcp) · [Codex setup](https://developers.openai.com/learn/docs-mcp)
 
-The app and MCP endpoints are unauthenticated. Anyone with either URL can
-read or change the household data exposed by that deployment. Use only demo
-data in public PR Previews. MCP HTTP rejects requests carrying a browser
-`Origin` header. When the API gains authentication, the MCP Worker will
-forward the caller's credentials.
+## Access and administration
+
+The MCP endpoint is unauthenticated. Anyone who can reach it can read
+household data and make changes that the API allows without credentials.
+Keep private deployments on a trusted network and use only demo data on
+every public Worker, including the base and Previews. MCP rejects requests
+with a browser `Origin` header.
+It never forwards caller credentials or exposes installation admin tools.
+
+The app server controls `members_create`, `members_update`, `members_delete`
+and `household_time_zone_update`. Member and time zone reads stay open.
+These rules leave other household tools available without authentication.
+
+- With both `FRIDGEDOOR_ADMIN_EMAIL` and `FRIDGEDOOR_ADMIN_PASSWORD` set
+  to valid values, these four tools return `AdminRequired`. Ask the
+  administrator to make the change at `/admin` using the browser's HTTP
+  Basic authentication prompt.
+- If either value is blank, only one is set or the email is invalid, the four tools return
+  `AdminForbidden`, even with `FRIDGEDOOR_ADMIN_DEMO=true`. Ask the
+  operator to check the configuration.
+- With both credentials unset, these four writes remain open. Installation
+  administration is disabled unless `FRIDGEDOOR_ADMIN_DEMO=true` explicitly
+  opens it for a demo.
+
+Stop on either admin error. Never ask for credentials, pass them to MCP
+or try to bypass the restriction.
 
 ## Tool contract
 
@@ -80,9 +101,9 @@ and annotations identify reads, destructive writes and idempotent operations.
 
 Reuse an operation's ID, revision and original arguments when documented.
 `household_time_zone_update` takes the observed version and the desired zone
-or null. Retry with both original fields. After `HouseholdTimeZoneMismatch`,
-read the current setting and refresh the affected board or checklist before
-making a new change.
+or null. If the outcome is unknown, retry with both original fields. After
+`HouseholdTimeZoneMismatch`, read the current setting and refresh the
+affected board or checklist before making a new change.
 `lists_add_items` uses a stable `requestId`, item IDs and ordered payload.
 `tasks_complete` and `tasks_undo` accept the optional completion `guard`
 with an `operationId`. `departure_preparation_set_completion` requires an
@@ -149,12 +170,12 @@ named list. Feed aliases return all configured aliases.
 | Reminders                      | `reminders_get_settings`, `reminders_update_settings`, `reminders_list`, `reminders_act`                                                                                                                                                                                                                       |
 | Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`, `displays_get_appearance`, `displays_set_appearance`, `displays_get_screensaver`, `displays_set_screensaver`, `displays_get_screensaver_capability` |
 | Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                                |
-| Household time zone            | `household_time_zone_get`, `household_time_zone_update`                                                                                                                                                                                                                                                        |
+| Household time zone            | `household_time_zone_get`, `household_time_zone_update` ([write access](#access-and-administration))                                                                                                                                                                                                           |
 | ICS feed aliases               | `ics_feed_aliases_list`                                                                                                                                                                                                                                                                                        |
 | Kitchen timers                 | `kitchen_timers_list`, `kitchen_timers_get`, `kitchen_timers_start`, `kitchen_timers_pause`, `kitchen_timers_resume`, `kitchen_timers_cancel`, `kitchen_timers_dismiss`                                                                                                                                        |
 | Lists                          | `lists_list`, `lists_create`, `lists_get`, `lists_update`, `lists_delete`, `lists_add_item`, `lists_add_items`, `lists_update_item`, `lists_delete_item`, `lists_get_grouped`, `lists_create_aisle`, `lists_update_aisle`, `lists_delete_aisle`, `lists_reorder_aisles`, `lists_assign_item_aisle`             |
 | List templates                 | `list_templates_list`, `list_templates_create`, `list_templates_get`, `list_templates_instantiate`, `list_templates_delete`                                                                                                                                                                                    |
-| Members                        | `members_list`, `members_get`, `members_create`, `members_update`, `members_delete`                                                                                                                                                                                                                            |
+| Members                        | `members_list`, `members_get`, `members_create`, `members_update`, `members_delete` ([write access](#access-and-administration))                                                                                                                                                                               |
 | Tasks                          | `tasks_list`, `tasks_get`, `tasks_create`, `tasks_update`, `tasks_delete`, `tasks_reorder`, `tasks_occurrences`, `tasks_routine`, `tasks_streaks`, `tasks_complete`, `tasks_undo`                                                                                                                              |
 | Task views                     | `task_views_list`, `task_views_create`, `task_views_update`, `task_views_delete`                                                                                                                                                                                                                               |
 | Task recognition               | `task_recognition_list`, `task_recognition_set`                                                                                                                                                                                                                                                                |
@@ -171,6 +192,7 @@ typed clients before reading or saving the expanded layout. See [Today layout AP
 
 | Endpoint IDs                                                                                                               | Reason                                           |
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `admin.access`, `admin.get`, `admin.update`                                                                                | Installation administration and credentials      |
 | `google.startAuthorization`, `google.completeAuthorization`                                                                | Browser OAuth flow and authorization credentials |
 | `google.listAccounts`, `google.connect`, `google.disconnect`, `caldav.listAccounts`, `caldav.connect`, `caldav.disconnect` | Account management and credentials               |
 | `google.listCalendars`, `caldav.listCalendars`                                                                             | Require account IDs that tools cannot discover   |

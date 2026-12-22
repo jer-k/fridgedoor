@@ -4,6 +4,9 @@ import { Layer } from "effect";
 import { HttpServer, type HttpClient } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import type { SqlClient } from "effect/sql";
+import { AdminConfiguration, AdminGateLive } from "./admin/access.ts";
+import { AdminHandlers } from "./admin/api.ts";
+import { AdminStore } from "./admin/store.ts";
 import { AllowancesHandlers } from "./allowances/api.ts";
 import { AllowancesStore } from "./allowances/store.ts";
 import { AnnouncementsHandlers } from "./announcements/api.ts";
@@ -61,6 +64,7 @@ import { WeatherService } from "./weather/service.ts";
 const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
   Layer.provide([
     SystemHandlers,
+    AdminHandlers,
     ChangesHandlers,
     CalendarsHandlers,
     IcsFeedAliasesHandlers,
@@ -87,7 +91,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     AnnouncementsHandlers,
     HttpServer.layerServices,
   ]),
-  Layer.provide([CalendarService.layer, ReminderService.layer]),
+  Layer.provide([AdminGateLive, AdminStore.layer, CalendarService.layer, ReminderService.layer]),
   Layer.provide(ReminderStore.layer),
   Layer.provide([IcsSubscriptions.layer, GoogleCalendars.layer, CalDavCalendars.layer]),
   Layer.provide(DeparturePreparationStore.layer),
@@ -126,6 +130,11 @@ type ApiPlatform =
 export function apiLayer<A extends ApiPlatform, E, R, WE = never, WR = never>(
   platform: Layer.Layer<A, E, R>,
   weatherProvider: Layer.Layer<WeatherProvider, WE, WR> = WeatherProvider.disabled,
+  admin = AdminConfiguration.layer,
 ) {
-  return routes.pipe(Layer.provide(weatherProvider), Layer.provideMerge(platform));
+  return routes.pipe(
+    Layer.provide(admin),
+    Layer.provide(weatherProvider),
+    Layer.provideMerge(platform),
+  );
 }

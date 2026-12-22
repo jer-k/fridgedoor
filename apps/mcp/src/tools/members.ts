@@ -1,4 +1,4 @@
-import { area } from "../endpoint-tool.ts";
+import { adminWriteGuidance, area } from "../endpoint-tool.ts";
 
 const member = area("members");
 
@@ -11,13 +11,12 @@ export const memberTools = [
     description: "Read one household member and their current revision.",
   }),
   member("create", "members_create", {
-    description: "Create a household member with a client-generated ID, name and colour.",
+    description: `Create a household member with a client-generated ID, name and colour. ${adminWriteGuidance}`,
   }),
   member("update", "members_update", {
-    description: "Update a household member's name and colour using their current revision.",
+    description: `Update a household member's name and colour using their current revision. ${adminWriteGuidance}`,
   }),
   member("remove", "members_delete", {
-    description:
-      "Delete a household member using their current revision. This ends their reward account and removes their stars. Redemption history remains. Resolve any unreviewed allowance earnings and outstanding balance or credit first. The open week will not accrue.",
+    description: `Delete a household member using their current revision. This ends their reward account and removes their stars. Redemption history remains. Resolve any unreviewed allowance earnings and outstanding balance or credit first. The open week will not accrue. ${adminWriteGuidance}`,
   }),
 ];

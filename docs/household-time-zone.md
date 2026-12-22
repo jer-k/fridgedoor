@@ -38,11 +38,12 @@ recorded on future writes. It preserves saved event zones, instants, dates and
 completion history. The server supplies no default zone.
 
 Agents can use `household_time_zone_get` and `household_time_zone_update`
-with the same version and retry rules. [Household MCP](mcp.md)
+with the same version and retry rules. Protected installs require an administrator for writes. [Household MCP](mcp.md)
 
 ## In the app
 
-Open **Settings → Household time zone**. Choose an IANA time zone and
+Open **Settings → Household time zone**. On protected installations, open
+[Household administration](admin.md) first and sign in. Choose an IANA time zone and
 select **Save time zone**. To restore per-device dates, choose **Use device
 time zone** and save. The panel shows the current household setting, or
 the zone this device uses when the setting is unset.

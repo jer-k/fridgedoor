@@ -272,4 +272,4 @@ To record a new fingerprint:
 The fingerprint is a SHA-256 over each covered path and its contents,
 computed by `coverageFingerprint` in `sync-scheduler-spec.ts`.
 
-**Covered fingerprint:** `sha256:15c4752ff66560d214b615cc1ddb2cad441f9a39af5810e41fe139c79cc4cc14`
+**Covered fingerprint:** `sha256:09990de7dba62d5d5efa57961b2dd68b2e2efe53a1cdec77b561de7cac6820ee`

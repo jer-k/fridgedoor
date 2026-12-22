@@ -1,6 +1,7 @@
-import { Layer } from "effect";
+import { ConfigProvider, Layer } from "effect";
 import { HttpRouter } from "effect/http";
 import { fileURLToPath } from "node:url";
+import { AdminConfiguration } from "../admin/access.ts";
 import { DemoInitialization } from "../demo-data.ts";
 import { apiLayer } from "../api.ts";
 import { DatabaseLive } from "./database.ts";
@@ -15,8 +16,12 @@ const platform = Layer.mergeAll(IcsFeedHttpLive, IcsFeedPolicyLive, NodeSyncSche
 
 const assets = staticApp(fileURLToPath(new URL("../../../web/dist/", import.meta.url)));
 
+const admin = AdminConfiguration.layer.pipe(
+  Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))),
+);
+
 export const NodeApp = HttpRouter.serve(
-  Layer.merge(apiLayer(platform, WeatherProviderNode), assets),
+  Layer.merge(apiLayer(platform, WeatherProviderNode, admin), assets),
 ).pipe(
   Layer.provide([
     DemoInitialization.pipe(Layer.provideMerge(DatabaseLive)),

@@ -197,6 +197,12 @@ it.effect("keeps all timers off by default and only arms on opted-in wall pages"
     yield* advance(idleMs);
     expect(shell.url()).toBe(AppRoute.print(settings));
 
+    const admin = AppRoute.Admin({ search });
+    yield* shell.navigate(admin);
+    expect(yield* timerCount).toBe(0);
+    yield* advance(idleMs);
+    expect(shell.url()).toBe(AppRoute.print(admin));
+
     const standard = AppRoute.Calendar({ search: { view: search.view } });
     yield* shell.navigate(standard);
     expect(yield* timerCount).toBe(0);

@@ -29,7 +29,24 @@ branch lacks that stack.
 ## Public deployments
 
 Anyone with a deployment URL can read and change its data through the app
-or API and through MCP. PR Previews are for demo data only. Authentication is planned.
+or API and through MCP. PR Previews explicitly enable the [open admin demo](admin.md)
+independently of data seeding. Use only synthetic data. The public workflows
+supply no administrator credentials. Alchemy rejects administrator credentials
+on every deployed stage, including manual deployments of the base Worker.
+The supplied stack always publishes public URLs. Use private Node or
+[Docker](docker.md) on a trusted network for a real household.
+
+The app stack reads the shell over the optional project `.env` file.
+An exported blank overrides a value in that file. Select the Alchemy
+profile with `--profile` or an exported `ALCHEMY_PROFILE`. The app stack
+ignores that key in `.env`, so check the target account before deploying
+or destroying a stage. Alchemy rejects `--env-file` with this explicit
+provider list.
+
+For local development use synthetic credentials only. Set both or neither. Empty or
+partial input stops local startup. Local state may retain secrets in
+recoverable form. The local E2E stage ignores operator credentials and
+explicitly opens a synthetic admin demo.
 
 ## Trust model
 

@@ -146,8 +146,8 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 
 - **Pages.** Tasks represents all wall pages that can return to Today.
   Today and Settings represent a wall page already at the destination and
-  an excluded page, respectively. External navigation and delivery of
-  its route prop are separate actions. External navigations are spaced
+  an excluded page, respectively. Administration shares the Settings exclusion.
+  External navigation and delivery of its route prop are separate actions. External navigations are spaced
   so the prior route prop can settle.
 - **Availability.** One display, a visible or hidden document, one bit
   for the presence of any interaction blocker and one for the timer
@@ -211,4 +211,4 @@ the single line below with the value printed by that failure and run the
 tests again. The SHA-256 covers the path and content of each file and
 survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:28d34a3c7a357478ec649cbd8403cf1708afc858a94f682482779c0dbc2747f6`
+**Covered fingerprint:** `sha256:6a1af01f0d740c390a6c89aaff9d431ab7d50e5b76591c2fd0d726e6fadc3fc9`

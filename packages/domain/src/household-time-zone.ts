@@ -1,6 +1,7 @@
 import { TimeZone } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, HttpApiSchema } from "effect/http-api";
+import { AdminGate } from "./admin.ts";
 import { Conflict, DatabaseUnavailable } from "./shared.ts";
 
 /** The configured named zone, or null for device-local behavior, and its independent revision. */
@@ -37,5 +38,7 @@ export class HouseholdTimeZoneGroup extends HttpApiGroup.make("householdTimeZone
     payload: HouseholdTimeZone,
     success: HouseholdTimeZone,
     error: [Conflict.pipe(HttpApiSchema.status(409)), unavailable],
-  }).middleware(HouseholdTimeZoneResponsePolicy),
+  })
+    .middleware(AdminGate)
+    .middleware(HouseholdTimeZoneResponsePolicy),
 ) {}

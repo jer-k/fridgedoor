@@ -18,6 +18,16 @@ through as container environment variables.
 
 Keep the published port on a trusted network or behind an authenticated proxy.
 
+Compose passes through `FRIDGEDOOR_ADMIN_EMAIL` and `FRIDGEDOOR_ADMIN_PASSWORD`
+from the operator environment. Supply both through a secret manager or
+leave both unset. Use HTTPS and restrict direct access to the backend port.
+For a same-host HTTPS proxy, replace the Compose port mapping
+`3000:3000` with `127.0.0.1:3000:3000`. For a containerized proxy, remove
+the published port and connect to `app:3000` on the proxy's internal network.
+Preserve the original Host and forward Origin, Authorization and
+X-Fridgedoor-Admin.
+See [household administration](admin.md) for the exact access boundary.
+
 ## Demo household
 
 To initialize a fresh app volume with sample members, tasks and calendars, run:

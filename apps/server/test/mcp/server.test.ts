@@ -20,7 +20,15 @@ import {
 import { TaskRecognition } from "@fridgedoor/domain/task-recognition";
 import { AfterCompletionSchedule, OnceSchedule, Task } from "@fridgedoor/domain/tasks";
 import { mcpWebHandler, protocols, registrations } from "@fridgedoor/mcp";
-import { Clock, Effect, JsonSchema, Layer, Schema, SchemaRepresentation } from "effect";
+import {
+  Clock,
+  ConfigProvider,
+  Effect,
+  JsonSchema,
+  Layer,
+  Schema,
+  SchemaRepresentation,
+} from "effect";
 import { McpClient, type McpSchema, McpTest } from "effect/ai";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, HttpRouter } from "effect/http";
@@ -60,7 +68,10 @@ const icsClient = FetchHttpClient.layer.pipe(
   Layer.provide(Layer.succeed(FetchHttpClient.Fetch, feedFetch)),
 );
 
-const apiTransport = Effect.fnUntraced(function* (pg: string | undefined) {
+const apiTransport = Effect.fnUntraced(function* (
+  pg: string | undefined,
+  config: Readonly<Record<string, string>> = {},
+) {
   const database = pg === undefined ? ":memory:" : yield* isolatedPostgresUrl(pg);
   const clock = yield* TestClock.make();
 
@@ -71,9 +82,13 @@ const apiTransport = Effect.fnUntraced(function* (pg: string | undefined) {
     icsClient,
   );
 
+  const routes = apiLayer(platform).pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+  );
+
   const api = yield* Effect.acquireRelease(
     Effect.sync(() =>
-      HttpRouter.toWebHandler(apiLayer(platform), {
+      HttpRouter.toWebHandler(routes, {
         disableLogger: true,
         middleware: Effect.provideService(Clock.Clock, clock),
       }),
@@ -96,6 +111,54 @@ describe.each([
   { dialect: "SQLite", pg: undefined },
   ...(pg === undefined ? [] : [{ dialect: "Postgres", pg }]),
 ])("MCP household HTTP integration on $dialect", ({ pg }) => {
+  const email = "admin@example.test";
+  const password = "synthetic-test-password";
+
+  for (const { config, code, guidance } of [
+    {
+      config: { FRIDGEDOOR_ADMIN_EMAIL: email, FRIDGEDOOR_ADMIN_PASSWORD: password },
+      code: "AdminRequired",
+      guidance: "/admin",
+    },
+    {
+      config: { FRIDGEDOOR_ADMIN_EMAIL: email, FRIDGEDOOR_ADMIN_DEMO: "true" },
+      code: "AdminForbidden",
+      guidance: "check the admin configuration",
+    },
+  ] as const) {
+    it.effect(`reports ${code} without changing members or the household time zone`, () =>
+      Effect.gen(function* () {
+        const { layer } = yield* apiTransport(pg, config);
+        const registry = registrations(baseUrl).pipe(Layer.provide(layer));
+        const client = yield* McpTest.makeClient(registry, { protocols });
+
+        const details = { name: "Sam", colour: "blue" };
+        const identity = { memberId: "sam", version: "unavailable" };
+
+        for (const request of [
+          { name: "members_create", arguments: { id: "sam", ...details } },
+          { name: "members_update", arguments: { ...identity, ...details } },
+          { name: "members_delete", arguments: identity },
+          { name: "household_time_zone_update", arguments: { timeZone: "UTC", version: 0 } },
+        ]) {
+          const result = yield* client.callTool(request);
+          assert.isTrue(result.isError, request.name);
+          assert.include(result.structuredContent, { code });
+          assert.include(JSON.stringify(result.content), guidance);
+          assert.include(JSON.stringify(result.structuredContent), "Never request credentials");
+          assert.notInclude(JSON.stringify(result), email);
+          assert.notInclude(JSON.stringify(result), password);
+        }
+
+        const members = yield* client.callTool({ name: "members_list" });
+        assert.deepEqual(members.structuredContent, { members: [] });
+
+        const zone = yield* client.callTool({ name: "household_time_zone_get" });
+        assert.deepEqual(zone.structuredContent, { timeZone: null, version: 0 });
+      }),
+    );
+  }
+
   it.effect("confirms and retries allowance decisions and guides blocked removals over MCP", () =>
     Effect.gen(function* () {
       const { layer } = yield* apiTransport(pg);
@@ -468,7 +531,7 @@ describe.each([
       assert.notInclude(names, "caldav_calendars_list");
       assert.isFalse(
         tools.some(({ name }) =>
-          /health|stream|authorization|connect|import|export|subscribe|accounts/.test(name),
+          /admin|health|stream|authorization|connect|import|export|subscribe|accounts/.test(name),
         ),
       );
 

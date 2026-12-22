@@ -5,6 +5,7 @@
   "description": "Schemas, errors and the HttpApi contract shared by the web app and the server",
   "type": "module",
   "exports": {
+    "./admin": "./src/admin.ts",
     "./allowances": "./src/allowances.ts",
     "./announcements": "./src/announcements.ts",
     "./api": "./src/api.ts",

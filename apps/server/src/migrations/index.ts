@@ -11,6 +11,8 @@ import { migrateKitchenTimers } from "./kitchen-timers.ts";
 import { migrateListAisles } from "./list-aisles.ts";
 import { migrateLists, migrateListTemplates } from "./lists.ts";
 
+export const householdTable = "fridgedoor_household";
+
 export const householdTimeZoneTable = "fridgedoor_household_time_zone";
 
 export const membersTable = "fridgedoor_members";
@@ -566,4 +568,14 @@ export const migrations = {
     });
   }),
   "32_allowances": migrateAllowances(membersTable, tasksTable),
+  "33_household": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const table = sql(householdTable);
+    yield* sql`CREATE TABLE ${table} (
+      singleton INTEGER NOT NULL PRIMARY KEY CHECK (singleton = 1),
+      name TEXT,
+      version INTEGER NOT NULL CHECK (version BETWEEN 0 AND 2147483647)
+    )`;
+    yield* sql`INSERT INTO ${table} (singleton, name, version) VALUES (1, NULL, 0)`;
+  }),
 };

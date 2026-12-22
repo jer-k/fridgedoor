@@ -85,6 +85,7 @@ jobs:
           CLOUDFLARE_WORKERS_SUBDOMAIN: ${{ vars.FRIDGEDOOR_WORKERS_SUBDOMAIN }}
           FRIDGEDOOR_STORE: do-sqlite
           FRIDGEDOOR_DEMO_DATA: "true"
+          FRIDGEDOOR_ADMIN_DEMO: "true"
         run: |
           if [[ "$PR_ACTION" == closed ]]; then
             pnpm exec alchemy destroy --config alchemy.app.ts --stage "$PREVIEW_STAGE" --yes

@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { AdminGate } from "./admin.ts";
 import { AllowanceReviewRequired, Conflict, Id, NotFound, Version } from "./shared.ts";
 
 /** Editable member display name and colour. The display name must be nonempty. */
@@ -35,17 +36,17 @@ export class MembersGroup extends HttpApiGroup.make("members").add(
     payload: Schema.Struct({ id: Id, ...MemberDetails.fields }),
     success: Member.pipe(HttpApiSchema.status(201)),
     error: memberErrors,
-  }),
+  }).middleware(AdminGate),
   HttpApiEndpoint.put("update", "/api/members/:memberId", {
     params: memberParams,
     payload: Schema.Struct({ ...MemberDetails.fields, ...precondition }),
     success: Member,
     error: memberErrors,
-  }),
+  }).middleware(AdminGate),
   HttpApiEndpoint.delete("remove", "/api/members/:memberId", {
     params: memberParams,
     query: precondition,
     success: HttpApiSchema.NoContent,
     error: [...memberErrors, AllowanceReviewRequired.pipe(HttpApiSchema.status(409))],
-  }),
+  }).middleware(AdminGate),
 ) {}

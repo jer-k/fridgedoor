@@ -105,7 +105,7 @@ reachable from that runtime. See [Cloudflare setup](cloudflare.md).
 ### Provision a private feed alias on Node
 
 Use a trusted household network and a private, non-demo Node deployment.
-The API is unauthenticated. Anyone who can reach it can list the provisioned
+The feed API is unauthenticated. Anyone who can reach it can list the provisioned
 labels, subscribe to those feeds, and read the synced calendar data.
 
 Set `FRIDGEDOOR_PRIVATE_ICS_ALIASES_ENABLED=true` and supply the JSON array

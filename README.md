@@ -18,6 +18,10 @@ local Postgres, run `docker compose up -d postgres`, then set
 `DATABASE_URL=postgres://fridgedoor:fridgedoor@localhost:5432/fridgedoor`.
 Use the same URL for `TEST_DATABASE_URL` to run the Postgres integration tests.
 
+Keep the server on a trusted network. To name your household and restrict
+member and time-zone changes, configure [household administration](docs/admin.md)
+on the server and open `/admin` over HTTPS. Other shared features remain open.
+
 See `apps/server/.env.example` for the remaining server settings.
 `CALENDAR_TABLE_PREFIX` names the calendar store tables and their migration
 history. `CALENDAR_ICS_MAX_BYTES` limits ICS uploads and external calendar

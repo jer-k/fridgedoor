@@ -20,3 +20,41 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.settings-page .admin-link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.admin-page {
+  overflow-wrap: anywhere;
+}
+
+.admin-page h1 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+}
+
+.admin-page :is(input, button):focus-visible,
+.settings-page .admin-link:focus-visible {
+  outline: 2px solid var(--fd-orchard-accent);
+  outline-offset: 2px;
+}
+
+.admin-page button:is(:disabled, [aria-disabled="true"]) {
+  background: var(--fd-orchard-surface);
+  border-color: var(--fd-orchard-control-border);
+  color: var(--fd-orchard-muted);
+  cursor: default;
+}
+
+.admin-editors {
+  margin-block-start: 1rem;
+}
+
+.admin-page .editor-actions > .editor-button {
+  max-inline-size: 100%;
+  flex: 1 0 auto;
+}

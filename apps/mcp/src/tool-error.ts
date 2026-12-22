@@ -35,6 +35,10 @@ export type ApiFailure =
 
 const advice = new Map(
   Object.entries({
+    AdminRequired:
+      "Ask the administrator to make this change in a browser at /admin. Never request credentials or retry through MCP.",
+    AdminForbidden:
+      "This installation blocks the change. Ask the operator to check the admin configuration. Never request credentials or retry through MCP.",
     AllowanceReviewRequired:
       "Call allowances_review for this member. Confirm approval or decline for each pending earning. Settle any balance before removing a member. Record a payment only if it happened, or clear a credit with a confirmed reason. Review the removal again.",
     NotFound: "The resource was not found. List the resources and use a current ID.",
