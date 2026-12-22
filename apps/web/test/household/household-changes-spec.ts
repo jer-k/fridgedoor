@@ -9,7 +9,7 @@ const repository = resolve(import.meta.dirname, "../../../..");
 const directory = resolve(repository, ".agents/skills/verify-household-changes");
 
 /** Configurations checked by the suite. */
-export const configs = ["Delivery", "Reconnect"] as const;
+export const configs = ["Delivery", "Reconnect", "BodyDelivery"] as const;
 
 /** Load the household changes model and the named configuration. */
 export function householdChangesSpec(config: (typeof configs)[number]) {

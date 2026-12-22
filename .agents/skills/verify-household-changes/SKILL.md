@@ -28,6 +28,7 @@ The TLA+ model is checked with the workspace pin of [everystate](https://github.
 
 - `Delivery.cfg` permits two commits with either source, rollbacks, overlapping reads, a late subscriber and failed refetches on a healthy connection.
 - `Reconnect.cfg` permits one commit, one clean close before an outage, stalled headers or a silent body, repeated retries while down, recovery, and a late subscriber. A stranded attempt remains silent when future requests become reachable.
+- `BodyDelivery.cfg` allows two commits and the same outage and recovery with one subscriber. It covers a write delivered before silence and another recovered by the next connection's `ready`.
 
 ## Run it
 
@@ -51,11 +52,23 @@ against an isolated schema there as well as SQLite.
   buses and real SQL transactions. It writes to both stores after `ready`,
   verifies that rollback is quiet even with a nested calendar transaction,
   and reads the committed state when each signal arrives.
-- The conform run records requests, headers, abort, the network fixture's
-  silence and recovery, and observed stream deliveries. The projection
-  allows up to three hidden steps for internal work such as subscribing both
-  server buses and broadcasting `ready`. Changing the final `ready` to
-  `changed` is rejected because the observed run has no writes.
+- The header conform run records the request, silence, abort, disconnection,
+  recovery, and reconnect headers and `ready`. Replacing the final `ready`
+  with `changed` fails in this run without writes.
+- The body conform run watches the real `ListCountdowns` Query. Its fake
+  server commits revision 1 and sends `changed`. The Query displays 1.
+  The server commits revision 2 during body silence. The test observes
+  the abort before `disconnected`, then recovery, the reconnect's `ready`,
+  and revision 2 displayed. The checker rejects a stale value at the final
+  render and rejects `disconnected` at the abort position while the
+  response body is still open.
+- Everystate matches whole state variables. The model exposes the displayed
+  revision, subscriber's offline flag, and request phase as individual
+  variables. The trace records those values from Query results, received
+  events, and transport callbacks. Up to three hidden steps allow for
+  internal work such as subscribing both buses and forwarding SSE. This
+  permits unlogged steps, so the ordering corruption also carries the
+  observed open-body state at the point of the premature event.
 
 For a counterexample with its actions and states:
 

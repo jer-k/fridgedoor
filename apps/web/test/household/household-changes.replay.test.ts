@@ -7,7 +7,11 @@ import { TestClock } from "effect/testing";
 import { Query } from "effect/ui";
 import { conform, init } from "everystate";
 import { householdChangesSpec } from "./household-changes-spec.ts";
-import { householdChangesTrace, type Frame } from "./household-changes-trace.ts";
+import {
+  householdChangesTrace,
+  type ConnectionFrame,
+  type Frame,
+} from "./household-changes-trace.ts";
 import { HouseholdConnection } from "../../src/services/household-changes.ts";
 import { CountdownsApi } from "../../src/services/api.ts";
 import { ListCountdowns, type CountdownsReadFailed } from "../../src/queries/countdowns.ts";
@@ -22,7 +26,8 @@ const keepalive = encode(": keepalive\n\n");
 
 const observe = Effect.fnUntraced(function* (
   response: (attempt: number) => Stream.Stream<Uint8Array> | null,
-  frames?: Frame[],
+  record?: (frame: ConnectionFrame) => void,
+  onEvent?: (event: "ready" | "changed" | "disconnected") => Effect.Effect<void>,
 ) {
   const requests: Array<{ at: number; signal: AbortSignal }> = [];
   const closedAtDisconnect: boolean[] = [];
@@ -31,11 +36,11 @@ const observe = Effect.fnUntraced(function* (
   const http = HttpClient.make((request, _url, signal) =>
     Effect.gen(function* () {
       requests.push({ at: yield* Clock.currentTimeMillis, signal });
-      frames?.push({ kind: "request" });
+      record?.({ kind: "request" });
       signal.addEventListener(
         "abort",
         () => {
-          frames?.push({ kind: "aborted" });
+          record?.({ kind: "aborted" });
         },
         { once: true },
       );
@@ -44,7 +49,7 @@ const observe = Effect.fnUntraced(function* (
       if (stream === null) return yield* Effect.never;
 
       const body = yield* Stream.toReadableStreamEffect(stream);
-      frames?.push({ kind: "headers" });
+      record?.({ kind: "headers" });
 
       return HttpClientResponse.fromWeb(
         request,
@@ -64,8 +69,10 @@ const observe = Effect.fnUntraced(function* (
       Effect.gen(function* () {
         if (event === "disconnected")
           closedAtDisconnect.push(requests.at(-1)?.signal.aborted === true);
-        frames?.push({ kind: "event", event });
+        record?.({ kind: "event", event });
         yield* Queue.offer(events, event);
+
+        if (onEvent !== undefined) yield* onEvent(event);
       }),
     ),
     Effect.forkChild({ startImmediately: true }),
@@ -203,7 +210,7 @@ it.effect("conforms the observed request, abort and reconnect sequence", () =>
 
     const run = yield* observe(
       (attempt) => (attempt === 1 ? null : Stream.succeed(ready).pipe(Stream.concat(Stream.never))),
-      frames,
+      (frame) => frames.push(frame),
     );
 
     yield* TestClock.adjust(0);
@@ -228,6 +235,159 @@ it.effect("conforms the observed request, abort and reconnect sequence", () =>
     expect(conform({ ...spec, trace: householdChangesTrace(corrupted), hidden: 3 }).status).toBe(
       "mismatch",
     );
+  }),
+);
+
+it.effect("conforms committed writes through body silence, reconnect and countdown refetch", () =>
+  Effect.gen(function* () {
+    yield* Effect.promise(() => init());
+    const firstBody = yield* Queue.unbounded<Uint8Array>();
+    const secondBody = yield* Queue.unbounded<Uint8Array>();
+    const rendered = yield* Queue.unbounded<number>();
+    const frames: Frame[] = [];
+    let db = 0;
+    let shown: number | undefined;
+    let offline = false;
+    let bodyOpen = false;
+    let reachable = true;
+
+    const record = (frame: Frame) => {
+      if (frame.kind === "event") offline = frame.event === "disconnected";
+
+      if (frame.kind === "headers") bodyOpen = true;
+
+      if (frame.kind === "aborted") bodyOpen = false;
+
+      frames.push({
+        ...frame,
+        state: { db, shown, offline, phase: bodyOpen ? "body" : undefined },
+      });
+    };
+
+    const commitWrite = Effect.gen(function* () {
+      record({ kind: "write" });
+      db++;
+      record({ kind: "committed" });
+
+      if (reachable) yield* Queue.offer(firstBody, changed);
+    });
+
+    const http = HttpClient.make((request) =>
+      Effect.sync(() => {
+        record({ kind: "fetch" });
+
+        return HttpClientResponse.fromWeb(
+          request,
+          Response.json([
+            {
+              id: "family",
+              name: String(db),
+              date: "2026-12-21",
+              version: "4760ddf3-71a3-43ed-9e0a-c0d6d6a993aa",
+            },
+          ]),
+        );
+      }),
+    ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
+
+    const services = yield* Layer.build(
+      Layer.merge(
+        Query.layer(),
+        ListCountdowns.layer.pipe(
+          Layer.provide(CountdownsApi.layer),
+          Layer.provide(Layer.succeed(HttpClient.HttpClient, http)),
+        ),
+      ),
+    );
+
+    yield* ListCountdowns.changes({}).pipe(
+      Stream.runForEach((result) =>
+        Effect.gen(function* () {
+          if (result.waiting || !AsyncResult.isSuccess(result)) return;
+
+          const value = result.value[0];
+          expect(value).toBeDefined();
+          shown = Number(value?.name);
+          record({ kind: "rendered" });
+          yield* Queue.offer(rendered, shown);
+        }),
+      ),
+      Effect.provideContext(services),
+      Effect.forkChild({ startImmediately: true }),
+    );
+    expect(yield* Queue.take(rendered)).toBe(0);
+
+    const run = yield* observe(
+      (attempt) => (reachable ? Stream.fromQueue(attempt === 1 ? firstBody : secondBody) : null),
+      record,
+      (event) =>
+        event === "disconnected"
+          ? Effect.void
+          : ListCountdowns.invalidate({}).pipe(Effect.provideContext(services)),
+    );
+
+    yield* Queue.offer(firstBody, ready);
+    expect(yield* Queue.take(run.events)).toBe("ready");
+    expect(yield* Queue.take(rendered)).toBe(0);
+    yield* commitWrite;
+    expect(yield* Queue.take(run.events)).toBe("changed");
+    expect(yield* Queue.take(rendered)).toBe(1);
+
+    reachable = false;
+    record({ kind: "silence" });
+    yield* commitWrite;
+    expect(shown).toBe(1);
+    yield* TestClock.adjust(45_000);
+    expect(yield* Queue.take(run.events)).toBe("disconnected");
+    expect(run.closedAtDisconnect).toEqual([true]);
+
+    reachable = true;
+    record({ kind: "recovery" });
+    yield* TestClock.adjust(1_000);
+    yield* Queue.offer(secondBody, ready);
+    expect(yield* Queue.take(run.events)).toBe("ready");
+    expect(yield* Queue.take(rendered)).toBe(2);
+
+    const spec = householdChangesSpec("BodyDelivery");
+    const trace = householdChangesTrace(frames);
+    const result = conform({ ...spec, trace, hidden: 3 });
+    expect(result.status, JSON.stringify({ trace, result }, null, 2)).toBe("conforms");
+    expect(result.matched).toBe(trace.length);
+
+    const stale = frames.map((frame, index) =>
+      index === frames.length - 1 && frame.state !== undefined
+        ? { ...frame, state: { ...frame.state, shown: 1 } }
+        : frame,
+    );
+
+    const staleResult = conform({ ...spec, trace: householdChangesTrace(stale), hidden: 3 });
+    expect(staleResult).toMatchObject({ status: "mismatch", line: frames.length });
+
+    const abort = frames.findIndex((frame) => frame.kind === "aborted");
+    const aborted = frames[abort];
+    const disconnect = frames[abort + 1];
+    const beforeAbort = frames[abort - 1];
+    expect(disconnect).toMatchObject({ kind: "event", event: "disconnected" });
+    expect(beforeAbort?.state?.phase).toBe("body");
+
+    if (aborted === undefined || disconnect === undefined || beforeAbort?.state === undefined) {
+      throw new Error("Expected the recorded open body and its disconnection");
+    }
+
+    const premature: Frame = {
+      ...disconnect,
+      state: { ...beforeAbort.state, offline: true },
+    };
+
+    const reordered = frames.toSpliced(abort, 2, premature, aborted);
+
+    const prematureResult = conform({
+      ...spec,
+      trace: householdChangesTrace(reordered),
+      hidden: 3,
+    });
+
+    expect(prematureResult).toMatchObject({ status: "mismatch", line: abort + 1 });
   }),
 );
 
