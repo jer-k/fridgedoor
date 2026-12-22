@@ -1,21 +1,15 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Button as KitButton, type ButtonElement } from "effect/ui/kit";
-import { Icon, type IconGlyph } from "./icon.ts";
-import { loaderCircle } from "./icons/loader-circle.ts";
+import type { IconGlyph } from "./icon.ts";
+import {
+  buttonClasses,
+  ButtonLabel,
+  ButtonSpinner,
+  type ButtonVariant,
+} from "./internal/button-look.ts";
 
-const base =
-  "relative box-border m-0 inline-flex max-w-full min-h-target items-center justify-center rounded-control border border-transparent px-inset py-2 text-center font-sans text-body font-semibold appearance-none touch-manipulation select-none tap-transparent transition-press duration-press ease-out focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
-const variants = {
-  primary: { rest: "bg-accent text-on-accent", hover: "hover:bg-accent-hover" },
-  secondary: { rest: "bg-fill text-ink", hover: "hover:bg-fill-hover" },
-  quiet: { rest: "bg-transparent text-accent", hover: "hover:bg-fill" },
-  danger: { rest: "bg-danger-surface text-danger", hover: "hover:bg-danger-surface-hover" },
-};
-
-/** How much a button stands out, from the page's main action to a destructive one. */
-export type ButtonVariant = keyof typeof variants;
+export type { ButtonVariant } from "./internal/button-look.ts";
 
 /** Every button variant, for showcases and controls. */
 export const buttonVariants: ReadonlyArray<ButtonVariant> = [
@@ -67,22 +61,6 @@ export type ButtonOptions<M, R, Label extends string> = {
 );
 
 /**
- * An ordinary word never splits. A label with a very long unbroken one may
- * break anywhere, so it can't widen a grid or flex track.
- */
-const wrapping = (label: string) =>
-  /\S{20}/u.test(label) ? "min-w-label wrap-anywhere" : "min-w-label wrap-break-word";
-
-const spinner = <M>(h: Html.H<M>) =>
-  h.span
-    .class("absolute inset-0 flex items-center justify-center")
-    .children(
-      h.span
-        .class("flex motion-safe:animate-spin motion-reduce:animate-busy")
-        .children(Icon(h, { icon: loaderCircle })),
-    );
-
-/**
  * The library's button: a native button with an Orchard look, built on the
  * kit's `Button`. It returns a finished element, so callers cannot chain
  * classes, styles or attributes onto it.
@@ -93,20 +71,9 @@ export const Button = <M, const Label extends string, R = never>(
 ): View.Element<M, R> => {
   const { accessibleLabel, describedBy, icon, id, key, label, ref, trailingIcon } = options;
 
-  const text: string = label;
   const pending = options.pending === true;
   const disabled = options.disabled === true && !pending;
-  const variant = variants[options.variant ?? "secondary"];
-
-  const classes = [
-    base,
-    variant.rest,
-    disabled && "cursor-default opacity-50",
-    pending && "cursor-default",
-    !disabled && !pending && `cursor-pointer motion-safe:active:scale-97 ${variant.hover}`,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const classes = `${buttonClasses({ variant: options.variant, disabled, pending })} px-inset`;
 
   let bare: ButtonElement<M> = h.button.forward((node) => node.attr("class", classes));
 
@@ -135,15 +102,7 @@ export const Button = <M, const Label extends string, R = never>(
   if (ref !== undefined) button = button.ref(ref);
 
   return View.build(button, [
-    h.span
-      .class("inline-flex min-w-0 max-w-full items-center justify-center gap-icon")
-      .class((icon !== undefined || trailingIcon !== undefined) && "text-start")
-      .class(pending && "opacity-0")
-      .children(
-        icon !== undefined && Icon(h, { icon }),
-        h.span.class(wrapping(text)).children(text),
-        trailingIcon !== undefined && Icon(h, { icon: trailingIcon }),
-      ),
-    pending && spinner(h),
+    ButtonLabel(h, { label, icon, trailingIcon, hidden: pending }),
+    pending && ButtonSpinner(h),
   ]);
 };

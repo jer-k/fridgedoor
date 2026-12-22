@@ -35,12 +35,27 @@ tester.run("fridgedoor/no-library-restyle", noLibraryRestyleRule, {
       code: 'import { Button } from "./button.ts"; Button(h, { label }).class("x");',
     },
     {
+      filename: "apps/web/src/components/ui/button.ts",
+      code: 'import { buttonClasses } from "./internal/button-look.ts";',
+    },
+    {
+      filename: feature,
+      code: 'import { store } from "../tasks/internal/store.ts";',
+    },
+    {
       filename: "apps/web/src/components/ui/icons/plus.ts",
       code: 'import { IconGlyph } from "../icon.ts"; new IconGlyph([]);',
     },
   ],
   invalid: [
     ...[
+      ['import { buttonClasses } from "#components/ui/internal/button-look";', "internal"],
+      [
+        'import type { ButtonVariant } from "../components/ui/internal/button-look.ts";',
+        "internal",
+      ],
+      ['export { buttonClasses } from "#components/ui/internal/button-look";', "internal"],
+      ['export * from "../components/ui/internal/button-look.ts";', "internal"],
       [`${named}Button(h, { label }).class("wide");`, "chain"],
       [`${relative}Button(h, { label }).children("x");`, "chain"],
       [

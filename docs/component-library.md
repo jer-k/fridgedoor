@@ -131,7 +131,8 @@ Controls.
   `w-(--anchor-width)`, and use `data-[…]:` and `aria-[…]:` variants.
 - `fridgedoor/no-library-restyle`: outside `components/ui/`, no chaining onto
   a library component, no `class`, `className` or `style` options, no styling
-  inside `part`, and no new `IconGlyph`.
+  inside `part`, no new `IconGlyph`, and no imports from
+  `components/ui/internal/`, which holds what library components share.
 
 ## Unlayered CSS beats utilities
 

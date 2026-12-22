@@ -20,7 +20,7 @@ export const noLibraryRestyleRule = defineRule({
     type: "problem",
     docs: {
       description:
-        "Outside components/ui/, use library components as they are: no chaining, classes or styles, and no new icon glyphs.",
+        "Outside components/ui/, use library components as they are: no chaining, classes or styles, no internals, and no new icon glyphs.",
     },
     messages: {
       chain:
@@ -30,6 +30,8 @@ export const noLibraryRestyleRule = defineRule({
       part: "A part callback applies a kit part only, such as dialog.trigger. Don't call .{{name}} in it.",
       glyph:
         "Icon glyphs belong to the library. Import one from #components/ui/icons/, or add a file there.",
+      internal:
+        "components/ui/internal/ belongs to the library. Use the component that draws it, from #components/ui/.",
     },
   },
   create(context) {
@@ -86,8 +88,22 @@ export const noLibraryRestyleRule = defineRule({
       return false;
     }
 
+    function reportInternal(node: ESTree.Node, module: string) {
+      if (isLibrary(module) && /\/internal\//u.test(module)) {
+        context.report({ node, messageId: "internal" });
+      }
+    }
+
     return {
+      ExportNamedDeclaration(node) {
+        if (node.source !== null) reportInternal(node, node.source.value);
+      },
+      ExportAllDeclaration(node) {
+        reportInternal(node, node.source.value);
+      },
       ImportDeclaration(node) {
+        reportInternal(node, node.source.value);
+
         if (!isLibrary(node.source.value) || node.importKind === "type") return;
 
         for (const specifier of node.specifiers) {
