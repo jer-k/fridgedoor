@@ -1,4 +1,3 @@
-/* oxlint-disable anti-slop/no-shape-in-symbol-names -- `shape` is Skeleton's public option name */
 import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -22,13 +21,13 @@ const chores = [
 
 const sentences = ["Bins go out tonight.", "Recycling too.", "Back by six."];
 
-const skeleton = <M>(h: Html.H<M>, shape: SkeletonKind, label: string, count?: number) =>
-  shape === "block" ? Skeleton(h, { label, shape }) : Skeleton(h, { label, shape, count });
+const skeleton = <M>(h: Html.H<M>, kind: SkeletonKind, label: string, count?: number) =>
+  kind === "block" ? Skeleton(h, { label, kind }) : Skeleton(h, { label, kind, count });
 
-const content = <M>(h: Html.H<M>, shape: SkeletonKind) => {
-  if (shape === "block") return h.div.class("fd-skeleton-picture").children("Sheet-pan chicken");
+const content = <M>(h: Html.H<M>, kind: SkeletonKind) => {
+  if (kind === "block") return h.div.class("fd-skeleton-picture").children("Sheet-pan chicken");
 
-  if (shape === "text") {
+  if (kind === "text") {
     return h.div.children(
       sentences.map((sentence) => h.p.key(sentence).class("fd-skeleton-line").children(sentence)),
     );
@@ -52,23 +51,23 @@ const content = <M>(h: Html.H<M>, shape: SkeletonKind) => {
 
 const swapExample = <M>(
   h: Html.H<M>,
-  shape: SkeletonKind,
+  kind: SkeletonKind,
   loaded: boolean,
   onPress: M,
 ): View.Input<M, never> => [
   Button(h, { key: "swap", label: loaded ? "Load again" : "Finish loading", onPress }),
   h.div
-    .key(`content-${shape}`)
+    .key(`content-${kind}`)
     .class("fd-skeleton-swap")
-    .attr("data-testid", `swap-${shape}`)
-    .children(loaded ? content(h, shape) : skeleton(h, shape, "Loading chores")),
+    .attr("data-testid", `swap-${kind}`)
+    .children(loaded ? content(h, kind) : skeleton(h, kind, "Loading chores")),
 ];
 
 export const SkeletonExample = Html.component({
   name: "SkeletonExample",
   props: Schema.Struct({
     label: Schema.String,
-    shape: Schema.Literals(["text", "rows", "block"]),
+    kind: Schema.Literals(["text", "rows", "block"]),
     count: Schema.optional(Schema.Int),
     card: Schema.optional(Schema.Boolean),
     narrow: Schema.optional(Schema.Boolean),
@@ -80,7 +79,7 @@ export const SkeletonExample = Html.component({
   init,
   update: { PressedSwap: ($) => $.evolve({ loaded: !$.model.loaded }) },
   view: (h, { loaded }) => {
-    const { label, shape, count } = h.props;
+    const { label, kind, count } = h.props;
 
     return h.div.class("fd-skeleton-case").children(
       h.div
@@ -88,28 +87,28 @@ export const SkeletonExample = Html.component({
         .class(h.props.card === true && "fd-skeleton-card")
         .children(
           h.props.swaps === true
-            ? swapExample(h, shape, loaded, Message.PressedSwap())
-            : skeleton(h, shape, label, count),
+            ? swapExample(h, kind, loaded, Message.PressedSwap())
+            : skeleton(h, kind, label, count),
         ),
     );
   },
 });
 
-const rows = { label: "Loading chores", shape: "rows" } as const;
+const rows = { label: "Loading chores", kind: "rows" } as const;
 
 /** Skeleton props for the workbench, the story and tests. */
 export const skeletonExamples = {
-  text: { props: { label: "Loading announcements", shape: "text" } },
+  text: { props: { label: "Loading announcements", kind: "text" } },
   rows: { props: rows },
-  block: { props: { label: "Loading recipe picture", shape: "block" } },
-  oneLine: { props: { label: "Loading travel time", shape: "text", count: 1 } },
+  block: { props: { label: "Loading recipe picture", kind: "block" } },
+  oneLine: { props: { label: "Loading travel time", kind: "text", count: 1 } },
   oneRow: { props: { ...rows, count: 1 } },
   manyRows: { props: { ...rows, count: 12 } },
   card: { props: { ...rows, card: true } },
   narrow: { props: { ...rows, card: true, narrow: true } },
   swapRows: { props: { ...rows, swaps: true } },
-  swapText: { props: { label: "Loading announcements", shape: "text", swaps: true } },
-  swapBlock: { props: { label: "Loading recipe picture", shape: "block", swaps: true } },
+  swapText: { props: { label: "Loading announcements", kind: "text", swaps: true } },
+  swapBlock: { props: { label: "Loading recipe picture", kind: "block", swaps: true } },
 } as const;
 
 /** Skeleton states as cases. */

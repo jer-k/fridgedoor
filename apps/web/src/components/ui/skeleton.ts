@@ -6,7 +6,7 @@ import "./skeleton.css";
 /** The shape of the content a skeleton stands in for. */
 export type SkeletonKind = "text" | "rows" | "block";
 
-/** Every skeleton shape, for showcases and controls. */
+/** Every skeleton kind, for showcases and controls. */
 export const skeletonKinds: ReadonlyArray<SkeletonKind> = ["text", "rows", "block"];
 
 /**
@@ -17,15 +17,13 @@ export type SkeletonOptions =
   | {
       /** What a screen reader hears, such as "Loading chores". */
       readonly label: string;
-      // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- `shape` is the option's public name
-      readonly shape: "text" | "rows";
+      readonly kind: "text" | "rows";
       readonly count?: number | undefined;
     }
   | {
       /** What a screen reader hears, such as "Loading recipe picture". */
       readonly label: string;
-      // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- `shape` is the option's public name
-      readonly shape: "block";
+      readonly kind: "block";
       readonly count?: never;
     };
 
@@ -78,7 +76,7 @@ const rows = <M>(h: Html.H<M>, count: number) =>
 export const Skeleton = <M>(h: Html.H<M>, options: SkeletonOptions): View.Element<M> => {
   const count = options.count ?? 3;
 
-  const standIns = Match.value(options.shape).pipe(
+  const standIns = Match.value(options.kind).pipe(
     Match.when("block", () => h.div.class("h-32 w-full rounded-card bg-fill")),
     Match.when("rows", () => rows(h, count)),
     Match.when("text", () => lines(h, count)),
