@@ -1,0 +1,250 @@
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Command, Mount, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import type { Report } from "./inference.ts";
+import { preparePhoto } from "./photo.ts";
+
+const Device = Schema.Literals(["webgpu", "wasm"]);
+
+const request = { image: Schema.String, device: Device, prompt: Schema.String };
+
+export const Message = UiSchema.TaggedEnum({
+  ChosePhoto: { files: Schema.Array(Schema.instanceOf(File)) },
+  PreparedPhoto: { image: Schema.String },
+  ClickedSample: {},
+  ChangedPrompt: { prompt: Schema.String },
+  SelectedDevice: { device: Device },
+  ClickedScan: {},
+  ClickedStop: {},
+  LoadedBytes: { bytes: Schema.Finite },
+  StartedReading: { bytes: Schema.Finite, loadMs: Schema.Finite },
+  GeneratedText: { text: Schema.String },
+  FinishedScan: { text: Schema.String, inferenceMs: Schema.Finite },
+  Failed: { error: Schema.String },
+  RejectedPhoto: {},
+});
+
+const Prepare = Command.make(
+  "scan/Prepare",
+  { args: { file: Schema.instanceOf(File) } },
+  ({ file }) =>
+    Effect.tryPromise(() => preparePhoto(file)).pipe(
+      Effect.match({
+        onSuccess: (image) => Message.PreparedPhoto({ image }),
+        onFailure: () => Message.RejectedPhoto(),
+      }),
+    ),
+);
+
+function received(report: Report) {
+  switch (report.phase) {
+    case "loading":
+      return Message.LoadedBytes({ bytes: report.bytes });
+    case "reading":
+      return Message.StartedReading({ bytes: report.bytes, loadMs: report.loadMs });
+    case "generated":
+      return Message.GeneratedText({ text: report.text });
+    case "done":
+      return Message.FinishedScan({ text: report.text, inferenceMs: report.inferenceMs });
+    case "failed":
+      return Message.Failed({ error: report.error });
+  }
+}
+
+/** Removing the status element releases model memory, even during a download or generation. */
+const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElement, args) =>
+  Stream.callback<typeof Message.Type>((queue) =>
+    Effect.callback<never>((_, signal) => {
+      const worker = new Worker(new URL("./inference.ts", import.meta.url), { type: "module" });
+
+      signal.addEventListener("abort", () => worker.terminate(), { once: true });
+      worker.onmessage = (event: MessageEvent<Report>) =>
+        Queue.offerUnsafe(queue, received(event.data));
+      worker.onerror = (event) =>
+        Queue.offerUnsafe(
+          queue,
+          Message.Failed({
+            error: event.message || "Could not start the model worker. Reload and try again.",
+          }),
+        );
+      worker.postMessage(args);
+    }),
+  ),
+);
+
+const empty = { bytes: 0, loadMs: 0, inferenceMs: 0, text: "", error: "", busy: false };
+
+const seconds = (ms: number) => (ms ? (ms / 1000).toFixed(2) + " s" : "—");
+
+export const Playground = Html.component({
+  name: "ScheduleScan",
+  props: Schema.Struct({ sample: Schema.String, gpu: Schema.Boolean }),
+  model: Schema.Struct({
+    ...request,
+    bytes: Schema.Finite,
+    loadMs: Schema.Finite,
+    inferenceMs: Schema.Finite,
+    text: Schema.String,
+    error: Schema.String,
+    busy: Schema.Boolean,
+  }),
+  message: Message,
+}).make({
+  init: ($) => ({
+    ...empty,
+    image: $.props.sample,
+    device: $.props.gpu ? "webgpu" : "wasm",
+    prompt: "What events are listed and when does each take place?",
+  }),
+  update: {
+    ChosePhoto: ($, { files: [file] }) =>
+      file ? $.evolve(empty).run(Prepare.make({ file })) : $.model,
+    PreparedPhoto: ($, { image }) => $.evolve({ image }),
+    ClickedSample: ($) => $.evolve({ ...empty, image: $.props.sample }),
+    ChangedPrompt: ($, { prompt }) => $.evolve({ ...empty, prompt }),
+    SelectedDevice: ($, { device }) => $.evolve({ ...empty, device }),
+    ClickedScan: ($) => $.evolve({ ...empty, busy: true }),
+    ClickedStop: ($) => $.evolve(empty),
+    LoadedBytes: ($, { bytes }) => $.evolve({ bytes }),
+    StartedReading: ($, { bytes, loadMs }) => $.evolve({ bytes, loadMs }),
+    GeneratedText: ($, { text }) => $.evolve({ text }),
+    FinishedScan: ($, { text, inferenceMs }) => $.evolve({ busy: false, text, inferenceMs }),
+    RejectedPhoto: ($) =>
+      $.evolve({ error: "Cannot open this image. Try a JPEG or a screenshot." }),
+    Failed: ($, { error }) =>
+      $.evolve({
+        busy: false,
+        error:
+          ($.model.device === "webgpu"
+            ? "Scan failed. Try CPU · WASM."
+            : "Scan failed. Check your connection and try again.") +
+          "\n" +
+          error,
+      }),
+  },
+  view: (h, model) => {
+    const { image, device, prompt, bytes, loadMs, inferenceMs, busy, error, text } = model;
+    const disabled = busy || h.isRunning(Prepare);
+
+    const photo = (label: string, camera: boolean) =>
+      h.label.class("picker").children(
+        label,
+        h.input
+          .attrs(
+            camera
+              ? { type: "file", accept: "image/*", capture: "environment" }
+              : { type: "file", accept: "image/*" },
+          )
+          .disabled(disabled)
+          .value("")
+          .on("change", ({ files }) => Message.ChosePhoto({ files })),
+      );
+
+    const size = bytes ? (bytes / 1_000_000).toFixed(1) + " MB" : "—";
+
+    return h.main(
+      h.header(
+        h.span.class("brand").children("Fridgedoor"),
+        h.span.class("badge").children("Experiment 01"),
+      ),
+      h.h1("Schedule scan"),
+      h.p
+        .class("intro")
+        .children(
+          "Read dates from a photo on this device. Nothing gets uploaded or added to your calendar.",
+        ),
+      h.div.class("layout").children(
+        h.section.class("source").children(
+          h.div
+            .class("row")
+            .children(
+              h.h2(image === h.props.sample ? "Sample schedule" : "Your photo"),
+              image !== h.props.sample &&
+                h.button
+                  .class("link")
+                  .disabled(disabled)
+                  .on("click", Message.ClickedSample())
+                  .children("Use sample"),
+            ),
+          h.div.class("mat").children(
+            h.img.attrs({
+              src: image,
+              alt:
+                image === h.props.sample
+                  ? "May 2027 school dates. May 3 Book fair, May 7 Field trip, May 12 Spring concert."
+                  : "Selected schedule",
+            }),
+          ),
+          h.div.class("pickers").children(photo("Take photo", true), photo("Choose image", false)),
+        ),
+        h.section.class("controls").children(
+          h.div
+            .class("row")
+            .children(
+              h.h2("SmolVLM · 256M"),
+              h.span
+                .class("support")
+                .children(h.props.gpu ? "WebGPU available" : "WebGPU unavailable"),
+            ),
+          h.div.class("switch").children(
+            h.button
+              .attr("aria-pressed", device === "webgpu" ? "true" : "false")
+              .disabled(disabled || !h.props.gpu)
+              .on("click", Message.SelectedDevice({ device: "webgpu" }))
+              .children("WebGPU"),
+            h.button
+              .attr("aria-pressed", device === "wasm" ? "true" : "false")
+              .disabled(disabled)
+              .on("click", Message.SelectedDevice({ device: "wasm" }))
+              .children("CPU · WASM"),
+          ),
+          h.details(
+            h.summary("Model prompt"),
+            h.textarea
+              .attr("aria-label", "Model prompt")
+              .attr("rows", "4")
+              .attr("maxlength", "500")
+              .value(prompt)
+              .disabled(disabled)
+              .on("input", ({ value }) => Message.ChangedPrompt({ prompt: value })),
+          ),
+          h.button
+            .class("scan")
+            .disabled(h.isRunning(Prepare) || !prompt.trim())
+            .on("click", busy ? Message.ClickedStop() : Message.ClickedScan())
+            .children(busy ? "Stop scan" : "Scan schedule"),
+          busy
+            ? h.p
+                .class("status")
+                .attr("role", "status")
+                .onMount(Scan({ image, device, prompt }))
+                .children(
+                  loadMs
+                    ? "Reading schedule…"
+                    : bytes
+                      ? "Loading model · " + size
+                      : "Starting model…",
+                )
+            : h.p.class("hint").children("First scan downloads about 300 MB. Wi-Fi recommended."),
+          error && h.div.class("error").attr("role", "alert").children(error),
+          h.div
+            .class("output")
+            .attr("aria-live", "polite")
+            .children(
+              h.h2("Raw model output"),
+              (inferenceMs > 0 || !!text) &&
+                h.p("The model can invent dates or skip rows. Check against the image."),
+              inferenceMs || text
+                ? h.pre(text || "The model returned no text.")
+                : h.p("Check the result against the photo before using any dates."),
+            ),
+          h.dl(
+            h.div(h.dt("Model files"), h.dd(size)),
+            h.div(h.dt("Load time"), h.dd(seconds(loadMs))),
+            h.div(h.dt("Inference"), h.dd(seconds(inferenceMs))),
+          ),
+        ),
+      ),
+    );
+  },
+});

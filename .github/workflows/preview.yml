@@ -74,7 +74,11 @@ jobs:
           fi
       - name: Build
         if: steps.pr.outputs.current == 'true' && github.event.action != 'closed'
-        run: pnpm build
+        run: |
+          pnpm build
+          pnpm scan:build
+          # Transformers.js loads ONNX Runtime from its CDN. Skip Vite's unused 26 MB fallback.
+          rsync -a --exclude='*.wasm' experiments/schedule-scan/dist/ apps/web/dist/schedule-scan/
       - name: Apply Preview change
         id: preview
         if: steps.pr.outputs.current == 'true'
@@ -232,6 +236,7 @@ jobs:
             if [[ -n "$PREVIEW_URL" ]]; then
               printf '\n[Open the Worker Preview](%s) for `%s`. This Preview is public and starts with demo data. Do not enter real household data.\n' \
                 "$PREVIEW_URL" "${PR_HEAD:0:7}" >> "$body"
+              printf '\n[Try schedule scan](%s/schedule-scan/) with the built-in sample.\n' "$PREVIEW_URL" >> "$body"
             else
               printf '\nThe Worker Preview failed to deploy `%s`. See [the workflow run](%s).\n' \
                 "${PR_HEAD:0:7}" "$run_url" >> "$body"
