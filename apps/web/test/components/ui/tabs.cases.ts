@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
+import { Button } from "../../../src/components/ui/button.ts";
 import { Tabs } from "../../../src/components/ui/tabs.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
@@ -13,6 +14,7 @@ const Item = Schema.Struct({
 
 const Message = UiSchema.TaggedEnum({
   SelectedSection: { set: Schema.String, value: Schema.String },
+  PressedView: {},
 });
 
 const model = Schema.Struct({ chosen: Schema.Record(Schema.String, Schema.String) });
@@ -23,10 +25,22 @@ interface Set {
   readonly tabs: ReadonlyArray<typeof Item.Type>;
   readonly initial?: string | undefined;
   readonly nested?: Set | undefined;
+  readonly action?: boolean | undefined;
 }
 
 const text = <M>(h: Html.H<M>, content: string) =>
   h.p.style({ margin: "0", overflowWrap: "anywhere" }).children(content);
+
+/** Stands in for a Segmented control. */
+const views = (h: Html.H<typeof Message.Type>) =>
+  h.div
+    .attrs({ role: "group", "aria-label": "View" })
+    .style({ display: "flex" })
+    .children(
+      ["Day", "Week", "Month"].map((label) =>
+        Button(h, { key: label, label, variant: "quiet", onPress: Message.PressedView() }),
+      ),
+    );
 
 const example = (
   h: Html.H<typeof Message.Type>,
@@ -39,6 +53,7 @@ const example = (
     value: chosen[set.key] ?? set.initial ?? set.tabs[0]?.value ?? "",
     onSelect: (value) => Message.SelectedSection({ set: set.key, value }),
     tabs: set.tabs,
+    action: set.action === true ? views(h) : null,
     panel: (value) => [
       text(h, `${set.tabs.find((tab) => tab.value === value)?.label ?? value} for this household`),
       set.nested !== undefined && value === set.tabs[0]?.value
@@ -57,6 +72,7 @@ export const TabsExample = Html.component({
     nestedTabs: Schema.optional(Schema.Array(Item)),
     narrow: Schema.optional(Schema.Boolean),
     rtl: Schema.optional(Schema.Boolean),
+    action: Schema.optional(Schema.Boolean),
   }),
   model,
   message: Message,
@@ -65,9 +81,10 @@ export const TabsExample = Html.component({
   update: {
     SelectedSection: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [set]: value } }),
+    PressedView: ($) => $.model,
   },
   view: (h, { chosen }) => {
-    const { label, tabs, initial, nestedLabel, nestedTabs, narrow, rtl } = h.props;
+    const { label, tabs, initial, nestedLabel, nestedTabs, narrow, rtl, action } = h.props;
 
     return h.div
       .class("fd-showcase")
@@ -80,6 +97,7 @@ export const TabsExample = Html.component({
             label,
             tabs,
             initial,
+            action,
             nested:
               nestedTabs === undefined
                 ? undefined
@@ -110,7 +128,7 @@ const rooms = [
 const awkward = [
   { value: "long", label: "Everything the whole household still has to do before the weekend" },
   { value: "unbroken", label: "Supercalifragilisticexpialidocioushousehold" },
-  { value: "short", label: "A" },
+  { value: "short", label: "All" },
 ];
 
 /** Tabs props for the workbench, the story and tests. */
@@ -136,21 +154,27 @@ export const tabsExamples = {
   nested: {
     props: { label: "Tasks", tabs: tasks, nestedLabel: "Rooms", nestedTabs: rooms, narrow: true },
   },
+  action: { props: { label: "Tasks", tabs: tasks, action: true } },
+  actionNarrow: { props: { label: "Tasks", tabs: tasks, action: true, narrow: true } },
+  actionRtl: { props: { label: "Tasks", tabs: tasks, action: true, rtl: true } },
   rtl: { props: { label: "Rooms", tabs: rooms, initial: "pets", narrow: true, rtl: true } },
 } as const;
 
 /** Tabs states as cases. */
 export const TabsCases = Case.make(TabsExample, tabsExamples);
 
-const fill = <M>(h: Html.H<M>, content: View.Input<M, never>) =>
-  h.div.style({ inlineSize: "100%", minInlineSize: "0" }).children(content);
+const fill = <M>(h: Html.H<M>, narrow: boolean, content: View.Input<M, never>) =>
+  h.div
+    .class(narrow ? "fd-showcase-narrow" : "")
+    .style(narrow ? {} : { inlineSize: "100%", minInlineSize: "0" })
+    .children(content);
 
 const pair = [
   { value: "list", label: "List" },
   { value: "aisles", label: "Aisles" },
 ];
 
-const showcaseSets: ReadonlyArray<readonly [string, Set]> = [
+const showcaseSets: ReadonlyArray<readonly [string, Set, "narrow"?]> = [
   ["Three tabs", { key: "three", label: "Tasks", tabs: tasks }],
   ["A disabled tab", { key: "disabled", label: "Chores", tabs: tabsExamples.disabled.props.tabs }],
   ["Two tabs", { key: "two", label: "Grocery list", tabs: pair }],
@@ -163,9 +187,21 @@ const showcaseSets: ReadonlyArray<readonly [string, Set]> = [
       nested: { key: "inner", label: "Lists", tabs: pair },
     },
   ],
+  ["One control beside the tabs", { key: "action", label: "Chores", tabs: tasks, action: true }],
+  [
+    "One control, under the tabs in 320px",
+    { key: "action-narrow", label: "Errands", tabs: tasks, action: true },
+    "narrow",
+  ],
+  [
+    "Eight tabs in 320px, a late one selected",
+    { key: "eight", label: "Rooms", tabs: rooms, initial: "pets" },
+    "narrow",
+  ],
+  ["Long and unbroken labels in 320px", { key: "long", label: "Plans", tabs: awkward }, "narrow"],
 ];
 
-/** Every state of Tabs, for the library overview. Overflowing sets are cases only. */
+/** Every state of Tabs, for the library overview. */
 export const TabsShowcase = Html.component({
   name: "TabsShowcase",
   model,
@@ -175,12 +211,15 @@ export const TabsShowcase = Html.component({
   update: {
     SelectedSection: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [set]: value } }),
+    PressedView: ($) => $.model,
   },
   view: (h, { chosen }) =>
     h.div
       .class("fd-showcase")
       .children(
-        showcaseSets.map(([title, set]) => ShowcaseRow(h, title, fill(h, example(h, chosen, set)))),
+        showcaseSets.map(([title, set, narrow]) =>
+          ShowcaseRow(h, title, fill(h, narrow === "narrow", example(h, chosen, set))),
+        ),
       ),
 });
 

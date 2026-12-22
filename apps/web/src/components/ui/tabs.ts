@@ -14,7 +14,7 @@ export interface TabItem<Value extends string> {
  * What a set of tabs shows and does. There is no way to add classes or styles,
  * and density tokens size it.
  */
-export interface TabsOptions<M, R, Value extends string> {
+export interface TabsOptions<M, R, Value extends string, A = never> {
   /** Unique among its siblings, since each set keeps its own focus and ids. */
   readonly key: string;
   /** The accessible name of the tab list. */
@@ -26,6 +26,11 @@ export interface TabsOptions<M, R, Value extends string> {
   readonly tabs: ReadonlyArray<TabItem<Value>>;
   /** The content of the selected tab. */
   readonly panel: (value: NoInfer<Value>) => View.Input<M, R>;
+  /**
+   * One control beside the tabs, such as a Segmented control. It ends their row,
+   * or takes its own row under them when both don't fit.
+   */
+  readonly action?: View.Content<M, A> | null | undefined;
 }
 
 const tabBase =
@@ -88,9 +93,9 @@ export const RevealTab = Mount.make("RevealTab", {}, (tab: HTMLButtonElement) =>
  * Arrow keys move focus and Enter or Space selects. Labels never wrap: a list
  * that doesn't fit scrolls sideways and keeps the selected tab in view.
  */
-export const Tabs = <M, const Value extends string, R = never>(
+export const Tabs = <M, const Value extends string, R = never, A = never>(
   h: Html.H<M>,
-  options: TabsOptions<M, R, Value>,
+  options: TabsOptions<M, R, Value, A>,
 ) =>
   KitTabs(h, {
     key: options.key,
@@ -108,16 +113,15 @@ export const Tabs = <M, const Value extends string, R = never>(
     },
     view: (tabs) =>
       tabs.root(h.div.class("box-border flex w-full min-w-0 flex-col gap-4")).children(
-        h.div.class("relative -my-1.25 min-w-0").children(
-          h.span.class("absolute inset-x-0 bottom-1.25 h-px bg-line").attr("aria-hidden", "true"),
-          h.div
-            .class(
-              "relative box-border overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none p-1.25",
-            )
-            .children(
-              tabs
-                .list(h.div.class("flex w-max min-w-full").attr("aria-label", options.label))
-                .children(
+        h.div.class("flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3").children(
+          h.div.class("relative -my-1.25 w-fit min-w-0 max-w-full").children(
+            h.span.class("absolute inset-x-0 bottom-1.25 h-px bg-line").attr("aria-hidden", "true"),
+            h.div
+              .class(
+                "relative -mx-1.25 box-border overflow-x-auto overflow-y-hidden overscroll-x-contain scrollbar-none p-1.25",
+              )
+              .children(
+                tabs.list(h.div.class("flex w-max").attr("aria-label", options.label)).children(
                   options.tabs.map(({ value, label, disabled }) => {
                     const selected = value === options.value;
 
@@ -138,7 +142,11 @@ export const Tabs = <M, const Value extends string, R = never>(
                     return (selected ? tab.onMount(RevealTab()) : tab).children(label);
                   }),
                 ),
-            ),
+              ),
+          ),
+          options.action !== undefined &&
+            options.action !== null &&
+            h.div.class("min-w-0 max-w-full").children(options.action),
         ),
         options.tabs.map(({ value }) =>
           tabs

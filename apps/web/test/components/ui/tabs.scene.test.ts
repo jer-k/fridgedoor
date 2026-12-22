@@ -58,12 +58,17 @@ const closedApi = <M>(h: Html.H<M>, message: M, hinted: View.Element<M, Hints>) 
     },
   });
 
+  const beside = Tabs(h, { ...base, action: hinted });
+  const needed: View.Child<M, Hints> = beside;
+  // @ts-expect-error: the action's service requirement is kept.
+  const unneeded: View.Child<M> = beside;
+
   const kept = Tabs(h, { ...base, panel: () => [hinted] });
   const required: View.Child<M, Hints> = kept;
   // @ts-expect-error: the panel's service requirement is kept.
   const free: View.Child<M> = kept;
 
-  return [required, free];
+  return [needed, unneeded, required, free];
 };
 
 describe("Tabs", () => {
@@ -93,6 +98,19 @@ describe("Tabs", () => {
         .toHaveAttribute("aria-selected", "true")
         .expect(HtmlLocator.role("tabpanel"))
         .toHaveText("My routine for this household");
+    }),
+  );
+
+  it.effect("draws one control beside the list, not inside it", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(TabsExample, tabsExamples.action.props);
+
+      scene
+        .expectMount(RevealTab({}))
+        .expect(HtmlLocator.role("group", { name: "View" }))
+        .toExist()
+        .expect(Locator.inside(Locator.attr("role", "tablist"), Locator.tag("button")))
+        .toHaveCount(3);
     }),
   );
 

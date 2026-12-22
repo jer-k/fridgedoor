@@ -17,6 +17,7 @@ const meta: Meta = {
     tabs: { control: "object" },
     narrow: { control: "boolean" },
     rtl: { control: "boolean" },
+    action: { control: "boolean" },
   },
 };
 
