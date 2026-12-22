@@ -210,6 +210,9 @@
       ["span[data-palette=\"orchard\"] > .appearance-preview-card > .appearance-preview-accent"]
     ]
   },
+  "phone/recipes-paged-month--month-pager": {
+    "color-contrast": [["button[data-calendar-occurrence=\"[\\\"family\\\",\\\"trip\\\"]\"]"]]
+  },
   "phone/recipes-paged-week--week-pager": {
     "color-contrast": [
       [
