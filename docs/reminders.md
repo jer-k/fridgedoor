@@ -16,8 +16,15 @@ or showing the screensaver.
 - Quiet hours follow the display's device clock and may run overnight.
   The household zone governs calendar and chore dates when configured.
   Without it, those schedules also use the display zone. Quiet hours
-  suppress display, so an item can appear after quiet hours if still due.
-- A snooze lasts ten minutes. A dismissal hides that occurrence reminder
+  suppress display. An item can appear after quiet hours if it is still
+  due. Quiet hours can cover an event or departure's entire reminder
+  window, in which case it never appears.
+- The open app checks every 20 seconds while active and refreshes after
+  relevant household changes and when the display wakes. An item that
+  becomes due between reads appears on the next successful read if it is
+  still due.
+- A snooze lasts ten minutes from when the server admits the action after
+  waiting for competing writes. A dismissal hides that occurrence reminder
   on the current display. Completing a chore or cancelling or moving an
   event removes its old reminder. Editing an event's title leaves its
   reminder identity intact.
@@ -26,8 +33,18 @@ A dismissal belongs to the occurrence and its scheduled time. Restoring
 the exact start of a moved occurrence restores its earlier action. A
 new travel revision has its own departure reminder. An undated one-off
 chore keeps the same dismissal through title edits and reordering. Removing
-the task and creating another with its ID gives it a new identity. Old
-action retries only replay their original receipts. Receipts and
+the task and creating another with its ID gives it a new identity.
+
+Unfinished dated one-off chores and current after-completion cycles carry
+over at midnight. An unfinished repeating occurrence becomes missed at
+the end of its household-local day.
+
+An action checks eligibility first, then checks that the display
+settings and the reminder action version are still current when it
+writes. A change to the occurrence or the clock after the eligibility
+check can remove the item from subsequent reads. The write still
+applies to the occurrence and scheduled time that were checked.
+Old action retries only replay their original receipts. Receipts and
 the most recent action per reminder are retained to make retries durable.
 
 ## HTTP API
@@ -38,7 +55,7 @@ UUID v4 Display ID from the target browser.
 | Method and suffix          | Request and response                                                                                                                                                                                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET /settings`            | Settings and revision. A display with no settings returns revision 0 and `enabled: false`.                                                                                                                                                                               |
-| `PUT /settings`            | Replace `enabled`, `eventLeadMinutes` (number or null), `departures`, `chores` and `quietHours` (`{ start, end }` in HH:mm or null) using the observed `version`. Identical retries return the saved settings.                                                           |
+| `PUT /settings`            | Replace `enabled`, `eventLeadMinutes` (number or null), `departures`, `chores` and `quietHours` (`{ start, end }` in HH:mm or null) using the observed `version`. Identical retries return the saved settings while that save is still current.                          |
 | `GET`                      | Pass `timeZone` for the display's device zone. Returns `items`, the effective schedule `timeZone` and whether the display is in `quiet` hours. Each item contains `reminderId`, nullable `version`, `kind`, `title`, `dueAt`, nullable `expiresAt` and nullable `chore`. |
 | `POST /:reminderId/action` | Pass the same `timeZone`, the item's observed `version`, `action` (`snooze` or `dismiss`) and a fresh lowercase UUID v4 `operationId`. Returns the accepted action, its revision and the original `snoozedUntil` (null for dismissal).                                   |
 

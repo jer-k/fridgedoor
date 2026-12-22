@@ -7,7 +7,7 @@ import {
   type ReminderSettingsWrite,
 } from "@fridgedoor/domain/reminders";
 import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 import { reminderActionsTable, reminderReceiptsTable, reminderSettingsTable } from "./migration.ts";
@@ -136,7 +136,6 @@ const make = Effect.gen(function* () {
       timeZone: string,
       settingsVersion: number,
       request: ActionWrite,
-      now: Temporal.Instant,
     ) {
       const settings = yield* getSettings(id, true);
       const replay = yield* findReplay(id, reminderId, timeZone, request);
@@ -153,6 +152,7 @@ const make = Effect.gen(function* () {
         return yield* new Conflict({ id: reminderId });
       }
 
+      const now = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis);
       const { action, operationId, version } = request;
       const snoozedUntil = action === "snooze" ? now.add({ minutes: 10 }).toString() : null;
 
