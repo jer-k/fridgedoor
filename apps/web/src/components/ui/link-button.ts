@@ -29,7 +29,7 @@ export type LinkButtonOptions<M, Label extends string> = {
   readonly accessibleLabel?: `${string}${NoInfer<Label>}${string}` | undefined;
   /**
    * Opens in a new tab and says so in the accessible name. No icon is added;
-   * pass `trailingIcon` to show one.
+   * pass the `external-link` icon as `trailingIcon` to show one.
    */
   readonly newTab?: boolean | undefined;
   readonly describedBy?: string | undefined;

@@ -4,6 +4,7 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { chevronRight } from "../../../src/components/ui/icons/chevron-right.ts";
+import { externalLink } from "../../../src/components/ui/icons/external-link.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
 import { LinkButton, linkButtonVariants } from "../../../src/components/ui/link-button.ts";
 import { iconGlyphs } from "./icons.ts";
@@ -73,7 +74,9 @@ export const linkButtonExamples = {
     },
   },
   repeated: { props: { ...plain, label: "Open", accessibleLabel: "Open Tacos" } },
-  newTab: { props: { ...plain, label: "Weather data", newTab: true } },
+  newTab: {
+    props: { ...plain, label: "Weather data", newTab: true, trailingIcon: "external-link" },
+  },
   long: {
     props: {
       ...plain,
@@ -124,7 +127,7 @@ export const LinkButtonShowcase = Html.component({
           label: "Weather data",
           href,
           newTab: true,
-          trailingIcon: chevronRight,
+          trailingIcon: externalLink,
         }),
       ),
       ...linkButtonVariants.map((variant) =>
