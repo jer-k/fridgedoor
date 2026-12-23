@@ -33,14 +33,14 @@ two hidden steps for state changes that occur between captured frames.
 
 ## Fault coverage
 
-| Property         | Fault                                            | Replay or assertion                                         |
-| ---------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| RequestedContent | Display another key's cached value.              | Mounted Today midnight rollover and evicted streak revisit. |
-| PermanentHidden  | Show the saved result after a permanent failure. | Calendar month and board regressions.                       |
-| NoticeMatches    | Suppress the notice with retained content.       | Mounted Today and the four Playwright screens.              |
-| Oldest           | Report the newest failing read.                  | Mixed timestamp unit test.                                  |
-| Recovered        | Continue showing the notice after success.       | Mounted Today and Playwright recovery.                      |
-| BriefQuiet       | Send a probe on the first disconnect.            | Test-clock probe trace.                                     |
+| Property         | Fault                                                    | Replay or assertion                            |
+| ---------------- | -------------------------------------------------------- | ---------------------------------------------- |
+| RequestedContent | Keep the previous day's result while new arguments load. | Mounted Today with a hung read at midnight.    |
+| PermanentHidden  | Show the saved result after a permanent failure.         | Calendar month and board regressions.          |
+| NoticeMatches    | Suppress the notice with retained content.               | Mounted Today and the four Playwright screens. |
+| Oldest           | Report the newest failing read.                          | Mixed timestamp unit test.                     |
+| Recovered        | Continue showing the notice after success.               | Mounted Today and Playwright recovery.         |
+| BriefQuiet       | Send a probe on the first disconnect.                    | Test-clock probe trace.                        |
 
 ## Bounds
 

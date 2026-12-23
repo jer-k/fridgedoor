@@ -56,6 +56,31 @@ const dinner = Locator.text("Soup", { exact: true });
 
 const error = Locator.text("Couldn’t load today’s calendar.", { exact: true });
 
+const todayLayer = Layer.mergeAll(
+  TestHost.layer(),
+  Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make(() => Effect.never),
+  ),
+  Layer.succeed(HouseholdConnection, Stream.never),
+  Layer.succeed(HouseholdChanges, Stream.never),
+  RefreshToday.layer,
+  emptyDepartures,
+  emptyCountdowns,
+  noWeather,
+  ListCalendars.toLayer(() => Effect.succeed([])),
+  ListMembers.toLayer(() => Effect.succeed([])),
+  ListEventOccurrences.toLayer(() => Effect.fail(new CalendarReadFailed({ permanent: true }))),
+  ListTaskOccurrences.toLayer(() => Effect.fail(new BoardReadFailed({ permanent: true }))),
+  WriteTodayChore.toLayer(() => Effect.die("Unexpected write")),
+);
+
+const dinnerOn = (date: string) => ({
+  date,
+  version: "e0417471-97e1-4307-8b66-9f9c8daa6ad3",
+  dinner: { kind: "text" as const, text: date === "2026-12-21" ? "Soup" : "Tacos" },
+});
+
 it.effect(
   "retains one Today section, shows another section’s error, and never carries dinner across midnight",
   () =>
@@ -106,38 +131,15 @@ it.effect(
         expect(conform({ ...spec, trace: corrupted, hidden: 2 }).status).toBe("mismatch");
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            TestHost.layer(),
-            Layer.succeed(
-              HttpClient.HttpClient,
-              HttpClient.make(() => Effect.never),
-            ),
-            Layer.succeed(HouseholdConnection, Stream.never),
-            Layer.succeed(HouseholdChanges, Stream.never),
-            RefreshToday.layer,
-            emptyDepartures,
-            emptyCountdowns,
-            noWeather,
-            ListCalendars.toLayer(() => Effect.succeed([])),
-            ListMembers.toLayer(() => Effect.succeed([])),
-            ListEventOccurrences.toLayer(() =>
-              Effect.fail(new CalendarReadFailed({ permanent: true })),
-            ),
-            ListTaskOccurrences.toLayer(() =>
-              Effect.fail(new BoardReadFailed({ permanent: true })),
-            ),
-            WriteTodayChore.toLayer(() => Effect.die("Unexpected write")),
+          Layer.merge(
+            todayLayer,
             GetDinnerDay.toLayer(({ date }) =>
               Effect.suspend(() => {
                 dinnerReads++;
 
                 return failed
                   ? Effect.fail(new DinnerReadFailed({ unreachable: true }))
-                  : Effect.succeed({
-                      date,
-                      version: "e0417471-97e1-4307-8b66-9f9c8daa6ad3",
-                      dinner: { kind: "text", text: date === "2026-12-21" ? "Soup" : "Tacos" },
-                    });
+                  : Effect.succeed(dinnerOn(date));
               }),
             ),
           ),
@@ -145,6 +147,33 @@ it.effect(
       );
     }),
   120_000,
+);
+
+it.effect("hides yesterday's dinner at midnight while the server does not answer", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(beforeMidnight);
+    let hanging = false;
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TodayInShell, {});
+      yield* play.expect(dinner).toExist();
+
+      hanging = true;
+      yield* TestClock.adjust("1 minute");
+      yield* play.expect(dinner).toBeAbsent();
+      yield* play.expect(Locator.text("Loading dinner…", { exact: true })).toExist();
+      yield* play.expect(notice).toHaveText("");
+    }).pipe(
+      Effect.provide(
+        Layer.merge(
+          todayLayer,
+          GetDinnerDay.toLayer(({ date }) =>
+            Effect.suspend(() => (hanging ? Effect.never : Effect.succeed(dinnerOn(date)))),
+          ),
+        ),
+      ),
+    );
+  }),
 );
 
 it.effect(
