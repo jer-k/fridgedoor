@@ -48,8 +48,8 @@ building the web app, run only the private runner checks with
 4. Record the pins privately, stop the setup server and take an encrypted
    backup. Give the app user exclusive access to the database, its parent
    directory, journal, WAL, shared memory and backups. These can contain
-   credentials. Use a private directory and a regular SQLite file with
-   mode 0600. Startup can apply normal migrations. Never run another
+   credentials. Use a private directory and a regular SQLite file owned
+   by the app user with mode 0600 and no other links. Startup can apply normal migrations. Never run another
    server or edit the database during a job. Manual refresh addresses a
    local calendar ID and has no atomic account-version precondition.
 5. Install one approved release for both processes. On an isolated build

@@ -29,7 +29,13 @@ const launch = Effect.gen(function* () {
 
   const file = yield* Effect.tryPromise(() => lstat(database));
 
-  if (!file.isFile() || file.size === 0 || (file.mode & 0o077) !== 0) {
+  if (
+    !file.isFile() ||
+    file.size === 0 ||
+    file.nlink !== 1 ||
+    file.uid !== process.getuid?.() ||
+    (file.mode & 0o777) !== 0o600
+  ) {
     return yield* Effect.fail("Expected an existing private database");
   }
 
