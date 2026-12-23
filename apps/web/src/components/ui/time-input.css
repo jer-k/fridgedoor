@@ -1,0 +1,34 @@
+@layer utilities {
+  .fd-time-columns {
+    display: flex;
+    gap: var(--fd-ui-spacing);
+  }
+
+  .fd-time-column {
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: calc(var(--fd-orchard-target-size) + var(--fd-ui-spacing) * 2);
+    block-size: clamp(
+      calc(var(--fd-orchard-target-size) * 2),
+      calc(
+        var(--available-height) - var(--fd-orchard-target-size) - var(--fd-ui-spacing) * 4
+      ),
+      calc(var(--fd-orchard-target-size) * 5.5)
+    );
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--fd-ui-spacing);
+    scroll-padding-block: var(--fd-ui-spacing);
+    background:
+      linear-gradient(var(--fd-orchard-surface) 40%, transparent) top / 100% 3rem no-repeat local,
+      linear-gradient(transparent, var(--fd-orchard-surface) 60%) bottom / 100% 3rem no-repeat local,
+      linear-gradient(color-mix(in srgb, var(--fd-orchard-ink) 16%, transparent), transparent) top /
+        100% 1rem no-repeat scroll,
+      linear-gradient(transparent, color-mix(in srgb, var(--fd-orchard-ink) 16%, transparent))
+        bottom / 100% 1rem no-repeat scroll,
+      var(--fd-orchard-surface);
+  }
+}
