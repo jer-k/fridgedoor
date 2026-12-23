@@ -103,8 +103,8 @@ const update = {
 };
 
 /** One icon button, the arrows around a week, or the button that opens a dialog. */
-export const IconButtonExample = Html.component({
-  name: "IconButtonExample",
+export const LibraryIconButtonExample = Html.component({
+  name: "LibraryIconButtonExample",
   props: Schema.Struct({
     label: Schema.String,
     icon: Schema.String,
@@ -184,7 +184,7 @@ export const iconButtonExamples = {
 } as const;
 
 /** Icon button states as cases. */
-export const IconButtonCases = Case.make(IconButtonExample, iconButtonExamples);
+export const IconButtonCases = Case.make(LibraryIconButtonExample, iconButtonExamples);
 
 /** Every variant and state of Icon button, for the library overview. */
 export const IconButtonShowcase = Html.component({

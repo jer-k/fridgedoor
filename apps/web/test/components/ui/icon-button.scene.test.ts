@@ -8,7 +8,7 @@ import type { ButtonElement } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 import { IconButton } from "../../../src/components/ui/icon-button.ts";
 import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
-import { iconButtonExamples, IconButtonExample } from "./icon-button.cases.ts";
+import { iconButtonExamples, LibraryIconButtonExample } from "./icon-button.cases.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
@@ -80,7 +80,10 @@ describe("IconButton", () => {
 
   it.effect("is named by its label, hides the icon and sends its press", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(IconButtonExample, iconButtonExamples.secondary.props);
+      const scene = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.secondary.props,
+      );
 
       scene
         .expect(button("More"))
@@ -97,7 +100,10 @@ describe("IconButton", () => {
 
   it.effect("is natively disabled, with the disabled look", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(IconButtonExample, iconButtonExamples.disabled.props);
+      const scene = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.disabled.props,
+      );
 
       scene
         .expect(button("More"))
@@ -114,7 +120,7 @@ describe("IconButton", () => {
   it.effect("stays focusable when asked to, and sends no press", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(
-        IconButtonExample,
+        LibraryIconButtonExample,
         iconButtonExamples.focusableDisabled.props,
       );
 
@@ -130,7 +136,10 @@ describe("IconButton", () => {
 
   it.effect("swaps the icon for a spinner while pending, and sends no press", () =>
     Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(IconButtonExample, iconButtonExamples.pending.props);
+      const scene = yield* HtmlScene.make(
+        LibraryIconButtonExample,
+        iconButtonExamples.pending.props,
+      );
 
       scene
         .expect(button("Saving dinner"))
