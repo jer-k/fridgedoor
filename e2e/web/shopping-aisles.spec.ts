@@ -126,7 +126,10 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
       "3 limes",
     ]);
 
-    await button(page, "Manage aisles").press("Enter");
+    const manage = button(page, "Manage aisles");
+
+    await expect(manage).toBeEnabled();
+    await manage.press("Enter");
     const up = button(page, "Move Bakery up");
 
     await up.press("Enter");

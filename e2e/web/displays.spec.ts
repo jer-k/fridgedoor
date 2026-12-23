@@ -39,8 +39,12 @@ test("starts from per-browser preferences and preserves explicit links and task 
   await expect(display.launch).toHaveText("Tasks");
   await expect(display.density).toHaveText("Standard");
   await expect(display.launch).toBeEnabled();
-  expect((await display.idleTarget.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  expect((await display.launch.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect
+    .poll(async () => (await display.idleTarget.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44);
+  await expect
+    .poll(async () => (await display.launch.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44);
   await pick(page, display.launch, "Today");
   await expect(display.launch).toBeEnabled();
   await pick(page, display.density, "Wall");
@@ -61,7 +65,9 @@ test("starts from per-browser preferences and preserves explicit links and task 
   const todayLink = page.getByRole("link", { name: "Today" });
 
   for (const control of [display.idleTarget, display.launch, display.density, todayLink]) {
-    expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    await expect
+      .poll(async () => (await control.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(56);
   }
 
   await expect(display.launch).toHaveCSS("font-size", "22px");
@@ -71,7 +77,9 @@ test("starts from per-browser preferences and preserves explicit links and task 
   const countdown = page.getByRole("dialog", { name: "New countdown" });
   expect((await countdown.getByLabel("Name").boundingBox())?.height).toBeGreaterThanOrEqual(56);
   const saveCountdown = countdown.getByRole("button", { name: "Save countdown" });
-  expect((await saveCountdown.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await expect
+    .poll(async () => (await saveCountdown.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(56);
   await countdown.getByRole("button", { name: "Cancel" }).click();
 
   await page.goto("/calendar?date=2026-12-12&calendarView=week");
