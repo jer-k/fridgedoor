@@ -471,6 +471,88 @@ test.describe("Google writes", () => {
     }
   });
 
+  for (const repeating of [false, true]) {
+    test(`reschedules a Google ${repeating ? "single occurrence" : "one-off with Undo"} from Day without changing other times`, async ({
+      calendarHarness,
+      request,
+      page,
+    }) => {
+      const { calendar, pin } = await googleLink(calendarHarness, request);
+      await calendarHarness.pinGoogle(pin);
+      const title = "Open studio";
+
+      const original = await json(
+        await request.post(calendar() + "/google-events", {
+          data: {
+            linkId: pin.linkId,
+            requestId: "6f02b9cf-5a5d-49b2-9958-ef4a3f8226bd",
+            event: {
+              title,
+              start: ZonedValue.make({ value: movedDay + "T13:30:00", timeZone }),
+              end: ZonedValue.make({ value: movedDay + "T14:30:00", timeZone }),
+              ...(repeating && { rrule: { freq: "DAILY" } }),
+            },
+          },
+        }),
+        StoredEvent,
+      );
+
+      const stored = () =>
+        request
+          .get(calendar() + "/events/" + encodeURIComponent(original.value.event.uid))
+          .then((r) => json(r, StoredEvent));
+
+      const day = repeating ? nextDay : movedDay;
+      await page.goto(calendarHarness.origin + "/calendar?calendarView=day&date=" + day);
+
+      const change = async () => {
+        await page.getByRole("button", { name: /, Open studio$/u }).press("Enter");
+        await page.getByRole("button", { name: "Move or resize", exact: true }).press("Enter");
+        await page.getByRole("combobox", { name: "Change", exact: true }).selectOption("resize");
+        const review = page.getByRole("dialog", { name: "Resize event" });
+        await expect(review).toContainText("Google Calendar · Test schedule");
+
+        if (repeating) await expect(review).toContainText("This event only");
+        await review.getByLabel("New end time").fill("15:07");
+
+        return review;
+      };
+
+      const review = await change();
+      await review.getByRole("button", { name: "Cancel" }).press("Enter");
+      await expect(review).toHaveCount(0);
+      expect((await calendarHarness.inventory()).committed).toBe(1);
+      const save = (await change()).getByRole("button", { name: "Save change" });
+      await expect(save).toBeEnabled();
+      await save.press("Enter");
+      const done = page.getByRole("dialog", { name: "Schedule saved" });
+      await expect(done).toBeVisible();
+      const saved = await stored();
+      const undo = done.getByRole("button", { name: "Undo" });
+
+      if (repeating) {
+        await expect(undo).toHaveCount(0);
+        expect(saved.value.event).toEqual(original.value.event);
+        expect(saved.value.overrides).toMatchObject([
+          {
+            recurrenceId: { value: day + "T13:30:00" },
+            patch: { end: { value: day + "T15:07:00" } },
+          },
+        ]);
+        expect((await calendarHarness.inventory()).committed).toBe(2);
+      } else {
+        expect(saved.value.event.end?.value).toBe(day + "T15:07:00");
+        await expect(undo).toBeEnabled();
+        await undo.press("Enter");
+        await expect(
+          page.getByRole("dialog", { name: "Original schedule restored" }),
+        ).toBeVisible();
+        expect((await stored()).value).toEqual(original.value);
+        expect((await calendarHarness.inventory()).committed).toBe(3);
+      }
+    });
+  }
+
   test("targets original Google instances, keeps exceptions and rejects stale series operations", async ({
     calendarHarness,
     request,

@@ -1,7 +1,7 @@
 # Check Google Calendar in both directions
 
 Use the synthetic test for development. It uses the real Fridgedoor HTTP
-handlers, SQLite, a fake Google service and the built Agenda. It never needs
+handlers, SQLite, a fake Google service and the built Day, Week and Agenda views. It never needs
 a Google account.
 
 ```sh
@@ -11,11 +11,19 @@ E2E_SUITE=calendar pnpm verify roundtrip --workers=1
 ## Optional supervised Google run
 
 This command **creates, edits and deletes a real appointment** on a dedicated
-test calendar. Use it only after approving that change. It verifies a
-Fridgedoor create and time change by reading Google directly. It then
-changes the title directly at Google, refreshes Fridgedoor, checks Agenda
-and removes the generated event through Fridgedoor. The original fixture
-is read throughout. The command never sends an event mutation for its UID.
+test calendar. Use it only after approving that change. It creates one
+60-minute event through Fridgedoor and changes its title and time. A browser
+then drags the end handle in Day to extend the event to 90 minutes and
+moves it 30 minutes later in Week. Each gesture is cancelled once before
+saving. Undo restores the previous time after the move. The browser can
+submit just the expected update after each review.
+The runner reads the event directly from Google
+after each change and checks its ID, time, title, location and description.
+
+It then shortens the event to 45 minutes and renames it directly at Google,
+refreshes Fridgedoor, checks the resolved start and end, verifies the title
+and start in Agenda and removes the generated event through Fridgedoor.
+The original fixture is read throughout. The command never sends an event mutation for its UID.
 
 1. Use a private test account and an unshared secondary calendar owned by
    that account. Follow [Google setup](google-setup.md) for write consent.
@@ -37,8 +45,9 @@ is read throughout. The command never sends an event mutation for its UID.
    `config.json` with only the verify-google job. The loopback origin field
    is required by the shared schema and unused by this command. Confirm
    the account revision, both calendar IDs, build, time zone and original
-   fixture independently. Choose a past day with exactly one timed fixture,
-   outside 10:00–10:30 local time. The test uses 10:00 and 10:20 that day.
+   fixture independently. Choose a day with exactly one timed fixture
+   outside 9:00–11:15 local time. That whole window must be in the past.
+   Keep the calendar free of concurrent edits for the duration of the run.
 5. Privately provision `write-approval.json` in that directory. Use the
    current `googleLinkId` from the reviewed calendar and the matching OAuth
    client. Keep credentials out of prompts, logs, shell history and Git.

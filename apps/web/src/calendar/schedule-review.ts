@@ -11,8 +11,13 @@ import {
   ListPreparationChoices,
 } from "#queries/departure-preparation";
 import { GetEventTravel, ListDepartures } from "#queries/travel";
-import { Event } from "@fridgedoor/calendar/model";
-import { allocateAppEventUid, isEditableSeries, StoredEvent } from "@fridgedoor/domain/calendar";
+import { Event, recurrenceKey } from "@fridgedoor/calendar/model";
+import {
+  GoogleAppointment,
+  allocateAppEventUid,
+  isEditableSeries,
+  StoredEvent,
+} from "@fridgedoor/domain/calendar";
 import { Queue, Effect, Layer, Result, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Mount, Command, Component, Subscription, UiSchema, View } from "effect/ui";
@@ -27,7 +32,7 @@ import {
   scheduleLabel,
   scheduleTarget,
 } from "./schedule-change.ts";
-import { SeriesEditScope } from "./series-edit.ts";
+import { SeriesEditScope, seriesEditorZone } from "./series-edit.ts";
 import "./schedule-review.css";
 
 const Snapshot = Schema.Struct({
@@ -77,6 +82,45 @@ export class SaveScheduleChange extends Command.Service<SaveScheduleChange>()(
           const { occurrence } = selection;
           const { event } = stored.value;
           const params = { calendarId: event.calendarId, uid: event.uid };
+
+          if (selection.calendar.source === "google") {
+            const { googleWrites, googleLinkId: linkId } = selection.calendar;
+
+            if (!googleWrites || !linkId || scope !== "this" || checklist !== null)
+              return yield* Effect.fail(stale);
+
+            const proposal =
+              undoVersion === null
+                ? proposedSchedule(selection, stored, target, scope)
+                : Result.succeed({ value: event });
+
+            if (Result.isFailure(proposal)) return yield* Effect.fail(proposal.failure);
+
+            const appointment = Schema.decodeUnknownResult(GoogleAppointment)(
+              proposal.success.value,
+            );
+
+            if (Result.isFailure(appointment))
+              return yield* Effect.fail("This event can’t be rescheduled on Google Calendar.");
+
+            const saved = yield* api.calendars.updateGoogleEvent({
+              params,
+              payload: {
+                linkId,
+                version: undoVersion ?? stored.version,
+                event: appointment.success,
+                ...(event.rrule && {
+                  scope: "this" as const,
+                  recurrenceId: recurrenceKey(occurrence.recurrenceId).replace(
+                    /^(instant|date):/u,
+                    "",
+                  ),
+                }),
+              },
+            });
+
+            return [saved];
+          }
 
           const replace = (
             value: typeof stored.value,
@@ -230,7 +274,7 @@ const Review = Html.component({
     checked: {
       query: CheckSeriesOccurrence,
       args: ({ props, queries }) => {
-        if (!AsyncResult.isSuccess(queries.stored) || !isEditableSeries(queries.stored.value))
+        if (!AsyncResult.isSuccess(queries.stored) || !queries.stored.value.value.event.rrule)
           return undefined;
 
         const stored = queries.stored.value;
@@ -238,7 +282,10 @@ const Review = Html.component({
         return {
           stored,
           recurrenceId: props.selection.occurrence.recurrenceId,
-          timeZone: props.selection.zone,
+          timeZone:
+            props.selection.calendar.source === "google"
+              ? seriesEditorZone(stored.value.event, props.selection.calendar.value.timeZone)
+              : props.selection.zone,
         };
       },
       restore: false,
@@ -270,7 +317,7 @@ function settled({ stored, preparation, checked }: Reads) {
   if (Predicate.isTagged(plan, "Available") && plan.eventVersion !== stored.value.version)
     return null;
 
-  if (isEditableSeries(stored.value) && (checked.waiting || !AsyncResult.isSuccess(checked)))
+  if (stored.value.value.event.rrule && (checked.waiting || !AsyncResult.isSuccess(checked)))
     return null;
 
   return {
@@ -321,6 +368,9 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
     return "Checking the event and checklist…";
   }
 
+  if (selection.calendar.source === "google" && latest.checklist !== null)
+    return "This event has a departure checklist. Review it before changing the schedule on Google Calendar.";
+
   if (phase === "saved")
     return latest.stored.version === undoVersion && latest.checklist === null
       ? null
@@ -330,7 +380,7 @@ function status(model: typeof Model.Type, props: typeof Props.Type, queries: Rea
     return stale;
 
   if (
-    isEditableSeries(latest.stored) &&
+    latest.stored.value.event.rrule &&
     (!AsyncResult.isSuccess(checked) ||
       checked.value === null ||
       checked.value.version !== latest.stored.version ||
@@ -419,6 +469,7 @@ export const ScheduleReviewNoDeps = Review.make({
         undoVersion:
           phase === "editing" &&
           snapshot?.links.length === 0 &&
+          !($.props.selection.calendar.source === "google" && snapshot.stored.value.event.rrule) &&
           events.length === 1 &&
           saved?.value.event.uid === snapshot.stored.value.event.uid
             ? saved.version
@@ -436,7 +487,11 @@ export const ScheduleReviewNoDeps = Review.make({
     const disabled = busy || problem !== null || (!!snapshot?.links.length && !model.acknowledged);
 
     const timed = "startInstant" in occurrence;
-    const repeated = snapshot !== null && isEditableSeries(snapshot.stored);
+
+    const repeated =
+      selection.calendar.source === "local" &&
+      snapshot !== null &&
+      isEditableSeries(snapshot.stored);
 
     const current = scheduleLabel(occurrence, zone, locale);
     const proposed = scheduleLabel(occurrence, zone, locale, target);
@@ -526,6 +581,12 @@ export const ScheduleReviewNoDeps = Review.make({
                     proposed,
                   ),
               timed && h.p.children("Times in " + zone),
+              selection.calendar.source === "google" &&
+                h.p.children(
+                  "Google Calendar · ",
+                  selection.calendar.value.name,
+                  snapshot?.stored.value.event.rrule ? " · This event only" : "",
+                ),
               editing &&
                 !uncertain &&
                 repeated &&

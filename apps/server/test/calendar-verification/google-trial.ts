@@ -159,6 +159,8 @@ const remoteEvent = Schema.Struct({
   iCalUID: Schema.optionalKey(Schema.String),
   etag: Schema.optionalKey(Schema.String),
   summary: Schema.optionalKey(Schema.String),
+  location: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
   start: Schema.optionalKey(Schema.Struct({ dateTime: Schema.String })),
   end: Schema.optionalKey(Schema.Struct({ dateTime: Schema.String })),
   organizer: Schema.optionalKey(Schema.Struct({ self: Schema.Boolean })),
@@ -197,7 +199,11 @@ export function observer(options: TrialOptions, pin: Destination, requestId: str
     }
   };
 
-  return async (patch?: { readonly etag: string; readonly summary: string }) => {
+  return async (patch?: {
+    readonly etag: string;
+    readonly summary: string;
+    readonly end: { readonly dateTime: string; readonly timeZone: string };
+  }) => {
     const refreshToken = readToken();
 
     const probe = Effect.gen(function* () {
@@ -213,7 +219,7 @@ export function observer(options: TrialOptions, pin: Destination, requestId: str
       const request = patch
         ? HttpClientRequest.patch(url).pipe(
             HttpClientRequest.setHeader("If-Match", patch.etag),
-            HttpClientRequest.bodyJsonUnsafe({ summary: patch.summary }),
+            HttpClientRequest.bodyJsonUnsafe({ summary: patch.summary, end: patch.end }),
           )
         : HttpClientRequest.get(url);
 
@@ -250,6 +256,8 @@ export function observer(options: TrialOptions, pin: Destination, requestId: str
         uid: event.iCalUID,
         etag: event.etag,
         title: event.summary,
+        location: event.location,
+        description: event.description,
         start: event.start?.dateTime,
         end: event.end?.dateTime,
       };

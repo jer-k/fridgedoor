@@ -679,7 +679,12 @@ export const CalendarPageNoDeps = Html.component({
               current:
                 timeZone === review.zone &&
                 review.zoneVersion === h.props.zoneReview?.version &&
-                reviewedCalendar?.source === "local" &&
+                reviewedCalendar?.source === review.calendar.source &&
+                (reviewedCalendar.source === "local" ||
+                  (reviewedCalendar.source === "google" &&
+                    reviewedCalendar.googleWrites === true &&
+                    reviewedCalendar.googleLinkId !== undefined &&
+                    reviewedCalendar.googleLinkId === review.calendar.googleLinkId)) &&
                 reviewedCalendar.ownerId === review.calendar.ownerId &&
                 reviewedCalendar.value.timeZone === review.calendar.value.timeZone,
               triggerId: review.triggerId,

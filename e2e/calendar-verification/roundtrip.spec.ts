@@ -1,3 +1,4 @@
+import { dragSchedule } from "./grid.ts";
 import { test, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { trialFixture } from "../../apps/server/test/calendar-verification/trial-fixture.ts";
@@ -15,6 +16,7 @@ test("rehearses the private two-way check without a live Google account", async 
 
   const report = await roundTrip({
     ...options,
+    grid: (input) => dragSchedule(input, playwright[browserName]),
     agenda: (input, signal) =>
       verifyAgenda(input, signal, playwright[browserName], info.project.use.viewport),
   });
@@ -22,10 +24,20 @@ test("rehearses the private two-way check without a live Google account", async 
   expect(report).toEqual({
     status: "passed",
     stage: "finished",
-    checks: ["preflight", "create", "outbound", "inbound", "delete", "agenda"],
+    checks: [
+      "preflight",
+      "create",
+      "outbound",
+      "resize",
+      "move",
+      "undo",
+      "inbound",
+      "delete",
+      "agenda",
+    ],
     lockRetained: false,
   });
-  expect(fake.committed).toHaveLength(4);
+  expect(fake.committed).toHaveLength(7);
   expect(new Set(fake.committed).size).toBe(1);
   expect(
     fake

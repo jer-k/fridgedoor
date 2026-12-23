@@ -11,6 +11,7 @@ import {
 import { TimedOccurrence, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import { StoredCalendar, StoredEvent } from "../../packages/domain/src/calendar.ts";
 import type { AgendaInput } from "./run.ts";
+import type { dragSchedule } from "./grid.ts";
 import type { Pin } from "./config.ts";
 
 const origin = "http://trial.invalid";
@@ -57,6 +58,7 @@ function browserReads(app: ReturnType<typeof trialApp>): AgendaInput["http"] {
 }
 
 interface Options extends TrialOptions {
+  readonly grid?: typeof dragSchedule;
   readonly directory: string;
   readonly pin: Destination & Pick<Pin, "occurrence">;
   readonly agenda: (
@@ -118,7 +120,7 @@ export async function roundTrip(options: Options) {
       await refresh();
       const initial = await originalVersion();
 
-      const show = async (target: Pin["occurrence"], count: number) => {
+      const show = async (target: Pin["occurrence"], count: number, end?: string) => {
         const rows = await app.api("/api/occurrences?" + query, Schema.Array(TimedOccurrence));
 
         const matches = (expected: Pin["occurrence"]) =>
@@ -136,6 +138,7 @@ export async function roundTrip(options: Options) {
             matches(occurrence).length === 1 &&
             hit &&
             matches(target).length === 1 &&
+            (end === undefined || hit.endInstant === end) &&
             (await originalVersion()) === initial,
         );
 
@@ -160,7 +163,10 @@ export async function roundTrip(options: Options) {
 
       const local = (minute: number) =>
         ZonedValue.make({
-          value: date.toString() + "T10:" + String(minute).padStart(2, "0") + ":00",
+          value: date
+            .toPlainDateTime({ hour: 9 })
+            .add({ minutes: minute })
+            .toString({ smallestUnit: "second" }),
           timeZone,
         });
 
@@ -170,16 +176,19 @@ export async function roundTrip(options: Options) {
           .toInstant()
           .toString();
 
+      const details = { location: "Test studio", description: "Disposable calendar verification" };
+
       const event = (minute: number, title: string) => ({
         title,
+        ...details,
         start: local(minute),
-        end: local(minute + 10),
+        end: local(minute + 60),
       });
 
       requireCheck(
-        Date.parse(instant(30)) < Date.now() &&
+        Date.parse(instant(135)) < Date.now() &&
           (Date.parse(occurrence.startInstant) < Date.parse(instant(0)) ||
-            Date.parse(occurrence.startInstant) >= Date.parse(instant(30))),
+            Date.parse(occurrence.startInstant) >= Date.parse(instant(135))),
       );
       checks.push(stage);
 
@@ -199,17 +208,19 @@ export async function roundTrip(options: Options) {
       requireCheck(uid !== occurrence.uid);
       const endpoint = path + "/google-events/" + encodeURIComponent(uid);
 
-      async function confirm(title: string, minute: number) {
+      async function confirm(title: string, minute: number, finish = minute + 60) {
         const remote = await inspect();
         requireCheck(
           remote?.uid === uid &&
             remote.title === title &&
+            remote.location === details.location &&
+            remote.description === details.description &&
             remote.start &&
             remote.end &&
             Date.parse(remote.start) === Date.parse(instant(minute)) &&
-            Date.parse(remote.end) === Date.parse(instant(minute + 10)),
+            Date.parse(remote.end) === Date.parse(instant(finish)),
         );
-        await show({ uid, title, startInstant: instant(minute), timeZone }, 2);
+        await show({ uid, title, startInstant: instant(minute), timeZone }, 2, instant(finish));
 
         return remote.etag;
       }
@@ -223,27 +234,95 @@ export async function roundTrip(options: Options) {
       const edited = await app.api(endpoint, StoredEvent, "PUT", {
         linkId,
         version: created.version,
-        event: event(20, label + " edited"),
+        event: event(15, label + " edited"),
       });
 
       requireCheck(edited.value.event.uid === uid && edited.version !== created.version);
-      const second = await confirm(label + " edited", 20);
+      let second = await confirm(label + " edited", 15);
       requireCheck(first !== second);
       checks.push(stage);
+
+      let lastVersion = edited.version;
+      let start = 15;
+
+      if (options.grid) {
+        for (const resize of [true, false]) {
+          stage = resize ? "resize" : "move";
+          const minute = resize ? 15 : 45;
+
+          const expected = {
+            linkId,
+            version: lastVersion,
+            event: {
+              ...details,
+              title: label + " edited",
+              start: local(minute),
+              end: local(minute + 90),
+            },
+          };
+
+          const verifyGridChange = async (offset: number) => {
+            const revised = await app.api(path + "/events/" + encodeURIComponent(uid), StoredEvent);
+            const etag = await confirm(expected.event.title, offset, offset + 90);
+            requireCheck(etag !== second && revised.version !== lastVersion);
+            lastVersion = revised.version;
+            second = etag;
+            start = offset;
+            checks.push(stage);
+          };
+
+          await options.grid({
+            http: browserReads(app),
+            origin,
+            date: date.toString(),
+            timeZone,
+            title: expected.event.title,
+            endpoint,
+            resize,
+            expected,
+            ...(!resize && {
+              prepareUndo: async () => {
+                await verifyGridChange(minute);
+                stage = "undo";
+
+                return {
+                  ...expected,
+                  version: lastVersion,
+                  event: { ...expected.event, start: local(15), end: local(105) },
+                };
+              },
+            }),
+            deadline,
+            save: async (payload) => {
+              await guard();
+              requireCheck((await inspect())?.etag === second);
+
+              return app.request(endpoint, "PUT", payload);
+            },
+          });
+          await verifyGridChange(15);
+        }
+      }
 
       stage = "inbound";
       await guard();
       const title = label + " from Google";
-      const changed = await inspect({ etag: second, summary: title });
+
+      const changed = await inspect({
+        etag: second,
+        summary: title,
+        end: { dateTime: instant(start + 45), timeZone },
+      });
+
       requireCheck(changed?.uid === uid && changed.title === title && changed.etag !== second);
       await refresh();
       const mirrored = await app.api(path + "/events/" + encodeURIComponent(uid), StoredEvent);
       requireCheck(
-        mirrored.version !== edited.version &&
+        mirrored.version !== lastVersion &&
           mirrored.value.event.uid === uid &&
           mirrored.value.event.title === title,
       );
-      requireCheck((await confirm(title, 20)) === changed.etag);
+      requireCheck((await confirm(title, start, start + 45)) === changed.etag);
       checks.push(stage);
 
       stage = "delete";

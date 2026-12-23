@@ -170,6 +170,13 @@ owner before connecting. Google's consent covers more than the selected link.
    fresh approval. A role or scope change can still prevent publication.
    Check Google before retrying an unconfirmed change.
 
+In Day or Week, drag an appointment or its end handle, review the Google
+calendar name and new times, then choose **Save change**. The event details
+also offer **Move or resize**. Cancel leaves the event unchanged. Undo
+restores a one-off event if it has not changed since the save. A grid change
+to a repeating appointment affects only the selected occurrence. Use the
+event editor to change the entire series.
+
 The [HTTP contract](calendar-api.md#publish-a-google-test-appointment) covers
 concurrency and retry rules. For a separate supervised one-off trial, use
 the [private round-trip runbook](google-roundtrip.md) only with explicit

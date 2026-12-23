@@ -103,7 +103,10 @@ alarms, writes to real providers and native iOS are outside this coverage.
 
 The standalone suite also rehearses the [read-only jobs](calendar-private-verification.md)
 and [Google round trip](google-roundtrip.md) with local fakes. The round trip
-edits a disposable appointment from both sides and checks Agenda and cleanup.
+drags an event in Day and Week at 1180×900, checks Cancel and Undo, then
+changes its duration directly at the provider and verifies Agenda and cleanup.
+The separate keyboard cases resize one appointment and a single recurring
+occurrence at each project’s configured size.
 The [calendar verification skill](../.agents/skills/verify-calendar/SKILL.md)
 describes the bounded models and replay tests that run with the repository
 checks.

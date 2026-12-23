@@ -50,6 +50,14 @@ export function canReschedule(
   calendar: typeof StoredCalendar.Type | undefined,
   occurrence: Occurrence,
 ) {
+  if (calendar?.source === "google")
+    return (
+      calendar.googleWrites === true &&
+      calendar.googleLinkId !== undefined &&
+      calendar.value.id === occurrence.event.calendarId &&
+      isEligibleForLocalEditor(occurrence.event)
+    );
+
   return (
     calendar !== undefined &&
     isLocalEditCalendar(calendar, occurrence.event.calendarId) &&
@@ -367,7 +375,17 @@ export function proposedSchedule(
 ) {
   const { occurrence, zone } = selection;
   const { event, overrides } = stored.value;
-  const repeating = isEditableSeries(stored);
+  const google = selection.calendar.source === "google";
+
+  if (
+    google &&
+    (!canReschedule(selection.calendar, occurrence) ||
+      scope !== "this" ||
+      event.rdates ||
+      event.exdates)
+  )
+    return Result.fail("Check Google Calendar access and reopen this event.");
+  const repeating = google ? event.rrule !== undefined : isEditableSeries(stored);
 
   if (
     !repeating &&
@@ -390,7 +408,8 @@ export function proposedSchedule(
     repeating &&
     (event.uid !== occurrence.uid ||
       event.calendarId !== occurrence.event.calendarId ||
-      (!occurrence.overridden &&
+      (!google &&
+        !occurrence.overridden &&
         !seriesSlotMatches(event.start, occurrence.recurrenceId, event.rrule)))
   )
     return Result.fail("This event changed. Reopen it to review the current time.");

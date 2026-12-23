@@ -1,3 +1,4 @@
+import { dragSchedule } from "./grid.ts";
 import { Redacted, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { lstat, readFile } from "node:fs/promises";
@@ -57,6 +58,7 @@ async function main() {
     clientSecret: Redacted.make(clientSecret),
     pin: { ...pin, linkId },
     transport: FetchHttpClient.layer,
+    grid: dragSchedule,
     agenda: verifyAgenda,
   });
 
