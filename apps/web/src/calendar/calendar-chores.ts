@@ -266,15 +266,15 @@ export const CalendarChoresNoDeps = Html.component({
 
     const { people } = h.props;
 
-    const warning = (options: AlertOptions<typeof Message.Type, never>) =>
+    const warning = (actionKey: string, options: AlertOptions<typeof Message.Type, never>) =>
       people === undefined
         ? [Alert(h, options)]
         : [
             Alert(h, { ...options, action: undefined }),
-            options.action && h.div.children(options.action),
+            options.action && h.div.key(actionKey).children(options.action),
           ];
 
-    const issue = warning({
+    const issue = warning("dismiss-issue", {
       tone: "warning",
       live: true,
       message:
@@ -343,7 +343,7 @@ export const CalendarChoresNoDeps = Html.component({
       model.overdueRefresh &&
         h.p.attr("role", "status").children("Chore saved. The list hasn’t refreshed yet."),
       ...(failed || zoneBlocked
-        ? warning({
+        ? warning("retry-chores", {
             tone: "warning",
             message: zoneBlocked
               ? "Refresh the household time zone before changing chores."

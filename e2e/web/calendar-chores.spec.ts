@@ -1737,7 +1737,11 @@ test("fits the People retry label on a narrow wall with enlarged text @phone", a
   await page.route("**/api/task-occurrences?*", (route) => route.abort());
   await page.goto(emptyHousehold + "/calendar?calendarView=people&chores=show&density=wall");
   await page.addStyleTag({ content: "html { font-size: 24px !important }" });
-  const retry = page.getByRole("button", { name: "Retry chores" });
+
+  const retry = page
+    .getByRole("group", { name: "People schedule" })
+    .getByRole("button", { name: "Retry chores" });
+
   await expect(retry).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
@@ -1753,4 +1757,45 @@ test("fits the People retry label on a narrow wall with enlarged text @phone", a
   });
 
   expect(lines).toBe(1);
+});
+
+test("keeps focus on People retry when a pending completion also fails @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/api/task-completions?*", async (route) => {
+    await gate.promise;
+    await route.abort();
+  });
+  await page.goto(url + "&calendarView=people&chores=show");
+  const schedule = page.getByRole("group", { name: "People schedule" });
+  const retry = schedule.getByRole("button", { name: "Retry chores" });
+
+  try {
+    await expect(schedule.getByRole("checkbox", { name: /Take out recycling/ })).toBeEnabled();
+    const started = page.waitForRequest("**/api/task-completions?*");
+    await bins(page).press("Space");
+    await started;
+    await page.route("**/api/task-occurrences?*", (r) => r.abort());
+    await expect(
+      await request.post(emptyHousehold + "/api/members", {
+        data: { name: "Jules", id: "jules", colour: "#345678" },
+      }),
+    ).toBeOK();
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    await expect(retry).toBeFocused();
+  } finally {
+    gate.resolve();
+  }
+
+  await expect(schedule.getByText(/Couldn’t confirm the change/)).toBeVisible();
+  await expect(retry).toBeFocused();
+  await page.unroute("**/api/task-occurrences?*");
+  await page.keyboard.press("Enter");
+  await expect(bins(page)).toBeEnabled();
+  await expect(schedule).toBeFocused();
 });
