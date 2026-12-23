@@ -295,3 +295,108 @@ test("shares an overdue slot with Today and Tasks during a display change @phone
   await expect(carried).not.toBeChecked();
   await today.close();
 });
+
+test("waits for the roster and explains a members-only outage before retrying @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  let offline = true;
+  await page.route("**/api/members", (route) => (offline ? route.abort() : route.continue()));
+  await page.goto(url + "&chores=show");
+  await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
+  await expect(page.getByText(/Unknown member/)).toHaveCount(0);
+  offline = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).first().click();
+  await expect(bins(page)).toBeEnabled();
+  offline = true;
+  await expect(
+    await request.post(emptyHousehold + "/api/members", {
+      data: { name: "Jules", id: "jules", colour: "#345678" },
+    }),
+  ).toBeOK();
+  await expect(bins(page)).toBeDisabled();
+  await expect(page.getByText("Rehearsal", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Showing saved chores/)).toBeVisible();
+  await expect(page.getByText(/Some actions need a fresh update/)).toBeVisible();
+  offline = false;
+  await page.getByRole("button", { name: "Retry chores" }).press("Enter");
+  await expect(bins(page)).toBeEnabled();
+  await expect(page.getByRole("group", { name: "Calendar chores" })).toBeFocused();
+});
+
+test("keeps a failed write visible when navigation is attempted during refetch @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.goto(url + "&chores=show");
+  await expect(bins(page)).toBeEnabled();
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    "**/api/task-completions?*",
+    async (route) => {
+      await page.route("**/api/task-occurrences?*", async (read) => {
+        started.resolve();
+        await release.promise;
+        await read.continue();
+      });
+      await route.abort();
+    },
+    { times: 1 },
+  );
+
+  try {
+    await bins(page).press("Space");
+    await started.promise;
+    await page.getByRole("link", { name: "Tasks", exact: true }).click();
+    await expect(page).toHaveURL(/\/calendar/);
+    await page.getByRole("switch", { name: "Show chores" }).click();
+  } finally {
+    release.resolve();
+  }
+
+  await expect(page.getByText(/Couldn’t confirm the change/)).toContainText("Take out recycling");
+  await page.getByRole("button", { name: "Dismiss", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
+  await page.getByRole("link", { name: "Tasks", exact: true }).click();
+  await expect(page).toHaveURL(/\/tasks/);
+});
+
+test("distinguishes a rejected household zone from a confirmed save with a failed refresh @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.goto(url + "&chores=show");
+  await expect(bins(page)).toHaveAccessibleName(/9:00\sAM/);
+  await page.route(
+    "**/api/task-completions?*",
+    async (route) => {
+      await expect(
+        await request.put(emptyHousehold + "/api/household/time-zone", {
+          data: { timeZone: "America/Los_Angeles", version: 1 },
+        }),
+      ).toBeOK();
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await bins(page).press("Space");
+  await expect(page.getByText(/The household time zone changed/)).toBeVisible();
+  await expect(bins(page)).toHaveAccessibleName(/6:00\sAM/);
+  await expect(bins(page)).not.toBeChecked();
+  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await page.route("**/api/task-occurrences?*", (route) => route.abort());
+  await bins(page).press("Space");
+  await expect(page.getByText(/Chore saved/)).toBeVisible();
+  await expect(bins(page)).toBeDisabled();
+  await page.unroute("**/api/task-occurrences?*");
+  await page.getByRole("button", { name: "Retry chores" }).click();
+  await expect(bins(page)).toBeChecked();
+  await expect(page.getByText(/Chore saved/)).toHaveCount(0);
+});

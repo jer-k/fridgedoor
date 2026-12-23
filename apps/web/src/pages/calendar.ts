@@ -35,7 +35,7 @@ import { Member } from "@fridgedoor/domain/members";
 import { Effect, Equal, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
-import { Html, HtmlSubscription } from "effect/ui/html";
+import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { calendarClockMessageFields, visibleCalendarClock } from "../components/calendar-clock.ts";
 import {
   CalendarDate,
@@ -128,7 +128,10 @@ const AgendaMessage = UiSchema.TaggedEnum({
   ClickedRetry: {},
 });
 
+const calendarHeading = Html.ref("CalendarHeading", "h1");
+
 const PageMessage = UiSchema.TaggedEnum({
+  DismissedHiddenIssue: {},
   ...calendarClockMessageFields,
   ReceivedHouseholdChange: {},
   ClickedRetry: {},
@@ -547,6 +550,7 @@ export const CalendarPageNoDeps = Html.component({
             ).pipe(Command.asNoop),
           )
         : $.model,
+    DismissedHiddenIssue: ($) => $.run(HtmlCommand.focus(calendarHeading, () => Component.noop)),
     ToggledChores: ($, { enabled }) =>
       $.run(
         Router.patchSearch(AppRoute, $.props.route, { chores: enabled ? "show" : undefined }).pipe(
@@ -708,6 +712,7 @@ export const CalendarPageNoDeps = Html.component({
       .children(
         h.header.class("calendar-page-header").children(
           h.h1
+            .ref(calendarHeading)
             .attrs({ tabindex: "-1", "data-final-focus": returnToCalendar ? reviewId : undefined })
             .children("Calendar"),
           h.button
@@ -784,15 +789,19 @@ export const CalendarPageNoDeps = Html.component({
         reportReadOutage(
           h,
           [members, ...(roster !== undefined && date !== undefined ? [calendars] : [])],
-          review !== null,
+          review !== null || (showChores && AsyncResult.isFailure(members)),
         ),
         h.div.class(showChores ? "calendar-with-chores" : "calendar-schedule").children(
           calendar(),
           date !== undefined &&
             AgendaChoresNoDeps(h, {
               key: "agenda-chores",
+              onEmit: { DismissedHiddenIssue: () => PageMessage.DismissedHiddenIssue() },
               props: {
-                enabled: showChores && (member === undefined || memberIds.has(member)),
+                enabled:
+                  showChores &&
+                  roster !== undefined &&
+                  (member === undefined || memberIds.has(member)),
                 date,
                 timeZone,
                 member,

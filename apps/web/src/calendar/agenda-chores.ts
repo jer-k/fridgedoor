@@ -29,14 +29,41 @@ import {
 } from "../tasks/task-completion.ts";
 import { calendarChoreRows } from "./chore-rows.ts";
 
+const ChoreEvents = UiSchema.TaggedEnum({ DismissedHiddenIssue: {} });
+
 const Message = UiSchema.TaggedEnum({
   ClickedChore: { identity: Schema.String },
-  FinishedWrite: { issue: Schema.NullOr(CompletionWriteError), zone: RejectedZone },
+  SettledRead: {},
+  FinishedWrite: {
+    label: Schema.String,
+    issue: Schema.NullOr(CompletionWriteError),
+    zone: RejectedZone,
+  },
   RequestedRefresh: {},
+  ClickedRetry: {},
   DismissedIssue: {},
 });
 
 const refresh = Command.make("calendar/RefreshChores", {}, () => ListTaskOccurrences.invalidate());
+
+const retry = Command.make("calendar/RetryChores", {}, () =>
+  Effect.all(
+    [ListTaskOccurrences.invalidate(), ListMembers.invalidate(), GetHouseholdTimeZone.invalidate()],
+    { discard: true },
+  ),
+);
+
+const holdNavigation = Effect.serviceOption(Router.Router).pipe(
+  Effect.flatMap((router) =>
+    Option.isSome(router) ? router.value.block("calendar-chore") : Effect.void,
+  ),
+);
+
+/** The command protects the request. Keep the panel mounted until its result reaches update. */
+const protectWrite = Subscription.make(
+  "calendar-chore",
+  Stream.callback<never>(() => holdNavigation),
+);
 
 export class WriteCalendarChore extends Command.Service<WriteCalendarChore>()(
   "calendar/WriteChore",
@@ -62,9 +89,7 @@ export class WriteCalendarChore extends Command.Service<WriteCalendarChore>()(
   static readonly layer = this.toLayer(
     Effect.map(TasksApi, (api) =>
       Effect.fnUntraced(function* ({ observed, ...args }) {
-        const router = yield* Effect.serviceOption(Router.Router);
-
-        if (Option.isSome(router)) yield* router.value.block("calendar-chore");
+        yield* holdNavigation;
 
         return yield* writeTaskCompletion(api, {
           ...args,
@@ -104,14 +129,18 @@ export const AgendaChoresNoDeps = Html.component({
   props: Props,
   model: Schema.Struct({
     saving: Schema.NullOr(Schema.String),
-    issue: Schema.NullOr(CompletionWriteError),
+    issue: Schema.NullOr(Schema.Struct({ label: Schema.String, reason: CompletionWriteError })),
+    overdueRefresh: Schema.Boolean,
     rejected: Schema.NullOr(RejectedZone),
   }),
   message: Message,
+  events: ChoreEvents,
   restore: false,
   queries: {
     chores: {
       query: ListTaskOccurrences,
+      onChange: (read) =>
+        AsyncResult.isSuccess(read) && !read.waiting ? Message.SettledRead() : undefined,
       dropPrevious: true,
       restore: false,
       args: ({ props: { date, timeZone, member, zoneReview, enabled } }) =>
@@ -126,7 +155,7 @@ export const AgendaChoresNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ saving: null, issue: null, rejected: null }),
+  init: () => ({ saving: null, issue: null, rejected: null, overdueRefresh: false }),
   update: {
     ClickedChore: ($, { identity }) => {
       const { chores } = $.queries;
@@ -136,6 +165,7 @@ export const AgendaChoresNoDeps = Html.component({
         !$.props.enabled ||
         !$.props.membersReady ||
         !AsyncResult.isSuccess(chores) ||
+        ($.model.overdueRefresh && chores.waiting) ||
         zoneReviewBlocked($.model.rejected, $.props)
       )
         return $.model;
@@ -150,27 +180,52 @@ export const AgendaChoresNoDeps = Html.component({
 
       return $.evolve({ saving: row.key, issue: null, rejected: null }).run(
         WriteCalendarChore.make(row.action).pipe(
-          Command.map((issue) => Message.FinishedWrite({ issue, zone })),
+          Command.map((issue) =>
+            Message.FinishedWrite({
+              issue,
+              zone,
+              label: row.title + " · " + row.detail + " · " + $.props.date,
+            }),
+          ),
           Command.afterRefetch("5 seconds"),
         ),
       );
     },
-    FinishedWrite: ($, { issue, zone }) =>
-      $.evolve({ saving: null, issue, rejected: issue === "time-zone-changed" ? zone : null }),
-    DismissedIssue: ($) => $.evolve({ issue: null }),
+    FinishedWrite: ($, { issue, zone, label }) =>
+      $.evolve({
+        saving: null,
+        issue: issue === null ? null : { label, reason: issue },
+        rejected: issue === "time-zone-changed" ? zone : null,
+        overdueRefresh:
+          issue === null &&
+          $.props.enabled &&
+          ($.queries.chores.waiting || AsyncResult.isFailure($.queries.chores)),
+      }),
+    SettledRead: ($) => ($.model.overdueRefresh ? $.evolve({ overdueRefresh: false }) : $.model),
+    DismissedIssue: ($) =>
+      $.props.enabled
+        ? $.evolve({ issue: null })
+        : $.evolve({ issue: null }).emit(ChoreEvents.DismissedHiddenIssue()),
+    ClickedRetry: ($) => $.run(retry.make().pipe(Command.asNoop)),
     RequestedRefresh: ($) => $.run(refresh.make().pipe(Command.asNoop)),
   },
-  subscriptions: ({ props, queries: { chores } }) => {
-    if (!props.enabled || !props.visible || !AsyncResult.isSuccess(chores)) return [];
+  subscriptions: ({ props, model, queries: { chores } }) => {
+    const hold = model.saving === null ? [] : [protectWrite];
+
+    if (!props.enabled || !props.visible || !AsyncResult.isSuccess(chores)) return hold;
     const deadline = nextBoardRefresh(chores.timestamp, props.timeZone, chores.value);
 
     return [
+      ...hold,
       Subscription.make("calendar-deadline", [deadline] as const, ([at]) =>
         Stream.fromEffect(
           Effect.gen(function* () {
-            const now = yield* Clock.currentTimeMillis;
+            let now = yield* Clock.currentTimeMillis;
 
-            if (at > now) yield* Effect.sleep(at - now);
+            while (at > now) {
+              yield* Effect.sleep(at - now);
+              now = yield* Clock.currentTimeMillis;
+            }
 
             return Message.RequestedRefresh();
           }),
@@ -179,12 +234,15 @@ export const AgendaChoresNoDeps = Html.component({
     ];
   },
   view: (h, model) => {
+    const zoneBlocked = zoneReviewBlocked(model.rejected, h.props);
+
     const issue = Alert(h, {
       tone: "warning",
       live: true,
-      message: model.issue === null ? undefined : messages[model.issue],
+      message:
+        model.issue === null ? undefined : model.issue.label + ". " + messages[model.issue.reason],
       action:
-        model.issue === null
+        model.issue === null || (zoneBlocked && h.props.enabled)
           ? undefined
           : Button(h, {
               label: "Dismiss",
@@ -199,14 +257,14 @@ export const AgendaChoresNoDeps = Html.component({
     const { chores } = h.queries;
     const shown = shownReadValue(chores);
     const rows = calendarChoreRows(shown ?? [], h.props);
-    const failed = AsyncResult.isFailure(chores);
-    const blocked = failed || !h.props.membersReady || zoneReviewBlocked(model.rejected, h.props);
+    const failed = AsyncResult.isFailure(chores) || !h.props.membersReady;
+    const blocked = failed || zoneBlocked || model.overdueRefresh;
 
     const controls = blocked
       ? []
       : rows.filter((row) => row.action !== undefined).map((row) => row.key);
 
-    if (failed) controls.push("retry");
+    if (failed || zoneBlocked) controls.push("retry");
 
     if (model.issue !== null) controls.push("dismiss");
 
@@ -238,18 +296,21 @@ export const AgendaChoresNoDeps = Html.component({
 
     const children: View.Children<typeof Message.Type, never> = [
       issue,
-      failed &&
+      model.overdueRefresh &&
+        h.p.attr("role", "status").children("Chore saved. The list hasn’t refreshed yet."),
+      (failed || zoneBlocked) &&
         Alert(h, {
           tone: "warning",
-          message:
-            shown === undefined
+          message: zoneBlocked
+            ? "Refresh the household time zone before changing chores."
+            : shown === undefined
               ? "Couldn’t load chores."
               : "Showing saved chores. Changes are paused.",
           action: Button(h, {
             label: "Retry chores",
             variant: "secondary",
             pending: chores.waiting,
-            onPress: Message.RequestedRefresh(),
+            onPress: Message.ClickedRetry(),
           }),
         }),
       !failed && shown === undefined && h.span.attr("role", "status").children("Loading chores…"),
