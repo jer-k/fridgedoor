@@ -38,14 +38,14 @@ Set `TEST_DATABASE_URL` to run the real HTTP replays on PostgreSQL as well as SQ
 | Members  |     3,182 |      287 |     0 |
 | TimeZone |    28,123 |    1,476 |     0 |
 
-The mutation tests first check that a broken model violates its named invariant. They then remove that invariant and exhaust the remaining search. Server traces normalize opaque member and account identifiers by the write where they first appeared. The zone trace includes an A → B → A sequence, then an old replay and the immediately preceding request. Mounted traces exercise reviewed revisions and the effective zone before and after read failures. The member recovery trace identifies the first mismatch when retrying a committed create with a lost reply.
+The mutation tests first check that a broken model violates its named invariant. They then remove that invariant and exhaust the remaining search. Server traces normalize opaque member and account identifiers by the write where they first appeared. The zone trace includes an A → B → A sequence, then an old replay and the immediately preceding request. Mounted traces exercise reviewed revisions and the effective zone before and after read failures. The mounted trace retries a committed create with a lost reply using the original ID. Corrupting the fourth observation to show a duplicate produces a mismatch on that line.
 
 ## Bounds and findings
 
 - Members models one member, four committed mutations, and one mounted editor. Blockers are abstracted to a flag. HTTP tests check a calendar owner and a nonzero allowance balance, plus a database error after the first account insert. Allowance and reward accounting are covered by their own suites.
-- The shipped member form gives a retry a new ID if a create committed and its reply was lost. The mounted test observes the duplicate and finds the fourth trace observation outside the model. A lost edit or removal reply can show a conflict on retry, with one committed edit or removal. A response reporting a timeout preserves the member draft. A request that never settles has no member-save deadline in the editor. A stale edit conflict closes the draft and asks the user to reopen the refreshed member.
+- The member editor keeps the create ID for the life of the draft. After a conflict it compares both name and colour with the saved member. A match confirms success. If the create draft has changed, it becomes an edit against the version just read and needs a new submission. A failed create read-back preserves the draft and its ID. An edit with different saved details still asks the user to reopen the refreshed member. An already removed member confirms removal.
+- Save and removal allow five seconds for the write and any conflict read-back together. A timeout preserves the draft. Mounted tests use the virtual clock to cover stalled writes and read-backs. Recovery state lasts for the mounted draft.
 - TimeZone models three changes and two named zones, plus the unset setting. The HTTP replay checks that `US/Eastern` and `America/New_York` match for a dependent write. The lock replay represents two transactions and does not model other lock orders or external SQL writers. Mounted tests cover confirming a lost save by reading the exact successor. The draft and any recovery state are local to the mounted editor.
-- The time zone guide says automatic read retry is after 30 seconds. The current shared failed-read retry and the mounted test use five seconds. This suite leaves runtime timeouts and the guide unchanged.
 
 ## Fault injection
 
@@ -57,6 +57,7 @@ Each temporary change to shipped code failed the behavioral test shown below wit
 | `AtomicAccounts`       | Skip the allowance account insert.           | Rolls back a failed account insert          |
 | `RefusedRemoval`       | Ignore the allowance balance on removal.     | Preserves a member when removal is refused  |
 | `CommittedPublication` | Notify before entering the transaction.      | Publishes each committed member write       |
+| `MemberRecovery`       | Generate a fresh ID on each create retry.    | Reuses the create ID after a lost reply     |
 | `MemberRecovery`       | Clear the draft on save failure.             | Keeps a draft on failure or timeout         |
 | `ZoneVersion`          | Admit stale time zone saves.                 | Accepts one of two competing updates        |
 | `ExactRetry`           | Replay any older version with the same zone. | Rejects older saves after A, B, A           |
@@ -66,4 +67,4 @@ Each temporary change to shipped code failed the behavioral test shown below wit
 
 Review the covered paths in `apps/server/test/members/household-spec.ts` and update the models and replays before refreshing the fingerprint.
 
-**Covered fingerprint:** `sha256:1781dbfd49c65db4660ccb57cfc9e8a449108f76bee3e426f2ae66193b14443d`
+**Covered fingerprint:** `sha256:8feeb12745075b5c2a0ccf631282693bdfda287e6124be102a93d205cdf84765`

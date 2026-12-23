@@ -59,7 +59,7 @@ If another device saves while you are editing, review the current setting
 and select **Keep my choice** before saving over the newer version. If
 the save response is lost, the panel checks the latest setting and can
 retry the same request. A failed first read pauses date-dependent pages
-until retry succeeds. The app also retries failed reads after 30 seconds.
+until retry succeeds. The app also retries failed reads after five seconds.
 After a successful read, a refresh failure leaves the last known zone
 visible with a retry control.
 
