@@ -1,0 +1,22 @@
+.fd-date-input-cases__cell {
+  box-sizing: border-box;
+  inline-size: 20rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  align-self: flex-start;
+}
+
+.fd-date-input-cases__narrow {
+  align-items: stretch;
+}
+
+.fd-date-input-cases__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--fd-orchard-target-size) + 6.6em), 1fr));
+  gap: calc(var(--fd-ui-spacing) * 2);
+}
+
+.fd-date-input-cases__form {
+  display: grid;
+  gap: calc(var(--fd-ui-spacing) * 3);
+}
