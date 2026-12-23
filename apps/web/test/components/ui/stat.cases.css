@@ -1,0 +1,22 @@
+.fd-stat-cards {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--fd-ui-text-title) * 4.5)), 1fr)
+  );
+  gap: calc(var(--fd-ui-spacing) * 3);
+  inline-size: 100%;
+}
+
+.fd-stat-card {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: calc(var(--fd-ui-spacing) * 4);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+}
+
+.fd-showcase-narrow.fd-stat-narrow {
+  align-items: stretch;
+}
