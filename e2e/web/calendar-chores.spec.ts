@@ -214,61 +214,61 @@ test("keeps appointments and pauses saved chores through an outage and stale wri
   await expect(bins(page)).not.toBeChecked();
 });
 
-test("ignores held touch and Space when a shared slot changes on another display", async ({
-  browserName,
-  page,
-  request,
-  emptyHousehold,
-}) => {
-  test.skip(browserName !== "chromium", "Native touch input through Chromium");
-  const url = await household(request, emptyHousehold);
-  await page.goto(url + "&chores=show");
-  const box = bins(page);
-  await box.tap({ trial: true });
-  const point = await box.boundingBox();
+for (const view of ["agenda", "people"]) {
+  test(
+    "ignores held touch and Space when a shared slot changes on another display in " + view,
+    async ({ browserName, page, request, emptyHousehold }) => {
+      test.skip(browserName !== "chromium", "Native touch input through Chromium");
+      const url = await household(request, emptyHousehold);
+      await page.goto(url + "&chores=show&calendarView=" + view);
+      const box = bins(page);
+      await box.tap({ trial: true });
+      const point = await box.boundingBox();
 
-  if (point === null) throw new Error("Expected a visible checkbox");
+      if (point === null) throw new Error("Expected a visible checkbox");
 
-  const input = await page.context().newCDPSession(page);
-  const writes: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes("/task-completions?")) writes.push(r.method());
-  });
-  const endpoint = emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York";
+      const input = await page.context().newCDPSession(page);
+      const writes: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().includes("/task-completions?")) writes.push(r.method());
+      });
+      const endpoint = emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York";
 
-  try {
-    await input.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: point.x + point.width / 2, y: point.y + point.height / 2 }],
-    });
-    await expect(
-      await request.put(endpoint, {
-        data: {
-          taskId: "bins",
-          occurrenceKey: "once",
-          partOfDay: null,
-          status: "done",
-          memberId: "ada",
-        },
-      }),
-    ).toBeOK();
-    await expect(box).toHaveAccessibleName(/Done by Ada/);
-    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } finally {
-    await input.detach();
-  }
+      try {
+        await input.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: point.x + point.width / 2, y: point.y + point.height / 2 }],
+        });
+        await expect(
+          await request.put(endpoint, {
+            data: {
+              taskId: "bins",
+              occurrenceKey: "once",
+              partOfDay: null,
+              status: "done",
+              memberId: "ada",
+            },
+          }),
+        ).toBeOK();
+        await expect(box).toHaveAccessibleName(/Done by Ada/);
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } finally {
+        await input.detach();
+      }
 
-  await box.focus();
-  await page.keyboard.down("Space");
-  await expect(await request.delete(endpoint + "&taskId=bins&occurrenceKey=once")).toBeOK();
-  await expect(box).not.toBeChecked();
-  await page.keyboard.up("Space");
-  await expect(box).toBeFocused();
-  expect(writes).toEqual([]);
-  await box.tap();
-  await expect(box).toBeChecked();
-  expect(writes).toEqual(["PUT"]);
-});
+      await box.focus();
+      await page.keyboard.down("Space");
+      await expect(await request.delete(endpoint + "&taskId=bins&occurrenceKey=once")).toBeOK();
+      await expect(box).not.toBeChecked();
+      await page.keyboard.up("Space");
+      await expect(box).toBeFocused();
+      expect(writes).toEqual([]);
+      await box.tap();
+      await expect(box).toBeChecked();
+      expect(writes).toEqual(["PUT"]);
+    },
+  );
+}
 
 test("shares an overdue slot with Today and Tasks during a display change @phone @pg", async ({
   page,
@@ -1400,4 +1400,106 @@ test("counts skipped, missed and overdue slots only on their scheduled Month dat
   await expect(carried.getByRole("checkbox", { name: /outside/ })).toBeEnabled();
   await expect(carried.getByRole("checkbox", { disabled: false })).toHaveCount(2);
   await expect(carried.getByRole("checkbox", { name: /missed/ })).toHaveCount(0);
+});
+
+test("groups People chores by slot and puts shared work in one column @phone @pg", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.goto(url + "&calendarView=people");
+  const people = page.getByRole("region", { name: "Calendar people" });
+  const column = (name: string) => people.getByRole("region", { name, exact: true });
+  const ada = column("Ada");
+  const sam = column("Sam");
+  const shared = column("Shared / unassigned");
+  const toggle = page.getByRole("switch", { name: "Show chores" });
+  const event = shared.getByRole("button", { name: /Rehearsal/ });
+  await expect(event).toBeVisible();
+  await expect(people.getByRole("checkbox")).toHaveCount(0);
+  await toggle.tap();
+  await expect(ada.getByRole("checkbox")).toHaveCount(2);
+  await expect(sam.getByRole("checkbox")).toHaveCount(2);
+  await expect(shared.getByRole("checkbox")).toHaveCount(1);
+  await expect(shared.getByRole("checkbox")).toHaveAccessibleName(
+    /Take out recycling · Shared · Ada, Sam/,
+  );
+  const morning = sam.getByRole("checkbox", { name: /Sam · Morning/ });
+  await morning.press("Space");
+  await expect(morning).toBeChecked();
+  await expect(morning).toBeFocused();
+  await expect(ada.getByRole("checkbox", { name: /Ada · Morning/ })).not.toBeChecked();
+  await expect(sam.getByRole("checkbox", { name: /Sam · Evening/ })).not.toBeChecked();
+  await morning.tap();
+  await expect(morning).not.toBeChecked();
+  await event.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Rehearsal");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("radio", { name: "Sam", exact: true }).tap();
+  await expect(ada).toHaveCount(0);
+  await expect(morning).toBeEnabled();
+  await expect(event).toHaveCount(0);
+  await expect(shared.getByRole("checkbox")).toHaveCount(1);
+  await shared.getByRole("checkbox").tap();
+  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+  await page.getByRole("radio", { name: "Agenda", exact: true }).tap();
+  await expect(bins(page)).toBeChecked();
+  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+  await page.getByRole("radio", { name: "People", exact: true }).tap();
+  await expect(shared.getByRole("checkbox")).toBeChecked();
+  await shared.getByRole("checkbox").press("Space");
+  await expect(bins(page)).not.toBeChecked();
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(page.getByText("No chores scheduled.")).toBeVisible();
+  await expect(people.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("keeps People appointment and chore failures separate, including an empty household @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = emptyHousehold + "/calendar?date=" + day + "&calendarView=people&chores=show";
+  let eventsDown = true;
+  let choresDown = false;
+  await page.route("**/api/occurrences?*", (route) =>
+    eventsDown ? route.abort() : route.continue(),
+  );
+  await page.route("**/api/task-occurrences?*", (route) =>
+    choresDown ? route.abort() : route.continue(),
+  );
+  await page.goto(url);
+  const people = page.getByRole("region", { name: "Calendar people" });
+  const retry = people.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText("No chores scheduled.")).toBeVisible();
+  await expect(people.getByText("No events scheduled.")).toHaveCount(0);
+  eventsDown = false;
+  await retry.click();
+  await expect(people.getByText("No events scheduled.")).toBeVisible();
+  await household(request, emptyHousehold);
+  eventsDown = true;
+  await page.reload();
+  await expect(retry).toBeVisible();
+  await expect(bins(page)).toBeEnabled();
+  await expect(people.getByText("No events scheduled.")).toHaveCount(0);
+  await bins(page).press("Space");
+  await expect(bins(page)).toBeChecked();
+  eventsDown = false;
+  choresDown = true;
+  await page.reload();
+  const retryChores = page.getByRole("button", { name: "Retry chores" });
+  await expect(retryChores).toBeVisible();
+  const event = people.getByRole("button", { name: /Rehearsal/ });
+  await event.click();
+  await expect(page.getByRole("dialog")).toContainText("Rehearsal");
+  await page.keyboard.press("Escape");
+  await expect(event).toBeFocused();
+  choresDown = false;
+  await retryChores.press("Enter");
+  await expect(bins(page)).toBeChecked();
+  await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
 });

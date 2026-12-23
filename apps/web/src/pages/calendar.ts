@@ -6,13 +6,6 @@ import { readWaiting } from "#queries/retry-failed-read";
 import { ScheduleReview, SaveScheduleChange } from "../calendar/schedule-review.ts";
 import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
-import { Agenda, agendaDetailTriggerId, AgendaEvents } from "#components/agenda";
-import {
-  CalendarDetails,
-  calendarDetailsId,
-  dayDetails,
-  eventDetails,
-} from "#components/calendar-details";
 import { DateNavigator } from "#components/date-navigator";
 import { CalendarChoresNoDeps, WriteCalendarChore } from "../calendar/calendar-chores.ts";
 import { GuardCompletionPress } from "../tasks/completion-press.ts";
@@ -31,27 +24,16 @@ import {
 import { ListMembers } from "#queries/list-members";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
 import { GetEventTravel } from "#queries/travel";
-import { UtcDateTime, Occurrence } from "@fridgedoor/calendar/model";
-import { StoredCalendar } from "@fridgedoor/domain/calendar";
+import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Id } from "@fridgedoor/domain/shared";
-import { Member } from "@fridgedoor/domain/members";
-import { Effect, Equal, Layer, Schema, Stream, Option } from "effect";
+import { Effect, Layer, Schema, Stream, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema, Renderer } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { calendarClockMessageFields, visibleCalendarClock } from "../components/calendar-clock.ts";
-import {
-  CalendarDate,
-  calendarDateLabel,
-  calendarDayRange,
-  calendarPeriod,
-  calendarPeriodLabel,
-  occurrencesOnDay,
-} from "#domain/day-range";
+import { CalendarDate, calendarPeriod, calendarPeriodLabel } from "#domain/day-range";
 import { newEventDraft, OpenEventEditor } from "../calendar/event-draft.ts";
 import {
-  EditLocalEventAction,
-  EventEditorEvents,
   LocalEventEditorNoDeps,
   RemoveLocalEvent,
   SaveLocalEvent,
@@ -59,14 +41,9 @@ import {
 } from "../calendar/event-editor.ts";
 import {
   ChangeEventPreparation,
-  eventPreparationEditor,
   RefreshEventPreparation,
 } from "../calendar/event-preparation-editor.ts";
-import {
-  eventTravelEditor,
-  RefreshEventTravel,
-  SaveEventTravel,
-} from "../calendar/event-travel-editor.ts";
+import { RefreshEventTravel, SaveEventTravel } from "../calendar/event-travel-editor.ts";
 import { JumpToDate } from "../calendar/jump-to-date.ts";
 import {
   calendarMonthLabel,
@@ -78,23 +55,12 @@ import {
   OpenScheduleReview,
   compactCalendarMedia,
 } from "../calendar/time-views.ts";
-import {
-  isFinalOccurrenceFailure,
-  occurrenceDetailsStatus,
-  scheduleStatus,
-  settledOccurrences,
-} from "../calendar/occurrence-details.ts";
-import { PeopleSchedule, peopleDetailTriggerId } from "../calendar/people-view.ts";
 import { AppRoute, CalendarRoute, HouseholdCalendarView } from "../routes.ts";
 import { CalendarApi, DeparturePreparationApi, MembersApi, TasksApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import "../calendar/calendar.css";
 
-const { day } = AgendaEvents.cases.PressedDay.fields;
-
-const { calendarId, occurrenceId } = AgendaEvents.cases.PressedOccurrence.fields;
-
-const eventFields = { day, calendarId, occurrenceId };
+import { CalendarFeedback, DayAgenda } from "../calendar/day-agenda.ts";
 
 const stepLabels = { 1: "day", 3: "3 days", 7: "week" };
 
@@ -111,25 +77,6 @@ function calendarNavigation(date: string, locale: string, monthly: boolean, dayC
     step: stepLabels[dayCount],
   };
 }
-
-const Selection = UiSchema.TaggedEnum({
-  Day: { day, openerZone: Schema.String },
-  Event: {
-    ...eventFields,
-    openerZone: Schema.String,
-    snapshot: Occurrence,
-    timeZone: Schema.String,
-  },
-});
-
-const AgendaMessage = UiSchema.TaggedEnum({
-  PressedDay: { day },
-  PressedOccurrence: eventFields,
-  ReconciledDetails: {},
-  ClickedEditEvent: OpenEventEditor.fields,
-  ClosedDetails: {},
-  ClickedRetry: {},
-});
 
 const calendarRoot = Html.ref("CalendarSchedule", "section");
 
@@ -215,290 +162,6 @@ export class RefreshCalendar extends Command.Service<RefreshCalendar>()(
 ) {
   static readonly layer = this.toLayer(() => Effect.void);
 }
-
-const matchesEvent = (
-  occurrence: Occurrence,
-  selected: Pick<typeof Selection.cases.Event.Type, "calendarId" | "occurrenceId">,
-) => occurrence.event.calendarId === selected.calendarId && occurrence.id === selected.occurrenceId;
-
-const DayAgendaProps = Schema.Struct({
-  view: Schema.Literals(["agenda", "people"]),
-  zoneReview: Schema.optional(ZoneReview),
-  date: CalendarDate,
-  now: UtcDateTime,
-  timeZone: Schema.String,
-  locale: Schema.String,
-  member: Schema.optional(Id),
-  members: Schema.Array(Member),
-  calendars: Schema.Array(StoredCalendar),
-});
-
-/** Use the same visible rows to render the agenda and decide whether details can stay open. */
-function visibleDay(
-  { date, timeZone, member, members, calendars }: typeof DayAgendaProps.Type,
-  results: ReadonlyArray<Occurrence>,
-) {
-  const range = calendarDayRange(Temporal.PlainDate.from(date), timeZone);
-  const membersById = new Map(members.map((member) => [member.id, member]));
-
-  const visibleCalendars = calendars.filter(({ ownerId }) =>
-    member === undefined ? ownerId === null || membersById.has(ownerId) : ownerId === member,
-  );
-
-  const calendarsById = new Map(visibleCalendars.map((calendar) => [calendar.value.id, calendar]));
-
-  const occurrences = occurrencesOnDay(results, range).filter(({ event }) =>
-    calendarsById.has(event.calendarId),
-  );
-
-  return { range, membersById, visibleCalendars, calendarsById, occurrences };
-}
-
-function reconciledAgendaDetails(
-  selection: typeof Selection.Type | null,
-  props: typeof DayAgendaProps.Type,
-  result: Parameters<typeof settledOccurrences>[0],
-) {
-  if (selection === null || isFinalOccurrenceFailure(result)) return null;
-
-  const { date, timeZone } = props;
-  const changedZone = Selection.guards.Event(selection) && selection.timeZone !== timeZone;
-
-  if (selection.day !== date && !changedZone) return null;
-
-  const settled = settledOccurrences(result);
-  const { calendarsById, occurrences } = visibleDay(props, settled ?? []);
-
-  if (Selection.guards.Event(selection) && !calendarsById.has(selection.calendarId)) return null;
-
-  if (settled === undefined) return selection;
-
-  if (Selection.guards.Day(selection)) return occurrences.length === 0 ? null : selection;
-
-  const snapshot = occurrences.find((item) => matchesEvent(item, selection));
-
-  return snapshot === undefined
-    ? null
-    : Selection.Event({ ...selection, day: date, snapshot, timeZone });
-}
-
-function CalendarFeedback<M>(h: Html.H<M>, error: string | null, onRetry: M) {
-  return h.div
-    .class("calendar-feedback")
-    .children(
-      error === null
-        ? h.p.attr("role", "status").children("Loading calendar…")
-        : [
-            h.p.attr("role", "alert").children(error),
-            h.button
-              .class("calendar-action")
-              .attr("type", "button")
-              .on("click", onRetry)
-              .children("Try again"),
-          ],
-    );
-}
-
-/** Scope Agenda and People details and occurrence results to the active date and member. */
-const DayAgenda = Html.component({
-  name: "DayAgenda",
-  props: DayAgendaProps,
-  model: Schema.Struct({ selection: Schema.NullOr(Selection), returnToAgenda: Schema.Boolean }),
-  message: AgendaMessage,
-  events: EventEditorEvents,
-  restore: false,
-  queries: {
-    occurrences: {
-      query: ListEventOccurrences,
-      args: ({ props: { date, timeZone, member } }) => {
-        const { query } = calendarDayRange(Temporal.PlainDate.from(date), timeZone);
-
-        return member === undefined ? query : { ...query, members: [member] };
-      },
-      restore: false,
-      dropPrevious: true,
-    },
-  },
-}).make({
-  init: () => ({ selection: null, returnToAgenda: false }),
-  update: {
-    PressedDay: ($, event) =>
-      $.evolve({
-        selection: Selection.Day({ ...event, openerZone: $.props.timeZone }),
-        returnToAgenda: false,
-      }),
-    PressedOccurrence: ($, event) => {
-      const snapshot = AsyncResult.getOrElse($.queries.occurrences, () => []).find((item) =>
-        matchesEvent(item, event),
-      );
-
-      return snapshot === undefined
-        ? $.model
-        : $.evolve({
-            selection: Selection.Event({
-              ...event,
-              openerZone: $.props.timeZone,
-              snapshot,
-              timeZone: $.props.timeZone,
-            }),
-            returnToAgenda: false,
-          });
-    },
-    ReconciledDetails: ($) => {
-      const selection = reconciledAgendaDetails($.model.selection, $.props, $.queries.occurrences);
-
-      return Equal.equals(selection, $.model.selection)
-        ? $.model
-        : $.evolve({ selection, returnToAgenda: selection === null });
-    },
-    ClosedDetails: ($) =>
-      $.evolve({
-        selection: null,
-        returnToAgenda:
-          $.model.selection !== null && $.model.selection.openerZone !== $.props.timeZone,
-      }),
-    ClickedEditEvent: ($, target) =>
-      $.evolve({ selection: null }).emit(EventEditorEvents.ClickedEditEvent(target)),
-    ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
-  },
-  subscriptions: ({ model, props, queries: { occurrences: result } }) => {
-    const selection = reconciledAgendaDetails(model.selection, props, result);
-
-    return Equal.equals(selection, model.selection)
-      ? []
-      : [Subscription.make("agenda-details", Stream.succeed(AgendaMessage.ReconciledDetails()))];
-  },
-  view: (h, { selection: storedSelection, returnToAgenda }) => {
-    const { date, now, timeZone, locale, members, member, view } = h.props;
-    const result = h.queries.occurrences;
-
-    const { range, membersById, visibleCalendars, calendarsById, occurrences } = visibleDay(
-      h.props,
-      shownReadValue(result) ?? [],
-    );
-
-    const occurrencesRead = presentRead(result);
-    const selection = reconciledAgendaDetails(storedSelection, h.props, result);
-    const selected = selection?._tag === "Event" ? selection : undefined;
-    const occurrence = selected?.snapshot;
-    const pending = selected !== undefined && selected.timeZone !== timeZone;
-
-    const calendar = occurrence && calendarsById.get(occurrence.event.calendarId);
-    const ownerId = calendar?.ownerId;
-    const owner = ownerId == null ? ownerId : membersById.get(ownerId);
-    const travel = eventTravelEditor(h, occurrence, pending);
-
-    const preparation = eventPreparationEditor(
-      h,
-      occurrence,
-      timeZone,
-      members,
-      pending,
-      h.props.zoneReview,
-    );
-
-    const details = selected
-      ? eventDetails(h, selected.snapshot, locale, selected.timeZone, {
-          calendarName: calendar?.value.name,
-          owner,
-        })
-      : selection?._tag === "Day"
-        ? (scheduleStatus(
-            h,
-            calendarDateLabel(date, locale),
-            result,
-            AgendaMessage.ClickedRetry(),
-          ) ?? dayDetails(h, calendarDateLabel(date, locale), occurrences))
-        : null;
-
-    const detailTriggerId = (event: AgendaEvents) => agendaDetailTriggerId(h, event);
-
-    const triggerId =
-      selection === null
-        ? undefined
-        : Selection.match(selection, {
-            Day: () => detailTriggerId(AgendaEvents.PressedDay({ day: date })),
-            Event: (event) =>
-              view === "people"
-                ? peopleDetailTriggerId(h, event)
-                : detailTriggerId(AgendaEvents.PressedOccurrence(event)),
-          });
-
-    const restoreFocus = returnToAgenda || (storedSelection !== null && selection === null);
-
-    const root = h.div.attrs({
-      role: "region",
-      "aria-label": view === "people" ? "Calendar people" : "Calendar agenda",
-      tabindex: "-1",
-      "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
-    });
-
-    return root.children(
-      reportReadOutage(h, [result]),
-      !("value" in occurrencesRead)
-        ? CalendarFeedback(
-            h,
-            AsyncResult.isFailure(result) ? "Couldn’t load events for this date." : null,
-            AgendaMessage.ClickedRetry(),
-          )
-        : view === "people"
-          ? PeopleSchedule(h, {
-              date,
-              range: range.dates,
-              timeZone,
-              locale,
-              members,
-              calendars: visibleCalendars,
-              occurrences,
-              member,
-              popupId: calendarDetailsId(h),
-              openTriggerId: triggerId,
-              onPress: AgendaMessage.PressedOccurrence,
-            })
-          : Agenda(h, {
-              timetable: true,
-              props: {
-                occurrences,
-                calendars: visibleCalendars,
-                members,
-                range: range.dates,
-                now,
-                zone: timeZone,
-                locale,
-                ...(!pending && selected && { selectedOccurrence: selected }),
-                ...(selection?._tag === "Day" && { selectedDay: date }),
-              },
-              onEmit: {
-                PressedDay: AgendaMessage.PressedDay,
-                PressedOccurrence: AgendaMessage.PressedOccurrence,
-              },
-              detailTriggerId,
-              detailsPopup: { id: calendarDetailsId(h), triggerId },
-            }),
-      CalendarDetails(
-        h,
-        details,
-        AgendaMessage.ClosedDetails(),
-        triggerId,
-        undefined,
-        [
-          occurrence && pending && occurrenceDetailsStatus(h, result, AgendaMessage.ClickedRetry()),
-          !pending &&
-            occurrence &&
-            calendar?.source === "local" &&
-            triggerId !== undefined &&
-            EditLocalEventAction(h, {
-              props: { occurrence, calendar, timeZone, triggerId },
-              onEmit: { ClickedEditEvent: AgendaMessage.ClickedEditEvent },
-            }),
-          travel,
-          preparation,
-        ],
-        travel !== undefined,
-      ),
-    );
-  },
-});
 
 /** Calendar route with query and household change services supplied by its caller. */
 export const CalendarPageNoDeps = Html.component({
@@ -665,8 +328,7 @@ export const CalendarPageNoDeps = Html.component({
 
     const date = requestedDate ?? today;
     const timedView = calendarView === "week" || calendarView === "day";
-    const supportsChores = calendarView !== "people";
-    const showChores = supportsChores && route.search.chores === "show";
+    const showChores = route.search.chores === "show";
     const dayCount = calendarView === "week" ? (compact ? 3 : 7) : 1;
 
     const navigation =
@@ -755,11 +417,17 @@ export const CalendarPageNoDeps = Html.component({
         });
       }
 
-      return calendarView === "agenda" || calendarView === "people"
+      if (calendarView === "people") return null;
+
+      return calendarView === "agenda"
         ? DayAgenda(h, {
             key: JSON.stringify([calendarView, requestedDate, member]),
             props: { ...display, now, member, view: calendarView, calendars: visibleCalendars },
-            onEmit: { ClickedEditEvent: PageMessage.ClickedEditEvent },
+            onEmit: {
+              ClickedChore: () => undefined,
+              ClickedEditEvent: PageMessage.ClickedEditEvent,
+              ClickedRetry: () => PageMessage.ClickedRetry(),
+            },
           })
         : CalendarTimeViewsNoDeps(h, {
             key: JSON.stringify([calendarView, dayCount, member]),
@@ -786,6 +454,8 @@ export const CalendarPageNoDeps = Html.component({
       CalendarChoresNoDeps(h, {
         key: "calendar-chores",
         onEmit: {
+          ClickedEditEvent: PageMessage.ClickedEditEvent,
+          ClickedRetry: () => PageMessage.ClickedRetry(),
           PickedChoreDate: ({ date: picked }) =>
             PageMessage.PickedDate(picked === today ? {} : { date: picked }),
           ToggledList: () => PageMessage.ToggledChoreList(),
@@ -798,6 +468,14 @@ export const CalendarPageNoDeps = Html.component({
           dayCount,
           timedView,
           gridAvailable: calendarList !== undefined && now !== null,
+          people:
+            calendarView === "people" &&
+            now !== null &&
+            calendarList !== undefined &&
+            roster !== undefined &&
+            (member === undefined || memberIds.has(member))
+              ? { now, calendars: visibleCalendars, requestedDate }
+              : undefined,
           expanded,
           enabled: choresEnabled && calendarView !== "month",
           date,
@@ -894,18 +572,17 @@ export const CalendarPageNoDeps = Html.component({
                 onEmit: { PickedMember: PageMessage.PickedMember },
               }),
             ),
-          supportsChores &&
-            Field(h, {
-              key: "chores",
-              label: "Show chores",
-              kind: "switch",
-              control: (field) =>
-                Switch(h, {
-                  field,
-                  checked: showChores,
-                  onToggle: (enabled) => PageMessage.ToggledChores({ enabled }),
-                }),
-            }),
+          Field(h, {
+            key: "chores",
+            label: "Show chores",
+            kind: "switch",
+            control: (field) =>
+              Switch(h, {
+                field,
+                checked: showChores,
+                onToggle: (enabled) => PageMessage.ToggledChores({ enabled }),
+              }),
+          }),
         ),
         reportReadOutage(
           h,

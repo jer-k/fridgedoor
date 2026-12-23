@@ -153,6 +153,7 @@ export function calendarChoreRows(
 
         return {
           key,
+          ownerId: slot.memberId,
           title,
           checked,
           minute: carried ? undefined : minute,
