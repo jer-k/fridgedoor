@@ -1,0 +1,29 @@
+.fd-menu-edge {
+  display: flex;
+  justify-content: flex-end;
+  inline-size: 100%;
+  max-inline-size: 320px;
+  box-sizing: border-box;
+}
+
+.fd-menu-frame {
+  inline-size: 100%;
+  max-inline-size: 320px;
+}
+
+.fd-menu-output {
+  overflow-wrap: anywhere;
+}
+
+.fd-menu-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--fd-orchard-target-size);
+  margin: 0;
+  padding: calc(var(--fd-ui-spacing) * 2) calc(var(--fd-ui-spacing) * 3);
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font: 400 var(--fd-ui-text-body) var(--fd-orchard-font);
+}
