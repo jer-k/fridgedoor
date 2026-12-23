@@ -15,6 +15,7 @@ import {
 } from "#components/calendar-details";
 import { DateNavigator } from "#components/date-navigator";
 import { CalendarChoresNoDeps, WriteCalendarChore } from "../calendar/calendar-chores.ts";
+import { Button } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
 import { ListTaskOccurrences } from "#queries/task-board";
@@ -674,6 +675,9 @@ export const CalendarPageNoDeps = Html.component({
 
     const memberIds = new Set(roster?.map(({ id }) => id));
 
+    const choresEnabled =
+      showChores && roster !== undefined && (member === undefined || memberIds.has(member));
+
     const calendarList = shownReadValue(calendars);
     const availableCalendars = calendarList ?? [];
 
@@ -695,7 +699,25 @@ export const CalendarPageNoDeps = Html.component({
 
     const calendar = () => {
       if (presentRead(calendars).state === "error" || presentRead(members).state === "error") {
-        return CalendarFeedback(h, "Couldn’t load the calendar.", PageMessage.ClickedRetry());
+        const feedback = CalendarFeedback(
+          h,
+          "Couldn’t load the calendar.",
+          PageMessage.ClickedRetry(),
+        );
+
+        if (!timedView || !choresEnabled || date === undefined) return feedback;
+
+        return h.div.children(
+          Button(h, {
+            id: "calendar-show-list",
+            label: expanded ? "Hide chores" : "Open chores",
+            variant: "secondary",
+            expanded,
+            controls: expanded ? "calendar-chores-panel" : undefined,
+            onPress: PageMessage.ToggledChoreList(),
+          }),
+          feedback,
+        );
       }
 
       if (
@@ -764,7 +786,8 @@ export const CalendarPageNoDeps = Html.component({
       CalendarChoresNoDeps(h, {
         key: "calendar-chores",
         onEmit: {
-          PickedChoreDate: PageMessage.PickedDate,
+          PickedChoreDate: ({ date: picked }) =>
+            PageMessage.PickedDate(picked === today ? {} : { date: picked }),
           ToggledList: () => PageMessage.ToggledChoreList(),
           RequestedTime: ({ date, minute }) => PageMessage.RequestedTime({ date, minute }),
           DismissedHiddenIssue: () => PageMessage.DismissedHiddenIssue(),
@@ -774,9 +797,9 @@ export const CalendarPageNoDeps = Html.component({
           locale,
           dayCount,
           timedView,
+          gridAvailable: calendarList !== undefined && now !== null,
           expanded,
-          enabled:
-            showChores && roster !== undefined && (member === undefined || memberIds.has(member)),
+          enabled: choresEnabled,
           date,
           timeZone,
           member,
@@ -795,7 +818,7 @@ export const CalendarPageNoDeps = Html.component({
       showChores && timedView
         ? schedule.onMount(
             KeepPanelFocus({
-              controls: [String(dayCount)],
+              controls: [String(dayCount), String(calendarList !== undefined)],
               fallbackId: "calendar-show-list",
             }),
           )

@@ -129,6 +129,7 @@ const Props = Schema.Struct({
   locale: Schema.String,
   dayCount: Schema.Literals([1, 3, 7]),
   timedView: Schema.Boolean,
+  gridAvailable: Schema.Boolean,
   expanded: Schema.Boolean,
   enabled: Schema.Boolean,
   member: Schema.optional(Schema.String),
@@ -270,11 +271,18 @@ export const CalendarChoresNoDeps = Html.component({
     const rows = calendarChoreRows(shown ?? [], h.props);
     const { timedView, dayCount, date, locale } = h.props;
     const folded = timedView && !h.props.expanded;
+    const canJump = timedView && h.props.gridAvailable;
     const failed = AsyncResult.isFailure(chores) || !h.props.membersReady;
     const blocked = failed || zoneBlocked || model.overdueRefresh;
 
     const controls =
       blocked || folded ? [] : rows.filter((row) => row.action !== undefined).map((row) => row.key);
+
+    if (canJump && !folded) {
+      for (const row of rows) {
+        if (row.minute !== undefined) controls.push("jump:" + row.key);
+      }
+    }
 
     if (failed || zoneBlocked) controls.push("retry");
 
@@ -290,7 +298,7 @@ export const CalendarChoresNoDeps = Html.component({
               key: row.key,
               title: row.title,
               onPress:
-                timedView && row.minute !== undefined
+                canJump && row.minute !== undefined
                   ? Message.RequestedTime({ date, minute: row.minute })
                   : undefined,
               detail: model.saving === row.key ? row.detail + " · Saving…" : row.detail,
@@ -330,11 +338,11 @@ export const CalendarChoresNoDeps = Html.component({
           }),
         }),
       !folded &&
-        timedView &&
+        canJump &&
         rows.some((r) => r.minute !== undefined) &&
         h.span
           .class("calendar-chore-key")
-          .children("Dots mark due times. Choose a timed chore to jump to its dot."),
+          .children("Dots mark scheduled times. Choose a timed chore to jump to its dot."),
       !folded &&
         dayCount > 1 &&
         Chips(h, {
@@ -361,8 +369,18 @@ export const CalendarChoresNoDeps = Html.component({
       !folded && rows.some((row) => row.carried) && list(true),
     ];
 
+    const frame = h.div.onMount(GuardCompletionPress({}));
+    const outage = reportReadOutage(h, [chores], true);
+
+    const panel = h.div.onMount(
+      KeepPanelFocus({
+        controls,
+        ...(folded && { fallbackId: "calendar-show-list" }),
+      }),
+    );
+
     if (folded && !failed && !zoneBlocked && model.issue === null && !model.overdueRefresh)
-      return h.div.attr("hidden", "").children(reportReadOutage(h, [chores], true));
+      return frame.attr("hidden", "").children(outage, panel);
 
     const card = Card(h, {
       title: "Chores",
@@ -378,16 +396,15 @@ export const CalendarChoresNoDeps = Html.component({
           : undefined,
     });
 
-    return h.div.onMount(GuardCompletionPress({})).children(
-      reportReadOutage(h, [chores], true),
-      h.div
+    return frame.children(
+      outage,
+      panel
         .attrs({
           role: "group",
           "aria-label": "Calendar chores",
           tabindex: "-1",
           id: "calendar-chores-panel",
         })
-        .onMount(KeepPanelFocus({ controls }))
         .children(card),
     );
   },

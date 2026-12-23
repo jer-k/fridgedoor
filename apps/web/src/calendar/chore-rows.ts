@@ -67,7 +67,11 @@ export function timedChorePoints(
     const times = points.get(occurrence.day) ?? new Map<number, string>();
     const prefix = times.get(minute) ?? dayLabel(occurrence.day);
     const names = occurrence.slots.map((slot) => owner(slot.memberId, occurrence.assignees));
-    times.set(minute, prefix + " · " + clock + " · " + occurrence.title + " · " + names.join(", "));
+    const part = occurrence.partOfDay === null ? "" : " · " + parts[occurrence.partOfDay];
+    times.set(
+      minute,
+      prefix + " · " + clock + " · " + occurrence.title + " · " + names.join(", ") + part,
+    );
     points.set(occurrence.day, times);
   }
 
