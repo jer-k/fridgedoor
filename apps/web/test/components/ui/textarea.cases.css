@@ -1,0 +1,12 @@
+.fd-textarea-cases__cell {
+  box-sizing: border-box;
+  inline-size: 20rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  align-self: flex-start;
+}
+
+.fd-textarea-cases__pair {
+  display: grid;
+  gap: calc(var(--fd-ui-spacing) * 3);
+}
