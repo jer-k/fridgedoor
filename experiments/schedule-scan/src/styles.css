@@ -185,7 +185,14 @@ summary:active {
   padding: 0.25rem;
 }
 .engines {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
   margin-bottom: 0.75rem;
+}
+.engines span:first-child {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted);
 }
 .switch button {
   background: transparent;

@@ -9,7 +9,7 @@ it.effect(
     Effect.gen(function* () {
       const story = yield* Story.make(Playground, { sample: "sample", gpu: false });
 
-      story.send(Message.SelectedEngine({ engine: "smolvlm" }));
+      story.send(Message.SelectedEngine({ engine: "256m" }));
       expect(story.model).toMatchObject({ device: "wasm", busy: false });
       story
         .send(Message.ClickedScan())
@@ -25,7 +25,7 @@ it.effect("retains the result until a new input is selected", () =>
   Effect.gen(function* () {
     const story = yield* Story.make(Playground, { sample: "sample", gpu: true });
 
-    story.send(Message.SelectedEngine({ engine: "smolvlm" }));
+    story.send(Message.SelectedEngine({ engine: "256m" }));
     expect(story.model.device).toBe("webgpu");
     story
       .send(Message.ClickedScan())
@@ -55,14 +55,49 @@ it.effect("retries OCR on the same image and clears stale results when switching
     });
     story
       .send(Message.FinishedScan({ text: "May 3 Book fair", inferenceMs: 80 }))
-      .send(Message.SelectedEngine({ engine: "smolvlm" }));
+      .send(Message.SelectedEngine({ engine: "256m" }));
     expect(story.model).toMatchObject({
-      engine: "smolvlm",
+      engine: "256m",
       image: "photo",
       busy: false,
       singleBlock: false,
       text: "",
       inferenceMs: 0,
+    });
+  }),
+);
+
+it.effect("switches model size and resolution without losing the photo, prompt or device", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(Playground, { sample: "sample", gpu: true });
+    story
+      .send(Message.PreparedPhoto({ image: "photo" }))
+      .send(Message.SelectedEngine({ engine: "256m" }))
+      .send(Message.ChangedPrompt({ prompt: "Read each line." }))
+      .send(Message.SelectedDevice({ device: "wasm" }))
+      .send(Message.ClickedScan())
+      .send(Message.StartedReading({ bytes: 250, loadMs: 10 }))
+      .send(Message.FinishedScan({ text: "old", inferenceMs: 200 }))
+      .send(Message.SelectedEngine({ engine: "500m" }));
+    expect(story.model).toMatchObject({
+      engine: "500m",
+      tiled: false,
+      bytes: 0,
+      loadMs: 0,
+      inferenceMs: 0,
+      text: "",
+    });
+    story
+      .send(Message.ClickedScan())
+      .send(Message.Failed({ error: "Failed" }))
+      .send(Message.SelectedResolution({ tiled: true }));
+    expect(story.model).toMatchObject({
+      engine: "500m",
+      image: "photo",
+      device: "wasm",
+      prompt: "Read each line.",
+      tiled: true,
+      error: "",
     });
   }),
 );

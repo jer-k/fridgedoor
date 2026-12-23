@@ -8,11 +8,20 @@ import {
 } from "@huggingface/transformers";
 import { fetchModelFile } from "./model-fetch.ts";
 
-const modelId = "HuggingFaceTB/SmolVLM-256M-Instruct";
-
-const revision = "d039ab0d4b9311b617e8ffec1d06c8464364aeb3";
+const models = {
+  "256m": {
+    modelId: "HuggingFaceTB/SmolVLM-256M-Instruct",
+    revision: "d039ab0d4b9311b617e8ffec1d06c8464364aeb3",
+  },
+  "500m": {
+    modelId: "HuggingFaceTB/SmolVLM-500M-Instruct",
+    revision: "753c1752602b5e739af7a7fa6947a635051897a3",
+  },
+};
 
 export interface Request {
+  engine: keyof typeof models;
+  tiled: boolean;
   image: string;
   prompt: string;
   device: "webgpu" | "wasm";
@@ -35,7 +44,8 @@ env.fetch = fetchModelFile;
 
 if (env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
 
-async function scan({ image, prompt, device }: Request) {
+async function scan({ engine, tiled, image, prompt, device }: Request) {
+  const { modelId, revision } = models[engine];
   const start = performance.now();
   const files = new Map<string, number>();
   let bytes = 0;
@@ -71,10 +81,11 @@ async function scan({ image, prompt, device }: Request) {
     { add_generation_prompt: true, tokenize: false },
   );
 
-  if (processor.image_processor) processor.image_processor.size = { longest_edge: 512 };
+  if (processor.image_processor)
+    processor.image_processor.size = tiled ? { height: 1024, width: 1024 } : { longest_edge: 512 };
 
   const photo = await RawImage.read(image);
-  const inputs = await processor(input, photo, { do_image_splitting: false });
+  const inputs = await processor(input, photo, { do_image_splitting: tiled });
 
   if (!processor.tokenizer) throw new Error("Model tokenizer is missing.");
 
@@ -91,10 +102,8 @@ async function scan({ image, prompt, device }: Request) {
   await model.generate({
     ...inputs,
     streamer,
-    max_new_tokens: 128,
+    max_new_tokens: 1024,
     do_sample: false,
-    repetition_penalty: 1.15,
-    no_repeat_ngram_size: 5,
   });
 
   report({ phase: "done", text: text.trim(), inferenceMs: performance.now() - ready });

@@ -1,15 +1,16 @@
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Command, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import type { Report } from "./inference.ts";
+import type { Report, Request } from "./inference.ts";
 import { preparePhoto } from "./photo.ts";
 
 const Device = Schema.Literals(["webgpu", "wasm"]);
 
-const Engine = Schema.Literals(["ocr", "smolvlm"]);
+const Engine = Schema.Literals(["ocr", "256m", "500m"]);
 
 const request = {
   singleBlock: Schema.Boolean,
+  tiled: Schema.Boolean,
   engine: Engine,
   image: Schema.String,
   device: Device,
@@ -22,6 +23,7 @@ export const Message = UiSchema.TaggedEnum({
   ClickedSample: {},
   ChangedPrompt: { prompt: Schema.String },
   SelectedDevice: { device: Device },
+  SelectedResolution: { tiled: Schema.Boolean },
   SelectedEngine: { engine: Engine },
   ClickedScan: {},
   ClickedRetryLayout: {},
@@ -81,7 +83,9 @@ const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElemen
           }),
         );
       worker.postMessage(
-        args.engine === "ocr" ? { image: args.image, singleBlock: args.singleBlock } : args,
+        args.engine === "ocr"
+          ? { image: args.image, singleBlock: args.singleBlock }
+          : ({ ...args, engine: args.engine } satisfies Request),
       );
     }),
   ),
@@ -118,7 +122,9 @@ export const Playground = Html.component({
     image: $.props.sample,
     engine: "ocr",
     device: $.props.gpu ? "webgpu" : "wasm",
-    prompt: "What events are listed and when does each take place?",
+    tiled: false,
+    prompt:
+      "Read this schedule. List only active events, skipping canceled events. Write one line per event in the format YYYY-MM-DD Title.",
   }),
   update: {
     ChosePhoto: ($, { files: [file] }) =>
@@ -128,6 +134,7 @@ export const Playground = Html.component({
     ChangedPrompt: ($, { prompt }) => $.evolve({ ...empty, prompt }),
     SelectedEngine: ($, { engine }) => $.evolve({ ...empty, engine }),
     SelectedDevice: ($, { device }) => $.evolve({ ...empty, device }),
+    SelectedResolution: ($, { tiled }) => $.evolve({ ...empty, tiled }),
     ClickedScan: ($) => $.evolve({ ...empty, busy: true }),
     ClickedRetryLayout: ($) =>
       $.evolve({ ...empty, busy: true, singleBlock: !$.model.singleBlock }),
@@ -154,9 +161,18 @@ export const Playground = Html.component({
       }),
   },
   view: (h, model) => {
-    const { engine, image, device, prompt, bytes, loadMs, inferenceMs, busy, error, text } = model;
+    const { engine, tiled, image, device, prompt, bytes, loadMs, inferenceMs, busy, error, text } =
+      model;
+
     const ocr = engine === "ocr";
     const disabled = busy || h.isRunning(Prepare);
+
+    const scanner = (key: typeof Engine.Type, name: string, variant: string) =>
+      h.button
+        .attr("aria-pressed", engine === key ? "true" : "false")
+        .disabled(disabled)
+        .on("click", Message.SelectedEngine({ engine: key }))
+        .children(h.span(name), h.span(variant));
 
     const photo = (label: string, camera: boolean) =>
       h.label.class("picker").children(
@@ -220,18 +236,13 @@ export const Playground = Html.component({
                   ocr ? "English · CPU" : h.props.gpu ? "WebGPU available" : "WebGPU unavailable",
                 ),
             ),
-          h.div.class("switch engines").children(
-            h.button
-              .attr("aria-pressed", ocr ? "true" : "false")
-              .disabled(disabled)
-              .on("click", Message.SelectedEngine({ engine: "ocr" }))
-              .children("Tesseract OCR"),
-            h.button
-              .attr("aria-pressed", ocr ? "false" : "true")
-              .disabled(disabled)
-              .on("click", Message.SelectedEngine({ engine: "smolvlm" }))
-              .children("SmolVLM 256M"),
-          ),
+          h.div
+            .class("switch engines")
+            .children(
+              scanner("ocr", "Tesseract", "OCR"),
+              scanner("256m", "SmolVLM", "256M"),
+              scanner("500m", "SmolVLM", "500M"),
+            ),
           !ocr &&
             h.div.class("switch").children(
               h.button
@@ -245,6 +256,23 @@ export const Playground = Html.component({
                 .on("click", Message.SelectedDevice({ device: "wasm" }))
                 .children("CPU · WASM"),
             ),
+          !ocr &&
+            h.div
+              .class("switch")
+              .attr("role", "group")
+              .attr("aria-label", "Image resolution")
+              .children(
+                h.button
+                  .attr("aria-pressed", tiled ? "false" : "true")
+                  .disabled(disabled)
+                  .on("click", Message.SelectedResolution({ tiled: false }))
+                  .children("512 px"),
+                h.button
+                  .attr("aria-pressed", tiled ? "true" : "false")
+                  .disabled(disabled)
+                  .on("click", Message.SelectedResolution({ tiled: true }))
+                  .children("1024 px · tiled"),
+              ),
           !ocr &&
             h.details(
               h.summary("Model prompt"),
@@ -265,7 +293,9 @@ export const Playground = Html.component({
             ? h.p
                 .class("status")
                 .attr("role", "status")
-                .onMount(Scan({ engine, image, device, prompt, singleBlock: model.singleBlock }))
+                .onMount(
+                  Scan({ engine, tiled, image, device, prompt, singleBlock: model.singleBlock }),
+                )
                 .children(
                   loadMs
                     ? "Reading schedule…"
@@ -280,7 +310,9 @@ export const Playground = Html.component({
                 .children(
                   ocr
                     ? "First scan downloads about 7 MB."
-                    : "First scan downloads about 300 MB. Wi-Fi recommended.",
+                    : "First scan downloads about " +
+                        (engine === "500m" ? "500" : "300") +
+                        " MB. Wi-Fi recommended.",
                 ),
           error && h.div.class("error").attr("role", "alert").children(error),
           h.div
