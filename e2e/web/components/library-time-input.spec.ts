@@ -35,9 +35,7 @@ for (const [key, opener] of [
     await button.tap();
     await expect(picked).toBeFocused();
 
-    const done = await popup
-      .getByRole("button", { name: "Done" })
-      .boundingBox();
+    const done = await popup.getByRole("button", { name: "Done" }).boundingBox();
 
     expect(done).not.toBeNull();
     await page.mouse.click(done!.x + done!.width / 2, done!.y + done!.height / 2);

@@ -23,10 +23,18 @@
     background:
       linear-gradient(var(--fd-orchard-surface) 40%, transparent) top / 100% 3rem no-repeat local,
       linear-gradient(transparent, var(--fd-orchard-surface) 60%) bottom / 100% 3rem no-repeat local,
-      linear-gradient(color-mix(in srgb, var(--fd-orchard-ink) 16%, transparent), transparent) top /
-        100% 1rem no-repeat scroll,
-      linear-gradient(transparent, color-mix(in srgb, var(--fd-orchard-ink) 16%, transparent))
-        bottom / 100% 1rem no-repeat scroll,
+      radial-gradient(
+          farthest-side at 50% 0,
+          color-mix(in srgb, var(--fd-orchard-ink) 14%, transparent),
+          transparent
+        )
+        top / 100% 0.75rem no-repeat scroll,
+      radial-gradient(
+          farthest-side at 50% 100%,
+          color-mix(in srgb, var(--fd-orchard-ink) 14%, transparent),
+          transparent
+        )
+        bottom / 100% 0.75rem no-repeat scroll,
       var(--fd-orchard-surface);
   }
 }
