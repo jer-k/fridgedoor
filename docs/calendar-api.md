@@ -82,12 +82,31 @@ The app editor also excludes imported and stamped events and unsupported series.
 
 The default is read-only, including existing Google links. The ordinary event
 and ICS import routes still reject changes to Google, CalDAV and ICS calendars.
-Only a new Google link gets a `googleLinkId` (migration 36). The
-[synthetic harness](calendar-provider-testing.md) exercises the entire flow
-without an account. Leave the private verification runner read-only.
+Migration 37 assigns IDs to older links and adds a nullable approval revision.
+It grants no access. Each link can be approved independently, including
+several links to different calendars on the same account.
+
+On a private server with [protected administration](admin.md) and no test
+pin, read `googleLinkId` and `googleAccountUpdatedAt` from the calendar.
+Check the remote destination in `google.calendarId`. Send
+`PUT /api/calendars/{calendarId}/google-writes` with HTTP Basic,
+`X-Fridgedoor-Admin: 1`, and JSON
+`{"linkId":"reviewed-link","accountUpdatedAt":"reviewed-revision","enabled":true}`.
+Use `false` to revoke without contacting Google. The response is the updated
+calendar. Each change rotates the link ID. A stale approval returns 409.
+Read again before publishing. Reconnecting the account invalidates every
+approval for it. Removing a link and recreating it starts read-only.
+If protected administration is disabled, stored approvals are inactive.
+Revoke them before changing server mode to prevent later reactivation.
+
+The [synthetic harness](calendar-provider-testing.md) exercises both modes
+without an account. The [read-only runner](calendar-private-verification.md)
+and [supervised one-off runner](google-roundtrip.md) have distinct permissions.
 
 For an isolated test installation the server accepts one
 `FRIDGEDOOR_GOOGLE_WRITE_PIN` JSON object. The harness supplies it internally.
+This setting takes precedence over all stored approvals and disables the
+Settings controls. Remove it and restart before managing links in Settings.
 This example uses placeholders.
 
 ```json
@@ -103,8 +122,8 @@ This example uses placeholders.
 A match adds `googleWrites: true` to the calendar read. This means the operator
 selected that link. Before sending a change the server checks a fresh access
 grant for `calendar.events`, looks up the exact non-primary calendar with owner
-or writer access, and checks the pin again. A replacement link, changed account
-revision or missing grant blocks publication. The pin grants the whole trusted
+or writer access, and checks the current approval or pin again. A replacement
+link, changed account revision or missing grant blocks publication. The pin grants the whole trusted
 installation access through HTTP and MCP. It provides no per-person access
 control. Never set it on a public instance, Preview or shared household.
 
@@ -119,11 +138,12 @@ the pin and restart after the trial. Keep credentials and backups private.
 
 ### HTTP and editor behavior
 
-Select **Add to Google** for a one-off appointment, or open a single event
+Select **Add to Google** for the intended destination, or open an appointment
 and choose **Edit event**. Review the destination before saving or confirming
-deletion. The local editor remains separate. Recurring events, guests, locked
-events, events without confirmed organizer ownership and special Google event types are excluded. The provider may reject
-an event whose restrictions aren't visible in the local copy.
+deletion. The local editor remains separate. Events with guests, locked
+events, events without confirmed organizer ownership and special Google
+event types are excluded. The provider may reject an event whose restrictions
+aren't visible in the local copy.
 
 - `POST /api/calendars/{calendarId}/google-events` takes `linkId`, a lowercase
   UUID v4 `requestId` allocated once per creation, and `event`.
@@ -132,6 +152,28 @@ an event whose restrictions aren't visible in the local copy.
   stored event. The path UID comes from Fridgedoor's event read.
 - `DELETE /api/calendars/{calendarId}/google-events/{uid}?linkId=…&version=…`
   returns 204 after the provider deletion has synced.
+
+For a repeating event, supply `event.rrule` such as `{"freq":"WEEKLY"}`.
+Creation supports DAILY, WEEKLY, MONTHLY and YEARLY without modifiers.
+For an update, put the scope beside `version`. For a delete, use the same
+fields in the query. A one-off must omit both fields.
+
+- `scope=this` requires `recurrenceId`, the original all-day date
+  (`2026-03-08`) or timed UTC start (`2026-03-08T16:00:00Z`), even after
+  a move. Do not send an RRULE. The server resolves one instance from
+  Google, verifies the original slot and parent, and uses that instance's
+  ETag. Deleting one occurrence records a cancellation.
+- `scope=series` omits `recurrenceId`. An omitted rule on an edit keeps
+  the existing rule. An explicit new preset replaces it. The editor
+  offers series edits for preset schedules without exceptions. A series
+  with individual changes or cancellations cannot be edited or removed as
+  a whole. Additional dates and exclusion lists are unsupported.
+
+Before changing a series or instance the server refreshes its mirror and
+checks the reviewed revision and provider records. A concurrent edit to the
+target is checked again by Google. Google provides no atomic precondition
+across the master and all instances. Avoid concurrent series and instance
+changes on different devices. Review the refreshed calendar after a conflict.
 
 An example event follows. Give all-day appointments two `Date` values with
 an exclusive end. Timed endpoints must use the same zone and unambiguous

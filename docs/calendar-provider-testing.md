@@ -77,8 +77,12 @@ mode, fixture selection and disposable database location. Provider
 controls use private IPC. The standalone suite starts no Vite or
 Cloudflare servers.
 
-The Google publication tests create a separate synthetic secondary link with
-polling off. The harness injects an exact [write pin](calendar-api.md#publish-a-google-test-appointment)
+The Google publication tests use synthetic secondary calendars with polling
+off. One case exercises protected Settings approval for two links, verifies a
+specific destination, checks series edits and single occurrences on a peer,
+and revokes one link while a draft is open. An HTTP case moves and cancels
+individual slots, races remote edits, rejects unsafe whole-series changes and
+checks both exceptions after restart. For isolated single-link tests the harness injects an exact [write pin](calendar-api.md#publish-a-google-test-appointment)
 through private IPC when rebuilding the app. The existing private read-only
 runner never receives it. To run just these cases after a build, use
 `E2E_SUITE=calendar pnpm test:e2e e2e/web/calendar-providers.spec.ts -g 'Google writes' --workers=1`.
