@@ -6,7 +6,10 @@ import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { Input } from "../../../src/components/ui/input.ts";
+import { Select } from "../../../src/components/ui/select.ts";
 import { Sheet, type SheetPart } from "../../../src/components/ui/sheet.ts";
+import { Textarea } from "../../../src/components/ui/textarea.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./sheet.cases.css";
 
@@ -35,6 +38,7 @@ const Message = UiSchema.TaggedEnum({
   StoppedTimers: {},
   OpenedRemoval: {},
   ClosedRemoval: {},
+  EditedFilter: { name: Schema.String, value: Schema.String },
 });
 
 type Message = typeof Message.Type;
@@ -45,11 +49,19 @@ const model = Schema.Struct({
   removal: Schema.Boolean,
   closed: Schema.Int,
   refused: Schema.Int,
+  filters: Schema.Record(Schema.String, Schema.String),
 });
 
 type Model = typeof model.Type;
 
-const init = (): Model => ({ open: null, method: null, removal: false, closed: 0, refused: 0 });
+const init = (): Model => ({
+  open: null,
+  method: null,
+  removal: false,
+  closed: 0,
+  refused: 0,
+  filters: {},
+});
 
 const names: Record<Kind, string> = {
   details: "See piano lesson",
@@ -89,31 +101,28 @@ const packing = [
 
 const chips = ["Today", "Tomorrow", "This week", "Kit’s chores", "Ana’s chores", "Overdue only"];
 
-const input = <M>(h: Html.H<M>, key: string, label: string, value: string) =>
-  Field(h, {
-    key,
-    label,
-    control: (field) =>
-      field
-        .part(h.input.class("fd-sheet-input"))
-        .attr("type", "text")
-        .attr("name", key)
-        .attr("value", value),
-  });
+const people = ["Everyone", "Kit", "Ana"].map((value) => ({ value, label: value }));
 
-const form = (h: Html.H<Message>) => [
-  input(h, "sheet-search", "Search chores", "Feed the cat"),
+const edited = (name: string) => (value: string) => Message.EditedFilter({ name, value });
+
+const form = (h: Html.H<Message>, filters: Model["filters"]) => [
+  Field(h, {
+    key: "sheet-search",
+    label: "Search chores",
+    control: (field) =>
+      Input(h, { field, value: filters.search ?? "Feed the cat", onInput: edited("search") }),
+  }),
   Field(h, {
     key: "sheet-person",
     label: "Who",
+    kind: "popup",
     control: (field) =>
-      field
-        .part(h.select.class("fd-sheet-input"))
-        .children(
-          h.option.children("Everyone"),
-          h.option.children("Kit"),
-          h.option.children("Ana"),
-        ),
+      Select(h, {
+        field,
+        value: filters.person ?? "Everyone",
+        options: people,
+        onSelect: edited("person"),
+      }),
   }),
   Field(h, {
     key: "sheet-days",
@@ -130,7 +139,7 @@ const form = (h: Html.H<Message>) => [
     key: "sheet-note",
     label: "Note",
     optional: true,
-    control: (field) => field.part(h.textarea.class("fd-sheet-input")).attr("rows", "3"),
+    control: (field) => Textarea(h, { field, value: filters.note ?? "", onInput: edited("note") }),
   }),
   h.div
     .key("chips")
@@ -190,7 +199,7 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
       return Sheet(h, {
         ...opener,
         title: "Filter chores",
-        children: form(h),
+        children: form(h, state.filters),
         actions: done(h),
       });
     case "longTitle":
@@ -281,13 +290,15 @@ export const LibrarySheetExample = Html.component({
 }).make({
   init,
   update: {
-    OpenedSheet: ($, { kind }) => $.evolve({ open: kind, refused: 0 }),
+    OpenedSheet: ($, { kind }) => $.evolve({ open: kind, refused: 0, filters: {} }),
     PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method }),
     ClosedSheet: ($) => $.evolve({ open: null, closed: $.model.closed + 1 }),
     RefusedClose: ($) => $.evolve({ refused: $.model.refused + 1 }),
     StoppedTimers: ($) => $.evolve({ open: null }),
     OpenedRemoval: ($) => $.evolve({ removal: true }),
     ClosedRemoval: ($) => $.evolve({ removal: false }),
+    EditedFilter: ($, { name, value }) =>
+      $.evolve({ filters: { ...$.model.filters, [name]: value } }),
   },
   view: (h, state) => {
     const { kind } = h.props;

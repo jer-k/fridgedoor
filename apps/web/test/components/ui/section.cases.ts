@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
+import { Card } from "../../../src/components/ui/card.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
 import { Section } from "../../../src/components/ui/section.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
@@ -21,8 +22,7 @@ const props = Schema.Struct({
   narrow: Schema.optional(Schema.Boolean),
 });
 
-const standIn = <M>(h: Html.H<M>, text: string) =>
-  h.div.key(text).class("fd-section-card").children(text);
+const card = <M>(h: Html.H<M>, text: string) => Card(h, { children: [text] });
 
 export const SectionExample = Html.component({
   name: "SectionExample",
@@ -48,7 +48,7 @@ export const SectionExample = Html.component({
               actionLabel === undefined
                 ? undefined
                 : Button(h, { label: actionLabel, icon: plus, onPress: Message.PressedAction() }),
-            children: items.map((item) => standIn(h, item)),
+            children: items.map((item) => card(h, item)),
           }),
         ),
         h.output(`Presses: ${presses}`),
@@ -99,7 +99,7 @@ export const SectionShowcase = Html.component({
     const add = (label: string) =>
       Button(h, { label, icon: plus, onPress: Message.PressedAction() });
 
-    const cards = (...texts: ReadonlyArray<string>) => texts.map((text) => standIn(h, text));
+    const cards = (...texts: ReadonlyArray<string>) => texts.map((text) => card(h, text));
 
     return h.div.class("fd-showcase").children(
       ShowcaseRow(

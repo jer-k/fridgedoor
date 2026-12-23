@@ -3,6 +3,7 @@ import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
+import { Card } from "../../../src/components/ui/card.ts";
 import { Separator } from "../../../src/components/ui/separator.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./separator.cases.css";
@@ -57,7 +58,9 @@ export const SeparatorExample = Html.component({
         h.div
           .class(narrow === true ? "fd-showcase-narrow" : "fd-showcase-row")
           .children(
-            between === "card" ? h.div.class("fd-showcase-separator-card").children(group) : group,
+            between === "card"
+              ? h.div.class("fd-showcase-separator-frame").children(Card(h, { children: [group] }))
+              : group,
           ),
       );
   },
@@ -109,16 +112,18 @@ export const SeparatorShowcase = Html.component({
       ShowcaseRow(
         h,
         "Inside a card",
-        h.div
-          .class("fd-showcase-separator-card")
-          .children(
-            stack(
-              h,
-              h.p.children("Repeats every week."),
-              Separator(h),
-              Button(h, { label: "Delete dinner", variant: "danger", onPress: press }),
-            ),
-          ),
+        h.div.class("fd-showcase-separator-frame").children(
+          Card(h, {
+            children: [
+              stack(
+                h,
+                h.p.children("Repeats every week."),
+                Separator(h),
+                Button(h, { label: "Delete dinner", variant: "danger", onPress: press }),
+              ),
+            ],
+          }),
+        ),
       ),
       ShowcaseRow(
         h,

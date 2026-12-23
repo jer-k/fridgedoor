@@ -161,6 +161,8 @@ describe("Sheet in a document", () => {
 
       const dialog = page.dialog();
       assert.isNotNull(dialog);
+      dialog.querySelector("input")?.parentElement?.append(document.createElement("select"));
+      expect(dialog.querySelector("select")).not.toBeNull();
 
       for (const control of dialog.querySelectorAll<HTMLElement>("input, select, textarea")) {
         const touch = (type: string, touches: ReadonlyArray<object>) =>

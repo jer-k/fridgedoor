@@ -1,22 +1,3 @@
-.fd-dialog-field {
-  display: grid;
-  gap: calc(var(--fd-ui-spacing) * 1);
-  font-weight: 600;
-}
-
-.fd-dialog-field input {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-block-size: var(--fd-orchard-target-size);
-  margin: 0;
-  padding: calc(var(--fd-ui-spacing) * 2) calc(var(--fd-ui-spacing) * 3);
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-  font: 400 var(--fd-ui-text-body) / 1.4 var(--fd-orchard-font);
-}
-
 .fd-dialog-text {
   margin: 0;
 }

@@ -5,7 +5,9 @@ import { DialogInteraction, DialogTrigger } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Dialog, type DialogPart } from "../../../src/components/ui/dialog.ts";
+import { Field } from "../../../src/components/ui/field.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
+import { Input } from "../../../src/components/ui/input.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./dialog.cases.css";
 
@@ -36,6 +38,7 @@ const Message = UiSchema.TaggedEnum({
   OpenedRecipe: {},
   ClosedRecipe: {},
   SubmittedRecipe: {},
+  EditedField: { name: Schema.String, value: Schema.String },
 });
 
 type Message = typeof Message.Type;
@@ -47,6 +50,7 @@ const model = Schema.Struct({
   refused: Schema.Int,
   saved: Schema.Int,
   recipes: Schema.Int,
+  values: Schema.Record(Schema.String, Schema.String),
 });
 
 type Model = typeof model.Type;
@@ -58,6 +62,7 @@ const init = (): Model => ({
   refused: 0,
   saved: 0,
   recipes: 0,
+  values: {},
 });
 
 const names: Record<Kind, string> = {
@@ -74,11 +79,17 @@ const names: Record<Kind, string> = {
 
 type Close = DialogPart<Message>;
 
-const field = <M>(h: Html.H<M>, label: string, value = "") =>
-  h.label
-    .key(label)
-    .class("fd-dialog-field")
-    .children(label, h.input.attr("type", "text").attr("name", label).attr("value", value));
+const field = (h: Html.H<Message>, values: Model["values"], label: string, initial = "") =>
+  Field(h, {
+    key: label,
+    label,
+    control: (control) =>
+      Input(h, {
+        field: control,
+        value: values[label] ?? initial,
+        onInput: (value) => Message.EditedField({ name: label, value }),
+      }),
+  });
 
 const text = <M>(h: Html.H<M>, content: string) =>
   h.p.key(content).class("fd-dialog-text").children(content);
@@ -126,7 +137,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         ...opener,
         title: "Rename list",
         onSubmit: submit,
-        children: [field(h, "List name", "Groceries")],
+        children: [field(h, state.values, "List name", "Groceries")],
         actions: cancelSave(h, "Save"),
       });
     case "description":
@@ -135,7 +146,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         title: "Add dinner",
         description: "For Tuesday",
         onSubmit: submit,
-        children: [field(h, "Dinner name")],
+        children: [field(h, state.values, "Dinner name")],
         actions: cancelSave(h, "Save"),
       });
     case "long":
@@ -145,7 +156,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         description: "Saturday afternoon",
         keepOpenOnOutsidePress: true,
         onSubmit: submit,
-        children: partyFields.map((label) => field(h, label)),
+        children: partyFields.map((label) => field(h, state.values, label)),
         actions: cancelSave(h, "Save plan"),
       });
     case "readOnly":
@@ -187,7 +198,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         title: "Edit note",
         onSubmit: submit,
         children: [
-          field(h, "Note", "Feed the cat"),
+          field(h, state.values, "Note", "Feed the cat"),
           h.p
             .key("status")
             .class("fd-dialog-text")
@@ -211,7 +222,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         title: "Edit dinner",
         onSubmit: submit,
         children: [
-          field(h, "Dinner name", "Tacos"),
+          field(h, state.values, "Dinner name", "Tacos"),
           Dialog(h, {
             id: "dialog-recipe",
             open: state.recipe,
@@ -220,7 +231,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
             onSubmit: Message.SubmittedRecipe(),
             trigger: (part) => Button(h, { label: "Add recipe", icon: plus, part }),
             title: "Add recipe",
-            children: [field(h, "Recipe name")],
+            children: [field(h, state.values, "Recipe name")],
             actions: cancelSave(h, "Add"),
           }),
         ],
@@ -239,7 +250,7 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
           openMethod: state.method,
           title: "Add chore",
           onSubmit: submit,
-          children: [field(h, "Chore name")],
+          children: [field(h, state.values, "Chore name")],
           actions: cancelSave(h, "Save"),
         }),
       );
@@ -258,15 +269,17 @@ export const DialogExample = Html.component({
 }).make({
   init,
   update: {
-    OpenedDialog: ($, { kind }) => $.evolve({ open: kind, refused: 0 }),
-    PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method }),
+    OpenedDialog: ($, { kind }) => $.evolve({ open: kind, refused: 0, values: {} }),
+    PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method, values: {} }),
     ClosedDialog: ($) => $.evolve({ open: null }),
     SubmittedDialog: ($) => $.evolve({ open: null, saved: $.model.saved + 1 }),
     RefusedClose: ($) => $.evolve({ refused: $.model.refused + 1 }),
     DiscardedChanges: ($) => $.evolve({ open: null }),
-    OpenedRecipe: ($) => $.evolve({ recipe: true }),
+    OpenedRecipe: ($) =>
+      $.evolve({ recipe: true, values: { ...$.model.values, "Recipe name": "" } }),
     ClosedRecipe: ($) => $.evolve({ recipe: false }),
     SubmittedRecipe: ($) => $.evolve({ recipe: false, recipes: $.model.recipes + 1 }),
+    EditedField: ($, { name, value }) => $.evolve({ values: { ...$.model.values, [name]: value } }),
   },
   view: (h, state) => {
     const { kind } = h.props;

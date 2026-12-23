@@ -4,10 +4,12 @@ import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
+import { Field } from "../../../src/components/ui/field.ts";
 import { calendar } from "../../../src/components/ui/icons/calendar.ts";
 import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
 import { pencil } from "../../../src/components/ui/icons/pencil.ts";
 import { trash2 } from "../../../src/components/ui/icons/trash-2.ts";
+import { Input } from "../../../src/components/ui/input.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
 import { Menu, type MenuOptions } from "../../../src/components/ui/menu.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
@@ -39,6 +41,7 @@ const Message = UiSchema.TaggedEnum({
   DeletedChore: { id: Schema.String },
   RenamedChore: {},
   ClosedDialog: {},
+  EditedName: { value: Schema.String },
 });
 
 type Message = typeof Message.Type;
@@ -48,11 +51,12 @@ const model = Schema.Struct({
   sent: Schema.Array(Schema.String),
   removed: Schema.Array(Schema.String),
   dialog: Schema.Boolean,
+  name: Schema.String,
 });
 
 type Model = typeof model.Type;
 
-const init = (): Model => ({ open: null, sent: [], removed: [], dialog: false });
+const init = (): Model => ({ open: null, sent: [], removed: [], dialog: false, name: "" });
 
 const chores = [
   { id: "cat", title: "Feed the cat", detail: "Kit · Morning" },
@@ -188,7 +192,17 @@ const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
             onClose: Message.ClosedDialog(),
             title: "Rename chore",
             children: [
-              h.input.attrs({ type: "text", "aria-label": "Chore name", class: "fd-menu-input" }),
+              Field(h, {
+                key: "name",
+                label: "Chore name",
+                labelHidden: true,
+                control: (field) =>
+                  Input(h, {
+                    field,
+                    value: state.name,
+                    onInput: (value) => Message.EditedName({ value }),
+                  }),
+              }),
             ],
             actions: (close) => [Button(h, { label: "Cancel", part: close })],
           }),
@@ -220,8 +234,9 @@ export const MenuExample = Html.component({
     PickedAction: ($, { name }) => $.evolve({ sent: [...$.model.sent, name] }),
     DeletedChore: ($, { id }) =>
       $.evolve({ removed: [...$.model.removed, id], sent: [...$.model.sent, "Delete"] }),
-    RenamedChore: ($) => $.evolve({ dialog: true, sent: [...$.model.sent, "Rename…"] }),
+    RenamedChore: ($) => $.evolve({ dialog: true, name: "", sent: [...$.model.sent, "Rename…"] }),
     ClosedDialog: ($) => $.evolve({ dialog: false }),
+    EditedName: ($, { value }) => $.evolve({ name: value }),
   },
   view: (h, state) => {
     const { kind } = h.props;

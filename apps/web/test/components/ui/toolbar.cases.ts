@@ -6,9 +6,9 @@ import { Button } from "../../../src/components/ui/button.ts";
 import { chevronLeft } from "../../../src/components/ui/icons/chevron-left.ts";
 import { chevronRight } from "../../../src/components/ui/icons/chevron-right.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
+import { SegmentedControl } from "../../../src/components/ui/segmented-control.ts";
 import { Toolbar } from "../../../src/components/ui/toolbar.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
-import "./toolbar.cases.css";
 
 const Message = UiSchema.TaggedEnum({
   PressedControl: { name: Schema.String },
@@ -21,27 +21,18 @@ const model = Schema.Struct({ pressed: Schema.String, view: Schema.String });
 
 const init = () => ({ pressed: "nothing", view: "Week" });
 
-const views = ["Day", "Week", "Month"];
+const views = ["Day", "Week", "Month"].map((value) => ({ value, label: value }));
 
 const press = (name: string) => Message.PressedControl({ name });
 
-/** Stands in for the segmented control until the library has one. */
-const viewSwitch = (h: Html.H<Msg>, name: string, view: string) =>
-  h.fieldset
-    .key("switch")
-    .class("fd-toolbar-switch")
-    .children(
-      h.legend("View"),
-      views.map((value) =>
-        h.label.key(value).children(
-          h.input
-            .attrs({ type: "radio", name, value })
-            .checked(value === view)
-            .on("change", Message.PickedView({ view: value })),
-          value,
-        ),
-      ),
-    );
+const viewSwitch = (h: Html.H<Msg>, key: string, value: string) =>
+  SegmentedControl(h, {
+    key,
+    label: "View",
+    value,
+    options: views,
+    onSelect: (view) => Message.PickedView({ view }),
+  });
 
 const textButton = (h: Html.H<Msg>, label: string) =>
   Button(h, { key: label, label, onPress: press(label) });

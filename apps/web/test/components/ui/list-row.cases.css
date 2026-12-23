@@ -1,81 +1,16 @@
-.fd-list-card {
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: calc(var(--fd-ui-spacing) * 3);
+.fd-list-frame {
   inline-size: 100%;
   max-inline-size: 30rem;
   min-inline-size: 0;
-  padding: calc(var(--fd-ui-spacing) * 4.2);
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-panel-radius);
-  background: var(--fd-orchard-surface);
 }
 
-.fd-list-card--narrow {
+.fd-list-frame--narrow {
   max-inline-size: 320px;
 }
 
-.fd-list-card__heading {
+.fd-list-heading {
   margin: 0;
   color: var(--fd-orchard-ink);
   font: 560 var(--fd-ui-text-heading) / 1.2 var(--fd-orchard-heading-font);
   letter-spacing: -0.02em;
-}
-
-.fd-list-check {
-  position: relative;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  inline-size: 1.5em;
-  block-size: 1.5em;
-  margin: 0;
-  padding: 0;
-  border: 1.5px solid var(--fd-orchard-control-border);
-  border-radius: 0.4em;
-  background: transparent;
-  color: var(--fd-orchard-on-accent);
-  font: 400 var(--fd-ui-text-body) / 1 var(--fd-orchard-font);
-  cursor: pointer;
-}
-
-.fd-list-check::after {
-  content: "";
-  position: absolute;
-  inset: calc((1.5em - var(--fd-orchard-target-size)) / 2);
-}
-
-.fd-list-check[aria-checked="true"] {
-  border-color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent);
-}
-
-.fd-list-check:focus-visible {
-  outline: 3px solid var(--fd-orchard-focus);
-  outline-offset: 2px;
-}
-
-.fd-list-badge {
-  padding: 0.25em 0.7em;
-  border-radius: 999px;
-  background: var(--fd-orchard-accent-surface);
-  color: var(--fd-orchard-accent);
-  font: 600 var(--fd-ui-text-caption) / 1.4 var(--fd-orchard-font);
-}
-
-.fd-list-badge--late {
-  background: var(--fd-orchard-warning-surface);
-  color: var(--fd-orchard-warning);
-}
-
-.fd-list-avatar {
-  display: grid;
-  place-items: center;
-  inline-size: 2em;
-  block-size: 2em;
-  border-radius: 999px;
-  background: var(--fd-orchard-fill);
-  color: var(--fd-orchard-ink);
-  font: 600 var(--fd-ui-text-body) / 1 var(--fd-orchard-font);
 }

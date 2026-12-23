@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { Button } from "../../../src/components/ui/button.ts";
+import { SegmentedControl } from "../../../src/components/ui/segmented-control.ts";
 import { Tabs } from "../../../src/components/ui/tabs.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 
@@ -14,7 +14,7 @@ const Item = Schema.Struct({
 
 const Message = UiSchema.TaggedEnum({
   SelectedSection: { set: Schema.String, value: Schema.String },
-  PressedView: {},
+  PickedView: { set: Schema.String, value: Schema.String },
 });
 
 const model = Schema.Struct({ chosen: Schema.Record(Schema.String, Schema.String) });
@@ -31,16 +31,20 @@ interface Set {
 const text = <M>(h: Html.H<M>, content: string) =>
   h.p.style({ margin: "0", overflowWrap: "anywhere" }).children(content);
 
-/** Stands in for a Segmented control. */
-const views = (h: Html.H<typeof Message.Type>) =>
-  h.div
-    .attrs({ role: "group", "aria-label": "View" })
-    .style({ display: "flex" })
-    .children(
-      ["Day", "Week", "Month"].map((label) =>
-        Button(h, { key: label, label, variant: "quiet", onPress: Message.PressedView() }),
-      ),
-    );
+const views = ["Day", "Week", "Month"].map((value) => ({ value, label: value }));
+
+const viewSwitch = (
+  h: Html.H<typeof Message.Type>,
+  chosen: Readonly<Record<string, string>>,
+  set: string,
+) =>
+  SegmentedControl(h, {
+    key: `${set}-view`,
+    label: "View",
+    value: chosen[`${set}-view`] ?? "Week",
+    options: views,
+    onSelect: (value) => Message.PickedView({ set, value }),
+  });
 
 const example = (
   h: Html.H<typeof Message.Type>,
@@ -53,7 +57,7 @@ const example = (
     value: chosen[set.key] ?? set.initial ?? set.tabs[0]?.value ?? "",
     onSelect: (value) => Message.SelectedSection({ set: set.key, value }),
     tabs: set.tabs,
-    action: set.action === true ? views(h) : null,
+    action: set.action === true ? viewSwitch(h, chosen, set.key) : null,
     panel: (value) => [
       text(h, `${set.tabs.find((tab) => tab.value === value)?.label ?? value} for this household`),
       set.nested !== undefined && value === set.tabs[0]?.value
@@ -81,7 +85,8 @@ export const TabsExample = Html.component({
   update: {
     SelectedSection: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [set]: value } }),
-    PressedView: ($) => $.model,
+    PickedView: ($, { set, value }) =>
+      $.evolve({ chosen: { ...$.model.chosen, [`${set}-view`]: value } }),
   },
   view: (h, { chosen }) => {
     const { label, tabs, initial, nestedLabel, nestedTabs, narrow, rtl, action } = h.props;
@@ -211,7 +216,8 @@ export const TabsShowcase = Html.component({
   update: {
     SelectedSection: ($, { set, value }) =>
       $.evolve({ chosen: { ...$.model.chosen, [set]: value } }),
-    PressedView: ($) => $.model,
+    PickedView: ($, { set, value }) =>
+      $.evolve({ chosen: { ...$.model.chosen, [`${set}-view`]: value } }),
   },
   view: (h, { chosen }) =>
     h.div

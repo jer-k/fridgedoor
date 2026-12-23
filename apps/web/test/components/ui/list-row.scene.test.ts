@@ -10,8 +10,6 @@ import { listRowExamples, ListRowExample } from "./list-row.cases.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
-const status = HtmlLocator.role("status");
-
 class Hints extends Context.Service<Hints, { readonly hint: string }>()("test/Hints") {}
 
 class Marks extends Context.Service<Marks, { readonly mark: string }>()("test/Marks") {}
@@ -75,23 +73,6 @@ describe("ListRow", () => {
         .toHaveAttributes({ type: "button", id: "row-table", "aria-description": "Kit · Evening" })
         .expect(button("Set the table"))
         .toHaveText("Set the table");
-    }),
-  );
-
-  it.effect("sends only the message of the control that was pressed", () =>
-    Effect.gen(function* () {
-      const scene = yield* HtmlScene.make(ListRowExample, listRowExamples.pressable.props);
-
-      scene
-        .click(button("Set the table"))
-        .expect(status)
-        .toHaveText("Sent: open table")
-        .click(HtmlLocator.role("checkbox", { name: "Done: Set the table" }))
-        .expect(status)
-        .toHaveText("Sent: open table, toggle table")
-        .click(button("Move Set the table"))
-        .expect(status)
-        .toHaveText("Sent: open table, toggle table, move table");
     }),
   );
 

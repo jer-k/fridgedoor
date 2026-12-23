@@ -107,7 +107,7 @@ describe("Tabs", () => {
 
       scene
         .expectMount(RevealTab({}))
-        .expect(HtmlLocator.role("group", { name: "View" }))
+        .expect(HtmlLocator.role("radiogroup", { name: "View" }))
         .toExist()
         .expect(Locator.inside(Locator.attr("role", "tablist"), Locator.tag("button")))
         .toHaveCount(3);
