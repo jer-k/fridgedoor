@@ -100,3 +100,32 @@ Their imported snapshots remain readable.
    are unchanged.
 4. Try importing an ICS file into the CalDAV calendar and check for
    `403 ReadOnlyCalendar`. Disconnect the account to stop polling.
+
+## Local interoperability test
+
+Run the optional Radicale suite from the repository root with Node, pnpm
+and Python 3 installed. It uses a new local server and an in-memory SQLite
+household for each case. It needs no provider account or running Fridgedoor
+instance. The regular Playwright matrix has no Python dependency.
+
+```sh
+(
+  set -eu
+  venv=$(mktemp -d)
+  trap 'rm -rf "$venv"' EXIT
+  python3 -m venv "$venv"
+  "$venv/bin/python" -m pip install 'Radicale==3.9.4'
+  pnpm exec playwright install chromium webkit
+  pnpm --filter @fridgedoor/web build
+  PATH="$venv/bin:$PATH" pnpm test:e2e --config e2e/radicale --workers=2
+)
+```
+
+Radicale and the Node app listen on separate ephemeral loopback ports.
+The test creates a calendar through DAV, links it through the household
+API and checks Agenda without reloading. An edit moves the event from
+the first 1:10 AM to the second 1:10 AM in Los Angeles on November 1, 2026. The test compares the UTC instants, checks an unchanged refresh,
+then verifies deletion on the server, in the mirror and in Agenda.
+It also checks that Radicale rejects an edit and a deletion with the
+old ETag. Only the test client writes to Radicale. Fridgedoor still
+treats the linked calendar as read-only.
