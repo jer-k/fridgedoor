@@ -1,0 +1,50 @@
+@property --fd-checkbox-motion {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0ms;
+}
+
+@layer utilities {
+  .fd-checkbox {
+    border-width: 1.5px;
+    transition:
+      --fd-checkbox-motion 0s 500ms,
+      background-color calc(var(--fd-checkbox-motion) * 0.7) ease-out,
+      border-color calc(var(--fd-checkbox-motion) * 0.7) ease-out;
+  }
+
+  .fd-checkbox:active:not(:focus-visible) {
+    --fd-checkbox-motion: 120ms;
+    transition-delay: 0s;
+  }
+
+  .fd-checkbox[data-checked] {
+    transition-duration: 0s, var(--fd-checkbox-motion), var(--fd-checkbox-motion);
+  }
+
+  .fd-checkbox-mark {
+    opacity: 0;
+    transition:
+      opacity calc(var(--fd-checkbox-motion) * 0.7) ease-out,
+      scale calc(var(--fd-checkbox-motion) * 0.7) ease-out;
+  }
+
+  .fd-checkbox[data-checked] .fd-checkbox-mark {
+    opacity: 1;
+    transition-duration: var(--fd-checkbox-motion);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fd-checkbox-mark {
+      scale: 0.7;
+    }
+
+    .fd-checkbox[data-checked] .fd-checkbox-mark {
+      scale: 1;
+    }
+  }
+
+  .fd-checkbox-choice-label {
+    padding-block: max(0px, (var(--fd-orchard-target-size) - 1lh) / 2);
+  }
+}
