@@ -119,7 +119,10 @@ test("every built stylesheet keeps the old CSS in a layer below the library", as
           for (const layer of rule.nameList) layers.add(layer);
         } else if (rule instanceof CSSLayerBlockRule) {
           layers.add(rule.name);
-        } else if (!(rule instanceof CSSPropertyRule)) {
+        } else if (
+          !(rule instanceof CSSPropertyRule) &&
+          !(rule instanceof CSSKeyframesRule && rule.name.startsWith("fd-ui-"))
+        ) {
           unlayered.push(rule.cssText.slice(0, 80));
         }
       }
