@@ -89,20 +89,32 @@ test("checks the reads on an idle display after a sustained loss of the change s
 }) => {
   await page.addInitScript(() => {
     const fetchResponse = window.fetch.bind(window);
-    const connection = new AbortController();
-    window.addEventListener("test-close-household-feed", () => connection.abort(), { once: true });
+    const feeds = new Set<AbortController>();
+    let lost = false;
+
+    window.addEventListener(
+      "test-close-household-feed",
+      () => {
+        lost = true;
+
+        for (const feed of feeds) feed.abort();
+      },
+      { once: true },
+    );
 
     window.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href);
 
       if (url.pathname !== "/api/changes") return fetchResponse(input, init);
 
-      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      if (lost) return Promise.reject(new TypeError("The household feed is closed"));
 
-      return fetchResponse(input, {
-        ...init,
-        signal: AbortSignal.any(signal == null ? [connection.signal] : [signal, connection.signal]),
-      });
+      const feed = new AbortController();
+      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      feeds.add(feed);
+      signal?.addEventListener("abort", () => feed.abort(), { once: true });
+
+      return fetchResponse(input, { ...init, signal: feed.signal });
     };
   });
 
