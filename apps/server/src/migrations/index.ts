@@ -599,4 +599,8 @@ export const migrations = {
     yield* sql`CREATE INDEX ${sql("fridgedoor_active_event_reminder_exceptions")}
       ON ${table} (namespace) WHERE allowed`;
   }),
+  "36_google_link_identity": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`ALTER TABLE ${sql(googleCalendarsTable)} ADD COLUMN link_id TEXT`;
+  }),
 };

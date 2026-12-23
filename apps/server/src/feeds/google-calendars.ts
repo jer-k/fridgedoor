@@ -10,12 +10,19 @@ import {
   makePkce,
   makeRefreshTokenProvider,
   randomUrlToken,
+  refreshAccessToken,
+  mutateGoogleEvent,
+  type GoogleMutation,
   prepareGoogleSync,
 } from "@fridgedoor/calendar/google";
 import { CalendarStore, NotFound, StaleWrite } from "@fridgedoor/calendar/sql";
 import {
   type CalendarWrite,
   GoogleNotConfigured,
+  GoogleWriteUnconfirmed,
+  ReadOnlyCalendar,
+  type GoogleCreate,
+  type GoogleUpdate,
   InvalidCalendarRequest,
   PollIntervalSeconds,
 } from "@fridgedoor/domain/calendar";
@@ -27,6 +34,7 @@ import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
 import { CalendarNamespace } from "../database.ts";
 import { HouseholdCalendarStore } from "../calendars/store.ts";
+import { googleFields } from "./google-appointment.ts";
 import { IcsFeedPolicy } from "./feed-policy.ts";
 import { IcsByteLimit, RequestTimeout } from "./ics-subscriptions.ts";
 import { googleAccountsTable, googleCalendarsTable } from "../migrations/index.ts";
@@ -430,8 +438,8 @@ const makeGoogleCalendars = Effect.gen(function* () {
               : previous.next_attempt_at;
 
           yield* sql`
-            INSERT INTO ${links} (namespace, calendar_id, account_id, google_calendar_id, poll_interval_seconds, enabled, next_attempt_at)
-            VALUES (${namespace}, ${calendarId}, ${link.accountId}, ${link.calendarId}, ${interval}, ${Number(enabled)}, ${next})
+            INSERT INTO ${links} (namespace, calendar_id, account_id, google_calendar_id, poll_interval_seconds, enabled, next_attempt_at, link_id)
+            VALUES (${namespace}, ${calendarId}, ${link.accountId}, ${link.calendarId}, ${interval}, ${Number(enabled)}, ${next}, ${SecureRandom.uuidV4Unsafe()})
             ON CONFLICT (namespace, calendar_id) DO UPDATE SET
               poll_interval_seconds = excluded.poll_interval_seconds,
               enabled = excluded.enabled, next_attempt_at = excluded.next_attempt_at
@@ -543,6 +551,148 @@ const makeGoogleCalendars = Effect.gen(function* () {
     (effect, calendarId) => withPermit(calendarId)(effect).pipe(Effect.ensuring(reschedule)),
   );
 
+  type Change =
+    | typeof GoogleCreate.Type
+    | (typeof GoogleUpdate.Type & { readonly uid: string })
+    | { readonly uid: string; readonly version: string; readonly linkId: string };
+
+  const write = Effect.fn(
+    function* (calendarId: string, change: Change) {
+      const blocked = new ReadOnlyCalendar({ id: calendarId });
+      const calendar = yield* householdCalendars.get(calendarId);
+
+      if (!calendar.googleWrites) return yield* blocked;
+
+      if (calendar.googleLinkId !== change.linkId) return yield* new StaleWrite({ id: calendarId });
+      const row = yield* find(calendarId);
+
+      if (
+        row === undefined ||
+        calendar.google?.accountId !== row.account_id ||
+        calendar.google.calendarId !== row.google_calendar_id
+      )
+        return yield* blocked;
+
+      let mutation: GoogleMutation;
+
+      if ("requestId" in change) {
+        mutation = {
+          method: "POST",
+          id: "fd" + change.requestId.replaceAll("-", ""),
+          fields: yield* googleFields(change.event),
+        };
+      } else {
+        const stored = yield* store.getEvent(calendarId, change.uid);
+
+        if (stored.version !== change.version) return yield* new StaleWrite({ id: change.uid });
+        const { event, overrides } = stored.value;
+
+        if (event.rrule || event.rdates || event.exdates || overrides.length > 0)
+          return yield* blocked;
+
+        const matching = (yield* store.listRemoteItems(calendarId)).filter(
+          (item) => item.uid === change.uid,
+        );
+
+        const [item] = matching;
+
+        if (
+          !item?.etag ||
+          matching.length !== 1 ||
+          item.id !== item.seriesId ||
+          item.recurrenceKey !== null
+        )
+          return yield* blocked;
+        const target = { id: item.id, etag: item.etag };
+        mutation =
+          "event" in change
+            ? { method: "PATCH", ...target, fields: yield* googleFields(change.event) }
+            : { method: "DELETE", ...target };
+      }
+
+      const account = yield* accountRow(row.account_id);
+
+      const grant = yield* refreshAccessToken({
+        ...(yield* requireClient),
+        ...options,
+        refreshToken: Redacted.make(account.refresh_token),
+      }).pipe(
+        Effect.provideService(HttpClient.HttpClient, http),
+        Effect.mapError(
+          () =>
+            new GoogleCalendarError({
+              kind: "auth",
+              message: "Could not verify Google authorization",
+            }),
+        ),
+      );
+
+      if (!grant.scopes?.includes("https://www.googleapis.com/auth/calendar.events"))
+        return yield* blocked;
+      const authorized = GoogleAccessToken.layerStatic(grant.accessToken);
+
+      const targets = (yield* listCalendars(options).pipe(
+        Effect.provide(authorized),
+        Effect.provideService(HttpClient.HttpClient, http),
+      )).filter((entry) => entry.id === row.google_calendar_id);
+
+      const [target] = targets;
+
+      if (
+        targets.length !== 1 ||
+        !target ||
+        target.primary ||
+        !["writer", "owner"].includes(target.accessRole ?? "")
+      )
+        return yield* blocked;
+
+      const reviewed = yield* householdCalendars.get(calendarId);
+
+      if (!reviewed.googleWrites || reviewed.googleLinkId !== change.linkId) return yield* blocked;
+
+      const result = yield* mutateGoogleEvent(target.id, mutation, options).pipe(
+        Effect.provide(authorized),
+        Effect.provideService(HttpClient.HttpClient, http),
+        Effect.mapError((error) => {
+          if (error.kind === "forbidden" || error.kind === "auth") return blocked;
+
+          if (error.kind === "http" || error.kind === "rateLimited") return error;
+
+          return new GoogleWriteUnconfirmed();
+        }),
+      );
+
+      if (result === "unsupported") return yield* blocked;
+      const stale = new StaleWrite({ id: "uid" in change ? change.uid : calendarId });
+      yield* sync(calendarId, row).pipe(
+        Effect.mapError(() => (result === "conflict" ? stale : new GoogleWriteUnconfirmed())),
+      );
+
+      if (result === "conflict") return yield* stale;
+
+      const item = (yield* store.listRemoteItems(calendarId)).find(
+        (entry) => entry.id === mutation.id,
+      );
+
+      if (result === "removed") {
+        if (item !== undefined) return yield* new GoogleWriteUnconfirmed();
+
+        return null;
+      }
+
+      if (
+        !item?.uid ||
+        !result.etag ||
+        item.etag !== result.etag ||
+        ("uid" in change && item.uid !== change.uid)
+      )
+        return yield* new GoogleWriteUnconfirmed();
+
+      return yield* store.getEvent(calendarId, item.uid);
+    },
+    (effect, calendarId) => withPermit(calendarId)(effect).pipe(Effect.ensuring(reschedule)),
+  );
+
   const poll = Effect.fn(function* (calendarId: string, cutoff: string) {
     const row = yield* find(calendarId);
 
@@ -591,6 +741,19 @@ const makeGoogleCalendars = Effect.gen(function* () {
     completeAuthorization: (query: Parameters<typeof completeAuthorization>[0]) =>
       completeAuthorization(query).pipe(Effect.catchTag("SqlError", Effect.die)),
     save,
+    writeEvent: (
+      id: string,
+      change: typeof GoogleCreate.Type | (typeof GoogleUpdate.Type & { readonly uid: string }),
+    ) =>
+      write(id, change).pipe(
+        Effect.flatMap((value) =>
+          value === null ? Effect.fail(new StaleWrite({ id })) : Effect.succeed(value),
+        ),
+      ),
+    deleteEvent: (
+      id: string,
+      change: { readonly uid: string; readonly version: string; readonly linkId: string },
+    ) => write(id, change).pipe(Effect.asVoid),
     refresh,
   };
 });

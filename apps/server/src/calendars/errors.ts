@@ -7,6 +7,8 @@ import type { IcsFeedError } from "@fridgedoor/calendar/sync";
 import {
   CalendarFeedUnavailable,
   type GoogleNotConfigured,
+  type ReadOnlyCalendar,
+  type GoogleWriteUnconfirmed,
   InvalidCalendarRequest,
   SubscriptionFeedError,
 } from "@fridgedoor/domain/calendar";
@@ -52,14 +54,20 @@ export const mapSubscriptionErrors = <A, R>(
       kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
   });
 
-export const mapGoogleCalendarErrors = <A, R>(
-  effect: Effect.Effect<A, StoreError | GoogleCalendarError | GoogleNotConfigured, R>,
-) =>
-  Effect.catchTags(effect, {
-    ...storeErrorHandlers,
-    GoogleCalendarError: ({ kind, message }) =>
-      kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
-  });
+type GoogleError = StoreError | GoogleCalendarError | GoogleNotConfigured;
+
+export const mapGoogleCalendarErrors = <A, R>(effect: Effect.Effect<A, GoogleError, R>) =>
+  Effect.catchTags(effect, googleErrors);
+
+export const mapGoogleWriteErrors = <A, R>(
+  effect: Effect.Effect<A, GoogleError | ReadOnlyCalendar | GoogleWriteUnconfirmed, R>,
+) => Effect.catchTags(effect, googleErrors);
+
+const googleErrors = {
+  ...storeErrorHandlers,
+  GoogleCalendarError: ({ kind, message }: GoogleCalendarError) =>
+    kind === "storage" ? new CalendarFeedUnavailable() : new SubscriptionFeedError({ message }),
+};
 
 export const mapCalDavCalendarErrors = <A, R>(
   effect: Effect.Effect<A, StoreError | CalDavError, R>,

@@ -1,5 +1,7 @@
 import {
   Calendar,
+  DateValue,
+  ZonedValue,
   Event,
   OccurrencePatch,
   Override,
@@ -70,6 +72,8 @@ export const StoredCalendar = Schema.Struct({
   ownerId: Schema.NullOr(Id),
   version: Version,
   sync: Schema.optionalKey(SubscriptionStatus),
+  googleLinkId: Schema.optionalKey(Id),
+  googleWrites: Schema.optionalKey(Schema.Literal(true)),
   google: Schema.optionalKey(GoogleLink),
   caldav: Schema.optionalKey(CalDavLink),
 });
@@ -295,6 +299,44 @@ const calendarSyncErrors = [
   CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
 ] as const;
 
+/** One ordinary appointment. All-day dates end exclusively. Timed endpoints use the same IANA zone. */
+export const GoogleAppointment = Schema.Struct({
+  title: Schema.String.check(Schema.isNonEmpty(), Schema.isTrimmed()),
+  start: Schema.Union([DateValue, ZonedValue]),
+  end: Schema.Union([DateValue, ZonedValue]),
+  location: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
+});
+
+/** Decoded fields of an outbound Google appointment. */
+export type GoogleAppointment = typeof GoogleAppointment.Type;
+
+/** The reviewed destination revision and one UUID retained through uncertain retries. */
+export const GoogleCreate = Schema.Struct({
+  linkId: Id,
+  requestId: Schema.String.check(Schema.isUUID(4), Schema.isLowercased()),
+  event: GoogleAppointment,
+});
+
+/** The reviewed link and event revision must still match for an edit. */
+export const GoogleUpdate = Schema.Struct({
+  linkId: Id,
+  version: Version,
+  event: GoogleAppointment,
+});
+
+/** HTTP 502 when Google may have committed a write that the local mirror cannot yet confirm. */
+export class GoogleWriteUnconfirmed extends Schema.TaggedError<
+  GoogleWriteUnconfirmed,
+  { readonly brand: unique symbol }
+>()("GoogleWriteUnconfirmed", {}) {}
+
+const googleWriteErrors = [
+  GoogleWriteUnconfirmed.pipe(HttpApiSchema.status(502)),
+  ...calendarSyncErrors,
+  ReadOnlyCalendar.pipe(HttpApiSchema.status(403)),
+] as const;
+
 const ics = Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/calendar" }));
 
 /** Calendar metadata, membership associations and text/calendar import and export endpoints. */
@@ -326,6 +368,24 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
     params: calendarParams,
     success: StoredCalendar,
     error: calendarSyncErrors,
+  }),
+  HttpApiEndpoint.post("createGoogleEvent", "/api/calendars/:calendarId/google-events", {
+    params: calendarParams,
+    payload: GoogleCreate,
+    success: StoredEvent,
+    error: googleWriteErrors,
+  }),
+  HttpApiEndpoint.put("updateGoogleEvent", "/api/calendars/:calendarId/google-events/:uid", {
+    params: eventParams,
+    payload: GoogleUpdate,
+    success: StoredEvent,
+    error: googleWriteErrors,
+  }),
+  HttpApiEndpoint.delete("deleteGoogleEvent", "/api/calendars/:calendarId/google-events/:uid", {
+    params: eventParams,
+    query: { version: Version, linkId: Id },
+    success: HttpApiSchema.NoContent,
+    error: googleWriteErrors,
   }),
   HttpApiEndpoint.post("importIcs", "/api/calendars/:calendarId/import", {
     params: calendarParams,

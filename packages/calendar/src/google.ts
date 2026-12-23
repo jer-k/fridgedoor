@@ -31,12 +31,15 @@ export {
   isRetryableGoogleError,
   listCalendars,
   listEventChanges,
+  mutateGoogleEvent,
 } from "./google-api.ts";
 
 export type {
   GoogleApiOptions,
   GoogleCalendarListEntry,
   GoogleEventChanges,
+  GoogleMutation,
+  GoogleEventFields,
 } from "./google-api.ts";
 
 export { defaultGoogleMaxBytes } from "./google-http.ts";

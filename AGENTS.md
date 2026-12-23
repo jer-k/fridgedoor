@@ -242,7 +242,7 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   `CALENDAR_GOOGLE_POLL_INTERVAL_SECONDS` sets the poll interval (default
   300). Google requests reuse `CALENDAR_ICS_MAX_BYTES` per response and
   `CALENDAR_ICS_TIMEOUT_MS` per request. ICS and Google calendars share one
-  poller (`SyncScheduler`). Google calendars are read-only. Refresh tokens
+  poller (`SyncScheduler`). Google calendars default to read-only. Only the explicit Google event operations can publish to a pinned test link (see `docs/calendar-api.md`). Refresh tokens
   are stored in plain text in `fridgedoor_google_accounts`, so database
   backups contain them, and the API never returns them. Keep tokens,
   secrets and authorization codes out of responses, logs and errors. The
@@ -274,7 +274,7 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   detached events without a master are stored standalone. Subscription
   snapshots remove omitted UIDs and overrides, preserve unchanged versions
   and notify only when calendar content changes. Calendars with source
-  `ics`, `google` or `caldav` reject event mutations and manual ICS imports. Feed URLs can contain
+  `ics`, `google` or `caldav` reject ordinary event mutations and manual ICS imports. Feed URLs can contain
   secrets and are write-only in the API. Each runtime checks feed destinations
   on every hop. The Worker uses public fetch and blocks literal private IPs
   and local hostnames. On Node, `CALENDAR_ALLOWED_HOSTS` accepts a

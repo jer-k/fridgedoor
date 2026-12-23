@@ -67,6 +67,8 @@ export const sendGoogleRequest = <E>(
     const client = HttpClient.withScope(yield* HttpClient.HttpClient);
     const response = yield* client.execute(request);
 
+    if (response.status === 204) return { status: 204, body: null, retryAfterSeconds: undefined };
+
     if (response.status >= 300 && response.status < 400) {
       return yield* Effect.fail(fail("redirect", transportMessages.redirect()));
     }

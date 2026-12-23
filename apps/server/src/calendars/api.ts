@@ -9,7 +9,8 @@ import { DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
 import { ByteSize, Effect, Predicate } from "effect";
 import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import { mapStoreErrors, requireSameId } from "./errors.ts";
+import { GoogleCalendars } from "../feeds/google-calendars.ts";
+import { mapGoogleWriteErrors, mapStoreErrors, requireSameId } from "./errors.ts";
 import { CalendarService } from "./service.ts";
 import { TravelService } from "../travel/service.ts";
 import { HouseholdCalendarStore } from "./store.ts";
@@ -22,6 +23,7 @@ export const CalendarsHandlers = HttpApiBuilder.group(
     const store = yield* CalendarStore;
     const householdCalendars = yield* HouseholdCalendarStore;
     const calendars = yield* CalendarService;
+    const google = yield* GoogleCalendars;
     const uploadLimit = yield* IcsByteLimit;
     const maxBodySize = ByteSize.bytes(uploadLimit);
 
@@ -38,6 +40,19 @@ export const CalendarsHandlers = HttpApiBuilder.group(
         calendars.removeCalendar(calendarId, version),
       )
       .handle("refresh", ({ params: { calendarId } }) => calendars.refreshCalendar(calendarId))
+      .handle("createGoogleEvent", ({ params, payload }) =>
+        google.writeEvent(params.calendarId, payload).pipe(mapGoogleWriteErrors),
+      )
+      .handle("updateGoogleEvent", ({ params, payload }) =>
+        google
+          .writeEvent(params.calendarId, { ...payload, uid: params.uid })
+          .pipe(mapGoogleWriteErrors),
+      )
+      .handle("deleteGoogleEvent", ({ params, query }) =>
+        google
+          .deleteEvent(params.calendarId, { ...query, uid: params.uid })
+          .pipe(mapGoogleWriteErrors),
+      )
       .handleRaw("importIcs", ({ params, request, query }) =>
         Effect.gen(function* () {
           const [contentType] = request.headers["content-type"]?.split(";", 1) ?? [];

@@ -65,13 +65,21 @@ or try to bypass the restriction.
 
 ## Tool contract
 
+Treat external calendars as read-only. The only exception is a [pinned Google test link](calendar-api.md#publish-a-google-test-appointment).
+Confirm the exact destination and action with the user before calling
+`google_event_create`, `google_event_update` or `google_event_delete`.
+Read `calendars_get` for `googleWrites` and `googleLinkId`. Use `calendar_events_get`
+for the current version before an edit or delete. After `GoogleWriteUnconfirmed`
+reconcile with `calendars_refresh` and inspect events. Never generate a second
+request ID for an uncertain create. The tools do not accept Google credentials.
+
 Before `calendar_events_update`, read `departure_preparation_get`. Pass its
 version as `reviewedPreparationVersion` or null for unavailable or unversioned
 preparation. Confirm the loss of any links. After a conflict, review both the
 event and the [checklist](calendar-api.md#guard-departure-preparation-when-replacing-an-event)
 again. Omitting the field skips this extra check.
 
-The server exposes 130 tools with stable snake_case identifiers built from the area and operation.
+The server exposes 133 tools with stable snake_case identifiers built from the area and operation.
 Each tool takes one object. Fields from the path, query and JSON payload
 appear together. Query values use their decoded types, so an array is an
 array and a task completion guard is a JSON object.
@@ -172,7 +180,7 @@ named list. Feed aliases return all configured aliases.
 | Meals                          | `meals_list`, `meals_get`, `meals_create`, `meals_update` ([recipe fields](dinners.md#meal-library))                                                                                                                                                                                                                                                             |
 | Reminders                      | `reminders_get_settings`, `reminders_update_settings`, `reminders_list`, `reminders_act`                                                                                                                                                                                                                                                                         |
 | Displays                       | `displays_get`, `displays_update`, `displays_get_night_schedule`, `displays_set_night_schedule`, `displays_get_today_layout`, `displays_set_today_layout`, `displays_get_appearance`, `displays_set_appearance`, `displays_get_screensaver`, `displays_set_screensaver`, `displays_get_screensaver_capability`                                                   |
-| Google Calendar                | `google_status`                                                                                                                                                                                                                                                                                                                                                  |
+| Google Calendar                | `google_status`, `google_event_create`, `google_event_update`, `google_event_delete`                                                                                                                                                                                                                                                                             |
 | Household time zone            | `household_time_zone_get`, `household_time_zone_update` ([write access](#access-and-administration))                                                                                                                                                                                                                                                             |
 | ICS feed aliases               | `ics_feed_aliases_list`                                                                                                                                                                                                                                                                                                                                          |
 | Kitchen timers                 | `kitchen_timers_list`, `kitchen_timers_get`, `kitchen_timers_start`, `kitchen_timers_pause`, `kitchen_timers_resume`, `kitchen_timers_cancel`, `kitchen_timers_dismiss`                                                                                                                                                                                          |

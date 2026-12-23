@@ -49,12 +49,14 @@ const advice = new Map(
     HouseholdTimeZoneMismatch:
       "Call household_time_zone_get and refresh the board or checklist in the current zone before making a new change.",
     ReadOnlyCalendar:
-      "Events in ICS, Google and CalDAV calendars are read-only. Use a local calendar.",
+      "Use a local calendar. Google publishing requires an explicitly permitted link and an approved Google event command.",
     InvalidCalendarRequest:
       "The calendar request was rejected. Check source, event scope, dates and time zone.",
     SubscriptionFeedError:
       "The calendar source could not be read. Check the subscription in the app.",
     CalendarFeedUnavailable: "The calendar feed is unavailable. Try again later.",
+    GoogleWriteUnconfirmed:
+      "Google may have saved this change. Refresh the calendar and inspect events first. For a create, retry only with the original requestId, linkId and identical event. Never allocate another ID for this attempt.",
     GoogleNotConfigured: "Google Calendar is disabled. Check the server configuration.",
     InvalidDinnerRange: "Use a half-open range of 1 to 31 local calendar days.",
     InvalidWeekGroceries:
