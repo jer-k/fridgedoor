@@ -1,0 +1,20 @@
+@layer utilities {
+  .fd-popup.fd-select-popup {
+    min-inline-size: min(
+      max(var(--anchor-width), calc(var(--fd-ui-spacing) * 40)),
+      var(--available-width)
+    );
+    max-inline-size: min(
+      max(var(--anchor-width), calc(var(--fd-ui-spacing) * 80)),
+      var(--available-width)
+    );
+    background:
+      linear-gradient(var(--fd-orchard-surface) 40%, transparent) top / 100% 3rem no-repeat local,
+      linear-gradient(transparent, var(--fd-orchard-surface) 60%) bottom / 100% 3rem no-repeat local,
+      linear-gradient(color-mix(in srgb, var(--fd-orchard-ink) 16%, transparent), transparent) top /
+        100% 1rem no-repeat scroll,
+      linear-gradient(transparent, color-mix(in srgb, var(--fd-orchard-ink) 16%, transparent))
+        bottom / 100% 1rem no-repeat scroll,
+      var(--fd-orchard-surface);
+  }
+}
