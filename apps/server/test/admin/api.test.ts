@@ -77,6 +77,7 @@ describe.each(databases)("Household administration on $dialect", ({ database }) 
       for (const env of [
         { FRIDGEDOOR_ADMIN_EMAIL: email },
         { FRIDGEDOOR_ADMIN_PASSWORD: password },
+        { FRIDGEDOOR_ADMIN_EMAIL: "", FRIDGEDOOR_ADMIN_PASSWORD: "" },
         { ...config, FRIDGEDOOR_ADMIN_EMAIL: "" },
         { ...config, FRIDGEDOOR_ADMIN_EMAIL: "bad:user@example.test" },
         { ...config, FRIDGEDOOR_ADMIN_PASSWORD: "" },
