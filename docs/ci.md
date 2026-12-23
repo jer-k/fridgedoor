@@ -28,6 +28,9 @@ enough time for a failure report.
   both Workers and checks that an MCP write is visible through the app API.
   The [calendar provider harness](calendar-provider-testing.md) runs in the SQLite
   app matrix and has a standalone run for disposable Postgres.
+- Component projects depend on a warm-up that opens one workbench case per
+  browser, so the server has compiled its modules before the first test. Each
+  shard runs its own.
 - The full E2E matrix runs nightly at 09:23 UTC and from **Actions → E2E →
   Run workflow**. It includes every supported project on both Node stores,
   all workbench sizes and both workerd stores. Use it before releases and
