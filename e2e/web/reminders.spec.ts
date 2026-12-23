@@ -1235,6 +1235,19 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
   }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
     await keepHouseholdChangesAlive(page);
+    const reads = new Set<Request>();
+
+    page.on("request", (read) => {
+      if (read.method() === "GET" && /\/api\/(?!changes)/u.test(read.url())) reads.add(read);
+    });
+    page.on("requestfinished", (read) => reads.delete(read));
+    page.on("requestfailed", (read) => reads.delete(read));
+
+    const advance = async (ms: number) => {
+      await expect.poll(() => reads.size).toBe(0);
+      await page.clock.fastForward(ms);
+    };
+
     const id = crypto.randomUUID();
     await page.addInitScript((value) => localStorage.setItem("fridgedoor.display-id", value), id);
     const display = `${origin}/api/displays/${id}`;
@@ -1291,11 +1304,6 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     await expect(page.locator("[data-idle-zone]")).toBeVisible();
     const wake = page.getByRole("button", { name: "Wake display" });
 
-    await expect(async () => {
-      await page.clock.fastForward(123_000);
-      await expect(wake).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
-
     const read = () =>
       page.waitForResponse(
         (response) =>
@@ -1304,29 +1312,45 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
           response.ok(),
       );
 
+    const firstDimmed = read();
+
+    await expect(async () => {
+      await advance(123_000);
+      await expect(wake).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await firstDimmed;
+
     const denied = read();
-    await page.clock.fastForward(21_000);
+    await advance(21_000);
     expect((await (await denied).json()).items).toEqual([]);
     await expect(wake).toBeVisible();
 
     const exception = await (await request.get(`${eventPath("flag")}/reminder-exception`)).json();
+
+    const refreshed = page.waitForResponse((response) =>
+      response.url().endsWith("/api/kitchen-timers"),
+    );
+
     await expect(
       await request.put(`${eventPath("flag")}/reminder-exception`, {
         data: { ...exception, allowed: true },
       }),
     ).toBeOK();
+    await refreshed;
     const allowed = read();
-    await page.clock.fastForward(104_000);
+    await advance(104_000);
     await allowed;
     await expect(wake).toBeHidden();
     const inbox = page.getByRole("complementary", { name: "Reminders", exact: true });
     await expect(inbox).toContainText("Swim lesson");
     await expect(inbox).not.toContainText("Music practice");
 
-    await page.clock.fastForward(123_000);
+    const dimmedAgain = read();
+    await advance(123_000);
     await expect(wake).toBeVisible();
+    await dimmedAgain;
     const repeat = read();
-    await page.clock.fastForward(21_000);
+    await advance(21_000);
     expect((await (await repeat).json()).items).toHaveLength(1);
     await expect(wake).toBeVisible();
   });
