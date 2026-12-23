@@ -206,7 +206,7 @@ const TimeInputState = Html.component({
 
     return p.child(PickerState, {
       props: { disabled },
-      onEmit: { Opened: () => undefined, Closed: () => Message.Closed() },
+      onEmit: { Closed: () => Message.Closed() },
       parts: (picker) =>
         p.child(TimeField, {
           props: { value, locale, disabled, required: p.props.required },
