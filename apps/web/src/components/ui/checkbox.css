@@ -1,0 +1,38 @@
+@layer utilities {
+  .fd-checkbox {
+    border-width: 1.5px;
+    transition:
+      background-color 120ms cubic-bezier(0.23, 1, 0.32, 1),
+      border-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .fd-checkbox-mark {
+    opacity: 0;
+    transition:
+      opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
+      scale 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .fd-checkbox[data-checked] .fd-checkbox-mark {
+    opacity: 1;
+  }
+
+  .fd-checkbox:focus-visible,
+  .fd-checkbox:focus-visible .fd-checkbox-mark {
+    transition-duration: 0s;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fd-checkbox-mark {
+      scale: 0.7;
+    }
+
+    .fd-checkbox[data-checked] .fd-checkbox-mark {
+      scale: 1;
+    }
+  }
+
+  .fd-checkbox-choice-label {
+    padding-block: max(0px, (var(--fd-orchard-target-size) - 1lh) / 2);
+  }
+}
