@@ -27,6 +27,24 @@ for the separate PostgreSQL browser run. These checks require no credentials
 or live accounts. Keep the [supervised trial](../../../docs/google-roundtrip.md)
 out of routine tests.
 
+## Verification results
+
+All five searches exhausted their queues. Each injected fault produced a
+counterexample for its intended property. The counts describe these bounds
+and can change when the model changes.
+
+| Model     | Distinct states | Injected faults |
+| --------- | --------------: | --------------: |
+| Access    |              47 |               9 |
+| Delivery  |              44 |               6 |
+| Series    |             286 |               6 |
+| Following |              49 |               4 |
+| Mirror    |             118 |               5 |
+
+The replay tests compare model transitions with HTTP responses, the fake
+provider, recurrence expansion and SQL records. Each trace also has a
+deliberately corrupted observation that must fail at the expected step.
+
 ## Check the boundaries
 
 - **Access** covers two Google links and up to three grant changes between

@@ -79,8 +79,9 @@ Cloudflare servers.
 
 The Google publication tests use synthetic secondary calendars with polling
 off. One case exercises protected Settings approval for two links, verifies a
-specific destination, checks series edits and single occurrences on a peer,
-and revokes one link while a draft is open. An HTTP case moves and cancels
+specific destination when both names match, checks series edits and single
+occurrences on a peer, and revokes both links in turn while drafts are open.
+Closing each draft returns focus to the remaining action or the page heading. An HTTP case moves and cancels
 individual slots, races remote edits, rejects unsafe whole-series changes and
 checks both exceptions after restart. For isolated single-link tests the harness injects an exact [write pin](calendar-api.md#publish-a-google-test-appointment)
 through private IPC when rebuilding the app. The existing private read-only
@@ -100,7 +101,9 @@ the household app and scheduler within the isolated test process. Live
 provider authorization, generic CalDAV interoperability, Cloudflare
 alarms, writes to real providers and native iOS are outside this coverage.
 
-The standalone suite also exercises the
-[private verification jobs](calendar-private-verification.md) with
-local fakes. The runbook describes the separate operator-only setup for
-an already linked test installation.
+The standalone suite also rehearses the [read-only jobs](calendar-private-verification.md)
+and [Google round trip](google-roundtrip.md) with local fakes. The round trip
+edits a disposable appointment from both sides and checks Agenda and cleanup.
+The [calendar verification skill](../.agents/skills/verify-calendar/SKILL.md)
+describes the bounded models and replay tests that run with the repository
+checks.
