@@ -5,6 +5,11 @@ UI from it rather than styling raw elements. `button.ts` is the pattern
 every other component copies. The Storybook page **Library/Overview** shows
 everything it holds.
 
+**Every change to this folder needs Jeremy's explicit approval first**,
+including new components, new options and token changes. Only a new icon file
+doesn't. If a screen needs something the library lacks, report the gap
+instead of changing or overriding a component.
+
 ## Building a component
 
 1. Write `components/ui/<name>.ts`. Build on the Effect UI kit where it has
@@ -31,7 +36,7 @@ lint and Storybook match by folder. CSS that utilities can't express goes in
 A component takes options that name intent, such as `variant`, and returns a
 finished `View.Element`, which has no `.class()` or `.style()`. It takes no
 `class`, `className` or `style`. To place one, wrap it in your own element.
-To change how it looks, add an option to the library.
+To change how it looks, ask Jeremy to approve a new option.
 
 A kit part is applied through `part`:
 
@@ -55,7 +60,7 @@ announce progress in a `role="status"` element.
 `components/ui/theme.css` maps the Orchard variables into Tailwind with
 `@theme inline`, so nested `data-theme`, `data-palette` and `data-density`
 retheme their contents. Tailwind's default colors, type, radius, shadow and
-motion scales are removed. Add a token here only when no existing one fits.
+motion scales are removed. Propose a new token only when no existing one fits.
 
 | Kind   | Utilities                                                                                                                                                                                                                                         |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
