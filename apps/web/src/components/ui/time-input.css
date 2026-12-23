@@ -13,9 +13,7 @@
     min-inline-size: calc(var(--fd-orchard-target-size) + var(--fd-ui-spacing) * 2);
     block-size: clamp(
       calc(var(--fd-orchard-target-size) * 2),
-      calc(
-        var(--available-height) - var(--fd-orchard-target-size) - var(--fd-ui-spacing) * 4
-      ),
+      calc(var(--available-height) - var(--fd-orchard-target-size) - var(--fd-ui-spacing) * 4),
       calc(var(--fd-orchard-target-size) * 5.5)
     );
     overflow-y: auto;

@@ -61,7 +61,7 @@ const Model = Schema.Struct({
 });
 
 const Message = UiSchema.TaggedEnum({
-  Opened: {},
+  Closed: {},
   PickedHour: { hour: Schema.Int },
   PickedMinute: { minute: Schema.Int },
   PickedPeriod: { pm: Schema.Boolean },
@@ -82,9 +82,7 @@ const partsOf = (value: string | null) => {
 const changed = (value: string | null, hour: number, minute: number) => {
   const current = partsOf(value);
 
-  return current?.hour === hour && current.minute === minute
-    ? null
-    : `${pad(hour)}:${pad(minute)}`;
+  return current?.hour === hour && current.minute === minute ? null : `${pad(hour)}:${pad(minute)}`;
 };
 
 type Column = {
@@ -137,7 +135,11 @@ const columnsOf = (props: typeof TimeProps.Type, model: typeof Model.Type) => {
   };
 };
 
-/** Holds what was picked for an empty box, and joins the picker box to the kit's parts. */
+/**
+ * Holds what was picked for an empty box, and joins the picker box to the
+ * kit's parts. It holds nothing while the popup is closed, so the columns open
+ * on the value's time.
+ */
 const TimeInputState = Html.component({
   name: "TimeInputState",
   props: TimeProps,
@@ -148,15 +150,7 @@ const TimeInputState = Html.component({
 }).make({
   init: () => ({ minute: null, pm: null, odd: null }),
   update: {
-    Opened: ($) => {
-      const minute = partsOf($.props.value)?.minute;
-
-      return $.evolve({
-        minute: null,
-        pm: null,
-        odd: minute === undefined || minute % 5 === 0 ? null : minute,
-      });
-    },
+    Closed: ($) => $.evolve({ minute: null, pm: null, odd: null }),
     PickedHour: ($, { hour }) => {
       const current = partsOf($.props.value);
       const pm = current === null ? $.model.pm === true : current.hour >= 12;
@@ -176,8 +170,9 @@ const TimeInputState = Html.component({
       if (current === null) return $.evolve({ minute });
 
       const value = changed($.props.value, current.hour, minute);
+      const odd = current.minute % 5 === 0 ? $.model.odd : current.minute;
 
-      return value === null ? $.model : $.emit(Events.Changed({ value }));
+      return value === null ? $.model : $.evolve({ odd }).emit(Events.Changed({ value }));
     },
     PickedPeriod: ($, { pm }) => {
       const current = partsOf($.props.value);
@@ -211,7 +206,7 @@ const TimeInputState = Html.component({
 
     return p.child(PickerState, {
       props: { disabled },
-      onEmit: { Opened: () => Message.Opened() },
+      onEmit: { Opened: () => undefined, Closed: () => Message.Closed() },
       parts: (picker) =>
         p.child(TimeField, {
           props: { value, locale, disabled, required: p.props.required },
@@ -341,12 +336,7 @@ const view = <M>(
   const { field } = options;
   const { columns, picker } = parts;
 
-  const draw = (
-    name: string,
-    column: Column,
-    group: typeof parts.hour,
-    focus: boolean,
-  ) =>
+  const draw = (name: string, column: Column, group: typeof parts.hour, focus: boolean) =>
     group
       .root(h.div.class("fd-time-column"))
       .attr("aria-label", name)

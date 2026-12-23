@@ -86,10 +86,7 @@ describe("TimeInput", () => {
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(TimeInputExample, timeInputExamples[key].props);
 
-        scene
-          .expectMount(TrackPickerRoot({}))
-          .expect(box(label))
-          .toHaveValue(shown);
+        scene.expectMount(TrackPickerRoot({})).expect(box(label)).toHaveValue(shown);
       }),
     );
   }

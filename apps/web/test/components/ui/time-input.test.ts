@@ -62,8 +62,7 @@ const mount = Effect.fnUntraced(function* (
       yield* settle;
     });
 
-  const column = (name: string) =>
-    find<HTMLElement>(`[role='radiogroup'][aria-label='${name}']`);
+  const column = (name: string) => find<HTMLElement>(`[role='radiogroup'][aria-label='${name}']`);
 
   const radios = (name: string) =>
     Array.from(column(name).querySelectorAll<HTMLButtonElement>("[role='radio']"));
@@ -144,6 +143,7 @@ describe("TimeInput behavior", () => {
         "PM",
       ]);
       expect(box.radio("Hour", "6").hasAttribute("autofocus")).toBe(true);
+
       for (const name of ["Hour", "Minute", "AM or PM"]) {
         expect(box.radios(name).filter((item) => item.tabIndex === 0)).toHaveLength(1);
       }
@@ -253,9 +253,24 @@ describe("TimeInput behavior", () => {
       yield* box.pick("Minute", "42");
       expect(box.sent()).toBe('["07:45","07:42"]');
       yield* box.pick("Minute", "40");
-      yield* box.click(box.trigger);
+      yield* box.click(box.named("Done"));
       yield* box.click(box.trigger);
       expect(box.radios("Minute")).toHaveLength(12);
+    }),
+  );
+
+  it.live("opens on a time typed while it was closed", () =>
+    Effect.gen(function* () {
+      const box = yield* mount(timeInputExamples.filled.props);
+
+      yield* box.click(box.trigger);
+      yield* box.click(box.named("Done"));
+      yield* box.type("9:42 am");
+      yield* box.key("Enter");
+      yield* box.click(box.trigger);
+      expect(box.radio("Hour", "9").hasAttribute("autofocus")).toBe(true);
+      expect([box.picked("Minute"), box.picked("AM or PM")]).toEqual(["42", "AM"]);
+      expect(box.radio("Hour", "9").tabIndex).toBe(0);
     }),
   );
 
@@ -297,7 +312,17 @@ describe("TimeInput behavior", () => {
       const box = yield* mount(timeInputExamples.empty.props);
       const read: Record<string, string> = {};
 
-      for (const text of ["9:30pm", "9:30 PM", "21:30", "9:30", "930", "9pm", "9 pm", "9", "9.30"]) {
+      for (const text of [
+        "9:30pm",
+        "9:30 PM",
+        "21:30",
+        "9:30",
+        "930",
+        "9pm",
+        "9 pm",
+        "9",
+        "9.30",
+      ]) {
         yield* box.type(text);
         yield* box.blur;
         read[text] = box.shown();
