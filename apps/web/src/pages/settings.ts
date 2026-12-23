@@ -2,17 +2,21 @@ import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
 import { GetAdminAccess } from "#queries/get-admin-access";
 import { GetHealth } from "#queries/get-health";
+import { ListMembers } from "#queries/list-members";
 import {
   defaultDisplayAppearance,
   DisplayColorScheme,
   DisplayId,
   DisplayPalette,
 } from "@fridgedoor/domain/displays";
-import { Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Component, Head } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Component, Head, Subscription, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import webPackage from "../../package.json" with { type: "json" };
+import { Button } from "../components/ui/button.ts";
+import { Card } from "../components/ui/card.ts";
+import { Skeleton } from "../components/ui/skeleton.ts";
 import { AppearanceSettings } from "../display/appearance-settings.ts";
 import { DisplaySettings } from "../display/display-settings.ts";
 import { NightScheduleSettings } from "../display/night-schedule-settings.ts";
@@ -27,9 +31,46 @@ import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { ReminderSettings } from "../reminders/reminder-settings.ts";
 import { AppRoute } from "../routes.ts";
-import { AdminApi, SystemApi } from "../services/api.ts";
+import { AdminApi, MembersApi, SystemApi } from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
 import "./settings.css";
+
+/**
+ * How the cards sized by the administrator, member and time zone reads are
+ * drawn. "held" keeps the household cards behind a button, because drawing them
+ * late would move the cards below.
+ */
+const HouseholdCards = Schema.Literals(["waiting", "drawn", "held"]);
+
+const Message = UiSchema.TaggedEnum({
+  StoppedWaitingForCards: { as: Schema.Literals(["drawn", "held"]) },
+  ClickedShowHouseholdSettings: {},
+});
+
+const AdministrationHeading = Html.ref("SettingsAdministrationHeading", "h2");
+
+/**
+ * What the household cards can do with the reads so far: draw at their final
+ * height, wait for an answer, or be held after a failed one. Members and the
+ * time zone only have a card where anyone can edit them.
+ */
+const householdCardReads = (
+  access: AsyncResult.AsyncResult<{ readonly mode: string }, unknown>,
+  members: AsyncResult.AsyncResult<unknown, unknown>,
+  timeZone: typeof HouseholdTimeZoneState.Type,
+): typeof HouseholdCards.Type => {
+  if (AsyncResult.isInitial(access)) return "waiting";
+
+  if (AsyncResult.isFailure(access)) return "held";
+
+  if (access.value.mode !== "demo" && access.value.mode !== "disabled") return "drawn";
+
+  const timeZoneAnswered = timeZone.saved !== null || timeZone.failed;
+
+  if (AsyncResult.isInitial(members) || !timeZoneAnswered) return "waiting";
+
+  return AsyncResult.isSuccess(members) && !timeZone.failed ? "drawn" : "held";
+};
 
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
@@ -44,17 +85,55 @@ export const SettingsPageNoDeps = Html.component({
       Schema.Struct({ colorScheme: DisplayColorScheme, palette: DisplayPalette }),
     ),
   }),
-  model: Schema.Struct({ locale: Schema.String }),
-  message: Schema.Never,
+  model: Schema.Struct({
+    locale: Schema.String,
+    householdCards: HouseholdCards,
+    accessKnown: Schema.Boolean,
+  }),
+  message: Message,
+  restore: false,
   queries: {
     access: { query: GetAdminAccess, args: () => ({}) },
+    members: { query: ListMembers, args: () => ({}) },
     health: { query: GetHealth, args: () => ({}) },
   },
 }).make({
-  init: () => ({ locale: Intl.DateTimeFormat().resolvedOptions().locale }),
-  update: {},
+  init: () => ({
+    locale: Intl.DateTimeFormat().resolvedOptions().locale,
+    householdCards: "waiting",
+    accessKnown: false,
+  }),
+  subscriptions: ({ model, props, queries }) => {
+    if (model.householdCards !== "waiting") return [];
+
+    const reads = householdCardReads(queries.access, queries.members, props.householdTimeZone);
+
+    return [
+      reads === "waiting"
+        ? Subscription.make(
+            "slow-household-reads",
+            Stream.fromEffect(Effect.sleep("2 seconds")).pipe(
+              Stream.as(Message.StoppedWaitingForCards({ as: "held" })),
+            ),
+          )
+        : Subscription.make(
+            "answered-household-reads",
+            Stream.succeed(Message.StoppedWaitingForCards({ as: reads })),
+          ),
+    ];
+  },
+  update: {
+    StoppedWaitingForCards: ($, { as }) =>
+      $.model.householdCards === "waiting"
+        ? $.evolve({ householdCards: as, accessKnown: AsyncResult.isSuccess($.queries.access) })
+        : $.model,
+    ClickedShowHouseholdSettings: ($) =>
+      $.evolve({ householdCards: "drawn" }).run(
+        HtmlCommand.focus(AdministrationHeading, () => Component.noop),
+      ),
+  },
   head: () => [Head.title("Settings · fridgedoor")],
-  view: (h, { locale }) => {
+  view: (h, { locale, householdCards, accessKnown }) => {
     const page = h.div
       .class("settings-page")
       .attr("data-density", h.props.wall ? "wall" : undefined);
@@ -62,24 +141,47 @@ export const SettingsPageNoDeps = Html.component({
     const access = h.queries.access;
     const mode = Option.getOrNull(AsyncResult.value(access))?.mode;
     const localEditors = mode === "demo" || mode === "disabled";
+    const members = Option.getOrUndefined(AsyncResult.value(h.queries.members));
+
+    const cards =
+      householdCards === "waiting"
+        ? householdCardReads(access, h.queries.members, h.props.householdTimeZone)
+        : householdCards;
+
+    const held = cards === "held";
+
+    const describesAccess =
+      !held || (householdCards === "waiting" ? AsyncResult.isSuccess(access) : accessKnown);
+
+    const showHousehold = Button(h, {
+      label: "Show household settings",
+      onPress: Message.ClickedShowHouseholdSettings(),
+    });
+
+    const loadingLines = Skeleton(h, { label: "Loading settings", kind: "text" });
+
+    const loadingCard = () => Card(h, { children: [loadingLines] });
 
     return page.children(
       h.h1("Settings"),
       h.section.class("settings-panel").children(
-        h.h2("Administration"),
-        mode === "protected" && h.p("Sign in to edit the household name, members and time zone."),
-        (mode === "protected" || mode === "demo") &&
-          h.p("Open household administration for guided setup. You can return at any time."),
-        mode === "misconfigured" &&
-          h.p("Check the server’s administrator configuration to enable household changes."),
-        mode === "demo" &&
-          h.p("Open public demo. Anyone can edit this household. Use sample data only."),
-        mode === "disabled" &&
-          h.p("Administration is off. You can still edit members and the time zone here."),
-        AsyncResult.isFailure(access) &&
-          h.p.attr("role", "alert").children("Couldn’t check administrator access. Retrying…"),
-        AsyncResult.isInitial(access) &&
-          h.p.attr("role", "status").children("Checking administrator access…"),
+        h.h2.ref(AdministrationHeading).attr("tabindex", "-1").children("Administration"),
+        describesAccess && [
+          mode === "protected" && h.p("Sign in to edit the household name, members and time zone."),
+          (mode === "protected" || mode === "demo") &&
+            h.p("Open household administration for guided setup. You can return at any time."),
+          mode === "misconfigured" &&
+            h.p("Check the server’s administrator configuration to enable household changes."),
+          mode === "demo" &&
+            h.p("Open public demo. Anyone can edit this household. Use sample data only."),
+          mode === "disabled" &&
+            h.p("Administration is off. You can still edit members and the time zone here."),
+          AsyncResult.isFailure(access) &&
+            h.p.attr("role", "alert").children("Couldn’t check administrator access. Retrying…"),
+          AsyncResult.isInitial(access) &&
+            h.p.attr("role", "status").children("Checking administrator access…"),
+        ],
+        held && h.p.attr("role", "status").children("Household settings didn’t all load in time."),
         h.a
           .class("editor-button admin-link")
           .attr(
@@ -89,78 +191,105 @@ export const SettingsPageNoDeps = Html.component({
             }),
           )
           .children("Household administration"),
+        held && h.div.class("settings-show-household").children(showHousehold),
       ),
-      localEditors && HouseholdSettings(h, { props: { live: false } }),
-      localEditors && HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
-      RecognitionSettings(h, {
-        props: { wall: h.props.wall === true, timeZone: h.props.timeZone },
-      }),
-      RewardsSettings(h, {
-        props: { locale, wall: h.props.wall === true, timeZone: h.props.timeZone },
-      }),
-      AllowanceSettings(h, {
-        props: {
-          locale,
-          wall: h.props.wall === true,
-          timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
-        },
-      }),
-      CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
-      CountdownSettings(h, { props: { locale } }),
-      DisplaySettings(h, {}),
-      AppearanceSettings(h, {
-        key: h.props.displayId ?? "loading-appearance",
-        props: {
-          id: h.props.displayId ?? null,
-          unavailable: h.props.appearanceUnavailable === true,
-          fallback: h.props.appearance ?? defaultDisplayAppearance,
-        },
-      }),
-      NightScheduleSettings(h, {}),
-      ScreensaverSettings(h, {
-        key: h.props.displayId ?? "loading-screensaver",
-        props: {
-          id: h.props.displayId ?? null,
-          unavailable: h.props.appearanceUnavailable === true,
-        },
-      }),
-      PrivatePhotoSettings(h, {
-        key: h.props.displayId ?? "no-private-photo-display",
-        props: { id: h.props.displayId ?? null },
-      }),
-      WeatherSettings(h, {}),
-      ReminderSettings(h, {
-        key: h.props.displayId ?? "loading-reminder-settings",
-        props: {
-          id: h.props.displayId ?? null,
-          unavailable: h.props.appearanceUnavailable === true,
-        },
-      }),
-      (mode === "demo" || mode === "protected") &&
-        (h.props.displayId
-          ? PairingSettings(h, {
-              key: h.props.displayId,
-              props: { id: h.props.displayId, demo: mode === "demo" },
-            })
-          : h.props.appearanceUnavailable &&
-            h.section
-              .class("settings-panel")
-              .children(
-                h.h2("Display pairing"),
-                mode === "demo" && h.p("Public demo. Use sample data only."),
-                h.p("Pairing needs browser storage. Allow site data on this device and reload."),
-              )),
-      h.section.class("settings-panel").children(
-        h.h2("About"),
-        h.p.attr("role", "status").children(
-          AsyncResult.match(h.queries.health, {
-            onInitial: () => "Connecting…",
-            onFailure: () => "Server unavailable",
-            onSuccess: ({ value }) => `Connected · ${value.database}`,
+      localEditors &&
+        h.div
+          .key("household-cards")
+          .class("settings-household-cards")
+          .attr("hidden", cards === "drawn" ? undefined : "")
+          .children(
+            HouseholdSettings(h, {
+              props: { live: false, ...(members !== undefined && { members }) },
+            }),
+            HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
+          ),
+      h.div
+        .key("lower-cards")
+        .class("settings-lower-cards")
+        .attr("hidden", cards === "waiting" ? "" : undefined)
+        .children(
+          RecognitionSettings(h, {
+            props: { wall: h.props.wall === true, timeZone: h.props.timeZone },
           }),
+          RewardsSettings(h, {
+            props: { locale, wall: h.props.wall === true, timeZone: h.props.timeZone },
+          }),
+          AllowanceSettings(h, {
+            props: {
+              locale,
+              wall: h.props.wall === true,
+              timeZone: h.props.timeZone ?? h.props.householdTimeZone.deviceTimeZone,
+            },
+          }),
+          CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
+          CountdownSettings(h, { props: { locale } }),
+          DisplaySettings(h, {}),
+          AppearanceSettings(h, {
+            key: h.props.displayId ?? "loading-appearance",
+            props: {
+              id: h.props.displayId ?? null,
+              unavailable: h.props.appearanceUnavailable === true,
+              fallback: h.props.appearance ?? defaultDisplayAppearance,
+            },
+          }),
+          NightScheduleSettings(h, {}),
+          ScreensaverSettings(h, {
+            key: h.props.displayId ?? "loading-screensaver",
+            props: {
+              id: h.props.displayId ?? null,
+              unavailable: h.props.appearanceUnavailable === true,
+            },
+          }),
+          PrivatePhotoSettings(h, {
+            key: h.props.displayId ?? "no-private-photo-display",
+            props: { id: h.props.displayId ?? null },
+          }),
+          WeatherSettings(h, {}),
+          ReminderSettings(h, {
+            key: h.props.displayId ?? "loading-reminder-settings",
+            props: {
+              id: h.props.displayId ?? null,
+              unavailable: h.props.appearanceUnavailable === true,
+            },
+          }),
+          (mode === "demo" || mode === "protected") &&
+            (h.props.displayId
+              ? PairingSettings(h, {
+                  key: h.props.displayId,
+                  props: { id: h.props.displayId, demo: mode === "demo" },
+                })
+              : h.props.appearanceUnavailable &&
+                h.section
+                  .class("settings-panel")
+                  .children(
+                    h.h2("Display pairing"),
+                    mode === "demo" && h.p("Public demo. Use sample data only."),
+                    h.p(
+                      "Pairing needs browser storage. Allow site data on this device and reload.",
+                    ),
+                  )),
+          h.section.class("settings-panel").children(
+            h.h2("About"),
+            h.p.attr("role", "status").children(
+              AsyncResult.match(h.queries.health, {
+                onInitial: () => "Connecting…",
+                onFailure: () => "Server unavailable",
+                onSuccess: ({ value }) => `Connected · ${value.database}`,
+              }),
+            ),
+            h.p(`App version ${webPackage.version}`),
+          ),
         ),
-        h.p(`App version ${webPackage.version}`),
-      ),
+      cards === "waiting" &&
+        h.div
+          .key("loading-cards")
+          .class("settings-loading-cards")
+          .children(
+            loadingCard(),
+            h.div.attr("aria-hidden", "true").children(loadingCard()),
+            h.div.attr("aria-hidden", "true").children(loadingCard()),
+          ),
     );
   },
 });
@@ -169,5 +298,6 @@ export const SettingsPage = SettingsPageNoDeps.pipe(
   Component.provide([
     GetHealth.layer.pipe(Layer.provide(SystemApi.layer)),
     GetAdminAccess.layer.pipe(Layer.provide(AdminApi.layer)),
+    ListMembers.layer.pipe(Layer.provide(MembersApi.layer)),
   ]),
 );

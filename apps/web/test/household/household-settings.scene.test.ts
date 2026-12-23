@@ -21,6 +21,19 @@ it.effect("shows members and opens the selected member’s editor", () =>
   }),
 );
 
+it.effect("shows the members its page already has until its own read answers", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(HouseholdSettingsNoDeps, { live: false, members: [ada] });
+
+    scene.expect(Locator.text("Loading members…")).toBeAbsent();
+    scene.expect(Locator.attr("aria-label", "Edit Ada")).toExist();
+
+    scene.loaded("members", [{ ...ada, name: "Adeline", version: "2" }]);
+    scene.expect(Locator.attr("aria-label", "Edit Ada")).toBeAbsent();
+    scene.expect(Locator.attr("aria-label", "Edit Adeline")).toExist();
+  }),
+);
+
 it.effect("closes a stale editor and leaves the conflict visible beside the refreshed list", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(HouseholdSettingsNoDeps, { live: true });

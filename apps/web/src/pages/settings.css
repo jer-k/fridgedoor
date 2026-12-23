@@ -27,6 +27,28 @@
   overflow-wrap: anywhere;
 }
 
+.settings-household-cards,
+.settings-lower-cards {
+  margin-block-start: 1rem;
+}
+
+.settings-show-household {
+  margin-block-start: 0.75rem;
+}
+
+.settings-loading-cards {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 1rem;
+  animation: settings-loading-appear 0s 200ms backwards;
+}
+
+@keyframes settings-loading-appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 .admin-page {
   overflow-wrap: anywhere;
 }
