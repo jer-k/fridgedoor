@@ -34,6 +34,8 @@ const closedApi = <M>(h: Html.H<M>, field: FieldControl, onInput: (value: string
   Input(h, { ...options, kind: "date" });
   // @ts-expect-error: disabling is the Field's job.
   Input(h, { ...options, disabled: true });
+  // @ts-expect-error: the keyboard comes from the kind.
+  Input(h, { ...options, inputMode: "decimal" });
   // @ts-expect-error: the Enter key takes a fixed set of labels.
   Input(h, { ...options, enterKey: "go" });
 };
@@ -44,6 +46,7 @@ const attributes = {
   text: {
     type: "text",
     dir: "auto",
+    inputmode: false,
     autocapitalize: "sentences",
     autocorrect: "on",
     spellcheck: "true",
@@ -52,6 +55,7 @@ const attributes = {
   search: {
     type: "search",
     dir: "auto",
+    inputmode: false,
     autocapitalize: "none",
     autocorrect: "off",
     spellcheck: "false",
@@ -60,6 +64,7 @@ const attributes = {
   email: {
     type: "email",
     dir: false,
+    inputmode: false,
     autocapitalize: "none",
     autocorrect: "off",
     spellcheck: "false",
@@ -68,6 +73,7 @@ const attributes = {
   url: {
     type: "url",
     dir: false,
+    inputmode: false,
     autocapitalize: "none",
     autocorrect: "off",
     spellcheck: "false",
@@ -76,6 +82,16 @@ const attributes = {
   password: {
     type: "password",
     dir: false,
+    inputmode: false,
+    autocapitalize: "none",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: false,
+  },
+  decimal: {
+    type: "text",
+    dir: "ltr",
+    inputmode: "decimal",
     autocapitalize: "none",
     autocorrect: "off",
     spellcheck: "false",
@@ -131,6 +147,28 @@ describe("Input", () => {
       scene.expect(textbox("Dinner name")).toBeDisabled();
 
       expect(() => scene.type(textbox("Dinner name"), "Tacos")).toThrow(/nothing handles "input"/);
+    }),
+  );
+
+  it.effect("sends nothing while read-only, and stays enabled", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, inputExamples.readOnly.props);
+      const box = textbox("Recipe link");
+
+      scene.expect(box).toHaveAttributes({ readonly: "", disabled: false });
+
+      expect(() => scene.type(box, "Tacos")).toThrow(/nothing handles "input"/);
+    }),
+  );
+
+  it.effect("keeps a decimal exactly as typed", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, inputExamples.decimal.props);
+      const box = textbox("Weekly amount");
+
+      for (const typed of ["12.50", "-12.50", "007.", "1,5"]) {
+        scene.type(box, typed).expect(box).toHaveValue(typed);
+      }
     }),
   );
 

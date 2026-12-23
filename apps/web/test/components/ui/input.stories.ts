@@ -22,6 +22,7 @@ const meta: Meta = {
     error: { control: "text" },
     optional: { control: "boolean" },
     disabled: { control: "boolean" },
+    readOnly: { control: "boolean" },
     labelHidden: { control: "boolean" },
     enterKey: { control: "select", options: ["done", "next", "search", "send"] },
     narrow: { control: "boolean" },
