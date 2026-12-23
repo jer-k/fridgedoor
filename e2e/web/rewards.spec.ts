@@ -238,7 +238,7 @@ test("keeps Mark done in place while the open rewards panel refreshes", async ({
   const person = routine.getByRole("button", { name: member.name, exact: true });
   await expect(person).toBeEnabled();
   await person.press("Enter");
-  const mark = routine.getByRole("button", { name: `Mark ${step} done` });
+  const mark = routine.getByRole("button", { name: `Mark done: ${step}` });
   const progress = routine.getByRole("region", { name: "Rewards progress" });
   await progress.getByRole("button", { name: "Browse rewards" }).press("Enter");
   const balance = progress.getByText("1 star available", { exact: true });

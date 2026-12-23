@@ -5,6 +5,10 @@ import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { MemberAvatar } from "#components/member-avatar";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { List, ListRow } from "#components/ui/list-row";
+import { Progress } from "#components/ui/progress";
 import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences, ReadTaskStreaks } from "#queries/task-board";
 import { Id } from "@fridgedoor/domain/shared";
@@ -18,7 +22,7 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Clock, Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Router, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Router, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { RefreshHouseholdTimeZone } from "../household/household-time-zone-scope.ts";
 import {
@@ -53,6 +57,9 @@ const StepAction = Schema.Struct({
     actorVersion: Member.fields.version,
   }),
 });
+
+/** The write in flight, naming its step so only that step's button shows progress. */
+const PendingWrite = Schema.Struct({ ...WriteScope.fields, occurrenceId: Id });
 
 const WriteIssue = Schema.Literals(["changed", "unavailable"]);
 
@@ -214,7 +221,7 @@ const Routine = Html.component({
   }),
   model: Schema.Struct({
     memberId: Schema.NullOr(Id),
-    pending: Schema.NullOr(WriteScope),
+    pending: Schema.NullOr(PendingWrite),
     retrying: Schema.Boolean,
     error: Schema.NullOr(ScopedIssue),
     rejectedTimeZone: Schema.NullOr(RejectedZone),
@@ -308,7 +315,11 @@ export const TaskRoutineNoDeps = Routine.make({
       const version = $.props.zoneReview?.version;
       const scope = { day: action.day, memberId: action.memberId, timeZone };
 
-      return $.evolve({ pending: scope, error: null, rejectedTimeZone: null })
+      return $.evolve({
+        pending: { ...scope, occurrenceId: action.occurrenceId },
+        error: null,
+        rejectedTimeZone: null,
+      })
         .emit(RoutineEvents.ChangedPending({ pending: true }))
         .run(
           WriteRoutineStep.make(action).pipe(
@@ -433,15 +444,60 @@ export const TaskRoutineNoDeps = Routine.make({
       return clock === null ? part : `${part} · ${clock}`;
     };
 
+    const reviewing = zoneReviewBlocked(model.rejectedTimeZone, h.props);
+    const readFailed = results.some(AsyncResult.isFailure);
+
+    const ignoreHeldKeys = ({ key, repeat }: { readonly key: string; readonly repeat: boolean }) =>
+      repeat && (key === "Enter" || key === " ") ? TaskRoutineMessage.IgnoredRepeat() : undefined;
+
     const stepButton = (
       { occurrence, slot }: RoutineStep,
       status: (typeof StepAction.Type)["status"],
-    ) =>
-      h.button
-        .class("editor-button", status === "done" && "editor-primary")
-        .attrs({
-          type: "button",
-          "data-completion-action": JSON.stringify([
+    ) => {
+      const saving = model.pending?.occurrenceId === occurrence.id;
+      const disabled = !saving && (model.pending !== null || reviewing || readFailed);
+
+      const onPress =
+        !stepBlocked && selected !== undefined && day !== undefined
+          ? TaskRoutineMessage.ClickedStepAction({
+              day,
+              timeZone,
+              memberId: selected.id,
+              occurrenceId: occurrence.id,
+              status,
+              finishedAt: slot.at,
+              observed: {
+                taskVersion: occurrence.taskVersion,
+                slotVersion: slot.slotVersion,
+                actorVersion: selected.version,
+              },
+            })
+          : undefined;
+
+      const button =
+        status === "done"
+          ? Button(h, {
+              label: "Mark done",
+              accessibleLabel: `Mark done: ${occurrence.title}`,
+              variant: "primary",
+              disabled,
+              pending: saving,
+              onPress,
+            })
+          : Button(h, {
+              label: "Undo",
+              accessibleLabel: `Undo ${occurrence.title} (${stepTime(occurrence)})`,
+              disabled,
+              pending: saving,
+              onPress,
+            });
+
+      const wrapper = h.div
+        .class("routine-action")
+        .on("keydown", ignoreHeldKeys, { preventDefault: true })
+        .attr(
+          "data-completion-action",
+          JSON.stringify([
             day,
             timeZone,
             selected?.id,
@@ -452,68 +508,45 @@ export const TaskRoutineNoDeps = Routine.make({
             status,
             stepBlocked,
           ]),
-          "aria-label":
-            status === "done"
-              ? `Mark ${occurrence.title} done`
-              : `Undo ${occurrence.title} (${stepTime(occurrence)})`,
-          "aria-disabled": stepBlocked ? "true" : undefined,
-        })
-        .on(
-          "keydown",
-          ({ key, repeat }) =>
-            repeat && (key === "Enter" || key === " ")
-              ? TaskRoutineMessage.IgnoredRepeat()
-              : undefined,
-          { preventDefault: true },
-        )
-        .on("click", () =>
-          !stepBlocked && selected !== undefined && day !== undefined
-            ? TaskRoutineMessage.ClickedStepAction({
-                day,
-                timeZone,
-                memberId: selected.id,
-                occurrenceId: occurrence.id,
-                status,
-                finishedAt: slot.at,
-                observed: {
-                  taskVersion: occurrence.taskVersion,
-                  slotVersion: slot.slotVersion,
-                  actorVersion: selected.version,
-                },
-              })
-            : undefined,
-        )
-        .children(status === "done" ? "Mark done" : "Undo");
+        );
+
+      return View.build(wrapper, [button]);
+    };
 
     const personPicker = () =>
       memberList.length === 0
         ? h.p("Add a household member in Settings to start a routine.")
         : h.div.class("routine-members").children(
             h.h3.ref(PickerHeading).attr("tabindex", "-1").children("Whose routine?"),
-            h.ul(
-              memberList.map((member) =>
-                h.li.key(member.id).children(
-                  h.button
-                    .class("editor-button routine-member")
-                    .attr("type", "button")
-                    .attr("aria-disabled", model.pending !== null ? "true" : undefined)
-                    .on("click", TaskRoutineMessage.PickedMember({ memberId: member.id }))
-                    .children(MemberAvatar(h, { member, decorative: true }), h.span(member.name)),
+            h.div.class("routine-picker").children(
+              List(h, {
+                children: memberList.map((member) =>
+                  ListRow(h, {
+                    key: member.id,
+                    title: member.name,
+                    leading: MemberAvatar(h, { member, decorative: true }),
+                    onPress: TaskRoutineMessage.PickedMember({ memberId: member.id }),
+                  }),
                 ),
-              ),
+              }),
             ),
           );
+
+    const progressText = `${finishedCount} of ${total} finished`;
 
     const renderRoutine = () =>
       h.div.class("routine-steps").children(
         total === 0
           ? h.p.attr("role", "status").children("You have no personal steps today.")
           : h.div.class("routine-progress").children(
-              h.p.attr("role", "status").children(`${finishedCount} of ${total} finished`),
-              h.progress.attrs({
-                "aria-label": "Routine progress",
-                value: String(finishedCount),
-                max: String(total),
+              h.p.class("routine-progress-status").attr("role", "status").children(progressText),
+              Progress(h, {
+                key: "routine-progress",
+                label: "Routine progress",
+                labelHidden: true,
+                value: finishedCount,
+                max: total,
+                valueText: progressText,
               }),
             ),
         current === null
@@ -545,29 +578,66 @@ export const TaskRoutineNoDeps = Routine.make({
               ),
         finishedSteps.length === 0
           ? null
-          : h.div
-              .class("routine-finished")
-              .children(
-                h.h3("Finished steps"),
-                h.ol(
-                  finishedSteps.map((step) =>
-                    h.li
-                      .key(step.occurrence.id)
-                      .children(
-                        h.div(
-                          h.strong(step.occurrence.title),
-                          h.p
-                            .class("routine-part")
-                            .children(
-                              `${stepTime(step.occurrence)} · ${step.slot.status === "skipped" ? "Skipped" : "Done"}`,
-                            ),
-                        ),
-                        stepButton(step, "undo"),
-                      ),
-                  ),
+          : h.div.class("routine-finished").children(
+              h.h3("Finished steps"),
+              List(h, {
+                label: "Finished steps",
+                children: finishedSteps.map((step) =>
+                  ListRow(h, {
+                    key: step.occurrence.id,
+                    title: step.occurrence.title,
+                    detail: `${stepTime(step.occurrence)} · ${step.slot.status === "skipped" ? "Skipped" : "Done"}`,
+                    trailing: stepButton(step, "undo"),
+                  }),
                 ),
-              ),
+              }),
+            ),
       );
+
+    const problem =
+      model.rejectedTimeZone !== null
+        ? "The household time zone changed. Review your refreshed routine before trying again."
+        : issue === "changed"
+          ? "Your steps changed. Check your routine and try again."
+          : issue === "unavailable"
+            ? "Couldn’t confirm that change. Check your routine before trying again."
+            : undefined;
+
+    const zoneButton = Button(h, {
+      label: timeZoneBlocked ? "Refresh time zone" : "Dismiss",
+      onPress: busy
+        ? undefined
+        : timeZoneBlocked
+          ? TaskRoutineMessage.RequestedTimeZoneRefresh()
+          : TaskRoutineMessage.DismissedTimeZoneError(),
+    });
+
+    const zoneAction =
+      model.rejectedTimeZone === null
+        ? undefined
+        : View.build(
+            h.div.class("routine-action").on("keydown", ignoreHeldKeys, { preventDefault: true }),
+            [zoneButton],
+          );
+
+    const problemAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: problem,
+      action: zoneAction,
+    });
+
+    const loadAlert = Alert(h, {
+      tone: "warning",
+      live: true,
+      message: unavailable ? "Couldn’t load your routine." : undefined,
+      action: Button(h, {
+        label: "Try again",
+        disabled: model.pending !== null && !model.retrying,
+        pending: model.retrying,
+        onPress: TaskRoutineMessage.ClickedRetryRead(),
+      }),
+    });
 
     return h.section
       .class("routine-panel")
@@ -592,64 +662,17 @@ export const TaskRoutineNoDeps = Routine.make({
                 MemberAvatar(h, { member: selected, decorative: true }),
                 h.strong(selected.name),
               ),
-              h.button
-                .class("editor-button")
-                .ref(ChangePersonButton)
-                .attr("type", "button")
-                .disabled(model.pending !== null)
-                .on("click", TaskRoutineMessage.ClickedChangeMember())
-                .children("Change person"),
+              Button(h, {
+                label: "Change person",
+                ref: ChangePersonButton,
+                disabled: model.pending !== null,
+                onPress: TaskRoutineMessage.ClickedChangeMember(),
+              }),
             ),
-        issue === undefined
-          ? null
-          : h.p
-              .attr("role", "alert")
-              .children(
-                issue === "changed"
-                  ? "Your steps changed. Check your routine and try again."
-                  : "Couldn’t confirm that change. Check your routine before trying again.",
-              ),
-        model.rejectedTimeZone !== null &&
-          h.div(
-            h.p
-              .attr("role", "alert")
-              .children(
-                "The household time zone changed. Review your refreshed routine before trying again.",
-              ),
-            h.button
-              .class("editor-button")
-              .attr("type", "button")
-              .attr("aria-disabled", busy ? "true" : undefined)
-              .on(
-                "keydown",
-                ({ key, repeat }) =>
-                  repeat && (key === "Enter" || key === " ")
-                    ? TaskRoutineMessage.IgnoredRepeat()
-                    : undefined,
-                { preventDefault: true },
-              )
-              .on(
-                "click",
-                busy
-                  ? TaskRoutineMessage.IgnoredRepeat()
-                  : timeZoneBlocked
-                    ? TaskRoutineMessage.RequestedTimeZoneRefresh()
-                    : TaskRoutineMessage.DismissedTimeZoneError(),
-              )
-              .children(timeZoneBlocked ? "Refresh time zone" : "Dismiss"),
-          ),
+        h.div.class(problem !== undefined && "routine-problem").children(problemAlert),
         model.pending !== null ? h.p.attr("role", "status").children("Saving your step…") : null,
-        unavailable &&
-          h.div(
-            h.p.attr("role", "status").children("Couldn’t load your routine."),
-            h.button
-              .class("editor-button")
-              .attr("type", "button")
-              .disabled(model.pending !== null)
-              .on("click", TaskRoutineMessage.ClickedRetryRead())
-              .children("Try again"),
-            model.retrying && h.p.attr("role", "status").children("Retrying routine…"),
-          ),
+        h.div.class(unavailable && "routine-problem").children(loadAlert),
+        unavailable && model.retrying && h.p.attr("role", "status").children("Retrying routine…"),
         !unavailable && (loading || (selected !== undefined && day === undefined))
           ? h.p.attr("role", "status").children("Loading your routine…")
           : selected === undefined

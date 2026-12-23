@@ -10,30 +10,24 @@
   letter-spacing: var(--fd-orchard-heading-spacing);
 }
 
-.routine-person,
-.routine-finished li {
+.routine-person {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-}
-
-.routine-person {
   padding-block: 0.65rem;
   border-block-end: 1px solid var(--fd-orchard-line);
 }
 
-.routine-person > span,
-.routine-member {
+.routine-person > span {
   display: flex;
   align-items: center;
   gap: 0.55em;
   min-inline-size: 0;
 }
 
-.routine-person .fd-member-avatar,
-.routine-member .fd-member-avatar {
+.routine-person .fd-member-avatar {
   flex: none;
 }
 
@@ -43,22 +37,8 @@
   font-size: 1em;
 }
 
-.routine-members ul,
-.routine-finished ol {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.routine-members ul {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-}
-
-.routine-member {
-  inline-size: 100%;
-  text-align: start;
+.routine-picker {
+  padding-inline: calc(var(--fd-ui-spacing) * 2);
 }
 
 .routine-steps {
@@ -71,10 +51,22 @@
   padding-inline: clamp(0.3em, 50% - 3em, 0.85em);
 }
 
-.routine-progress progress {
-  display: block;
-  inline-size: 100%;
-  accent-color: var(--fd-orchard-accent);
+.routine-progress {
+  padding-block-start: 0.5rem;
+}
+
+.routine-progress-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.routine-problem {
+  margin-block: 0.75rem;
 }
 
 .routine-part {
@@ -104,14 +96,12 @@
   white-space: pre-line;
 }
 
-.routine-current button {
-  inline-size: 100%;
+.routine-current .routine-action {
+  display: grid;
   margin-block-start: 0.75rem;
-  background: var(--fd-orchard-accent);
-  color: var(--fd-orchard-on-accent);
 }
 
-.routine-panel button:is(:disabled, [aria-disabled="true"]) {
+.routine-panel .rewards-progress button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.65;
   cursor: default;
 }
@@ -121,16 +111,10 @@
   border-inline-start: 3px solid var(--fd-orchard-line);
 }
 
-.routine-next p,
-.routine-finished li p {
+.routine-next p {
   margin: 0;
 }
 
-.routine-finished li {
-  padding-block: 0.3rem;
-  border-block-end: 1px solid var(--fd-orchard-line);
-}
-
-.routine-panel [role="alert"] {
+.routine-panel .rewards-progress [role="alert"] {
   color: var(--fd-orchard-warning);
 }

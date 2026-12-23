@@ -716,12 +716,15 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await routine.getByRole("button", { name: ada.name, exact: true }).tap();
   expect((await personalRead).ok()).toBe(true);
 
-  const mark = routine.getByRole("button", { name: `Mark ${first.title} done` });
-  const markNext = routine.getByRole("button", { name: `Mark ${next.title} done` });
+  const mark = routine.getByRole("button", { name: `Mark done: ${first.title}` });
+  const markNext = routine.getByRole("button", { name: `Mark done: ${next.title}` });
   await expect(mark).toBeEnabled();
   await expect(routine.getByText(next.title, { exact: true })).toBeVisible();
   await expect(routine.getByText(shared.title, { exact: true })).toHaveCount(0);
-  await expect(routine.getByText("0 of 3 finished")).toBeVisible();
+  await expect(routine.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuetext",
+    "0 of 3 finished",
+  );
   expect(await routine.evaluate((panel) => panel.scrollWidth)).toBeLessThanOrEqual(
     await routine.evaluate((panel) => panel.clientWidth),
   );
@@ -760,7 +763,10 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   }
 
   await expect(markNext).toBeEnabled();
-  await expect(routine.getByText("1 of 3 finished")).toBeVisible();
+  await expect(routine.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuetext",
+    "1 of 3 finished",
+  );
   expect(writes).toBe(1);
 
   const undo = routine.getByRole("button", { name: `Undo ${first.title} (Morning)`, exact: true });
@@ -785,7 +791,10 @@ test("runs today's ordered personal steps with safe completion and live undo", a
   await routine.getByRole("button", { name: "Change person" }).tap();
   await routine.getByRole("button", { name: max.name, exact: true }).tap();
   await expect(mark).toBeEnabled();
-  await expect(routine.getByText("0 of 3 finished")).toBeVisible();
+  await expect(routine.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuetext",
+    "0 of 3 finished",
+  );
 
   await board.press("Enter");
   await expect(board).toBeFocused();
@@ -856,7 +865,7 @@ test("requires a fresh routine action when the displayed revisions change", asyn
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name: "Today", exact: true });
 
-  const mark = routine.getByRole("button", { name: `Mark ${title} done` });
+  const mark = routine.getByRole("button", { name: `Mark done: ${title}` });
   const undo = routine.getByRole("button", { name: `Undo ${title} (Morning)`, exact: true });
   const changed = routine.getByRole("alert").filter({ hasText: "Your steps changed." });
   const firstRead = page.waitForResponse(`${origin}/api/task-routine?*`);
@@ -1663,8 +1672,8 @@ test("does not complete the next routine step under a held Mark done", async ({
 
   await routine.getByRole("button", { name: "Ada", exact: true }).tap();
   const url = (await personal).url();
-  const first = routine.getByRole("button", { name: "Mark Get dressed done" });
-  const next = routine.getByRole("button", { name: "Mark Brush teeth done" });
+  const first = routine.getByRole("button", { name: "Mark done: Get dressed" });
+  const next = routine.getByRole("button", { name: "Mark done: Brush teeth" });
   const writes: string[] = [];
   page.on("request", (sent) => {
     if (sent.url().startsWith(`${api}/task-completions?`)) writes.push(sent.method());
@@ -1689,7 +1698,10 @@ test("does not complete the next routine step under a held Mark done", async ({
   expect(read(await (await request.get(url)).json()).current?.occurrence.taskId).toBe("step-1");
   expect(writes).toEqual([]);
   await next.tap();
-  await expect(routine.getByText("2 of 2 finished")).toBeVisible();
+  await expect(routine.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuetext",
+    "2 of 2 finished",
+  );
   expect(writes).toEqual(["PUT"]);
 });
 
@@ -1747,7 +1759,7 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
     expect(action.y + action.height).toBeLessThanOrEqual(panel.y);
   };
 
-  const done = routine.getByRole("button", { name: "Mark Water herbs done" });
+  const done = routine.getByRole("button", { name: "Mark done: Water herbs" });
   await expectAboveStreak(done);
   await done.tap();
   await expect(personal.getByText("Qualified")).toBeVisible();
@@ -1852,7 +1864,7 @@ test.describe("timed routine steps", () => {
       await release.promise;
       await route.continue();
     });
-    const mark = page.getByRole("button", { name: "Mark Fill the bowl done" });
+    const mark = page.getByRole("button", { name: "Mark done: Fill the bowl" });
 
     try {
       await page.getByRole("tab", { name: "My routine" }).click();
@@ -1860,21 +1872,21 @@ test.describe("timed routine steps", () => {
       await page.getByRole("button", { name: "Ada", exact: true }).press("Enter");
       await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
       await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
-      await expect(mark).toBeDisabled();
+      await expect(mark.locator("..")).toHaveAttribute("data-completion-action", /,true\]$/u);
       await mark.press("Enter");
       expect(completions).toHaveLength(0);
     } finally {
       release.resolve();
     }
 
-    await expect(mark).toBeEnabled();
+    await expect(mark.locator("..")).toHaveAttribute("data-completion-action", /,false\]$/u);
     expect(completions).toHaveLength(0);
     await mark.press("Enter");
     await expect(page.getByText("Morning · 10:45 AM · Done")).toBeVisible();
     await expect(page.getByText("Do now · 5:30 PM")).toBeVisible();
     await expect(page.getByText("Up next · Anytime")).toBeVisible();
     const undo = page.getByRole("button", { name: "Undo Fill the bowl (Morning · 10:45 AM)" });
-    await expect(undo).toBeEnabled();
+    await expect(undo.locator("..")).toHaveAttribute("data-completion-action", /,false\]$/u);
     expect(completions).toHaveLength(1);
     await undo.press("Enter");
     await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();

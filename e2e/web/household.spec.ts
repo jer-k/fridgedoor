@@ -2878,7 +2878,7 @@ test.describe("Wall idle return", () => {
     await openPage(page, "Tasks");
     await routineTab.press("Enter");
     await routine.getByRole("button", { name: "Ada", exact: true }).press("Enter");
-    const mark = routine.getByRole("button", { name: "Mark Water the plants done", exact: true });
+    const mark = routine.getByRole("button", { name: "Mark done: Water the plants", exact: true });
     await expect(mark).toBeEnabled();
 
     const heldCompletion = Promise.withResolvers<void>();

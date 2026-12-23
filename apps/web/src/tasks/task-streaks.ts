@@ -2,6 +2,8 @@ import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { MemberAvatar } from "#components/member-avatar";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
 import { ReadTaskStreaks } from "#queries/task-board";
 import { Member } from "@fridgedoor/domain/members";
 import { Id } from "@fridgedoor/domain/shared";
@@ -152,6 +154,12 @@ export const TaskStreaksNoDeps = Html.component({
           );
     };
 
+    const retryButton = Button(h, {
+      label: "Retry streaks",
+      pending: retrying,
+      onPress: Message.ClickedRetry(),
+    });
+
     return h.section
       .class("task-streaks")
       .attrs({
@@ -178,16 +186,18 @@ export const TaskStreaksNoDeps = Html.component({
                 ? rows(last.streaks)
                 : h.p("Waiting for the board and server dates to match…")),
             AsyncResult.isInitial(streaks) && h.p("Loading chore streaks…"),
-            failed && h.p.attr("role", "status").children("Couldn’t load chore streaks."),
+            Alert(h, {
+              tone: "warning",
+              live: true,
+              message: failed ? "Couldn’t load chore streaks." : undefined,
+            }),
           ),
         failed &&
-          h.button
-            .class("editor-button")
-            .attr("type", "button")
-            .on("focus", Message.FocusedRetry())
-            .on("blur", Message.BlurredRetry())
-            .on("click", Message.ClickedRetry())
-            .children("Retry streaks"),
+          h.div
+            .class("task-streak-retry")
+            .on("focusin", Message.FocusedRetry())
+            .on("focusout", Message.BlurredRetry())
+            .children(retryButton),
         retrying && h.p.attr("role", "status").children("Retrying chore streaks…"),
       );
   },

@@ -83,7 +83,7 @@ it.effect("switches task panels with the keyboard while preserving the saved boa
     yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent();
     yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
     yield* play.expect(HtmlLocator.role("button", { name: "Change person" })).toBeFocused();
-    yield* play.click(HtmlLocator.role("button", { name: "Mark Brush teeth done" }));
+    yield* play.click(HtmlLocator.role("button", { name: "Mark done: Brush teeth" }));
     yield* play.expect(board).toHaveAttribute("aria-disabled", "true");
     yield* play.click(board);
     yield* play.expect(panel("My routine")).toExist();
