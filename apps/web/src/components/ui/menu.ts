@@ -75,22 +75,16 @@ const tone = (action: MenuAction<unknown>) => {
   return action.tone === "danger" ? "cursor-pointer text-danger" : "cursor-pointer text-ink";
 };
 
-/** The row that takes over when the one at `index` goes, or whatever is nearest. */
-const neighbor = (container: Element, index: number): HTMLElement | null => {
-  const next = container.children[Math.min(index, container.children.length - 1)];
-  const controls = "button:not(:disabled), a[href], input:not(:disabled), [tabindex='0']";
-
-  return (
-    next?.querySelector<HTMLElement>("[data-menu-trigger]:not(:disabled)") ??
-    next?.querySelector<HTMLElement>(controls) ??
-    container.querySelector<HTMLElement>(controls)
+/** The menu trigger of the row that takes over when the one at `index` goes. */
+const neighbor = (container: Element, index: number) =>
+  container.children[Math.min(index, container.children.length - 1)]?.querySelector<HTMLElement>(
+    "[data-menu-trigger]:not(:disabled)",
   );
-};
 
 /**
  * A menu removed with its row, such as by "Delete", would drop focus on the
  * page. This remembers where the menu sat while it had focus, and moves focus
- * to the row now there.
+ * to the menu trigger of the row now there, or else to the list itself.
  */
 const trackFocus = (root: Element) => {
   const document = root.ownerDocument;
@@ -126,21 +120,16 @@ const trackFocus = (root: Element) => {
       const active = document.activeElement;
 
       if (root.isConnected || (active !== null && active !== document.body)) return;
-      const body = remembered.findIndex(([container]) => container === document.body);
+      const place = remembered.find(([container]) => container.isConnected);
 
-      const left = remembered
-        .slice(0, body < 0 ? remembered.length : body)
-        .filter(([container]) => container.isConnected);
+      if (place === undefined) return;
+      const [nearest, index] = place;
+      const next = neighbor(nearest, index);
 
-      for (const [container, index] of left) {
-        const target = neighbor(container, index);
+      if (next) return next.focus();
 
-        if (target !== null) return target.focus();
-      }
+      if (!(nearest instanceof HTMLElement) || nearest === document.body) return;
 
-      const nearest = left[0]?.[0];
-
-      if (!(nearest instanceof HTMLElement)) return;
       nearest.tabIndex = -1;
       nearest.addEventListener("blur", () => nearest.removeAttribute("tabindex"), { once: true });
       nearest.focus();
