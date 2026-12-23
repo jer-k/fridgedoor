@@ -32,6 +32,14 @@ const panels = [
   },
 ];
 
+/** Colors the divider on every load, since a cold Vite server can reload the page. */
+const paintDivider = (page: Page) =>
+  page.addInitScript(() =>
+    addEventListener("DOMContentLoaded", () =>
+      document.documentElement.style.setProperty("--fd-orchard-line", "rgb(255, 0, 255)"),
+    ),
+  );
+
 async function settled(page: Page) {
   const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
 
@@ -94,10 +102,10 @@ for (const panel of panels) {
   for (const density of ["standard", "wall"] as const) {
     test(`keeps the ${density} ${panel.name} divider on the clipping edge`, async ({ page }) => {
       await page.setViewportSize(panel[density]);
+      await paintDivider(page);
       await page.goto(`${workbenchURL}${panel.path}?bare`);
       await page.locator("html").evaluate((element, value) => {
         element.dataset["density"] = value;
-        element.style.setProperty("--fd-orchard-line", "rgb(255, 0, 255)");
       }, density);
       await page.getByRole("button", { name: panel.opener }).click();
 
@@ -132,10 +140,8 @@ for (const panel of panels) {
 }
 
 test("draws no divider when the content fits", async ({ page }) => {
+  await paintDivider(page);
   await page.goto(`${workbenchURL}LibrarySheetExample/content?bare`);
-  await page.locator("html").evaluate((element) => {
-    element.style.setProperty("--fd-orchard-line", "rgb(255, 0, 255)");
-  });
   await page.getByRole("button", { name: "See kitchen timers" }).click();
   await settled(page);
   await expect.poll(() => paintedLine(page)).toEqual([]);
