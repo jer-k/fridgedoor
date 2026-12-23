@@ -1,0 +1,32 @@
+@property --fd-switch-motion {
+  syntax: "<time>";
+  inherits: true;
+  initial-value: 0ms;
+}
+
+@layer utilities {
+  .fd-switch {
+    transition: --fd-switch-motion 0s 500ms;
+  }
+
+  .fd-switch-track {
+    transition:
+      background-color var(--fd-switch-motion) cubic-bezier(0.23, 1, 0.32, 1),
+      border-color var(--fd-switch-motion) cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .fd-switch:active:not(:focus-visible) {
+    --fd-switch-motion: 120ms;
+    transition-delay: 0s;
+  }
+
+  .fd-switch-knob {
+    transition: background-color var(--fd-switch-motion) cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fd-switch-thumb {
+      transition: translate var(--fd-switch-motion) cubic-bezier(0.23, 1, 0.32, 1);
+    }
+  }
+}
