@@ -74,6 +74,27 @@ export const rawControlFiles = [
   "apps/web/src/weather/weather-settings.ts",
 ];
 
+/**
+ * Files that imported kit controls before the component library. Remove a
+ * file when it converts. A test fails for an entry that no longer violates,
+ * so the list only shrinks.
+ */
+export const kitControlFiles = [
+  "apps/web/src/announcements/today-announcements.ts",
+  "apps/web/src/calendar/event-editor.ts",
+  "apps/web/src/components/chore-progress-card.ts",
+  "apps/web/src/components/date-navigator.ts",
+  "apps/web/src/components/icon-button.ts",
+  "apps/web/src/components/member-picker.ts",
+  "apps/web/src/components/preparation-items.ts",
+  "apps/web/src/components/underline-tabs.ts",
+  "apps/web/src/components/view-switcher.ts",
+  "apps/web/src/display/display-settings.ts",
+  "apps/web/src/display/night-schedule-settings.ts",
+  "apps/web/src/display/screensaver-settings.ts",
+  "apps/web/src/kitchen-timers/kitchen-timers.ts",
+];
+
 export default defineConfig({
   categories: {
     correctness: "error",
@@ -112,6 +133,12 @@ export default defineConfig({
       files: rawControlFiles,
       rules: {
         "fridgedoor/no-raw-controls": "off",
+      },
+    },
+    {
+      files: kitControlFiles,
+      rules: {
+        "fridgedoor/no-kit-controls": "off",
       },
     },
     {
@@ -260,6 +287,7 @@ export default defineConfig({
   rules: {
     "fridgedoor/no-arbitrary-tailwind": "error",
     "fridgedoor/no-inline-comments": "error",
+    "fridgedoor/no-kit-controls": "error",
     "fridgedoor/no-library-restyle": "error",
     "fridgedoor/no-package-color-literals": "error",
     "fridgedoor/no-package-ui-imports": "error",
