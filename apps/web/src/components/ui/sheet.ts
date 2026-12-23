@@ -1,7 +1,12 @@
 import { Effect, Queue, Schema, Stream } from "effect";
 import { Mount, UiSchema, View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Drawer as KitDrawer, type ButtonElement, type DialogInteraction } from "effect/ui/kit";
+import {
+  Drawer as KitDrawer,
+  Form,
+  type ButtonElement,
+  type DialogInteraction,
+} from "effect/ui/kit";
 import { buttonClasses } from "./internal/button-look.ts";
 import {
   isInstant,
@@ -66,6 +71,8 @@ export type SheetOptions<M, RC, RA, RT> = {
   readonly description?: string | undefined;
   /** Sent for Escape, an outside press, Android back, a swipe and close buttons. */
   readonly onClose: NoInfer<M>;
+  /** Sent when the form is submitted, with Enter or a submit button. */
+  readonly onSubmit?: NoInfer<M> | undefined;
   readonly children: ReadonlyArray<View.Input<M, RC>>;
   /** Buttons that stay at the bottom. The header already has a close button. */
   readonly actions?: ((close: SheetPart<M>) => ReadonlyArray<View.Input<M, RA>>) | undefined;
@@ -73,6 +80,8 @@ export type SheetOptions<M, RC, RA, RT> = {
   readonly triggerId?: string | null | undefined;
   /** How a trigger drawn elsewhere was pressed, so touch opens no keyboard. */
   readonly openMethod?: DialogInteraction | null | undefined;
+  /** For editors, where a stray press must not close the sheet. */
+  readonly keepOpenOnOutsidePress?: boolean | undefined;
   /**
    * Initial focus goes to the title, since a sheet is mostly read. Pass `false`
    * to focus the first control, which is the close button.
@@ -89,14 +98,17 @@ export type SheetOptions<M, RC, RA, RT> = {
 
 /**
  * A panel from the edge of the screen, for something to look at or work through
- * while keeping your place, such as an event's details, filters or timers. It
- * can be swiped away. For one focused task with a Save, use `Dialog`.
+ * while keeping your place, such as an event's details, filters, timers or an
+ * editor. It can be swiped away. With `onSubmit` it is a form. Its title and
+ * actions stay in place while the content scrolls above an on-screen keyboard,
+ * except on a very short screen, where the actions scroll with the content.
+ * For one short, focused task, use `Dialog`.
  */
 export const Sheet = <M, RC = never, RA = never, RT = never>(
   h: Html.H<M>,
   options: SheetOptions<M, RC, RA, RT>,
 ): View.Node<M, RC | RA | RT> => {
-  const { actions, description, id, onClose, onOpen, trigger } = options;
+  const { actions, description, id, onClose, onOpen, onSubmit, trigger } = options;
 
   return SheetFrame(h, {
     key: id,
@@ -109,6 +121,7 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
           triggerId: options.triggerId,
           openMethod: options.openMethod,
           swipeDirection: sheet.edge,
+          disablePointerDismissal: options.keepOpenOnOutsidePress,
           forceRenderBackdrop: true,
         },
         onEmit: {
@@ -130,6 +143,50 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
             ),
           );
 
+          const content = [
+            h.div
+              .class(
+                "fd-sheet-grabber mx-auto mt-2 hidden h-1 w-10 flex-none rounded-pill bg-line max-sm:block",
+              )
+              .attr("aria-hidden", "true"),
+            h.div.class("fd-sheet-header flex flex-none items-start gap-3 px-5 pt-4 pb-3").children(
+              drawer
+                .content(h.div.class("flex min-w-0 flex-1 flex-col gap-1 self-center"))
+                .children(
+                  drawer
+                    .title(
+                      options.focusTitle === false
+                        ? heading
+                        : drawer.initialFocus(heading.attr("tabindex", "-1")),
+                    )
+                    .attr("dir", "auto")
+                    .children(options.title),
+                  description !== undefined &&
+                    drawer
+                      .description(h.p.class("m-0 text-muted wrap-anywhere"))
+                      .attr("dir", "auto")
+                      .children(description),
+                ),
+              close
+                .attr("type", "button")
+                .attr("aria-label", "Close")
+                .children(Icon(h, { icon: x })),
+            ),
+            drawer
+              .content(
+                h.div.class(
+                  "fd-dialog-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3",
+                ),
+              )
+              .children(...options.children),
+            actions !== undefined &&
+              h.div
+                .class(
+                  "fd-sheet-footer flex flex-none flex-wrap justify-end gap-3 px-5 pt-3 pb-5 max-sm:*:min-w-fit max-sm:*:flex-1 max-sm:*:basis-0",
+                )
+                .children(...actions(drawer.close)),
+          ];
+
           return h.div.class("contents").children(
             trigger?.(drawer.trigger),
             drawer.portal(h.div)?.children(
@@ -148,53 +205,24 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
                         .attr("data-instant", instant),
                     )
                     .children(
-                      sheet.frame(h.div.class("flex min-h-0 flex-1 flex-col")).children(
-                        h.div
-                          .class(
-                            "fd-sheet-grabber mx-auto mt-2 hidden h-1 w-10 flex-none rounded-pill bg-line max-sm:block",
-                          )
-                          .attr("aria-hidden", "true"),
-                        h.div
-                          .class("fd-sheet-header flex flex-none items-start gap-3 px-5 pt-4 pb-3")
-                          .children(
-                            drawer
-                              .content(
-                                h.div.class("flex min-w-0 flex-1 flex-col gap-1 self-center"),
-                              )
-                              .children(
-                                drawer
-                                  .title(
-                                    options.focusTitle === false
-                                      ? heading
-                                      : drawer.initialFocus(heading.attr("tabindex", "-1")),
-                                  )
-                                  .attr("dir", "auto")
-                                  .children(options.title),
-                                description !== undefined &&
-                                  drawer
-                                    .description(h.p.class("m-0 text-muted wrap-anywhere"))
-                                    .attr("dir", "auto")
-                                    .children(description),
-                              ),
-                            close
-                              .attr("type", "button")
-                              .attr("aria-label", "Close")
-                              .children(Icon(h, { icon: x })),
-                          ),
-                        drawer
-                          .content(
-                            h.div.class(
-                              "fd-dialog-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3",
-                            ),
-                          )
-                          .children(...options.children),
-                        actions !== undefined &&
-                          h.div
-                            .class(
-                              "fd-sheet-footer flex flex-none flex-wrap justify-end gap-3 px-5 pt-3 pb-5 max-sm:*:min-w-fit max-sm:*:flex-1 max-sm:*:basis-0",
-                            )
-                            .children(...actions(drawer.close)),
-                      ),
+                      sheet
+                        .frame(h.div.class("fd-sheet-frame flex min-h-0 flex-1 flex-col"))
+                        .children(
+                          onSubmit === undefined
+                            ? content
+                            : Form(h, {
+                                key: id,
+                                onEmit: { Submitted: () => onSubmit },
+                                view: (form) =>
+                                  form
+                                    .root(
+                                      h.form.class(
+                                        "fd-sheet-form m-0 flex min-h-0 flex-1 flex-col",
+                                      ),
+                                    )
+                                    .children(...content),
+                              }),
+                        ),
                     ),
                 ),
             ),

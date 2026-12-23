@@ -19,6 +19,8 @@ export const sheetKinds = [
   "content",
   "long",
   "form",
+  "editor",
+  "rename",
   "longTitle",
   "refuses",
   "nested",
@@ -35,6 +37,7 @@ const Message = UiSchema.TaggedEnum({
   PressedElsewhere: { method: DialogInteraction },
   ClosedSheet: {},
   RefusedClose: {},
+  SubmittedSheet: {},
   StoppedTimers: {},
   OpenedRemoval: {},
   ClosedRemoval: {},
@@ -49,6 +52,8 @@ const model = Schema.Struct({
   removal: Schema.Boolean,
   closed: Schema.Int,
   refused: Schema.Int,
+  submitted: Schema.Boolean,
+  saved: Schema.Int,
   filters: Schema.Record(Schema.String, Schema.String),
 });
 
@@ -60,6 +65,8 @@ const init = (): Model => ({
   removal: false,
   closed: 0,
   refused: 0,
+  submitted: false,
+  saved: 0,
   filters: {},
 });
 
@@ -68,6 +75,8 @@ const names: Record<Kind, string> = {
   content: "See kitchen timers",
   long: "See party plan",
   form: "Filter chores",
+  editor: "Edit swim lesson",
+  rename: "Rename list",
   longTitle: "See long title",
   refuses: "See running timers",
   nested: "See dinner plan",
@@ -149,6 +158,81 @@ const form = (h: Html.H<Message>, filters: Model["filters"]) => [
   ...packing.slice(0, 8).map((item) => text(h, item)),
 ];
 
+/** The values each editor starts with. Its required field is last. */
+const drafts = {
+  editor: { title: "Swim lesson", place: "Lakeside pool", bring: "Goggles and a towel" },
+  rename: { name: "Weekend shop" },
+};
+
+const draft = (filters: Model["filters"], name: string, initial: string) =>
+  filters[name] ?? initial;
+
+const required = (
+  h: Html.H<Message>,
+  state: Model,
+  name: string,
+  label: string,
+  initial: string,
+) => {
+  const value = draft(state.filters, name, initial);
+
+  return Field(h, {
+    key: `sheet-${name}`,
+    label,
+    error:
+      state.submitted && value.trim() === "" ? "Write something here before saving." : undefined,
+    control: (field) => Input(h, { field, value, onInput: edited(name), enterKey: "done" }),
+  });
+};
+
+const editorFields = (h: Html.H<Message>, state: Model) => [
+  Field(h, {
+    key: "sheet-title",
+    label: "Title",
+    control: (field) =>
+      Input(h, {
+        field,
+        value: draft(state.filters, "title", drafts.editor.title),
+        onInput: edited("title"),
+      }),
+  }),
+  Field(h, {
+    key: "sheet-place",
+    label: "Where",
+    control: (field) =>
+      Input(h, {
+        field,
+        value: draft(state.filters, "place", drafts.editor.place),
+        onInput: edited("place"),
+      }),
+  }),
+  Field(h, {
+    key: "sheet-driver",
+    label: "Who drives",
+    kind: "popup",
+    control: (field) =>
+      Select(h, {
+        field,
+        value: state.filters.driver ?? "Everyone",
+        options: people,
+        onSelect: edited("driver"),
+      }),
+  }),
+  Field(h, {
+    key: "sheet-note",
+    label: "Note",
+    optional: true,
+    control: (field) =>
+      Textarea(h, { field, value: state.filters.note ?? "", onInput: edited("note") }),
+  }),
+  required(h, state, "bring", "What to bring", drafts.editor.bring),
+];
+
+const save = (h: Html.H<Message>) => (close: Close) => [
+  Button(h, { key: "cancel", label: "Cancel", part: close }),
+  Button(h, { key: "save", label: "Save", variant: "primary", type: "submit" }),
+];
+
 const done = (h: Html.H<Message>) => (close: Close) => [
   Button(h, { label: "Done", variant: "primary", part: close }),
 ];
@@ -201,6 +285,19 @@ const sheet = (h: Html.H<Message>, kind: Kind, state: Model) => {
         title: "Filter chores",
         children: form(h, state.filters),
         actions: done(h),
+      });
+    case "editor":
+    case "rename":
+      return Sheet(h, {
+        ...opener,
+        title: kind === "editor" ? "Swim lesson" : "Rename list",
+        onSubmit: Message.SubmittedSheet(),
+        keepOpenOnOutsidePress: true,
+        children:
+          kind === "editor"
+            ? editorFields(h, state)
+            : [required(h, state, "name", "List name", drafts.rename.name)],
+        actions: save(h),
       });
     case "longTitle":
       return Sheet(h, {
@@ -290,7 +387,15 @@ export const LibrarySheetExample = Html.component({
 }).make({
   init,
   update: {
-    OpenedSheet: ($, { kind }) => $.evolve({ open: kind, refused: 0, filters: {} }),
+    OpenedSheet: ($, { kind }) =>
+      $.evolve({ open: kind, refused: 0, submitted: false, filters: {} }),
+    SubmittedSheet: ($) => {
+      const required = $.model.open === "rename" ? "name" : "bring";
+
+      return $.model.filters[required]?.trim() === ""
+        ? $.evolve({ submitted: true })
+        : $.evolve({ open: null, saved: $.model.saved + 1 });
+    },
     PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method }),
     ClosedSheet: ($) => $.evolve({ open: null, closed: $.model.closed + 1 }),
     RefusedClose: ($) => $.evolve({ refused: $.model.refused + 1 }),
@@ -302,7 +407,8 @@ export const LibrarySheetExample = Html.component({
   },
   view: (h, state) => {
     const { kind } = h.props;
-    const output = h.output(`Closed: ${state.closed}, refused: ${state.refused}`);
+    const saved = state.saved > 0 ? `, saved: ${state.saved}` : "";
+    const output = h.output(`Closed: ${state.closed}, refused: ${state.refused}${saved}`);
     const draw = (each: Kind) => sheet(h, each, state);
 
     return kind === undefined
@@ -311,6 +417,7 @@ export const LibrarySheetExample = Html.component({
           .children(
             ShowcaseRow(h, "Reading", draw("details"), draw("content"), draw("long")),
             ShowcaseRow(h, "Working through", draw("form"), draw("refuses"), draw("nested")),
+            ShowcaseRow(h, "Editing", draw("editor"), draw("rename")),
             ShowcaseRow(h, "Long text and direction", draw("longTitle"), draw("rtl")),
             ShowcaseRow(h, "Trigger drawn elsewhere", draw("elsewhere")),
             output,
@@ -328,6 +435,8 @@ export const sheetExamples = {
   content: { props: { kind: "content" } },
   long: { props: { kind: "long" } },
   form: { props: { kind: "form" } },
+  editor: { props: { kind: "editor" } },
+  rename: { props: { kind: "rename" } },
   longTitle: { props: { kind: "longTitle" } },
   refuses: { props: { kind: "refuses" } },
   nested: { props: { kind: "nested" } },

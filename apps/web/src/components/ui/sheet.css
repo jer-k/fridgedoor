@@ -128,4 +128,31 @@
       padding-block: calc(var(--fd-ui-spacing) * 1.5) calc(var(--fd-ui-spacing) * 2);
     }
   }
+
+  @container fd-sheet (height < 16rem) {
+    .fd-sheet-frame:has(.fd-sheet-footer) {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-padding-block-start: calc(var(--fd-orchard-target-size) + var(--fd-ui-spacing) * 3);
+    }
+
+    .fd-sheet-frame:has(.fd-sheet-footer) :is(.fd-sheet-form, .fd-dialog-body) {
+      flex: none;
+    }
+
+    .fd-sheet-frame:has(.fd-sheet-footer) .fd-dialog-body {
+      overflow: visible;
+    }
+
+    .fd-sheet-frame:has(.fd-sheet-footer) .fd-dialog-body::after {
+      content: none;
+    }
+
+    .fd-sheet-frame:has(.fd-sheet-footer) .fd-sheet-header {
+      position: sticky;
+      z-index: 1;
+      inset-block-start: 0;
+      background: var(--fd-orchard-surface);
+    }
+  }
 }

@@ -153,6 +153,34 @@ describe("Sheet in a document", () => {
     }),
   );
 
+  it.effect("keeps an editor open on an outside press, not on Escape", () =>
+    Effect.gen(function* () {
+      const page = yield* mount("rename");
+
+      yield* page.press(page.button("Rename list"));
+      yield* page.outside;
+      expect(page.output()).toBe("Closed: 0, refused: 0");
+      yield* page.escape;
+      expect(page.output()).toBe("Closed: 1, refused: 0");
+    }),
+  );
+
+  it.effect("is a form only with onSubmit, which its submit button sends", () =>
+    Effect.gen(function* () {
+      const page = yield* mount("rename");
+
+      yield* page.press(page.button("Rename list"));
+      expect(page.dialog()?.querySelectorAll("form")).toHaveLength(1);
+      yield* page.press(page.button("Save"));
+      expect(page.output()).toBe("Closed: 0, refused: 0, saved: 1");
+
+      const reading = yield* mount("details");
+
+      yield* reading.press(reading.button("See piano lesson"));
+      expect(reading.dialog()?.querySelector("form")).toBeNull();
+    }),
+  );
+
   it.effect("keeps a touch on a field or slider from swiping, only while it lasts", () =>
     Effect.gen(function* () {
       const page = yield* mount("form");
