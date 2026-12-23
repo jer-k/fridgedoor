@@ -120,7 +120,7 @@ export const CardShowcase = Html.component({
       ShowcaseRow(h, "With and without a title"),
       pair(
         h,
-        Card(h, { title: "Tonight", headingLevel: 4, children: lines(h, chores) }),
+        Card(h, { title: "Tonight", headingLevel: 3, children: lines(h, chores) }),
         Card(h, { children: lines(h, ["Bins go out on Thursday."]) }),
       ),
       ShowcaseRow(h, "With an action, beside a shorter card"),
@@ -128,7 +128,7 @@ export const CardShowcase = Html.component({
         h,
         Card(h, {
           title: "This week’s dinners",
-          headingLevel: 4,
+          headingLevel: 3,
           action: edit("Edit dinners"),
           children: lines(h, [
             "Monday · Tacos",
@@ -137,20 +137,20 @@ export const CardShowcase = Html.component({
             "Thursday · Vegetable soup and fresh bread",
           ]),
         }),
-        Card(h, { title: "Notes", headingLevel: 4, children: lines(h, ["Buy stamps."]) }),
+        Card(h, { title: "Notes", headingLevel: 3, children: lines(h, ["Buy stamps."]) }),
       ),
       ShowcaseRow(h, "Long and unbroken titles in 320px"),
       narrow(
         h,
         Card(h, {
           title: longTitle,
-          headingLevel: 4,
+          headingLevel: 3,
           action: edit("Edit visit list"),
           children: lines(h, ["Make up the spare bed."]),
         }),
         Card(h, {
           title: unbrokenTitle,
-          headingLevel: 4,
+          headingLevel: 3,
           action: edit("Edit rota"),
           children: lines(h, [unbrokenTitle]),
         }),

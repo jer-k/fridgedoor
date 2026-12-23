@@ -10,7 +10,7 @@
 
 .fd-library > h1,
 .fd-library__group > h2,
-.fd-library__section > h3,
+.fd-library__section > h2,
 .fd-library__types p,
 .fd-library > nav ul,
 .fd-library__tiles {
@@ -25,7 +25,7 @@
 
 .fd-library > h1,
 .fd-library__group > h2,
-.fd-library__section > h3,
+.fd-library__section > h2,
 .fd-library__serif {
   font-family: var(--fd-orchard-heading-font);
   font-weight: 560;
@@ -44,7 +44,7 @@
   line-height: 1.08;
 }
 
-.fd-library__section > h3 {
+.fd-library__section > h2 {
   font-size: var(--fd-ui-text-subtitle);
   letter-spacing: -0.02em;
   line-height: 1.2;
