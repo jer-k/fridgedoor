@@ -1,7 +1,7 @@
 import { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-const base = "box-border m-0 flex w-full min-w-0 flex-col gap-6 pt-4 wrap-break-word";
+const base = "box-border mx-auto my-0 flex w-full min-w-0 flex-col gap-6 pt-4 wrap-break-word";
 
 const widths = {
   full: "",
@@ -20,7 +20,7 @@ export type PageOptions<Header, Children> = {
   readonly header: Header;
   /**
    * `full`, the default, uses all the width it is given. `reading` keeps
-   * forms and prose to a comfortable line length at the start edge.
+   * forms and prose to a comfortable line length, centered.
    */
   readonly width?: PageWidth | undefined;
   /** Sections and cards, one below the other. A `false`, `null` or `undefined` one leaves no gap. */
