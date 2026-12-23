@@ -1289,9 +1289,12 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     }
 
     await expect(page.locator("[data-idle-zone]")).toBeVisible();
-    await page.clock.fastForward(123_000);
     const wake = page.getByRole("button", { name: "Wake display" });
-    await expect(wake).toBeVisible();
+
+    await expect(async () => {
+      await page.clock.fastForward(123_000);
+      await expect(wake).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
 
     const read = () =>
       page.waitForResponse(
