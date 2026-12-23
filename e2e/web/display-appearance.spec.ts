@@ -74,10 +74,12 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
 
     await page.route("**/api/changes", (route) => route.abort());
     const appearanceUrl = `${endpoint}/appearance`;
+    let awaitingRetry = false;
+
     await page.route(appearanceUrl, async (route) => {
-      const clicked = await page.evaluate(
-        () => document.documentElement.dataset["appearanceRetried"],
-      );
+      const clicked =
+        awaitingRetry &&
+        (await page.evaluate(() => document.documentElement.dataset["appearanceRetried"]));
 
       return clicked === "true" ? route.continue() : route.abort();
     });
@@ -97,6 +99,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
         { once: true },
       );
     });
+    awaitingRetry = true;
 
     const recovered = page.waitForResponse(
       (response) => response.request().method() === "GET" && response.url().endsWith(appearanceUrl),
