@@ -2,12 +2,17 @@ import { Event } from "@fridgedoor/calendar/model";
 import { CalendarStore, calendarTables, selectIds } from "@fridgedoor/calendar/sql";
 import { InvalidCalendarRequest } from "@fridgedoor/domain/calendar";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
-import type { Departure, EventTravel, OccurrenceQuery } from "@fridgedoor/domain/calendar";
+import type {
+  Departure,
+  EventReminderException,
+  EventTravel,
+  OccurrenceQuery,
+} from "@fridgedoor/domain/calendar";
 import { Context, Effect, Layer, Predicate, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { SqlClient, Statement } from "effect/sql";
 import { CalendarNamespace } from "../database.ts";
-import { eventTravelTable } from "../migrations/index.ts";
+import { eventReminderExceptionsTable, eventTravelTable } from "../migrations/index.ts";
 import { HouseholdChanges } from "../changes/household-changes.ts";
 
 interface TravelRow {
@@ -51,6 +56,16 @@ const makeTravelService = Effect.gen(function* () {
   const names = yield* calendarTables({ tablePrefix: namespace }).pipe(Effect.orDie);
   const events = sql(names.events);
   const travel = sql(eventTravelTable);
+  const exceptions = sql(eventReminderExceptionsTable);
+
+  const lockEvent = Effect.fnUntraced(function* ({ calendarId, uid }: EventKey) {
+    const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
+
+    const [event] = yield* sql`SELECT uid FROM ${events}
+      WHERE calendar_id = ${calendarId} AND uid = ${uid} ${lock}`;
+
+    if (event === undefined) return yield* new NotFound({ id: uid });
+  });
 
   const read = Effect.fn(function* ({ calendarId, uid }: EventKey) {
     const [row] = yield* sql<TravelRow>`
@@ -69,13 +84,7 @@ const makeTravelService = Effect.gen(function* () {
 
   const set = Effect.fn(function* (key: EventKey, request: typeof EventTravel.Type) {
     const { calendarId, uid } = key;
-    const lock = sql.onDialectOrElse({ pg: () => sql`FOR UPDATE`, orElse: () => sql`` });
-
-    const [event] = yield* sql`
-      SELECT uid FROM ${events} WHERE calendar_id = ${calendarId} AND uid = ${uid} ${lock}
-    `;
-
-    if (event === undefined) return yield* new NotFound({ id: uid });
+    yield* lockEvent(key);
 
     const row = yield* read(key);
     const current = toSetting(row);
@@ -115,6 +124,83 @@ const makeTravelService = Effect.gen(function* () {
 
     return { travelMinutes, version, eventVersion: current.eventVersion };
   }, sql.withTransaction);
+
+  const readException = Effect.fnUntraced(function* ({ calendarId, uid }: EventKey) {
+    const [row] = yield* sql<{
+      data: string;
+      event_version: string;
+      allowed: boolean | number | null;
+      version: string | null;
+      previous_version: string | null;
+    }>`
+      SELECT e.data, e.version AS event_version, x.allowed, x.version, x.previous_version
+      FROM ${events} e LEFT JOIN ${exceptions} x
+        ON x.namespace = ${namespace} AND x.calendar_id = e.calendar_id AND x.uid = e.uid
+      WHERE e.calendar_id = ${calendarId} AND e.uid = ${uid}
+    `;
+
+    if (row === undefined) return yield* new NotFound({ id: uid });
+
+    return {
+      current: {
+        allowed: Boolean(row.allowed),
+        version: row.version,
+        eventVersion: row.event_version,
+      },
+      data: row.data,
+      previousVersion: row.previous_version,
+    };
+  });
+
+  const getReminderException = (key: EventKey) =>
+    readException(key).pipe(Effect.map(({ current }) => current));
+
+  const setReminderException = Effect.fnUntraced(function* (
+    key: EventKey,
+    request: typeof EventReminderException.Type,
+  ) {
+    yield* lockEvent(key);
+
+    const { calendarId, uid } = key;
+    const { current, data, previousVersion } = yield* readException(key);
+    const { allowed } = request;
+
+    if (request.eventVersion !== current.eventVersion) return yield* new Conflict({ id: uid });
+
+    if (
+      allowed === current.allowed &&
+      (request.version === current.version || request.version === previousVersion)
+    )
+      return current;
+
+    if (request.version !== current.version) return yield* new Conflict({ id: uid });
+
+    if (allowed) {
+      const master = readEvent(data);
+
+      if (Predicate.isTagged(master.start, "Date") || master.status === "cancelled")
+        return yield* new InvalidCalendarRequest({
+          message: "A reminder exception requires an active timed event",
+        });
+    }
+
+    const version = SecureRandom.uuidV4Unsafe();
+
+    yield* sql`
+      INSERT INTO ${exceptions} (namespace, calendar_id, uid, allowed, version, previous_version)
+      VALUES (${namespace}, ${calendarId}, ${uid}, ${Number(allowed)} <> 0, ${version}, ${current.version})
+      ON CONFLICT (namespace, calendar_id, uid) DO UPDATE SET
+        allowed = excluded.allowed, version = excluded.version, previous_version = excluded.previous_version
+    `;
+    yield* notify;
+
+    return { allowed, version, eventVersion: current.eventVersion };
+  }, sql.withTransaction);
+
+  const allowedReminderSeries = sql<EventKey>`
+    SELECT calendar_id AS "calendarId", uid FROM ${exceptions}
+    WHERE namespace = ${namespace} AND allowed
+  `;
 
   const departures = Effect.fn(function* (
     query: typeof OccurrenceQuery.Type,
@@ -213,10 +299,17 @@ const makeTravelService = Effect.gen(function* () {
     return result.sort((a, b) => Temporal.Instant.compare(a.departureInstant, b.departureInstant));
   });
 
-  return { get, set, departures };
+  return {
+    get,
+    set,
+    getReminderException,
+    setReminderException,
+    allowedReminderSeries,
+    departures,
+  };
 });
 
-/** Travel minutes for events and the departure times they produce. */
+/** Household event settings and the departure times derived from travel minutes. */
 export class TravelService extends Context.Service<
   TravelService,
   Effect.Success<typeof makeTravelService>

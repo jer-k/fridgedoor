@@ -8,7 +8,7 @@ description: Model-check reminder actions, eligibility, occurrence identity, and
 Reminder writes are conditional on the settings revision and the last action
 on that display and reminder. An operation ID addresses a durable receipt.
 The inbox projects current calendar, travel and chore data together with
-those actions. See the [reminders contract](../../../docs/reminders.md).
+those actions. During quiet hours, an otherwise actionable item may pass by its enabled type or its event series. Read and action admission share the same check. See the [reminders contract](../../../docs/reminders.md).
 
 ## What is verified
 
@@ -29,6 +29,27 @@ those actions. See the [reminders contract](../../../docs/reminders.md).
 | `InboxRetry`        | The retried request uses the original display, item, version, action and operation ID. Changing display remounts the inbox.    | A lost response can cause a new write or change another display.                   | `new-retry-id` allocates an ID on retry. `reuse-other-display` retains the retry after rebinding.                   |
 | `InboxExclusion`    | A pending or unconfirmed action blocks another new action.                                                                     | A second tap writes while the first result is unknown.                             | `allow-overlap` bypasses the input guard.                                                                           |
 | `InboxPause`        | Dim and screensaver preserve a same-display retry, including one whose row changed during a poll.                              | A display wakes with the action's result still unknown and no retry.               | `forget-on-pause` drops the unconfirmed attempt.                                                                    |
+
+`Exceptions.cfg` checks both admission paths with independent type and series
+flags. A series exception applies to an upcoming event or a departure. The
+model assumes source and disposition checks already ran.
+
+| Property            | `Broken`            | Injected fault in the shipped service                            |
+| ------------------- | ------------------- | ---------------------------------------------------------------- |
+| `ReadType`          | `read-type`         | Ignore the display’s type allowance only on reads.               |
+| `ReadEvent`         | `read-event`        | Ignore the event flags only on reads.                            |
+| `ActType`           | `act-type`          | Ignore type allowances only when checking fresh actions.         |
+| `ActEvent`          | `act-event`         | Ignore event flags only when checking fresh actions.             |
+| `QuietGate`         | `allow-quiet`       | Skip quiet-hour filtering on ordinary reads and action checks.   |
+| `DisabledGate`      | `allow-disabled`    | Project departures even when Time to leave is disabled.          |
+| `AwakeGate`         | `suppress-awake`    | Apply allowance filtering to ordinary reads outside quiet hours. |
+| `TypeNeedsSchedule` | `allow-unscheduled` | Keep applying saved type allowances when quiet hours are off.    |
+
+Each temporary source change failed **preserves old settings and uses both
+quiet exceptions for reads and actions** on SQLite and PostgreSQL. This
+HTTP replay covers migration defaults, both allowances, disabled types,
+blocked and accepted actions, stable departure identity and toggling the
+quiet-hours schedule off and back on.
 
 `ReminderActions` separates the tab capture, the service's eligibility
 check and admission under the settings lock. `Actions` explores two
@@ -65,6 +86,7 @@ invariant removed must exhaust with an empty queue.
 | Visibility |          20,480 |          0.166 |
 | Sources    |          10,560 |          0.155 |
 | Inbox      |           1,040 |          0.035 |
+| Exceptions |             193 |          <0.01 |
 
 The SQL conformance trace records actual settings revisions, action
 versions, receipts and publication counts. The browser trace records
@@ -231,6 +253,6 @@ inbox replay. The production source was restored between runs.
 The fingerprint covers the reminder domain schema, HTTP handlers, migrations,
 projection and store, the calendar and task inputs, travel revision, household
 zone, app shell, reminder UI and query code. Re-run the model, replays and
-conformance before updating it. No files covered by another suite changed.
+conformance before updating it. The wall suite also covers the browser wake path.
 
-**Covered fingerprint:** `sha256:6212844315fd2dc0c337b65f130e61a8898b416d82c565887b694a2d2d806b4e`
+**Covered fingerprint:** `sha256:7e9d0ee1216bf38d76761b45d0eecbf008229b9aa41f8a0526b6ea02c7fdca3a`

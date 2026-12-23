@@ -110,8 +110,8 @@ A success returns `linkId`, `status` and `slotVersion`. The Tasks API and
 recognition see the same completion, and an undo removes its recognition.
 The server publishes a `changed` event after the transaction commits.
 Actual transitions through either API advance the slot version, including
-undo back to pending. Repeating an ordinary Tasks write that leaves the slot
-unchanged retains its slot version. Null versions represent slots without a
+undo back to pending. Repeating an unguarded Tasks write that leaves the slot
+unchanged retains its slot version and publishes no change. Null versions represent slots without a
 recorded transition since migration 21.
 
 Retry a lost response with the same route and payload, including

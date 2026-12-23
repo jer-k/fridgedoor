@@ -205,7 +205,11 @@ describe.each([
 
           return {
             ...snapshot,
-            tasks: snapshot.tasks.map((row) => ({ ...row, incarnation: "existing:plants" })),
+            tasks: snapshot.tasks.map((row) => ({
+              ...row,
+              incarnation: "existing:plants",
+              reminder_created_at: null,
+            })),
           };
         }).pipe(Effect.provide(clientLayer(url)));
 

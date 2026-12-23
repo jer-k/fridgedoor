@@ -5,7 +5,7 @@ import {
   IcsUploadTooLarge,
   InvalidCalendarRequest,
 } from "@fridgedoor/domain/calendar";
-import { NotFound } from "@fridgedoor/domain/shared";
+import { DatabaseUnavailable, NotFound } from "@fridgedoor/domain/shared";
 import { ByteSize, Effect, Predicate } from "effect";
 import { HttpIncomingMessage, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -135,6 +135,24 @@ export const EventsHandlers = HttpApiBuilder.group(
       )
       .handle("setTravel", ({ params, payload }) =>
         travel.set(params, payload).pipe(Effect.catchTag("SqlError", Effect.die)),
+      )
+      .handle("getReminderException", ({ params }) =>
+        travel.getReminderException(params).pipe(
+          Effect.timeout("5 seconds"),
+          Effect.catchTags({
+            SqlError: () => Effect.fail(new DatabaseUnavailable()),
+            TimeoutError: () => Effect.fail(new DatabaseUnavailable()),
+          }),
+        ),
+      )
+      .handle("setReminderException", ({ params, payload }) =>
+        travel.setReminderException(params, payload).pipe(
+          Effect.timeout("5 seconds"),
+          Effect.catchTags({
+            SqlError: () => Effect.fail(new DatabaseUnavailable()),
+            TimeoutError: () => Effect.fail(new DatabaseUnavailable()),
+          }),
+        ),
       )
       .handle("occurrences", ({ query }) => {
         const { calendars, members, from, to, timeZone } = query;

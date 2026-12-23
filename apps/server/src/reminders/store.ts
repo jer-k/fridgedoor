@@ -65,8 +65,23 @@ const make = Effect.gen(function* () {
   );
 
   const updateSettings = Effect.fnUntraced(
-    function* (id: string, { version, ...options }: SettingsWrite) {
-      const encoded = encodeOptions(options);
+    function* (id: string, { version, quietExceptions, ...options }: SettingsWrite) {
+      const observed = yield* getSettings(id, true);
+
+      const encoded = encodeOptions({
+        ...options,
+        quietExceptions: quietExceptions ?? observed.quietExceptions,
+      });
+
+      const { id: observedId, version: observedVersion, ...previous } = observed;
+      const canonical = encodeOptions(previous);
+
+      if (
+        observed.version > 0 &&
+        (version === observed.version || version === observed.version - 1) &&
+        canonical === encoded
+      )
+        return { id: observedId, version: observedVersion, ...previous };
 
       const [row] =
         version === 0
@@ -76,7 +91,7 @@ const make = Effect.gen(function* () {
         `
           : yield* sql<SettingsRow>`
           UPDATE ${settings} SET version = version + 1, options = ${encoded}
-          WHERE id = ${id} AND version = ${version} AND version < 2147483647 AND options <> ${encoded}
+          WHERE id = ${id} AND version = ${version} AND version < 2147483647
           RETURNING version, options
         `;
 

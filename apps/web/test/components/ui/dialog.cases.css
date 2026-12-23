@@ -1,0 +1,14 @@
+.fd-dialog-text {
+  margin: 0;
+}
+
+.fd-dialog-plain {
+  min-block-size: var(--fd-orchard-target-size);
+  padding-inline: calc(var(--fd-ui-spacing) * 4);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-fill);
+  color: var(--fd-orchard-ink);
+  font: 600 var(--fd-ui-text-body) var(--fd-orchard-font);
+  cursor: pointer;
+}

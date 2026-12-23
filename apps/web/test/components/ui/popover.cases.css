@@ -1,0 +1,31 @@
+.fd-popover-frame {
+  inline-size: 100%;
+  max-inline-size: 320px;
+}
+
+.fd-popover-edge {
+  display: flex;
+  justify-content: flex-end;
+  inline-size: 100%;
+  max-inline-size: 320px;
+  box-sizing: border-box;
+}
+
+.fd-popover-person {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.fd-popover-person > :first-child {
+  flex: 1;
+}
+
+.fd-popover-text {
+  margin: 0;
+}
+
+.fd-popover-output {
+  overflow-wrap: anywhere;
+}

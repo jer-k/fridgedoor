@@ -1,6 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { DevToolsVite } from "@effect/ui-devtools/node";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, normalizePath, type Plugin } from "vite";
+import { legacyLayer } from "./legacy-layer.ts";
 
 const proxy = {
   "/api": { target: `http://localhost:${process.env["SERVER_PORT"] ?? 3000}`, changeOrigin: false },
@@ -25,6 +27,7 @@ const workbenchCases = [
 ];
 
 const workbenchBase = [
+  "/src/components/ui/theme.css",
   "/src/styles.css",
   "@fridgedoor/calendar/ui/base.css",
   "@fridgedoor/components/swipe-actions/base.css",
@@ -101,7 +104,7 @@ export default defineConfig(({ mode }) => {
     return {
       root: fileURLToPath(new URL("./workbench", import.meta.url)),
       publicDir: "../public",
-      plugins: [staticWorkbench],
+      plugins: [legacyLayer(), tailwindcss(), staticWorkbench],
       build: { outDir: "../dist-workbench", emptyOutDir: true },
     };
   }
@@ -109,6 +112,8 @@ export default defineConfig(({ mode }) => {
   return {
     cacheDir: cacheDirs.get(mode) ?? "node_modules/.vite",
     plugins: [
+      legacyLayer(),
+      tailwindcss(),
       DevToolsVite.plugin({
         port: devtoolsPort(mode),
         dispatch: true,

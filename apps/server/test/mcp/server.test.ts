@@ -408,6 +408,40 @@ describe.each([
           timeZone: "UTC",
         });
 
+        const range = { from: "2029-02-01T00:00:00Z", to: "2029-02-02T00:00:00Z", timeZone: "UTC" };
+        yield* call("tasks_create", {
+          id: "undated",
+          title: "Someday",
+          schedule: OnceSchedule.make({}),
+          assignees: [],
+          partsOfDay: [],
+          completion: "any",
+          position: 1,
+        });
+        assert.notDeepEqual(yield* call("tasks_occurrences", range), { occurrences: [] });
+        assert.deepEqual(yield* call("tasks_occurrences", { ...range, projection: "calendar" }), {
+          occurrences: [],
+        });
+
+        yield* call("tasks_create", {
+          id: "morning",
+          title: "Morning",
+          schedule: OnceSchedule.make({ due: UtcValue.make({ value: "2029-02-01T10:00:00Z" }) }),
+          assignees: [],
+          partsOfDay: [],
+          completion: "any",
+          position: 2,
+        });
+
+        const result = yield* Schema.decodeUnknownEffect(
+          Schema.Struct({ occurrences: Schema.Array(Schema.Struct({ taskId: Schema.String })) }),
+        )(yield* call("tasks_occurrences", { ...range, projection: "calendar" }));
+
+        assert.deepEqual(
+          result.occurrences.map((row) => row.taskId),
+          ["morning"],
+        );
+
         const { recognition } = yield* Schema.decodeUnknownEffect(
           Schema.Struct({ recognition: Schema.Array(TaskRecognition) }),
         )(yield* call("task_recognition_list", { memberId }));

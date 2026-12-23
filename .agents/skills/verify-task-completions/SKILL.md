@@ -179,8 +179,8 @@ in the coverage record.
   recurrence interval is one day. Day 0 precedes the first due date.
 - The completion transaction is atomic in the model. Concurrency is the
   ordering of observations, transactions, and redelivery. The model counts
-  change publications, including a successful unguarded no-op, and treats
-  publication as part of the same step.
+  publications for writes that change rows or record a guarded receipt.
+  An unguarded no-op has no publication.
 - A model row combines completion, revision, retry receipt, and personal
   credit. `pending` represents an absent completion, with a revision
   retained after Undo. Opaque versions are modeled as counters,
@@ -257,7 +257,7 @@ Files covered, in fingerprint order:
 - `apps/server/src/departure-preparation/store.ts`
 - `packages/domain/src/tasks.ts`
 
-**Covered fingerprint:** `sha256:56dee8f818a4f9d8f4ce6a162689b3cae7c4bf10e38940dff11435aad796a273`
+**Covered fingerprint:** `sha256:51c6edfa26cfcab026522fe5a1b46c3c65e0c3336faf495c9564690f8318c10f`
 
 To record a new fingerprint:
 

@@ -1,0 +1,8 @@
+@layer utilities {
+  :where(
+    [data-list-row-slot] :is(a[href], button, input, select, textarea, label, summary, [tabindex])
+  ) {
+    position: relative;
+    z-index: 1;
+  }
+}

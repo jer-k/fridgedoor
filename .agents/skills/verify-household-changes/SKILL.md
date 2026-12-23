@@ -243,4 +243,4 @@ After reviewing the covered behavior, record the SHA-256 printed by the
 fingerprint test, then run the tests again. It covers paths and contents
 and survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:f663fb1c2b364745ab4c2298af2ccc4a29717d85cca388c85131bddf2f231fa8`
+**Covered fingerprint:** `sha256:19fe61e2d9046983c4212ae4e12dcf5bcdacee48424fb012bef4a3534357b369`

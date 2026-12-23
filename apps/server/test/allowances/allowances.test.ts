@@ -21,6 +21,7 @@ const mutations = [
   ["Weekly", "ignore-zone-lock", "WeeklyReview"],
   ["Chore", "reprice", "ChoreSnapshot"],
   ["Chore", "drop-task-offer", "TaskLifetime"],
+  ["Chore", "disable-pending-bonus", "PendingBonusEnabled"],
   ["Dialog", "send-refetch", "DialogBindsReview"],
   ["Dialog", "change-retry", "DialogRetry"],
   ["Dialog", "reuse-request", "FreshRequest"],

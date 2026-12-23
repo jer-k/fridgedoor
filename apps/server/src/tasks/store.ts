@@ -24,7 +24,7 @@ import {
 import { Clock, Context, Effect, Equal, Layer, Predicate, Result, Schema, Struct } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
-import { checkTaskRemoval } from "../allowances/removal.ts";
+import { checkPendingChoreBonuses } from "../allowances/removal.ts";
 import { recordAllowanceCompletion } from "../allowances/completion.ts";
 import { requireHouseholdTimeZone } from "../household-time-zone/store.ts";
 import {
@@ -75,6 +75,7 @@ const encodeView = Schema.encodeEffect(viewData);
 interface TaskRow extends VersionedRow {
   readonly member_id: string | null;
   readonly incarnation: string;
+  readonly reminder_created_at: string | null;
 }
 
 interface TaskRead {
@@ -217,7 +218,7 @@ const makeTaskStore = Effect.gen(function* () {
     transact(Effect.tap(operation, () => notify));
 
   const taskRows = (filter: Statement.Fragment) => sql<TaskRow>`
-    SELECT t.id, t.data, t.version, a.member_id, t.incarnation
+    SELECT t.id, t.data, t.version, a.member_id, t.incarnation, t.reminder_created_at
     FROM ${tasks} t LEFT JOIN ${assignees} a ON t.id = a.task_id
     ${filter} ORDER BY t.id, a.position
   `;
@@ -267,6 +268,8 @@ const makeTaskStore = Effect.gen(function* () {
   const createTask = Effect.fn(
     function* (id: string, details: TaskDetails) {
       yield* taskWrites.create(id, yield* encodeTask(details));
+      const created = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis);
+      yield* sql`UPDATE ${tasks} SET reminder_created_at = ${created.toString()} WHERE id = ${id}`;
       yield* setAssignees(id, details.assignees);
 
       return yield* getTask(id);
@@ -355,7 +358,7 @@ const makeTaskStore = Effect.gen(function* () {
       const current = yield* getLockedTask(id);
 
       if (current.version !== version) return yield* new Conflict({ id });
-      yield* checkTaskRemoval(sql, id);
+      yield* checkPendingChoreBonuses(sql, id);
       yield* reviseRewardBalances(
         sql,
         sql`SELECT member_id FROM ${recognition}
@@ -394,15 +397,21 @@ const makeTaskStore = Effect.gen(function* () {
       )`,
     );
 
-  const rangedCycleRows = (taskId: string, from: Temporal.Instant, to: Temporal.Instant) =>
-    sql<CompletionRow>`
+  const rangedCycleRows = (taskId: string, { from, to, timeZone, projection }: OccurrenceRange) => {
+    const recorded = sql`at_ms >= ${millisecondBound(from)} AND at_ms < ${millisecondBound(to)}`;
+
+    const wanted =
+      projection === "calendar"
+        ? sql`(${recorded} OR occurrence_key BETWEEN ${from.toZonedDateTimeISO(timeZone).toPlainDate().toString()}
+          AND ${to.subtract({ nanoseconds: 1 }).toZonedDateTimeISO(timeZone).toPlainDate().toString()})`
+        : recorded;
+
+    return sql<CompletionRow>`
       ${latestCycleRows(taskId)}
       UNION
-      ${completionRows(
-        taskId,
-        sql`at_ms >= ${millisecondBound(from)} AND at_ms < ${millisecondBound(to)} AND ${cycleKeys}`,
-      )}
+      ${completionRows(taskId, sql`${wanted} AND ${cycleKeys}`)}
     `;
+  };
 
   const readOccurrenceSnapshot = <A, E>(effect: Effect.Effect<A, E>) =>
     sql.withTransaction(effect).pipe(
@@ -445,10 +454,15 @@ const makeTaskStore = Effect.gen(function* () {
           if (keys?.length === 0) return undefined;
 
           const rows = yield* keys === undefined
-            ? rangedCycleRows(task.id, range.from, range.to)
+            ? rangedCycleRows(task.id, range)
             : completionRows(task.id, sql`occurrence_key IN (${selectIds(sql, keys)})`);
 
-          return { task, incarnation: entry.row.incarnation, occurrences: project(rows) };
+          return {
+            task,
+            incarnation: entry.row.incarnation,
+            reminderCreatedAt: entry.row.reminder_created_at,
+            occurrences: project(rows),
+          };
         }),
       );
 
@@ -465,8 +479,8 @@ const makeTaskStore = Effect.gen(function* () {
     const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
     const groups = yield* readOccurrenceGroups(range, undefined);
 
-    return groups.flatMap(({ incarnation, occurrences }) =>
-      occurrences.map((occurrence) => ({ incarnation, occurrence })),
+    return groups.flatMap(({ incarnation, reminderCreatedAt, occurrences }) =>
+      occurrences.map((occurrence) => ({ incarnation, reminderCreatedAt, occurrence })),
     );
   }, readOccurrenceSnapshot);
 
@@ -527,9 +541,10 @@ const makeTaskStore = Effect.gen(function* () {
     to,
     timeZone,
     members,
+    ...options
   }: typeof TaskOccurrenceQuery.Type) {
     const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
-    const entries = yield* readVersionedOccurrences(range, members);
+    const entries = yield* readVersionedOccurrences({ ...range, ...options }, members);
 
     return entries.sort(compareOccurrences).map(({ occurrence }) => occurrence);
   }, readOccurrenceSnapshot);
@@ -685,7 +700,7 @@ const makeTaskStore = Effect.gen(function* () {
 
         if (changed) yield* recordOnceSlotTransition(task, occurrenceKey, part, slot, preparation);
 
-        return true;
+        return changed || operation !== undefined;
       });
 
       const targetRows = completionRows(

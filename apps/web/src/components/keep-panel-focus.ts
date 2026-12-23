@@ -4,6 +4,7 @@ import { Component, Mount } from "effect/ui";
 /**
  * Return lost focus to a stable panel when a render removes or disables its focused control.
  * Pass the keys of visible, enabled controls so the mount can check after they change.
+ * An explicit fallback may be outside the panel, such as its disclosure button.
  */
 export const KeepPanelFocus = Mount.make(
   "KeepPanelFocus",
@@ -61,8 +62,8 @@ export const KeepPanelFocus = Mount.make(
           ) {
             const fallback = fallbackId === undefined ? null : document.getElementById(fallbackId);
 
-            if (fallback !== null && root.contains(fallback)) fallback.focus();
-            else root.focus({ preventScroll: true });
+            if (fallback === null) root.focus({ preventScroll: true });
+            else fallback.focus({ preventScroll: fallback.contains(root) });
           }
 
           rememberFocus();

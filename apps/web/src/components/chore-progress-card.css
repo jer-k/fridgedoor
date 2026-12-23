@@ -94,6 +94,10 @@
   border-radius: 0.35em;
 }
 
+.chore-progress-toggle[aria-disabled="true"]:not([data-pending]) .chore-progress-check {
+  opacity: 0.55;
+}
+
 .chore-progress-check[data-checked] {
   border-color: var(--fd-orchard-accent);
   background: var(--fd-orchard-accent);

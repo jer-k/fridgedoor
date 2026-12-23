@@ -1,0 +1,16 @@
+.fd-list-frame {
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  min-inline-size: 0;
+}
+
+.fd-list-frame--narrow {
+  max-inline-size: 320px;
+}
+
+.fd-list-heading {
+  margin: 0;
+  color: var(--fd-orchard-ink);
+  font: 560 var(--fd-ui-text-heading) / 1.2 var(--fd-orchard-heading-font);
+  letter-spacing: -0.02em;
+}

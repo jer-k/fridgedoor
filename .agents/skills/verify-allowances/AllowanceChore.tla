@@ -15,6 +15,7 @@ Pending == live /\ done /\ offer # Empty /\ ~claimed
 
 Edit(amount, name) ==
   /\ live
+  /\ (amount > 0 \/ ~Pending \/ Broken = "disable-pending-bonus")
   /\ rule' = amount /\ title' = name
   /\ UNCHANGED <<task, live, done, offer, eligibleDone, first, version, claimed, lifetimeOK>>
 
@@ -52,6 +53,7 @@ ChoreSnapshot ==
   /\ (offer = Empty \/ offer = first)
   /\ Pending = (live /\ eligibleDone /\ ~claimed)
 TaskLifetime == lifetimeOK
+PendingBonusEnabled == Pending => rule > 0
 
 Next ==
   \/ \E amount \in 0..2, name \in 1..2: Edit(amount, name)

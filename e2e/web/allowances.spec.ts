@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { Predicate, Schema } from "effect";
 import { AllowanceChore, AllowanceEntry } from "../../packages/domain/src/allowances.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
@@ -28,6 +28,14 @@ const history = Schema.decodeUnknownSync(Schema.Struct({ entries: Schema.Array(A
 async function setup(request: APIRequestContext, origin: string) {
   await expect(await request.post(origin + "/api/members", { data: member })).toBeOK();
   await expect(await request.post(origin + "/api/tasks", { data: task })).toBeOK();
+}
+
+/** Wait for the panels above to load so they cannot move the button during the tap. */
+async function openAllowances(page: Page) {
+  const open = page.getByRole("button", { name: "Manage allowances", exact: true });
+  await expect(open).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Loading/ })).toHaveCount(0);
+  await open.tap();
 }
 
 async function setBonus(request: APIRequestContext, origin: string, id: string, amountMinor = 250) {
@@ -79,7 +87,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   });
 
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Manage allowances").tap();
+  await openAllowances(page);
   await button("Edit weekly rate for Ada Rose").press("Enter");
   await expect(page.getByRole("dialog").getByRole("heading")).toBeFocused();
   await expect(page.getByRole("dialog")).toContainText(/starts Monday \d{4}-\d{2}-\d{2}/);
@@ -119,7 +127,8 @@ test("reviews and retries an allowance posting before recording a separate payme
   await button("Close").press("Enter");
   await expect(page.getByRole("heading", { name: "Allowances", exact: true })).toBeFocused();
   await page.getByText("Chore bonuses", { exact: true }).tap();
-  await button(`Edit bonus for ${choreTitle} · Chore dishes`).press("Enter");
+  const editBonus = button(`Edit bonus for ${choreTitle} · Chore dishes`);
+  await editBonus.press("Enter");
   await expect(page.getByRole("dialog").getByText("Chore dishes", { exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Amount" }).fill("2.50");
   await button("Save bonus").press("Enter");
@@ -127,6 +136,29 @@ test("reviews and retries an allowance posting before recording a separate payme
 
   await complete(request, origin);
   await complete(request, origin, otherTask.id);
+
+  await test.step("require approval before turning the chore bonus off", async () => {
+    await editBonus.press("Enter");
+    await rate.fill("0.00");
+
+    const denied = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().endsWith("/api/allowance-chores/dishes"),
+    );
+
+    await button("Save bonus").press("Enter");
+    expect((await denied).status()).toBe(409);
+    await expect(
+      page.getByText(
+        "Ada Rose has a bonus for this chore waiting for approval. Approve or decline it before turning the bonus off.",
+        { exact: true },
+      ),
+    ).toBeFocused();
+    await expect(rate).toHaveValue("0.00");
+    await button("Close").press("Enter");
+    await expect(editBonus).toBeFocused();
+  });
 
   for (const name of [/Chore dishes(?!-)/, new RegExp(`Chore ${otherTask.id}`)]) {
     const candidate = page.getByRole("checkbox", { name });
@@ -137,6 +169,7 @@ test("reviews and retries an allowance posting before recording a separate payme
     await expect(label.locator("wbr")).toHaveCount(2);
     expect(await label.textContent()).toMatch(/\d:\d{2}:\d{2}\u00a0[AP]M/u);
     await candidate.press("Space");
+    await expect(candidate).toBeChecked();
   }
 
   const review = button("Review selected earnings");
@@ -175,6 +208,15 @@ test("reviews and retries an allowance posting before recording a separate payme
   await expect(page.getByText("Selected earnings approved.")).toBeVisible();
   expect(writes).toHaveLength(2);
   expect(writes[1]).toBe(writes[0]);
+
+  await test.step("turn the chore bonus off after approval", async () => {
+    await editBonus.press("Enter");
+    await rate.fill("0.00");
+    await button("Save bonus").press("Enter");
+    await expect(page.getByText("Chore bonus saved.")).toBeVisible();
+    const { chores } = overview(await (await request.get(origin + "/api/allowances")).json());
+    expect(chores.find(({ taskId }) => taskId === task.id)?.amountMinor).toBe(0);
+  });
 
   await button("Mark paid for Ada Rose").tap();
   const payment = page.getByRole("dialog", { name: "Record payment" });
@@ -244,7 +286,7 @@ test("fits the earnings review and dialog at phone, tablet and wall sizes", asyn
       });
 
     const button = (name: string) => page.getByRole("button", { name, exact: true });
-    await button("Manage allowances").tap();
+    await openAllowances(page);
     const candidate = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
     await candidate.check();
     await button("Review selected earnings").press("Enter");
@@ -302,7 +344,7 @@ test("explains both blocked removals, then requires fresh confirmation after dec
   await editor.getByRole("button", { name: "Cancel", exact: true }).tap();
   await removeMember();
   await expect(page.getByText(/Review Ada Rose in Settings → Allowances/)).toBeVisible();
-  await button("Manage allowances").tap();
+  await openAllowances(page);
   await page.getByRole("checkbox", { name: /Chore dishes/ }).check();
   await button("Review decline").tap();
   await expect(page.getByRole("dialog", { name: "Decline earnings" })).toContainText("2.50");
@@ -341,7 +383,7 @@ test("requires a fresh touch after opening the approval dialog @phone", async ({
       approvals.push(event.url());
   });
   await page.goto(origin + "/settings");
-  await button("Manage allowances").tap();
+  await openAllowances(page);
   await page.getByRole("checkbox", { name: /Chore dishes/ }).check();
   const review = button("Review selected earnings");
   await review.scrollIntoViewIfNeeded();
@@ -395,7 +437,7 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   const review = async (tab: typeof page) => {
     await tab.goto(origin + "/settings");
     const button = (name: string) => tab.getByRole("button", { name, exact: true });
-    await button("Manage allowances").click();
+    await openAllowances(tab);
     await tab.getByRole("checkbox", { name: new RegExp(choreTitle) }).check();
     await button("Review selected earnings").press("Enter");
     await expect(button("Confirm approval")).toBeVisible();
@@ -463,7 +505,7 @@ test("distinguishes members with the same name and balance throughout payment an
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(origin + "/settings");
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Manage allowances").click();
+  await openAllowances(page);
   const picker = page.getByRole("combobox", { name: "Member", exact: true });
   const dialog = page.getByRole("dialog");
 

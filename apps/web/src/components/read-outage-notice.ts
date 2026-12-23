@@ -1,0 +1,93 @@
+import {
+  combineReadOutages,
+  outageForReads,
+  readOutageText,
+  type ReadOutage,
+} from "#domain/read-outage";
+import { Schema } from "effect";
+import type { AsyncResult } from "effect/reactivity";
+import { Html } from "effect/ui/html";
+import { KeepPanelFocus } from "./keep-panel-focus.ts";
+import { Button } from "./ui/button.ts";
+import "./read-outage-notice.css";
+
+export const ReadOutageReport = Schema.NullOr(
+  Schema.Struct({
+    timestamp: Schema.Finite,
+    unreachable: Schema.Boolean,
+    writesBlocked: Schema.Boolean,
+  }),
+);
+
+export const ReadOutageOwner = Html.component({
+  name: "ReadOutageOwner",
+  model: Schema.Null,
+  message: Schema.Never,
+  shares: {
+    schema: Schema.Null,
+    value: () => null,
+    collects: { schema: ReadOutageReport },
+  },
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  parts: (p) => ({ outage: combineReadOutages(p.collected) }),
+});
+
+const ReadOutageReporter = Html.component({
+  name: "ReadOutageReporter",
+  props: Schema.Struct({ outage: ReadOutageReport }),
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: {
+    shell: { owner: ReadOutageOwner, optional: true, report: (_, { outage }) => outage },
+  },
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => h.span.attr("hidden", ""),
+});
+
+export function reportReadOutage<M>(
+  h: Html.H<M>,
+  results: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown>>,
+  writesBlocked = false,
+) {
+  return ReadOutageReporter(h, { props: { outage: outageForReads(results, writesBlocked) } });
+}
+
+export function ReadOutageNotice<M>(
+  h: Html.H<M>,
+  outage: ReadOutage | null,
+  now: number | null,
+  timeZone: string | undefined,
+  retry: M,
+  focusFallback?: string,
+) {
+  const shown = outage !== null && now !== null;
+
+  const frame = h.div.key("read-outage").class("read-outage");
+
+  const panel =
+    focusFallback === undefined
+      ? frame
+      : frame.onMount(
+          KeepPanelFocus({ controls: shown ? ["retry"] : [], fallbackId: focusFallback }),
+        );
+
+  return panel
+    .attr("data-visible", shown ? "" : undefined)
+    .children(
+      h.p
+        .attr("role", "status")
+        .children(
+          shown
+            ? [
+                readOutageText(outage, now, timeZone),
+                outage.writesBlocked && " Some actions need a fresh update.",
+              ]
+            : null,
+        ),
+      shown && Button(h, { label: "Retry", variant: "quiet", onPress: retry }),
+    );
+}

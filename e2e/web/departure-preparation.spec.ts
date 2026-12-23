@@ -788,7 +788,9 @@ for (const surface of ["Today", "Calendar"] as const) {
       await expect(panel.getByText("Saving chore status…")).toBeVisible();
       await page.clock.runFor(7_000);
       await expect(panel.getByText("The chore status change couldn’t be confirmed.")).toBeVisible();
-      await expect(complete).toHaveCount(0);
+
+      if (today) await expect(complete).toBeDisabled();
+      else await expect(complete).toHaveCount(0);
       await expect(panel.getByRole("button", { name: "Review current checklist" })).toBeDisabled();
       const retry = panel.getByRole("button", { name: "Retry completion change" });
       await expect(retry).toBeEnabled();

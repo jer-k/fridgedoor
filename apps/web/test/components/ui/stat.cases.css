@@ -1,0 +1,13 @@
+.fd-stat-cards {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--fd-ui-text-title) * 4.5)), 1fr)
+  );
+  gap: calc(var(--fd-ui-spacing) * 3);
+  inline-size: 100%;
+}
+
+.fd-showcase-narrow.fd-stat-narrow {
+  align-items: stretch;
+}

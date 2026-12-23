@@ -2,12 +2,12 @@ import { Member } from "@fridgedoor/domain/members";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { MembersApi } from "../services/api.ts";
-import { retryFailedRead } from "./retry-failed-read.ts";
+import { readFailureKind, readFailureKindFields, retryFailedRead } from "./retry-failed-read.ts";
 
 export class MembersReadFailed extends Schema.TaggedError<
   MembersReadFailed,
   { readonly brand: unique symbol }
->()("MembersReadFailed", {}) {}
+>()("MembersReadFailed", readFailureKindFields) {}
 
 export class ListMembers extends Query.Service<ListMembers>()("tasks/ListMembers", {
   success: Schema.Array(Member),
@@ -21,7 +21,7 @@ export class ListMembers extends Query.Service<ListMembers>()("tasks/ListMembers
       (api) => () =>
         api.members.list().pipe(
           Effect.timeout("30 seconds"),
-          Effect.mapError(() => new MembersReadFailed()),
+          Effect.mapError((error) => new MembersReadFailed(readFailureKind(error))),
         ),
     ),
   );

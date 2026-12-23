@@ -63,6 +63,7 @@ export const peopleDay = { date, timeZone, members, calendars, occurrences };
 const Message = UiSchema.TaggedEnum({
   PressedOccurrence: { day: Schema.String, calendarId: Schema.String, occurrenceId: Schema.String },
   ClosedDetails: {},
+  ToggledChore: { identity: Schema.String },
 });
 
 const PeopleScheduleExample = Html.component({
@@ -70,18 +71,28 @@ const PeopleScheduleExample = Html.component({
   props: Schema.Struct({
     member: Schema.optional(Schema.String),
     empty: Schema.optional(Schema.Boolean),
+    chores: Schema.optional(Schema.Boolean),
   }),
-  model: Schema.NullOr(Occurrence),
+  model: Schema.Struct({ selection: Schema.NullOr(Occurrence), done: Schema.Array(Schema.String) }),
   message: Message,
 }).make({
-  init: () => null,
+  init: () => ({ selection: null, done: ["ada"] }),
   update: {
-    PressedOccurrence: (_, { calendarId, occurrenceId }) =>
-      occurrences.find(({ id, event }) => id === occurrenceId && event.calendarId === calendarId) ??
-      null,
-    ClosedDetails: () => null,
+    PressedOccurrence: ($, { calendarId, occurrenceId }) =>
+      $.evolve({
+        selection:
+          occurrences.find(
+            ({ id, event }) => id === occurrenceId && event.calendarId === calendarId,
+          ) ?? null,
+      }),
+    ClosedDetails: ($) => $.evolve({ selection: null }),
+    ToggledChore: ($, { identity }) =>
+      $.evolve({
+        done: (old) =>
+          old.includes(identity) ? old.filter((key) => key !== identity) : [...old, identity],
+      }),
   },
-  view: (h, selection) => {
+  view: (h, { selection, done }) => {
     const { member, empty } = h.props;
     const visible = calendars.filter(({ ownerId }) => member === undefined || member === ownerId);
 
@@ -107,6 +118,35 @@ const PeopleScheduleExample = Html.component({
         popupId: calendarDetailsId(h),
         openTriggerId: triggerId,
         onPress: Message.PressedOccurrence,
+        chores: !h.props.chores
+          ? undefined
+          : {
+              onChore: Message.ToggledChore,
+              items: [
+                { ownerId: "ada", title: "Water the plants", detail: "Ada · Morning" },
+                { ownerId: "max", title: "Water the plants", detail: "Max · Morning" },
+                {
+                  ownerId: null,
+                  title: "Take out recycling",
+                  detail: "Shared · Ada, Max · 5:30 PM",
+                },
+              ].flatMap((item) => {
+                if (member !== undefined && item.ownerId !== null && item.ownerId !== member)
+                  return [];
+                const identity = item.ownerId ?? "recycling";
+
+                return [
+                  {
+                    ...item,
+                    key: identity,
+                    identity,
+                    checked: done.includes(identity),
+                    disabled: false,
+                    carried: false,
+                  },
+                ];
+              }),
+            },
       }),
       CalendarDetails(
         h,
@@ -121,6 +161,7 @@ const PeopleScheduleExample = Html.component({
 
 export const PeopleScheduleCases = Case.make(PeopleScheduleExample, {
   household: { props: {} },
+  chores: { props: { chores: true } },
   selected: { props: { member: "ada" } },
   empty: { props: { empty: true } },
 });

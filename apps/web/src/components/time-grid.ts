@@ -25,6 +25,10 @@ export type TimeGridOptions<M> = View.Child.Options<
 > & {
   /** Fit dates inside a swipe pager. Dense groups open the day schedule. */
   readonly pagedSchedule?: boolean;
+  /** Optional action beside the jump to now. */
+  readonly toolbarAction?: View.Content<M> | undefined;
+  /** Point annotations in local minutes, focusable by an explicit jump from the list. */
+  readonly points?: ReadonlyMap<string, ReadonlyMap<number, string>> | undefined;
   /** Attach a ref to each date header or slot for focus after the owning pager moves. */
   readonly focusRef?: (day: string, minutes?: number) => Renderer.Ref<HTMLButtonElement>;
   /** Restore a dialog opener, the group containing it, or its day header. */
@@ -139,7 +143,14 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
   return grid
     .root(h.section.class("fd-time-grid", pagedSchedule && "fd-time-grid--paged"))
     .children(
-      grid.scrollToNow(h.button).children(grid.scrollToNowLabel),
+      options.toolbarAction === undefined
+        ? grid.scrollToNow(h.button).children(grid.scrollToNowLabel)
+        : h.div
+            .class("fd-time-grid-tools")
+            .children(
+              h.div.class("fd-time-grid-extra").children(options.toolbarAction),
+              grid.scrollToNow(h.button).children(grid.scrollToNowLabel),
+            ),
       grid.previewStatus?.(h.div).children(grid.previewLabel),
       grid.frame(h.div).children(
         grid
@@ -188,7 +199,11 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
                     nowLine,
                     changeMarker,
                   }) =>
-                    column(h.div.key(day)).children(
+                    column(
+                      h.div
+                        .key(day)
+                        .attr("data-with-points", options.points?.has(day) ? "" : undefined),
+                    ).children(
                       laneMeasure?.(h.span),
                       slots.map(({ key, minutes, button }) =>
                         button(dateButton(key, day, minutes)),
@@ -198,6 +213,19 @@ function timeGridView<M>(h: Html.H<M>, grid: GridParts, options: TimeGridOptions
                         ...intervals.map((interval) => interval.part(h.span.key(interval.key))),
                         button(opener(key, key)).children(h.span.children(label)),
                       ]),
+                      Array.from(options.points?.get(day) ?? [], ([minute, label]) =>
+                        h.span
+                          .key("point-" + minute)
+                          .class("fd-time-grid-point")
+                          .attrs({
+                            role: "img",
+                            tabindex: "-1",
+                            "aria-label": label,
+                            "data-point-day": day,
+                            "data-point-minute": String(minute),
+                          })
+                          .style({ "--fd-point-minute": String(minute) }),
+                      ),
                       nowLine?.(h.div),
                       changeMarker?.(h.div),
                     ),

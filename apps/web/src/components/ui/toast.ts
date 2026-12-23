@@ -1,0 +1,372 @@
+import { Effect, Queue, Schema, Stream } from "effect";
+import { Mount, Subscription, UiSchema, View } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
+import { ToastProvider, type ToastItem } from "effect/ui/kit";
+import { Icon, type IconGlyph } from "./icon.ts";
+import { circleAlert } from "./icons/circle-alert.ts";
+import { circleCheck } from "./icons/circle-check.ts";
+import { loaderCircle } from "./icons/loader-circle.ts";
+import { x } from "./icons/x.ts";
+import { buttonClasses } from "./internal/button-look.ts";
+import { overlaySurface, TrackOverlayKeyboard } from "./internal/dialog-panel.ts";
+import "./toast.css";
+
+const tones = {
+  success: { icon: circleCheck, name: "Success", color: "text-accent" },
+  danger: { icon: circleAlert, name: "Error", color: "text-danger" },
+  loading: { icon: loaderCircle, name: "In progress", color: "text-muted" },
+} satisfies Record<string, { icon: IconGlyph; name: string; color: string }>;
+
+/** What happened: it worked, it failed, or it is still going. */
+export type ToastTone = keyof typeof tones;
+
+/** Every toast tone, for showcases and controls. */
+export const toastTones: ReadonlyArray<ToastTone> = ["success", "danger", "loading"];
+
+const toneOf = (type: string | undefined) =>
+  type === "success" || type === "danger" || type === "loading" ? tones[type] : undefined;
+
+/** What one toast says. */
+export type ToastOptions = {
+  /**
+   * Names the toast. Posting the same `id` again replaces it, so build it from
+   * what the toast is about, such as `save-${chore.id}`.
+   */
+  readonly id: string;
+  readonly title: string;
+  readonly detail?: string | undefined;
+  /**
+   * Leave it out for plain news. `danger` stays until dismissed and is
+   * announced at once, `loading` stays until replaced, and the rest leave
+   * after 5 seconds.
+   */
+  readonly tone?: ToastTone | undefined;
+};
+
+/**
+ * The request that shows a toast, or replaces the one with the same `id`. Send
+ * it to `Toasts` from any `update` below a `ToastRegion`:
+ *
+ * ```ts
+ * $.send(Toasts, showToast({ id: "dinner", title: "Dinner moved to Friday", tone: "success" }));
+ * ```
+ *
+ * A service outside the component tree posts the request's `toast` with the
+ * kit's `Toaster`, and the app draws the kit's `ToasterRelay` among the
+ * region's children.
+ */
+export const showToast = (options: ToastOptions) => {
+  const { detail, id, title, tone } = options;
+
+  return {
+    _tag: "RequestedAdd" as const,
+    toast: {
+      id,
+      title,
+      description: detail,
+      type: tone,
+      timeout: tone === "danger" ? 0 : undefined,
+      priority: tone === "danger" ? ("high" as const) : ("low" as const),
+    },
+  };
+};
+
+/** The request that closes the toast `id`, such as a loading one that has nothing to say. */
+export const closeToast = (id: string) => ({ _tag: "RequestedClose" as const, id });
+
+/** What `$.send` names to post a toast. It is the kit's `ToastProvider`. */
+export const Toasts = ToastProvider;
+
+const card = `fd-toast ease-out duration-menu data-ending-style:duration-menu-exit rounded-card flex items-start gap-2 py-2 ps-4 pe-2 text-start focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${overlaySurface}`;
+
+const dismissButton = `${buttonClasses({ variant: "quiet", disabled: false, pending: false })} min-w-target flex-none p-0`;
+
+const ToastText = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly tone: string | undefined;
+    readonly title: View.Element<M>;
+    readonly detail: View.Element<M> | false;
+  },
+): View.Element<M> => {
+  const tone = toneOf(options.tone);
+
+  const spin =
+    options.tone === "loading" ? "motion-safe:animate-spin motion-reduce:animate-busy" : "";
+
+  return View.build(
+    h.div.class(`relative min-w-0 grow self-center py-1 wrap-anywhere ${tone ? "ps-8" : ""}`),
+    [
+      tone !== undefined &&
+        h.span
+          .key(tone.name)
+          .class(`absolute start-0 top-1 flex h-lh items-center ${tone.color}`)
+          .children(
+            h.span.class(`flex ${spin}`).children(Icon(h, { icon: tone.icon, label: tone.name })),
+          ),
+      options.title,
+      options.detail,
+    ],
+  );
+};
+
+const titleText = "m-0 block font-semibold";
+
+const detailText = "m-0 block text-muted";
+
+/**
+ * A still picture of a toast, for showcases. It announces nothing and can't be
+ * dismissed. To show a toast, send `showToast` to `Toasts`.
+ */
+export const ToastPreview = <M>(h: Html.H<M>, options: Omit<ToastOptions, "id">): View.Element<M> =>
+  View.build(h.div.class(`${card} fd-toast-still`), [
+    ToastText(h, {
+      tone: options.tone,
+      title: View.build(h.span.class(titleText).attr("dir", "auto"), [options.title]),
+      detail:
+        options.detail !== undefined &&
+        View.build(h.span.class(detailText).attr("dir", "auto"), [options.detail]),
+    }),
+    h.span
+      .class("flex min-h-target min-w-target flex-none items-center justify-center text-accent")
+      .attr("aria-hidden", "true")
+      .children(Icon(h, { icon: x })),
+  ]);
+
+const isRtl = (node: Element) =>
+  node.ownerDocument.defaultView?.getComputedStyle(node).direction === "rtl";
+
+/**
+ * Sends whether text around the node runs right to left, at first and when a
+ * `dir` above it changes.
+ */
+const TrackTextDirection = Mount.makeStream(
+  "TrackTextDirection",
+  { args: {} },
+  (node: HTMLElement) =>
+    Stream.callback<boolean>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const send = () => Queue.offerUnsafe(queue, isRtl(node));
+          const observer = new MutationObserver(send);
+
+          for (let at: Element | null = node; at !== null; at = at.parentElement)
+            observer.observe(at, { attributeFilter: ["dir"] });
+
+          send();
+
+          return observer;
+        }),
+        (observer) => Effect.sync(() => observer.disconnect()),
+      ),
+    ),
+);
+
+const dismissKeys = new Set(["Enter", " ", "Escape"]);
+
+/**
+ * Goes on an element inside a toast. A dismissal from the keyboard then has no
+ * motion, and focus that would be left on the page goes to the region's
+ * anchor, or to the open dialog.
+ */
+const TrackToastKeys = Mount.makeStream("TrackToastKeys", { args: {} }, (node: HTMLElement) =>
+  Stream.callback<never>(() =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const toast = node.parentElement;
+        const viewport = toast?.parentElement;
+        const document = node.ownerDocument;
+        const listening = new AbortController();
+        const options = { capture: true, signal: listening.signal };
+        let keyboard = false;
+
+        const use = (next: boolean) => {
+          keyboard = next;
+          viewport?.toggleAttribute("data-instant", next);
+        };
+
+        document.defaultView?.addEventListener(
+          "keydown",
+          (event) => {
+            const { key, target } = event;
+
+            if (!(target instanceof Element) || toast?.contains(target) !== true) return;
+
+            if (key === "Escape" || (dismissKeys.has(key) && target.closest("button") !== null))
+              use(true);
+          },
+          options,
+        );
+
+        toast?.addEventListener("pointerdown", () => use(false), options);
+
+        return () => {
+          listening.abort();
+
+          if (!keyboard) return;
+
+          document.defaultView?.requestAnimationFrame(() => {
+            viewport?.removeAttribute("data-instant");
+
+            if (document.activeElement !== document.body) return;
+
+            const dialog = document.querySelector<HTMLElement>(
+              '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]',
+            );
+
+            const anchor = viewport?.parentElement?.parentElement?.querySelector<HTMLElement>(
+              ":scope > [data-toast-anchor]",
+            );
+
+            (dialog ?? anchor)?.focus({ preventScroll: true });
+          });
+        };
+      }),
+      (stop) => Effect.sync(stop),
+    ),
+  ),
+);
+
+const Message = UiSchema.TaggedEnum({
+  ChangedDirection: { rtl: Schema.Boolean },
+  ChangedWidth: { phone: Schema.Boolean },
+});
+
+/**
+ * Which swipes dismiss a toast: towards the end side, and also down on a
+ * phone. Draw `probe` on an element where the toasts are.
+ */
+const ToastSwipes = Html.component({
+  name: "ToastSwipes",
+  model: Schema.Struct({ rtl: Schema.Boolean, phone: Schema.Boolean }),
+  message: Message,
+}).make({
+  init: () => ({ rtl: false, phone: false }),
+  update: {
+    ChangedDirection: ($, { rtl }) => $.evolve({ rtl }),
+    ChangedWidth: ($, { phone }) => $.evolve({ phone }),
+  },
+  subscriptions: () => [
+    HtmlSubscription.onMediaQuery("(width < 40rem)", (phone) => Message.ChangedWidth({ phone })),
+  ],
+  parts: (p, model) => {
+    const end = model.rtl ? "left" : "right";
+
+    return {
+      directions: model.phone ? ([end, "down"] as const) : ([end] as const),
+      probe: p.part("span", (builder) =>
+        builder.onMount(
+          TrackTextDirection().pipe(Mount.map((rtl) => Message.ChangedDirection({ rtl }))),
+        ),
+      ),
+    };
+  },
+});
+
+/**
+ * Closes the toasts it is given, which there is no room for. It takes them one
+ * at a time, last first, so a flood never sends all at once.
+ */
+const ToastOverflow = Html.component({
+  name: "ToastOverflow",
+  props: Schema.Struct({ ids: Schema.Array(Schema.String) }),
+  model: Schema.Null,
+  message: ToastProvider.receives,
+}).make({
+  init: () => null,
+  update: ($, request) => $.send(ToastProvider, request),
+  subscriptions: ({ props }) =>
+    props.ids
+      .slice(-1)
+      .map((id) =>
+        Subscription.make("ToastOverflow", id, () =>
+          Stream.fromEffect(Effect.as(Effect.yieldNow, { _tag: "RequestedClose" as const, id })),
+        ),
+      ),
+  view: () => View.text(""),
+});
+
+/** Where the toasts go. It takes the app and draws nothing else to configure. */
+export type ToastRegionOptions<M, R> = {
+  readonly children: ReadonlyArray<View.Input<M, R>>;
+};
+
+/**
+ * Draws the app and, over it, the toasts its `update`s post. Use it once, around
+ * the whole app, so a toast shows over whatever page is open.
+ *
+ * A toast says that something finished or failed. Use an `Alert` for news that
+ * belongs beside the thing it is about, a `Field` for its own error, and a
+ * confirm dialog for anything that needs an answer. A toast must never be the
+ * only place that explains a failure someone has to fix.
+ *
+ * Three toasts show at once and three more wait their turn. Past that the
+ * oldest close, errors last. Set `--fd-toast-clearance` on an element around
+ * the region to keep the toasts above a bar at the bottom of the screen.
+ */
+export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOptions<M, R>) =>
+  ToastSwipes(h, {
+    view: (swipes) =>
+      ToastProvider(h, {
+        props: { limit: 3, swipeDirections: swipes.directions },
+        view: (provider) => {
+          const waiting = provider.toasts.filter(
+            (toast) => toast.limited && toast.transitionStatus !== "ending",
+          );
+
+          const kept = [
+            ...waiting.filter((toast) => toast.type === "danger"),
+            ...waiting.filter((toast) => toast.type !== "danger"),
+          ];
+
+          const draw = (toast: ToastItem) =>
+            provider.root({ element: h.div.class(card), toast }).children(
+              h.div
+                .class("flex min-w-0 grow items-start gap-2")
+                .onMount(TrackToastKeys())
+                .children(
+                  ToastText(h, {
+                    tone: toast.type,
+                    title: View.build(
+                      provider.title({
+                        element: h.span.class(titleText).attr("dir", "auto"),
+                        toast,
+                      }),
+                      [toast.title ?? ""],
+                    ),
+                    detail:
+                      toast.description !== undefined &&
+                      View.build(
+                        provider.description({
+                          element: h.span.class(detailText).attr("dir", "auto"),
+                          toast,
+                        }),
+                        [toast.description],
+                      ),
+                  }),
+                  provider
+                    .close({
+                      element: h.button.class(dismissButton).attr("aria-label", "Dismiss"),
+                      toast,
+                    })
+                    .children(Icon(h, { icon: x })),
+                ),
+            );
+
+          return h.div.class("contents").children(
+            h.span.class("sr-only").attrs({ tabindex: "-1", "data-toast-anchor": "" }),
+            ...options.children,
+            h.div
+              .class("contents")
+              .onMount(TrackOverlayKeyboard())
+              .children(
+                swipes.probe(h.span.class("hidden")),
+                provider
+                  .viewport(h.div.class("fd-toast-viewport"))
+                  .children(provider.toasts.map(draw)),
+              ),
+            ToastOverflow(h, { props: { ids: kept.slice(3).map((toast) => toast.id) } }),
+          );
+        },
+      }),
+  });

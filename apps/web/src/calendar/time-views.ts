@@ -1,3 +1,10 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
+import { Button } from "#components/ui/button";
+import { ListTaskOccurrences } from "#queries/task-board";
+import { scheduledChoreQuery } from "./chore-period.ts";
+import { timedChorePoints } from "./chore-rows.ts";
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { ZoneReview } from "#domain/zone-review";
 import {
   CalendarDetails,
@@ -42,6 +49,7 @@ import { EditLocalEventAction } from "./event-editor.ts";
 import { eventPreparationEditor } from "./event-preparation-editor.ts";
 import { eventTravelEditor } from "./event-travel-editor.ts";
 import {
+  isFinalOccurrenceFailure,
   occurrenceDay,
   occurrenceDetailsStatus,
   scheduleStatus,
@@ -52,6 +60,7 @@ export const compactCalendarMedia = "(width < 720px)";
 
 const TimeViewProps = Schema.Struct({
   reviewId: Schema.optional(Schema.String),
+  choresExpanded: Schema.optional(Schema.Boolean),
   zoneReview: Schema.optional(ZoneReview),
   route: CalendarRoute,
   date: CalendarDate,
@@ -111,6 +120,7 @@ const Message = UiSchema.TaggedEnum({
   ClosedDetails: {},
   ClickedEditEvent: OpenEventEditor.fields,
   ClickedRetry: {},
+  ToggledChoreList: {},
   RequestedPeriod: { index: Schema.Int },
   RequestedWeek: { request: TimeGridEvents.cases.RequestedWeek },
   NavigatedFromGrid: { day: CalendarDate, minutes: Schema.optionalKey(Schema.Int) },
@@ -127,6 +137,7 @@ export const OpenScheduleReview = Schema.Struct({
 const Events = UiSchema.TaggedEnum({
   OpenedReview: OpenScheduleReview.fields,
   ClickedRetry: {},
+  ToggledChoreList: {},
   ClickedEditEvent: OpenEventEditor.fields,
 });
 
@@ -186,7 +197,7 @@ function reconciledTimeDetails(
 ) {
   const { selection } = model;
 
-  if (selection === null) return null;
+  if (selection === null || isFinalOccurrenceFailure(result)) return null;
 
   const changedZone = selection.timeZone !== props.timeZone;
 
@@ -284,6 +295,15 @@ export const CalendarTimeViewsNoDeps = Html.component({
   events: Events,
   restore: false,
   queries: {
+    chores: {
+      query: ListTaskOccurrences,
+      restore: false,
+      dropPrevious: true,
+      args: ({ props }) =>
+        props.route.search.chores === "show"
+          ? scheduledChoreQuery({ ...props, member: props.route.search.member })
+          : undefined,
+    },
     occurrences: {
       queryMany: ListEventOccurrences,
       args: ({ props }) => {
@@ -454,6 +474,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
     ClickedEditEvent: ($, target) =>
       $.evolve({ selection: null }).emit(Events.ClickedEditEvent(target)),
     ClickedRetry: ($) => $.emit(Events.ClickedRetry()),
+    ToggledChoreList: ($) => $.emit(Events.ToggledChoreList()),
     RequestedPeriod: ($, { index }) => {
       const period = calendarPeriod($.props.date, $.props.dayCount);
 
@@ -509,12 +530,13 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const resultAt = (index: number) => periodResult(h.props, h.queries.occurrences, period, index);
 
     const itemsAt = (result: ReturnType<typeof resultAt>) =>
-      result !== undefined && AsyncResult.isSuccess(result)
-        ? result.value.filter(({ event }) => calendarsById.has(event.calendarId))
-        : [];
+      result === undefined
+        ? []
+        : (shownReadValue(result) ?? []).filter(({ event }) => calendarsById.has(event.calendarId));
 
     const activeResult = resultAt(period.index);
     const activeItems = itemsAt(activeResult);
+    const activeRead = activeResult === undefined ? undefined : presentRead(activeResult);
 
     const selection = reconciledTimeDetails(model, h.props, period, activeResult);
     const event = selection?.snapshot;
@@ -609,6 +631,30 @@ export const CalendarTimeViewsNoDeps = Html.component({
             ))
           : null;
 
+    const chores = shownReadValue(h.queries.chores);
+    const points = timedChorePoints(chores ?? [], timeZone, members);
+    const count = chores?.reduce((total, item) => total + item.slots.length, 0);
+    const choreLabel = count === undefined ? "Chores" : count === 1 ? "1 chore" : count + " chores";
+    const showList = h.props.choresExpanded === true;
+
+    const choreButton =
+      h.props.route.search.chores === "show"
+        ? h.div.class("calendar-chore-legend").children(
+            h.span.class("calendar-chore-symbol").attr("aria-hidden", "true"),
+            Button(h, {
+              key: "chore-list",
+              id: "calendar-show-list",
+              label: choreLabel,
+              accessibleLabel:
+                (showList ? "Hide " : "Open ") + choreLabel + " for " + periodLabel(period.index),
+              expanded: showList,
+              controls: showList ? "calendar-chores-panel" : undefined,
+              variant: "secondary",
+              onPress: Message.ToggledChoreList(),
+            }),
+          )
+        : undefined;
+
     const renderPeriod = (index: number) => {
       const startDay = period.dateAt(index);
       const active = index === period.index;
@@ -662,6 +708,8 @@ export const CalendarTimeViewsNoDeps = Html.component({
           }),
         },
         pagedSchedule: true,
+        points: active ? points : undefined,
+        toolbarAction: active ? choreButton : undefined,
         ...(active && { focusRef: targetRef }),
         ...(active &&
           focusTarget !== null &&
@@ -690,7 +738,21 @@ export const CalendarTimeViewsNoDeps = Html.component({
       "data-final-focus": restoreFocus ? calendarDetailsId(h) : undefined,
     });
 
-    return root.children(
+    const schedule =
+      choreButton === undefined
+        ? root
+        : root.onMount(
+            KeepPanelFocus({
+              controls: Array.from(
+                points,
+                ([day, times]) => day + "-" + Array.from(times.keys()).join(","),
+              ),
+              fallbackId: "calendar-show-list",
+            }),
+          );
+
+    return schedule.children(
+      activeResult !== undefined && reportReadOutage(h, [activeResult]),
       CalendarPager(h, {
         key: "time-view-pager",
         index: period.index,
@@ -701,7 +763,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
         renderPeriod,
         onRequestPeriod: (index) => Message.RequestedPeriod({ index }),
       }),
-      activeResult === undefined || !AsyncResult.isSuccess(activeResult)
+      activeRead === undefined || !("value" in activeRead)
         ? h.div
             .class("calendar-feedback")
             .children(

@@ -68,7 +68,8 @@ curl --request DELETE --get "$base/api/task-completions" \
   board day. A new action in a different zone returns HTTP 409
   `HouseholdTimeZoneMismatch`. Refresh the setting and board before acting.
   An exact guarded retry can replay a saved result after a zone change.
-  An unguarded retry counts as a new action even if the slot already matches.
+  Unguarded requests still validate the current board zone. A request that
+  leaves the slot unchanged keeps its version and publishes no change.
 
 - If the task, target slot, or named actor has changed, the server returns
   `409 Conflict` with the task ID. This includes an intervening completion
@@ -107,3 +108,59 @@ revision even if the requested status and credit already match. An exact
 retry does neither. Use the revision returned by the API for the action
 you are taking. A linked preparation checklist has its own revision for
 checking off a chore and undoing that change.
+
+## Scheduled chores on Calendar
+
+In any Calendar view, turn on **Show chores** to see scheduled chores
+alongside appointments. The choice stays in the Calendar URL
+(`chores=show`). Each personal checkbox shows whose slot it changes.
+Shared chores have one checkbox. Selecting one of the assignees gives
+that person credit for checking it off. With Everyone selected, the
+completion is shared. Check the box again to undo. Missed and skipped
+slots are read-only. A failed chore read leaves appointments available.
+
+Day and Week show the number of chore checkboxes for the dates on screen
+beside **Scroll to now**. Open that list and choose a date to see the work
+for that day. Closing the list leaves **Show chores** on. A dot marks a due
+time, even when several people have chores at that minute. Choose a timed
+chore’s title to jump to its dot. Only the checkbox changes completion.
+Chores without a clock time stay in the list. They never reserve time on
+the grid or become calendar events. A timed chore with a day part marks
+the scheduled clock time. The day part still determines when it becomes late.
+
+Week counts each slot once on its scheduled date. If that date is before the
+visible range, overdue work appears once under **Carried forward** on Today.
+Changing between three and seven days can move that same slot between its
+scheduled date and Today without increasing the count.
+
+People puts individual chores with each person’s appointments. Shared chores
+and work up for grabs appear once under **Shared / unassigned**. When you
+choose a person, shared work assigned to them stays in that column.
+
+Month shows the number done over the total scheduled for each date.
+Shared chores count once. Each person and day part with a separate
+checkbox counts separately. Missed and skipped chores stay in the
+total. Overdue work counts only on its original date. Open a date in
+Agenda to see its chores and check them off or undo them.
+
+Add `projection=calendar` to `GET /api/task-occurrences` for a schedule.
+Pass the selected dates as a half-open interval from local midnight to
+local midnight in the household zone (or the device zone when unset).
+Omit the parameter for the usual Tasks board. Both reads return the same
+task and slot guards, apply the same assignee filter and use the same
+completion operations. A personal slot belongs to its member. Shared work
+has a single slot, even with several assignees.
+
+- Group by the returned `day`. This is the original due date, even when the
+  chore was finished early or late. A date-only chore belongs to its local
+  date. A timed chore uses its due instant. Day parts stay separate.
+- Completed cycles remain on their due dates. The next cycle appears only
+  when the current cycle closes. Later activity can still prevent Undo.
+- A range containing now also includes older one-offs and cycles with
+  unfinished slots or slots finished today. When the due date precedes
+  the range, show these slots separately on Today. When both dates are
+  inside the range, the due occurrence appears once with all matching slots.
+  Do not add a second scheduled count on Today.
+- Undated work stays on Tasks. Repeating chores do not carry forward.
+  The read creates no calendar events and changes no completion, streak,
+  recognition or allowance dates.

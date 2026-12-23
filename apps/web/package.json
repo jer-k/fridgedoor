@@ -27,8 +27,10 @@
     "@effect/ui-devtools": "catalog:",
     "@fridgedoor/storybook-effect-ui": "workspace:*",
     "@storybook/addon-a11y": "11.0.2",
+    "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "storybook": "11.0.2",
+    "tailwindcss": "catalog:",
     "vite": "catalog:"
   }
 }

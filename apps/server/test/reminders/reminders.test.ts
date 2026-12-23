@@ -8,6 +8,14 @@ import {
 } from "./reminders-spec.ts";
 
 const mutations = [
+  ["Exceptions", "read-type", "ReadType"],
+  ["Exceptions", "read-event", "ReadEvent"],
+  ["Exceptions", "act-type", "ActType"],
+  ["Exceptions", "act-event", "ActEvent"],
+  ["Exceptions", "allow-quiet", "QuietGate"],
+  ["Exceptions", "allow-disabled", "DisabledGate"],
+  ["Exceptions", "suppress-awake", "AwakeGate"],
+  ["Exceptions", "allow-unscheduled", "TypeNeedsSchedule"],
   ["Actions", "skip-version", "SingleWinner"],
   ["Actions", "skip-revision", "CurrentReview"],
   ["Actions", "overwrite-settings", "SettingsRevision"],

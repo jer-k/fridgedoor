@@ -1,0 +1,18 @@
+@layer utilities {
+  .fd-popup {
+    box-sizing: border-box;
+    min-inline-size: min(
+      max(var(--anchor-width), calc(var(--fd-ui-spacing) * 40)),
+      calc(var(--fd-ui-spacing) * 80),
+      var(--available-width)
+    );
+    max-inline-size: min(calc(var(--fd-ui-spacing) * 80), var(--available-width));
+    max-block-size: var(--available-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .fd-popup-root[data-keyboard] .fd-popup {
+    transition-duration: 0s;
+  }
+}

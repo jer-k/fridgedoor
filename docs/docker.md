@@ -10,6 +10,10 @@ Open `http://localhost:3000`. The container runs Node 26, serves the built web
 app, and stores SQLite at `/data/fridgedoor.db` on the `app` volume. The health
 endpoint is `/api/health`. Keep the volume to preserve household data.
 
+On shutdown, the server gives active HTTP requests up to five seconds to finish.
+Open screens reconnect automatically when the server returns. If you shorten
+Compose's `stop_grace_period`, keep it above five seconds to allow time for cleanup.
+
 The `app` service is opt-in. The default Compose services still start Postgres
 for development. To use Postgres for the app, set `DATABASE_URL` on the app
 container to a Postgres connection URL. Ensure its hostname is reachable from

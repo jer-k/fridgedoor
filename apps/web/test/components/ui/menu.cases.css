@@ -1,0 +1,16 @@
+.fd-menu-edge {
+  display: flex;
+  justify-content: flex-end;
+  inline-size: 100%;
+  max-inline-size: 320px;
+  box-sizing: border-box;
+}
+
+.fd-menu-frame {
+  inline-size: 100%;
+  max-inline-size: 320px;
+}
+
+.fd-menu-output {
+  overflow-wrap: anywhere;
+}

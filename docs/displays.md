@@ -18,7 +18,8 @@ save it for this display. Eligible wall pages show a dim clock after two minutes
 without interaction during the schedule. Tap the clock or press a key to resume
 the same page. The dim clock takes priority over idle return during its schedule.
 Settings stays available after waking, and the clock waits for dialogs, edits,
-drags and pending writes to finish.
+drags and pending writes to finish. An allowed reminder can wake the dim
+clock or photo screensaver for the usual idle interval. See [Reminders](reminders.md).
 
 In **Settings → Appearance**, choose System, Light or Dark, then choose
 Orchard, Cider, Plum or Slate. The palette cards preview the selected color

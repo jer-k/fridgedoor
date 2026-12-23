@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { UtcValue } from "../../packages/calendar/src/model.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
 
@@ -201,6 +202,7 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
 
     await expect(retry).toBeEnabled();
     await retry.focus();
+    await failReadsUntilNextClick(page, "/reminders/settings");
     failing = false;
     await retry.press("Enter");
     await started.promise;
@@ -246,6 +248,7 @@ test("keeps keyboard focus in settings when a focused field becomes disabled @ph
     await chore(request, origin, "peer-change", "Water seedlings");
     await expect(enabled).toBeDisabled();
     await expect(settings).toBeFocused();
+    await failReadsUntilNextClick(page, "/reminders/settings");
     offline = false;
     await settings.getByRole("button", { name: "Retry loading reminders" }).press("Enter");
     await expect(enabled).toBeEnabled();
@@ -722,7 +725,7 @@ test("a rapid press cannot activate the page underneath a dismissed final remind
 });
 
 for (const mode of ["night-schedule", "screensaver"] as const) {
-  test(`wall ${mode} pauses reads and consumes the wake tap over a due reminder @pg`, async ({
+  test(`wall ${mode} pauses the visible inbox and consumes the wake tap over a due reminder @pg`, async ({
     page,
     request,
     emptyHousehold: origin,
@@ -769,7 +772,8 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     const actions: string[] = [];
 
     page.on("request", (req) => {
-      if (req.url().startsWith(display + "/reminders?")) reads.push(req.url());
+      if (req.url().startsWith(display + "/reminders?") && !req.url().includes("wakeOnly="))
+        reads.push(req.url());
 
       if (actionRoute.test(req.url())) actions.push(req.url());
     });
@@ -783,7 +787,10 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
     if (bounds === null) throw new Error("Missing reminder action");
 
     const activePoll = page.waitForResponse(
-      (response) => response.url().startsWith(display + "/reminders?") && response.ok(),
+      (response) =>
+        response.url().startsWith(display + "/reminders?") &&
+        !response.url().includes("wakeOnly=") &&
+        response.ok(),
     );
 
     await page.clock.fastForward(25_000);
@@ -805,7 +812,10 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
       await button.focus();
 
       const poll = page.waitForResponse(
-        (response) => response.url().startsWith(display + "/reminders?") && response.ok(),
+        (response) =>
+          response.url().startsWith(display + "/reminders?") &&
+          !response.url().includes("wakeOnly=") &&
+          response.ok(),
       );
 
       await page.clock.fastForward(25_000);
@@ -1103,3 +1113,245 @@ test("an interrupted context press cannot hide a new reminder on Tasks @pg", asy
     await expect(action).toHaveCount(0);
   }
 });
+
+test("allows a type and a timed series through quiet hours @phone", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const id = crypto.randomUUID();
+  await page.addInitScript((value) => localStorage.setItem("fridgedoor.display-id", value), id);
+  const now = Temporal.Now.instant();
+
+  const quietHours = {
+    start: now
+      .subtract({ minutes: 30 })
+      .toZonedDateTimeISO("UTC")
+      .toPlainTime()
+      .toString({ smallestUnit: "minute" }),
+    end: now
+      .add({ hours: 1 })
+      .toZonedDateTimeISO("UTC")
+      .toPlainTime()
+      .toString({ smallestUnit: "minute" }),
+  };
+
+  await expect(
+    await request.put(`${origin}/api/displays/${id}/reminders/settings`, {
+      data: {
+        version: 0,
+        enabled: true,
+        eventLeadMinutes: 30,
+        departures: true,
+        chores: false,
+        quietHours,
+      },
+    }),
+  ).toBeOK();
+
+  const { eventPath } = await calendarReminders(request, origin, now.add({ minutes: 12 }), [
+    ["flag", "Swim lesson"],
+    ["plain", "Music practice"],
+  ]);
+
+  const travel = await (await request.get(`${eventPath("plain")}/travel`)).json();
+  await expect(
+    await request.put(`${eventPath("plain")}/travel`, {
+      data: { ...travel, travelMinutes: 30 },
+    }),
+  ).toBeOK();
+
+  await page.goto(`${origin}/settings`);
+  const exceptions = page.getByRole("group", { name: "Allow during quiet hours" });
+  await expect(exceptions.getByRole("switch", { name: "Chores" })).toBeDisabled();
+  await expect(exceptions.getByRole("switch", { name: "Upcoming events" })).not.toBeChecked();
+  await exceptions.getByRole("switch", { name: "Time to leave" }).tap();
+  await page.getByRole("button", { name: "Save reminders" }).tap();
+  await expect(page.getByRole("button", { name: "Save reminders" })).toBeDisabled();
+
+  const reminders = page.getByRole("complementary", { name: "Reminders" });
+  await expect(reminders).toContainText("Time to leave");
+  await expect(reminders).toContainText("Music practice");
+  await expect(reminders).not.toContainText("Upcoming event");
+  await expect(reminders).not.toContainText("Swim lesson");
+
+  await page.goto(
+    `${origin}/calendar?date=${now.add({ minutes: 12 }).toZonedDateTimeISO("UTC").toPlainDate()}&calendarView=agenda`,
+  );
+  await page.getByRole("button", { name: /Swim lesson/u }).tap();
+  const dialog = page.getByRole("dialog", { name: "Swim lesson" });
+  const allow = dialog.getByRole("switch", { name: "Show during quiet hours" });
+  await expect(allow).toBeEnabled();
+  await expect(allow).not.toBeChecked();
+  await allow.tap();
+  await expect(allow).toBeChecked();
+  await expect(allow).toBeEnabled();
+  await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(reminders).toContainText("Swim lesson");
+  await expect(reminders.getByRole("listitem").filter({ hasText: "Music practice" })).toHaveCount(
+    1,
+  );
+});
+
+async function calendarReminders(
+  request: APIRequestContext,
+  origin: string,
+  start: Temporal.Instant,
+  events: ReadonlyArray<readonly [string, string]>,
+) {
+  const calendarId = "reminders";
+  const eventPath = (uid: string) => `${origin}/api/calendars/${calendarId}/events/${uid}`;
+  const instant = start.toString({ smallestUnit: "second" });
+  await expect(
+    await request.post(`${origin}/api/calendars`, {
+      data: {
+        value: { id: calendarId, name: "Home", colour: "#27634c", timeZone: "UTC" },
+        source: "local",
+        ownerId: null,
+      },
+    }),
+  ).toBeOK();
+
+  for (const [uid, title] of events) {
+    await expect(
+      await request.post(eventPath(uid).replace(`/${uid}`, ""), {
+        data: {
+          event: { calendarId, uid, title, start: UtcValue.make({ value: instant }) },
+          overrides: [],
+        },
+      }),
+    ).toBeOK();
+  }
+
+  return { eventPath };
+}
+
+for (const mode of ["night-schedule", "screensaver"] as const) {
+  test(`an allowed new reminder wakes the wall ${mode} once and it dims again @phone`, async ({
+    page,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await keepHouseholdChangesAlive(page);
+    const reads = new Set<Request>();
+
+    page.on("request", (read) => {
+      if (read.method() === "GET" && /\/api\/(?!changes)/u.test(read.url())) reads.add(read);
+    });
+    page.on("requestfinished", (read) => reads.delete(read));
+    page.on("requestfailed", (read) => reads.delete(read));
+
+    const advance = async (ms: number) => {
+      await expect.poll(() => reads.size).toBe(0);
+      await page.clock.fastForward(ms);
+    };
+
+    const id = crypto.randomUUID();
+    await page.addInitScript((value) => localStorage.setItem("fridgedoor.display-id", value), id);
+    const display = `${origin}/api/displays/${id}`;
+    const realNow = Temporal.Now.instant();
+    const initial = realNow.subtract({ minutes: 5 });
+
+    const quietHours = {
+      start: initial
+        .subtract({ minutes: 30 })
+        .toZonedDateTimeISO("UTC")
+        .toPlainTime()
+        .toString({ smallestUnit: "minute" }),
+      end: initial
+        .add({ hours: 1 })
+        .toZonedDateTimeISO("UTC")
+        .toPlainTime()
+        .toString({ smallestUnit: "minute" }),
+    };
+
+    await expect(
+      await request.put(`${display}/reminders/settings`, {
+        data: {
+          version: 0,
+          enabled: true,
+          eventLeadMinutes: 15,
+          departures: false,
+          chores: false,
+          quietHours,
+        },
+      }),
+    ).toBeOK();
+    await expect(
+      await request.put(`${display}/${mode}`, {
+        data:
+          mode === "night-schedule"
+            ? { version: 0, enabled: true, ...quietHours }
+            : { version: 0, enabled: true, idleSeconds: 120, slideSeconds: 30 },
+      }),
+    ).toBeOK();
+
+    const { eventPath } = await calendarReminders(request, origin, realNow.add({ minutes: 14 }), [
+      ["flag", "Swim lesson"],
+      ["plain", "Music practice"],
+    ]);
+
+    await page.clock.install({ time: initial.epochMilliseconds });
+    await page.clock.pauseAt(initial.epochMilliseconds + 1000);
+    await page.goto(`${origin}/today?density=wall`);
+
+    if (mode === "screensaver") {
+      await expect(page.locator('[data-screensaver-timers="clear"]')).toHaveCount(1);
+    }
+
+    await expect(page.locator("[data-idle-zone]")).toBeVisible();
+    const wake = page.getByRole("button", { name: "Wake display" });
+
+    const read = () =>
+      page.waitForResponse(
+        (response) =>
+          response.url().startsWith(`${display}/reminders?`) &&
+          response.url().includes("wakeOnly=") &&
+          response.ok(),
+      );
+
+    const firstDimmed = read();
+
+    await expect(async () => {
+      await advance(123_000);
+      await expect(wake).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await firstDimmed;
+
+    const denied = read();
+    await advance(21_000);
+    expect((await (await denied).json()).items).toEqual([]);
+    await expect(wake).toBeVisible();
+
+    const exception = await (await request.get(`${eventPath("flag")}/reminder-exception`)).json();
+
+    const refreshed = page.waitForResponse((response) =>
+      response.url().endsWith("/api/kitchen-timers"),
+    );
+
+    await expect(
+      await request.put(`${eventPath("flag")}/reminder-exception`, {
+        data: { ...exception, allowed: true },
+      }),
+    ).toBeOK();
+    await refreshed;
+    const allowed = read();
+    await advance(104_000);
+    await allowed;
+    await expect(wake).toBeHidden();
+    const inbox = page.getByRole("complementary", { name: "Reminders", exact: true });
+    await expect(inbox).toContainText("Swim lesson");
+    await expect(inbox).not.toContainText("Music practice");
+
+    const dimmedAgain = read();
+    await advance(123_000);
+    await expect(wake).toBeVisible();
+    await dimmedAgain;
+    const repeat = read();
+    await advance(21_000);
+    expect((await (await repeat).json()).items).toHaveLength(1);
+    await expect(wake).toBeVisible();
+  });
+}

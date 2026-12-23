@@ -14,6 +14,7 @@ export const configs = {
   Visibility: "ReminderEligibility",
   Sources: "ReminderEligibility",
   Inbox: "ReminderInbox",
+  Exceptions: "ReminderExceptions",
 } as const;
 
 export function reminderSpec(config: keyof typeof configs) {
@@ -28,6 +29,13 @@ export function reminderSpec(config: keyof typeof configs) {
 
 const covered = [
   "packages/domain/src/reminders.ts",
+  "packages/domain/src/calendar.ts",
+  "apps/server/src/migrations/index.ts",
+  "apps/server/src/travel/cleanup.ts",
+  "apps/server/src/calendars/api.ts",
+  "apps/web/src/calendar/event-reminder-exception-editor.ts",
+  "apps/web/src/calendar/event-travel-editor.ts",
+  "apps/web/src/queries/event-reminder-exception.ts",
   "packages/calendar/src/model.ts",
   "packages/calendar/src/sql/index.ts",
   "apps/server/src/reminders/api.ts",

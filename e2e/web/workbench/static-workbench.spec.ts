@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
 
 test("the static workbench lists cases and opens a case by its URL", async ({ page }) => {
   const errors: Error[] = [];
@@ -93,4 +94,50 @@ test("the built Orchard card uses the bundled display and body fonts", async ({ 
     await expect(license).toBeOK();
     expect(await license.text()).toContain("SIL Open Font License, Version 1.1");
   }
+});
+
+test("every built stylesheet keeps the old CSS in a layer below the library", async ({ page }) => {
+  const assets = new URL("../../../apps/web/dist-workbench/assets/", import.meta.url);
+
+  const sheets = readdirSync(assets)
+    .filter((name) => name.endsWith(".css"))
+    .map((name) => ({ name, css: readFileSync(new URL(name, assets), "utf8") }));
+
+  const problems = await page.evaluate((files) => {
+    const expected = ["properties", "legacy", "theme", "utilities"];
+
+    return files.flatMap(({ name, css }) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+
+      const layers = new Set<string>();
+
+      const unlayered: string[] = [];
+
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSLayerStatementRule) {
+          for (const layer of rule.nameList) layers.add(layer);
+        } else if (rule instanceof CSSLayerBlockRule) {
+          layers.add(rule.name);
+        } else if (
+          !(rule instanceof CSSPropertyRule) &&
+          !(rule instanceof CSSKeyframesRule && rule.name.startsWith("fd-ui-"))
+        ) {
+          unlayered.push(rule.cssText.slice(0, 80));
+        }
+      }
+
+      const order = [...layers].join();
+
+      return [
+        ...unlayered.map((rule) => `${name}: unlayered ${rule}`),
+        ...(order === expected.slice(0, Math.max(layers.size, 3)).join()
+          ? []
+          : [`${name}: layer order ${order}`]),
+      ];
+    });
+  }, sheets);
+
+  expect(sheets.length).toBeGreaterThan(1);
+  expect(problems).toEqual([]);
 });

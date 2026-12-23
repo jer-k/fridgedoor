@@ -1,0 +1,6 @@
+@layer utilities {
+  [data-confirm-dialog-return]:focus-visible {
+    outline: 3px solid var(--fd-orchard-focus);
+    outline-offset: 2px;
+  }
+}

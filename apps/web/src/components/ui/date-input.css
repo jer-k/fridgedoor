@@ -1,0 +1,11 @@
+@layer utilities {
+  .fd-date-calendar {
+    box-sizing: border-box;
+    inline-size: calc(var(--fd-orchard-target-size) * 7);
+    max-inline-size: 100%;
+  }
+
+  .fd-date-weeks {
+    block-size: calc(var(--fd-orchard-target-size) * 6 + var(--fd-ui-spacing) * 8);
+  }
+}

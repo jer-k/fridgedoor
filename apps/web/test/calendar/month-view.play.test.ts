@@ -1,3 +1,7 @@
+import { ListTaskOccurrences } from "#queries/task-board";
+import { GetEventReminderException } from "#queries/event-reminder-exception";
+import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
+import { HouseholdChanges } from "../../src/services/household-changes.ts";
 // @vitest-environment happy-dom
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
@@ -7,7 +11,7 @@ import { assert, expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { OccurrenceQuery } from "@fridgedoor/domain/calendar";
 import { PreparationUnavailable } from "@fridgedoor/domain/departure-preparation";
-import { Deferred, Effect, Layer } from "effect";
+import { Deferred, Effect, Layer, Stream } from "effect";
 import { Component } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
@@ -30,6 +34,7 @@ import { allDay, timed } from "../today/today-fixtures.ts";
 const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
+      ListTaskOccurrences.toLayer(() => Effect.die("Unexpected chore read")),
       GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
       GetDeparturePreparation.toLayer(() =>
         Effect.succeed(PreparationUnavailable.make({ reason: "noTravel" })),
@@ -40,6 +45,9 @@ const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
       RefreshEventPreparation.layer,
       GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
       RefreshEventTravel.layer,
+      GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
+      Layer.succeed(HouseholdChanges, Stream.empty),
       SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
     ),
   ),
@@ -429,4 +437,38 @@ it.effect("keeps confirmed totals during a background Month refresh", () =>
       yield* play.expect(total).toBeAbsent();
     }).pipe(Effect.provide(Layer.mergeAll(TestHost.layer(), layer)));
   }),
+);
+
+it.effect(
+  "keeps the open month event during a failed refresh and hides the grid snapshot for a permanent error",
+  () => {
+    const event = allDay("Library visit", "2026-03-03", "2026-03-04");
+    let failure: CalendarReadFailed | undefined;
+
+    const layer = ListEventOccurrences.toLayer(() =>
+      failure === undefined ? Effect.succeed([event]) : Effect.fail(failure),
+    );
+
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MonthViewNoDeps, props);
+      const visit = button(/^Library visit,/);
+      const dialog = HtmlLocator.role("dialog", { name: "Library visit" });
+
+      yield* play.click(visit);
+      failure = new CalendarReadFailed({ unreachable: true });
+      play.root.send(MonthViewMessage.ClickedRetry());
+      yield* TestHost.settle;
+      yield* play.expect(dialog).toExist();
+      yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
+
+      failure = new CalendarReadFailed({ permanent: true });
+      play.root.send(MonthViewMessage.ClickedRetry());
+      yield* TestHost.settle;
+      yield* play.expect(visit).toBeAbsent();
+      yield* play.expect(dialog).toBeAbsent();
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("Couldn’t load events for this month.");
+    }).pipe(Effect.provide(Layer.mergeAll(TestHost.layer(), layer)));
+  },
 );

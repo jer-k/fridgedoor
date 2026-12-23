@@ -22,7 +22,7 @@ const colours = [
 ] as const;
 
 export const HouseholdSettingsMessage = UiSchema.TaggedEnum({
-  ClickedAddMember: {},
+  ClickedAddMember: { id: Member.fields.id },
   ClickedEditMember: { member: Member },
   UpdatedName: { value: Schema.String },
   UpdatedColour: { value: Schema.String },
@@ -33,6 +33,7 @@ export const HouseholdSettingsMessage = UiSchema.TaggedEnum({
   ConfirmedRemoveMember: {},
   ReceivedChange: {},
   FoundChangedMember: {},
+  FoundCreatedMember: { member: Member },
   SucceededSaveMember: {},
   FailedSaveMember: { reason: Schema.String },
   SucceededRemoveMember: {},
@@ -43,6 +44,10 @@ const Message = HouseholdSettingsMessage;
 
 const changedMember = "This member changed on another device. Reopen their details to try again.";
 
+const saveError = "Couldn’t save this member. Try again.";
+
+const removeError = "Couldn’t remove this member. Check the member list and try again.";
+
 export class RefreshMembers extends Command.Service<RefreshMembers>()("household/RefreshMembers", {
   args: {},
   invalidates: () => [ListMembers],
@@ -51,30 +56,55 @@ export class RefreshMembers extends Command.Service<RefreshMembers>()("household
 }
 
 export class SaveMember extends Command.Service<SaveMember>()("household/SaveMember", {
-  args: { original: Schema.NullOr(Member), details: MemberDetails },
+  args: { id: Member.fields.id, original: Schema.NullOr(Member), details: MemberDetails },
   success: Message,
   invalidates: () => [ListMembers],
 }) {
   static readonly layer = this.toLayer(
-    Effect.map(MembersApi, (api) => ({ original, details }) => {
+    Effect.map(MembersApi, ({ members }) => ({ id, original, details }) => {
+      const params = { memberId: id };
+
       const save =
         original === null
-          ? api.members.create({ payload: { id: SecureRandom.uuidV4Unsafe(), ...details } })
-          : api.members.update({
-              params: { memberId: original.id },
-              payload: { ...details, version: original.version },
-            });
+          ? members.create({ payload: { id, ...details } })
+          : members.update({ params, payload: { ...details, version: original.version } });
 
       return save.pipe(
-        Effect.match({
-          onSuccess: () => Message.SucceededSaveMember(),
-          onFailure: (error) =>
-            original !== null &&
-            (Predicate.isTagged("Conflict")(error) || Predicate.isTagged("NotFound")(error))
-              ? Message.FoundChangedMember()
-              : Message.FailedSaveMember({
-                  reason: adminWriteError(error) ?? "Couldn’t save this member. Try again.",
+        Effect.matchEffect({
+          onSuccess: () => Effect.succeed(Message.SucceededSaveMember()),
+          onFailure: (error) => {
+            if (Predicate.isTagged("Conflict")(error)) {
+              return members.get({ params }).pipe(
+                Effect.match({
+                  onSuccess: (member) => {
+                    if (member.name === details.name && member.colour === details.colour) {
+                      return Message.SucceededSaveMember();
+                    }
+
+                    return original === null
+                      ? Message.FoundCreatedMember({ member })
+                      : Message.FoundChangedMember();
+                  },
+                  onFailure: () =>
+                    original === null
+                      ? Message.FailedSaveMember({ reason: saveError })
+                      : Message.FoundChangedMember(),
                 }),
+              );
+            }
+
+            if (original !== null && Predicate.isTagged("NotFound")(error)) {
+              return Effect.succeed(Message.FoundChangedMember());
+            }
+
+            return Effect.succeed(
+              Message.FailedSaveMember({ reason: adminWriteError(error) ?? saveError }),
+            );
+          },
+        }),
+        Effect.timeoutOrElse({
+          duration: "5 seconds",
+          orElse: () => Effect.succeed(Message.FailedSaveMember({ reason: saveError })),
         }),
       );
     }),
@@ -101,7 +131,7 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
                 onSuccess: () => Effect.succeed(Message.SucceededRemoveMember()),
                 onFailure: (error) => {
                   if (Predicate.isTagged("NotFound")(error)) {
-                    return Effect.succeed(Message.FoundChangedMember());
+                    return Effect.succeed(Message.SucceededRemoveMember());
                   }
 
                   if (Predicate.isTagged("AllowanceReviewRequired")(error)) {
@@ -124,7 +154,7 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
                               }),
                         onFailure: (error) =>
                           Predicate.isTagged("NotFound")(error)
-                            ? Message.FoundChangedMember()
+                            ? Message.SucceededRemoveMember()
                             : Message.FailedRemoveMember({
                                 reason: "Couldn’t verify this member’s details. Try again.",
                               }),
@@ -134,12 +164,14 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
 
                   return Effect.succeed(
                     Message.FailedRemoveMember({
-                      reason:
-                        adminWriteError(error) ??
-                        "Couldn’t remove this member. Check the member list and try again.",
+                      reason: adminWriteError(error) ?? removeError,
                     }),
                   );
                 },
+              }),
+              Effect.timeoutOrElse({
+                duration: "5 seconds",
+                orElse: () => Effect.succeed(Message.FailedRemoveMember({ reason: removeError })),
               }),
             ),
     ),
@@ -147,6 +179,7 @@ export class RemoveMember extends Command.Service<RemoveMember>()("household/Rem
 }
 
 const Draft = Schema.Struct({
+  id: Member.fields.id,
   original: Schema.NullOr(Member),
   name: Schema.String,
   colour: Schema.String,
@@ -191,11 +224,22 @@ export const HouseholdSettingsNoDeps = Html.component({
     ReceivedChange: ($) => $.run(RefreshMembers.make({})),
     FoundChangedMember: ($) =>
       $.evolve({ draft: null, confirming: false, busy: false, error: changedMember }),
-    ClickedAddMember: ($) =>
-      $.evolve({ draft: { original: null, name: "", colour: colours[0][1] }, error: null }),
+    FoundCreatedMember: ($, { member }) => {
+      const { draft } = $.model;
+
+      if (draft === null) return $.model;
+
+      return $.evolve({
+        draft: { ...draft, original: member },
+        busy: false,
+        error: "This member was already added, and saving again will update their details.",
+      });
+    },
+    ClickedAddMember: ($, { id }) =>
+      $.evolve({ draft: { id, original: null, name: "", colour: colours[0][1] }, error: null }),
     ClickedEditMember: ($, { member }) =>
       $.evolve({
-        draft: { original: member, name: member.name, colour: member.colour },
+        draft: { id: member.id, original: member, name: member.name, colour: member.colour },
         error: null,
       }),
     UpdatedName: ($, { value }) =>
@@ -211,7 +255,7 @@ export const HouseholdSettingsNoDeps = Html.component({
       if (details.name === "") return $.evolve({ error: "Enter a name." });
 
       return $.evolve({ busy: true, error: null }).run(
-        SaveMember.make({ original: draft.original, details }).pipe(
+        SaveMember.make({ id: draft.id, original: draft.original, details }).pipe(
           Command.afterRefetch("5 seconds"),
         ),
       );
@@ -268,7 +312,7 @@ export const HouseholdSettingsNoDeps = Html.component({
         ? h.button
             .class("editor-button editor-primary")
             .attr("type", "button")
-            .on("click", Message.ClickedAddMember())
+            .on("click", () => Message.ClickedAddMember({ id: SecureRandom.uuidV4Unsafe() }))
             .children("Add member")
         : h.form
             .class("member-form")

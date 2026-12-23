@@ -1,3 +1,5 @@
+import { GetEventReminderException } from "#queries/event-reminder-exception";
+import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
 import { SaveScheduleChange } from "../../src/calendar/schedule-review.ts";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
@@ -40,6 +42,8 @@ import {
 import { RefreshEventTravel, SaveEventTravel } from "../../src/calendar/event-travel-editor.ts";
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
+import { ListTaskOccurrences } from "#queries/task-board";
+import { WriteCalendarChore } from "../../src/calendar/calendar-chores.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
@@ -57,8 +61,16 @@ const preparationLayer = Layer.mergeAll(
   RefreshEventPreparation.layer,
 );
 
+const unusedChores = Layer.mergeAll(
+  ListTaskOccurrences.toLayer(() => Effect.die("Unexpected chore read")),
+  WriteCalendarChore.toLayer(() => Effect.die("Unexpected chore write")),
+);
+
 const eventEditorLayer = Layer.mergeAll(
+  unusedChores,
   GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
+  GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+  SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
   GetEventTravel.toLayer(() =>
     Effect.succeed({ travelMinutes: null, version: null, eventVersion: "1" }),
   ),
@@ -1187,8 +1199,11 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
           GetStoredEvent.toLayer(() =>
             Effect.succeed({ value: { event: original, overrides: [] }, version: "original" }),
           ),
+          unusedChores,
           preparationLayer,
           GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+          GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+          SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
           RefreshEventTravel.layer,
           SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),

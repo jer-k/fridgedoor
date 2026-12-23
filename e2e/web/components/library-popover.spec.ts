@@ -1,0 +1,87 @@
+import { expect, test, type Page } from "@playwright/test";
+import { workbenchURL } from "../../../playwright.config.ts";
+
+test.use({ viewport: { width: 320, height: 568 } });
+
+const open = async (page: Page, kind: "dialog" | "sheet", host: string, trigger: string) => {
+  await page.goto(`${workbenchURL}PopoverExample/${kind}?bare`);
+  await page.getByRole("button", { name: host }).click();
+
+  const outer = page.getByRole("dialog", { name: host });
+  const button = outer.getByRole("button", { name: trigger });
+  const panel = page.getByRole("dialog", { name: trigger });
+
+  await button.click();
+  await expect(panel).toBeVisible();
+
+  return { outer, button, panel };
+};
+
+/** Presses a bare spot of the host that the panel doesn't cover. */
+const pressBeside = async (page: Page, host: string, title: string) => {
+  const panel = await page.getByRole("dialog", { name: title }).elementHandle();
+
+  const point = await page.getByRole("dialog", { name: host }).evaluate((node, popup) => {
+    const box = node.getBoundingClientRect();
+
+    for (let y = box.top + 4; y < box.bottom; y += 8) {
+      const x = box.left + 4;
+      const hit = document.elementFromPoint(x, y);
+
+      if (hit !== null && node.contains(hit) && !popup?.contains(hit) && !hit.closest("button"))
+        return { x, y };
+    }
+  }, panel);
+
+  if (point === undefined) throw new Error("The panel covers all of its host");
+
+  await page.mouse.click(point.x, point.y);
+};
+
+const onScreen = (page: Page, name: string) =>
+  expect
+    .poll(() =>
+      page.getByRole("dialog", { name }).evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const hit = (x: number, y: number) => node.contains(document.elementFromPoint(x, y));
+
+        return (
+          box.left >= 0 &&
+          box.top >= 0 &&
+          box.right <= window.innerWidth &&
+          box.bottom <= window.innerHeight &&
+          hit(box.left + box.width / 2, box.top + 8) &&
+          hit(box.left + box.width / 2, box.bottom - 8)
+        );
+      }),
+    )
+    .toBe(true);
+
+for (const { kind, host, trigger } of [
+  { kind: "dialog", host: "Calendar view", trigger: "Who’s shown" },
+  { kind: "sheet", host: "Week filters", trigger: "Who’s shown" },
+] as const) {
+  test(`stays on screen in a ${kind} and closes alone`, async ({ page }) => {
+    const { outer, button, panel } = await open(page, kind, host, trigger);
+
+    await onScreen(page, trigger);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(outer).toBeVisible();
+    await expect(button).toBeFocused();
+
+    await button.click();
+    await expect(panel).toBeVisible();
+    await pressBeside(page, host, trigger);
+    await expect(panel).toBeHidden();
+    await expect(outer).toBeVisible();
+
+    await button.click();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(outer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(outer).toBeHidden();
+  });
+}

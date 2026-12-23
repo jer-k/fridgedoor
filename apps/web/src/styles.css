@@ -168,8 +168,19 @@ body {
   margin-inline: auto;
 }
 
-.settings-panel + .settings-panel {
+:is(.settings-panel, .settings-card) + :is(.settings-panel, .settings-card) {
   margin-block-start: 1rem;
+}
+
+.settings-card-note {
+  margin: 0;
+  color: var(--fd-orchard-muted);
+  font-size: var(--fd-ui-text-body);
+  overflow-wrap: anywhere;
+}
+
+.settings-card-code {
+  font-size: var(--fd-ui-text-caption);
 }
 
 .member-list {
@@ -815,6 +826,11 @@ body {
   cursor: default;
 }
 
+[data-part="task-toggle"][aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.55;
+}
+
 [data-part="task-menu-positioner"] {
   inline-size: max-content;
   max-inline-size: calc(100vi - 1rem);
@@ -1008,14 +1024,7 @@ body {
   font: inherit;
 }
 
-:is(
-    .editor-field,
-    .event-editor-field,
-    .event-preparation-editor,
-    .display-settings-field,
-    .weather-settings,
-    .lists-form
-  )
+:is(.editor-field, .event-editor-field, .event-preparation-editor, .weather-settings, .lists-form)
   select:not([multiple], [size]) {
   block-size: max(2em, var(--fd-orchard-target-size));
   padding-block: 0;

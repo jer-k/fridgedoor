@@ -1,6 +1,7 @@
 import { expect, type Page, type APIRequestContext } from "@playwright/test";
 import { DateValue } from "../../packages/calendar/src/model-entry.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
 test.use({ locale: "en-US", timezoneId: "Pacific/Honolulu", hasTouch: true });
@@ -214,6 +215,7 @@ test("does not fetch a device-local day while the initial zone read is unavailab
     const retry = page.getByRole("button", { name: "Retry time zone" });
     await expect(retry).toBeEnabled();
     expect(reads).toEqual([]);
+    await failReadsUntilNextClick(page, "/api/household/time-zone");
     await page.unroute(url);
     await retry.tap();
     await expect.poll(() => reads.length).toBeGreaterThan(0);

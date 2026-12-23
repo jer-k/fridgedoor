@@ -83,3 +83,24 @@ Subscribe to `GET /api/changes` and refetch departures after `ready` or
 `changed`. Committed travel changes emit `changed`. Retries and unchanged
 settings leave the stream silent. Existing event edits, removals and provider
 syncs continue to use the same stream.
+
+## Allow event reminders during quiet hours
+
+In the event details, use **Show during quiet hours**. The setting covers
+both upcoming and time-to-leave reminders for the whole series on that
+calendar, including read-only calendars. Display settings still determine
+which reminder types are enabled.
+
+Read or write `/api/calendars/:calendarId/events/:uid/reminder-exception`
+with GET or PUT. Both return `{ allowed, version, eventVersion }`. The
+default is `allowed: false` and `version: null`. Send the observed versions
+with the desired boolean. Travel and departure preparation keep their own
+revisions. As with travel, matching retries return the saved result.
+Conflicting revisions return 409. A new exception requires an active timed
+series. Clear it with `allowed: false` even after cancellation or conversion
+to all-day.
+
+The original UID keeps its setting after a split. Deletion or provider removal
+clears it. Exports omit the setting, and committed changes send a household
+change signal. The typed methods are `events.getReminderException` and
+`events.setReminderException`.

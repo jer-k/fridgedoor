@@ -1,7 +1,14 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarDetails, calendarDetailsId, eventDetails } from "#components/calendar-details";
 import { CalendarPager } from "#components/calendar-pager";
+import { KeepPanelFocus } from "#components/keep-panel-focus";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { ListTaskOccurrences } from "#queries/task-board";
+import type { VersionedTaskOccurrence } from "@fridgedoor/domain/tasks";
 import { MonthGridEvents, calendarOccurrenceId, renderMonthGrid } from "#components/month-grid";
 import { GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
@@ -16,7 +23,7 @@ import { Equal, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { CalendarApi, DeparturePreparationApi } from "../services/api.ts";
+import { CalendarApi, DeparturePreparationApi, TasksApi } from "../services/api.ts";
 import { CalendarDate, firstCalendarDate, lastCalendarDate } from "#domain/day-range";
 import { OpenEventEditor } from "./event-draft.ts";
 import { EditLocalEventAction } from "./event-editor.ts";
@@ -25,8 +32,10 @@ import {
   eventPreparationEditor,
   RefreshEventPreparation,
 } from "./event-preparation-editor.ts";
+import { eventReminderExceptionEditorLayer } from "./event-reminder-exception-editor.ts";
 import { eventTravelEditor, RefreshEventTravel, SaveEventTravel } from "./event-travel-editor.ts";
 import {
+  isFinalOccurrenceFailure,
   occurrenceDay,
   occurrenceDetailsStatus,
   settledOccurrences,
@@ -69,6 +78,7 @@ export const MonthViewProps = Schema.Struct({
   members: Schema.Array(Member),
   calendars: Schema.Array(StoredCalendar),
   editable: Schema.optionalKey(Schema.Boolean),
+  showChores: Schema.optionalKey(Schema.Boolean),
 });
 
 /** A controlled month change, or a request to show a date in Agenda. */
@@ -102,6 +112,7 @@ export const MonthViewMessage = UiSchema.TaggedEnum({
   ClickedEditEvent: OpenEventEditor.fields,
   ReconciledDetails: {},
   ClickedRetry: {},
+  RetriedChores: {},
 });
 
 const ActiveMonthDay = Renderer.ref<HTMLButtonElement>("ActiveMonthDay");
@@ -146,6 +157,24 @@ function occurrenceQuery({ date, timeZone, locale, member }: Props) {
   };
 }
 
+/** Count each slot once on its due date, never on its carry-forward day. */
+function monthChores(items: ReadonlyArray<VersionedTaskOccurrence>) {
+  const byDay = new Map<string, { done: number; total: number }>();
+
+  for (const item of items) {
+    const progress = byDay.get(item.day) ?? { done: 0, total: 0 };
+    progress.total += item.slots.length;
+    progress.done += item.slots.filter((slot) => slot.status === "done").length;
+    byDay.set(item.day, progress);
+  }
+
+  return byDay;
+}
+
+const RetryMonthChores = Command.make("calendar/RetryMonthChores", {}, () =>
+  ListTaskOccurrences.invalidate(),
+);
+
 const RetryOccurrences = Command.make(
   "calendar/RetryMonthOccurrences",
   { args: ListEventOccurrences.args.fields },
@@ -173,6 +202,7 @@ function reconciledMonthDetails(
 ) {
   if (
     selected === null ||
+    isFinalOccurrenceFailure(result) ||
     selected.member !== props.member ||
     !visibleCalendars(props).has(selected.calendarId)
   )
@@ -211,6 +241,19 @@ export const MonthViewNoDeps = Html.component({
   events: MonthViewEvents,
   restore: false,
   queries: {
+    chores: {
+      query: ListTaskOccurrences,
+      args: ({ props }) =>
+        props.showChores === true
+          ? {
+              ...occurrenceQuery(props),
+              projection: "calendar" as const,
+              zoneVersion: props.zoneReview?.version,
+            }
+          : undefined,
+      restore: false,
+      dropPrevious: true,
+    },
     occurrences: {
       query: ListEventOccurrences,
       args: ({ props }) => occurrenceQuery(props),
@@ -276,6 +319,8 @@ export const MonthViewNoDeps = Html.component({
         ? $.model
         : $.evolve({ selected, returnToMonth: selected === null });
     },
+    RetriedChores: ($) =>
+      $.queries.chores.waiting ? $.model : $.run(RetryMonthChores.make().pipe(Command.asNoop)),
     ClickedRetry: ($) =>
       $.run(RetryOccurrences.make(occurrenceQuery($.props)).pipe(Command.asNoop)),
   },
@@ -303,9 +348,20 @@ export const MonthViewNoDeps = Html.component({
     const selected = reconciledMonthDetails(storedSelection, h.props, result);
     const pending = selected !== null && selected.timeZone !== timeZone;
 
-    const occurrences = AsyncResult.isSuccess(result)
-      ? result.value.filter(({ event }) => calendars.has(event.calendarId))
-      : [];
+    const read = presentRead(result);
+    const chores = h.queries.chores;
+    const shown = h.props.showChores ? shownReadValue(chores) : undefined;
+
+    const progress = !h.props.showChores
+      ? undefined
+      : shown === undefined
+        ? AsyncResult.isInitial(chores)
+          ? ("loading" as const)
+          : ("failed" as const)
+        : monthChores(shown);
+
+    const occurrences =
+      shownReadValue(result)?.filter(({ event }) => calendars.has(event.calendarId)) ?? [];
 
     const calendar = selected === null ? undefined : calendars.get(selected.calendarId);
     const occurrence = selected?.snapshot;
@@ -334,7 +390,11 @@ export const MonthViewNoDeps = Html.component({
 
     const restoreFocus = returnToMonth || (storedSelection !== null && selected === null);
 
+    const monthId = h.id("month-view");
+    const choreFailure = AsyncResult.isFailure(chores);
+
     const root = h.div.class("calendar-month-view").attrs({
+      id: monthId,
       role: "region",
       "aria-label": "Calendar month",
       tabindex: "-1",
@@ -342,6 +402,31 @@ export const MonthViewNoDeps = Html.component({
     });
 
     return (focus === null ? root : root.onMount(WatchMonthFocus())).children(
+      reportReadOutage(h, h.props.showChores ? [result, chores] : [result]),
+      h.props.showChores &&
+        h.div
+          .onMount(
+            KeepPanelFocus({
+              controls: choreFailure ? ["retry"] : [],
+              fallbackId: monthId,
+            }),
+          )
+          .children(
+            Alert(h, {
+              tone: "warning",
+              live: true,
+              message: !choreFailure
+                ? undefined
+                : progress === "failed"
+                  ? "Couldn’t load chore counts."
+                  : "Showing saved chore counts.",
+              action: Button(h, {
+                label: "Retry chores",
+                variant: "secondary",
+                onPress: MonthViewMessage.RetriedChores(),
+              }),
+            }),
+          ),
       CalendarPager(h, {
         key: "months",
         index,
@@ -361,7 +446,7 @@ export const MonthViewNoDeps = Html.component({
               zone: timeZone,
               locale,
               now,
-              showEventCounts: active && AsyncResult.isSuccess(result),
+              showEventCounts: active && "value" in read,
               occurrences: active
                 ? occurrences.map((occurrence) => {
                     const colour = calendars.get(occurrence.event.calendarId)?.value.colour.trim();
@@ -379,6 +464,8 @@ export const MonthViewNoDeps = Html.component({
             },
             ...(active && {
               dayFocus: { day: date, ref: ActiveMonthDay },
+              progress,
+              loadingEvents: AsyncResult.isInitial(result),
               detailTriggerId,
             }),
             responsiveSchedule: true,
@@ -386,9 +473,10 @@ export const MonthViewNoDeps = Html.component({
           });
         },
       }),
-      AsyncResult.isInitial(result) &&
+      !h.props.showChores &&
+        AsyncResult.isInitial(result) &&
         h.p.class("calendar-month-status").attr("role", "status").children("Loading events…"),
-      AsyncResult.isFailure(result) &&
+      read.state === "error" &&
         h.div
           .class("calendar-month-status")
           .children(
@@ -432,6 +520,8 @@ export const MonthView = MonthViewNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       ListEventOccurrences.layer,
+      ListTaskOccurrences.layer,
+      eventReminderExceptionEditorLayer,
       GetStoredEvent.layer,
       GetEventTravel.layer,
       RefreshEventTravel.layer,
@@ -441,6 +531,6 @@ export const MonthView = MonthViewNoDeps.pipe(
       ChangeEventPreparation.layer,
       SetPreparationCompletion.layer,
       RefreshEventPreparation.layer,
-    ).pipe(Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer])),
+    ).pipe(Layer.provide([CalendarApi.layer, DeparturePreparationApi.layer, TasksApi.layer])),
   ),
 );

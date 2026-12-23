@@ -4,10 +4,16 @@ import {
   WeeklyAllowanceSource,
   type AllowanceReceipt,
 } from "@fridgedoor/domain/allowances";
+import { AllowanceReviewRequired } from "@fridgedoor/domain/shared";
 import { AfterCompletionSchedule, type TaskDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Option, Result } from "effect";
-import { allowanceAccountsTable, allowanceEntriesTable } from "../../src/allowances/migration.ts";
+import {
+  allowanceAccountsTable,
+  allowanceChoresTable,
+  allowanceEntriesTable,
+} from "../../src/allowances/migration.ts";
 import { MemberStore } from "../../src/members/store.ts";
+import { rewardTransaction } from "../../src/rewards/write.ts";
 import { TaskStore } from "../../src/tasks/store.ts";
 import {
   ada,
@@ -128,6 +134,148 @@ describe.each(databases)("Allowance replays on $dialect", ({ fixtureLayer, diale
 
           assert.equal(yield* f.changes, before + 1);
           assert.equal((yield* f.allowance.history()).entries.length, 1);
+        }).pipe(f.withClock);
+      }),
+    );
+
+    it.effect.each(["completion", "disable"] as const)(
+      "serializes completion and turning the bonus off with %s first",
+      (first) =>
+        Effect.gen(function* () {
+          const f = yield* allowanceFixture(1);
+
+          yield* Effect.gen(function* () {
+            const [rule] = (yield* f.allowance.list()).chores;
+            assert.isDefined(rule);
+            const disable = f.allowance.setChore(rule.taskId, 0, rule.version);
+            const before = yield* f.changes;
+            const whileOpen = Effect.map(f.changes, (n) => assert.equal(n, before));
+
+            if (first === "completion") {
+              const [, result] = yield* overlap(f.sql, f.earn(), Effect.result(disable), whileOpen);
+              assert.isTrue(Result.isFailure(result), "The pending bonus must block the save");
+              assert.deepEqual(
+                Option.getOrThrow(Result.getFailure(result)),
+                new AllowanceReviewRequired({ id: rule.taskId, memberId: ada.id }),
+              );
+              assert.deepEqual((yield* f.allowance.list()).chores, [rule]);
+              assert.equal((yield* f.candidate()).amountMinor, rule.amountMinor);
+            } else {
+              const [disabled] = yield* overlap(f.sql, disable, f.earn(), whileOpen);
+              assert.equal(disabled.amountMinor, 0);
+              assert.deepEqual((yield* f.allowance.list()).chores, [disabled]);
+              assert.deepEqual((yield* f.review).candidates, []);
+            }
+
+            assert.equal(yield* f.changes, before + (first === "completion" ? 1 : 2));
+            assert.deepEqual((yield* f.allowance.history()).entries, []);
+          }).pipe(f.withClock);
+        }),
+    );
+
+    it.effect.each(["approval", "disable"] as const)(
+      "serializes approval and turning the bonus off with %s first",
+      (first) =>
+        Effect.gen(function* () {
+          const f = yield* allowanceFixture(1);
+
+          yield* Effect.gen(function* () {
+            yield* f.earn();
+            const [rule] = (yield* f.allowance.list()).chores;
+            assert.isDefined(rule);
+            const disable = f.allowance.setChore(rule.taskId, 0, rule.version);
+            const approve = f.allowance.approve(approval(1, yield* f.candidate()));
+            const before = yield* f.changes;
+            const whileOpen = Effect.map(f.changes, (n) => assert.equal(n, before));
+
+            if (first === "approval") {
+              const [receipt, disabled] = yield* overlap(f.sql, approve, disable, whileOpen);
+              assert.equal(receipt.balanceMinor, rule.amountMinor);
+              assert.equal(disabled.amountMinor, 0);
+            } else {
+              const holdRejection = rewardTransaction(f.sql)(Effect.result(disable));
+              const [result, receipt] = yield* overlap(f.sql, holdRejection, approve, whileOpen);
+              assert.isTrue(Result.isFailure(result), "The pending bonus must block the save");
+              assert.deepEqual(
+                Option.getOrThrow(Result.getFailure(result)),
+                new AllowanceReviewRequired({ id: rule.taskId, memberId: ada.id }),
+              );
+              assert.equal(receipt.balanceMinor, rule.amountMinor);
+              assert.deepEqual((yield* f.allowance.list()).chores, [rule]);
+              assert.equal(yield* f.changes, before + 1);
+              assert.equal((yield* disable).amountMinor, 0);
+            }
+
+            assert.equal(yield* f.changes, before + 2);
+            assert.deepEqual((yield* f.review).candidates, []);
+            assert.lengthOf((yield* f.allowance.history()).entries, 1);
+          }).pipe(f.withClock);
+        }),
+    );
+
+    it.effect.each(["undo", "decline", "approve"] as const)(
+      "turns a bonus off after %s resolves the last waiting earning",
+      (resolve) =>
+        Effect.gen(function* () {
+          const f = yield* allowanceFixture(1);
+
+          yield* Effect.gen(function* () {
+            yield* f.earn();
+            const earned = yield* f.candidate();
+            const rule = yield* f.setBonus(1, 2);
+            assert.deepEqual(yield* f.candidate(), earned);
+
+            const before = yield* f.rows;
+            const stale = yield* f.allowance.setChore(rule.taskId, 0, "stale").pipe(Effect.flip);
+            assert.equal(stale._tag, "Conflict");
+
+            const disable = f.allowance.setChore(rule.taskId, 0, rule.version);
+            assert.deepEqual(
+              yield* disable.pipe(Effect.flip),
+              new AllowanceReviewRequired({ id: rule.taskId, memberId: ada.id }),
+            );
+            assert.deepEqual(yield* f.rows, before);
+
+            const reviewed = approval(1, earned);
+
+            if (resolve === "undo") yield* f.undo();
+            else if (resolve === "decline")
+              yield* f.allowance.decline({ ...reviewed, reason: "Settled earlier" });
+            else yield* f.allowance.approve(reviewed);
+
+            const disabled = yield* disable;
+            assert.equal(disabled.amountMinor, 0);
+            const after = yield* f.rows;
+            assert.deepEqual(
+              yield* f.allowance.setChore(rule.taskId, 0, disabled.version),
+              disabled,
+            );
+            assert.deepEqual(yield* f.rows, after);
+
+            if (resolve === "undo") yield* f.earn();
+
+            assert.deepEqual((yield* f.review).candidates, []);
+          }).pipe(f.withClock);
+        }),
+    );
+
+    it.effect("keeps an already-disabled bonus and its waiting earning on a zero save", () =>
+      Effect.gen(function* () {
+        const f = yield* allowanceFixture(1);
+
+        yield* Effect.gen(function* () {
+          yield* f.earn();
+          const earned = yield* f.candidate();
+          yield* f.sql`UPDATE ${f.sql(allowanceChoresTable)} SET amount_minor = 0
+            WHERE task_id = ${taskId()}`;
+
+          const [rule] = (yield* f.allowance.list()).chores;
+          assert.isDefined(rule);
+
+          const before = yield* f.rows;
+          assert.deepEqual(yield* f.allowance.setChore(rule.taskId, 0, rule.version), rule);
+          assert.deepEqual(yield* f.candidate(), earned);
+          assert.deepEqual(yield* f.rows, before);
         }).pipe(f.withClock);
       }),
     );
@@ -308,7 +456,7 @@ describe.each(databases)("Allowance replays on $dialect", ({ fixtureLayer, diale
             }
 
             yield* update({ ...taskDetails, title: "New title" });
-            yield* f.setBonus(1, 0);
+            yield* f.setBonus(1, 3);
             assert.deepEqual(yield* f.candidate(), original);
 
             for (const amount of [5, 0, 2]) {

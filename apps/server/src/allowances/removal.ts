@@ -26,8 +26,8 @@ export const checkMemberRemoval = Effect.fn(function* (
   }
 });
 
-/** Deletion would cascade live completions and lose offers that still need a decision. */
-export const checkTaskRemoval = Effect.fn(function* (sql: SqlClient.SqlClient, id: string) {
+/** Require review of live, unposted chore bonuses before deletion or disabling the bonus. */
+export const checkPendingChoreBonuses = Effect.fn(function* (sql: SqlClient.SqlClient, id: string) {
   const live = sql`SELECT r.member_id, r.occurrence_key, r.part_of_day, r.completion_version
     ${liveRecognition(sql)} AND r.task_id = ${id}`;
 

@@ -18,7 +18,7 @@ export class Conflict extends Schema.TaggedError<Conflict, { readonly brand: uni
   { id: Id },
 ) {}
 
-/** Removing a task or member requires resolving the identified member’s allowance first. */
+/** Identifies the member whose allowance must be reviewed before proceeding. */
 export class AllowanceReviewRequired extends Schema.TaggedError<
   AllowanceReviewRequired,
   { readonly brand: unique symbol }

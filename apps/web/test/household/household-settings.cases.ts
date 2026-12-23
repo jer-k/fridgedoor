@@ -3,7 +3,6 @@ import type { Member } from "@fridgedoor/domain/members";
 import { Effect, Layer, Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { AppShell } from "../../src/shell/app-shell.ts";
 import {
   HouseholdSettingsMessage as Message,
   HouseholdSettingsNoDeps,
@@ -11,6 +10,7 @@ import {
   SaveMember,
 } from "../../src/household/household-settings.ts";
 import { AppRoute } from "../../src/routes.ts";
+import { FixtureAppShell } from "../shell/fixture-app-shell.ts";
 
 export const ada = { id: "ada", name: "Ada", colour: "#27634c", version: "1" };
 
@@ -19,13 +19,11 @@ const max = { id: "max", name: "Max", colour: "#ba5c46", version: "1" };
 const fakeHousehold = (initial: ReadonlyArray<typeof Member.Type>) =>
   Layer.suspend(() => {
     let members = initial;
-    let next = 0;
 
     return Layer.mergeAll(
       ListMembers.toLayer(() => Effect.sync(() => members)),
-      SaveMember.toLayer(({ original, details }) =>
+      SaveMember.toLayer(({ id, details }) =>
         Effect.sync(() => {
-          const id = original?.id ?? `member-${++next}`;
           members = [
             ...members.filter((member) => member.id !== id),
             { id, ...details, version: "2" },
@@ -57,7 +55,7 @@ const HouseholdExample = Html.component({
       .class("settings-page")
       .children(h.h1("Settings"), HouseholdSettingsNoDeps(h, { props: { live: false } }));
 
-    return AppShell<never, never, { content: typeof content }>(h, {
+    return FixtureAppShell(h, {
       props: { route: AppRoute.Settings({ search: { density: h.props.density } }) },
       slots: { content },
     });

@@ -1,0 +1,8 @@
+@layer utilities {
+  @media (forced-colors: active) {
+    .fd-ui-progress-fill {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+}

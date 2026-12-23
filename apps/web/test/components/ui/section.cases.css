@@ -1,0 +1,13 @@
+.fd-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--fd-ui-spacing) * 8);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.fd-section-narrow {
+  box-sizing: border-box;
+  inline-size: 320px;
+  max-inline-size: 100%;
+}

@@ -62,6 +62,8 @@ export const displayAppearancesTable = "fridgedoor_display_appearances";
 
 export const weatherSettingsTable = "fridgedoor_weather_settings";
 
+export const eventReminderExceptionsTable = "fridgedoor_event_reminder_exceptions";
+
 export const eventTravelTable = "fridgedoor_event_travel";
 
 export const departurePreparationTable = "fridgedoor_departure_preparation";
@@ -580,4 +582,21 @@ export const migrations = {
     yield* sql`INSERT INTO ${table} (singleton, name, version) VALUES (1, NULL, 0)`;
   }),
   "34_display_pairing": migrateDisplayPairing,
+  "35_event_reminder_exceptions": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const table = sql(eventReminderExceptionsTable);
+
+    yield* sql`CREATE TABLE ${table} (
+      namespace TEXT NOT NULL,
+      calendar_id TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      allowed BOOLEAN NOT NULL,
+      version TEXT NOT NULL,
+      previous_version TEXT,
+      PRIMARY KEY (namespace, calendar_id, uid)
+    )`;
+    yield* sql`ALTER TABLE ${sql(tasksTable)} ADD COLUMN reminder_created_at TEXT`;
+    yield* sql`CREATE INDEX ${sql("fridgedoor_active_event_reminder_exceptions")}
+      ON ${table} (namespace) WHERE allowed`;
+  }),
 };

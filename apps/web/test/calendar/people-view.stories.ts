@@ -19,6 +19,7 @@ const meta: Meta<Args> = {
     effect: {
       presets: {
         Everyone: household.args,
+        "With chores": fromCase(PeopleScheduleCases.chores).args,
         "One person": fromCase(PeopleScheduleCases.selected).args,
         "Free day": fromCase(PeopleScheduleCases.empty).args,
       },

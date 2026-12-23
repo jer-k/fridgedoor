@@ -30,7 +30,12 @@ const Draft = UiSchema.TaggedEnum({
 
 type Draft = typeof Draft.Type;
 
-const Outcome = Schema.Literals(["saved", "changed", "rejected", "uncertain"]);
+const ReviewRequired = Schema.TaggedStruct("ReviewRequired", { memberId: Schema.String });
+
+const Outcome = Schema.Union([
+  Schema.Literals(["saved", "changed", "rejected", "uncertain"]),
+  ReviewRequired,
+]);
 
 const Message = UiSchema.TaggedEnum({
   Toggled: {},
@@ -65,6 +70,8 @@ const Model = Schema.Struct({
 type Model = typeof Model.Type;
 
 const heading = Html.ref("AllowanceHeading", "h2");
+
+const saveStatus = Html.ref("AllowanceSaveStatus", "p");
 
 /** A peer can settle the review and remove its trigger before the dialog closes. */
 const RestoreAllowanceFocus = Mount.make(
@@ -201,6 +208,12 @@ class WriteAllowance extends Command.Service<WriteAllowance>()("allowances/Write
               Effect.match({
                 onSuccess: () => Message.Finished({ outcome: "saved", requestId: null }),
                 onFailure: (error) => {
+                  if (Predicate.isTagged(error, "AllowanceReviewRequired"))
+                    return Message.Finished({
+                      outcome: ReviewRequired.make({ memberId: error.memberId }),
+                      requestId: null,
+                    });
+
                   const changed =
                     Predicate.isTagged(error, "Conflict") || Predicate.isTagged(error, "NotFound");
 
@@ -279,7 +292,20 @@ const savedNotice = Draft.match({
   Correction: () => "Correction recorded.",
 });
 
-const errorNotice = (outcome: Model["outcome"], requestId: string | null) => {
+const errorNotice = (
+  outcome: Model["outcome"],
+  requestId: string | null,
+  memberName: string | undefined,
+) => {
+  if (Predicate.isTagged(outcome, "ReviewRequired")) {
+    const pending =
+      memberName === undefined
+        ? "A bonus for this chore is waiting for approval."
+        : `${memberName} has a bonus for this chore waiting for approval.`;
+
+    return `${pending} Approve or decline it before turning the bonus off.`;
+  }
+
   if (outcome === "changed") return "This review changed. Close it and check the latest details.";
 
   if (outcome === "rejected")
@@ -432,8 +458,13 @@ export const AllowanceSettingsNoDeps = Html.component({
     Finished: ($, { outcome, requestId }) => {
       const { draft } = $.model;
 
-      if (outcome !== "saved" || draft === null)
-        return $.evolve({ outcome, requestId, busy: false });
+      if (outcome !== "saved" || draft === null) {
+        const next = $.evolve({ outcome, requestId, busy: false });
+
+        return Predicate.isTagged(outcome, "ReviewRequired")
+          ? next.run(HtmlCommand.focus(saveStatus, () => Component.noop))
+          : next;
+      }
 
       const next = $.evolve({
         draft: null,
@@ -861,7 +892,7 @@ function correctionReview(
 }
 
 function confirmation(
-  h: Html.H<Message>,
+  h: AllowanceView,
   model: Model,
   locale: string,
   wall: boolean,
@@ -915,7 +946,15 @@ function confirmation(
         Correction: ({ entry }) => memberLabel(entry),
       });
 
-      const editable = !busy && (outcome === null || outcome === "rejected");
+      const reviewRequired = Predicate.isTagged(outcome, "ReviewRequired");
+
+      const affectedMember = reviewRequired
+        ? AsyncResult.getOrElse(h.queries.overview, () => null)?.accounts.find(
+            ({ memberId }) => memberId === outcome.memberId,
+          )
+        : undefined;
+
+      const editable = !busy && (outcome === null || outcome === "rejected" || reviewRequired);
       const disabled = busy || !valid(draft, value) || (outcome !== null && requestId === null);
       const action = requestId === null ? writeLabel : "Retry same request";
       const disableOnly = Draft.guards.Chore(draft) && !draft.chore.eligible;
@@ -1014,7 +1053,14 @@ function confirmation(
               .attr("id", "allowance-reason-hint")
               .children("Required. Enter a reason of up to 240 characters."),
           ),
-        h.p.attr("role", "status").children(busy ? "Saving…" : errorNotice(outcome, requestId)),
+        h.p
+          .ref(saveStatus)
+          .attrs({ role: "status", tabindex: reviewRequired ? "-1" : undefined })
+          .children(
+            busy
+              ? "Saving…"
+              : errorNotice(outcome, requestId, affectedMember && memberLabel(affectedMember)),
+          ),
         h.p
           .attr("role", "status")
           .children(ignoredPress && !disabled ? `Press ${action} again to continue.` : ""),

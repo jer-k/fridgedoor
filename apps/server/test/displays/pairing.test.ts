@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
+import { PairingChallenge } from "@fridgedoor/domain/display-pairing";
 import { defaultDisplayDetails } from "@fridgedoor/domain/displays";
-import { Clock, ConfigProvider, Effect, Layer, Redacted } from "effect";
+import { Clock, ConfigProvider, Effect, Layer, Logger, Redacted, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -43,7 +45,11 @@ const scheduler = SyncScheduler.layer({
   reschedule: () => Effect.void,
 });
 
-function testServer(url: string, config: Record<string, string> = protectedMode) {
+function testServer(
+  url: string,
+  config: Record<string, string> = protectedMode,
+  capture?: (message: string) => void,
+) {
   let current = 1_700_000_000_000;
 
   const clock = Layer.unwrap(
@@ -65,7 +71,7 @@ function testServer(url: string, config: Record<string, string> = protectedMode)
         apiLayer(scheduler).pipe(Layer.provide(Layer.succeed(Clock.Clock, clock))),
         {
           disableListenLog: true,
-          disableLogger: true,
+          disableLogger: capture === undefined,
           middleware: Effect.provideService(Clock.Clock, clock),
         },
       );
@@ -77,6 +83,9 @@ function testServer(url: string, config: Record<string, string> = protectedMode)
       Layer.provide([FetchHttpClient.layer, IcsFeedPolicyLive, layerUrl(url)]),
       Layer.provideMerge(NodeHttpServer.layerTest),
       Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+      Layer.provide(
+        Logger.layer([Logger.make((entry) => capture?.(Logger.formatJson.log(entry)))]),
+      ),
     ),
     advance: (ms: number) => {
       current += ms;
@@ -161,6 +170,112 @@ describe.each([
           assert.notInclude(yield* issued.text, request.token);
         }).pipe(Effect.provide(server));
       }),
+  );
+
+  it.effect("keeps pairing secrets out of public responses, errors and HTTP logs", () =>
+    Effect.gen(function* () {
+      const logs: string[] = [];
+
+      const { server } = testServer(yield* database, protectedMode, (message) =>
+        logs.push(message),
+      );
+
+      yield* Effect.gen(function* () {
+        const client = yield* HttpClient.HttpClient;
+        const token = Redacted.value(proof.token);
+        const request = { id, token };
+
+        const wall = (action: string, payload: Record<string, string | boolean | number>) =>
+          client.execute(
+            HttpClientRequest.post(`/api/display-pairing/${action}`).pipe(
+              HttpClientRequest.setHeaders(header),
+              HttpClientRequest.bodyJsonUnsafe(payload),
+            ),
+          );
+
+        const phone = (
+          action: "approve" | "unlink",
+          payload: Record<string, string | boolean | number>,
+        ) =>
+          client.execute(
+            HttpClientRequest.post(`/api/admin/displays/${action}`).pipe(
+              HttpClientRequest.setHeaders(admin),
+              HttpClientRequest.bodyJsonUnsafe(payload),
+            ),
+          );
+
+        const issued = yield* wall("start", { ...request, rotate: false });
+        const rotated = yield* wall("start", { ...request, rotate: true });
+
+        const decode = Schema.decodeUnknownEffect(
+          Schema.fromJsonString(Schema.toCodecJson(PairingChallenge)),
+        );
+
+        const issuedBody = yield* issued.text;
+        const rotatedBody = yield* rotated.text;
+        const first = Redacted.value((yield* decode(issuedBody)).code);
+        const code = Redacted.value((yield* decode(rotatedBody)).code);
+        const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+
+        const replies = [
+          yield* wall("status", request),
+          yield* wall("status", { ...request, token: Redacted.value(other.token) }),
+          yield* wall("start", { ...request, token: Redacted.value(other.token), rotate: false }),
+          yield* phone("approve", { name, code, unexpected: token }),
+          yield* phone("approve", { name, code }),
+          yield* phone("approve", { name, code }),
+          yield* client.execute(
+            HttpClientRequest.get("/api/admin/displays").pipe(HttpClientRequest.setHeaders(admin)),
+          ),
+        ];
+
+        assert.deepEqual(
+          replies.map(({ status }) => status),
+          [200, 200, 409, 400, 200, 409, 200],
+        );
+        const { namedDisplays } = yield* api(admin);
+        const [link] = yield* namedDisplays.list();
+        assert.isDefined(link);
+
+        if (link === undefined) return;
+
+        replies.push(
+          yield* client.execute(
+            HttpClientRequest.put("/api/admin/displays").pipe(
+              HttpClientRequest.setHeaders(admin),
+              HttpClientRequest.bodyJsonUnsafe({
+                linkId: link.linkId,
+                revision: link.revision,
+                name: "Hall",
+                preferences: { ...defaultDisplayDetails, version: link.preferences.version },
+              }),
+            ),
+          ),
+          yield* wall("unlink", { ...request, linkId: link.linkId }),
+          yield* phone("unlink", { linkId: link.linkId, revision: link.revision }),
+        );
+        assert.deepEqual(
+          replies.slice(-3).map(({ status }) => status),
+          [200, 204, 409],
+        );
+        const responses = yield* Effect.forEach(replies, (reply) => reply.text);
+        const publicOutput = [...responses, ...logs].join("\n");
+        assert.isNotEmpty(logs);
+
+        for (const secret of [
+          token,
+          digest(token),
+          digest(code),
+          digest(first),
+          Redacted.value(other.token),
+        ])
+          assert.isFalse(
+            [publicOutput, issuedBody, rotatedBody].some((value) => value.includes(secret)),
+          );
+
+        for (const secret of [first, code]) assert.isFalse(publicOutput.includes(secret));
+      }).pipe(Effect.provide(server));
+    }),
   );
 
   it.effect(

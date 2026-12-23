@@ -1,0 +1,45 @@
+.fd-skeleton-case {
+  padding: 1rem;
+  color: var(--fd-orchard-ink);
+  font: 400 var(--fd-ui-text-body) / 1.4 var(--fd-orchard-font);
+}
+
+.fd-skeleton-wide {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.fd-skeleton-narrow {
+  box-sizing: border-box;
+  inline-size: 320px;
+  max-inline-size: 100%;
+}
+
+.fd-skeleton-swap {
+  margin-block-start: calc(var(--fd-ui-spacing) * 3);
+}
+
+.fd-skeleton-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fd-ui-text-body);
+  line-height: 1.4;
+}
+
+.fd-skeleton-mark {
+  display: block;
+  box-sizing: border-box;
+  inline-size: calc(var(--fd-ui-spacing) * 6);
+  block-size: calc(var(--fd-ui-spacing) * 6);
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: 999px;
+}
+
+.fd-skeleton-picture {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  block-size: calc(var(--fd-ui-spacing) * 32);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-tint);
+}

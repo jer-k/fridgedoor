@@ -1,0 +1,16 @@
+@layer utilities {
+  .fd-input::-webkit-search-cancel-button,
+  .fd-input::-webkit-search-decoration {
+    appearance: none;
+  }
+
+  input.fd-input[readonly] {
+    background-color: var(--fd-orchard-tint);
+  }
+
+  .fd-input:autofill {
+    box-shadow: inset 0 0 0 100vmax var(--fd-orchard-surface);
+    caret-color: var(--fd-orchard-ink);
+    -webkit-text-fill-color: var(--fd-orchard-ink);
+  }
+}

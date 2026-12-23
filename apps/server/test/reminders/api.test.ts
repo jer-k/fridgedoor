@@ -2,7 +2,10 @@ import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { calendar, date, event, utc } from "@fridgedoor/calendar/testing";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { defaultReminderOptions } from "@fridgedoor/domain/reminders";
+import {
+  defaultReminderOptions,
+  defaultReminderQuietExceptions,
+} from "@fridgedoor/domain/reminders";
 import { OnceSchedule } from "@fridgedoor/domain/tasks";
 import { Conflict } from "@fridgedoor/domain/shared";
 import { Clock, Effect, Layer, Result } from "effect";
@@ -15,10 +18,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apiLayer } from "../../src/api.ts";
 import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
+import { reminderSettingsTable } from "../../src/reminders/migration.ts";
 import { displaysTable, migrations, tasksTable } from "../../src/migrations/index.ts";
 import { clientLayer, layerUrl } from "../../src/node/database.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
 import { isolatedPostgresUrl } from "../isolated-postgres.ts";
+import { checkTrace } from "./reminders-spec.ts";
 
 const uuid = SecureRandom.uuidV4Unsafe;
 
@@ -92,12 +97,304 @@ const beforeReminders = Migrator.make({})({
   table: "fridgedoor_migrations",
 });
 
+const beforeExceptions = Migrator.make({})({
+  loader: Migrator.fromRecord(
+    Object.fromEntries(
+      Object.entries(migrations).filter(([name]) => Number.parseInt(name, 10) < 35),
+    ),
+  ),
+  table: "fridgedoor_migrations",
+});
+
 const summerMorning = "2026-06-01T09:00:00.127Z";
 
 describe.each([
   { dialect: "SQLite", database: sqlite },
   ...(pg === undefined ? [] : [{ dialect: "Postgres", database: isolatedPostgresUrl(pg) }]),
 ])("Reminders HTTP on $dialect", ({ database }) => {
+  it.effect("preserves old settings and uses both quiet exceptions for reads and actions", () =>
+    Effect.gen(function* () {
+      const url = yield* database;
+      const params = { id: uuid() };
+
+      const legacy = {
+        enabled: true,
+        departures: true,
+        eventLeadMinutes: 15,
+        chores: true,
+        quietHours: { start: "08:00", end: "10:00" },
+      };
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* beforeExceptions;
+        yield* sql`INSERT INTO ${sql(reminderSettingsTable)} (id, version, options)
+          VALUES (${params.id}, 4, ${JSON.stringify(legacy)})`;
+      }).pipe(Effect.provide(clientLayer(url)));
+
+      const { server, setTime } = testServer(url, "2026-06-01T09:00:00Z");
+      yield* Effect.gen(function* () {
+        const { calendars, events, reminders } = yield* client;
+
+        const list = (query: { timeZone: string; wakeOnly?: "true" } = utcZone) =>
+          reminders.list({ params, query });
+
+        const initial = { ...legacy, quietExceptions: defaultReminderQuietExceptions, version: 4 };
+
+        assert.deepEqual(yield* reminders.getSettings({ params }), { ...params, ...initial });
+        assert.deepEqual(
+          yield* reminders.updateSettings({ params, payload: { ...legacy, version: 4 } }),
+          { ...params, ...initial },
+        );
+
+        const calendarId = "home";
+        yield* calendars.create({
+          payload: { value: calendar({ id: calendarId }), source: "local", ownerId: null },
+        });
+
+        for (const uid of ["allowed", "other"]) {
+          const key = { calendarId, uid };
+
+          const saved = yield* events.create({
+            params: key,
+            payload: {
+              event: event({ ...key, title: uid, start: utc("2026-06-01T09:14:00Z") }),
+              overrides: [],
+            },
+          });
+
+          yield* events.setTravel({
+            params: key,
+            payload: { travelMinutes: 30, version: null, eventVersion: saved.version },
+          });
+        }
+
+        assert.deepEqual(yield* list(), { items: [], quiet: true, timeZone: "UTC" });
+
+        const key = { calendarId, uid: "allowed" };
+        const exception = yield* events.getReminderException({ params: key });
+        const write = { params: key, payload: { ...exception, allowed: true } };
+        const travel = yield* events.getTravel({ params: key });
+
+        setTime("2026-06-01T09:00:00Z");
+        const normalZone = { timeZone: "America/Los_Angeles" };
+        const open = (yield* list(normalZone)).items;
+        assert.lengthOf(open, 4);
+        assert.isTrue(open.every((item) => !item.allowedDuringQuietHours));
+
+        const flagged = yield* events.setReminderException(write);
+        assert.deepEqual(yield* events.setReminderException(write), flagged);
+        assert.deepEqual(yield* events.getTravel({ params: key }), travel);
+        const quiet = yield* list();
+        assert.isTrue(quiet.quiet);
+        assert.deepEqual(
+          quiet.items.map(({ kind }) => kind),
+          ["departure", "event"],
+        );
+        assert.isTrue(
+          quiet.items.every(
+            ({ allowedDuringQuietHours, title, reminderId }) =>
+              allowedDuringQuietHours &&
+              title === "allowed" &&
+              open.some((item) => item.reminderId === reminderId),
+          ),
+        );
+        assert.deepEqual((yield* list({ ...normalZone, wakeOnly: "true" })).items, quiet.items);
+
+        const act = (item: (typeof quiet.items)[number], action: "snooze" | "dismiss") =>
+          reminders.act({
+            params: { ...params, reminderId: item.reminderId },
+            query: utcZone,
+            payload: { action, version: item.version, operationId: uuid() },
+          });
+
+        const other = open.find(({ title, kind }) => title === "other" && kind === "departure");
+        const first = quiet.items[0];
+        assert.isDefined(other);
+        assert.isDefined(first);
+        const blocked = yield* act(other, "dismiss").pipe(Effect.result);
+        assert.isTrue(Result.isFailure(blocked));
+
+        if (Result.isFailure(blocked)) assert.instanceOf(blocked.failure, Conflict);
+        const eventAction = yield* act(first, "snooze").pipe(Effect.result);
+
+        assert.isTrue(Result.isSuccess(eventAction), "The event exception should allow snoozing");
+
+        const snoozed = yield* Effect.fromResult(eventAction);
+        setTime("2026-06-01T09:10:00Z");
+        assert.equal((yield* list()).items[0]?.version, snoozed.version);
+
+        const quietExceptions = { ...initial.quietExceptions, departure: true };
+
+        const changed = yield* reminders.updateSettings({
+          params,
+          payload: { ...initial, quietExceptions },
+        });
+
+        const outsideQuiet = yield* list({ ...normalZone, wakeOnly: "true" });
+        assert.isFalse(outsideQuiet.quiet);
+        assert.lengthOf(outsideQuiet.items, 3);
+
+        const scheduleOff = yield* reminders.updateSettings({
+          params,
+          payload: { ...legacy, version: changed.version, quietHours: null },
+        });
+
+        assert.deepEqual(scheduleOff.quietExceptions, quietExceptions);
+
+        const offInbox = yield* list();
+        const offWake = yield* list({ ...utcZone, wakeOnly: "true" });
+
+        assert.isFalse(offInbox.quiet);
+        assert.lengthOf(offInbox.items, 4);
+        assert.deepEqual(
+          offWake.items.map(({ title }) => title),
+          ["allowed", "allowed"],
+        );
+        assert.isFalse(
+          offInbox.items.find((item) => item.reminderId === other.reminderId)
+            ?.allowedDuringQuietHours,
+        );
+
+        const restored = yield* reminders.updateSettings({
+          params,
+          payload: { ...legacy, version: scheduleOff.version },
+        });
+
+        assert.deepEqual(restored.quietExceptions, quietExceptions);
+
+        const bothExceptions = yield* list();
+        assert.lengthOf(bothExceptions.items, 3);
+        const typeAction = yield* act(other, "dismiss").pipe(Effect.result);
+
+        assert.isTrue(Result.isSuccess(typeAction), "The type exception should allow dismissal");
+
+        const dismissed = yield* Effect.fromResult(typeAction);
+
+        const disabled = yield* reminders.updateSettings({
+          params,
+          payload: { ...legacy, version: restored.version, departures: false },
+        });
+
+        assert.deepEqual(disabled.quietExceptions, quietExceptions);
+        const afterDisable = yield* list();
+        assert.deepEqual(
+          afterDisable.items.map(({ kind }) => kind),
+          ["event"],
+        );
+
+        const observed = (
+          operation: "read" | "act",
+          byType: boolean,
+          byEvent: boolean,
+          accepted: boolean,
+          enabled = true,
+          quiet = true,
+          scheduled = true,
+          wakeOnly = false,
+        ) => ({
+          operation,
+          kind: "departure",
+          byType,
+          byEvent,
+          accepted,
+          enabled,
+          quiet,
+          scheduled,
+          wakeOnly,
+        });
+
+        const eventRead = observed(
+          "read",
+          false,
+          flagged.allowed,
+          quiet.items.some((item) => item.reminderId === first.reminderId),
+          true,
+          quiet.quiet,
+        );
+
+        const trace = [
+          { state: {} },
+          {
+            state: { observed: observed("read", false, false, open.includes(other), true, false) },
+          },
+          { state: { observed: observed("act", false, false, Result.isSuccess(blocked)) } },
+          { state: { observed: eventRead } },
+          {
+            state: {
+              observed: observed(
+                "read",
+                true,
+                false,
+                offWake.items.some((item) => item.reminderId === other.reminderId),
+                true,
+                offInbox.quiet,
+                false,
+                true,
+              ),
+            },
+          },
+          {
+            state: {
+              observed: observed(
+                "read",
+                true,
+                true,
+                offWake.items.some((item) => item.reminderId === first.reminderId),
+                true,
+                offInbox.quiet,
+                false,
+                true,
+              ),
+            },
+          },
+          {
+            state: {
+              observed: observed("act", false, flagged.allowed, snoozed.action === "snooze"),
+            },
+          },
+          {
+            state: {
+              observed: observed(
+                "read",
+                quietExceptions.departure,
+                false,
+                bothExceptions.items.some((item) => item.reminderId === other.reminderId),
+              ),
+            },
+          },
+          {
+            state: {
+              observed: observed(
+                "act",
+                changed.quietExceptions.departure,
+                false,
+                dismissed.action === "dismiss",
+              ),
+            },
+          },
+          {
+            state: {
+              observed: observed(
+                "read",
+                disabled.quietExceptions.departure,
+                flagged.allowed,
+                afterDisable.items.some((item) => item.reminderId === first.reminderId),
+                disabled.departures,
+              ),
+            },
+          },
+        ];
+
+        yield* Effect.promise(() =>
+          checkTrace("Exceptions", trace, 4, {
+            observed: { ...eventRead, accepted: false },
+          }),
+        );
+      }).pipe(Effect.provide(server));
+    }),
+  );
+
   it.effect("keeps a dismissal across renames but releases it when the task ID is reused", () =>
     Effect.gen(function* () {
       const url = yield* database;

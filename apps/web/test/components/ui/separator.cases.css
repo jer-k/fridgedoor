@@ -1,0 +1,27 @@
+.fd-showcase-separator-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--fd-ui-spacing) * 3);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.fd-showcase-separator-inline {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--fd-ui-spacing) * 3);
+}
+
+.fd-showcase-separator-stack,
+.fd-showcase-separator-inline {
+  color: var(--fd-orchard-ink);
+  font: 400 var(--fd-ui-text-body) / 1.4 var(--fd-orchard-font);
+}
+
+.fd-showcase-separator-stack p {
+  margin: 0;
+}
+
+.fd-showcase-separator-frame {
+  inline-size: min(24rem, 100%);
+}

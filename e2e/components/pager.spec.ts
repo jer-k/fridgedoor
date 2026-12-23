@@ -406,10 +406,13 @@ test("cross-axis wheel input keeps a single trackpad burst alive", async ({ page
 
 test("a second touch cancels an active wheel gesture and settles the track", async ({ page }) => {
   const { root, viewport } = await openPager(page, "unbounded");
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1000));
   await viewport.dispatchEvent("wheel", { deltaX: 250, bubbles: true, cancelable: true });
   await expect(root).toHaveAttribute("data-swiping", "");
   await viewport.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: false });
   await expect(root).not.toHaveAttribute("data-swiping");
+  await page.clock.resume();
   await expect(root).not.toHaveAttribute("data-settling");
   await expect(root.getByRole("status")).toBeEmpty();
   const track = viewport.locator(':scope > [data-part="track"]');

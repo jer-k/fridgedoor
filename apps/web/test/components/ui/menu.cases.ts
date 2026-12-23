@@ -1,0 +1,283 @@
+import { Schema } from "effect";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Case } from "effect/ui/testing";
+import { Button } from "../../../src/components/ui/button.ts";
+import { Dialog } from "../../../src/components/ui/dialog.ts";
+import { Field } from "../../../src/components/ui/field.ts";
+import { calendar } from "../../../src/components/ui/icons/calendar.ts";
+import { ellipsis } from "../../../src/components/ui/icons/ellipsis.ts";
+import { pencil } from "../../../src/components/ui/icons/pencil.ts";
+import { trash2 } from "../../../src/components/ui/icons/trash-2.ts";
+import { Input } from "../../../src/components/ui/input.ts";
+import { List, ListRow } from "../../../src/components/ui/list-row.ts";
+import { Menu, type MenuOptions } from "../../../src/components/ui/menu.ts";
+import { ShowcaseRow, type Showcase } from "./showcase.ts";
+import "./menu.cases.css";
+
+/** Every menu the showcase can draw. */
+export const menuKinds = [
+  "plain",
+  "icons",
+  "danger",
+  "disabled",
+  "groups",
+  "twenty",
+  "long",
+  "edge",
+  "rows",
+  "dialog",
+  "remove",
+] as const;
+
+const Kind = Schema.Literals(menuKinds);
+
+type Kind = typeof Kind.Type;
+
+const Message = UiSchema.TaggedEnum({
+  OpenedMenu: { id: Schema.String },
+  ClosedMenu: {},
+  PickedAction: { name: Schema.String },
+  DeletedChore: { id: Schema.String },
+  RenamedChore: {},
+  ClosedDialog: {},
+  EditedName: { value: Schema.String },
+});
+
+type Message = typeof Message.Type;
+
+const model = Schema.Struct({
+  open: Schema.NullOr(Schema.String),
+  sent: Schema.Array(Schema.String),
+  removed: Schema.Array(Schema.String),
+  dialog: Schema.Boolean,
+  name: Schema.String,
+});
+
+type Model = typeof model.Type;
+
+const init = (): Model => ({ open: null, sent: [], removed: [], dialog: false, name: "" });
+
+const chores = [
+  { id: "cat", title: "Feed the cat", detail: "Kit · Morning" },
+  { id: "table", title: "Set the table", detail: "Sam · Evening" },
+  { id: "bins", title: "Take the bins to the kerb", detail: "Wednesday night" },
+];
+
+type Items = MenuOptions<Message, never>["items"];
+
+const act = (key: string, label: string) => ({
+  key,
+  label,
+  onPress: Message.PickedAction({ name: label }),
+});
+
+const basics: Items = [act("edit", "Edit"), act("skip", "Skip today"), act("copy", "Duplicate")];
+
+const items: Record<Exclude<Kind, "rows" | "dialog" | "remove">, Items> = {
+  plain: basics,
+  icons: [
+    { ...act("edit", "Edit"), icon: pencil },
+    { ...act("plan", "Change day"), icon: calendar },
+    act("skip", "Skip today"),
+  ],
+  danger: [act("edit", "Edit"), { ...act("delete", "Delete"), icon: trash2, tone: "danger" }],
+  disabled: [
+    act("edit", "Edit"),
+    { ...act("skip", "Skip today"), disabled: true },
+    act("copy", "Duplicate"),
+  ],
+  groups: [
+    { key: "mark", title: "Mark as…", items: [act("done", "Done"), act("skipped", "Skipped")] },
+    { key: "move", title: "Move to…", items: [act("kit", "Kit"), act("sam", "Sam")] },
+  ],
+  twenty: Array.from({ length: 20 }, (_, index) => act(`day-${index}`, `Move to day ${index + 1}`)),
+  long: [
+    act("long", "Move to the grown-ups’ list for the weekend after next"),
+    act("word", "Donaudampfschifffahrtsgesellschaftskapitänskajüte"),
+    act("short", "Edit"),
+  ],
+  edge: basics,
+};
+
+const names: Record<Kind, string> = {
+  plain: "Chore",
+  icons: "Dinner",
+  danger: "List",
+  disabled: "Routine",
+  groups: "Laundry",
+  twenty: "Calendar",
+  long: "Long labels",
+  edge: "Edge",
+  rows: "Rows",
+  dialog: "Rename",
+  remove: "Remove",
+};
+
+const menu = (
+  h: Html.H<Message>,
+  state: Model,
+  id: string,
+  name: string,
+  list: Items,
+  end = false,
+) =>
+  Menu(h, {
+    id,
+    open: state.open === id,
+    onOpen: Message.OpenedMenu({ id }),
+    onClose: Message.ClosedMenu(),
+    align: end ? "end" : "start",
+    trigger: (part) =>
+      Button(h, {
+        label: "More",
+        accessibleLabel: `More for ${name}`,
+        trailingIcon: ellipsis,
+        part,
+      }),
+    items: list,
+  });
+
+const draw = (h: Html.H<Message>, state: Model, kind: Kind) => {
+  const name = names[kind];
+  const id = `menu-${kind}`;
+
+  switch (kind) {
+    case "rows":
+    case "remove":
+      return h.div
+        .key(kind)
+        .class("fd-menu-frame")
+        .children(
+          List(h, {
+            label: kind === "rows" ? "Menu chores" : "Removable chores",
+            children: chores.flatMap((chore) =>
+              state.removed.includes(`${kind}-${chore.id}`)
+                ? []
+                : ListRow(h, {
+                    key: chore.id,
+                    title: chore.title,
+                    detail: chore.detail,
+                    trailing: menu(
+                      h,
+                      state,
+                      `menu-${kind}-${chore.id}`,
+                      chore.title,
+                      [
+                        act("edit", "Edit"),
+                        {
+                          key: "delete",
+                          label: "Delete",
+                          tone: "danger",
+                          onPress: Message.DeletedChore({ id: `${kind}-${chore.id}` }),
+                        },
+                      ],
+                      true,
+                    ),
+                  }),
+            ),
+          }),
+        );
+    case "dialog":
+      return h.div
+        .key(kind)
+        .class("contents")
+        .children(
+          menu(h, state, id, name, [
+            { key: "rename", label: "Rename…", onPress: Message.RenamedChore() },
+          ]),
+          Dialog(h, {
+            id: "menu-rename-dialog",
+            open: state.dialog,
+            onClose: Message.ClosedDialog(),
+            title: "Rename chore",
+            children: [
+              Field(h, {
+                key: "name",
+                label: "Chore name",
+                labelHidden: true,
+                control: (field) =>
+                  Input(h, {
+                    field,
+                    value: state.name,
+                    onInput: (value) => Message.EditedName({ value }),
+                  }),
+              }),
+            ],
+            actions: (close) => [Button(h, { label: "Cancel", part: close })],
+          }),
+        );
+    case "edge":
+      return h.div
+        .key(kind)
+        .class("fd-menu-edge")
+        .children(menu(h, state, id, name, items.edge, true));
+    default:
+      return h.div
+        .key(kind)
+        .class("contents")
+        .children(menu(h, state, id, name, items[kind]));
+  }
+};
+
+/** The menus of one kind, or every kind when no `kind` is given. */
+export const MenuExample = Html.component({
+  name: "MenuExample",
+  props: Schema.Struct({ kind: Schema.optional(Kind) }),
+  model,
+  message: Message,
+}).make({
+  init,
+  update: {
+    OpenedMenu: ($, { id }) => $.evolve({ open: id }),
+    ClosedMenu: ($) => $.evolve({ open: null, sent: [...$.model.sent, "closed"] }),
+    PickedAction: ($, { name }) => $.evolve({ sent: [...$.model.sent, name] }),
+    DeletedChore: ($, { id }) =>
+      $.evolve({ removed: [...$.model.removed, id], sent: [...$.model.sent, "Delete"] }),
+    RenamedChore: ($) => $.evolve({ dialog: true, name: "", sent: [...$.model.sent, "Rename…"] }),
+    ClosedDialog: ($) => $.evolve({ dialog: false }),
+    EditedName: ($, { value }) => $.evolve({ name: value }),
+  },
+  view: (h, state) => {
+    const { kind } = h.props;
+    const output = h.output.class("fd-menu-output").children(`Sent: ${state.sent.join(", ")}`);
+    const one = (each: Kind) => draw(h, state, each);
+
+    return kind === undefined
+      ? h.div
+          .class("fd-showcase")
+          .children(
+            ShowcaseRow(h, "Actions", one("plain"), one("icons"), one("danger"), one("disabled")),
+            ShowcaseRow(h, "Groups and long lists", one("groups"), one("twenty"), one("long")),
+            ShowcaseRow(h, "Aligned to the end", one("edge")),
+            ShowcaseRow(h, "In a list", one("rows")),
+            ShowcaseRow(h, "Opens a dialog, removes its row", one("dialog"), one("remove")),
+            output,
+          )
+      : h.div
+          .class("fd-showcase")
+          .style({ padding: "1rem" })
+          .children(h.div.class("fd-showcase-row__examples").children(one(kind)), output);
+  },
+});
+
+/** Menu props for the workbench, the story and tests. */
+export const menuExamples = {
+  plain: { props: { kind: "plain" } },
+  icons: { props: { kind: "icons" } },
+  danger: { props: { kind: "danger" } },
+  disabled: { props: { kind: "disabled" } },
+  groups: { props: { kind: "groups" } },
+  twenty: { props: { kind: "twenty" } },
+  long: { props: { kind: "long" } },
+  edge: { props: { kind: "edge" } },
+  rows: { props: { kind: "rows" } },
+  dialog: { props: { kind: "dialog" } },
+  remove: { props: { kind: "remove" } },
+} as const;
+
+/** Menu states as cases. */
+export const MenuCases = Case.make(MenuExample, menuExamples);
+
+/** Menu's entry in the library overview. */
+export const showcase: Showcase = { group: "Overlays", name: "Menu", component: MenuExample };

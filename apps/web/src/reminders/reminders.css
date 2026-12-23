@@ -140,3 +140,17 @@
   background: var(--fd-orchard-tint);
   cursor: default;
 }
+
+.reminder-exceptions {
+  margin-block-start: var(--fd-orchard-gap);
+}
+
+.reminder-exceptions legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+.reminder-toggle:has(input:disabled) {
+  color: var(--fd-orchard-muted);
+  cursor: default;
+}

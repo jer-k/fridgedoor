@@ -8,6 +8,8 @@ const base = {
   title: "Swim practice",
   kind: "event",
   dueAt: "2026-12-22T07:45:00Z",
+  appearedAt: null,
+  allowedDuringQuietHours: false,
   expiresAt: "2026-12-22T08:15:00Z",
   chore: null,
 } satisfies typeof Reminder.Type;

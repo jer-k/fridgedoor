@@ -3,14 +3,23 @@ import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { RewardsApi } from "../services/api.ts";
-import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
+import {
+  permanentReadError,
+  readFailureKind,
+  readFailureKindFields,
+  retryFailedRead,
+} from "./retry-failed-read.ts";
 
 export class RewardsReadFailed extends Schema.TaggedError<
   RewardsReadFailed,
   { readonly brand: unique symbol }
->()("RewardsReadFailed", { permanent: Schema.optionalKey(Schema.Boolean) }) {}
+>()("RewardsReadFailed", {
+  ...readFailureKindFields,
+  permanent: Schema.optionalKey(Schema.Boolean),
+}) {}
 
-const readFailed = () => new RewardsReadFailed();
+const readFailed = (error: { readonly _tag: string }) =>
+  new RewardsReadFailed(readFailureKind(error));
 
 export class ListRewards extends Query.Service<ListRewards>()("household/ListRewards", {
   success: Schema.Array(Reward),
@@ -48,7 +57,11 @@ export class GetMemberRewards extends Query.Service<GetMemberRewards>()(
           rewards.getMember({ params }).pipe(
             Effect.timeout("8 seconds"),
             Effect.mapError(
-              (error) => new RewardsReadFailed({ permanent: permanentReadError(error) }),
+              (error) =>
+                new RewardsReadFailed({
+                  ...readFailureKind(error),
+                  permanent: permanentReadError(error),
+                }),
             ),
           ),
     ),

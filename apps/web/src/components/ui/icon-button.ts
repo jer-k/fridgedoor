@@ -1,0 +1,116 @@
+import { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
+import { Button as KitButton, type ButtonElement } from "effect/ui/kit";
+import { Icon, type IconGlyph } from "./icon.ts";
+import { buttonClasses, ButtonSpinner, type ButtonVariant } from "./internal/button-look.ts";
+
+export type { ButtonVariant } from "./internal/button-look.ts";
+
+/**
+ * What an icon button shows and does. There is no way to add classes or
+ * styles: choose a `variant`, and let density tokens size it.
+ */
+export type IconButtonOptions<M, R> = {
+  /** The accessible name, such as "Next week". It is never drawn. */
+  readonly label: string;
+  readonly icon: IconGlyph;
+  readonly variant?: ButtonVariant | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly describedBy?: string | undefined;
+  readonly id?: string | undefined;
+  readonly key?: string | undefined;
+  readonly ref?: Parameters<Html.H<M>["button"]["ref"]>[0] | undefined;
+} & (
+  | {
+      readonly onPress?: NoInfer<M> | undefined;
+      readonly type?: "button" | "submit" | "reset" | undefined;
+      /**
+       * Shows a spinner instead of the icon while work runs. The button keeps
+       * its size, name and focus, and sends no press.
+       */
+      readonly pending?: boolean | undefined;
+      /**
+       * Keeps a disabled button focusable, so focus isn't lost when a press
+       * disables it, as on a date arrow that reaches the last date.
+       */
+      readonly keepFocusWhenDisabled?: boolean | undefined;
+      readonly part?: never;
+    }
+  | {
+      /**
+       * Makes the button a kit trigger or close button, as in
+       * `part: dialog.trigger`. The part handles the press, so there is no
+       * `onPress`, `pending` or `keepFocusWhenDisabled`. Classes it sets are
+       * replaced.
+       */
+      readonly part: (element: ButtonElement<M>) => ButtonElement<M, R>;
+      readonly onPress?: never;
+      readonly type?: never;
+      readonly pending?: never;
+      readonly keepFocusWhenDisabled?: never;
+    }
+);
+
+/** Fades the icon alone while focused, so the focus ring stays at full strength. */
+const focusableDisabled = "focus-visible:opacity-100";
+
+const focusableDisabledIcon = "flex in-focus-visible:opacity-50";
+
+/**
+ * A square button that shows only an icon, such as "More", "Close" or "Next
+ * week". Use it when the icon is familiar on its own, and `Button` when the
+ * action needs words. It returns a finished element, so callers cannot chain
+ * classes, styles or attributes onto it.
+ */
+export const IconButton = <M, R = never>(
+  h: Html.H<M>,
+  options: IconButtonOptions<M, R>,
+): View.Element<M, R> => {
+  const { describedBy, icon, id, key, label, ref } = options;
+
+  const pending = options.pending === true;
+  const disabled = options.disabled === true && !pending;
+  const keepsFocus = disabled && options.keepFocusWhenDisabled === true;
+
+  const classes = [
+    buttonClasses({ variant: options.variant, disabled, pending }),
+    "size-target min-w-target shrink-0 px-0",
+    keepsFocus && focusableDisabled,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  let bare: ButtonElement<M> = h.button.forward((node) => node.attr("class", classes));
+
+  if (id !== undefined) bare = bare.id(id);
+
+  if (key !== undefined) bare = bare.key(key);
+
+  if (describedBy !== undefined) bare = bare.attr("aria-describedby", describedBy);
+
+  if (disabled) bare = bare.disabled(true);
+
+  let button = KitButton(h, {
+    element: options.part === undefined ? bare : options.part(bare),
+    props: {
+      disabled: disabled || pending,
+      focusableWhenDisabled: pending || options.keepFocusWhenDisabled,
+      type: options.type,
+    },
+    onPress: options.onPress,
+  }).attr("aria-label", label);
+
+  if (pending) button = button.attr("aria-busy", "true");
+
+  if (ref !== undefined) button = button.ref(ref);
+
+  const glyph = Icon(h, { icon, size: 1.25 });
+
+  return View.build(button, [
+    pending
+      ? ButtonSpinner(h)
+      : keepsFocus
+        ? h.span.class(focusableDisabledIcon).children(glyph)
+        : glyph,
+  ]);
+};

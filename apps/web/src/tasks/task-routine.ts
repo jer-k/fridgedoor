@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
@@ -264,8 +266,7 @@ export const TaskRoutineNoDeps = Routine.make({
     PickedMember: ($, { memberId }) =>
       $.model.memberId !== null ||
       $.model.pending ||
-      !AsyncResult.isSuccess($.queries.members) ||
-      !$.queries.members.value.some(({ id }) => id === memberId)
+      !shownReadValue($.queries.members)?.some(({ id }) => id === memberId)
         ? $.model
         : $.evolve({ memberId, error: null }).run(
             HtmlCommand.focus(ChangePersonButton, () => Component.noop),
@@ -384,7 +385,7 @@ export const TaskRoutineNoDeps = Routine.make({
   view: (h, model) => {
     const { members, routine } = h.queries;
     const { now, timeZone, density } = h.props;
-    const memberList = AsyncResult.getOrElse(members, () => []);
+    const memberList = shownReadValue(members) ?? [];
     const selected = memberList.find(({ id }) => id === model.memberId);
     const day = now === null ? undefined : localDay(now, timeZone);
 
@@ -392,7 +393,7 @@ export const TaskRoutineNoDeps = Routine.make({
       selected === undefined ? [members] : [members, routine];
 
     const loading = results.some((result) => AsyncResult.isInitial(result));
-    const unavailable = results.some((result) => AsyncResult.isFailure(result));
+    const unavailable = results.some((result) => presentRead(result).state === "error");
     const busy = model.pending !== null || results.some(readWaiting);
 
     const timeZoneBlocked =
@@ -400,7 +401,7 @@ export const TaskRoutineNoDeps = Routine.make({
 
     const stepBlocked = busy || timeZoneBlocked || currentResult(members) === undefined;
 
-    const data = AsyncResult.getOrElse(routine, () => undefined);
+    const data = shownReadValue(routine);
     const current = data?.current ?? null;
     const next = data?.next ?? null;
     const finishedSteps = data?.steps.filter(finished) ?? [];
@@ -495,12 +496,7 @@ export const TaskRoutineNoDeps = Routine.make({
                   h.button
                     .class("editor-button routine-member")
                     .attr("type", "button")
-                    .attr(
-                      "aria-disabled",
-                      model.pending !== null || !AsyncResult.isSuccess(members)
-                        ? "true"
-                        : undefined,
-                    )
+                    .attr("aria-disabled", model.pending !== null ? "true" : undefined)
                     .on("click", TaskRoutineMessage.PickedMember({ memberId: member.id }))
                     .children(MemberAvatar(h, { member, decorative: true }), h.span(member.name)),
                 ),
@@ -584,6 +580,7 @@ export const TaskRoutineNoDeps = Routine.make({
       })
       .onMount(KeepPanelFocus({ controls, fallbackId: headingId }))
       .children(
+        reportReadOutage(h, results, true),
         h.h2
           .class("routine-heading")
           .attrs({ id: headingId, tabindex: "-1" })

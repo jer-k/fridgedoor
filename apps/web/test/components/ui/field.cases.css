@@ -1,0 +1,25 @@
+.fd-field-fixture {
+  padding: 1rem;
+}
+
+.fd-field-fixture__cell .fd-field-fixture {
+  padding: 0;
+}
+
+.fd-field-fixture__cell {
+  box-sizing: border-box;
+  inline-size: 18rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  align-self: flex-start;
+}
+
+.fd-field-fixture__narrow {
+  align-items: stretch;
+}
+
+.fd-field-fixture__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--fd-ui-spacing) * 3);
+}

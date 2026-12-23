@@ -29,6 +29,7 @@ it.effect("validates a name and preserves the revision when saving member detail
       .expectExact(SaveMember)
       .check(({ pending }) =>
         expect(pending[0]?.command.args).toEqual({
+          id: ada.id,
           original: ada,
           details: { name: "Adeline", colour: "rebeccapurple" },
         }),

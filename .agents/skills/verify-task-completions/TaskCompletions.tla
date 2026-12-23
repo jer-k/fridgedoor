@@ -195,7 +195,7 @@ Legacy(date, slot, actor, status, source) ==
          nextRows == IF error = "none" THEN Write(rows, date, slot, actor, status, 0) ELSE rows IN
      /\ rows' = nextRows /\ current' = Current(nextRows)
      /\ outcome' = IF error = "none" THEN "ok" ELSE error
-     /\ changes' = changes + IF error = "none" THEN 1 ELSE 0
+     /\ changes' = changes + IF nextRows /= rows THEN 1 ELSE 0
      /\ violations' = violations \cup
         (IF error = "none" /\ Cycling /\ status = "pending" /\ date < Latest(rows)
          THEN {"old-undo"} ELSE {})

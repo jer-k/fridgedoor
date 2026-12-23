@@ -1,0 +1,36 @@
+import {
+  componentStory,
+  fromCase,
+  type Meta,
+  type StoryObj,
+} from "@fridgedoor/storybook-effect-ui";
+import { inputKinds } from "../../../src/components/ui/input.ts";
+import { InputCases } from "./input.cases.ts";
+
+const filled = fromCase(InputCases.hint);
+
+const meta: Meta = {
+  title: "Library/Forms/Input",
+  component: componentStory(filled.component),
+  args: filled.args,
+  argTypes: {
+    label: { control: "text" },
+    value: { control: "text" },
+    kind: { control: "radio", options: inputKinds },
+    placeholder: { control: "text" },
+    hint: { control: "text" },
+    error: { control: "text" },
+    optional: { control: "boolean" },
+    disabled: { control: "boolean" },
+    readOnly: { control: "boolean" },
+    labelHidden: { control: "boolean" },
+    enterKey: { control: "select", options: ["done", "next", "search", "send"] },
+    narrow: { control: "boolean" },
+    pair: { control: "boolean" },
+  },
+};
+
+export default meta;
+
+/** Change the kind, text and state with Controls. */
+export const Input: StoryObj = {};

@@ -8,6 +8,7 @@ function appearance(page: Page) {
     panel,
     choice: (name: string) => panel.getByRole("radio", { name, exact: true }),
     save: panel.getByRole("button", { name: "Save appearance" }),
+    alert: panel.getByRole("alert").filter({ hasText: /./u }),
     id: page.getByRole("region", { name: "Display", exact: true }).getByText(/^[0-9a-f-]{36}$/u),
     root: page.locator("html"),
   };
@@ -73,10 +74,12 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
 
     await page.route("**/api/changes", (route) => route.abort());
     const appearanceUrl = `${endpoint}/appearance`;
+    let awaitingRetry = false;
+
     await page.route(appearanceUrl, async (route) => {
-      const clicked = await page.evaluate(
-        () => document.documentElement.dataset["appearanceRetried"],
-      );
+      const clicked =
+        awaitingRetry &&
+        (await page.evaluate(() => document.documentElement.dataset["appearanceRetried"]));
 
       return clicked === "true" ? route.continue() : route.abort();
     });
@@ -84,9 +87,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
     await expect(settings.root).toHaveAttribute("data-theme", "dark");
     await expect(settings.root).toHaveAttribute("data-palette", "plum");
     await expect(settings.choice("Plum")).toBeChecked();
-    await expect(settings.panel.getByRole("alert")).toHaveText(
-      "Couldn’t load the saved appearance.",
-    );
+    await expect(settings.alert).toHaveText("Couldn’t load the saved appearance.");
     const retry = settings.panel.getByRole("button", { name: "Retry loading appearance" });
     await expect(retry).toBeEnabled();
     await retry.evaluate((button) => {
@@ -98,6 +99,7 @@ test("applies confirmed appearance to this installation, routes, dialogs and the
         { once: true },
       );
     });
+    awaitingRetry = true;
 
     const recovered = page.waitForResponse(
       (response) => response.request().method() === "GET" && response.url().endsWith(appearanceUrl),
@@ -156,10 +158,11 @@ test("preserves a pending draft through a stale write and a failed retry", async
     await route.fulfill({ response: stale });
   });
 
-  await settings.save.click();
-  await expect(settings.panel.getByRole("alert")).toContainText(
-    "Saved choices are Light and Cider.",
-  );
+  await settings.save.focus();
+  await expect(settings.save).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect(settings.alert).toContainText("Saved choices are Light and Cider.");
+  await expect(settings.save).toBeFocused();
   await expect(settings.root).toHaveAttribute("data-palette", "cider");
   await expect(settings.choice("Plum")).toBeChecked();
   await expect(settings.save).toBeDisabled();
@@ -171,7 +174,7 @@ test("preserves a pending draft through a stale write and a failed retry", async
     route.request().method() === "PUT" ? route.abort() : route.continue(),
   );
   await settings.save.click();
-  await expect(settings.panel.getByRole("alert")).toContainText("Couldn’t confirm the save");
+  await expect(settings.alert).toContainText("Couldn’t confirm the save");
   await expect(settings.choice("Plum")).toBeChecked();
   await expect(settings.root).toHaveAttribute("data-palette", "cider");
   await page.unroute(match);
@@ -222,7 +225,7 @@ test("keeps each palette preview legible in both schemes and fits narrow Setting
   const fits = await settings.panel.evaluate((panel) => {
     const edge = panel.getBoundingClientRect().right;
 
-    return Array.from(panel.querySelectorAll("fieldset label")).every(
+    return Array.from(panel.querySelectorAll("fieldset label, [role=radio]")).every(
       (choice) => choice.getBoundingClientRect().right <= edge,
     );
   });
@@ -284,4 +287,68 @@ test("keeps Save focused and usable during a background appearance refresh", asy
     release.resolve();
     await page.unroute(match);
   }
+});
+
+test("takes keys on the choices once the saved appearance shows, before the save answers", async ({
+  page,
+  request,
+}) => {
+  const connected = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/changes" && r.ok(),
+  );
+
+  await page.goto("/settings");
+  await connected;
+  const settings = appearance(page);
+  const endpoint = `/api/displays/${await settings.id.innerText()}/appearance`;
+  const match = "**/api/displays/*/appearance";
+  const release = Promise.withResolvers<void>();
+  let held = false;
+
+  await page.route(match, async (route) => {
+    if (route.request().method() !== "PUT" || held) return route.continue();
+
+    held = true;
+
+    const response = await route.fetch();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+
+  try {
+    await settings.choice("Plum").click();
+    await settings.save.focus();
+    await expect(settings.save).toBeEnabled();
+    await page.keyboard.press("Enter");
+    await expect(settings.root).toHaveAttribute("data-palette", "plum");
+    await settings.choice("Plum").press("ArrowRight");
+    await expect(settings.choice("Slate")).toBeFocused();
+    await expect(settings.choice("Slate")).toBeChecked();
+
+    const answered = page.waitForResponse((r) => r.request().method() === "PUT" && r.ok());
+    release.resolve();
+    await answered;
+    await expect(settings.choice("Slate")).toBeFocused();
+    await expect(settings.choice("Slate")).toBeChecked();
+    await settings.choice("Slate").press("Enter");
+    await expect(settings.root).toHaveAttribute("data-palette", "slate");
+    await expect(settings.save).toBeFocused();
+    await expect
+      .poll(async () => (await request.get(endpoint)).json())
+      .toMatchObject({ version: 2, palette: "slate" });
+  } finally {
+    release.resolve();
+    await page.unroute(match);
+  }
+});
+
+test("saves a color scheme with Enter on its choice", async ({ page }) => {
+  await page.goto("/settings");
+  const settings = appearance(page);
+  await expect(settings.choice("System")).toBeEnabled();
+  await settings.choice("System").press("ArrowRight");
+  await expect(settings.choice("Light")).toBeChecked();
+  await settings.choice("Light").press("Enter");
+  await expect(settings.root).toHaveAttribute("data-theme", "light");
+  await expect(settings.save).toBeFocused();
 });

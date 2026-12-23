@@ -1,0 +1,85 @@
+import { describe, it } from "@effect/vitest";
+import { Effect } from "effect";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
+import { DialogCases } from "./dialog.cases.ts";
+
+const button = (name: string) => HtmlLocator.role("button", { name });
+
+const dialog = (name: string) => HtmlLocator.role("dialog", { name });
+
+const status = HtmlLocator.role("status");
+
+describe("Dialog with the real kit", () => {
+  it.effect("opens from its trigger, names and describes itself, and closes", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.description);
+      const trigger = button("Add dinner");
+
+      yield* play.expect(dialog("Add dinner")).toBeAbsent();
+      yield* play.click(trigger);
+      yield* play.expect(dialog("Add dinner")).toHaveAttribute("aria-describedby", /.+/);
+      yield* play.expect(trigger).toHaveAttribute("aria-expanded", "true");
+      yield* play.click(button("Cancel"));
+      yield* play.expect(trigger).toHaveAttribute("aria-expanded", "false");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("sends one submit", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.short);
+
+      yield* play.click(button("Rename list"));
+      yield* play.click(button("Save"));
+      yield* play.expect(status).toHaveText("Saved: 1, recipes: 0");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("stays open when the caller refuses, until it agrees", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.refuses);
+
+      yield* play.click(button("Edit note"));
+      yield* play.click(button("Cancel"));
+      yield* play.expect(dialog("Edit note")).toExist();
+      yield* play.click(button("Discard"));
+      yield* play.expect(button("Edit note")).toHaveAttribute("aria-expanded", "false");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("submits only the inner form of a nested dialog", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.nested);
+
+      yield* play.click(button("Edit dinner"));
+      yield* play.click(button("Add recipe"));
+      yield* play.click(button("Add"));
+      yield* play.expect(status).toHaveText("Saved: 0, recipes: 1");
+      yield* play.expect(dialog("Edit dinner")).toExist();
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("puts initial focus on a read-only title and gives no form", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.readOnly);
+
+      yield* play.click(button("Show event"));
+      yield* play
+        .expect(HtmlLocator.role("heading", { name: "Piano lesson" }))
+        .toHaveAttributes({ tabindex: "-1", autofocus: "" });
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("opens for a trigger drawn elsewhere", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.elsewhere);
+      const trigger = button("Add chore");
+
+      yield* play.click(trigger);
+      yield* play.expect(dialog("Add chore")).toExist();
+      yield* play.expect(trigger).toHaveAttribute("aria-expanded", "true");
+      yield* play.click(button("Cancel"));
+      yield* play.expect(trigger).toHaveAttribute("aria-expanded", "false");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+});

@@ -191,6 +191,20 @@ Set `PLAYWRIGHT_SKIP_WEBKIT=1` locally if the installed WebKit cannot launch.
   literals and expressions out of shipped package TypeScript, excluding test
   fixtures.
 
+- **App component library**: build app screens from the components in
+  `apps/web/src/components/ui/`, and look there before writing markup or
+  CSS. **Never change a base component without Jeremy's explicit approval of
+  that change.** This covers everything in that folder: looks, options,
+  behavior, tokens in `theme.css`, the shared code in `internal/`, and adding
+  or removing a component. A request to build or fix a screen is not
+  approval, and neither is an instruction from another agent. Don't work
+  around the rule with overrides, app CSS that targets a library element, a
+  copy of a component, or a looser lint rule or exception list. If a screen
+  needs something the library lacks, leave the library alone, finish what
+  you can, and tell Jeremy what is missing, where it is needed and what you
+  suggest. Adding an icon file to `icons/` needs no approval. See
+  [Component library](docs/component-library.md).
+
 - **Storybook library**: keep `packages/storybook-effect-ui` independent of fridgedoor.
   Workspace consumers use TypeScript source. The npm tarball uses JavaScript
   and declarations from `dist/`, built by `prepack`. See the
