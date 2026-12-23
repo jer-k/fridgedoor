@@ -37,6 +37,8 @@ const exampleProps = Schema.Struct({
   error: Schema.optional(Schema.String),
   disabled: Schema.optional(Schema.Boolean),
   disabledChoice: Schema.optional(Schema.String),
+  /** Leaves out the padding and the log of messages. */
+  embedded: Schema.optional(Schema.Boolean),
   narrow: Schema.optional(Schema.Boolean),
   rtl: Schema.optional(Schema.Boolean),
   refuses: Schema.optional(Schema.Boolean),
@@ -183,10 +185,12 @@ export const CheckboxExample = Html.component({
     OpenedChore: ($, { id }) => $.evolve({ sent: sent($.model, `open ${id}`) }),
   },
   view: (h, state) =>
-    h.div
-      .class("fd-showcase")
-      .style({ padding: "1rem" })
-      .children(framed(h, state, h.props), h.output(`Sent: ${state.sent.join(", ")}`)),
+    h.props.embedded === true
+      ? framed(h, state, h.props)
+      : h.div
+          .class("fd-showcase")
+          .style({ padding: "1rem" })
+          .children(framed(h, state, h.props), h.output(`Sent: ${state.sent.join(", ")}`)),
 });
 
 const setting = { fixture: "field", label: "Remind me the night before" } as const;
@@ -240,7 +244,7 @@ export const CheckboxShowcase = Html.component({
   update: {},
   view: (h) => {
     const show = (key: string, props: Props) =>
-      h.div.key(key).children(CheckboxExample(h, { key, props }));
+      h.div.key(key).children(CheckboxExample(h, { key, props: { ...props, embedded: true } }));
 
     const examples = checkboxExamples;
 
