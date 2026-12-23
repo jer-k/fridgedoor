@@ -1,0 +1,93 @@
+.fd-page-frame {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding: 0 calc(var(--fd-ui-spacing) * 4) calc(var(--fd-ui-spacing) * 4);
+  border: 1px dashed var(--fd-orchard-control-border);
+  background: var(--fd-orchard-canvas);
+  color: var(--fd-orchard-ink);
+  font: 400 var(--fd-ui-text-body) / 1.4 var(--fd-orchard-font);
+}
+
+/* A 320px page: the width plus the two borders. */
+.fd-page-frame[data-narrow] {
+  max-inline-size: 322px;
+  padding-inline: 0;
+}
+
+.fd-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--fd-ui-spacing) * 3);
+}
+
+.fd-page-header > div {
+  min-inline-size: 0;
+}
+
+.fd-page-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--fd-ui-spacing) * 3);
+}
+
+.fd-page-card {
+  box-sizing: border-box;
+  padding: calc(var(--fd-ui-spacing) * 5);
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-panel-radius);
+  background: var(--fd-orchard-surface);
+}
+
+.fd-page-title,
+.fd-page-heading,
+.fd-page-note,
+.fd-page-card {
+  margin: 0;
+}
+
+.fd-page-title,
+.fd-page-heading {
+  font-family: var(--fd-orchard-heading-font);
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.fd-page-title {
+  font-size: var(--fd-ui-text-title);
+}
+
+.fd-page-heading {
+  font-size: var(--fd-ui-text-heading);
+}
+
+.fd-page-note {
+  color: var(--fd-orchard-muted);
+  font-size: var(--fd-ui-text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.fd-page-wide {
+  overflow-x: auto;
+}
+
+.fd-page-wide:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+/* Wider than any page. Only the first column has text, so axe can judge all of it. */
+.fd-page-wide__columns {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  inline-size: 120rem;
+}
+
+.fd-page-wide__columns > div {
+  min-block-size: var(--fd-orchard-target-size);
+  padding: calc(var(--fd-ui-spacing) * 3);
+  border: 1px solid var(--fd-orchard-line);
+}
