@@ -6,11 +6,7 @@
 
 @layer utilities {
   .fd-checkbox {
-    border-width: 1.5px;
-    transition:
-      --fd-checkbox-motion 0s 500ms,
-      background-color calc(var(--fd-checkbox-motion) * 0.7) ease-out,
-      border-color calc(var(--fd-checkbox-motion) * 0.7) ease-out;
+    transition: --fd-checkbox-motion 0s 500ms;
   }
 
   .fd-checkbox:active:not(:focus-visible) {
@@ -18,8 +14,15 @@
     transition-delay: 0s;
   }
 
-  .fd-checkbox[data-checked] {
-    transition-duration: 0s, var(--fd-checkbox-motion), var(--fd-checkbox-motion);
+  .fd-checkbox-face {
+    border-width: 1.5px;
+    transition:
+      background-color calc(var(--fd-checkbox-motion) * 0.7) ease-out,
+      border-color calc(var(--fd-checkbox-motion) * 0.7) ease-out;
+  }
+
+  .fd-checkbox[data-checked] .fd-checkbox-face {
+    transition-duration: var(--fd-checkbox-motion);
   }
 
   .fd-checkbox-mark {
