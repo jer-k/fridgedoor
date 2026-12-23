@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
-import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
+import { Schema } from "effect";
+import { OnceSchedule, RepeatingSchedule, Task } from "../../packages/domain/src/tasks.ts";
 import { test } from "../support/isolated-household.ts";
 
 test.use({ timezoneId: "Pacific/Honolulu", locale: "en-US" });
@@ -9,7 +10,11 @@ const day = "2032-03-14";
 
 const timeZone = "America/New_York";
 
-async function household(request: APIRequestContext, origin: string) {
+async function household(
+  request: APIRequestContext,
+  origin: string,
+  instant = "2032-03-14T13:00:00Z",
+) {
   const api = origin + "/api";
   await expect(
     await request.put(api + "/household/time-zone", { data: { timeZone, version: 0 } }),
@@ -23,7 +28,7 @@ async function household(request: APIRequestContext, origin: string) {
     ).toBeOK();
   }
 
-  const start = UtcValue.make({ value: "2032-03-14T13:00:00Z" });
+  const start = UtcValue.make({ value: instant });
   await expect(
     await request.post(api + "/calendars", {
       data: {
@@ -66,6 +71,40 @@ async function household(request: APIRequestContext, origin: string) {
 }
 
 const bins = (page: Page) => page.getByRole("checkbox", { name: /Take out recycling/ });
+
+test("aligns the Show chores label with its switch in both densities @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+
+  for (const density of ["standard", "wall"]) {
+    await page.goto(density === "wall" ? url + "&density=wall" : url);
+    const toggle = page.getByRole("switch", { name: "Show chores" });
+    const label = page.getByText("Show chores", { exact: true });
+    await expect(page.getByText("Rehearsal", { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(() =>
+        label.evaluate((el) => {
+          if (!(el instanceof HTMLLabelElement) || !el.control) return null;
+          const words = el.getBoundingClientRect();
+          const button = el.control.getBoundingClientRect();
+
+          return [
+            Math.round(words.height),
+            Math.round(Math.abs(words.y + words.height / 2 - button.y - button.height / 2)),
+          ];
+        }),
+      )
+      .toEqual([density === "wall" ? 56 : 44, 0]);
+    await label.tap();
+    await expect(toggle).toBeChecked();
+    await toggle.tap();
+    await expect(toggle).not.toBeChecked();
+  }
+});
 
 test("opts into scheduled chores and checks the right part and person across reload @phone @pg", async ({
   page,
@@ -503,4 +542,464 @@ test("prevents a held Agenda appointment from completing a chore after a refresh
     gate.resolve();
     await input.detach();
   }
+});
+
+for (const view of ["day", "week"]) {
+  test(`jumps to a precise chore time in ${view} beside an appointment without writing @phone @wall`, async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const instant = "2032-03-14T21:37:00Z";
+    const url = await household(request, emptyHousehold, instant);
+    await expect(
+      await request.post(emptyHousehold + "/api/tasks", {
+        data: {
+          id: "dogs",
+          title: "Walk the dog",
+          assignees: ["ada", "sam"],
+          partsOfDay: [],
+          completion: "each",
+          position: 1,
+          schedule: OnceSchedule.make({ due: UtcValue.make({ value: instant }) }),
+        },
+      }),
+    ).toBeOK();
+    const writes: string[] = [];
+    page.on("request", (req) => {
+      if (
+        ["PUT", "DELETE", "POST", "PATCH"].includes(req.method()) &&
+        /\/api\/(tasks|task-completions|calendars)/u.test(req.url())
+      )
+        writes.push(req.method());
+    });
+
+    if (page.viewportSize()?.width === 390) await page.setViewportSize({ width: 320, height: 650 });
+    await page.goto(url + "&calendarView=" + view + "&chores=show");
+    const open = page.getByRole("button", { name: /Open 7 chores for /u, expanded: false });
+    const close = page.getByRole("button", { name: /Hide 7 chores for /u, expanded: true });
+    const panel = page.getByRole("group", { name: "Calendar chores" });
+    await expect(open).toBeVisible();
+    await expect(open).toHaveAttribute("aria-expanded", "false");
+    await expect(open).not.toHaveAttribute("aria-controls", /.+/u);
+    await expect(panel).toHaveCount(0);
+    const point = page.getByRole("img", { name: /5:37\sPM.*Walk the dog · Ada, Sam/u });
+    await expect(point).toHaveCount(1);
+    await open.press("Enter");
+    await expect(panel).toBeFocused();
+    await expect(close).toHaveAttribute("aria-controls", "calendar-chores-panel");
+    await expect(panel).toHaveAttribute("id", "calendar-chores-panel");
+    const sam = panel.getByRole("checkbox", { name: /Walk the dog · Sam · 5:37\sPM/u });
+    const ada = panel.getByRole("checkbox", { name: /Walk the dog · Ada · 5:37\sPM/u });
+    await expect(panel.getByRole("button", { name: "Water the plants" })).toHaveCount(0);
+    await expect(ada).toBeVisible();
+    await sam.press("Tab");
+    const jump = panel.getByRole("button", { name: "Walk the dog" }).last();
+    await expect(jump).toBeFocused();
+    await expect(jump).toHaveAccessibleDescription(/Sam · 5:37\sPM/u);
+    await page.keyboard.press("Enter");
+    await expect(point).toBeFocused();
+    await expect(point).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() =>
+        point.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const column = el.parentElement;
+
+          const before = column
+            ?.querySelector('[data-calendar-minute="1050"]')
+            ?.getBoundingClientRect();
+
+          const after = column
+            ?.querySelector('[data-calendar-minute="1080"]')
+            ?.getBoundingClientRect();
+
+          if (!before || !after) return false;
+
+          return (
+            Math.abs(box.top + box.height / 2 - before.top - ((after.top - before.top) * 7) / 30) <
+              1 &&
+            Boolean(
+              document
+                .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+                ?.closest('[data-part="time-slot"]'),
+            )
+          );
+        }),
+      )
+      .toBe(true);
+    const appointment = page.getByRole("button", { name: /, Rehearsal$/u });
+    await expect(appointment).toBeVisible();
+    await appointment.click();
+    const details = page.getByRole("dialog", { name: "Rehearsal", exact: true });
+    await expect(details).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(details).toBeHidden();
+    await expect(appointment).toBeFocused();
+    expect(writes).toEqual([]);
+    await sam.press("Space");
+    await expect(sam).toBeChecked();
+    await expect(ada).not.toBeChecked();
+    await expect(sam).toBeFocused();
+    await expect(sam).toBeEnabled();
+    await expect(panel.getByText(/Sam · 5:37\sPM · Done$/u)).toBeVisible();
+    await panel.getByRole("button", { name: "Hide list" }).press("Enter");
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(open).not.toHaveAttribute("aria-controls", /.+/u);
+    expect(
+      await open.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+
+        return el.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
+      }),
+    ).toBe(true);
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Show chores" })).toBeChecked();
+    await open.click();
+    await expect(close).toHaveAttribute("aria-controls", "calendar-chores-panel");
+    await expect(panel).toBeFocused();
+    await expect(sam).toBeChecked();
+    await sam.click();
+    await expect(sam).not.toBeChecked();
+    expect(writes).toEqual(["PUT", "DELETE"]);
+  });
+}
+
+test("keeps a keyboard path after resizing and losing a focused chore point in Week @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+
+  const task = Schema.decodeUnknownSync(Task)(
+    await (await request.get(emptyHousehold + "/api/tasks/bins")).json(),
+  );
+
+  const endpoint = emptyHousehold + "/api/tasks/bins";
+  await page.setViewportSize({ width: 1179, height: 820 });
+  await page.goto(url + "&calendarView=week&chores=show");
+  await page.getByRole("button", { name: /Open 5 chores/ }).press("Enter");
+  const jump = page.getByRole("button", { name: "Take out recycling", exact: true });
+  const point = page.getByRole("img", { name: /Take out recycling · Shared · Ada, Sam/ });
+  await jump.press("Enter");
+  await expect(point).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 680 });
+  const close = page.getByRole("button", { name: /Hide 5 chores/ });
+  await expect(close).toBeFocused();
+  await expect(point).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  const open = page.getByRole("button", { name: /Open 5 chores/ });
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Enter");
+  await jump.press("Enter");
+  await expect(point).toBeFocused();
+  await expect(await request.delete(endpoint, { params: { version: task.version } })).toBeOK();
+  await expect(point).toHaveCount(0);
+  const changed = page.getByRole("button", { name: /Hide 4 chores/ });
+  await expect(changed).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: /Open 4 chores/ })).toBeFocused();
+  await expect(page.getByRole("group", { name: "Calendar chores" })).toHaveCount(0);
+});
+
+test("distinguishes both 1:10 chores on a fall-back day in the list and point @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await household(request, emptyHousehold);
+
+  for (const hour of ["05", "06"]) {
+    await expect(
+      await request.post(emptyHousehold + "/api/tasks", {
+        data: {
+          id: "rounds-" + hour,
+          title: "Check the door",
+          assignees: [],
+          partsOfDay: [],
+          completion: "any",
+          position: 0,
+          schedule: OnceSchedule.make({
+            due: UtcValue.make({ value: "2032-11-07T" + hour + ":10:00Z" }),
+          }),
+        },
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(emptyHousehold + "/calendar?date=2032-11-07&calendarView=day&chores=show");
+  await page.getByRole("button", { name: /Open 2 chores/ }).press("Enter");
+
+  const first = page.getByRole("checkbox", {
+    name: /Check the door · Up for grabs · 1:10 AM GMT-4/u,
+  });
+
+  const second = page.getByRole("checkbox", {
+    name: /Check the door · Up for grabs · 1:10 AM GMT-5/u,
+  });
+
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+  await page.getByRole("button", { name: "Check the door" }).first().press("Enter");
+  const point = page.getByRole("img", { name: /Check the door/ });
+  await expect(point).toBeFocused();
+  await expect(point).toHaveAccessibleName(
+    /1:10\sAM GMT-4 · Check the door · Up for grabs.*1:10\sAM GMT-5 · Check the door · Up for grabs/u,
+  );
+  await second.click();
+  await expect(second).toBeChecked();
+  await expect(first).not.toBeChecked();
+});
+
+test("returns folded chore feedback to the count without stealing focus on a late retry @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const target = url + "&calendarView=week&chores=show";
+  const pattern = "**/api/task-occurrences?*";
+  const open = page.getByRole("button", { name: /Open 5 chores/, expanded: false });
+  const retry = page.getByRole("button", { name: "Retry chores" });
+
+  for (const move of [false, true]) {
+    await page.route(pattern, (r) => r.abort());
+    await page.goto(target);
+    await expect(retry).toBeVisible();
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const toggle = page.getByRole("switch", { name: "Show chores" });
+    await page.unroute(pattern);
+    await page.route(pattern, async (r) => {
+      started.resolve();
+      await gate.promise;
+      await r.continue();
+    });
+
+    try {
+      await retry.press("Enter");
+      await started.promise;
+
+      if (move) await toggle.focus();
+    } finally {
+      gate.resolve();
+    }
+
+    await expect(retry).toHaveCount(0);
+    await expect(open).toBeVisible();
+    await expect(move ? toggle : open).toBeFocused();
+    await page.unroute(pattern);
+  }
+
+  await open.press("Enter");
+  const release = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  await page.route("**/api/task-completions?*", async (r) => {
+    started.resolve();
+    await release.promise;
+    await r.abort();
+  });
+
+  try {
+    await bins(page).press("Space");
+    await started.promise;
+    await page.getByRole("button", { name: "Hide list" }).press("Enter");
+    await expect(open).toBeFocused();
+  } finally {
+    release.resolve();
+  }
+
+  await page.getByRole("button", { name: "Dismiss", exact: true }).press("Enter");
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bins(page)).toBeEnabled();
+});
+
+test("keeps a keyboard path when a peer replaces a timed title with an all-day chore @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const endpoint = emptyHousehold + "/api/tasks/bins";
+  const task = Schema.decodeUnknownSync(Task)(await (await request.get(endpoint)).json());
+  await page.goto(url + "&calendarView=day&chores=show");
+  await page.getByRole("button", { name: /Open 5 chores/ }).press("Enter");
+  const jump = page.getByRole("button", { name: "Take out recycling", exact: true });
+  await jump.focus();
+  await expect(
+    await request.put(endpoint, {
+      data: { ...task, schedule: OnceSchedule.make({ due: DateValue.make({ value: day }) }) },
+    }),
+  ).toBeOK();
+  await expect(jump).toHaveCount(0);
+  await expect(bins(page)).toBeVisible();
+  await expect(page.getByRole("group", { name: "Calendar chores" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Hide list" })).toBeFocused();
+});
+
+test("opens chores without broken jumps when the calendar list is unavailable @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.route("**/api/calendars", (r) => r.abort());
+  await page.goto(url + "&calendarView=day&chores=show");
+  await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
+  const open = page.getByRole("button", { name: /Open .*chores/i, expanded: false });
+  await open.press("Enter");
+  await expect(bins(page)).toBeEnabled();
+  const jump = page.getByRole("button", { name: "Take out recycling", exact: true });
+  await expect(jump).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide list" }).press("Enter");
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.unroute("**/api/calendars");
+  await page.getByRole("button", { name: "Try again", exact: true }).press("Enter");
+  await expect(jump).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hide 5 chores/, expanded: true })).toBeFocused();
+  await jump.press("Enter");
+  await expect(page.getByRole("img", { name: /Take out recycling/ })).toBeFocused();
+});
+
+test("counts a single overdue chore across the Week breakpoint and resumes Today from its chip @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await household(request, emptyHousehold);
+  const due = "2020-03-11T21:37:00Z";
+  await expect(
+    await request.post(emptyHousehold + "/api/tasks", {
+      data: {
+        id: "shelves",
+        title: "Dust shelves",
+        assignees: ["ada", "sam"],
+        partsOfDay: ["morning"],
+        completion: "any",
+        position: 0,
+        schedule: OnceSchedule.make({ due: UtcValue.make({ value: due }) }),
+      },
+    }),
+  ).toBeOK();
+
+  const read = await request.get(emptyHousehold + "/api/task-occurrences", {
+    params: {
+      timeZone,
+      from: "2020-03-09T04:00:00Z",
+      to: "2020-03-16T04:00:00Z",
+      projection: "calendar",
+    },
+  });
+
+  await expect(read).toBeOK();
+  const snapshot = await read.text();
+  await page.clock.setFixedTime(new Date("2020-03-14T16:00:00Z"));
+  await page.route("**/api/task-occurrences?*", (r) =>
+    r.fulfill({ body: snapshot, contentType: "application/json" }),
+  );
+  await page.setViewportSize({ width: 720, height: 820 });
+  await page.goto(emptyHousehold + "/calendar?calendarView=week&chores=show");
+  await page.getByRole("button", { name: /Open 1 chore for / }).press("Enter");
+  const count = page.getByRole("button", { name: /Hide 1 chore for / });
+  const scheduled = page.getByRole("checkbox", { name: /Dust shelves/ });
+  const wednesday = page.getByRole("radio", { name: /March 11/ });
+  const today = page.getByRole("radio", { name: /March 14/ });
+  await expect(wednesday).toBeVisible();
+  await expect(scheduled).toHaveCount(0);
+  await wednesday.press("Space");
+  await expect(page).toHaveURL(/date=2020-03-11/);
+  await expect(scheduled).toHaveAccessibleName(/Morning · 5:37\sPM · Late/);
+  await expect(
+    page.getByRole("img", { name: /Dust shelves · Shared · Ada, Sam · Morning/ }),
+  ).toHaveCount(1);
+  await today.press("Space");
+  await expect(page).not.toHaveURL(/date=/);
+  await expect(scheduled).toHaveCount(0);
+  await page.setViewportSize({ width: 719, height: 820 });
+  await expect(wednesday).toHaveCount(0);
+  await expect(count).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Carried forward" }).getByRole("checkbox"),
+  ).toHaveAccessibleName(/Dust shelves.*Due Wed, Mar 11/);
+  await expect(scheduled).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Dust shelves", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /Dust shelves/ })).toHaveCount(0);
+  await page.setViewportSize({ width: 720, height: 820 });
+  await expect(wednesday).toBeVisible();
+  await expect(count).toBeVisible();
+  await expect(scheduled).toHaveCount(0);
+});
+
+test("recovers focus when a peer removes a missed chore with a jump but no completion action @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await household(request, emptyHousehold);
+  const endpoint = emptyHousehold + "/api/tasks";
+
+  const created = await request.post(endpoint, {
+    data: {
+      id: "rounds",
+      title: "Evening rounds",
+      assignees: [],
+      completion: "any",
+      partsOfDay: [],
+      position: 0,
+      schedule: RepeatingSchedule.make({
+        start: UtcValue.make({ value: "2020-03-11T21:37:00Z" }),
+        rrule: { freq: "DAILY", count: 2 },
+      }),
+    },
+  });
+
+  await expect(created).toBeOK();
+  const task = Schema.decodeUnknownSync(Task)(await created.json());
+  await page.goto(emptyHousehold + "/calendar?date=2020-03-11&calendarView=day&chores=show");
+  await page.getByRole("button", { name: /Open 1 chore for / }).press("Enter");
+  const jump = page.getByRole("button", { name: "Evening rounds", exact: true });
+  await expect(page.getByRole("checkbox", { name: /Evening rounds.*Missed/ })).toBeDisabled();
+  await jump.focus();
+  await expect(
+    await request.delete(endpoint + "/rounds", { params: { version: task.version } }),
+  ).toBeOK();
+  await expect(jump).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Calendar chores" })).toBeFocused();
+});
+
+test("keeps a folded chore retry focused while the calendar list is still loading @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const release = Promise.withResolvers<void>();
+  const pattern = "**/api/task-occurrences?*";
+  await page.route("**/api/calendars", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  await page.route(pattern, (route) => route.abort());
+
+  try {
+    await page.goto(url + "&calendarView=day&chores=show");
+    const retry = page.getByRole("button", { name: "Retry chores" });
+    await expect(retry).toBeVisible();
+    await page.unroute(pattern);
+    await retry.press("Enter");
+    await expect(retry).toHaveCount(0);
+    await expect(page.getByText("Loading calendar…")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open chores", expanded: false })).toBeFocused();
+  } finally {
+    release.resolve();
+  }
+
+  await expect(page.getByRole("button", { name: /Open 5 chores/, expanded: false })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bins(page)).toBeEnabled();
 });

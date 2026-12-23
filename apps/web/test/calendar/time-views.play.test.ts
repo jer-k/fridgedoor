@@ -1,3 +1,4 @@
+import { ListTaskOccurrences } from "#queries/task-board";
 import { GetEventReminderException } from "#queries/event-reminder-exception";
 import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
@@ -60,6 +61,7 @@ const Day = CalendarTimeViewsNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       Router.memory({ routes: AppRoute, url: AppRoute.print(props.route) }),
+      ListTaskOccurrences.toLayer(() => Effect.die("Unexpected chore read")),
       ListEventOccurrences.toLayer(({ members }) =>
         Effect.succeed(members?.[0] === "max" ? [] : overlapping),
       ),

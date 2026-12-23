@@ -1,3 +1,4 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { eventReminderExceptionEditorLayer } from "../calendar/event-reminder-exception-editor.ts";
@@ -13,7 +14,8 @@ import {
   eventDetails,
 } from "#components/calendar-details";
 import { DateNavigator } from "#components/date-navigator";
-import { AgendaChoresNoDeps, WriteCalendarChore } from "../calendar/agenda-chores.ts";
+import { CalendarChoresNoDeps, WriteCalendarChore } from "../calendar/calendar-chores.ts";
+import { Button } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
 import { ListTaskOccurrences } from "#queries/task-board";
@@ -32,9 +34,9 @@ import { UtcDateTime, Occurrence } from "@fridgedoor/calendar/model";
 import { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
-import { Effect, Equal, Layer, Schema, Stream } from "effect";
+import { Effect, Equal, Layer, Schema, Stream, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Head, Router, Subscription, UiSchema, Renderer } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { calendarClockMessageFields, visibleCalendarClock } from "../components/calendar-clock.ts";
 import {
@@ -128,6 +130,43 @@ const AgendaMessage = UiSchema.TaggedEnum({
   ClickedRetry: {},
 });
 
+const calendarRoot = Html.ref("CalendarSchedule", "section");
+
+const FocusChoreTarget = Command.make(
+  "calendar/FocusChoreTarget",
+  {
+    args: {
+      expanded: Schema.Boolean,
+      time: Schema.optional(Schema.Struct({ date: CalendarDate, minute: Schema.Natural })),
+    },
+  },
+  ({ expanded, time }) =>
+    Effect.gen(function* () {
+      const found = yield* Renderer.Refs.use((refs) => refs.lookup(calendarRoot));
+
+      if (Option.isNone(found)) return;
+      const root = found.value;
+
+      if (time === undefined) {
+        const target = root.querySelector<HTMLElement>(
+          expanded ? "#calendar-chores-panel" : "#calendar-show-list",
+        );
+
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: expanded ? "start" : "nearest" });
+
+        return;
+      }
+
+      const marker = root.querySelector<HTMLElement>(
+        `[data-point-day="${time.date}"][data-point-minute="${time.minute}"]`,
+      );
+
+      marker?.focus({ preventScroll: true });
+      marker?.scrollIntoView({ block: "center", inline: "nearest" });
+    }),
+);
+
 const calendarHeading = Html.ref("CalendarHeading", "h1");
 
 const PageMessage = UiSchema.TaggedEnum({
@@ -139,6 +178,8 @@ const PageMessage = UiSchema.TaggedEnum({
   PickedMonthAgendaDate: { date: CalendarDate },
   PickedMember: { memberId: Schema.NullOr(Id) },
   ToggledChores: { enabled: Schema.Boolean },
+  ToggledChoreList: {},
+  RequestedTime: { date: CalendarDate, minute: Schema.Natural },
   PickedView: { view: HouseholdCalendarView },
   ChangedCalendarWidth: { compact: Schema.Boolean },
   ClickedAddEvent: {
@@ -474,6 +515,7 @@ export const CalendarPageNoDeps = Html.component({
     editor: Schema.NullOr(OpenEventEditor),
     review: Schema.NullOr(OpenScheduleReview),
     returnToCalendar: Schema.Boolean,
+    expanded: Schema.Boolean,
   }),
   message: PageMessage,
   restore: false,
@@ -493,6 +535,7 @@ export const CalendarPageNoDeps = Html.component({
       editor: null,
       review: null,
       returnToCalendar: false,
+      expanded: false,
     };
   },
   update: {
@@ -551,8 +594,15 @@ export const CalendarPageNoDeps = Html.component({
           )
         : $.model,
     DismissedHiddenIssue: ($) => $.run(HtmlCommand.focus(calendarHeading, () => Component.noop)),
+    ToggledChoreList: ($) => {
+      const expanded = !$.model.expanded;
+
+      return $.evolve({ expanded }).run(FocusChoreTarget.make({ expanded }).pipe(Command.asNoop));
+    },
+    RequestedTime: ($, { date, minute }) =>
+      $.run(FocusChoreTarget.make({ expanded: true, time: { date, minute } }).pipe(Command.asNoop)),
     ToggledChores: ($, { enabled }) =>
-      $.run(
+      $.evolve({ expanded: false }).run(
         Router.patchSearch(AppRoute, $.props.route, { chores: enabled ? "show" : undefined }).pipe(
           Command.asNoop,
         ),
@@ -601,7 +651,7 @@ export const CalendarPageNoDeps = Html.component({
       ),
   ],
   head: () => [Head.title("Calendar · fridgedoor")],
-  view: (h, { locale, now, compact, editor, review, returnToCalendar, visible }) => {
+  view: (h, { locale, now, compact, editor, review, returnToCalendar, visible, expanded }) => {
     const { route, timeZone } = h.props;
     const { date: requestedDate, member, density, calendarView = "agenda" } = route.search;
     const { calendars, members } = h.queries;
@@ -613,7 +663,9 @@ export const CalendarPageNoDeps = Html.component({
         : Temporal.Instant.from(now).toZonedDateTimeISO(timeZone).toPlainDate().toString();
 
     const date = requestedDate ?? today;
-    const showChores = calendarView === "agenda" && route.search.chores === "show";
+    const timedView = calendarView === "week" || calendarView === "day";
+    const supportsChores = calendarView === "agenda" || timedView;
+    const showChores = supportsChores && route.search.chores === "show";
     const dayCount = calendarView === "week" ? (compact ? 3 : 7) : 1;
 
     const navigation =
@@ -622,6 +674,9 @@ export const CalendarPageNoDeps = Html.component({
         : calendarNavigation(date, locale, calendarView === "month", dayCount);
 
     const memberIds = new Set(roster?.map(({ id }) => id));
+
+    const choresEnabled =
+      showChores && roster !== undefined && (member === undefined || memberIds.has(member));
 
     const calendarList = shownReadValue(calendars);
     const availableCalendars = calendarList ?? [];
@@ -643,10 +698,6 @@ export const CalendarPageNoDeps = Html.component({
       review && visibleCalendars.find(({ value }) => value.id === review.calendar.value.id);
 
     const calendar = () => {
-      if (presentRead(calendars).state === "error" || presentRead(members).state === "error") {
-        return CalendarFeedback(h, "Couldn’t load the calendar.", PageMessage.ClickedRetry());
-      }
-
       if (
         roster === undefined ||
         calendarList === undefined ||
@@ -654,7 +705,28 @@ export const CalendarPageNoDeps = Html.component({
         today === undefined ||
         date === undefined
       ) {
-        return CalendarFeedback(h, null, PageMessage.ClickedRetry());
+        const failed =
+          presentRead(calendars).state === "error" || presentRead(members).state === "error";
+
+        const feedback = CalendarFeedback(
+          h,
+          failed ? "Couldn’t load the calendar." : null,
+          PageMessage.ClickedRetry(),
+        );
+
+        if (!timedView || !choresEnabled || date === undefined) return feedback;
+
+        return h.div.children(
+          Button(h, {
+            id: "calendar-show-list",
+            label: expanded ? "Hide chores" : "Open chores",
+            variant: "secondary",
+            expanded,
+            controls: expanded ? "calendar-chores-panel" : undefined,
+            onPress: PageMessage.ToggledChoreList(),
+          }),
+          feedback,
+        );
       }
 
       if (member !== undefined && !roster.some(({ id }) => id === member)) {
@@ -694,20 +766,66 @@ export const CalendarPageNoDeps = Html.component({
               ...display,
               route,
               view: calendarView,
+              choresExpanded: expanded,
               dayCount,
               reviewId: returnToCalendar ? undefined : reviewId,
               calendars: visibleCalendars,
             },
             onEmit: {
               OpenedReview: PageMessage.OpenedReview,
+              ToggledChoreList: () => PageMessage.ToggledChoreList(),
               ClickedRetry: () => PageMessage.ClickedRetry(),
               ClickedEditEvent: PageMessage.ClickedEditEvent,
             },
           });
     };
 
+    const chores =
+      date !== undefined &&
+      CalendarChoresNoDeps(h, {
+        key: "calendar-chores",
+        onEmit: {
+          PickedChoreDate: ({ date: picked }) =>
+            PageMessage.PickedDate(picked === today ? {} : { date: picked }),
+          ToggledList: () => PageMessage.ToggledChoreList(),
+          RequestedTime: ({ date, minute }) => PageMessage.RequestedTime({ date, minute }),
+          DismissedHiddenIssue: () => PageMessage.DismissedHiddenIssue(),
+        },
+        props: {
+          today,
+          locale,
+          dayCount,
+          timedView,
+          gridAvailable: calendarList !== undefined && now !== null,
+          expanded,
+          enabled: choresEnabled,
+          date,
+          timeZone,
+          member,
+          members: roster ?? [],
+          membersReady: AsyncResult.isSuccess(members),
+          visible,
+          zoneReview: h.props.zoneReview,
+        },
+      });
+
+    const schedule = h.div.class(
+      showChores && !timedView ? "calendar-with-chores" : "calendar-schedule",
+    );
+
+    const wrapper =
+      showChores && timedView
+        ? schedule.onMount(
+            KeepPanelFocus({
+              controls: [String(dayCount), String(calendarList !== undefined)],
+              fallbackId: "calendar-show-list",
+            }),
+          )
+        : schedule;
+
     return h.section
       .class("calendar-page")
+      .ref(calendarRoot)
       .attrs({ "data-density": density ?? "standard", "data-calendar-view": calendarView })
       .children(
         h.header.class("calendar-page-header").children(
@@ -773,7 +891,7 @@ export const CalendarPageNoDeps = Html.component({
                 onEmit: { PickedMember: PageMessage.PickedMember },
               }),
             ),
-          calendarView === "agenda" &&
+          supportsChores &&
             Field(h, {
               key: "chores",
               label: "Show chores",
@@ -791,27 +909,7 @@ export const CalendarPageNoDeps = Html.component({
           [members, ...(roster !== undefined && date !== undefined ? [calendars] : [])],
           review !== null || (showChores && AsyncResult.isFailure(members)),
         ),
-        h.div.class(showChores ? "calendar-with-chores" : "calendar-schedule").children(
-          calendar(),
-          date !== undefined &&
-            AgendaChoresNoDeps(h, {
-              key: "agenda-chores",
-              onEmit: { DismissedHiddenIssue: () => PageMessage.DismissedHiddenIssue() },
-              props: {
-                enabled:
-                  showChores &&
-                  roster !== undefined &&
-                  (member === undefined || memberIds.has(member)),
-                date,
-                timeZone,
-                member,
-                members: roster ?? [],
-                membersReady: AsyncResult.isSuccess(members),
-                visible,
-                zoneReview: h.props.zoneReview,
-              },
-            }),
-        ),
+        wrapper.children(!timedView && calendar(), chores, timedView && calendar()),
         review !== null &&
           ScheduleReview(h, {
             props: {

@@ -39,7 +39,7 @@
   border-block-end: 1px solid var(--fd-orchard-line);
 }
 
-.fd-time-grid[data-calendar-root][data-view] button {
+.fd-time-grid[data-calendar-root][data-view] button:where(:not(.fd-time-grid-extra *)) {
   border: 1px solid transparent;
   background: transparent;
   color: inherit;
@@ -351,7 +351,7 @@
 }
 
 @media (hover: hover) {
-  .fd-time-grid[data-calendar-root][data-view] button:hover {
+  .fd-time-grid[data-calendar-root][data-view] button:where(:not(.fd-time-grid-extra *)):hover {
     background: var(--fd-orchard-tint);
   }
 
@@ -365,13 +365,16 @@
   }
 }
 
-.fd-time-grid[data-calendar-root][data-view] :is(button, [data-part="scroller"]):focus-visible {
+.fd-time-grid[data-calendar-root][data-view]
+  :is(button:where(:not(.fd-time-grid-extra *)), [data-part="scroller"]):focus-visible {
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: -3px;
 }
 
 .fd-time-grid[data-calendar-root][data-view]
-  :is(button, [data-part="scroller"]):not([data-part="resize-handle"]):focus-visible {
+  :is(button:where(:not(.fd-time-grid-extra *)), [data-part="scroller"]):not(
+    [data-part="resize-handle"]
+  ):focus-visible {
   z-index: 1;
 }
 
@@ -516,7 +519,8 @@
     border-color: Highlight;
   }
 
-  .fd-time-grid[data-calendar-root][data-view] :is(button, [data-part="scroller"]):focus-visible {
+  .fd-time-grid[data-calendar-root][data-view]
+    :is(button:where(:not(.fd-time-grid-extra *)), [data-part="scroller"]):focus-visible {
     outline-color: Highlight;
   }
 
@@ -528,4 +532,75 @@
   .fd-time-grid[data-calendar-root][data-view] [data-part="now-line"] {
     border-block-start: 2px solid Highlight;
   }
+}
+
+.fd-time-grid.fd-time-grid--paged [data-with-points] {
+  --fd-calendar-column-unit: clamp(0px, 100% - var(--fd-calendar-target), 10px);
+  container: fd-annotated-day / inline-size;
+}
+
+@container fd-annotated-day (width < 5em) {
+  .fd-time-grid [data-part="event-interval"] {
+    padding-inline: 1px;
+  }
+  .fd-time-grid .fd-time-grid-event-start {
+    margin-inline: 0;
+  }
+}
+
+.fd-time-grid-point:focus {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+  z-index: 2;
+}
+
+.fd-time-grid-point:focus::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 100%;
+  inline-size: 0.875rem;
+  border-block-start: 2px solid var(--fd-orchard-focus);
+}
+
+.fd-time-grid-point {
+  position: absolute;
+  pointer-events: none;
+  inset-block-start: clamp(
+    5px,
+    var(--fd-point-minute) * var(--fd-calendar-minute-height),
+    100% - 5px
+  );
+  inset-inline-start: 0;
+  inline-size: min(var(--fd-calendar-column-unit), 0.625rem);
+  block-size: auto;
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: var(--fd-orchard-accent);
+}
+
+@media (forced-colors: active) {
+  .fd-time-grid-point {
+    background: CanvasText;
+  }
+}
+
+.fd-time-grid-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--fd-orchard-gap) / 2);
+  padding: calc(var(--fd-orchard-gap) / 2);
+}
+
+.fd-time-grid-extra {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.fd-time-grid[data-calendar-root][data-view] .fd-time-grid-tools [data-part="scroll-to-now"] {
+  margin: 0;
+  margin-inline-start: auto;
 }

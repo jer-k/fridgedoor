@@ -189,6 +189,32 @@ describe("Field", () => {
     }),
   );
 
+  it.effect("leaves block padding to visible row labels only", () =>
+    Effect.gen(function* () {
+      const input = yield* HtmlScene.make(FieldExample, fieldExamples.input.props);
+      input.expect(Locator.tag("label")).toHaveAttribute("class", /\bp-0\b/);
+
+      for (const example of [fieldExamples.switch, fieldExamples.rows, fieldExamples.longRow]) {
+        const row = yield* HtmlScene.make(FieldExample, { ...example.props, stacked: false });
+        row
+          .expect(Locator.attr("class", /fd-field-row-label/))
+          .toHaveAttribute("class", /^(?!.*\bp-0\b)/);
+
+        const hidden = yield* HtmlScene.make(FieldExample, {
+          ...example.props,
+          stacked: false,
+          labelHidden: true,
+        });
+
+        hidden
+          .expect(Locator.attr("class", /sr-only/))
+          .toHaveAttribute("class", /\bp-0\b/)
+          .expect(Locator.attr("class", /fd-field-row-label/))
+          .toBeAbsent();
+      }
+    }),
+  );
+
   it.effect("points a row's text and control labels at the control", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(FieldExample, fieldExamples.switch.props);
