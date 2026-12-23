@@ -1395,7 +1395,8 @@ test("counts skipped, missed and overdue slots only on their scheduled Month dat
   const today = page.getByRole("gridcell", { selected: true }).getByRole("button");
   await expect(today).toHaveAccessibleDescription("No events. No chores scheduled");
   await today.tap();
-  await expect(
-    page.getByRole("list", { name: "Carried forward" }).getByRole("checkbox"),
-  ).toHaveCount(2);
+  const carried = page.getByRole("list", { name: "Carried forward" });
+  await expect(carried.getByRole("checkbox", { name: /overdue/ })).toBeEnabled();
+  await expect(carried.getByRole("checkbox", { name: /outside/ })).toBeEnabled();
+  await expect(carried.getByRole("checkbox", { name: /missed/ })).toHaveCount(0);
 });
