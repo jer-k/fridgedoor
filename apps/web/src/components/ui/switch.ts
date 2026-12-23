@@ -35,8 +35,8 @@ const knob =
  * An on or off setting that applies at once, such as "Remind me". Something
  * that is ticked and then saved is a checkbox instead.
  *
- * A pointer or touch press slides the thumb, even when `checked` follows a
- * moment later. A keyboard press, and a change from elsewhere, show at once.
+ * The thumb slides whenever `checked` changes, except from the keyboard, where
+ * it shows at once.
  *
  * It only comes from a `Field` of `kind: "switch"`, which draws the label, hint
  * and error and makes the label toggle it:
