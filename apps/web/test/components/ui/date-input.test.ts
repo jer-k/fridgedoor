@@ -130,7 +130,7 @@ describe("DateInput behavior", () => {
     }),
   );
 
-  it.live("changes month across a year and reopens on the value's", () =>
+  it.live("changes month across a year and sends nothing", () =>
     Effect.gen(function* () {
       const box = yield* mount(dateInputExamples.filled.props);
 
@@ -140,9 +140,6 @@ describe("DateInput behavior", () => {
       yield* box.click(box.named("Previous month"));
       yield* box.click(box.named("Previous month"));
       expect(box.title()).toBe("November 2026");
-      yield* box.click(box.trigger);
-      yield* box.click(box.trigger);
-      expect(box.title()).toBe("December 2026");
       expect(box.sent()).toBe("[]");
     }),
   );

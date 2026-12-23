@@ -19,10 +19,11 @@ const Model = Schema.Struct({ open: Schema.Boolean });
 const Message = UiSchema.TaggedEnum({
   RequestedOpen: {},
   RequestedClose: {},
+  Settled: { open: Schema.Boolean },
   ClickedLabel: {},
 });
 
-const Events = UiSchema.TaggedEnum({ Opened: {} });
+const Events = UiSchema.TaggedEnum({ Opened: {}, Closed: {} });
 
 const BoxRef = Html.ref("PickerBoxInput", "input");
 
@@ -31,8 +32,10 @@ const closeDisabled = Subscription.make("closeDisabled", Stream.make(Message.Req
 /**
  * Whether a typed box's popup is open, and the parts that join the box, the
  * label and the popup. Draw it with `p.child`, and draw its parts with
- * `PickerBox`. It emits `Opened` each time the popup is asked for, so the
- * parent can set what it shows. Put `popover.close` on whatever picks a value.
+ * `PickerBox`. It emits `Opened` each time the popup is asked for and `Closed`
+ * once it is gone. The popup is drawn before the parent handles `Opened`, and
+ * focus goes to what it holds then, so what it opens on must already follow the
+ * value while it is closed. Reset it on `Closed`, not on `Opened`. Put `popover.close` on whatever picks a value.
  */
 export const PickerState = Html.component({
   name: "PickerState",
@@ -47,6 +50,7 @@ export const PickerState = Html.component({
     RequestedOpen: ($) =>
       $.props.disabled ? $.model : $.evolve({ open: true }).emit(Events.Opened()),
     RequestedClose: ($) => $.evolve({ open: false }),
+    Settled: ($, { open }) => (open ? $.model : $.emit(Events.Closed())),
     ClickedLabel: ($) => $.run(HtmlCommand.Focus.make({ ref: BoxRef }).pipe(Command.asNoop)),
   },
   subscriptions: ({ model, props }) => [model.open && props.disabled && closeDisabled],
@@ -69,7 +73,7 @@ export const PickerState = Html.component({
       onEmit: {
         RequestedOpen: () => Message.RequestedOpen(),
         RequestedClose: () => Message.RequestedClose(),
-        Settled: () => undefined,
+        Settled: ({ open }) => Message.Settled({ open }),
       },
       parts: (popover) => ({ popover, label, box }),
     });

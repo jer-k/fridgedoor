@@ -31,10 +31,11 @@ const DateProps = Schema.Struct({
   disabled: Schema.Boolean,
 });
 
-const Model = Schema.Struct({ month: Schema.DateTimeUtc });
+const Model = Schema.Struct({ month: Schema.NullOr(Schema.DateTimeUtc) });
 
 const Message = UiSchema.TaggedEnum({
   Opened: {},
+  Closed: {},
   RequestedMonth: { month: Schema.DateTimeUtc },
   PickedDay: { date: Schema.DateTimeUtc },
   CommittedText: { date: Schema.NullOr(Schema.DateTimeUtc) },
@@ -55,7 +56,10 @@ const openingMonth = (props: typeof DateProps.Type) => {
   return firstOfMonth(date);
 };
 
-/** Holds which month shows, and joins the picker box to the kit's parts. */
+/**
+ * Holds which month shows, and joins the picker box to the kit's parts. The
+ * month is `null` while the popup is closed, so it opens on the value's month.
+ */
 const DateInputState = Html.component({
   name: "DateInputState",
   props: DateProps,
@@ -64,9 +68,10 @@ const DateInputState = Html.component({
   events: Events,
   restore: false,
 }).make({
-  init: ({ props }) => ({ month: openingMonth(props) }),
+  init: () => ({ month: null }),
   update: {
-    Opened: ($) => $.evolve({ month: openingMonth($.props) }),
+    Opened: ($) => $.evolve({ month: $.model.month ?? openingMonth($.props) }),
+    Closed: ($) => $.evolve({ month: null }),
     RequestedMonth: ($, { month }) => $.evolve({ month }),
     PickedDay: ($, { date }) => {
       const value = DateTime.formatIsoDateUtc(date);
@@ -92,7 +97,7 @@ const DateInputState = Html.component({
 
     return p.child(PickerState, {
       props: { disabled },
-      onEmit: { Opened: () => Message.Opened() },
+      onEmit: { Opened: () => Message.Opened(), Closed: () => Message.Closed() },
       parts: (picker) =>
         p.child(DateField, {
           props: { value, locale, disabled, required: p.props.required },
@@ -101,7 +106,7 @@ const DateInputState = Html.component({
             p.child(Calendar, {
               props: {
                 value,
-                month: model.month,
+                month: model.month ?? openingMonth(p.props),
                 today: DateTime.makeUnsafe(`${p.props.today}T00:00:00Z`),
                 min: readDate(p.props.min) ?? undefined,
                 max: readDate(p.props.max) ?? undefined,

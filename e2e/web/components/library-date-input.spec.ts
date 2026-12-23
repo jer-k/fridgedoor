@@ -67,3 +67,27 @@ test("keeps focus in the month when its button reaches the limit", async ({ page
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Previous month" })).toBeFocused();
 });
+
+test("opens by keyboard on the value's day after typing or browsing another month", async ({
+  page,
+}) => {
+  await page.goto(`${workbenchURL}DateInputExample/filled?bare`);
+  const input = page.getByRole("textbox", { name: "Party date" });
+  const button = page.getByRole("button", { name: "Choose date for Party date" });
+  const typed = page.getByRole("button", { name: /March 4, 2027/ });
+
+  await input.fill("3/4/2027");
+  await input.press("Enter");
+  await button.press("Enter");
+  await expect(typed).toBeFocused();
+
+  await page.getByRole("button", { name: "Next month" }).press("Enter");
+  await expect(page.getByText("April 2027")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".fd-popup")).toHaveCount(0);
+  await button.press("Enter");
+  await expect(typed).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveValue("03/11/2027");
+});
