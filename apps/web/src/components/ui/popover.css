@@ -1,0 +1,17 @@
+@layer utilities {
+  .fd-popover {
+    scroll-padding-block-start: calc(var(--fd-ui-spacing) * 12);
+  }
+
+  .fd-popover-title {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+
+  @media (height < 30rem) {
+    .fd-popover-title {
+      position: static;
+    }
+  }
+}
