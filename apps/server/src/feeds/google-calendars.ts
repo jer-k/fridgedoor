@@ -21,6 +21,7 @@ import {
   GoogleNotConfigured,
   GoogleWriteUnconfirmed,
   ReadOnlyCalendar,
+  type GoogleWriteAccess,
   type GoogleCreate,
   type GoogleUpdate,
   InvalidCalendarRequest,
@@ -32,6 +33,7 @@ import { Clock, Config, Context, Effect, Layer, Option, Predicate, Redacted, Res
 import { SecureRandom } from "effect/crypto";
 import { HttpClient } from "effect/http";
 import { SqlClient } from "effect/sql";
+import { HouseholdChanges } from "../changes/household-changes.ts";
 import { CalendarNamespace } from "../database.ts";
 import { HouseholdCalendarStore } from "../calendars/store.ts";
 import { googleFields } from "./google-appointment.ts";
@@ -201,7 +203,9 @@ const makeGoogleCalendars = Effect.gen(function* () {
     const email = calendars.find(({ primary }) => primary)?.id ?? null;
     const now = new Date(yield* Clock.currentTimeMillis).toISOString();
 
-    const [row] = yield* sql<AccountRow>`
+    const row = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const [saved] = yield* sql<AccountRow>`
       INSERT INTO ${accounts} (namespace, id, email, refresh_token, created_at, updated_at)
       VALUES (${namespace}, ${SecureRandom.uuidV4Unsafe()}, ${email}, ${token}, ${now}, ${now})
       ON CONFLICT (namespace, email) DO UPDATE SET
@@ -209,7 +213,21 @@ const makeGoogleCalendars = Effect.gen(function* () {
       RETURNING id, email, refresh_token, created_at, updated_at
     `;
 
-    if (row === undefined) return yield* Effect.die("Google account upsert returned no row");
+        if (saved === undefined) return yield* Effect.die("Google account upsert returned no row");
+
+        const linked = yield* sql<{ readonly calendar_id: string }>`SELECT calendar_id FROM ${links}
+      WHERE namespace = ${namespace} AND account_id = ${saved.id}`;
+
+        for (const { calendar_id } of linked) {
+          yield* sql`UPDATE ${links} SET link_id = ${SecureRandom.uuidV4Unsafe()}, write_account_revision = NULL
+        WHERE namespace = ${namespace} AND account_id = ${saved.id} AND calendar_id = ${calendar_id}`;
+        }
+
+        if (linked.length) yield* (yield* HouseholdChanges).notify;
+
+        return saved;
+      }),
+    );
 
     credentials.set(row.id, { refreshToken: token, service });
 
@@ -551,6 +569,87 @@ const makeGoogleCalendars = Effect.gen(function* () {
     (effect, calendarId) => withPermit(calendarId)(effect).pipe(Effect.ensuring(reschedule)),
   );
 
+  const authorize = Effect.fn(function* (calendarId: string, row: LinkRow) {
+    const blocked = new ReadOnlyCalendar({ id: calendarId });
+    const account = yield* accountRow(row.account_id);
+
+    const grant = yield* refreshAccessToken({
+      ...(yield* requireClient),
+      ...options,
+      refreshToken: Redacted.make(account.refresh_token),
+    }).pipe(
+      Effect.provideService(HttpClient.HttpClient, http),
+      Effect.mapError(
+        () =>
+          new GoogleCalendarError({
+            kind: "auth",
+            message: "Could not verify Google authorization",
+          }),
+      ),
+    );
+
+    if (!grant.scopes?.includes("https://www.googleapis.com/auth/calendar.events"))
+      return yield* blocked;
+    const authorized = GoogleAccessToken.layerStatic(grant.accessToken);
+
+    const targets = (yield* listCalendars(options).pipe(
+      Effect.provide(authorized),
+      Effect.provideService(HttpClient.HttpClient, http),
+    )).filter((entry) => entry.id === row.google_calendar_id);
+
+    const [target] = targets;
+
+    if (
+      targets.length !== 1 ||
+      !target ||
+      target.primary ||
+      !["writer", "owner"].includes(target.accessRole ?? "")
+    )
+      return yield* blocked;
+
+    return { authorized, target };
+  });
+
+  const setWrites = Effect.fn(
+    function* (calendarId: string, change: typeof GoogleWriteAccess.Type) {
+      const calendar = yield* householdCalendars.get(calendarId);
+
+      if (!calendar.googleAccountUpdatedAt) return yield* new ReadOnlyCalendar({ id: calendarId });
+      const stale = new StaleWrite({ id: calendarId });
+      const row = yield* find(calendarId);
+
+      if (
+        !row ||
+        calendar.googleLinkId !== change.linkId ||
+        calendar.googleAccountUpdatedAt !== change.accountUpdatedAt ||
+        row.account_id !== calendar.google?.accountId ||
+        row.google_calendar_id !== calendar.google.calendarId
+      )
+        return yield* stale;
+
+      if (change.enabled) yield* authorize(calendarId, row);
+      const { notify } = yield* HouseholdChanges;
+
+      return yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const updated = yield* sql`UPDATE ${links}
+        SET write_account_revision = ${change.enabled ? change.accountUpdatedAt : null}, link_id = ${SecureRandom.uuidV4Unsafe()}
+        WHERE namespace = ${namespace} AND calendar_id = ${calendarId} AND link_id = ${change.linkId}
+          AND account_id = ${row.account_id} AND google_calendar_id = ${row.google_calendar_id}
+          AND EXISTS (SELECT 1 FROM ${accounts} WHERE namespace = ${namespace}
+            AND id = ${row.account_id} AND updated_at = ${change.accountUpdatedAt})
+        RETURNING calendar_id`;
+
+          if (!updated.length) return yield* stale;
+          yield* notify;
+
+          return yield* householdCalendars.get(calendarId);
+        }),
+      );
+    },
+    (effect, calendarId) => withPermit(calendarId)(effect),
+  );
+
   type Change =
     | typeof GoogleCreate.Type
     | (typeof GoogleUpdate.Type & { readonly uid: string })
@@ -610,42 +709,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
             : { method: "DELETE", ...target };
       }
 
-      const account = yield* accountRow(row.account_id);
-
-      const grant = yield* refreshAccessToken({
-        ...(yield* requireClient),
-        ...options,
-        refreshToken: Redacted.make(account.refresh_token),
-      }).pipe(
-        Effect.provideService(HttpClient.HttpClient, http),
-        Effect.mapError(
-          () =>
-            new GoogleCalendarError({
-              kind: "auth",
-              message: "Could not verify Google authorization",
-            }),
-        ),
-      );
-
-      if (!grant.scopes?.includes("https://www.googleapis.com/auth/calendar.events"))
-        return yield* blocked;
-      const authorized = GoogleAccessToken.layerStatic(grant.accessToken);
-
-      const targets = (yield* listCalendars(options).pipe(
-        Effect.provide(authorized),
-        Effect.provideService(HttpClient.HttpClient, http),
-      )).filter((entry) => entry.id === row.google_calendar_id);
-
-      const [target] = targets;
-
-      if (
-        targets.length !== 1 ||
-        !target ||
-        target.primary ||
-        !["writer", "owner"].includes(target.accessRole ?? "")
-      )
-        return yield* blocked;
-
+      const { authorized, target } = yield* authorize(calendarId, row);
       const reviewed = yield* householdCalendars.get(calendarId);
 
       if (!reviewed.googleWrites || reviewed.googleLinkId !== change.linkId) return yield* blocked;
@@ -741,6 +805,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
     completeAuthorization: (query: Parameters<typeof completeAuthorization>[0]) =>
       completeAuthorization(query).pipe(Effect.catchTag("SqlError", Effect.die)),
     save,
+    setWrites,
     writeEvent: (
       id: string,
       change: typeof GoogleCreate.Type | (typeof GoogleUpdate.Type & { readonly uid: string }),

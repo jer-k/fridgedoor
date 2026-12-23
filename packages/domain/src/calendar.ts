@@ -16,6 +16,7 @@ import {
 import { Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
+import { AdminGate } from "./admin.ts";
 import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
 
 /** Supported calendar origins in the API, including local data, ICS, Google and CalDAV. */
@@ -73,6 +74,7 @@ export const StoredCalendar = Schema.Struct({
   version: Version,
   sync: Schema.optionalKey(SubscriptionStatus),
   googleLinkId: Schema.optionalKey(Id),
+  googleAccountUpdatedAt: Schema.optionalKey(Id),
   googleWrites: Schema.optionalKey(Schema.Literal(true)),
   google: Schema.optionalKey(GoogleLink),
   caldav: Schema.optionalKey(CalDavLink),
@@ -325,6 +327,13 @@ export const GoogleUpdate = Schema.Struct({
   event: GoogleAppointment,
 });
 
+/** Administrator approval is bound to the reviewed link and account revision. */
+export const GoogleWriteAccess = Schema.Struct({
+  linkId: Id,
+  accountUpdatedAt: Id,
+  enabled: Schema.Boolean,
+});
+
 /** HTTP 502 when Google may have committed a write that the local mirror cannot yet confirm. */
 export class GoogleWriteUnconfirmed extends Schema.TaggedError<
   GoogleWriteUnconfirmed,
@@ -369,6 +378,12 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
     success: StoredCalendar,
     error: calendarSyncErrors,
   }),
+  HttpApiEndpoint.put("setGoogleWrites", "/api/calendars/:calendarId/google-writes", {
+    params: calendarParams,
+    payload: GoogleWriteAccess,
+    success: StoredCalendar,
+    error: googleWriteErrors,
+  }).middleware(AdminGate),
   HttpApiEndpoint.post("createGoogleEvent", "/api/calendars/:calendarId/google-events", {
     params: calendarParams,
     payload: GoogleCreate,

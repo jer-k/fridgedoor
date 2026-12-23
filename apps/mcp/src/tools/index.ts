@@ -45,6 +45,8 @@ export const exclusions = {
   "displayPairing.start": "Display pairing requires a browser proof or administrator credentials.",
   "displayPairing.status": "Display pairing requires a browser proof or administrator credentials.",
   "displayPairing.unlink": "Display pairing requires a browser proof or administrator credentials.",
+  "calendars.setGoogleWrites":
+    "Granting or revoking Google publishing requires protected administrator credentials.",
   "namedDisplays.list": "Display pairing requires a browser proof or administrator credentials.",
   "namedDisplays.approve": "Display pairing requires a browser proof or administrator credentials.",
   "namedDisplays.update": "Display pairing requires a browser proof or administrator credentials.",

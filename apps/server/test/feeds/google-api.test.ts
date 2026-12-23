@@ -13,7 +13,8 @@ import { NotFound } from "@fridgedoor/domain/shared";
 import { GoogleRequestFailed } from "@fridgedoor/domain/google";
 import { ConfigProvider, Effect, Layer, Logger, Redacted, Tracer } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { HttpRouter } from "effect/http";
+import { allowed, config, credentials, header, requests } from "../admin/admin-fixture.ts";
+import { HttpClientRequest, HttpRouter } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { inspect } from "node:util";
 import {
@@ -82,6 +83,86 @@ const TestServer = (
   );
 
 describe.each(databases)("Google API ($dialect)", ({ url }) => {
+  const sharing = makeFakeGoogle();
+  const primary = "owner@example.test";
+  const second = "classes@example.test";
+  sharing.addCalendar(primary, { primary: true, timeZone: la });
+  sharing.addCalendar(family, { timeZone: la });
+  sharing.addCalendar(second, { timeZone: la });
+  layer(TestServer(url, "google_sharing_", sharing, [], { ...configured, ...config }))((it) => {
+    it.effect(
+      "grants each secondary calendar independently and invalidates old links on reconnect",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* HttpApiClient.make(FridgedoorApi);
+          const send = yield* requests;
+
+          const connect = () =>
+            client.google.connect({ payload: { refreshToken: sharing.issueRefreshToken() } });
+
+          const account = yield* connect();
+
+          const link = (id: string) =>
+            client.calendars.create({
+              payload: {
+                value: calendar({ id: SecureRandom.uuidV4Unsafe(), name: "Shared", timeZone: la }),
+                ownerId: null,
+                source: "google",
+                google: { accountId: account.id, calendarId: id },
+              },
+            });
+
+          const first = yield* link(family);
+          const other = yield* link(second);
+          const personal = yield* link(primary);
+
+          const access = (cal: typeof first, enabled = true) =>
+            HttpClientRequest.put(`/api/calendars/${cal.value.id}/google-writes`).pipe(
+              HttpClientRequest.bodyJsonUnsafe({
+                linkId: cal.googleLinkId,
+                accountUpdatedAt: cal.googleAccountUpdatedAt,
+                enabled,
+              }),
+            );
+
+          const read = (cal: typeof first) =>
+            client.calendars.get({ params: { calendarId: cal.value.id } });
+
+          assert.isUndefined(first.googleWrites);
+          assert.equal(first.googleAccountUpdatedAt, account.updatedAt);
+          assert.equal((yield* send(access(first), header)).status, 401);
+          assert.equal((yield* send(access(first), credentials)).status, 403);
+          assert.equal(
+            (yield* send(access(first), { ...allowed, origin: "https://other.example.test" }))
+              .status,
+            403,
+          );
+          assert.equal((yield* send(access(personal), allowed)).status, 403);
+          sharing.setRole("reader");
+          assert.equal((yield* send(access(first), allowed)).status, 403);
+          sharing.setRole("writer");
+          assert.equal((yield* send(access(first), allowed)).status, 200);
+          assert.equal((yield* send(access(first), allowed)).status, 409);
+          const granted = yield* read(first);
+          assert.isTrue(granted.googleWrites);
+          assert.notEqual(granted.googleLinkId, first.googleLinkId);
+          assert.isUndefined((yield* read(other)).googleWrites);
+          assert.equal((yield* send(access(other), allowed)).status, 200);
+          const alsoGranted = yield* read(other);
+          assert.isTrue(alsoGranted.googleWrites);
+          sharing.setRole("reader");
+          assert.equal((yield* send(access(granted, false), allowed)).status, 200);
+          assert.isUndefined((yield* read(first)).googleWrites);
+          assert.isTrue((yield* read(other)).googleWrites);
+          sharing.setRole("owner");
+          yield* connect();
+          assert.isUndefined((yield* read(other)).googleWrites);
+          assert.equal((yield* send(access(alsoGranted), allowed)).status, 409);
+          assert.isEmpty(sharing.committed);
+        }),
+    );
+  });
+
   const fake = makeFakeGoogle();
   const logs: string[] = [];
   const spans: Tracer.Span[] = [];

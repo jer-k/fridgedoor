@@ -5,6 +5,7 @@ import { NotFound } from "@fridgedoor/domain/shared";
 import type { CalendarSource, StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Config, Context, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { SqlClient, SqlError, type Statement } from "effect/sql";
+import { AdminConfiguration } from "../admin/access.ts";
 import { CalendarNamespace } from "../database.ts";
 import {
   IcsFeedAliases,
@@ -36,6 +37,7 @@ interface CalendarRow {
   readonly caldav_poll_interval_seconds: number | null;
   readonly caldav_enabled: number | null;
   readonly caldav_next_attempt_at: string | null;
+  readonly google_grant: string | null;
   readonly google_link_id: string | null;
   readonly google_account_revision: string | null;
   readonly google_account_id: string | null;
@@ -61,6 +63,7 @@ const readCalendar = (
   row: CalendarRow,
   configuredAliasIds: ReadonlySet<string>,
   pin: typeof WritePin.Type | undefined,
+  configurable: boolean,
 ) =>
   Effect.map(decodeCalendar(row.data), (value): typeof StoredCalendar.Type => {
     const calendar = {
@@ -114,6 +117,12 @@ const readCalendar = (
     return {
       ...calendar,
       ...(row.google_link_id !== null && { googleLinkId: row.google_link_id }),
+      ...(configurable &&
+        row.google_account_revision !== null && {
+          googleAccountUpdatedAt: row.google_account_revision,
+          ...(row.google_link_id !== null &&
+            row.google_grant === row.google_account_revision && { googleWrites: true as const }),
+        }),
       ...(pin !== undefined &&
         pin.calendarId === value.id &&
         pin.linkId === row.google_link_id &&
@@ -131,15 +140,15 @@ const readCalendar = (
     };
   });
 
-const makeHouseholdCalendarStore = Effect.gen(function* () {
+const makeHouseholdCalendarStore = Effect.fnUntraced(function* (protectedAdmin: boolean) {
   const sql = yield* SqlClient.SqlClient;
   const namespace = yield* CalendarNamespace;
 
+  const configuredPin = yield* Config.Redacted("FRIDGEDOOR_GOOGLE_WRITE_PIN").pipe(Config.option);
+  const configurable = protectedAdmin && Option.isNone(configuredPin);
+
   const pin = Option.getOrUndefined(
-    Option.flatMap(
-      yield* Config.Redacted("FRIDGEDOOR_GOOGLE_WRITE_PIN").pipe(Config.option),
-      (text) => decodePin(Redacted.value(text)),
-    ),
+    Option.flatMap(configuredPin, (text) => decodePin(Redacted.value(text))),
   );
 
   const aliases = yield* IcsFeedAliases;
@@ -156,7 +165,7 @@ const makeHouseholdCalendarStore = Effect.gen(function* () {
     SELECT c.data, c.version, o.member_id, o.source,
       CASE WHEN s.url LIKE ${icsAliasReferencePrefix + "%"} THEN 1 ELSE 0 END AS private_ics,
       s.poll_interval_seconds, s.enabled, s.next_attempt_at, f.last_sync_at, f.last_error,
-      g.link_id AS google_link_id, a.updated_at AS google_account_revision, g.account_id AS google_account_id, g.google_calendar_id,
+      g.write_account_revision AS google_grant, g.link_id AS google_link_id, a.updated_at AS google_account_revision, g.account_id AS google_account_id, g.google_calendar_id,
       g.poll_interval_seconds AS google_poll_interval_seconds, g.enabled AS google_enabled,
       g.next_attempt_at AS google_next_attempt_at,
       d.account_id AS caldav_account_id, d.href AS caldav_href,
@@ -174,7 +183,7 @@ const makeHouseholdCalendarStore = Effect.gen(function* () {
   const list = () =>
     sql<CalendarRow>`${calendarRows()} ORDER BY c.id`.pipe(
       Effect.flatMap((rows) =>
-        Effect.forEach(rows, (row) => readCalendar(row, configuredAliasIds, pin)),
+        Effect.forEach(rows, (row) => readCalendar(row, configuredAliasIds, pin, configurable)),
       ),
       Effect.orDie,
     );
@@ -184,7 +193,7 @@ const makeHouseholdCalendarStore = Effect.gen(function* () {
 
     if (row === undefined) return yield* new StoreNotFound({ id });
 
-    return yield* readCalendar(row, configuredAliasIds, pin);
+    return yield* readCalendar(row, configuredAliasIds, pin, configurable);
   });
 
   const writeEvents = <A, E, R>(calendarId: string, operation: Effect.Effect<A, E, R>) =>
@@ -258,7 +267,13 @@ const makeHouseholdCalendarStore = Effect.gen(function* () {
  */
 export class HouseholdCalendarStore extends Context.Service<
   HouseholdCalendarStore,
-  Effect.Success<typeof makeHouseholdCalendarStore>
+  Effect.Success<ReturnType<typeof makeHouseholdCalendarStore>>
 >()("@fridgedoor/server/HouseholdCalendarStore") {
-  static readonly layer = Layer.effect(this, makeHouseholdCalendarStore);
+  static readonly layer = Layer.effect(this, makeHouseholdCalendarStore(false));
+  static readonly apiLayer = Layer.effect(
+    this,
+    Effect.flatMap(AdminConfiguration, ({ mode }) =>
+      makeHouseholdCalendarStore(mode === "protected"),
+    ),
+  );
 }
