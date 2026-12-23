@@ -13,6 +13,7 @@ const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 
 type Content = {
   readonly title: string;
+  readonly sections?: readonly [string, string] | undefined;
   readonly width?: PageWidth | undefined;
   readonly dinner?: boolean | undefined;
   readonly wide?: boolean | undefined;
@@ -21,9 +22,9 @@ type Content = {
 
 /** `embedded` keeps the overview to one `h1` by drawing lower heading levels. */
 const page = <M>(h: Html.H<M>, content: Content, embedded: boolean) => {
-  const { title, width, long } = content;
-  const Title = embedded ? h.h4 : h.h1;
-  const Heading = embedded ? h.h5 : h.h2;
+  const { title, width, long, sections: [first, second] = ["Tonight", "This week"] } = content;
+  const Title = embedded ? h.h3 : h.h1;
+  const Heading = embedded ? h.h4 : h.h2;
 
   const section = (heading: string, text: string) =>
     h.section
@@ -49,13 +50,13 @@ const page = <M>(h: Html.H<M>, content: Content, embedded: boolean) => {
       content.dinner === false
         ? false
         : section(
-            "Tonight",
+            first,
             long === true
               ? `Sheet-pan chicken and greens, with the sauce from ${unbroken}.`
               : "Sheet-pan chicken and greens",
           ),
       section(
-        "This week",
+        second,
         "Tacos on Tuesday, leftovers on Thursday and homemade pizza with the neighbours on Friday evening.",
       ),
       content.wide === true &&
@@ -119,18 +120,55 @@ export const PageShowcase = Html.component({
     h.div
       .class("fd-showcase")
       .children(
-        ShowcaseRow(h, "Header and two sections, full width", frame(h, { title: "Meals" }, true)),
-        ShowcaseRow(h, "Reading width", frame(h, { title: "Settings", width: "reading" }, true)),
-        ShowcaseRow(h, "A child left out", frame(h, { title: "Lists", dinner: false }, true)),
+        ShowcaseRow(
+          h,
+          "Header and two sections, full width",
+          frame(h, { title: "Meals", sections: ["Dinner tonight", "Dinners this week"] }, true),
+        ),
+        ShowcaseRow(
+          h,
+          "Reading width",
+          frame(
+            h,
+            {
+              title: "Settings",
+              sections: ["Dinner reminder", "Planned dinners"],
+              width: "reading",
+            },
+            true,
+          ),
+        ),
+        ShowcaseRow(
+          h,
+          "A child left out",
+          frame(
+            h,
+            {
+              title: "Lists",
+              sections: ["Dinner to shop for", "More dinners to shop for"],
+              dinner: false,
+            },
+            true,
+          ),
+        ),
         ShowcaseRow(
           h,
           "A child wider than the page",
-          frame(h, { title: "Planner", wide: true }, true),
+          frame(
+            h,
+            { title: "Planner", sections: ["Dinner today", "The rest of the week"], wide: true },
+            true,
+          ),
         ),
         ShowcaseRow(
           h,
           "Long and unbroken text in 320px",
-          frame(h, { title: "Recipes", long: true }, true, true),
+          frame(
+            h,
+            { title: "Recipes", sections: ["Family favorite", "Saved this month"], long: true },
+            true,
+            true,
+          ),
         ),
       ),
 });
