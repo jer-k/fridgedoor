@@ -1,7 +1,6 @@
 @layer utilities {
   .fd-radio-card {
     flex: 1 1 calc((var(--fd-radio-cards) * var(--fd-ui-spacing) * 50 - 100%) * 999);
-    border-width: 1.5px;
   }
 
   .fd-radio-card-mark {

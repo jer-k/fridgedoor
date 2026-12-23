@@ -7,7 +7,7 @@ import { Icon, type IconGlyph } from "./icon.ts";
 import "./radio-cards.css";
 
 const card =
-  "fd-radio-card m-0 box-border flex min-h-target min-w-0 appearance-none items-start gap-3 rounded-control border-solid bg-surface p-3 text-start font-sans text-body touch-manipulation select-none tap-transparent outline-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "fd-radio-card m-0 box-border flex min-h-target min-w-0 appearance-none items-start gap-3 rounded-control border border-solid bg-surface p-3 text-start font-sans text-body touch-manipulation select-none tap-transparent outline-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 const mark =
   "fd-radio-card-mark box-border grid size-6 place-items-center rounded-full border-solid";
