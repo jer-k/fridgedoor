@@ -24,10 +24,10 @@ const closedApi = <M>(h: Html.H<M>, message: M, hinted: View.Element<M, Hints>) 
   Sheet(h, { ...options, side: "left" });
   // @ts-expect-error: there is no size option.
   Sheet(h, { ...options, size: "large" });
-  // @ts-expect-error: there is no form in a sheet.
-  Sheet(h, { ...options, onSubmit: message });
-  // @ts-expect-error: a sheet can always be dismissed by pressing outside.
-  Sheet(h, { ...options, keepOpenOnOutsidePress: true });
+  // @ts-expect-error: a sheet's form sends a message, not a handler.
+  Sheet(h, { ...options, onSubmit: () => message });
+  // @ts-expect-error: outside presses are kept or not.
+  Sheet(h, { ...options, keepOpenOnOutsidePress: "always" });
   // @ts-expect-error: a finished element takes no classes.
   Sheet(h, options).class("wide");
   // @ts-expect-error: a trigger needs onOpen.
