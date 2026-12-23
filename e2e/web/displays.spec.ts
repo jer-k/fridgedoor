@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   defaultTodayWidgets,
   type TodayLayout,
@@ -19,7 +19,15 @@ function displaySettings(page: Page) {
     launch: panel.getByRole("combobox", { name: "Open from home" }),
     density: panel.getByRole("combobox", { name: "Home layout" }),
     idle: panel.getByRole("switch", { name: "Return to Today when idle" }),
+    idleTarget: panel
+      .locator("label")
+      .filter({ has: page.getByRole("switch", { name: "Return to Today when idle" }) }),
   };
+}
+
+async function pick(page: Page, box: Locator, option: string) {
+  await box.click();
+  await page.getByRole("listbox").getByRole("option", { name: option, exact: true }).click();
 }
 
 test("starts from per-browser preferences and preserves explicit links and task views", async ({
@@ -28,13 +36,14 @@ test("starts from per-browser preferences and preserves explicit links and task 
 }) => {
   await page.goto("/settings");
   const display = displaySettings(page);
-  await expect(display.launch).toHaveValue("tasks");
-  await expect(display.density).toHaveValue("standard");
-  await expect(display.idle).toHaveCSS("min-block-size", "44px");
-  expect((await display.launch.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await display.launch.selectOption("today");
+  await expect(display.launch).toHaveText("Tasks");
+  await expect(display.density).toHaveText("Standard");
   await expect(display.launch).toBeEnabled();
-  await display.density.selectOption("wall");
+  expect((await display.idleTarget.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  expect((await display.launch.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await pick(page, display.launch, "Today");
+  await expect(display.launch).toBeEnabled();
+  await pick(page, display.density, "Wall");
   await expect(display.density).toBeEnabled();
   const id = await display.id.innerText();
 
@@ -48,7 +57,7 @@ test("starts from per-browser preferences and preserves explicit links and task 
 
   const todayLink = page.getByRole("link", { name: "Today" });
 
-  for (const control of [display.idle, display.launch, display.density, todayLink]) {
+  for (const control of [display.idleTarget, display.launch, display.density, todayLink]) {
     expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(56);
   }
 
@@ -67,8 +76,8 @@ test("starts from per-browser preferences and preserves explicit links and task 
 
   await page.goto("/settings");
   await expect(display.id).toHaveText(id);
-  await expect(display.launch).toHaveValue("today");
-  await expect(display.density).toHaveValue("wall");
+  await expect(display.launch).toHaveText("Today");
+  await expect(display.density).toHaveText("Wall");
 
   const separateInstallation = await browser.newContext();
 
@@ -81,8 +90,8 @@ test("starts from per-browser preferences and preserves explicit links and task 
     const otherDisplay = displaySettings(other);
     await expect(otherDisplay.id).toBeVisible();
     expect(await otherDisplay.id.innerText()).not.toBe(id);
-    await expect(otherDisplay.launch).toHaveValue("tasks");
-    await expect(otherDisplay.density).toHaveValue("standard");
+    await expect(otherDisplay.launch).toHaveText("Tasks");
+    await expect(otherDisplay.density).toHaveText("Standard");
   } finally {
     await separateInstallation.close();
   }
@@ -125,8 +134,8 @@ test("reflects direct saves in tabs of the same installation and launches from t
     expect(saved.ok()).toBe(true);
 
     for (const view of [display, otherDisplay]) {
-      await expect(view.launch).toHaveValue("calendar");
-      await expect(view.density).toHaveValue("wall");
+      await expect(view.launch).toHaveText("Calendar");
+      await expect(view.density).toHaveText("Wall");
       await expect(view.idle).not.toBeChecked();
     }
 

@@ -10,10 +10,14 @@ import { Cause, Effect, Layer, Option, Predicate, Schema, Stream } from "effect"
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Switch } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Field } from "#components/ui/field";
+import { Select, type SelectOption } from "#components/ui/select";
+import { Switch } from "#components/ui/switch";
 import { DisplayClient } from "./display-preferences.ts";
 import { wallIdleMinutes } from "./wall-idle-preference.ts";
-import "./display-settings.css";
 
 const Issue = Schema.Literals(["conflict", "unconfirmed"]);
 
@@ -58,15 +62,23 @@ class SaveDisplay extends Command.Service<SaveDisplay>()("display/SaveDisplay", 
   );
 }
 
-const isLaunch = Schema.is(DisplayLaunch);
-
-const isDensity = Schema.is(DisplayDensity);
-
 const launchNames = {
   today: "Today",
   calendar: "Calendar",
   tasks: "Tasks",
 } satisfies Record<typeof DisplayLaunch.Type, string>;
+
+const launchOptions = DisplayLaunch.literals.map((value) => ({ value, label: launchNames[value] }));
+
+const densityOptions: ReadonlyArray<SelectOption<typeof DisplayDensity.Type>> = [
+  { value: "standard", label: "Standard" },
+  { value: "wall", label: "Wall" },
+];
+
+const saveProblems = {
+  conflict: "This display changed elsewhere. Review the current settings and try again.",
+  unconfirmed: "Couldn’t confirm the save. Try again when connected.",
+} satisfies Record<typeof Issue.Type, string>;
 
 export const DisplaySettingsNoDeps = Html.component({
   name: "DisplaySettings",
@@ -111,92 +123,99 @@ export const DisplaySettingsNoDeps = Html.component({
     FinishedSave: ($, { issue }) => $.evolve({ pending: null, issue }),
   },
   view: (h, { pending, issue }) => {
-    const heading = h.id("heading");
-    const description = h.id("idle");
     const result = h.queries.display;
     const display = AsyncResult.getOrElse(result, () => null);
     const { launch, density, wallIdleReturn } = pending ?? display ?? defaultDisplayDetails;
     const disabled = !AsyncResult.isSuccess(result) || pending !== null;
 
-    return h.section
-      .class("settings-panel display-settings")
-      .attr("aria-labelledby", heading)
-      .children(
-        h.h2.attr("id", heading).children("Display"),
-        h.label.class("display-settings-field").children(
-          "Open from home",
-          h.select
-            .value(launch)
-            .disabled(disabled)
-            .on("change", ({ value }) =>
-              isLaunch(value) ? Message.ChangedPreference({ launch: value }) : undefined,
-            )
-            .children(
-              DisplayLaunch.literals.map((choice) =>
-                h.option.attr("value", choice).children(launchNames[choice]),
-              ),
-            ),
-        ),
-        h.label.class("display-settings-field").children(
-          "Home layout",
-          h.select
-            .value(density)
-            .disabled(disabled)
-            .on("change", ({ value }) =>
-              isDensity(value) ? Message.ChangedPreference({ density: value }) : undefined,
-            )
-            .children(
-              h.option.attr("value", "standard").children("Standard"),
-              h.option.attr("value", "wall").children("Wall"),
-            ),
-        ),
-        Switch(h, {
-          props: { checked: wallIdleReturn, disabled },
-          onToggle: ({ checked }) => Message.ChangedPreference({ wallIdleReturn: checked }),
-          view: (parts) =>
-            parts
-              .root(h.button.class("display-settings-switch"))
-              .attr("aria-describedby", description)
-              .children("Return to Today when idle", parts.thumb(h.span)),
-        }),
-        h.p
-          .attr("id", description)
-          .children(
-            `On this device, wall mode returns from Calendar, Tasks, Lists or Meals to Today after ${wallIdleMinutes} minutes of inactivity. During scheduled hours, the dim clock takes priority.`,
-          ),
-        display !== null &&
-          h.p.class("display-settings-id").children("Display ID ", h.code(display.id)),
-        pending !== null && h.p.attr("aria-live", "polite").children("Saving display preferences…"),
-        issue !== null &&
-          h.p
-            .attr("role", "alert")
-            .children(
-              issue === "conflict"
-                ? "This display changed elsewhere. Review the current settings and try again."
-                : "Couldn’t confirm the save. Try again when connected.",
-            ),
-        AsyncResult.match(result, {
-          onInitial: () => h.p("Loading display preferences…"),
-          onSuccess: () => null,
-          onFailure: ({ cause }) => {
-            const storage = Cause.findErrorOption(cause);
+    const saveProblem = issue === null ? undefined : saveProblems[issue];
 
-            return h.div.children(
-              h.p
-                .attr("role", "alert")
-                .children(
-                  Option.isSome(storage) && storage.value.reason === "storage"
-                    ? "Display preferences are unavailable in this browser."
-                    : "Couldn’t load display preferences.",
-                ),
-              h.button
-                .class("display-settings-switch")
-                .on("click", Message.ClickedRetry())
-                .children("Retry"),
-            );
-          },
+    const loadProblem = AsyncResult.match(result, {
+      onInitial: () => undefined,
+      onSuccess: () => undefined,
+      onFailure: ({ cause }) => {
+        const storage = Cause.findErrorOption(cause);
+
+        return Option.isSome(storage) && storage.value.reason === "storage"
+          ? "Display preferences are unavailable in this browser."
+          : "Couldn’t load display preferences.";
+      },
+    });
+
+    const launchField = Field(h, {
+      key: "launch",
+      label: "Open from home",
+      disabled,
+      kind: "popup",
+      control: (field) =>
+        Select(h, {
+          field,
+          value: launch,
+          options: launchOptions,
+          onSelect: (value) => Message.ChangedPreference({ launch: value }),
         }),
-      );
+    });
+
+    const densityField = Field(h, {
+      key: "density",
+      label: "Home layout",
+      disabled,
+      kind: "popup",
+      control: (field) =>
+        Select(h, {
+          field,
+          value: density,
+          options: densityOptions,
+          onSelect: (value) => Message.ChangedPreference({ density: value }),
+        }),
+    });
+
+    const idleField = Field(h, {
+      key: "wall-idle",
+      label: "Return to Today when idle",
+      hint: `On this device, wall mode returns from Calendar, Tasks, Lists or Meals to Today after ${wallIdleMinutes} minutes of inactivity. During scheduled hours, the dim clock takes priority.`,
+      disabled,
+      kind: "switch",
+      control: (field) =>
+        Switch(h, {
+          field,
+          checked: wallIdleReturn,
+          onToggle: (checked) => Message.ChangedPreference({ wallIdleReturn: checked }),
+        }),
+    });
+
+    const saveAlert = Alert(h, { tone: "danger", live: true, message: saveProblem });
+
+    const loadAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: loadProblem,
+      action: Button(h, { label: "Retry", onPress: Message.ClickedRetry() }),
+    });
+
+    return h.div.class("settings-card").children(
+      Card(h, {
+        title: "Display",
+        children: [
+          launchField,
+          densityField,
+          idleField,
+          display !== null &&
+            h.p
+              .class("settings-card-note")
+              .children("Display ID ", h.code.class("settings-card-code").children(display.id)),
+          pending !== null &&
+            h.p
+              .class("settings-card-note")
+              .attr("aria-live", "polite")
+              .children("Saving display preferences…"),
+          saveAlert,
+          AsyncResult.isInitial(result) &&
+            h.p.class("settings-card-note").children("Loading display preferences…"),
+          loadAlert,
+        ],
+      }),
+    );
   },
 });
 
