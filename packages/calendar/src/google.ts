@@ -32,6 +32,7 @@ export {
   listCalendars,
   listEventChanges,
   mutateGoogleEvent,
+  googleInstance,
 } from "./google-api.ts";
 
 export type {

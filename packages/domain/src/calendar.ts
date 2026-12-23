@@ -1,6 +1,7 @@
 import {
   Calendar,
   DateValue,
+  DateString,
   ZonedValue,
   Event,
   OccurrencePatch,
@@ -11,7 +12,7 @@ import {
   TimeValue,
   TimeZone,
   UtcDateTime,
-  type RRule,
+  RRule,
 } from "@fridgedoor/calendar/model";
 import { Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -301,8 +302,19 @@ const calendarSyncErrors = [
   CalendarFeedUnavailable.pipe(HttpApiSchema.status(500)),
 ] as const;
 
+/** Target an original slot by its date or UTC start, never by a moved start. */
+export const GoogleTarget = Schema.Struct({
+  scope: Schema.optionalKey(Schema.Literals(["this", "series"])),
+  recurrenceId: Schema.optionalKey(Schema.Union([DateString, UtcDateTime])),
+});
+
 /** One ordinary appointment. All-day dates end exclusively. Timed endpoints use the same IANA zone. */
 export const GoogleAppointment = Schema.Struct({
+  rrule: Schema.optionalKey(
+    RRule.check(
+      Schema.makeFilter(isRepeatPresetRule, { expected: "a repeat preset without modifiers" }),
+    ),
+  ),
   title: Schema.String.check(Schema.isNonEmpty(), Schema.isTrimmed()),
   start: Schema.Union([DateValue, ZonedValue]),
   end: Schema.Union([DateValue, ZonedValue]),
@@ -322,6 +334,7 @@ export const GoogleCreate = Schema.Struct({
 
 /** The reviewed link and event revision must still match for an edit. */
 export const GoogleUpdate = Schema.Struct({
+  ...GoogleTarget.fields,
   linkId: Id,
   version: Version,
   event: GoogleAppointment,
@@ -398,7 +411,7 @@ export class CalendarsGroup extends HttpApiGroup.make("calendars").add(
   }),
   HttpApiEndpoint.delete("deleteGoogleEvent", "/api/calendars/:calendarId/google-events/:uid", {
     params: eventParams,
-    query: { version: Version, linkId: Id },
+    query: { version: Version, linkId: Id, ...GoogleTarget.fields },
     success: HttpApiSchema.NoContent,
     error: googleWriteErrors,
   }),

@@ -4,6 +4,7 @@ import { DateValue, Occurrence, ZonedValue } from "../../packages/calendar/src/m
 import {
   ReadOnlyCalendar,
   GoogleWriteUnconfirmed,
+  type GoogleUpdate,
   StoredCalendar,
   StoredEvent,
   type CalendarWrite,
@@ -324,6 +325,90 @@ async function googleLink(calendarHarness: Harness, request: APIRequestContext) 
 
 test.describe("Google writes", () => {
   test.use({ provider: "google", timezoneId: timeZone, serviceWorkers: "block" });
+
+  test("targets original Google instances, keeps exceptions and rejects stale series operations", async ({
+    calendarHarness,
+    request,
+  }) => {
+    const { calendar, pin } = await googleLink(calendarHarness, request);
+    await calendarHarness.pinGoogle(pin);
+    const { linkId } = pin;
+    const base = () => calendar() + "/google-events";
+
+    const event = {
+      title: "Studio",
+      start: DateValue.make({ value: movedDay }),
+      end: DateValue.make({ value: nextDay }),
+    };
+
+    const create = () =>
+      request.post(base(), {
+        data: {
+          linkId,
+          requestId: "f939869e-a0b7-4f7c-876a-6d0a02a66fb2",
+          event: { ...event, rrule: { freq: "DAILY" } },
+        },
+      });
+
+    await calendarHarness.apply("lose-write");
+    await json(await create(), GoogleWriteUnconfirmed, 502);
+    const original = await json(await create(), StoredEvent);
+    expect(original.value.event.rrule).toEqual({ freq: "DAILY" });
+    const id = encodeURIComponent(original.value.event.uid);
+    const url = () => base() + "/" + id;
+    const get = () => request.get(calendar() + "/events/" + id).then((r) => json(r, StoredEvent));
+    const version = original.version;
+
+    const update = (data: Partial<typeof GoogleUpdate.Type>) =>
+      request.put(url(), { data: { linkId, version, event, ...data } });
+
+    expect((await update({})).status()).toBe(403);
+
+    const changed = await json(
+      await update({ scope: "series", event: { ...event, title: "Studio series" } }),
+      StoredEvent,
+    );
+
+    const slot = { scope: "this" as const, recurrenceId: nextDay, version: changed.version };
+    expect((await update({ ...slot, recurrenceId: "2025-01-01" })).status()).toBe(409);
+
+    const moved = await json(
+      await update({ ...slot, event: { ...event, title: "Moved lesson" } }),
+      StoredEvent,
+    );
+
+    expect(moved.value.overrides).toHaveLength(1);
+    expect(moved.value.overrides[0]?.patch?.title).toBe("Moved lesson");
+    expect((await update(slot)).status()).toBe(409);
+    expect((await update({ scope: "series", version: moved.version })).status()).toBe(403);
+    expect(
+      (
+        await request.delete(url(), { params: { linkId, scope: "series", version: moved.version } })
+      ).status(),
+    ).toBe(403);
+    await calendarHarness.apply("race");
+    expect((await update({ ...slot, version: moved.version })).status()).toBe(409);
+    const remote = await get();
+    expect(remote.value.overrides[0]?.patch?.title).toBe("Remote PATCH");
+
+    const remove = (version: string) =>
+      request.delete(url(), { params: { linkId, scope: "this", recurrenceId: movedDay, version } });
+
+    await calendarHarness.apply("race");
+    expect((await remove(remote.version)).status()).toBe(409);
+    const conflict = await get();
+    expect(conflict.value.overrides.some((item) => item.patch?.title === "Remote DELETE")).toBe(
+      true,
+    );
+    expect((await remove(conflict.version)).status()).toBe(204);
+    await calendarHarness.restart();
+    await json(await request.post(calendar() + "/refresh"), StoredCalendar);
+    const saved = await get();
+    expect(saved.value.overrides).toHaveLength(2);
+    expect(saved.value.overrides.some((item) => item.cancelled)).toBe(true);
+    expect(saved.value.overrides.some((item) => item.patch?.title === "Remote PATCH")).toBe(true);
+    expect((await calendarHarness.inventory()).committed).toBe(4);
+  });
 
   test("writes a single appointment through Google and reads it back in Agenda", async ({
     calendarHarness,

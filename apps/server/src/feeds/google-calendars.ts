@@ -1,3 +1,5 @@
+import { editOccurrence } from "@fridgedoor/calendar";
+import { recurrenceKey } from "@fridgedoor/calendar/model";
 import {
   GoogleAccessToken,
   GoogleCalendarError,
@@ -12,6 +14,8 @@ import {
   randomUrlToken,
   refreshAccessToken,
   mutateGoogleEvent,
+  googleInstance,
+  googleTime,
   type GoogleMutation,
   prepareGoogleSync,
 } from "@fridgedoor/calendar/google";
@@ -24,6 +28,7 @@ import {
   type GoogleWriteAccess,
   type GoogleCreate,
   type GoogleUpdate,
+  type GoogleTarget,
   InvalidCalendarRequest,
   PollIntervalSeconds,
 } from "@fridgedoor/domain/calendar";
@@ -650,10 +655,16 @@ const makeGoogleCalendars = Effect.gen(function* () {
     (effect, calendarId) => withPermit(calendarId)(effect),
   );
 
+  type Removal = typeof GoogleTarget.Type & {
+    readonly uid: string;
+    readonly version: string;
+    readonly linkId: string;
+  };
+
   type Change =
     | typeof GoogleCreate.Type
     | (typeof GoogleUpdate.Type & { readonly uid: string })
-    | { readonly uid: string; readonly version: string; readonly linkId: string };
+    | Removal;
 
   const write = Effect.fn(
     function* (calendarId: string, change: Change) {
@@ -672,6 +683,8 @@ const makeGoogleCalendars = Effect.gen(function* () {
       )
         return yield* blocked;
 
+      const { authorized, target } = yield* authorize(calendarId, row);
+      const stale = new StaleWrite({ id: "uid" in change ? change.uid : calendarId });
       let mutation: GoogleMutation;
 
       if ("requestId" in change) {
@@ -683,33 +696,111 @@ const makeGoogleCalendars = Effect.gen(function* () {
       } else {
         const stored = yield* store.getEvent(calendarId, change.uid);
 
-        if (stored.version !== change.version) return yield* new StaleWrite({ id: change.uid });
+        if (stored.version !== change.version) return yield* stale;
         const { event, overrides } = stored.value;
-
-        if (event.rrule || event.rdates || event.exdates || overrides.length > 0)
-          return yield* blocked;
-
-        const matching = (yield* store.listRemoteItems(calendarId)).filter(
-          (item) => item.uid === change.uid,
-        );
-
-        const [item] = matching;
+        const series = !!event.rrule;
+        const single = change.scope === "this";
 
         if (
-          !item?.etag ||
-          matching.length !== 1 ||
-          item.id !== item.seriesId ||
-          item.recurrenceKey !== null
+          event.rdates ||
+          event.exdates ||
+          series !== (change.scope !== undefined) ||
+          single !== (change.recurrenceId !== undefined) ||
+          (!single && overrides.length) ||
+          ("event" in change && change.event.rrule && change.scope !== "series")
         )
           return yield* blocked;
-        const target = { id: item.id, etag: item.etag };
+        const items = yield* store.listRemoteItems(calendarId);
+
+        const masters = items.filter(
+          (item) =>
+            item.uid === change.uid && item.recurrenceKey === null && item.id === item.seriesId,
+        );
+
+        const [master] = masters;
+
+        if (!master?.etag || masters.length !== 1) return yield* blocked;
+
+        const children = items.filter(
+          (item) => item.seriesId === master.id && item.id !== master.id,
+        );
+
+        if (!single && children.length) return yield* blocked;
+
+        let destination: Pick<
+          Exclude<GoogleMutation, { method: "POST" }>,
+          "id" | "etag" | "series" | "instance"
+        > = { id: master.id, etag: master.etag, series };
+
+        if (change.recurrenceId !== undefined) {
+          const originalStart = change.recurrenceId;
+
+          const timeZone = Predicate.isTagged(event.start, "ZonedDateTime")
+            ? event.start.timeZone
+            : calendar.value.timeZone;
+
+          const slot = googleTime(
+            originalStart.endsWith("Z") ? { dateTime: originalStart } : { date: originalStart },
+            timeZone,
+          );
+
+          const key = recurrenceKey(slot);
+
+          if (
+            key !== (originalStart.endsWith("Z") ? "instant:" : "date:") + originalStart ||
+            Result.isFailure(editOccurrence(event, [], slot, {}, { timeZone })) ||
+            overrides.some((entry) => recurrenceKey(entry.recurrenceId) === key && entry.cancelled)
+          )
+            return yield* stale;
+
+          const found = yield* googleInstance(
+            target.id,
+            { masterId: master.id, masterEtag: master.etag, originalStart },
+            options,
+          ).pipe(Effect.provide(authorized), Effect.provideService(HttpClient.HttpClient, http));
+
+          if (found === "unsupported") return yield* blocked;
+
+          if (found === "conflict") return yield* stale;
+          const known = children.filter((item) => item.recurrenceKey === key);
+
+          if (
+            known.length > 1 ||
+            known.some((item) => item.id !== found.id || item.etag !== found.etag)
+          )
+            return yield* stale;
+          destination = found;
+        }
+
+        if (series) {
+          const checked = yield* sync(calendarId, row);
+
+          if (
+            !checked ||
+            checked.skipped.length ||
+            (yield* store.getEvent(calendarId, change.uid)).version !== change.version
+          )
+            return yield* stale;
+
+          const current = (yield* store.listRemoteItems(calendarId)).filter(
+            (item) => item.seriesId === master.id,
+          );
+
+          if (
+            current.length !== children.length + 1 ||
+            current.some(
+              (item) => !items.some((prior) => prior.id === item.id && prior.etag === item.etag),
+            )
+          )
+            return yield* stale;
+        }
+
         mutation =
           "event" in change
-            ? { method: "PATCH", ...target, fields: yield* googleFields(change.event) }
-            : { method: "DELETE", ...target };
+            ? { method: "PATCH", ...destination, fields: yield* googleFields(change.event) }
+            : { method: "DELETE", ...destination };
       }
 
-      const { authorized, target } = yield* authorize(calendarId, row);
       const reviewed = yield* householdCalendars.get(calendarId);
 
       if (!reviewed.googleWrites || reviewed.googleLinkId !== change.linkId) return yield* blocked;
@@ -727,7 +818,6 @@ const makeGoogleCalendars = Effect.gen(function* () {
       );
 
       if (result === "unsupported") return yield* blocked;
-      const stale = new StaleWrite({ id: "uid" in change ? change.uid : calendarId });
       yield* sync(calendarId, row).pipe(
         Effect.mapError(() => (result === "conflict" ? stale : new GoogleWriteUnconfirmed())),
       );
@@ -739,7 +829,21 @@ const makeGoogleCalendars = Effect.gen(function* () {
       );
 
       if (result === "removed") {
-        if (item !== undefined) return yield* new GoogleWriteUnconfirmed();
+        if (mutation.method === "DELETE" && mutation.instance && "uid" in change) {
+          const updated = yield* store
+            .getEvent(calendarId, change.uid)
+            .pipe(Effect.mapError(() => new GoogleWriteUnconfirmed()));
+
+          const original = mutation.instance.originalStart;
+          const key = (original.endsWith("Z") ? "instant:" : "date:") + original;
+
+          if (
+            !updated.value.overrides.some(
+              (entry) => entry.cancelled && recurrenceKey(entry.recurrenceId) === key,
+            )
+          )
+            return yield* new GoogleWriteUnconfirmed();
+        } else if (item !== undefined) return yield* new GoogleWriteUnconfirmed();
 
         return null;
       }
@@ -815,10 +919,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
           value === null ? Effect.fail(new StaleWrite({ id })) : Effect.succeed(value),
         ),
       ),
-    deleteEvent: (
-      id: string,
-      change: { readonly uid: string; readonly version: string; readonly linkId: string },
-    ) => write(id, change).pipe(Effect.asVoid),
+    deleteEvent: (id: string, change: Removal) => write(id, change).pipe(Effect.asVoid),
     refresh,
   };
 });
