@@ -1,6 +1,7 @@
 import { DevToolsVite } from "@effect/ui-devtools/node";
 import tailwindcss from "@tailwindcss/vite";
 import type { StorybookConfig } from "@fridgedoor/storybook-effect-ui/node";
+import { legacyLayer } from "../legacy-layer.ts";
 
 const fields = ["reason", "index", "step", "motion", "playing"];
 
@@ -13,7 +14,7 @@ const config: StorybookConfig = {
   staticDirs: ["../public"],
   addons: ["@storybook/addon-a11y"],
   viteFinal: (config, { configType }) => {
-    config.plugins = [...(config.plugins ?? []), tailwindcss()];
+    config.plugins = [...(config.plugins ?? []), legacyLayer(), tailwindcss()];
 
     if (configType === "DEVELOPMENT") {
       config.plugins.push(DevToolsVite.plugin({ port: 4777, fields }));

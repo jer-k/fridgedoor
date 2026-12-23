@@ -1,12 +1,15 @@
 # What to remove when pages convert
 
-Tailwind's utilities are in a cascade layer. Every other stylesheet in the
-app and packages is unlayered, so any of its rules that matches a
-[library](component-library.md) element wins, whatever its specificity. The
-ones that matter first:
+Every stylesheet in the app and packages outside `components/ui/` is in the
+`legacy` cascade layer, below the [library's](component-library.md) Tailwind
+layers. [`legacy-layer.ts`](../apps/web/legacy-layer.ts) puts it there when
+Vite processes the CSS, so where an old rule and the library set the same
+property, the library wins, whatever the rule's specificity. An old rule
+that matches a library element still applies to every property the library
+leaves unset, so these rules still need removing. The ones that matter first:
 
 - `.app :is(a, button, input):focus-visible` draws an accent outline at
-  -3px, which is invisible on a primary button.
+  -3px. The library's focus ring beats it, so only raw controls keep it.
 - `[data-task-board] button { font: inherit }` and its focus rule.
 - `.editor-panel` rules for buttons, legends, headings, paragraphs and
   focus, and `.editor-field` inputs and selects.
