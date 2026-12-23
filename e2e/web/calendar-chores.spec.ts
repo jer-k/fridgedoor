@@ -861,6 +861,7 @@ test("opens chores without broken jumps when the calendar list is unavailable @p
   await page.unroute("**/api/calendars");
   await page.getByRole("button", { name: "Try again", exact: true }).press("Enter");
   await expect(jump).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hide 5 chores/, expanded: true })).toBeFocused();
   await jump.press("Enter");
   await expect(page.getByRole("img", { name: /Take out recycling/ })).toBeFocused();
 });
@@ -969,4 +970,36 @@ test("recovers focus when a peer removes a missed chore with a jump but no compl
   ).toBeOK();
   await expect(jump).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Calendar chores" })).toBeFocused();
+});
+
+test("keeps a folded chore retry focused while the calendar list is still loading @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const release = Promise.withResolvers<void>();
+  const pattern = "**/api/task-occurrences?*";
+  await page.route("**/api/calendars", async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  await page.route(pattern, (route) => route.abort());
+
+  try {
+    await page.goto(url + "&calendarView=day&chores=show");
+    const retry = page.getByRole("button", { name: "Retry chores" });
+    await expect(retry).toBeVisible();
+    await page.unroute(pattern);
+    await retry.press("Enter");
+    await expect(retry).toHaveCount(0);
+    await expect(page.getByText("Loading calendar…")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open chores", expanded: false })).toBeFocused();
+  } finally {
+    release.resolve();
+  }
+
+  await expect(page.getByRole("button", { name: /Open 5 chores/, expanded: false })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bins(page)).toBeEnabled();
 });

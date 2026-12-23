@@ -698,10 +698,19 @@ export const CalendarPageNoDeps = Html.component({
       review && visibleCalendars.find(({ value }) => value.id === review.calendar.value.id);
 
     const calendar = () => {
-      if (presentRead(calendars).state === "error" || presentRead(members).state === "error") {
+      if (
+        roster === undefined ||
+        calendarList === undefined ||
+        now === null ||
+        today === undefined ||
+        date === undefined
+      ) {
+        const failed =
+          presentRead(calendars).state === "error" || presentRead(members).state === "error";
+
         const feedback = CalendarFeedback(
           h,
-          "Couldn’t load the calendar.",
+          failed ? "Couldn’t load the calendar." : null,
           PageMessage.ClickedRetry(),
         );
 
@@ -718,16 +727,6 @@ export const CalendarPageNoDeps = Html.component({
           }),
           feedback,
         );
-      }
-
-      if (
-        roster === undefined ||
-        calendarList === undefined ||
-        now === null ||
-        today === undefined ||
-        date === undefined
-      ) {
-        return CalendarFeedback(h, null, PageMessage.ClickedRetry());
       }
 
       if (member !== undefined && !roster.some(({ id }) => id === member)) {
