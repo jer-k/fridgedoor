@@ -1,0 +1,122 @@
+import { test as base } from "@playwright/test";
+import { Predicate, Schema } from "effect";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { actions, type Action } from "../../apps/server/test/calendar-harness/scenario.ts";
+import { withIsolatedHouseholdDatabase } from "./isolated-household.ts";
+
+const Ready = Schema.Struct({
+  port: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 })),
+  credential: Schema.String,
+});
+
+const readMessage = Schema.decodeUnknownSync(Schema.Union([Ready, Schema.Literals(actions)]));
+
+interface Harness {
+  readonly origin: string;
+  readonly credential: string;
+  readonly apply: (action: Exclude<Action, "restart">) => Promise<void>;
+  readonly restart: () => Promise<void>;
+}
+
+function postgresUrl() {
+  const port = process.env["CALENDAR_HARNESS_POSTGRES_PORT"];
+
+  if (port === undefined) return undefined;
+
+  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65_535) {
+    throw new Error("CALENDAR_HARNESS_POSTGRES_PORT must be a local PostgreSQL port");
+  }
+
+  return `postgresql://fridgedoor_calendar_test@127.0.0.1:${port}/postgres`;
+}
+
+async function runHousehold(databaseUrl: string, use: (harness: Harness) => Promise<void>) {
+  const child = spawn(process.execPath, ["apps/server/test/calendar-harness/server.ts"], {
+    env: { NODE_ENV: "test", DATABASE_URL: databaseUrl },
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+  });
+
+  const closed = once(child, "close");
+
+  const nextMessage = async () => {
+    const signal = AbortSignal.timeout(8_000);
+
+    return Promise.race([
+      once(child, "message", { signal }).then(([message]) => readMessage(message)),
+      closed.then(([code, reason]) => {
+        throw new Error(`Calendar household exited (${code ?? reason})`);
+      }),
+    ]);
+  };
+
+  try {
+    const ready = async (message: ReturnType<typeof nextMessage>) => {
+      const value = await message;
+
+      if (Predicate.isString(value)) throw new Error("Expected a calendar household port");
+      const { port, credential } = value;
+      const origin = `http://127.0.0.1:${port}`;
+
+      const response = await fetch(`${origin}/api/health`, {
+        redirect: "error",
+        signal: AbortSignal.timeout(2_000),
+      });
+
+      if (!response.ok) throw new Error(`Calendar household health returned ${response.status}`);
+
+      return { origin, credential };
+    };
+
+    const send = (action: Action) => {
+      const response = nextMessage();
+      child.send(action);
+
+      return response;
+    };
+
+    let household = await ready(nextMessage());
+    await use({
+      get origin() {
+        return household.origin;
+      },
+      get credential() {
+        return household.credential;
+      },
+      apply: async (action) => {
+        if ((await send(action)) !== action) throw new Error(`Unexpected response to ${action}`);
+      },
+      restart: async () => {
+        household = await ready(send("restart"));
+      },
+    });
+  } finally {
+    child.kill("SIGTERM");
+    const deadline = setTimeout(() => child.kill("SIGKILL"), 3000);
+
+    try {
+      await closed;
+    } finally {
+      clearTimeout(deadline);
+    }
+  }
+}
+
+export const test = base.extend<{ calendarHarness: Harness }>({
+  calendarHarness: async ({ browserName: _browserName }, use) => {
+    const directory = await mkdtemp(join(tmpdir(), "fridgedoor-calendar-"));
+
+    try {
+      await withIsolatedHouseholdDatabase(
+        postgresUrl(),
+        join(directory, "household.sqlite"),
+        (url) => runHousehold(url, use),
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+});

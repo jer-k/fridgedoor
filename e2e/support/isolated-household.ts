@@ -87,19 +87,25 @@ export async function isolatedHousehold(
   use: (origin: string) => Promise<void>,
   options: HouseholdOptions = {},
 ) {
-  const pgUrl = process.env["TEST_DATABASE_URL"];
+  await withIsolatedHouseholdDatabase(process.env["TEST_DATABASE_URL"], ":memory:", (url) =>
+    withHouseholdServer(page, url, use, options),
+  );
+}
 
+export async function withIsolatedHouseholdDatabase(
+  pgUrl: string | undefined,
+  sqlitePath: string,
+  use: (databaseUrl: string) => Promise<void>,
+) {
   if (pgUrl === undefined) {
-    await withHouseholdServer(page, ":memory:", use, options);
+    await use(sqlitePath);
 
     return;
   }
 
   await Effect.runPromise(
     Effect.scoped(
-      isolatedPostgresUrl(pgUrl).pipe(
-        Effect.flatMap((url) => Effect.promise(() => withHouseholdServer(page, url, use, options))),
-      ),
+      isolatedPostgresUrl(pgUrl).pipe(Effect.flatMap((url) => Effect.promise(() => use(url)))),
     ),
   );
 }

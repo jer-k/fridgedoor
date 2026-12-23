@@ -29,7 +29,10 @@ const staticWorkbenchSpec = "static-workbench.spec.ts";
  * Specs that load the production preview build and the API server, and so
  * depend on the database. Every other spec runs against the workbench.
  */
+const calendarHarnessSpec = "calendar-providers.spec.ts";
+
 const appSpecs = [
+  calendarHarnessSpec,
   "smoke.spec.ts",
   "tasks.spec.ts",
   "tasks-onboarding.spec.ts",
@@ -62,7 +65,7 @@ const appSpecs = [
   "weekly-groceries.spec.ts",
 ];
 
-const suites = ["all", "components", "app", "cloudflare"] as const;
+const suites = ["all", "components", "app", "cloudflare", "calendar"] as const;
 
 const suite = process.env["E2E_SUITE"] ?? "all";
 
@@ -93,7 +96,7 @@ const browserProjects: Project[] =
           .filter(({ name }) => suite !== "components" || name !== "phone portrait")
           .map(({ name, width, height }) => ({
             name: `${browserName} / ${name}`,
-            ...(name === "phone portrait" && { testMatch: appSpecs }),
+            ...(name === "phone portrait" && suite !== "calendar" && { testMatch: appSpecs }),
             testIgnore:
               suite === "components"
                 ? [...appSpecs, staticWorkbenchSpec, cloudflareSpec]
@@ -155,7 +158,7 @@ if (suite === "all" || suite === "components") {
   });
 }
 
-if (suite !== "components") {
+if (suite !== "components" && suite !== "calendar") {
   projects.push({
     name: "cloudflare",
     testMatch: cloudflareSpec,
@@ -219,13 +222,19 @@ const mcpServer = {
 export default defineConfig({
   testDir: "./e2e",
   ...(suite === "app" && { testMatch: [...appSpecs, cloudflareSpec] }),
+  ...(suite === "calendar" && { testMatch: calendarHarnessSpec }),
   fullyParallel: true,
   reporter: [["list"], ["html", { open: "never" }]],
   projects,
   use: { baseURL, trace: "retain-on-failure" },
-  webServer: [
-    ...(suite === "app" || suite === "cloudflare" ? [] : [workbenchServer, staticWorkbenchServer]),
-    ...(suite === "components" || suite === "cloudflare" ? [] : appServers),
-    ...(suite === "components" ? [] : [cloudflareServer, mcpServer]),
-  ],
+  webServer:
+    suite === "calendar"
+      ? []
+      : [
+          ...(suite === "app" || suite === "cloudflare"
+            ? []
+            : [workbenchServer, staticWorkbenchServer]),
+          ...(suite === "components" || suite === "cloudflare" ? [] : appServers),
+          ...(suite === "components" ? [] : [cloudflareServer, mcpServer]),
+        ],
 });
