@@ -24,6 +24,9 @@ on the server and open `/admin` over HTTPS. Choose **Guided setup** to name
 your household, choose a time zone, add members and connect calendars.
 Calendar management and other shared features remain open.
 
+On a private Node or Docker server, enable [Web Push](docs/web-push.md)
+to receive reminders on a paired phone even when the app is closed.
+
 See `apps/server/.env.example` for the remaining server settings.
 `CALENDAR_TABLE_PREFIX` names the calendar store tables and their migration
 history. `CALENDAR_ICS_MAX_BYTES` limits ICS uploads and external calendar

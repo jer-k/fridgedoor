@@ -17,10 +17,12 @@
     "@fridgedoor/domain": "workspace:*",
     "effect": "catalog:",
     "ipaddr.js": "2.2.0",
-    "temporal-polyfill": "0.3.2"
+    "temporal-polyfill": "0.3.2",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261129.1",
-    "@fridgedoor/mcp": "workspace:*"
+    "@fridgedoor/mcp": "workspace:*",
+    "@types/web-push": "3.6.4"
   }
 }

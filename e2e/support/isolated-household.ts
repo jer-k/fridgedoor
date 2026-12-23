@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { isolatedPostgresUrl } from "../../apps/server/test/isolated-postgres.ts";
 
 interface HouseholdOptions {
+  readonly simulatePush?: boolean;
   readonly demoData?: boolean;
   readonly allowLocalCalendarFeed?: boolean;
   readonly adminDemo?: boolean;
@@ -16,6 +17,7 @@ async function withHouseholdServer(
   databaseUrl: string,
   use: (origin: string) => Promise<void>,
   {
+    simulatePush = false,
     demoData = false,
     allowLocalCalendarFeed = false,
     adminDemo = false,
@@ -27,6 +29,7 @@ async function withHouseholdServer(
       ...process.env,
       ...(allowLocalCalendarFeed && { CALENDAR_ALLOWED_HOSTS: "127.0.0.1" }),
       NODE_ENV: "test",
+      TEST_SIMULATE_PUSH: String(simulatePush),
       FRIDGEDOOR_ADMIN_EMAIL: adminCredentials?.email,
       FRIDGEDOOR_ADMIN_PASSWORD: adminCredentials?.password,
       FRIDGEDOOR_ADMIN_DEMO: String(adminDemo),

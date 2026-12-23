@@ -11,6 +11,7 @@ import { conform, init, type Observation } from "everystate";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DisplayPairingClient } from "../../src/display/display-pairing.ts";
+import { ChangeNotifications, PushMessage } from "../../src/display/push-settings.ts";
 import { PairingSettingsNoDeps, RequestPairing } from "../../src/display/pairing-settings.ts";
 import {
   beginPairing,
@@ -39,7 +40,21 @@ const confirm = button("Confirm unlink");
 
 const code = Locator.text("ABCD 2345");
 
-const Settings = PairingSettingsNoDeps.pipe(Component.provide(RequestPairing.layer));
+const Settings = PairingSettingsNoDeps.pipe(
+  Component.provide(RequestPairing.layer),
+  Component.provide(
+    ChangeNotifications.toLayer(() =>
+      Effect.succeed(
+        PushMessage.FinishedNotificationAction({
+          status: null,
+          note: "",
+          ready: false,
+          allowed: false,
+        }),
+      ),
+    ),
+  ),
+);
 
 const decode = Schema.decodeUnknownSync(
   Schema.fromJsonString(

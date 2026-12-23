@@ -201,6 +201,7 @@ administrator. Never give a code, browser token or login to an MCP client.
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `admin.access`, `admin.get`, `admin.update`                                                                                | Installation administration and credentials      |
 | `displayPairing.start`, `displayPairing.status`, `displayPairing.unlink`                                                   | Browser proof and pairing codes                  |
+| `webPush.status`, `webPush.subscribe`, `webPush.disable`, `webPush.test`                                                   | Browser proof and push credentials               |
 | `namedDisplays.list`, `namedDisplays.approve`, `namedDisplays.update`, `namedDisplays.unlink`                              | Administrator credentials and display links      |
 | `google.startAuthorization`, `google.completeAuthorization`                                                                | Browser OAuth flow and authorization credentials |
 | `google.listAccounts`, `google.connect`, `google.disconnect`, `caldav.listAccounts`, `caldav.connect`, `caldav.disconnect` | Account management and credentials               |

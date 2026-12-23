@@ -18,7 +18,13 @@ const areaClient = <const Names extends ReadonlyArray<keyof Groups>>(
 
 /** Administration and display association requests carry the deliberate-write marker. Authentication stays in the browser. */
 const adminClient = <
-  Name extends "admin" | "members" | "householdTimeZone" | "displayPairing" | "namedDisplays",
+  Name extends
+    | "admin"
+    | "members"
+    | "householdTimeZone"
+    | "displayPairing"
+    | "namedDisplays"
+    | "webPush",
 >(
   name: Name,
 ) =>
@@ -44,6 +50,12 @@ export class DisplayPairingApi extends Context.Service<
   AreaClient<"displayPairing">
 >()("fridgedoor/DisplayPairingApi") {
   static readonly layer = Layer.effect(this, adminClient("displayPairing"));
+}
+
+export class WebPushApi extends Context.Service<WebPushApi, AreaClient<"webPush">>()(
+  "fridgedoor/WebPushApi",
+) {
+  static readonly layer = Layer.effect(this, adminClient("webPush"));
 }
 
 export class NamedDisplaysApi extends Context.Service<

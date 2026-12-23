@@ -21,6 +21,7 @@ import { RemindersGroup } from "./reminders.ts";
 import { RewardsGroup } from "./rewards.ts";
 import { TaskRecognitionGroup } from "./task-recognition.ts";
 import { TasksGroup, TaskViewsGroup } from "./tasks.ts";
+import { WebPushGroup } from "./web-push.ts";
 import { WeatherGroup } from "./weather.ts";
 
 /** Shared HTTP contract for the household server and its clients. */
@@ -50,6 +51,7 @@ export class FridgedoorApi extends HttpApi.make("fridgedoor").add(
   NamedDisplaysGroup,
   RemindersGroup,
   CountdownsGroup,
+  WebPushGroup,
   WeatherGroup,
   KitchenTimersGroup,
   AnnouncementsGroup,

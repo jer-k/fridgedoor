@@ -29,6 +29,7 @@
     "./shared": "./src/shared.ts",
     "./task-recognition": "./src/task-recognition.ts",
     "./tasks": "./src/tasks.ts",
+    "./web-push": "./src/web-push.ts",
     "./weather": "./src/weather.ts"
   },
   "dependencies": {

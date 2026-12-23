@@ -50,6 +50,9 @@ import { ListsHandlers, ListTemplatesHandlers } from "./lists/api.ts";
 import { ListStore } from "./lists/store.ts";
 import { MembersHandlers } from "./members/api.ts";
 import { MemberStore } from "./members/store.ts";
+import { PushHandlers } from "./push/api.ts";
+import { PushProvider } from "./push/provider.ts";
+import { PushStore } from "./push/store.ts";
 import { RemindersHandlers } from "./reminders/api.ts";
 import { ReminderService } from "./reminders/service.ts";
 import { ReminderStore } from "./reminders/store.ts";
@@ -81,6 +84,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     TaskRecognitionHandlers,
     RewardsHandlers,
     RemindersHandlers,
+    PushHandlers,
     AllowancesHandlers,
     ListsHandlers,
     ListTemplatesHandlers,
@@ -96,6 +100,7 @@ const routes = HttpApiBuilder.layer(FridgedoorApi).pipe(
     HttpServer.layerServices,
   ]),
   Layer.provide([
+    PushStore.layer,
     PairingGateLive,
     DisplayPairingStore.layer,
     AdminGateLive,
@@ -138,13 +143,15 @@ type ApiPlatform =
   | IcsFeedPolicy
   | SyncScheduler;
 
-export function apiLayer<A extends ApiPlatform, E, R, WE = never, WR = never>(
+export function apiLayer<A extends ApiPlatform, E, R, WE = never, WR = never, PE = never>(
   platform: Layer.Layer<A, E, R>,
   weatherProvider: Layer.Layer<WeatherProvider, WE, WR> = WeatherProvider.disabled,
   admin = AdminConfiguration.layer,
+  push: Layer.Layer<PushProvider, PE> = PushProvider.disabled,
 ) {
   return routes.pipe(
     Layer.provide(admin),
+    Layer.provide(push),
     Layer.provide(weatherProvider),
     Layer.provideMerge(platform),
   );

@@ -4,6 +4,7 @@ Reminders are off until enabled for a display in Settings → Reminders. A
 browser profile has its own Display ID, including on phones and tablets.
 Tabs using the same ID share settings, snoozes and dismissals. Reminders
 appear at the top of the open app.
+On a private server, a paired browser can also opt into [Web Push](web-push.md).
 
 - Upcoming timed events use a configurable lead time between 1 minute and
   24 hours. They expire when the event starts.

@@ -1,5 +1,8 @@
 # Name and manage a display
 
+On a private Node installation, a linked device can opt into [Web Push](web-push.md).
+Unlinking stops future sends and removes that link’s notification subscription.
+
 Pairing lets you change a browser's [Home preferences](displays.md) from a
 personal device. It requires [household administration](admin.md). Use your
 private HTTPS installation on both devices. In an open demo anyone can approve

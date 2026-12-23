@@ -295,3 +295,120 @@ test("a stale Settings tab cannot reuse a revoked browser proof for the next lin
     { adminDemo: true },
   );
 });
+
+test("a paired browser explicitly opts into private push, tests it and disconnects @pg", async ({
+  page,
+  browser,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Uses Chromium service worker bindings");
+
+  const phone = await browser.newPage({
+    httpCredentials: { username: adminCredentials.email, password: adminCredentials.password },
+  });
+
+  await isolatedHousehold(
+    page,
+    async (origin) => {
+      try {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.addInitScript(() => {
+          Object.defineProperties(Notification, {
+            permission: { get: () => sessionStorage.getItem("permission") ?? "default" },
+            requestPermission: {
+              value: async () => {
+                sessionStorage.setItem("prompted", String(navigator.userActivation.isActive));
+                const choice = sessionStorage.getItem("choice") ?? "default";
+                sessionStorage.setItem("permission", choice);
+
+                return choice;
+              },
+            },
+          });
+
+          const local = () =>
+            sessionStorage.getItem("sub")
+              ? {
+                  endpoint: "https://web.push.apple.com/synthetic",
+                  options: {
+                    applicationServerKey: Uint8Array.from(
+                      (sessionStorage.getItem("key") ?? "").split(",").map(Number),
+                    ).buffer,
+                  },
+                  toJSON: () => ({ keys: { p256dh: "B" + "a".repeat(86), auth: "a".repeat(22) } }),
+                  unsubscribe: async () => {
+                    sessionStorage.removeItem("sub");
+
+                    return true;
+                  },
+                }
+              : null;
+
+          Object.defineProperties(PushManager.prototype, {
+            getSubscription: { value: async () => local() },
+            subscribe: {
+              value: async (options: PushSubscriptionOptionsInit) => {
+                if (
+                  !options.userVisibleOnly ||
+                  !(options.applicationServerKey instanceof Uint8Array) ||
+                  options.applicationServerKey.length !== 65
+                )
+                  throw new Error("Expected a VAPID key");
+
+                if (local()) throw new Error("Release a stale subscription before subscribing");
+                sessionStorage.setItem("key", options.applicationServerKey.toString());
+                sessionStorage.setItem("sub", "yes");
+
+                return local();
+              },
+            },
+          });
+        });
+        const workerResponse = await page.request.get(origin + "/push-worker.js");
+        expect(workerResponse.headers()["content-type"]).toContain("javascript");
+        await page.goto(origin + "/settings");
+        await expect(page.getByRole("heading", { name: "Push notifications" })).toHaveCount(0);
+        await phone.goto(origin + "/admin");
+        await button(phone, "Manage displays").click();
+        await approve(phone, page, "Phone");
+        await expect(button(phone, /^Edit Phone · /u)).toBeEnabled();
+        await page.reload();
+        const enable = button(page, "Turn on notifications");
+        await expect(enable).toBeEnabled();
+        expect(await page.evaluate(() => sessionStorage.getItem("prompted"))).toBeNull();
+        await enable.click();
+        await expect(page.getByText("Notifications remain off.")).toBeVisible();
+        expect(await page.evaluate(() => sessionStorage.getItem("prompted"))).toBe("true");
+        await page.evaluate(() => sessionStorage.setItem("choice", "granted"));
+        await enable.click();
+        await expect(page.getByText("Notifications are on.")).toBeVisible();
+        expect(
+          await page.evaluate(async () => (await navigator.serviceWorker.ready).active?.scriptURL),
+        ).toBe(origin + "/push-worker.js");
+        await page.reload();
+        await button(page, "Send a test").click();
+        await expect(page.getByText(/Test sent\./u)).toBeVisible();
+        await button(page, "Send a test").click();
+        await expect(page.getByText("Wait a minute between tests.")).toBeVisible();
+        await button(page, "Turn off notifications").click();
+        await expect(page.getByText("Notifications are off.")).toBeVisible();
+        expect(await page.evaluate(() => sessionStorage.getItem("sub"))).toBeNull();
+        await page.reload();
+        await expect(enable).toBeEnabled();
+        await page.evaluate(() => sessionStorage.setItem("sub", "expired"));
+        await enable.click();
+        await expect(page.getByText("Notifications are on.")).toBeVisible();
+        expect(await page.evaluate(() => sessionStorage.getItem("sub"))).toBe("yes");
+        await button(page, "Turn off notifications").click();
+        await expect(enable).toBeEnabled();
+        await page.evaluate(() => sessionStorage.setItem("choice", "denied"));
+        await enable.click();
+        await expect(page.getByText(/Notifications are blocked/u)).toBeVisible();
+        await expect(enable).toHaveCount(0);
+      } finally {
+        await phone.close();
+      }
+    },
+    { adminCredentials, simulatePush: true },
+  );
+});

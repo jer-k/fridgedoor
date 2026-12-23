@@ -1,3 +1,4 @@
+import { PushSettingsNoDeps, PushLayer } from "./push-settings.ts";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { DisplayId } from "@fridgedoor/domain/displays";
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
@@ -277,10 +278,17 @@ export const PairingSettingsNoDeps = Html.component({
                     true,
                   ),
           ),
+        linked &&
+          !h.props.demo &&
+          PushSettingsNoDeps(h, {
+            key: status.linkId,
+            props: { id: h.props.id, linkId: status.linkId },
+          }),
       );
   },
 });
 
 export const PairingSettings = PairingSettingsNoDeps.pipe(
+  Component.provide(PushLayer),
   Component.provide(RequestPairing.layer.pipe(Layer.provideMerge(DisplayPairingClient.layer))),
 );

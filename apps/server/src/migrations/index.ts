@@ -1,3 +1,4 @@
+import { migratePush } from "../push/migration.ts";
 import { migrateDisplayPairing } from "../displays/pairing-migration.ts";
 import { TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
@@ -599,4 +600,5 @@ export const migrations = {
     yield* sql`CREATE INDEX ${sql("fridgedoor_active_event_reminder_exceptions")}
       ON ${table} (namespace) WHERE allowed`;
   }),
+  "36_web_push": migratePush,
 };
