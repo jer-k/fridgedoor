@@ -25,6 +25,7 @@ const meta: Meta = {
     disabled: { control: "boolean" },
     pending: { control: "boolean" },
     opensDialog: { control: "boolean" },
+    kitTrigger: { control: "boolean" },
     narrow: { control: "boolean" },
   },
 };

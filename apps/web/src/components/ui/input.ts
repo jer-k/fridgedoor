@@ -20,19 +20,53 @@ const kinds = {
     autocapitalize: "sentences",
     autocorrect: "on",
     spellcheck: "true",
+    inputmode: undefined,
     enterKey: undefined,
   },
-  search: { type: "search", dir: "auto", ...identifier, enterKey: "search" },
-  email: { type: "email", dir: undefined, ...identifier, enterKey: undefined },
-  url: { type: "url", dir: undefined, ...identifier, enterKey: undefined },
-  password: { type: "password", dir: undefined, ...identifier, enterKey: undefined },
+  search: { type: "search", dir: "auto", ...identifier, inputmode: undefined, enterKey: "search" },
+  email: {
+    type: "email",
+    dir: undefined,
+    ...identifier,
+    inputmode: undefined,
+    enterKey: undefined,
+  },
+  url: { type: "url", dir: undefined, ...identifier, inputmode: undefined, enterKey: undefined },
+  password: {
+    type: "password",
+    dir: undefined,
+    ...identifier,
+    inputmode: undefined,
+    enterKey: undefined,
+  },
+  decimal: {
+    type: "text",
+    dir: "ltr",
+    ...identifier,
+    inputmode: "decimal",
+    enterKey: undefined,
+  },
 } as const;
 
-/** What is being typed, which picks the keyboard and how the browser helps. */
+/**
+ * What is being typed, which picks the keyboard and how the browser helps.
+ *
+ * `decimal` is for numbers with a fraction, such as money. It asks for the
+ * keypad with a decimal separator and keeps the text exactly as typed. It
+ * does not parse, format, limit or check it, so the page does. For whole
+ * numbers, use `NumberInput`.
+ */
 export type InputKind = keyof typeof kinds;
 
 /** Every input kind, for showcases and controls. */
-export const inputKinds: ReadonlyArray<InputKind> = ["text", "search", "email", "url", "password"];
+export const inputKinds: ReadonlyArray<InputKind> = [
+  "text",
+  "search",
+  "email",
+  "url",
+  "password",
+  "decimal",
+];
 
 /** What the on-screen keyboard's Enter key says. */
 export type InputEnterKey = "done" | "next" | "search" | "send";
@@ -48,12 +82,17 @@ export interface InputOptions<M> {
   readonly value: string;
   /** The message an edit sends. Apply it in `update` at once, not after a Command. */
   readonly onInput: (value: string) => M;
-  /** Defaults to `text`. Numbers, dates and times have their own components. */
+  /** Defaults to `text`. Whole numbers, dates and times have their own components. */
   readonly kind?: InputKind | undefined;
   /** An example of what to type, such as "Sheet-pan chicken". It never replaces the label. */
   readonly placeholder?: string | undefined;
   readonly maxLength?: number | undefined;
   readonly required?: boolean | undefined;
+  /**
+   * Keeps the text readable, focusable and selectable but not editable, for
+   * text that is being saved or shown for copying.
+   */
+  readonly readOnly?: boolean | undefined;
   /**
    * The browser's autofill token. Defaults to `off`, since household things
    * are not the user's own details.
@@ -65,8 +104,8 @@ export interface InputOptions<M> {
 }
 
 /**
- * A one-line text box for names, titles, searches and addresses. Draw it as a
- * `Field`'s control, which gives it its label, hint and error:
+ * A one-line text box for names, titles, searches, addresses and amounts. Draw
+ * it as a `Field`'s control, which gives it its label, hint and error:
  * `Field(h, { key, label, control: (field) => Input(h, { field, value, onInput }) })`.
  */
 export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M> => {
@@ -84,6 +123,8 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
 
   if (kind.dir !== undefined) bare = bare.attr("dir", kind.dir);
 
+  if (kind.inputmode !== undefined) bare = bare.attr("inputmode", kind.inputmode);
+
   if (enterKey !== undefined) bare = bare.attr("enterkeyhint", enterKey);
 
   if (placeholder !== undefined) bare = bare.attr("placeholder", placeholder);
@@ -94,10 +135,14 @@ export const Input = <M>(h: Html.H<M>, options: InputOptions<M>): View.Element<M
 
   if (ref !== undefined) bare = bare.ref(ref);
 
+  const readOnly = options.readOnly === true;
+
+  if (readOnly) bare = bare.attr("readonly", "");
+
   const input = KitInput(h, {
     element: bare,
     props: { value, disabled: field.disabled },
-    onUpdate: (event) => onInput(event.value),
+    onUpdate: readOnly ? undefined : (event) => onInput(event.value),
   });
 
   return View.build(input, []);

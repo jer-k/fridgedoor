@@ -11,6 +11,7 @@ import "./input.cases.css";
 const Message = UiSchema.TaggedEnum({
   UpdatedValue: { value: Schema.String },
   UpdatedCook: { value: Schema.String },
+  ToggledSaving: {},
 });
 
 const exampleProps = Schema.Struct({
@@ -24,6 +25,8 @@ const exampleProps = Schema.Struct({
   disabled: Schema.optional(Schema.Boolean),
   labelHidden: Schema.optional(Schema.Boolean),
   required: Schema.optional(Schema.Boolean),
+  readOnly: Schema.optional(Schema.Boolean),
+  save: Schema.optional(Schema.Boolean),
   maxLength: Schema.optional(Schema.Int),
   enterKey: Schema.optional(Schema.Literals(["done", "next", "search", "send"])),
   narrow: Schema.optional(Schema.Boolean),
@@ -33,16 +36,21 @@ const exampleProps = Schema.Struct({
 export const InputExample = Html.component({
   name: "InputExample",
   props: exampleProps,
-  model: Schema.Struct({ typed: Schema.NullOr(Schema.String), cook: Schema.String }),
+  model: Schema.Struct({
+    typed: Schema.NullOr(Schema.String),
+    cook: Schema.String,
+    saving: Schema.Boolean,
+  }),
   message: Message,
 }).make({
-  init: () => ({ typed: null, cook: "" }),
+  init: () => ({ typed: null, cook: "", saving: false }),
   update: {
     UpdatedValue: ($, { value }) => $.evolve({ typed: value }),
     UpdatedCook: ($, { value }) => $.evolve({ cook: value }),
+    ToggledSaving: ($) => $.evolve({ saving: !$.model.saving }),
   },
   view: (h, model) => {
-    const { label, hint, error, optional, disabled, labelHidden, narrow, pair } = h.props;
+    const { label, hint, error, optional, disabled, labelHidden, narrow, pair, save } = h.props;
 
     const first = Field(h, {
       key: "first",
@@ -62,8 +70,13 @@ export const InputExample = Html.component({
           required: h.props.required,
           maxLength: h.props.maxLength,
           enterKey: h.props.enterKey,
+          readOnly: h.props.readOnly === true || model.saving,
         }),
     });
+
+    if (save === true) {
+      return h.form.on("submit", Message.ToggledSaving()).children(first);
+    }
 
     if (pair !== true) {
       return h.div
@@ -109,6 +122,12 @@ export const inputExamples = {
     props: { label: "Recipe link", kind: "url", placeholder: "https://example.com/tacos" },
   },
   password: { props: { label: "Household password", kind: "password", value: "correct horse" } },
+  readOnly: {
+    props: { label: "Recipe link", value: "https://example.com/tacos", readOnly: true },
+  },
+  saving: { props: { ...filled, save: true, enterKey: "done" } },
+  decimal: { props: { label: "Weekly amount", kind: "decimal", placeholder: "12.50" } },
+  negative: { props: { label: "Balance change", kind: "decimal", value: "-12.50" } },
   long: {
     props: {
       label: "Dinner name",
@@ -156,8 +175,10 @@ export const InputShowcase = Html.component({
         show("disabledFilled"),
         show("optional"),
         show("labelHidden"),
+        show("readOnly"),
       ),
       ShowcaseRow(h, "Kinds", show("search"), show("email"), show("url"), show("password")),
+      ShowcaseRow(h, "Amounts", show("decimal"), show("negative")),
       ShowcaseRow(
         h,
         "Long, right to left and side by side",

@@ -120,7 +120,7 @@ describe("ConfirmDialog with the real kit", () => {
       const confirm = button("Remove calendar", asked()!);
       confirm.click();
       yield* poll(() => confirm.getAttribute("aria-busy"), "true");
-      expect(button("Cancel", asked()!).hasAttribute("disabled")).toBe(true);
+      expect(button("Cancel", asked()!).getAttribute("aria-disabled")).toBe("true");
       confirm.click();
       button("Cancel", asked()!).click();
       escape();

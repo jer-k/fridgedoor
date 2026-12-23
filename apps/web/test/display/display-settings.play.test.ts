@@ -60,6 +60,9 @@ function displayServer() {
     connect: (connected: boolean) => {
       online = connected;
     },
+    changeElsewhere: () => {
+      if (record !== undefined) record = { ...record, version: record.version + 1 };
+    },
   };
 }
 
@@ -83,7 +86,14 @@ const mountSettings = Effect.fnUntraced(function* (http: HttpClient.HttpClient) 
   const toggle = container.querySelector<HTMLButtonElement>('button[role="switch"]');
   assert.isNotNull(toggle);
 
-  return { toggle, alert: () => container.querySelector('[role="alert"]')?.textContent };
+  return {
+    toggle,
+    firstAlertRegion: container.querySelector('[role="alert"]'),
+    alert: () =>
+      Array.from(container.querySelectorAll('[role="alert"]'), (region) => region.textContent).find(
+        (text) => text !== "",
+      ),
+  };
 });
 
 it.effect(
@@ -176,5 +186,32 @@ it.effect("recovers after reconnecting and only migrates once the server confirm
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(alert()).toBeUndefined();
     expect(server.record()).toEqual({ id, version: 1, ...defaultDisplayDetails });
+  }),
+);
+
+it.effect("announces save problems in an alert region that was already on the page", () =>
+  Effect.gen(function* () {
+    yield* resetStorage;
+    yield* Effect.addFinalizer(() => resetStorage);
+    localStorage.setItem(wallIdleStorageKey, "false");
+    const server = displayServer();
+    const { toggle, firstAlertRegion } = yield* mountSettings(server.http);
+    assert.isNotNull(firstAlertRegion);
+    expect(firstAlertRegion.textContent).toBe("");
+
+    server.changeElsewhere();
+    toggle.click();
+    yield* settle;
+    expect(firstAlertRegion.textContent).toBe(
+      "This display changed elsewhere. Review the current settings and try again.",
+    );
+
+    server.connect(false);
+    toggle.click();
+    yield* settle;
+    expect(firstAlertRegion.isConnected).toBe(true);
+    expect(firstAlertRegion.textContent).toBe(
+      "Couldn’t confirm the save. Try again when connected.",
+    );
   }),
 );

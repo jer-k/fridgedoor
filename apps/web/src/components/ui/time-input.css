@@ -1,7 +1,20 @@
 @layer utilities {
+  .fd-popup.fd-time-popup {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: min(calc(var(--fd-ui-spacing) * 40), var(--available-width));
+  }
+
   .fd-time-columns {
     display: flex;
+    flex: 0 1 auto;
     gap: var(--fd-ui-spacing);
+    block-size: clamp(
+      calc(var(--fd-orchard-target-size) * 2),
+      calc(var(--available-height) - var(--fd-orchard-target-size) - var(--fd-ui-spacing) * 4),
+      calc(var(--fd-orchard-target-size) * 5.5)
+    );
+    min-block-size: calc(var(--fd-orchard-target-size) * 2);
   }
 
   .fd-time-column {
@@ -11,11 +24,7 @@
     flex: 1;
     flex-direction: column;
     min-inline-size: calc(var(--fd-orchard-target-size) + var(--fd-ui-spacing) * 2);
-    block-size: clamp(
-      calc(var(--fd-orchard-target-size) * 2),
-      calc(var(--available-height) - var(--fd-orchard-target-size) - var(--fd-ui-spacing) * 4),
-      calc(var(--fd-orchard-target-size) * 5.5)
-    );
+    min-block-size: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: var(--fd-ui-spacing);
