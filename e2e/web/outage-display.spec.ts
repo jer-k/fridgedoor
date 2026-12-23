@@ -55,6 +55,10 @@ for (const screen of ["Today", "Calendar", "Tasks", "Meals"] as const) {
 
     await expect(content.first()).toBeVisible();
 
+    const chore = page.getByRole("checkbox", { name: /^Set the table/ });
+
+    if (screen === "Today") await expect(chore).toBeEnabled();
+
     const endpoints = {
       Today: ["/api/occurrences", "/api/task-occurrences", `/api/dinners/${date}`],
       Calendar: ["/api/calendars", "/api/occurrences"],
@@ -76,8 +80,6 @@ for (const screen of ["Today", "Calendar", "Tasks", "Meals"] as const) {
     await expect(notice).toHaveCount(1);
     await expect(notice).toContainText("Can’t reach the server. Last updated 6:00 PM.");
     await expect(content.first()).toBeVisible();
-
-    const chore = page.getByRole("checkbox", { name: /^Set the table/ });
 
     if (screen === "Today") {
       await expect(chore).toBeDisabled();
