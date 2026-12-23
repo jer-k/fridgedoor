@@ -7,22 +7,16 @@ import { check } from "./icons/check.ts";
 import "./checkbox.css";
 
 const box =
-  "fd-checkbox group relative m-0 box-border grid size-6 shrink-0 appearance-none place-items-center rounded-inner border-0 bg-transparent p-0 font-sans text-body text-on-accent touch-manipulation select-none tap-transparent outline-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus after:absolute after:top-1/2 after:left-1/2 after:size-target after:-translate-1/2";
+  "fd-checkbox relative m-0 box-border grid size-6 shrink-0 appearance-none place-items-center rounded-inner border-solid bg-surface p-0 font-sans text-body text-on-accent touch-manipulation select-none tap-transparent outline-0 data-checked:bg-accent focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus after:absolute after:top-1/2 after:left-1/2 after:size-target after:-translate-1/2";
 
-const boxClass = (disabled: boolean) =>
-  `${box} ${disabled ? "cursor-default opacity-50" : "cursor-pointer"}`;
+const boxClass = (disabled: boolean, invalid: boolean) =>
+  [
+    box,
+    invalid ? "border-danger" : "border-control data-checked:border-accent",
+    disabled ? "cursor-default opacity-50" : "cursor-pointer",
+  ].join(" ");
 
-const face =
-  "fd-checkbox-face pointer-events-none absolute inset-0 box-border rounded-inner border-solid bg-surface group-data-checked:bg-accent";
-
-/** Draws the box. It is a child because the button's own colors can't fade with its motion. */
-const boxFace = <M>(h: Html.H<M>, invalid: boolean) =>
-  h.span
-    .class(face)
-    .class(invalid ? "border-danger" : "border-control group-data-checked:border-accent")
-    .attr("aria-hidden", "true");
-
-const markClass = "fd-checkbox-mark relative flex";
+const markClass = "fd-checkbox-mark flex";
 
 const tick = <M>(h: Html.H<M>) => Icon(h, { icon: check, size: 1 });
 
@@ -68,15 +62,10 @@ export const Checkbox = <M>(h: Html.H<M>, options: CheckboxOptions<M>): View.Nod
     props: { checked, disabled, id },
     onEmit: { Toggled: (event) => onToggle(event.checked) },
     view: (parts) => {
-      const bare = h.button.class(boxClass(disabled));
+      const bare = h.button.class(boxClass(disabled, field?.invalid === true));
       const root = field === undefined ? bare.attr("aria-label", label) : field.part(bare);
 
-      return parts
-        .root(root)
-        .children(
-          boxFace(h, field?.invalid === true),
-          parts.indicator(h.span.class(markClass)).children(tick(h)),
-        );
+      return parts.root(root).children(parts.indicator(h.span.class(markClass)).children(tick(h)));
     },
   });
 };
@@ -147,11 +136,8 @@ export const CheckboxGroup = <M>(h: Html.H<M>, options: CheckboxGroupOptions<M>)
                     props: { value: item.value, disabled },
                     view: (parts) =>
                       parts
-                        .root(field.part(h.button.class(boxClass(disabled))))
-                        .children(
-                          boxFace(h, field.invalid),
-                          parts.indicator(h.span.class(markClass)).children(tick(h)),
-                        ),
+                        .root(field.part(h.button.class(boxClass(disabled, field.invalid))))
+                        .children(parts.indicator(h.span.class(markClass)).children(tick(h))),
                   }),
                 ),
                 h.span
