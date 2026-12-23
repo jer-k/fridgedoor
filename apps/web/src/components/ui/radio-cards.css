@@ -1,0 +1,43 @@
+@layer utilities {
+  .fd-radio-card {
+    flex: 1 1 calc((var(--fd-radio-cards-row) - 100%) * 999);
+    border-width: 1.5px;
+  }
+
+  .fd-radio-card-mark {
+    border-width: 1.5px;
+  }
+
+  .fd-radio-card-dot {
+    border-width: calc(var(--fd-ui-spacing) * 1.25);
+  }
+
+  .fd-radio-card,
+  .fd-radio-card-mark,
+  .fd-radio-card-dot {
+    transition-duration: var(--transition-duration-press, 120ms);
+    transition-timing-function: var(--ease-out, ease-out);
+  }
+
+  .fd-radio-card,
+  .fd-radio-card-mark {
+    transition-property: background-color, border-color;
+  }
+
+  .fd-radio-card-dot {
+    transition-property: opacity, scale;
+  }
+
+  :has(> .fd-radio-card:focus-visible) > .fd-radio-card,
+  :has(> .fd-radio-card:focus-visible)
+    > .fd-radio-card
+    :is(.fd-radio-card-mark, .fd-radio-card-dot) {
+    transition-duration: 0s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fd-radio-card-dot {
+      transition-property: opacity;
+    }
+  }
+}
