@@ -1,3 +1,4 @@
+import "./components/ui/theme.css";
 import { Router } from "effect/ui";
 import { BrowserHost, BrowserRouter } from "effect/ui/html";
 import { Effect, Layer } from "effect";

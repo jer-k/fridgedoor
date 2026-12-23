@@ -1,6 +1,5 @@
 @import "./components/orchard.css";
 @import "./components/member-avatar.css";
-@import "./components/ui/theme.css";
 
 :root {
   font-family: system-ui, sans-serif;

@@ -1,4 +1,5 @@
 import type { Preview } from "@fridgedoor/storybook-effect-ui";
+import "../src/components/ui/theme.css";
 import "../src/styles.css";
 import "@fridgedoor/calendar/ui/base.css";
 import "@fridgedoor/calendar/ui/default.css";

@@ -152,9 +152,15 @@ and headings. `library.play.test.ts` fails when a showcase breaks either rule:
   inside `part`, no new `IconGlyph`, and no imports from
   `components/ui/internal/`, which holds what library components share.
 
-## Unlayered CSS beats utilities
+## Old CSS sits below the library
 
-Tailwind's utilities are in a cascade layer. Every other stylesheet in the
-app and packages is unlayered, so any of its rules that matches a library
-element wins, whatever its specificity. See
-[What to remove when pages convert](component-library-conversion.md).
+[`legacy-layer.ts`](../apps/web/legacy-layer.ts) puts every stylesheet outside
+`components/ui/` in the `legacy` cascade layer, below Tailwind's `theme` and
+`utilities`. A library utility beats an older rule whatever its specificity. An
+older rule that matches a library element still applies to properties the
+library leaves unset. Stylesheets in `components/ui/` aren't wrapped, so keep
+their rules inside `@layer utilities`: an unlayered rule there beats every
+utility. See [What to remove when pages convert](component-library-conversion.md).
+
+`theme.css` is the first stylesheet in the app, Storybook and the workbench. A
+component's own rules therefore come after the utilities and win over them.

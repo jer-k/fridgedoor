@@ -115,3 +115,34 @@ test("keeps phone navigation links separate and clears the end of the page @phon
       .toBeGreaterThanOrEqual(16);
   }
 });
+
+test("a component's own CSS comes after the library's utilities", async ({ page }) => {
+  await page.goto("/calendar");
+
+  const { lastUtility, firstComponentRule } = await page.evaluate(() => {
+    const selectors: string[] = [];
+
+    const collect = (rules: CSSRuleList, inUtilities: boolean) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSStyleRule) {
+          if (inUtilities) selectors.push(rule.selectorText);
+        } else if (rule instanceof CSSGroupingRule) {
+          collect(
+            rule.cssRules,
+            inUtilities || (rule instanceof CSSLayerBlockRule && rule.name === "utilities"),
+          );
+        }
+      }
+    };
+
+    for (const sheet of document.styleSheets) collect(sheet.cssRules, false);
+
+    return {
+      lastUtility: selectors.findLastIndex((selector) => /^\.(?!fd-)/u.test(selector)),
+      firstComponentRule: selectors.findIndex((selector) => selector.startsWith(".fd-")),
+    };
+  });
+
+  expect(lastUtility).toBeGreaterThan(0);
+  expect(firstComponentRule).toBeGreaterThan(lastUtility);
+});
