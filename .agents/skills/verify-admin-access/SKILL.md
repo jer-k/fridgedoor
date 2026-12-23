@@ -7,19 +7,20 @@ description: Model-check household administration access, household-name saves, 
 
 Use the [HTTP contract](../../../docs/admin.md) when reviewing the models.
 
-| Config | Property               | Check                                                                                                                        | Broken switch      |
-| ------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Gate   | `ProtectedCredentials` | Protected admission requires the correct credentials.                                                                        | `skip-credentials` |
-| Gate   | `MisconfiguredDenies`  | Bad settings deny gated requests with either demo flag.                                                                      | `bad-config`       |
-| Gate   | `OpenModes`            | Disabled closes administration and leaves household writes open. Demo opens both with the required intent.                   | `close-disabled`   |
-| Gate   | `DeliberateWrites`     | A write requiring intent rejects a bad or missing header, another site, or a foreign host.                                   | `skip-intent`      |
-| Gate   | `AdminReadChallenge`   | The protected admin GET endpoint challenges on missing or incorrect credentials. Other declared endpoints never challenge.   | `challenge-all`    |
-| Gate   | `PrivateDenials`       | Gated responses are uncached and omit credentials. Gate denials neither write nor publish.                                   | `cache-denial`     |
-| Name   | `ConcurrentSaves`      | Different edits based on one revision cannot both commit.                                                                    | `ignore-version`   |
-| Name   | `ExactRetry`           | A lost reply can be recovered without a second write or publication. Older requests conflict even when the name returns.     | `old-receipt`      |
-| Name   | `ReviewedVersion`      | A draft cannot be submitted against a newer revision until the user keeps it.                                                | `auto-review`      |
-| Name   | `DraftRetention`       | Failed saves keep the draft and retries use the reviewed version. A successful save, equal read or Discard clears the draft. | `drop-draft`       |
-| Name   | `ExplicitReads`        | The admin page requests its protected read on entry or on an explicit press.                                                 | `auto-read`        |
+| Config | Property               | Check                                                                                                                         | Broken switch      |
+| ------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Gate   | `ProtectedCredentials` | Protected admission requires the correct credentials.                                                                         | `skip-credentials` |
+| Gate   | `MisconfiguredDenies`  | Bad settings deny gated requests with either demo flag.                                                                       | `bad-config`       |
+| Gate   | `OpenModes`            | Disabled closes administration and leaves household writes open. Demo opens ordinary administration with the required intent. | `close-disabled`   |
+| Gate   | `GoogleProtectedOnly`  | Only protected mode may change a Google link grant.                                                                           | `open-google`      |
+| Gate   | `DeliberateWrites`     | A write requiring intent rejects a bad or missing header, another site, or a foreign host.                                    | `skip-intent`      |
+| Gate   | `AdminReadChallenge`   | The protected admin GET endpoint challenges on missing or incorrect credentials. Other declared endpoints never challenge.    | `challenge-all`    |
+| Gate   | `PrivateDenials`       | Gated responses are uncached and omit credentials. Gate denials neither write nor publish.                                    | `cache-denial`     |
+| Name   | `ConcurrentSaves`      | Different edits based on one revision cannot both commit.                                                                     | `ignore-version`   |
+| Name   | `ExactRetry`           | A lost reply can be recovered without a second write or publication. Older requests conflict even when the name returns.      | `old-receipt`      |
+| Name   | `ReviewedVersion`      | A draft cannot be submitted against a newer revision until the user keeps it.                                                 | `auto-review`      |
+| Name   | `DraftRetention`       | Failed saves keep the draft and retries use the reviewed version. A successful save, equal read or Discard clears the draft.  | `drop-draft`       |
+| Name   | `ExplicitReads`        | The admin page requests its protected read on entry or on an explicit press.                                                  | `auto-read`        |
 
 ## Run it
 
@@ -37,7 +38,7 @@ its named invariant and exhausts the search when that invariant is removed.
 
 | Config | Generated | Distinct | Queue |
 | ------ | --------: | -------: | ----: |
-| Gate   |   202,501 |      450 |     0 |
+| Gate   |   291,601 |      540 |     0 |
 | Name   |    24,595 |      652 |     0 |
 
 The gate replay classifies real HTTP responses and checks denied requests
@@ -57,7 +58,10 @@ mismatching line.
 - Gate uses absent, valid and invalid credential settings. It partitions
   intent by the first invalid dimension. It models authorization, with
   admitted writes free to reach domain validation. The API inventory is
-  compared with an explicit list of all ten endpoints using `AdminGate`.
+  compared with an explicit list of all eleven endpoints using `AdminGate`.
+  The Google grant replay checks the protected-only handler after the gate.
+  An authorized request for an absent link reaches the 404 domain result.
+  Actual grants and their use are covered by [verify-calendar](../verify-calendar/SKILL.md).
   Named displays are exercised only at that gate. Pairing proofs, challenge
   expiry and link transitions belong to [verify-display-pairing](../verify-display-pairing/SKILL.md).
 - The Effect router also routes an implicit `HEAD /api/admin` through GET.
@@ -106,4 +110,4 @@ Covered paths and normalized contents are hashed in
 `apps/server/test/admin/admin-spec.ts`. Review changes to these paths
 and rerun the models and replays before refreshing the hash.
 
-**Covered fingerprint:** `sha256:e9250fccf9eee48cf7f9f333fceb818de98f01958cd6339778fccaec810fed82`
+**Covered fingerprint:** `sha256:90ad9d5ddfef7945659c0813cb81a9dec8be462b5d24c895880029616c5cfbfe`
