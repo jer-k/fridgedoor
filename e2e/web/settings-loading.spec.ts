@@ -1,0 +1,231 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { test } from "../support/isolated-household.ts";
+
+const reads = {
+  "administrator access": "/api/admin/access",
+  "member list": "/api/members",
+  "household time zone": "/api/household/time-zone",
+};
+
+async function addMembers(page: Page, origin: string) {
+  for (const name of ["Ada", "Grace", "Linus"]) {
+    const member = { id: name.toLowerCase(), name, colour: "#27634c" };
+    await expect(await page.request.post(`${origin}/api/members`, { data: member })).toBeOK();
+  }
+}
+
+/** Keep one read unanswered until `release` is called. */
+async function hold(page: Page, origin: string, path: string) {
+  const gate = Promise.withResolvers<void>();
+
+  await page.route(`${origin}${path}`, async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+
+  return {
+    async release() {
+      const response = page.waitForResponse(`${origin}${path}`);
+      gate.resolve();
+      await response;
+    },
+  };
+}
+
+const reviewStars = (page: Page) => page.getByRole("button", { name: "Review stars" });
+
+const showHousehold = (page: Page) => page.getByRole("button", { name: "Show household settings" });
+
+const loading = (page: Page) => page.getByRole("status").filter({ hasText: "Loading settings" });
+
+/** Wait until both household cards hold their data, drawn or not, and a frame has passed. */
+async function householdCardsLoaded(page: Page) {
+  await expect(page.getByRole("button", { name: "Edit Ada", includeHidden: true })).toBeAttached();
+  await expect(
+    page.getByRole("combobox", { name: "Time zone", includeHidden: true }),
+  ).toBeAttached();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+}
+
+async function place(element: Locator) {
+  await element.scrollIntoViewIfNeeded();
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect.poll(async () => (box = await element.boundingBox())).not.toBeNull();
+
+  return box!;
+}
+
+/** Record every place the element is drawn, one sample per frame. */
+async function watch(element: Locator) {
+  const handle = await element.evaluateHandle((node) => {
+    const seen = { frames: 0, places: new Set<string>() };
+
+    const sample = () => {
+      const { x, y } = node.getBoundingClientRect();
+      seen.frames += 1;
+      seen.places.add(`${x},${y}`);
+      requestAnimationFrame(sample);
+    };
+
+    sample();
+
+    return seen;
+  });
+
+  const frames = () => handle.evaluate((seen) => seen.frames);
+
+  return {
+    /** Sample 30 more frames, then expect the element never to have moved. */
+    async expectStill() {
+      const until = (await frames()) + 30;
+      await expect.poll(frames).toBeGreaterThan(until);
+      expect(await handle.evaluate((seen) => [...seen.places])).toHaveLength(1);
+    },
+  };
+}
+
+/** Tap where the button was when the finger started moving. */
+async function tapWhereItWas(page: Page, box: Awaited<ReturnType<typeof place>>) {
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("dialog", { name: "Household stars" })).toBeVisible();
+}
+
+test("keeps Review stars still when the reads above it land during a tap", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await addMembers(page, origin);
+
+  const answered = Object.values(reads).map((path) => page.waitForResponse(`${origin}${path}`));
+
+  for (const path of Object.values(reads)) {
+    await page.route(`${origin}${path}`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+  }
+
+  await page.goto(`${origin}/settings`);
+  const box = await place(reviewStars(page));
+  await Promise.all(answered);
+  await householdCardsLoaded(page);
+
+  await tapWhereItWas(page, box);
+  await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
+  await expect(showHousehold(page)).toHaveCount(0);
+});
+
+test("keeps what is open below when a late answer arrives", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await addMembers(page, origin);
+  const read = await hold(page, origin, reads["administrator access"]);
+
+  await page.goto(`${origin}/settings`);
+  await reviewStars(page).tap();
+  const dialog = page.getByRole("dialog", { name: "Household stars" });
+  await expect(dialog).toBeVisible();
+
+  await read.release();
+  await householdCardsLoaded(page);
+  await expect(dialog).toBeVisible();
+});
+
+for (const [name, path] of Object.entries(reads)) {
+  test(`keeps Review stars still when the ${name} answers after the 2 second limit`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    await addMembers(page, origin);
+    const read = await hold(page, origin, path);
+
+    await page.goto(`${origin}/settings`);
+    await expect(loading(page)).toHaveCount(1);
+    const box = await place(reviewStars(page));
+    expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
+    await expect(loading(page)).toHaveCount(0);
+    await expect(page.getByText("Household settings didn’t all load in time.")).toBeVisible();
+    await expect(page.getByText("Administration is off.")).toHaveCount(
+      name === "administrator access" ? 0 : 1,
+    );
+    const link = page.getByRole("link", { name: "Household administration" });
+    const still = await Promise.all([watch(reviewStars(page)), watch(link)]);
+
+    await read.release();
+    await householdCardsLoaded(page);
+
+    for (const element of still) await element.expectStill();
+    await expect(page.getByRole("button", { name: "Edit Ada" })).toBeHidden();
+    await tapWhereItWas(page, box);
+    await page.getByRole("button", { name: "Close" }).tap();
+
+    await showHousehold(page).tap();
+    await expect(page.getByRole("heading", { name: "Administration" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
+    await expect(showHousehold(page)).toHaveCount(0);
+  });
+}
+
+for (const [name, path] of Object.entries(reads)) {
+  test(`shows the rest of Settings when the ${name} fails, and stays still when it recovers`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    await addMembers(page, origin);
+    await page.route(`${origin}${path}`, (route) => route.abort());
+
+    await page.goto(`${origin}/settings`);
+    await expect(showHousehold(page)).toBeVisible();
+    const box = await place(reviewStars(page));
+
+    const recovered = page.waitForResponse(`${origin}${path}`, { timeout: 15_000 });
+    const still = await watch(reviewStars(page));
+    await page.unroute(`${origin}${path}`);
+    await recovered;
+    await householdCardsLoaded(page);
+
+    await still.expectStill();
+    await tapWhereItWas(page, box);
+  });
+}
+
+test("draws the cards as soon as the reads answer, and at once when they are cached", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await addMembers(page, origin);
+  const held = await Promise.all(Object.values(reads).map((path) => hold(page, origin, path)));
+
+  await page.goto(`${origin}/settings`);
+  await expect(loading(page)).toHaveCount(1);
+  await expect(reviewStars(page)).toBeHidden();
+  await Promise.all(held.map((read) => read.release()));
+  await expect(reviewStars(page)).toBeVisible({ timeout: 1000 });
+  await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
+  await expect(showHousehold(page)).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Lists", exact: true }).tap();
+  await expect(reviewStars(page)).toHaveCount(0);
+
+  for (const path of Object.values(reads)) await hold(page, origin, path);
+
+  await page.evaluate(() => {
+    const sample = () => {
+      const placeholder = document.querySelector(".settings-loading-cards");
+
+      if (placeholder?.checkVisibility({ visibilityProperty: true })) {
+        document.body.dataset["placeholderSeen"] = "true";
+      }
+
+      requestAnimationFrame(sample);
+    };
+
+    sample();
+  });
+  await page.getByRole("link", { name: "Settings", exact: true }).tap();
+  await expect(reviewStars(page)).toBeVisible({ timeout: 1000 });
+  await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-placeholder-seen");
+});
