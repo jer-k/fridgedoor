@@ -30,9 +30,12 @@ const isValidatorReport = Schema.is(ValidatorReport);
 interface Harness {
   readonly origin: string;
   readonly credential: string | undefined;
-  readonly apply: (action: Exclude<Action, "read-validators" | "restart">) => Promise<void>;
+  readonly apply: (
+    action: Exclude<Action, "read-validators" | "restart" | "verify">,
+  ) => Promise<void>;
   readonly readValidators: () => Promise<ReadonlyArray<string | null>>;
   readonly restart: () => Promise<void>;
+  readonly restartForVerification: () => Promise<void>;
 }
 
 function postgresUrl() {
@@ -112,6 +115,9 @@ async function runHousehold(
         if (!isValidatorReport(value)) throw new Error("Expected ICS validator observations");
 
         return value.validators;
+      },
+      restartForVerification: async () => {
+        household = await ready(send("verify"));
       },
       restart: async () => {
         household = await ready(send("restart"));
