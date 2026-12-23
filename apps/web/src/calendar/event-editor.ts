@@ -541,6 +541,26 @@ const EditorProps = Schema.Struct({
   calendars: Schema.Array(StoredCalendar),
 });
 
+const EditorFailure = Schema.Literals([...WriteError.literals, "retry-failed", "review-google"]);
+
+type EditorFailure = typeof EditorFailure.Type;
+
+function uncertain(
+  failure: EditorFailure | null | undefined,
+): failure is "unconfirmed" | "retry-failed" | "review-google" {
+  return failure === "unconfirmed" || failure === "retry-failed" || failure === "review-google";
+}
+
+/** A rejected retry says nothing about whether the original Google request committed. */
+function afterFailure(
+  previous: EditorFailure | null,
+  error: typeof WriteError.Type,
+): EditorFailure {
+  if (!uncertain(previous) || error === "unconfirmed") return error;
+
+  return error === "conflict" || error === "missing" ? "review-google" : "retry-failed";
+}
+
 const EditorModel = Schema.Struct({
   uid: Schema.NullOr(Id),
   draft: EventDraft,
@@ -552,12 +572,12 @@ const EditorModel = Schema.Struct({
   }),
   saving: Schema.Boolean,
   validation: Schema.NullOr(Schema.String),
-  failure: Schema.NullOr(WriteError),
+  failure: Schema.NullOr(EditorFailure),
   removal: Schema.NullOr(
     Schema.Struct({
       scope: EventRemovalScope,
       open: Schema.Boolean,
-      failure: Schema.NullOr(WriteError),
+      failure: Schema.NullOr(EditorFailure),
     }),
   ),
 });
@@ -578,8 +598,12 @@ function matchesDestination(
 
 const unavailable = "This calendar is no longer available for editing.";
 
-function saveError(failure: typeof WriteError.Type, editing: boolean) {
+function saveError(failure: EditorFailure, editing: boolean) {
   switch (failure) {
+    case "review-google":
+      return "Google save unconfirmed. The event or calendar changed. Check Google Calendar before making another change.";
+    case "retry-failed":
+      return "Google save unconfirmed. Check Google Calendar or ask its owner. Retry here once you have access.";
     case "unconfirmed":
       return editing
         ? "Google save unconfirmed. Check Calendar or retry this edit with the same version."
@@ -605,8 +629,13 @@ function saveError(failure: typeof WriteError.Type, editing: boolean) {
   }
 }
 
-function freezesSave(failure: typeof WriteError.Type | null) {
-  return failure === "conflict" || failure === "missing" || failure === "read-only";
+function freezesSave(failure: EditorFailure | null) {
+  return (
+    failure === "review-google" ||
+    failure === "conflict" ||
+    failure === "missing" ||
+    failure === "read-only"
+  );
 }
 
 function removalAvailable(
@@ -643,7 +672,10 @@ const removalCopy = {
   },
 };
 
-function removalError(failure: typeof WriteError.Type) {
+function removalError(failure: EditorFailure) {
+  if (failure === "review-google" || failure === "retry-failed")
+    return "Google deletion unconfirmed. Check Google Calendar or ask its owner before making another change.";
+
   if (failure === "unconfirmed")
     return "Google deletion unconfirmed. Refresh Calendar before trying again.";
 
@@ -665,8 +697,17 @@ function removalConfirmation(
   zone: string,
   saving: boolean,
   google: boolean,
+  destinationLost: boolean,
 ) {
   const { scope, open, failure } = removal;
+
+  const warning = destinationLost
+    ? uncertain(failure)
+      ? removalError("retry-failed")
+      : unavailable
+    : failure === null
+      ? null
+      : removalError(failure);
 
   const copy = !google
     ? removalCopy[scope]
@@ -694,7 +735,9 @@ function removalConfirmation(
     props: {
       open,
       id: h.id("event-removal-confirmation"),
-      triggerId: h.id(freezesSave(failure) ? "close-event-editor" : `remove-event-${scope}`),
+      triggerId: h.id(
+        destinationLost || freezesSave(failure) ? "close-event-editor" : `remove-event-${scope}`,
+      ),
       disablePointerDismissal: true,
       forceRenderBackdrop: true,
       finalFocus: !saving,
@@ -721,8 +764,8 @@ function removalConfirmation(
                   `Saved exceptions include ${changed} individual ${changed === 1 ? "edit" : "edits"} and ${cancelled} ${cancelled === 1 ? "cancellation" : "cancellations"}.`,
                 ],
               ),
-            failure !== null &&
-              h.p.class("event-editor-error").attr("role", "alert").children(removalError(failure)),
+            warning !== null &&
+              h.p.class("event-editor-error").attr("role", "alert").children(warning),
             h.div.class("editor-confirm-actions").children(
               dialog
                 .initialFocus(dialog.close(h.button.class("calendar-action")))
@@ -732,7 +775,7 @@ function removalConfirmation(
                 .class("calendar-action event-editor-remove")
                 .attr("type", "button")
                 .on("click", Message.ConfirmedRemoval())
-                .disabled(saving || freezesSave(failure))
+                .disabled(saving || destinationLost || freezesSave(failure))
                 .children(saving ? "Removing…" : copy.confirm),
             ),
           ),
@@ -867,7 +910,7 @@ export const LocalEventEditorNoDeps = Html.component({
   update: {
     AllocatedEventId: ($, { uid }) => $.evolve({ uid }),
     ChangedField: ($, { field, value }) =>
-      $.model.saving || $.model.failure === "unconfirmed"
+      $.model.saving || uncertain($.model.failure) || uncertain($.model.removal?.failure)
         ? $.model
         : $.evolve({ draft: { ...$.model.draft, [field]: value }, validation: null }),
     ChangedCalendar: ($, { calendarId }) =>
@@ -914,21 +957,25 @@ export const LocalEventEditorNoDeps = Html.component({
       });
     },
     ToggledAllDay: ($, { allDay }) =>
-      $.model.failure === "unconfirmed"
+      $.model.saving || uncertain($.model.failure) || uncertain($.model.removal?.failure)
         ? $.model
-        : $.model.saving
-          ? $.model
-          : $.evolve({ draft: { ...$.model.draft, allDay }, validation: null }),
+        : $.evolve({ draft: { ...$.model.draft, allDay }, validation: null }),
     RequestedClose: ($) =>
       $.model.saving || $.model.removal?.open ? $.model : $.emit(LocalEventEditorEvents.Closed()),
     ChoseRemoval: ($, { scope }) =>
       $.model.saving ||
       $.model.removal?.open ||
       freezesSave($.model.failure) ||
-      $.model.failure === "unconfirmed" ||
+      uncertain($.model.failure) ||
       !removalAvailable(scope, $.props.original, $.props.recurrenceId)
         ? $.model
-        : $.evolve({ removal: { scope, open: true, failure: null } }),
+        : $.evolve({
+            removal: {
+              scope,
+              open: true,
+              failure: uncertain($.model.removal?.failure) ? $.model.removal.failure : null,
+            },
+          }),
     ClosedRemovalConfirmation: ($) => {
       const { removal, saving } = $.model;
 
@@ -946,6 +993,14 @@ export const LocalEventEditorNoDeps = Html.component({
         original === null ||
         freezesSave(failure) ||
         !removalAvailable(removal.scope, original, recurrenceId)
+      )
+        return $.model;
+
+      if (
+        $.props.googleLinkId !== undefined &&
+        !$.props.calendars.some((calendar) =>
+          matchesDestination(calendar, original.value.event.calendarId, $.props.googleLinkId),
+        )
       )
         return $.model;
 
@@ -970,7 +1025,10 @@ export const LocalEventEditorNoDeps = Html.component({
 
       if (payload === undefined) return $.model;
 
-      return $.evolve({ saving: true, removal: { ...removal, failure: null } }).run(
+      return $.evolve({
+        saving: true,
+        removal: { ...removal, failure: uncertain(removal.failure) ? removal.failure : null },
+      }).run(
         RemoveLocalEvent.make({ calendarId, uid, payload, ...destination($.props) }).pipe(
           Command.match({
             onSuccess: () => Message.SucceededSave(),
@@ -984,17 +1042,26 @@ export const LocalEventEditorNoDeps = Html.component({
 
       if (removal === null) return $.model;
 
+      const failure = afterFailure(removal.failure, error);
+
       return $.evolve({
         saving: false,
-        removal: { ...removal, failure: error },
-        failure: freezesSave(error) ? error : $.model.failure,
+        removal: { ...removal, failure },
+        failure: freezesSave(failure) ? failure : $.model.failure,
       });
     },
     SubmittedEvent: ($) => {
       const { draft, scope, saving, uid, failure } = $.model;
       const { calendars, original, recurrenceId, initial, zone } = $.props;
 
-      if (saving || $.model.removal?.open || uid === null || freezesSave(failure)) return $.model;
+      if (
+        saving ||
+        $.model.removal?.open ||
+        uncertain($.model.removal?.failure) ||
+        uid === null ||
+        freezesSave(failure)
+      )
+        return $.model;
 
       if (
         !calendars.some((calendar) =>
@@ -1029,9 +1096,17 @@ export const LocalEventEditorNoDeps = Html.component({
 
       const event = buildEvent(draft, uid, original?.value.event, initial, zone);
 
-      if (Result.isFailure(event)) return $.evolve({ validation: event.failure, failure: null });
+      if (Result.isFailure(event))
+        return $.evolve({
+          validation: event.failure,
+          failure: uncertain(failure) ? failure : null,
+        });
 
-      return $.evolve({ saving: true, validation: null, failure: null }).run(
+      return $.evolve({
+        saving: true,
+        validation: null,
+        failure: uncertain(failure) ? failure : null,
+      }).run(
         SaveLocalEvent.make({
           ...destination($.props),
           event: event.success,
@@ -1046,10 +1121,14 @@ export const LocalEventEditorNoDeps = Html.component({
     },
     SucceededSave: ($) => $.emit(LocalEventEditorEvents.Closed()),
     FailedSave: ($, { error }) => {
-      const next = $.evolve({ saving: false, failure: error });
+      const failure = afterFailure($.model.failure, error);
+      const next = $.evolve({ saving: false, failure });
 
-      return error === "unconfirmed"
-        ? next.run(HtmlCommand.focus(SaveAppointment, () => Component.noop))
+      return uncertain(failure) && !freezesSave(failure)
+        ? next.run(
+            HtmlCommand.focus(SaveAppointment, () => Component.noop, { preventScroll: true }),
+            HtmlCommand.scrollIntoView(SaveAppointment, () => Component.noop, { block: "nearest" }),
+          )
         : next;
     },
     RejectedSeriesEdit: ($, { message }) => $.evolve({ saving: false, validation: message }),
@@ -1093,15 +1172,22 @@ export const LocalEventEditorNoDeps = Html.component({
     const choosingScope = recurrenceId !== undefined && scope === null;
     const confirmingRemoval = removal?.open === true;
     const removalFocusId = h.id("event-removal-confirmation");
-    const focusEditorClose = removal !== null && freezesSave(removal.failure);
+    const destinationLost = google && calendar === undefined;
+    const focusEditorClose = removal !== null && (destinationLost || freezesSave(removal.failure));
+    const uncertainRemoval = uncertain(removal?.failure) ? removal.failure : null;
+    const fieldsLocked = saving || uncertain(failure) || uncertainRemoval !== null;
+
+    const saveNotice =
+      destinationLost && uncertain(failure)
+        ? saveError("retry-failed", editing)
+        : failure === null
+          ? null
+          : saveError(failure, editing);
 
     const notice =
-      validation ??
-      (failure === null
-        ? calendar === undefined
-          ? unavailable
-          : null
-        : saveError(failure, editing));
+      uncertainRemoval !== null
+        ? removalError(destinationLost ? "retry-failed" : uncertainRemoval)
+        : (validation ?? saveNotice ?? (calendar === undefined ? unavailable : null));
 
     return Drawer(h, {
       props: {
@@ -1133,7 +1219,7 @@ export const LocalEventEditorNoDeps = Html.component({
                   .attr("novalidate", "")
                   .on("submit", Message.SubmittedEvent())
                   .children(
-                    h.fieldset.disabled(saving || failure === "unconfirmed").children(
+                    h.fieldset.disabled(fieldsLocked).children(
                       editing || google
                         ? h.p
                             .class("event-editor-context")
@@ -1231,7 +1317,7 @@ export const LocalEventEditorNoDeps = Html.component({
                                     ? removalFocusId
                                     : undefined,
                               })
-                              .disabled(saving || freezesSave(failure) || failure === "unconfirmed")
+                              .disabled(saving || freezesSave(failure) || uncertain(failure))
                               .on("click", Message.ChoseRemoval({ scope: option }))
                               .children(google ? "Delete from Google" : removalCopy[option].action),
                           ),
@@ -1251,6 +1337,7 @@ export const LocalEventEditorNoDeps = Html.component({
                           .attr("type", "submit")
                           .disabled(
                             saving ||
+                              uncertainRemoval !== null ||
                               choosingScope ||
                               uid === null ||
                               calendar === undefined ||
@@ -1259,7 +1346,7 @@ export const LocalEventEditorNoDeps = Html.component({
                           .children(
                             saving && !confirmingRemoval
                               ? "Saving…"
-                              : failure === "unconfirmed"
+                              : uncertain(failure)
                                 ? "Retry Google save"
                                 : google
                                   ? "Save to Google"
@@ -1271,7 +1358,16 @@ export const LocalEventEditorNoDeps = Html.component({
               ),
               removal !== null &&
                 original !== null &&
-                removalConfirmation(h, removal, original, initial, zone, saving, google),
+                removalConfirmation(
+                  h,
+                  removal,
+                  original,
+                  initial,
+                  zone,
+                  saving,
+                  google,
+                  destinationLost,
+                ),
             ),
           ),
         ) ?? View.text(""),

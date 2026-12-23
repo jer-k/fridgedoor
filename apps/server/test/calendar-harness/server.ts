@@ -131,6 +131,7 @@ const run = Effect.gen(function* () {
         if (
           action === "race" ||
           action === "fail-list" ||
+          action === "fail-token" ||
           action === "lose-write" ||
           action === "primary" ||
           action === "reader" ||

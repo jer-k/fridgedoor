@@ -31,6 +31,7 @@ export function googleFixture() {
     layer: fake.layer,
     race: fake.raceNextWrite,
     "fail-list": fake.failList,
+    "fail-token": () => fake.failNext("/token", { status: 400 }),
     "lose-write": fake.loseNextWrite,
     primary: () => fake.addCalendar(remoteGoogleId, { primary: true, timeZone }),
     reader: () => fake.setRole("reader"),

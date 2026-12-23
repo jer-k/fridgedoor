@@ -506,6 +506,81 @@ test.describe("Google writes", () => {
     expect((await calendarHarness.inventory()).attempts).toBe(0);
   });
 
+  test("keeps uncertain Google edits and deletions locked across an access failure", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    const { pin } = await googleLink(calendarHarness, request);
+    await calendarHarness.pinGoogle(pin);
+    await page.goto(calendarHarness.origin + "/calendar?calendarView=agenda&date=" + movedDay);
+
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const input = page.getByLabel("Title", { exact: true });
+    const alert = page.getByRole("alert");
+    const retry = button("Retry Google save");
+    await button("Add to Google").click();
+    await input.fill("Original");
+    await calendarHarness.apply("fail-token");
+    await button("Save to Google").click();
+    await expect(alert).toContainText("Couldn’t publish to Google");
+    await expect(input).toBeEnabled();
+    await expect(retry).toHaveCount(0);
+    expect((await calendarHarness.inventory()).attempts).toBe(0);
+    await input.fill("Class");
+    await button("Save to Google").click();
+
+    const open = async (name: string) => {
+      await eventButton(page, name).click();
+      await button("Edit event").click();
+      await expect(input).toHaveValue(name);
+    };
+
+    await open("Class");
+    await input.fill("Moved class");
+    await calendarHarness.apply("lose-write");
+    await button("Save to Google").click();
+    await expect(retry).toBeFocused();
+    await calendarHarness.apply("fail-token");
+    await retry.click();
+    await expect(alert).toHaveText(/Google save unconfirmed.*ask its owner/);
+    await expect(input).toBeDisabled();
+    await expect(button("Delete from Google")).toBeDisabled();
+    await retry.click();
+    await expect(alert).toHaveText(/Google save unconfirmed.*changed/);
+    await expect(retry).toBeDisabled();
+    await button("Cancel").click();
+
+    await open("Moved class");
+    const dialog = page.getByRole("dialog", { name: "Delete from Google?" });
+    const confirm = dialog.getByRole("button", { name: "Delete from Google" });
+    await button("Delete from Google").click();
+    await calendarHarness.apply("lose-write");
+    await confirm.click();
+    await expect(alert).toContainText("Google deletion unconfirmed");
+    await button("Back to edit").click();
+    await expect(dialog).toBeHidden();
+    await expect(input).toBeDisabled();
+    await expect(button("Save to Google")).toBeDisabled();
+    await expect(alert).toContainText("Google deletion unconfirmed");
+    await button("Delete from Google").click();
+    await calendarHarness.apply("fail-token");
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      /Google deletion unconfirmed.*ask its owner/,
+    );
+    await confirm.click();
+    await expect(confirm).toBeDisabled();
+    await expect(button("Back to edit")).toBeEnabled();
+    await button("Back to edit").click();
+    await expect(dialog).toBeHidden();
+    await expect(button("Delete from Google")).toBeDisabled();
+    await expect(alert).toContainText("Google deletion unconfirmed");
+    await button("Cancel").click();
+    await expect(eventButton(page, "Moved class")).toHaveCount(0);
+    expect((await calendarHarness.inventory()).committed).toBe(3);
+  });
+
   for (const fault of ["lose-write", "fail-list"] as const) {
     test(`reconciles a Google create in the editor and on a peer after ${fault}`, async ({
       calendarHarness,
@@ -536,10 +611,10 @@ test.describe("Google writes", () => {
         const title = "Community pottery";
         const button = (name: string) => page.getByRole("button", { name, exact: true });
         const input = page.getByLabel("Title", { exact: true });
-        const posted: string[] = [];
+        const posted: { url: string; body: string | null }[] = [];
         page.on("request", (r) => {
           if (r.method() === "POST" && r.url().endsWith("/google-events"))
-            posted.push(r.postData() ?? "");
+            posted.push({ url: r.url(), body: r.postData() });
         });
         await button("Add to Google").click();
         await input.fill(title);
@@ -551,11 +626,25 @@ test.describe("Google writes", () => {
         const retry = button("Retry Google save");
         await expect(retry).toBeFocused();
         await expect(retry).toBeInViewport({ ratio: 1 });
+        await calendarHarness.apply("fail-token");
+        const rejected = page.waitForResponse((r) => r.url().endsWith("/google-events"));
+        await page.keyboard.press("Enter");
+        expect(await (await rejected).json()).toHaveProperty("_tag", "SubscriptionFeedError");
+        await expect(retry).toBeFocused();
+        await expect(page.getByRole("alert")).toHaveText(/Google save unconfirmed.*ask its owner/);
+        await expect(input).toBeDisabled();
+        await expect(input).toHaveValue(title);
+        await expect(retry).toBeInViewport({ ratio: 1 });
+        expect((await calendarHarness.inventory()).committed).toBe(1);
         await page.keyboard.press("Enter");
 
-        for (const display of [page, peer]) await expect(eventButton(display, title)).toBeVisible();
-        expect(posted).toHaveLength(2);
-        expect(posted[1]).toBe(posted[0]);
+        for (const display of [page, peer]) {
+          await expect(eventButton(display, title)).toHaveCount(1);
+          await expect(eventButton(display, title)).toBeVisible();
+        }
+
+        expect(posted).toEqual([posted[0], posted[0], posted[0]]);
+
         const inventory = await calendarHarness.inventory();
         expect(inventory.committed).toBe(1);
         expect(inventory.titles.filter((value) => value === title)).toHaveLength(1);

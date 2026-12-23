@@ -203,6 +203,46 @@ it.effect("creates one event from a new draft and closes after the write succeed
   }).pipe(Effect.provide(TestHost.layer())),
 );
 
+it.effect("never retries an uncertain create on a replacement Google link", () =>
+  Effect.gen(function* () {
+    const calls: Array<Command.Definition.Args<typeof SaveLocalEvent>> = [];
+
+    const save = SaveLocalEvent.toLayer((args) => {
+      calls.push(args);
+
+      return calls.length === 1 ? Effect.fail("unconfirmed" as const) : Effect.void;
+    });
+
+    yield* Effect.gen(function* () {
+      const props = (googleLinkId: string) => ({
+        initial: { ...newEventDraft("2026-12-12", "family"), title: "Pottery class" },
+        googleLinkId: "original",
+        original: null,
+        zone,
+        triggerId: "add-google-event",
+        calendars: [
+          { ...calendars[0], source: "google" as const, googleLinkId, googleWrites: true as const },
+        ],
+      });
+
+      const play = yield* HtmlPlay.make(LocalEventEditorNoDeps, props("original"));
+      const retry = HtmlLocator.role("button", { name: "Retry Google save" });
+      yield* play.submit(HtmlLocator.role("button", { name: "Save to Google" }));
+      yield* play.expect(retry).toExist();
+      play.root.setProps(props("replacement"));
+      yield* play.expect(retry).toBeDisabled();
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/Google save unconfirmed.*ask its owner/);
+      expect(calls).toHaveLength(1);
+      play.root.setProps(props("original"));
+      yield* play.submit(retry);
+      expect(calls).toEqual([calls[0], calls[0]]);
+      expect(play.root.emitted).toEqual([LocalEventEditorEvents.Closed()]);
+    }).pipe(Effect.provide(Layer.mergeAll(save, noSeriesWrites, noRemovals)));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
 it.effect("updates repeat labels and retries a failed creation with the same UID", () =>
   Effect.gen(function* () {
     const pending = yield* Deferred.make<void, "unavailable">();

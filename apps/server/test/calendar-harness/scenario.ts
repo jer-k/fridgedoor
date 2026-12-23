@@ -34,6 +34,7 @@ export const actions = [
   "lose-write",
   "race",
   "fail-list",
+  "fail-token",
   "reader",
   "primary",
   "writer",

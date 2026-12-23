@@ -163,6 +163,11 @@ A 403 refuses the action. On 409, refresh and review the latest event.
 HTTP 502 `GoogleWriteUnconfirmed` or a lost connection means the write may
 have landed. Refresh and inspect the calendar. Keep the editor open to
 retry the exact same create with its original ID and fields. A new draft
-gets a new ID and could duplicate an earlier save. Check edits and deletions
-before acting again. Never overwrite a peer's changes by retrying with a
-fresh version automatically.
+gets a new ID and could duplicate an earlier save.
+
+A later rejection only describes that retry. It cannot rule out an earlier
+save or deletion. If access fails, check Google Calendar or ask the calendar
+owner to confirm the result. After access returns, retry in the same editor.
+The original link and fields stay fixed. A replacement link cannot receive
+the retry. If the event changed or disappeared, review it before acting again.
+Never overwrite a peer's changes by retrying with a fresh version automatically.
