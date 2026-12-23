@@ -789,7 +789,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
           event && pending && occurrenceDetailsStatus(h, activeResult, Message.ClickedRetry()),
           !pending &&
             event &&
-            calendar?.source === "local" &&
+            (calendar?.source === "local" || calendar?.googleWrites) &&
             openerId !== undefined &&
             EditLocalEventAction(h, {
               props: { occurrence: event, calendar, timeZone, triggerId: openerId },

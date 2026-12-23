@@ -32,6 +32,7 @@ export const EventDraft = Schema.Struct({
 });
 
 export const OpenEventEditor = Schema.Struct({
+  googleLinkId: Schema.optionalKey(Id),
   initial: EventDraft,
   original: Schema.NullOr(StoredEvent),
   recurrenceId: Schema.optionalKey(TimeValue),

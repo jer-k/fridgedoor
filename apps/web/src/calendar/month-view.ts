@@ -500,7 +500,7 @@ export const MonthViewNoDeps = Html.component({
           !pending &&
             h.props.editable &&
             occurrence &&
-            calendar?.source === "local" &&
+            (calendar?.source === "local" || calendar?.googleWrites) &&
             triggerId !== undefined &&
             EditLocalEventAction(h, {
               props: { occurrence, calendar, timeZone, triggerId },
