@@ -17,6 +17,7 @@ export const dialogKinds = [
   "description",
   "long",
   "readOnly",
+  "longText",
   "longLabels",
   "longTitle",
   "refuses",
@@ -70,6 +71,7 @@ const names: Record<Kind, string> = {
   description: "Add dinner",
   long: "Plan the party",
   readOnly: "Show event",
+  longText: "Read house rules",
   longLabels: "Move dinner",
   longTitle: "Show long title",
   refuses: "Edit note",
@@ -109,6 +111,19 @@ const partyFields = [
   "Presents",
   "Who sets up",
   "Who cleans up",
+];
+
+const houseRules = [
+  "Shoes come off at the door and go on the rack, not in the hallway.",
+  "Whoever cooks does not wash up. Whoever washes up picks the music.",
+  "Screens stay off the table from the first plate to the last.",
+  "Wet towels go on the hooks, and swimming things go on the line.",
+  "The cat is fed at seven and at six, and never twice, whatever she says.",
+  "Bins go out on Wednesday night, green lid every other week.",
+  "Borrowed chargers come back to the drawer they came from.",
+  "Lights off in empty rooms, and the porch light off before bed.",
+  "Friends are welcome. Tell someone first if they are staying to eat.",
+  "Anyone who finishes the milk writes it on the list.",
 ];
 
 const cancelSave = (h: Html.H<Message>, save: string) => (close: Close) => [
@@ -165,6 +180,14 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
         title: "Piano lesson",
         focusTitle: true,
         children: [text(h, "Thursday, 4:30 – 5:15 PM"), text(h, "Kit · Ms. Alvarez’s house")],
+        actions: (close) => [Button(h, { label: "Close", part: close })],
+      });
+    case "longText":
+      return Dialog(h, {
+        ...opener,
+        title: "House rules",
+        focusTitle: true,
+        children: houseRules.map((rule) => text(h, rule)),
         actions: (close) => [Button(h, { label: "Close", part: close })],
       });
     case "longLabels":
@@ -298,7 +321,7 @@ export const DialogExample = Html.component({
               draw("long"),
               draw("refuses"),
             ),
-            ShowcaseRow(h, "Reading", draw("readOnly")),
+            ShowcaseRow(h, "Reading", draw("readOnly"), draw("longText")),
             ShowcaseRow(h, "Long text", draw("longLabels"), draw("longTitle")),
             ShowcaseRow(h, "Nested", draw("nested")),
             ShowcaseRow(h, "Trigger drawn elsewhere", draw("elsewhere")),
@@ -317,6 +340,7 @@ export const dialogExamples = {
   description: { props: { kind: "description" } },
   long: { props: { kind: "long" } },
   readOnly: { props: { kind: "readOnly" } },
+  longText: { props: { kind: "longText" } },
   longLabels: { props: { kind: "longLabels" } },
   longTitle: { props: { kind: "longTitle" } },
   refuses: { props: { kind: "refuses" } },

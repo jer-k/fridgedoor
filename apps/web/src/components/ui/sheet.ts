@@ -14,6 +14,7 @@ import {
   overlaySurface,
   overlayTiming,
   TrackOverlayKeyboard,
+  TrackOverlayScroll,
 } from "./internal/dialog-panel.ts";
 import { Icon } from "./icon.ts";
 import { x } from "./icons/x.ts";
@@ -102,7 +103,7 @@ export type SheetOptions<M, RC, RA, RT> = {
  * editor. It can be swiped away. With `onSubmit` it is a form. Its title and
  * actions stay in place while the content scrolls above an on-screen keyboard,
  * except on a very short screen, where the actions scroll with the content.
- * For one short, focused task, use `Dialog`.
+ * The keyboard can scroll content that has nothing to focus. For one short, focused task, use `Dialog`.
  */
 export const Sheet = <M, RC = never, RA = never, RT = never>(
   h: Html.H<M>,
@@ -174,9 +175,11 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
             ),
             drawer
               .content(
-                h.div.class(
-                  "fd-dialog-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3",
-                ),
+                h.div
+                  .class(
+                    "fd-dialog-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus sm:focus-visible:last:rounded-es-card",
+                  )
+                  .onMount(TrackOverlayScroll()),
               )
               .children(...options.children),
             actions !== undefined &&

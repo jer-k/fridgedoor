@@ -1,0 +1,201 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { workbenchURL } from "../../../playwright.config.ts";
+
+const panels = [
+  {
+    name: "dialog",
+    path: "DialogExample/longText",
+    opener: "Read house rules",
+    title: "House rules",
+    size: { width: 320, height: 420 },
+    previous: "Close",
+    next: "Close",
+  },
+  {
+    name: "confirm dialog",
+    path: "ConfirmDialogExample/long",
+    opener: "Delete long list",
+    title: "Delete Donaudampfschifffahrtsgesellschaftskapitänskajüte?",
+    size: { width: 320, height: 260 },
+    previous: "Delete list",
+    next: "Cancel",
+  },
+  {
+    name: "sheet",
+    path: "LibrarySheetExample/long",
+    opener: "See party plan",
+    title: "Pool day",
+    size: { width: 320, height: 400 },
+    previous: "Close",
+    next: "Done",
+  },
+];
+
+const tall = { width: 820, height: 1180 };
+
+/** Opens an overlay from the keyboard and waits for it to take focus. */
+const open = async (page: Page, path: string, opener: string) => {
+  await page.goto(`${workbenchURL}${path}?bare`);
+  await page.getByRole("button", { name: opener }).press("Enter");
+
+  const overlay = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+
+  await expect(overlay.locator(":focus")).toBeVisible();
+
+  return overlay;
+};
+
+const bodyOf = (overlay: Locator) => overlay.locator(".fd-dialog-body");
+
+const scrolled = (scroller: Locator) => expect.poll(() => scroller.evaluate((n) => n.scrollTop));
+
+const fromEnd = (scroller: Locator) =>
+  expect.poll(() => scroller.evaluate((n) => n.scrollHeight - n.clientHeight - n.scrollTop));
+
+/** Tabs until the content has focus. */
+const tabTo = async (page: Page, target: Locator) => {
+  await expect(target).toHaveAttribute("tabindex", "0");
+
+  for (let press = 0; press < 4; press += 1) {
+    if (await target.evaluate((n) => n === document.activeElement)) break;
+
+    await page.keyboard.press("Tab");
+  }
+
+  await expect(target).toBeFocused();
+};
+
+for (const panel of panels) {
+  test(`scrolls a ${panel.name} with only text from the keyboard`, async ({ page }) => {
+    await page.setViewportSize(panel.size);
+
+    const overlay = await open(page, panel.path, panel.opener);
+    const body = overlay.getByRole("group", { name: panel.title });
+
+    await tabTo(page, body);
+    await expect(body).toHaveClass(/fd-dialog-body/);
+    await expect(body).toHaveCSS("outline-style", "solid");
+    await expect(body).toHaveCSS("outline-offset", "-3px");
+
+    await page.keyboard.press("End");
+    await fromEnd(body).toBeLessThan(1);
+    await page.keyboard.press("Home");
+    await scrolled(body).toBe(0);
+
+    for (const key of ["ArrowDown", "PageDown", "Space"]) {
+      await page.keyboard.press(key);
+      await scrolled(body).toBeGreaterThan(0);
+      await page.keyboard.press("Home");
+      await scrolled(body).toBe(0);
+    }
+
+    for (const [back, forth] of [
+      ["ArrowUp", "End"],
+      ["PageUp", "End"],
+    ] as const) {
+      await page.keyboard.press(forth);
+      await fromEnd(body).toBeLessThan(1);
+      await page.keyboard.press(back);
+      await fromEnd(body).toBeGreaterThan(0);
+    }
+
+    await page.keyboard.press("Tab");
+    await expect(overlay.getByRole("button", { name: panel.next })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(body).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(overlay.getByRole("button", { name: panel.previous })).toBeFocused();
+  });
+}
+
+test("starts a confirm dialog with text to scroll on Cancel", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 260 });
+
+  const overlay = await open(page, "ConfirmDialogExample/long", "Delete long list");
+
+  await expect(bodyOf(overlay)).toHaveAttribute("tabindex", "0");
+  await expect(overlay.getByRole("button", { name: "Cancel" })).toBeFocused();
+});
+
+test("leaves initial focus on the first button past text that scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 200 });
+
+  const overlay = await open(page, "DialogExample/longLabels", "Move dinner");
+
+  await expect(bodyOf(overlay)).toHaveAttribute("tabindex", "0");
+  await expect(overlay.getByRole("button", { name: "Keep it on Tuesday evening" })).toBeFocused();
+});
+
+for (const panel of panels) {
+  test(`hands focus to the ${panel.name} title when its content fits`, async ({ page }) => {
+    await page.setViewportSize(panel.size);
+
+    const overlay = await open(page, panel.path, panel.opener);
+    const body = bodyOf(overlay);
+    const title = overlay.getByRole("heading", { name: panel.title });
+
+    await tabTo(page, body);
+    await page.setViewportSize(tall);
+    await expect(body).not.toHaveAttribute("tabindex");
+    await expect(body).not.toHaveAttribute("role");
+    await expect(title).toBeFocused();
+
+    await page.setViewportSize(panel.size);
+    await expect(body).toHaveAttribute("tabindex", "0");
+    await page.keyboard.press("Tab");
+    await expect(overlay.locator(":focus")).toBeVisible();
+  });
+}
+
+test("drops the stop while the content holds a control", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+
+  const overlay = await open(page, "LibrarySheetExample/long", "See party plan");
+  const body = bodyOf(overlay);
+
+  await tabTo(page, body);
+  await body.evaluate((n) => {
+    const retry = document.createElement("button");
+    retry.textContent = "Retry";
+    n.append(retry);
+  });
+  await expect(body).toHaveAttribute("tabindex", "-1");
+  await expect(body).not.toHaveAttribute("role");
+  await expect(overlay.getByRole("heading", { name: "Pool day" })).toBeFocused();
+
+  await body.getByRole("button", { name: "Retry" }).evaluate((n) => n.remove());
+  await expect(body).toHaveAttribute("tabindex", "0");
+});
+
+test("adds no stop to a form that scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+
+  const overlay = await open(page, "LibrarySheetExample/editor", "Edit swim lesson");
+
+  await expect(bodyOf(overlay)).toHaveAttribute("tabindex", "-1");
+  await page.keyboard.press("Tab");
+  await expect(overlay.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(overlay.getByRole("textbox", { name: "Title" })).toBeFocused();
+});
+
+test("scrolls a very short sheet by its frame", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+
+  const overlay = await open(page, "LibrarySheetExample/long", "See party plan");
+  const body = bodyOf(overlay);
+  const frame = overlay.locator(".fd-sheet-frame");
+
+  await tabTo(page, body);
+  await page.setViewportSize({ width: 844, height: 230 });
+  await expect(body).not.toHaveAttribute("tabindex");
+  await expect(overlay.getByRole("heading", { name: "Pool day" })).toBeFocused();
+  await expect(frame).toHaveAttribute("tabindex", "-1");
+
+  await page.keyboard.press("End");
+  await fromEnd(frame).toBeLessThan(1);
+  await page.keyboard.press("Home");
+  await scrolled(frame).toBe(0);
+  await page.keyboard.press("ArrowDown");
+  await scrolled(frame).toBeGreaterThan(0);
+});

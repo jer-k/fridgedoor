@@ -63,6 +63,146 @@ export const TrackOverlayKeyboard = Mount.makeStream(
     ),
 );
 
+const controls =
+  "a[href],area[href],input,select,textarea,button,summary,iframe,audio[controls],video[controls],[contenteditable],[tabindex]";
+
+/** Whether Tab stops on the element. */
+const takesTab = (element: HTMLElement) =>
+  (element.hasAttribute("tabindex")
+    ? element.tabIndex >= 0
+    : element.isContentEditable || element.tabIndex >= 0) &&
+  !element.matches(":disabled") &&
+  element.closest("[inert]") === null &&
+  element.getClientRects().length > 0 &&
+  getComputedStyle(element).visibility !== "hidden";
+
+/**
+ * Makes an overlay's scrolling content a Tab stop while it overflows and holds
+ * none, named by the overlay's title, so the keyboard can scroll it. While it
+ * overflows and holds one, keeps it out of the Tab order, which some browsers
+ * would otherwise put it in. Does the same for a sheet's frame, which is what
+ * scrolls on a very short screen. Waits for the overlay to take focus, so the
+ * stop never takes initial focus. A stop that goes away while focused hands
+ * focus to the title. Returns how to stop.
+ */
+const watchScroll = (content: HTMLElement): (() => void) => {
+  const document = content.ownerDocument;
+  const view = document.defaultView;
+  const popup = content.closest<HTMLElement>("[role=dialog],[role=alertdialog]");
+
+  if (view === null || popup === null) return () => {};
+
+  const frame = content.closest<HTMLElement>(".fd-sheet-frame");
+  const scrollers = frame === null ? [content] : [frame, content];
+  const listening = new AbortController();
+  let entered = false;
+
+  const focusTitle = (id: string) => {
+    const title = document.getElementById(id);
+
+    if (title === null) return;
+
+    if (!title.hasAttribute("tabindex")) {
+      title.setAttribute("tabindex", "-1");
+      title.addEventListener("blur", () => title.removeAttribute("tabindex"), {
+        once: true,
+        signal: listening.signal,
+      });
+    }
+
+    title.focus();
+  };
+
+  const update = () => {
+    const title = popup.getAttribute("aria-labelledby");
+
+    entered ||= popup.contains(document.activeElement);
+
+    if (!entered || title === null) return;
+
+    for (const scroller of scrollers) {
+      const overflows =
+        scroller.scrollHeight - scroller.clientHeight > 1 &&
+        /auto|scroll/u.test(getComputedStyle(scroller).overflowY);
+
+      const next = !overflows
+        ? null
+        : Array.from(scroller.querySelectorAll<HTMLElement>(controls)).some(takesTab)
+          ? "-1"
+          : "0";
+
+      const current = scroller.getAttribute("tabindex");
+
+      if (next === current) continue;
+
+      if (document.activeElement === scroller && (current === "0" || next === null)) {
+        focusTitle(title);
+      }
+
+      if (next === null) scroller.removeAttribute("tabindex");
+      else scroller.setAttribute("tabindex", next);
+
+      if (next === "0") {
+        scroller.setAttribute("role", "group");
+        scroller.setAttribute("aria-labelledby", title);
+      } else {
+        scroller.removeAttribute("role");
+        scroller.removeAttribute("aria-labelledby");
+      }
+    }
+  };
+
+  const sizes = new view.ResizeObserver(update);
+
+  const measure = () => {
+    sizes.disconnect();
+
+    for (const element of scrollers) {
+      sizes.observe(element);
+
+      for (const child of element.children) sizes.observe(child);
+    }
+  };
+
+  const changes = new view.MutationObserver((records) => {
+    if (records.some((record) => record.type === "childList")) measure();
+
+    update();
+  });
+
+  changes.observe(content, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  });
+  popup.addEventListener("focusin", update, { signal: listening.signal });
+  measure();
+  update();
+
+  return () => {
+    listening.abort();
+    sizes.disconnect();
+    changes.disconnect();
+  };
+};
+
+/**
+ * Lets the keyboard scroll an overlay's content when nothing in it takes
+ * focus. Mount it on the scrolling part between the title and the buttons.
+ */
+export const TrackOverlayScroll = Mount.makeStream(
+  "TrackOverlayScroll",
+  { args: {} },
+  (node: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.acquireRelease(
+        Effect.sync(() => watchScroll(node)),
+        (stop) => Effect.sync(stop),
+      ),
+    ),
+);
+
 /** What a dialog panel shows. */
 export type DialogPanelOptions<M, RC, RA> = {
   /** Tells two forms under one parent apart. */
@@ -110,8 +250,9 @@ export const DialogPanel = <M, RC = never, RA = never>(
       ),
     h.div
       .class(
-        "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3",
+        "fd-dialog-body flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus",
       )
+      .onMount(TrackOverlayScroll())
       .children(...children),
     h.div
       .class(
