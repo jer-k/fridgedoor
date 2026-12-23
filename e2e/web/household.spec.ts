@@ -2661,9 +2661,9 @@ test.describe("Wall idle return", () => {
     await expect(draft).toHaveValue("Leftovers");
     const deadlinesWhileOpen = await readIdleDeadlines(page);
     await draft.press("Escape");
+    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileOpen);
     await page.clock.runFor(500);
     await expect(add).toBeFocused();
-    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileOpen);
     await page.clock.fastForward(idleMs - 1_000);
     await expect(page).toHaveURL(url);
     await page.clock.runFor(2_000);

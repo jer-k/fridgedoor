@@ -25,11 +25,11 @@ export const cloudflareMcpURL = `http://127.0.0.1:${mcpPort}/mcp`;
 
 const staticWorkbenchSpec = "static-workbench.spec.ts";
 
-/**
- * Specs that load the production preview build and the API server, and so
- * depend on the database. Every other spec runs against the workbench.
- */
+const calendarHarnessSpec = "calendar-providers.spec.ts";
+
+/** App specs exercise the built app against a database. Component specs use the workbench. */
 const appSpecs = [
+  calendarHarnessSpec,
   "smoke.spec.ts",
   "tasks.spec.ts",
   "tasks-onboarding.spec.ts",
@@ -62,7 +62,7 @@ const appSpecs = [
   "weekly-groceries.spec.ts",
 ];
 
-const suites = ["all", "components", "app", "cloudflare"] as const;
+const suites = ["all", "components", "app", "cloudflare", "calendar"] as const;
 
 const suite = process.env["E2E_SUITE"] ?? "all";
 
@@ -80,6 +80,11 @@ if (matrix === "quick" && suite !== "app" && suite !== "components") {
   throw new Error("The quick matrix requires E2E_SUITE=app or components");
 }
 
+const calendarHarnessIgnore =
+  suite !== "calendar" && process.env["TEST_DATABASE_URL"] !== undefined
+    ? [calendarHarnessSpec]
+    : [];
+
 const browsers: ReadonlyArray<"chromium" | "webkit"> =
   !process.env["CI"] && process.env["PLAYWRIGHT_SKIP_WEBKIT"] === "1"
     ? ["chromium"]
@@ -93,11 +98,11 @@ const browserProjects: Project[] =
           .filter(({ name }) => suite !== "components" || name !== "phone portrait")
           .map(({ name, width, height }) => ({
             name: `${browserName} / ${name}`,
-            ...(name === "phone portrait" && { testMatch: appSpecs }),
+            ...(name === "phone portrait" && suite !== "calendar" && { testMatch: appSpecs }),
             testIgnore:
               suite === "components"
                 ? [...appSpecs, staticWorkbenchSpec, cloudflareSpec]
-                : [staticWorkbenchSpec, cloudflareSpec],
+                : [staticWorkbenchSpec, cloudflareSpec, ...calendarHarnessIgnore],
             use: { browserName, viewport: { width, height }, hasTouch: true },
           })),
       );
@@ -155,7 +160,7 @@ if (suite === "all" || suite === "components") {
   });
 }
 
-if (suite !== "components") {
+if (suite !== "components" && suite !== "calendar") {
   projects.push({
     name: "cloudflare",
     testMatch: cloudflareSpec,
@@ -219,13 +224,19 @@ const mcpServer = {
 export default defineConfig({
   testDir: "./e2e",
   ...(suite === "app" && { testMatch: [...appSpecs, cloudflareSpec] }),
+  ...(suite === "calendar" && { testMatch: calendarHarnessSpec }),
   fullyParallel: true,
   reporter: [["list"], ["html", { open: "never" }]],
   projects,
   use: { baseURL, trace: "retain-on-failure" },
-  webServer: [
-    ...(suite === "app" || suite === "cloudflare" ? [] : [workbenchServer, staticWorkbenchServer]),
-    ...(suite === "components" || suite === "cloudflare" ? [] : appServers),
-    ...(suite === "components" ? [] : [cloudflareServer, mcpServer]),
-  ],
+  webServer:
+    suite === "calendar"
+      ? []
+      : [
+          ...(suite === "app" || suite === "cloudflare"
+            ? []
+            : [workbenchServer, staticWorkbenchServer]),
+          ...(suite === "components" || suite === "cloudflare" ? [] : appServers),
+          ...(suite === "components" ? [] : [cloudflareServer, mcpServer]),
+        ],
 });
