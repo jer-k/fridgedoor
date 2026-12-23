@@ -1398,5 +1398,6 @@ test("counts skipped, missed and overdue slots only on their scheduled Month dat
   const carried = page.getByRole("list", { name: "Carried forward" });
   await expect(carried.getByRole("checkbox", { name: /overdue/ })).toBeEnabled();
   await expect(carried.getByRole("checkbox", { name: /outside/ })).toBeEnabled();
+  await expect(carried.getByRole("checkbox", { disabled: false })).toHaveCount(2);
   await expect(carried.getByRole("checkbox", { name: /missed/ })).toHaveCount(0);
 });
