@@ -4,6 +4,7 @@ import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
 import { test } from "../support/isolated-household.ts";
+import { settledClock } from "../support/settled-clock.ts";
 
 test.use({ hasTouch: true, locale: "en-US", timezoneId: "UTC" });
 
@@ -1236,19 +1237,7 @@ for (const mode of ["night-schedule", "screensaver"] as const) {
   }) => {
     await page.setViewportSize({ width: 1180, height: 820 });
     await keepHouseholdChangesAlive(page);
-    const reads = new Set<Request>();
-
-    page.on("request", (read) => {
-      if (read.method() === "GET" && /\/api\/(?!changes)/u.test(read.url())) reads.add(read);
-    });
-    page.on("requestfinished", (read) => reads.delete(read));
-    page.on("requestfailed", (read) => reads.delete(read));
-
-    const advance = async (ms: number) => {
-      await expect.poll(() => reads.size).toBe(0);
-      await page.clock.fastForward(ms);
-    };
-
+    const advance = settledClock(page);
     const id = crypto.randomUUID();
     await page.addInitScript((value) => localStorage.setItem("fridgedoor.display-id", value), id);
     const display = `${origin}/api/displays/${id}`;

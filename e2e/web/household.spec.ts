@@ -17,6 +17,7 @@ import { drag } from "../support/browser-interactions.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
+import { settledClock } from "../support/settled-clock.ts";
 
 async function addMember(page: Page, name: string, colour: string) {
   await page.getByRole("button", { name: "Add member" }).tap();
@@ -2540,13 +2541,14 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     const tasks = `${emptyHousehold}/tasks${search}`;
     const settings = `${emptyHousehold}/settings${search}`;
     const normal = `${emptyHousehold}/tasks?view=by-person`;
     await page.goto(`${emptyHousehold}/${search}`);
     await expect(page).toHaveURL(tasks);
     await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(tasks);
 
     await openPage(page, "Settings");
@@ -2557,12 +2559,12 @@ test.describe("Wall idle return", () => {
     await expect(preference(page)).toBeEnabled();
     await page.reload();
     await expect(preference(page)).toHaveAttribute("aria-checked", "true");
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(settings);
 
     await page.goto(normal);
     await expect(page.getByRole("heading", { name: "Tasks", level: 1 })).toBeVisible();
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(normal);
 
     await trackIdleDeadlines(page);
@@ -2573,7 +2575,7 @@ test.describe("Wall idle return", () => {
       await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(0);
     });
     await page.clock.runFor(500);
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
     await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
 
@@ -2584,7 +2586,7 @@ test.describe("Wall idle return", () => {
     await expect(preference(page)).toBeEnabled();
     await openPage(page, "Tasks");
     await expect(page).toHaveURL(tasks);
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(tasks);
   });
 
@@ -2592,6 +2594,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     await enable(page, emptyHousehold);
     const calendar = `${emptyHousehold}/calendar${search}&date=2026-12-04&calendarView=week&member=ada`;
     await page.addInitScript(() => {
@@ -2626,20 +2629,20 @@ test.describe("Wall idle return", () => {
 
     const picker = page.getByRole("dialog", { name: "Jump to date" });
     await expect(picker).toBeVisible();
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(calendar);
     await expect(picker).toBeVisible();
 
     await picker.getByRole("button", { name: "Cancel" }).press("Enter");
     await page.clock.runFor(500);
     await expect(picker).toHaveCount(0);
-    await page.clock.fastForward(idleMs - 1_000);
+    await advance(idleMs - 1_000);
     await expect(page).toHaveURL(calendar);
 
     await expect(jump).toBeFocused();
     await page.keyboard.press("Shift");
     await page.clock.runFor(500);
-    await page.clock.fastForward(idleMs - 1_500);
+    await advance(idleMs - 1_500);
     await expect(page).toHaveURL(calendar);
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
@@ -2650,6 +2653,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     await trackIdleDeadlines(page);
     await enable(page, emptyHousehold);
     const url = `${emptyHousehold}/meals${search}&date=2026-12-10`;
@@ -2659,7 +2663,7 @@ test.describe("Wall idle return", () => {
     const draft = page.getByRole("textbox", { name: "Dinner name" });
     await draft.fill("Leftovers");
     await expect(page.locator("[data-idle-zone]")).toHaveCount(0);
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(url);
     await expect(draft).toHaveValue("Leftovers");
     const deadlinesWhileOpen = await readIdleDeadlines(page);
@@ -2667,7 +2671,7 @@ test.describe("Wall idle return", () => {
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileOpen);
     await page.clock.runFor(500);
     await expect(add).toBeFocused();
-    await page.clock.fastForward(idleMs - 1_000);
+    await advance(idleMs - 1_000);
     await expect(page).toHaveURL(url);
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
@@ -2678,6 +2682,7 @@ test.describe("Wall idle return", () => {
     request,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     const listsUrl = `${emptyHousehold}/api/lists`;
 
     for (const [id, name] of [
@@ -2699,18 +2704,13 @@ test.describe("Wall idle return", () => {
     page.on("requestfinished", (read) => reads.delete(read));
     page.on("requestfailed", (read) => reads.delete(read));
 
-    const advanceIdle = async (ms: number) => {
-      await expect.poll(() => reads.size).toBe(0);
-      await page.clock.fastForward(ms);
-    };
-
     await page.goto(`${emptyHousehold}/lists${search}&list=groceries`);
     await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
     await page.getByRole("button", { name: "New list" }).press("Enter");
     const name = page.getByRole("textbox", { name: "List name" });
 
     await name.fill("Camping");
-    await advanceIdle(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(name).toHaveValue("Camping");
     await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
 
@@ -2721,7 +2721,7 @@ test.describe("Wall idle return", () => {
     await items.fill(pasted);
     await switcher.getByRole("link", { name: "Errands" }).press("Enter");
     await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
-    await advanceIdle(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page.getByRole("heading", { name: "Errands" })).toBeVisible();
     await switcher.getByRole("link", { name: "Groceries" }).press("Enter");
     await expect(items).toHaveValue(pasted);
@@ -2760,7 +2760,7 @@ test.describe("Wall idle return", () => {
     await expect(items).toHaveValue(pasted);
     await expect(discard).toBeVisible();
     await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
-    await advanceIdle(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(items).toHaveValue(pasted);
     await expect(discard).toHaveAccessibleDescription(/items may already be on the list/);
     await discard.press("Enter");
@@ -2772,7 +2772,7 @@ test.describe("Wall idle return", () => {
 
     await expect(page.locator("[data-idle-zone]")).toBeVisible();
     await page.clock.runFor(500);
-    await advanceIdle(idleMs - 1_000);
+    await advance(idleMs - 1_000);
     await expect(page.getByRole("heading", { name: "Groceries" })).toBeVisible();
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
@@ -2782,6 +2782,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     await trackIdleDeadlines(page);
     await enable(page, emptyHousehold);
     const tasks = `${emptyHousehold}/tasks${search}`;
@@ -2796,7 +2797,7 @@ test.describe("Wall idle return", () => {
     await views.press("Enter");
     const menu = page.getByRole("menu", { name: "Board view" });
     await expect(menu).toBeVisible();
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(tasks);
     await expect(menu).toBeVisible();
     await menu.press("Escape");
@@ -2807,14 +2808,14 @@ test.describe("Wall idle return", () => {
     const drawer = page.getByRole("dialog", { name: "Edit task" });
     const title = drawer.getByRole("textbox", { name: "Title" });
     await title.fill("Water the basil");
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(tasks);
     await expect(title).toHaveValue("Water the basil");
 
     await drawer.getByRole("button", { name: "Delete task" }).press("Enter");
     const confirmation = page.getByRole("alertdialog", { name: "Delete task?" });
     await expect(confirmation).toBeVisible();
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(tasks);
     await expect(confirmation).toBeVisible();
     await confirmation.getByRole("button", { name: "Cancel" }).press("Enter");
@@ -2832,7 +2833,7 @@ test.describe("Wall idle return", () => {
       await drawer.getByRole("button", { name: "Save task" }).press("Enter");
       await expect(drawer.getByRole("button", { name: "Saving…" })).toBeDisabled();
       await expect(page.locator("[data-idle-zone]")).toHaveCount(0);
-      await page.clock.fastForward(idleMs + 1_000);
+      await advance(idleMs + 1_000);
       await expect(page).toHaveURL(tasks);
       await expect(title).toHaveValue("Water the basil");
       deadlinesWhileHeld = await readIdleDeadlines(page);
@@ -2847,7 +2848,7 @@ test.describe("Wall idle return", () => {
     await expect(drawer).toHaveCount(0);
     await expect(basil).toBeFocused();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
-    await page.clock.fastForward(idleMs - 1_000);
+    await advance(idleMs - 1_000);
     await expect(page).toHaveURL(tasks);
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
@@ -2857,6 +2858,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     await trackIdleDeadlines(page);
     await enable(page, emptyHousehold);
     const tasks = `${emptyHousehold}/tasks${search}`;
@@ -2870,7 +2872,7 @@ test.describe("Wall idle return", () => {
     await expect(routine.getByRole("heading", { name: "Whose routine?" })).toBeVisible();
     await expect(idleZone).toBeVisible();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(0);
-    await page.clock.fastForward(idleMs + 1_000);
+    await advance(idleMs + 1_000);
     await expect(page).toHaveURL(today);
 
     await openPage(page, "Tasks");
@@ -2906,7 +2908,7 @@ test.describe("Wall idle return", () => {
     ).toBeEnabled();
     await expect(idleZone).toBeVisible();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
-    await page.clock.fastForward(idleMs - 1_000);
+    await advance(idleMs - 1_000);
     await expect(page).toHaveURL(tasks);
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(today);
@@ -2916,6 +2918,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     await trackIdleDeadlines(page);
     await enable(page, emptyHousehold);
     const tasks = `${emptyHousehold}/tasks${search}`;
@@ -2940,7 +2943,7 @@ test.describe("Wall idle return", () => {
       await expect(toggle).toBeDisabled();
       await page.clock.runFor(500);
       await expect(page.getByRole("menuitem", { name: "Skip" })).toHaveCount(0);
-      await page.clock.fastForward(idleMs + 1_000);
+      await advance(idleMs + 1_000);
       await expect(page).toHaveURL(tasks);
       await expect(idleZone).toHaveCount(0);
       deadlinesWhileHeld = await readIdleDeadlines(page);
@@ -2954,7 +2957,7 @@ test.describe("Wall idle return", () => {
       await expect(idleZone).toBeVisible();
       await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
     });
-    await page.clock.fastForward(idleMs - 1_000);
+    await advance(idleMs - 1_000);
     await expect(page).toHaveURL(tasks);
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today${search}`);
@@ -4155,6 +4158,7 @@ test.describe("Local event editor", () => {
     request,
     emptyHousehold,
   }) => {
+    const advance = settledClock(page);
     const time = Date.parse("2026-12-12T18:00:00Z");
     await page.clock.install({ time });
     await page.clock.pauseAt(time + 1_000);
@@ -4177,7 +4181,7 @@ test.describe("Local event editor", () => {
     const title = editor.getByRole("textbox", { name: "Title" });
     await title.fill("Pottery class");
     await expect(page.locator("[data-idle-zone]")).toHaveCount(0);
-    await page.clock.fastForward(121_000);
+    await advance(121_000);
     await expect(page).toHaveURL(calendar);
     await expect(editor).toBeVisible();
     await expect(title).toHaveValue("Pottery class");
@@ -4188,7 +4192,7 @@ test.describe("Local event editor", () => {
     await expect(editor).toHaveCount(0);
     await expect(add).toBeFocused();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileOpen);
-    await page.clock.fastForward(119_000);
+    await advance(119_000);
     await expect(page).toHaveURL(calendar);
     await page.clock.runFor(2_000);
     await expect(page).toHaveURL(`${emptyHousehold}/today?density=wall`);
