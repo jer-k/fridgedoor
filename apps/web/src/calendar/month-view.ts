@@ -351,7 +351,14 @@ export const MonthViewNoDeps = Html.component({
     const read = presentRead(result);
     const chores = h.queries.chores;
     const shown = h.props.showChores ? shownReadValue(chores) : undefined;
-    const progress = shown === undefined ? undefined : monthChores(shown);
+
+    const progress = !h.props.showChores
+      ? undefined
+      : shown === undefined
+        ? AsyncResult.isInitial(chores)
+          ? ("loading" as const)
+          : ("failed" as const)
+        : monthChores(shown);
 
     const occurrences =
       shownReadValue(result)?.filter(({ event }) => calendars.has(event.calendarId)) ?? [];
@@ -404,16 +411,11 @@ export const MonthViewNoDeps = Html.component({
             }),
           )
           .children(
-            AsyncResult.isInitial(chores) &&
-              h.p
-                .class("calendar-month-status")
-                .attr("role", "status")
-                .children("Loading chore counts…"),
             AsyncResult.isFailure(chores) &&
               Alert(h, {
                 tone: "warning",
                 message:
-                  progress === undefined
+                  progress === "failed"
                     ? "Couldn’t load chore counts."
                     : "Showing saved chore counts.",
                 action: Button(h, {

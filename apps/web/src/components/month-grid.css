@@ -330,20 +330,10 @@
     grid-column: span 4;
   }
 
-  .fd-month-grid[data-calendar-root][data-responsive-schedule] [data-part="day-number"] {
-    grid-template-columns: minmax(0, max-content) max-content;
-    column-gap: 0.25em;
-    align-items: baseline;
-  }
-
   .fd-month-grid[data-responsive-schedule] .fd-month-grid-date-weekday {
     display: block;
-    max-inline-size: 100%;
-    overflow: hidden;
     color: var(--fd-orchard-muted);
     font-size: 0.75em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .fd-month-grid[data-responsive-schedule] .fd-month-grid-date-count {
@@ -378,6 +368,18 @@
   font-weight: 650;
 }
 
+.fd-month-grid-chore-key {
+  display: grid;
+}
+
+.fd-month-grid-chore-key > span {
+  grid-area: 1/1;
+}
+
+.fd-month-grid-chore-key > [data-inactive] {
+  visibility: hidden;
+}
+
 .fd-month-grid-event-key {
   display: none;
 }
@@ -389,6 +391,23 @@
     border-radius: 1em;
     background: var(--fd-orchard-accent-surface);
   }
+
+  .fd-month-grid-date-count:empty {
+    visibility: hidden;
+    min-block-size: 1.2em;
+  }
+
+  .fd-month-grid-progress {
+    min-block-size: 1.2em;
+  }
+}
+
+@container fd-month (width < 11em) {
+  .fd-month-grid[data-responsive-schedule]
+    [data-part="day-cell"]:nth-last-child(n + 4)
+    .fd-month-grid-progress {
+    min-block-size: 2.4em;
+  }
 }
 
 .fd-month-grid-progress {
@@ -399,7 +418,7 @@
   color: var(--fd-orchard-accent);
   font-size: 0.8125em;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: proportional-nums;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }

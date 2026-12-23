@@ -1025,13 +1025,13 @@ test("counts scheduled slots in Month and opens the correct Agenda for a live up
   await expect(date).toHaveAccessibleDescription("0 of 5 chores done");
   await expect(date).toContainText("0/5");
   await expect(month.getByRole("button", { name: /March 15, 2032/ })).toHaveAccessibleDescription(
-    "",
+    "No events. No chores scheduled",
   );
   expect(reads[0]?.searchParams.get("from")).toBe("2032-02-29T05:00:00Z");
   expect(reads[0]?.searchParams.get("to")).toBe("2032-04-04T04:00:00Z");
   await page.getByRole("radio", { name: "Sam", exact: true }).click();
   const filtered = month.getByRole("button", { name: /March 14, 2032/ });
-  await expect(filtered).toHaveAccessibleDescription("0 of 3 chores done");
+  await expect(filtered).toHaveAccessibleDescription("No events. 0 of 3 chores done");
   await filtered.press("Enter");
   await expect(page.getByRole("radio", { name: "Agenda", exact: true })).toBeChecked();
   await expect(toggle).toBeChecked();
@@ -1039,18 +1039,18 @@ test("counts scheduled slots in Month and opens the correct Agenda for a live up
   await bins(page).tap();
   await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
   await page.getByRole("radio", { name: "Month", exact: true }).click();
-  await expect(filtered).toHaveAccessibleDescription("1 of 3 chores done");
+  await expect(filtered).toHaveAccessibleDescription("No events. 1 of 3 chores done");
   const peer = await page.context().newPage();
   await peer.goto(url + "&chores=show");
   await expect(bins(peer)).toBeChecked();
   await bins(peer).click();
-  await expect(filtered).toHaveAccessibleDescription("0 of 3 chores done");
+  await expect(filtered).toHaveAccessibleDescription("No events. 0 of 3 chores done");
   await peer.close();
   await page.getByRole("button", { name: "Next month" }).click();
   await expect(filtered).toHaveCount(0);
   await expect(month.getByText("0/3", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Previous month" }).click();
-  await expect(filtered).toHaveAccessibleDescription("0 of 3 chores done");
+  await expect(filtered).toHaveAccessibleDescription("No events. 0 of 3 chores done");
   await toggle.tap();
   await expect(filtered).toHaveAccessibleDescription("");
 });
@@ -1076,4 +1076,164 @@ test("keeps the Month date and appointment available when chore counts fail @pho
   await date.tap();
   await expect(page.getByText("Rehearsal", { exact: true })).toBeVisible();
   await expect(bins(page)).toBeVisible();
+});
+
+test("keeps a pressed Month date steady while mixed chore counts arrive @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+  browserName,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const api = emptyHousehold + "/api";
+
+  for (const [date, total, done] of [
+    ["2032-03-08", 22, 20],
+    ["2032-03-15", 12, 10],
+    ["2032-03-16", 1, 1],
+  ] as const) {
+    for (let i = 0; i < total; i++) {
+      const taskId = date + "-" + i;
+      await expect(
+        await request.post(api + "/tasks", {
+          data: {
+            id: taskId,
+            title: "Tidy " + i,
+            completion: "any",
+            assignees: [],
+            partsOfDay: [],
+            position: i,
+            schedule: OnceSchedule.make({ due: DateValue.make({ value: date }) }),
+          },
+        }),
+      ).toBeOK();
+
+      if (i < done)
+        await expect(
+          await request.put(api + "/task-completions?timeZone=America%2FNew_York", {
+            data: {
+              taskId,
+              occurrenceKey: "once",
+              partOfDay: null,
+              status: "done",
+              memberId: null,
+            },
+          }),
+        ).toBeOK();
+    }
+  }
+
+  await expect(
+    await request.post(api + "/calendars/home/events", {
+      data: {
+        event: {
+          calendarId: "home",
+          uid: "show",
+          title: "Show",
+          start: UtcValue.make({ value: "2032-03-17T14:00:00Z" }),
+        },
+        overrides: [],
+      },
+    }),
+  ).toBeOK();
+
+  const date = (n: number) =>
+    page.getByRole("button", { name: new RegExp("March " + n + ", 2032") });
+
+  for (const raised of [false, true]) {
+    const gate = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    await page.route("**/api/task-occurrences?*", async (route) => {
+      started.resolve();
+      await gate.promise;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto(url + "&calendarView=month&chores=show" + (raised ? "&density=wall" : ""));
+
+    if (raised) await page.addStyleTag({ content: "html {font-size:24px !important}" });
+
+    const lower = date(30);
+    const input = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+
+    try {
+      await started.promise;
+      await expect(date(17)).toHaveAccessibleName(/1 event/);
+      await page.evaluate(() => document.fonts.ready);
+      await lower.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const before = await lower.boundingBox();
+
+      if (!before) throw new Error("No March 30 target");
+
+      const point = {
+        x: before.x + before.width / 2,
+        y: before.y + (raised ? 6 : before.height - 5),
+      };
+
+      if (input)
+        await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      else {
+        await page.mouse.move(point.x, point.y);
+        await page.mouse.down();
+      }
+
+      await expect(page.getByText("Loading chores…", { exact: true })).toBeVisible();
+      expect(
+        await lower.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point),
+      ).toBe(true);
+      gate.resolve();
+      await expect(date(8)).toHaveAccessibleDescription("No events. 20 of 22 chores done");
+      await expect(date(15)).toHaveAccessibleDescription("No events. 10 of 12 chores done");
+      await expect(date(16)).toHaveAccessibleDescription("No events. 1 of 1 chore done");
+      await expect(date(17)).toHaveAccessibleDescription("No chores scheduled");
+      await expect(date(18)).toHaveAccessibleDescription("No events. No chores scheduled");
+      const after = await lower.boundingBox();
+
+      if (!after) throw new Error("March 30 target disappeared");
+      expect(Math.abs(before.y - after.y)).toBeLessThan(1);
+      expect(
+        await lower.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point),
+      ).toBe(true);
+
+      if (input)
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      else await page.mouse.up();
+      await expect(page.getByRole("radio", { name: "Agenda", exact: true })).toBeChecked();
+      await expect(page).toHaveURL(/date=2032-03-30/);
+    } finally {
+      gate.resolve();
+      await input?.detach();
+      await page.unroute("**/api/task-occurrences?*");
+    }
+  }
+
+  await page.goto(url + "&calendarView=month&density=wall");
+  await page.addStyleTag({ content: "html {font-size:24px !important}" });
+
+  for (const show of [false, true]) {
+    if (show) await page.getByRole("switch", { name: "Show chores" }).tap();
+
+    if (show) await expect(date(15)).toHaveAccessibleDescription("No events. 10 of 12 chores done");
+
+    if (show) {
+      const mixed = await date(15).getByText("10/12", { exact: true }).boundingBox();
+      const single = await date(16).getByText("1/1", { exact: true }).boundingBox();
+
+      if (mixed === null || single === null) throw new Error("Expected both chore fractions");
+      expect(Math.abs(mixed.y - single.y)).toBeLessThan(1);
+      expect(Math.abs(mixed.height - single.height)).toBeLessThan(1);
+      expect(mixed.width).toBeLessThanOrEqual((await date(15).boundingBox())?.width ?? 0);
+    }
+
+    const weekDay = date(16).getByText("Tue", { exact: true });
+    await expect(weekDay).toBeVisible();
+    expect(
+      await weekDay.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth + 1 &&
+          el.getBoundingClientRect().bottom <=
+            (el.nextElementSibling?.getBoundingClientRect().top ?? 0) + 1,
+      ),
+    ).toBe(true);
+  }
 });
