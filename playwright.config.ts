@@ -27,6 +27,10 @@ const staticWorkbenchSpec = "static-workbench.spec.ts";
 
 const calendarHarnessSpec = "calendar-providers.spec.ts";
 
+const calendarVerificationSpec = "calendar-verification.spec.ts";
+
+const calendarVerificationContracts = "calendar-verification-contract.spec.ts";
+
 /** App specs exercise the built app against a database. Component specs use the workbench. */
 const appSpecs = [
   calendarHarnessSpec,
@@ -101,8 +105,20 @@ const browserProjects: Project[] =
             ...(name === "phone portrait" && suite !== "calendar" && { testMatch: appSpecs }),
             testIgnore:
               suite === "components"
-                ? [...appSpecs, staticWorkbenchSpec, cloudflareSpec]
-                : [staticWorkbenchSpec, cloudflareSpec, ...calendarHarnessIgnore],
+                ? [
+                    ...appSpecs,
+                    staticWorkbenchSpec,
+                    cloudflareSpec,
+                    calendarVerificationSpec,
+                    calendarVerificationContracts,
+                  ]
+                : [
+                    staticWorkbenchSpec,
+                    cloudflareSpec,
+                    ...calendarHarnessIgnore,
+                    calendarVerificationContracts,
+                    ...(suite !== "calendar" ? [calendarVerificationSpec] : []),
+                  ],
             use: { browserName, viewport: { width, height }, hasTouch: true },
           })),
       );
@@ -151,6 +167,13 @@ const projects: Project[] =
 
         return grep === undefined ? [] : [{ ...project, grep }];
       });
+
+if (suite === "calendar") {
+  projects.push({
+    name: "calendar verification contracts",
+    testMatch: calendarVerificationContracts,
+  });
+}
 
 if (suite === "all" || suite === "components") {
   projects.push({
@@ -224,7 +247,9 @@ const mcpServer = {
 export default defineConfig({
   testDir: "./e2e",
   ...(suite === "app" && { testMatch: [...appSpecs, cloudflareSpec] }),
-  ...(suite === "calendar" && { testMatch: calendarHarnessSpec }),
+  ...(suite === "calendar" && {
+    testMatch: [calendarHarnessSpec, calendarVerificationSpec, calendarVerificationContracts],
+  }),
   fullyParallel: true,
   reporter: [["list"], ["html", { open: "never" }]],
   projects,

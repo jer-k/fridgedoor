@@ -37,6 +37,7 @@ export const actions = [
   "schedule",
   "read-validators",
   "restart",
+  "verify",
 ] as const;
 
 export type Action = (typeof actions)[number];
