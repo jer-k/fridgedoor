@@ -1140,10 +1140,15 @@ test("keeps a pressed Month date steady while mixed chore counts arrive @phone",
   const date = (n: number) =>
     page.getByRole("button", { name: new RegExp("March " + n + ", 2032") });
 
-  for (const raised of [false, true]) {
+  for (const [raised, eventsFirst] of [
+    [false, true],
+    [true, true],
+    [true, false],
+  ] as const) {
+    const pattern = eventsFirst ? "**/api/task-occurrences?*" : "**/api/occurrences?*";
     const gate = Promise.withResolvers<void>();
     const started = Promise.withResolvers<void>();
-    await page.route("**/api/task-occurrences?*", async (route) => {
+    await page.route(pattern, async (route) => {
       started.resolve();
       await gate.promise;
       await route.continue();
@@ -1158,7 +1163,14 @@ test("keeps a pressed Month date steady while mixed chore counts arrive @phone",
 
     try {
       await started.promise;
-      await expect(date(17)).toHaveAccessibleName(/1 event/);
+
+      if (eventsFirst) await expect(date(17)).toHaveAccessibleName(/1 event/);
+      else {
+        await expect(date(15)).toHaveAccessibleDescription("10 of 12 chores done");
+        await expect(date(17)).toHaveAccessibleDescription("No chores scheduled");
+        await expect(date(17)).not.toHaveAccessibleName(/event/);
+      }
+
       await page.evaluate(() => document.fonts.ready);
       await lower.evaluate((el) => el.scrollIntoView({ block: "center" }));
       const before = await lower.boundingBox();
@@ -1177,11 +1189,14 @@ test("keeps a pressed Month date steady while mixed chore counts arrive @phone",
         await page.mouse.down();
       }
 
-      await expect(page.getByText("Loading chores…", { exact: true })).toBeVisible();
+      await expect(
+        page.getByText(eventsFirst ? "Loading chores…" : "Loading events…", { exact: true }),
+      ).toBeVisible();
       expect(
         await lower.evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), point),
       ).toBe(true);
       gate.resolve();
+      await expect(date(17)).toHaveAccessibleName(/1 event/);
       await expect(date(8)).toHaveAccessibleDescription("No events. 20 of 22 chores done");
       await expect(date(15)).toHaveAccessibleDescription("No events. 10 of 12 chores done");
       await expect(date(16)).toHaveAccessibleDescription("No events. 1 of 1 chore done");
@@ -1203,7 +1218,7 @@ test("keeps a pressed Month date steady while mixed chore counts arrive @phone",
     } finally {
       gate.resolve();
       await input?.detach();
-      await page.unroute("**/api/task-occurrences?*");
+      await page.unroute(pattern);
     }
   }
 
@@ -1236,4 +1251,151 @@ test("keeps a pressed Month date steady while mixed chore counts arrive @phone",
       ),
     ).toBe(true);
   }
+});
+
+test("rejects a Month press that changes dates on a chore failure or recovery @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+  browserName,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.setViewportSize({ width: 320, height: 440 });
+  const input = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+  const retry = page.getByRole("button", { name: "Retry chores" });
+  const date = page.getByRole("button", { name: /March 16, 2032/ });
+  const pattern = "**/api/task-occurrences?*";
+
+  for (const recovery of [false, true]) {
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    let held = !recovery;
+
+    await page.route(pattern, async (route) => {
+      if (!held) return route.abort();
+      started.resolve();
+      await gate.promise;
+
+      return recovery ? route.continue() : route.abort();
+    });
+
+    try {
+      await page.goto(url + "&calendarView=month&chores=show");
+      await page.addStyleTag({ content: "* { overflow-anchor: none !important }" });
+
+      if (recovery) {
+        await expect(retry).toBeVisible();
+        held = true;
+        await retry.press("Enter");
+      }
+
+      await started.promise;
+      await expect(page.getByRole("button", { name: /March 14, 2032, 1 event/ })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+
+      const point = await date.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        window.scrollBy(0, rect.y + rect.height / 2 - 275);
+
+        return { x: rect.x + rect.width / 2, y: 275 };
+      });
+
+      const hit = () =>
+        page.evaluate(
+          (p) => document.elementFromPoint(p.x, p.y)?.closest("button")?.ariaLabel,
+          point,
+        );
+
+      expect(await hit()).toMatch(/March 16, 2032/);
+
+      if (input)
+        await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      else {
+        await page.mouse.move(point.x, point.y);
+        await page.mouse.down();
+      }
+
+      gate.resolve();
+
+      if (recovery) await expect(date).toHaveAccessibleDescription(/No chores scheduled/);
+      else await expect(retry).toBeVisible();
+
+      expect(await hit()).toMatch(/March (?!16,)\d+, 2032/);
+
+      if (input)
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      else await page.mouse.up();
+
+      await page.getByRole("button", { name: "Jump to date" }).tap();
+      await expect(page.getByRole("dialog", { name: "Jump to date" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("radio", { name: "Month", exact: true })).toBeChecked();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await date.getByText("16", { exact: true }).tap();
+      await expect(page.getByRole("radio", { name: "Agenda", exact: true })).toBeChecked();
+      await expect(page).toHaveURL(/date=2032-03-16/);
+    } finally {
+      gate.resolve();
+      await page.unroute(pattern);
+    }
+  }
+
+  await input?.detach();
+});
+
+test("counts skipped, missed and overdue slots only on their scheduled Month dates @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const api = emptyHousehold + "/api";
+  const due = DateValue.make({ value: "2020-03-11" });
+
+  for (const [id, schedule] of [
+    ["overdue", OnceSchedule.make({ due })],
+    ["skipped", OnceSchedule.make({ due })],
+    ["missed", RepeatingSchedule.make({ start: due, rrule: { freq: "DAILY", count: 2 } })],
+    ["outside", OnceSchedule.make({ due: DateValue.make({ value: "2020-01-01" }) })],
+  ] as const) {
+    await expect(
+      await request.post(api + "/tasks", {
+        data: {
+          id,
+          title: id,
+          completion: "any",
+          assignees: [],
+          partsOfDay: [],
+          position: 0,
+          schedule,
+        },
+      }),
+    ).toBeOK();
+  }
+
+  await expect(
+    await request.put(api + "/task-completions?timeZone=Pacific%2FHonolulu", {
+      data: {
+        taskId: "skipped",
+        occurrenceKey: "once",
+        partOfDay: null,
+        status: "skipped",
+        memberId: null,
+      },
+    }),
+  ).toBeOK();
+
+  await page.goto(emptyHousehold + "/calendar?calendarView=month&date=2020-03-11&chores=show");
+  await expect(page.getByRole("button", { name: /March 11, 2020/ })).toHaveAccessibleDescription(
+    "No events. 0 of 3 chores done",
+  );
+  await expect(page.getByRole("button", { name: /March 12, 2020/ })).toHaveAccessibleDescription(
+    "No events. 0 of 1 chore done",
+  );
+  await page.goto(emptyHousehold + "/calendar?calendarView=month&chores=show");
+  const today = page.getByRole("gridcell", { selected: true }).getByRole("button");
+  await expect(today).toHaveAccessibleDescription("No events. No chores scheduled");
+  await today.tap();
+  await expect(
+    page.getByRole("list", { name: "Carried forward" }).getByRole("checkbox"),
+  ).toHaveCount(2);
 });

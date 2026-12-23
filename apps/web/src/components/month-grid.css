@@ -368,15 +368,16 @@
   font-weight: 650;
 }
 
+.fd-month-grid-event-key[data-loading],
 .fd-month-grid-chore-key {
   display: grid;
 }
 
-.fd-month-grid-chore-key > span {
+.fd-month-grid-key > span > span {
   grid-area: 1/1;
 }
 
-.fd-month-grid-chore-key > [data-inactive] {
+.fd-month-grid-key [data-inactive] {
   visibility: hidden;
 }
 
@@ -386,7 +387,10 @@
 
 @container fd-month (width < 56em) {
   .fd-month-grid-event-key {
-    display: block;
+    display: grid;
+  }
+
+  .fd-month-grid-event-key > span {
     padding: 0.05em 0.45em;
     border-radius: 1em;
     background: var(--fd-orchard-accent-surface);

@@ -391,6 +391,7 @@ export const MonthViewNoDeps = Html.component({
     const restoreFocus = returnToMonth || (storedSelection !== null && selected === null);
 
     const monthId = h.id("month-view");
+    const choreFailure = AsyncResult.isFailure(chores);
 
     const root = h.div.class("calendar-month-view").attrs({
       id: monthId,
@@ -406,24 +407,25 @@ export const MonthViewNoDeps = Html.component({
         h.div
           .onMount(
             KeepPanelFocus({
-              controls: AsyncResult.isFailure(chores) ? ["retry"] : [],
+              controls: choreFailure ? ["retry"] : [],
               fallbackId: monthId,
             }),
           )
           .children(
-            AsyncResult.isFailure(chores) &&
-              Alert(h, {
-                tone: "warning",
-                message:
-                  progress === "failed"
-                    ? "Couldn’t load chore counts."
-                    : "Showing saved chore counts.",
-                action: Button(h, {
-                  label: "Retry chores",
-                  variant: "secondary",
-                  onPress: MonthViewMessage.RetriedChores(),
-                }),
+            Alert(h, {
+              tone: "warning",
+              live: true,
+              message: !choreFailure
+                ? undefined
+                : progress === "failed"
+                  ? "Couldn’t load chore counts."
+                  : "Showing saved chore counts.",
+              action: Button(h, {
+                label: "Retry chores",
+                variant: "secondary",
+                onPress: MonthViewMessage.RetriedChores(),
               }),
+            }),
           ),
       CalendarPager(h, {
         key: "months",
@@ -463,6 +465,7 @@ export const MonthViewNoDeps = Html.component({
             ...(active && {
               dayFocus: { day: date, ref: ActiveMonthDay },
               progress,
+              loadingEvents: AsyncResult.isInitial(result),
               detailTriggerId,
             }),
             responsiveSchedule: true,
@@ -470,7 +473,8 @@ export const MonthViewNoDeps = Html.component({
           });
         },
       }),
-      AsyncResult.isInitial(result) &&
+      !h.props.showChores &&
+        AsyncResult.isInitial(result) &&
         h.p.class("calendar-month-status").attr("role", "status").children("Loading events…"),
       read.state === "error" &&
         h.div

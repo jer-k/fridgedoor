@@ -15,6 +15,7 @@ import {
 } from "#components/calendar-details";
 import { DateNavigator } from "#components/date-navigator";
 import { CalendarChoresNoDeps, WriteCalendarChore } from "../calendar/calendar-chores.ts";
+import { GuardCompletionPress } from "../tasks/completion-press.ts";
 import { Button } from "#components/ui/button";
 import { Field } from "#components/ui/field";
 import { Switch } from "#components/ui/switch";
@@ -821,7 +822,9 @@ export const CalendarPageNoDeps = Html.component({
               fallbackId: "calendar-show-list",
             }),
           )
-        : schedule;
+        : showChores && calendarView === "month"
+          ? schedule.onMount(GuardCompletionPress({}))
+          : schedule;
 
     return h.section
       .class("calendar-page")

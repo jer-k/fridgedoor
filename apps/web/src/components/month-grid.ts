@@ -35,6 +35,7 @@ type MonthGridOptions<M> = View.Child.Options<MonthGridProps, MonthGridEvents, M
   /** Assign IDs to event buttons that open a dialog so the dialog can restore focus. */
   readonly detailTriggerId?: (day: string, occurrenceId: string) => string;
   readonly responsiveSchedule?: boolean;
+  readonly loadingEvents?: boolean;
   /** Completed and scheduled chore slots, keyed by the local due date. */
   readonly progress?:
     | ReadonlyMap<string, { readonly done: number; readonly total: number }>
@@ -54,6 +55,7 @@ export function renderMonthGrid<M>(
     dayFocus,
     detailTriggerId,
     responsiveSchedule,
+    loadingEvents,
     progress,
   }: MonthGridOptions<M>,
 ) {
@@ -104,6 +106,10 @@ export function renderMonthGrid<M>(
 
                   return dayCell(h.div.key(day)).children(
                     dayNumber(dayFocus?.day === day ? h.button.ref(dayFocus.ref) : h.button)
+                      .attr(
+                        "data-completion-action",
+                        progress !== undefined ? "day:" + day : undefined,
+                      )
                       .attr("aria-description", description)
                       .children(
                         responsiveSchedule &&
@@ -113,8 +119,7 @@ export function renderMonthGrid<M>(
                             .children(weekday),
                         h.span.class("fd-month-grid-date").children(label),
                         responsiveSchedule &&
-                          (eventCount !== undefined ||
-                            (progress !== undefined && calendar.occurrences.length > 0)) &&
+                          (eventCount !== undefined || progress !== undefined) &&
                           h.span
                             .class("fd-month-grid-date-count")
                             .attr("aria-hidden", "true")
@@ -142,6 +147,10 @@ export function renderMonthGrid<M>(
                         event(h.button.key(eventKey))
                           .attrs({
                             id: detailTriggerId?.(day, occurrenceId),
+                            "data-completion-action":
+                              progress !== undefined
+                                ? detailTriggerId?.(day, occurrenceId)
+                                : undefined,
                             "aria-haspopup": detailTriggerId === undefined ? undefined : "dialog",
                           })
                           .children(
@@ -165,7 +174,13 @@ export function renderMonthGrid<M>(
                               : title,
                           ),
                     ),
-                    overflow?.trigger(h.button).children(overflow.label),
+                    overflow
+                      ?.trigger(h.button)
+                      .attr(
+                        "data-completion-action",
+                        progress !== undefined ? "more:" + day : undefined,
+                      )
+                      .children(overflow.label),
                   );
                 },
               ),
@@ -181,15 +196,29 @@ export function renderMonthGrid<M>(
         .children(
           progress !== undefined
             ? h.div.class("fd-month-grid-key").children(
-                calendar.showEventCounts &&
-                  calendar.occurrences.length > 0 &&
-                  h.span.class("fd-month-grid-event-key").children("Events per day"),
+                h.span
+                  .class("fd-month-grid-event-key")
+                  .attr("role", "status")
+                  .attr("data-loading", loadingEvents ? "" : undefined)
+                  .children(
+                    h.span
+                      .attr(
+                        "data-inactive",
+                        calendar.showEventCounts && calendar.occurrences.length > 0
+                          ? undefined
+                          : "",
+                      )
+                      .children("Events per day"),
+                    h.span
+                      .attr("data-inactive", loadingEvents ? undefined : "")
+                      .children("Loading events…"),
+                  ),
                 h.span
                   .class("fd-month-grid-chore-key")
                   .attr("role", "status")
                   .children(
                     h.span
-                      .attr("data-inactive", progress === "loading" ? "" : undefined)
+                      .attr("data-inactive", counts === undefined ? "" : undefined)
                       .children("Chores done / total"),
                     h.span
                       .attr("data-inactive", progress !== "loading" ? "" : undefined)
