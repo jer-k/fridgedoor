@@ -83,6 +83,13 @@ if (matrix === "quick" && suite !== "app" && suite !== "components") {
   throw new Error("The quick matrix requires E2E_SUITE=app or components");
 }
 
+const calendarHarnessIgnore =
+  suite !== "calendar" &&
+  process.env["TEST_DATABASE_URL"] !== undefined &&
+  process.env["CALENDAR_HARNESS_POSTGRES_PORT"] === undefined
+    ? [calendarHarnessSpec]
+    : [];
+
 const browsers: ReadonlyArray<"chromium" | "webkit"> =
   !process.env["CI"] && process.env["PLAYWRIGHT_SKIP_WEBKIT"] === "1"
     ? ["chromium"]
@@ -100,7 +107,7 @@ const browserProjects: Project[] =
             testIgnore:
               suite === "components"
                 ? [...appSpecs, staticWorkbenchSpec, cloudflareSpec]
-                : [staticWorkbenchSpec, cloudflareSpec],
+                : [staticWorkbenchSpec, cloudflareSpec, ...calendarHarnessIgnore],
             use: { browserName, viewport: { width, height }, hasTouch: true },
           })),
       );

@@ -48,6 +48,7 @@ export function googleFixture() {
         status: "cancelled",
       });
     },
+    revise: () => put("delivery", titles.revised),
     fail: () => fake.failNext("/events", { status: 403 }),
     recover: () => {
       fake.expireSyncTokens();

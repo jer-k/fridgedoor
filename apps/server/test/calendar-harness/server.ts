@@ -1,41 +1,52 @@
 import { fakeClientId, fakeClientSecret } from "@fridgedoor/calendar/testing/google";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
-import { ConfigProvider, Context, Effect, Layer, Logger, Predicate, Queue, Redacted } from "effect";
+import {
+  ConfigProvider,
+  Context,
+  Effect,
+  Layer,
+  Logger,
+  Predicate,
+  Queue,
+  Redacted,
+  Schema,
+} from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import type { Serializable } from "node:child_process";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { apiLayer } from "../../src/api.ts";
 import { DatabaseLive } from "../../src/node/database.ts";
-import { NodeIcsFeedAliases } from "../../src/node/ics-feed-aliases.ts";
 import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
-import { nodePrivatePhotos } from "../../src/node/private-photos.ts";
 import { staticApp } from "../../src/node/static-app.ts";
 import { NodeSyncScheduler } from "../../src/node/sync-driver.ts";
+import { caldavFixture } from "./caldav.ts";
+import { icsFixture } from "./ics.ts";
 import { googleFixture } from "./google.ts";
-import { actions, type Action } from "./scenario.ts";
+import { actions, providers, type Action } from "./scenario.ts";
 
 const assets = staticApp(fileURLToPath(new URL("../../../web/dist/", import.meta.url)));
 
-const fixture = googleFixture();
+const provider = Schema.decodeUnknownSync(Schema.Literals(providers))(
+  process.env["CALENDAR_FIXTURE"],
+);
+
+const fixtures = { google: googleFixture, caldav: caldavFixture, ics: icsFixture };
+
+const fixture = fixtures[provider]();
 
 const app = HttpRouter.serve(Layer.merge(apiLayer(NodeSyncScheduler), assets), {
   disableListenLog: true,
 }).pipe(
-  Layer.provide([
-    DatabaseLive,
-    IcsFeedPolicyLive,
-    NodeIcsFeedAliases,
-    nodePrivatePhotos(),
-    fixture.layer,
-    Logger.layer([]),
-  ]),
+  Layer.provide([DatabaseLive, IcsFeedPolicyLive, fixture.layer, Logger.layer([])]),
   Layer.provide(
     ConfigProvider.layer(
       ConfigProvider.fromUnknown({
         DATABASE_URL: process.env["DATABASE_URL"],
-        GOOGLE_CLIENT_ID: fakeClientId,
-        GOOGLE_CLIENT_SECRET: Redacted.value(fakeClientSecret),
+        ...(provider === "google" && {
+          GOOGLE_CLIENT_ID: fakeClientId,
+          GOOGLE_CLIENT_SECRET: Redacted.value(fakeClientSecret),
+        }),
       }),
     ),
   ),

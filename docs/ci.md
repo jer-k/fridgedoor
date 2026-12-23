@@ -26,6 +26,8 @@ enough time for a failure report.
   workbench runs once. The workerd suite runs on Durable Object SQLite and
   Hyperdrive Postgres, including the ordered roster cases. The smoke starts
   both Workers and checks that an MCP write is visible through the app API.
+  The [calendar provider harness](calendar-provider-testing.md) runs in the SQLite
+  app matrix and has a standalone run for disposable Postgres.
 - The full E2E matrix runs nightly at 09:23 UTC and from **Actions → E2E →
   Run workflow**. It includes every supported project on both Node stores,
   all workbench sizes and both workerd stores. Use it before releases and

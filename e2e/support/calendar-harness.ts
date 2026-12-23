@@ -5,19 +5,23 @@ import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { actions, type Action } from "../../apps/server/test/calendar-harness/scenario.ts";
+import {
+  actions,
+  type Action,
+  type Provider,
+} from "../../apps/server/test/calendar-harness/scenario.ts";
 import { withIsolatedHouseholdDatabase } from "./isolated-household.ts";
 
 const Ready = Schema.Struct({
   port: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 })),
-  credential: Schema.String,
+  credential: Schema.optionalKey(Schema.String),
 });
 
 const readMessage = Schema.decodeUnknownSync(Schema.Union([Ready, Schema.Literals(actions)]));
 
 interface Harness {
   readonly origin: string;
-  readonly credential: string;
+  readonly credential: string | undefined;
   readonly apply: (action: Exclude<Action, "restart">) => Promise<void>;
   readonly restart: () => Promise<void>;
 }
@@ -34,9 +38,13 @@ function postgresUrl() {
   return `postgresql://fridgedoor_calendar_test@127.0.0.1:${port}/postgres`;
 }
 
-async function runHousehold(databaseUrl: string, use: (harness: Harness) => Promise<void>) {
+async function runHousehold(
+  databaseUrl: string,
+  provider: Provider,
+  use: (harness: Harness) => Promise<void>,
+) {
   const child = spawn(process.execPath, ["apps/server/test/calendar-harness/server.ts"], {
-    env: { NODE_ENV: "test", DATABASE_URL: databaseUrl },
+    env: { NODE_ENV: "test", DATABASE_URL: databaseUrl, CALENDAR_FIXTURE: provider },
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
 
@@ -105,15 +113,19 @@ async function runHousehold(databaseUrl: string, use: (harness: Harness) => Prom
   }
 }
 
-export const test = base.extend<{ calendarHarness: Harness }>({
-  calendarHarness: async ({ browserName: _browserName }, use) => {
+export const test = base.extend<{ calendarHarness: Harness; provider: Provider }>({
+  provider: ["google", { option: true }],
+  calendarHarness: async ({ provider }, use, info) => {
+    const pgUrl = postgresUrl();
+    info.annotations.push({
+      type: "database",
+      description: pgUrl === undefined ? "SQLite" : "Postgres",
+    });
     const directory = await mkdtemp(join(tmpdir(), "fridgedoor-calendar-"));
 
     try {
-      await withIsolatedHouseholdDatabase(
-        postgresUrl(),
-        join(directory, "household.sqlite"),
-        (url) => runHousehold(url, use),
+      await withIsolatedHouseholdDatabase(pgUrl, join(directory, "household.sqlite"), (url) =>
+        runHousehold(url, provider, use),
       );
     } finally {
       await rm(directory, { recursive: true, force: true });
