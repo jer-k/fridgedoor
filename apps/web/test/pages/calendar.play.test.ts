@@ -43,7 +43,7 @@ import { RefreshEventTravel, SaveEventTravel } from "../../src/calendar/event-tr
 import { JumpToDate } from "../../src/calendar/jump-to-date.ts";
 import { compactCalendarMedia } from "../../src/calendar/time-views.ts";
 import { ListTaskOccurrences } from "#queries/task-board";
-import { WriteCalendarChore } from "../../src/calendar/agenda-chores.ts";
+import { WriteCalendarChore } from "../../src/calendar/calendar-chores.ts";
 import { CalendarPageNoDeps, RefreshCalendar } from "../../src/pages/calendar.ts";
 import { AppRoute } from "../../src/routes.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";

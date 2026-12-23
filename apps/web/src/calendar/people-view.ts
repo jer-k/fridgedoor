@@ -2,6 +2,7 @@ import { agendaGroups, type LayoutItem } from "@fridgedoor/calendar/layout";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { StoredCalendar } from "@fridgedoor/domain/calendar";
 import type { Member } from "@fridgedoor/domain/members";
+import { repeatedCalendarTime } from "./calendar-time-zones.ts";
 import type { Html } from "effect/ui/html";
 import { DialogTrigger } from "effect/ui/kit";
 import "./people-view.css";
@@ -101,14 +102,6 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
     timeZone,
   });
 
-  const repeated = (value: Temporal.ZonedDateTime) => {
-    const local = value.toPlainDateTime();
-    const first = local.toZonedDateTime(timeZone, { disambiguation: "earlier" });
-    const last = local.toZonedDateTime(timeZone, { disambiguation: "later" });
-
-    return !first.equals(last);
-  };
-
   const time = ({ occurrence, continuesBefore, continuesAfter }: LayoutItem) => {
     if (!("startInstant" in occurrence))
       return continuesBefore || continuesAfter ? "All day · Continues" : "All day";
@@ -118,7 +111,8 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
     const end = Temporal.Instant.from(endInstant).toZonedDateTimeISO(timeZone);
 
     const clockPart = (instant: string, value: Temporal.ZonedDateTime) => {
-      const formatter = start.offset !== end.offset || repeated(value) ? offsetClock : clock;
+      const formatter =
+        start.offset !== end.offset || repeatedCalendarTime(value) ? offsetClock : clock;
 
       return h.time
         .class("calendar-people-clock")

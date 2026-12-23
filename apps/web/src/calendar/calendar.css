@@ -155,3 +155,24 @@
   gap: var(--fd-orchard-gap);
   align-items: start;
 }
+
+.calendar-chore-legend {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.calendar-chore-symbol {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+  background: var(--fd-orchard-accent);
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+}
+
+@media (forced-colors: active) {
+  .calendar-chore-symbol {
+    background: CanvasText;
+  }
+}
