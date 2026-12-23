@@ -31,17 +31,6 @@ const DateProps = Schema.Struct({
   disabled: Schema.Boolean,
 });
 
-const Model = Schema.Struct({ month: Schema.NullOr(Schema.DateTimeUtc) });
-
-const Message = UiSchema.TaggedEnum({
-  Closed: {},
-  RequestedMonth: { month: Schema.DateTimeUtc },
-  PickedDay: { date: Schema.DateTimeUtc },
-  CommittedText: { date: Schema.NullOr(Schema.DateTimeUtc) },
-});
-
-const Events = UiSchema.TaggedEnum({ Changed: { value: Schema.NullOr(Schema.String) } });
-
 /** The month to open on: the value's, else today's, moved inside the limits. */
 const openingMonth = (props: typeof DateProps.Type) => {
   const min = readDate(props.min);
@@ -55,28 +44,23 @@ const openingMonth = (props: typeof DateProps.Type) => {
   return firstOfMonth(date);
 };
 
-/**
- * Holds which month shows, and joins the picker box to the kit's parts. The
- * month is `null` until someone changes it, so the popup opens on the value's
- * month and stays there.
- */
+const Events = UiSchema.TaggedEnum({ Changed: { value: Schema.NullOr(Schema.String) } });
+
+const TextMessage = UiSchema.TaggedEnum({
+  CommittedText: { date: Schema.NullOr(Schema.DateTimeUtc) },
+});
+
+/** Joins the picker box to the kit's date field, and refuses dates outside the limits. */
 const DateInputState = Html.component({
   name: "DateInputState",
   props: DateProps,
-  model: Model,
-  message: Message,
+  model: Schema.Struct({}),
+  message: TextMessage,
   events: Events,
   restore: false,
 }).make({
-  init: () => ({ month: null }),
+  init: () => ({}),
   update: {
-    Closed: ($) => $.evolve({ month: null }),
-    RequestedMonth: ($, { month }) => $.evolve({ month }),
-    PickedDay: ($, { date }) => {
-      const value = DateTime.formatIsoDateUtc(date);
-
-      return value === $.props.value ? $.model : $.emit(Events.Changed({ value }));
-    },
     CommittedText: ($, { date }) => {
       const value = date === null ? null : DateTime.formatIsoDateUtc(date);
       const min = readDate($.props.min);
@@ -90,37 +74,67 @@ const DateInputState = Html.component({
       return outside ? $.model : $.emit(Events.Changed({ value }));
     },
   },
-  parts: (p, model) => {
-    const { disabled, locale } = p.props;
-    const value = readDate(p.props.value);
+  parts: (p) => {
+    const { disabled, locale, required } = p.props;
 
     return p.child(PickerState, {
       props: { disabled },
-      onEmit: { Closed: () => Message.Closed() },
+      onEmit: { Closed: () => undefined },
       parts: (picker) =>
         p.child(DateField, {
-          props: { value, locale, disabled, required: p.props.required },
-          onEmit: { Committed: ({ date }) => Message.CommittedText({ date }) },
-          parts: (field) =>
-            p.child(Calendar, {
-              props: {
-                value,
-                month: model.month ?? openingMonth(p.props),
-                today: DateTime.makeUnsafe(`${p.props.today}T00:00:00Z`),
-                min: readDate(p.props.min) ?? undefined,
-                max: readDate(p.props.max) ?? undefined,
-                locale,
-                disabled,
-              },
-              onEmit: {
-                Picked: ({ date }) => Message.PickedDay({ date }),
-                RequestedMonth: ({ month }) => Message.RequestedMonth({ month }),
-              },
-              parts: (calendar) => ({ picker, field, calendar }),
-            }),
+          props: { value: readDate(p.props.value), locale, disabled, required },
+          onEmit: { Committed: ({ date }) => TextMessage.CommittedText({ date }) },
+          parts: (field) => ({ picker, field }),
         }),
     });
   },
+});
+
+const MonthMessage = UiSchema.TaggedEnum({
+  RequestedMonth: { month: Schema.DateTimeUtc },
+  PickedDay: { date: Schema.DateTimeUtc },
+});
+
+/**
+ * Holds which month shows. Draw it inside the popup, so each opening starts on
+ * the value's month. The kit's Calendar takes a moment to follow a new month
+ * and drops focus that lands meanwhile, so it must not wait behind a closed
+ * popup while the value changes.
+ */
+const DateMonth = Html.component({
+  name: "DateMonth",
+  props: DateProps,
+  model: Schema.Struct({ month: Schema.DateTimeUtc }),
+  message: MonthMessage,
+  events: Events,
+  restore: false,
+}).make({
+  init: ({ props }) => ({ month: openingMonth(props) }),
+  update: {
+    RequestedMonth: ($, { month }) => $.evolve({ month }),
+    PickedDay: ($, { date }) => {
+      const value = DateTime.formatIsoDateUtc(date);
+
+      return value === $.props.value ? $.model : $.emit(Events.Changed({ value }));
+    },
+  },
+  parts: (p, model) =>
+    p.child(Calendar, {
+      props: {
+        value: readDate(p.props.value),
+        month: model.month,
+        today: DateTime.makeUnsafe(`${p.props.today}T00:00:00Z`),
+        min: readDate(p.props.min) ?? undefined,
+        max: readDate(p.props.max) ?? undefined,
+        locale: p.props.locale,
+        disabled: p.props.disabled,
+      },
+      onEmit: {
+        Picked: ({ date }) => MonthMessage.PickedDay({ date }),
+        RequestedMonth: ({ month }) => MonthMessage.RequestedMonth({ month }),
+      },
+      parts: (calendar) => calendar,
+    }),
 });
 
 /**
@@ -225,13 +239,13 @@ const dayLook = (state: {
   return `${ring} cursor-pointer bg-transparent hover:bg-fill active:bg-fill-hover focus-visible:outline-offset-0 ${ink}`;
 };
 
-const view = <M>(
+const monthView = <M>(
   h: Html.H<M>,
   options: DateInputOptions<M>,
-  parts: Component.Headless.Parts<typeof DateInputState>,
+  picker: Component.Headless.Parts<typeof PickerState>,
+  calendar: Component.Headless.Parts<typeof DateMonth>,
 ): View.Content<M> => {
-  const { field, locale, max, min, today, value } = options;
-  const { calendar, picker } = parts;
+  const { locale, max, min, today, value } = options;
   const [month] = calendar.months;
   const shown = DateTime.formatIsoDateUtc(month.month).slice(0, 7);
   const number = new Intl.NumberFormat(locale);
@@ -244,7 +258,7 @@ const view = <M>(
       .attr("aria-label", label)
       .children(h.span.class("flex rtl:-scale-x-100").children(Icon(h, { icon, size: 1.25 })));
 
-  const grid = calendar.root(h.div.class("fd-date-calendar")).children(
+  return calendar.root(h.div.class("fd-date-calendar")).children(
     h.div
       .class("flex items-center justify-between gap-1")
       .children(
@@ -299,15 +313,6 @@ const view = <M>(
       ),
     ),
   );
-
-  return PickerBox(h, {
-    field,
-    picker,
-    input: (builder) => View.build(parts.field.input(picker.box(field.part(builder))), []),
-    icon: calendarIcon,
-    buttonName: `Choose date for ${field.label}`,
-    children: [h.div.onMount(TrackMonthSteps()).children(grid)],
-  });
 };
 
 /**
@@ -318,10 +323,32 @@ const view = <M>(
  */
 export const DateInput = <M>(h: Html.H<M>, options: DateInputOptions<M>): View.Node<M> => {
   const { field, locale, max, min, required, today, value } = options;
+  const props = { value, today, min, max, required, locale, disabled: field.disabled };
+
+  const onEmit = {
+    Changed: (event: { readonly value: string | null }) => options.onChange(event.value),
+  };
 
   return DateInputState(h, {
-    props: { value, today, min, max, required, locale, disabled: field.disabled },
-    onEmit: { Changed: (event) => options.onChange(event.value) },
-    view: (parts) => view(h, options, parts),
+    props,
+    onEmit,
+    view: (parts) =>
+      PickerBox(h, {
+        field,
+        picker: parts.picker,
+        input: (builder) =>
+          View.build(parts.field.input(parts.picker.box(field.part(builder))), []),
+        icon: calendarIcon,
+        buttonName: `Choose date for ${field.label}`,
+        children: [
+          h.div.onMount(TrackMonthSteps()).children(
+            DateMonth(h, {
+              props,
+              onEmit,
+              view: (calendar) => monthView(h, options, parts.picker, calendar),
+            }),
+          ),
+        ],
+      }),
   });
 };
