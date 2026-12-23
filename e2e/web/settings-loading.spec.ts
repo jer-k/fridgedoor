@@ -229,3 +229,64 @@ test("draws the cards as soon as the reads answer, and at once when they are cac
   await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute("data-placeholder-seen");
 });
+
+/** Record where "Review stars" is in every frame it is drawn in, from the first one. */
+async function recordReviewStars(page: Page) {
+  await page.addInitScript(() => {
+    const places: number[] = [];
+    Object.assign(window, { reviewStarsPlaces: places });
+
+    const sample = () => {
+      const button = [...document.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Review stars",
+      );
+
+      if (button?.checkVisibility()) {
+        places.push(Math.round(button.getBoundingClientRect().top + scrollY));
+      }
+
+      requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
+  });
+
+  return () => page.evaluate<number[]>("window.reviewStarsPlaces");
+}
+
+for (const last of [undefined, ...Object.keys(reads)] as const) {
+  const order = last === undefined ? "all reads answer together" : `the ${last} answers last`;
+
+  test(`never moves Review stars on a slow device when ${order}`, async ({
+    page,
+    browserName,
+    emptyHousehold: origin,
+  }) => {
+    test.skip(browserName !== "chromium", "Requires CPU throttling over CDP");
+    test.slow();
+    await addMembers(page, origin);
+    const places = await recordReviewStars(page);
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+
+    const held = await Promise.all(
+      Object.entries(reads).map(async ([name, path]) =>
+        name === last ? await hold(page, origin, path) : undefined,
+      ),
+    );
+
+    await page.goto(`${origin}/settings`);
+
+    if (last !== undefined) {
+      await expect(loading(page)).toHaveCount(1, { timeout: 20_000 });
+      await Promise.all(held.map((read) => read?.release()));
+    }
+
+    await expect(reviewStars(page)).toBeVisible({ timeout: 20_000 });
+    await householdCardsLoaded(page);
+    const until = (await places()).length + 30;
+    await expect.poll(async () => (await places()).length).toBeGreaterThan(until);
+
+    expect([...new Set(await places())]).toHaveLength(1);
+  });
+}

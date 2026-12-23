@@ -141,6 +141,7 @@ export const SettingsPageNoDeps = Html.component({
     const access = h.queries.access;
     const mode = Option.getOrNull(AsyncResult.value(access))?.mode;
     const localEditors = mode === "demo" || mode === "disabled";
+    const members = Option.getOrUndefined(AsyncResult.value(h.queries.members));
 
     const cards =
       householdCards === "waiting"
@@ -198,7 +199,9 @@ export const SettingsPageNoDeps = Html.component({
           .class("settings-household-cards")
           .attr("hidden", cards === "drawn" ? undefined : "")
           .children(
-            HouseholdSettings(h, { props: { live: false } }),
+            HouseholdSettings(h, {
+              props: { live: false, ...(members !== undefined && { members }) },
+            }),
             HouseholdTimeZoneSettings(h, { props: h.props.householdTimeZone }),
           ),
       h.div

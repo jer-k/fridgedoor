@@ -28,6 +28,7 @@ test("keeps phone navigation links separate and clears the end of the page @phon
     "page",
   );
   const footer = page.getByText(/^App version /);
+  await expect(footer).toBeVisible();
 
   for (const [width, height, columns, fontSize, wall] of [
     [320, 568, 3, 16],

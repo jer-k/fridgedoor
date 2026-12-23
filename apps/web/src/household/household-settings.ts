@@ -185,9 +185,16 @@ const Draft = Schema.Struct({
   colour: Schema.String,
 });
 
+/**
+ * `members` is the list a page already holds. The card shows it until its own
+ * read answers, so it is drawn at its full height from the first frame.
+ */
 export const HouseholdSettingsNoDeps = Html.component({
   name: "HouseholdSettings",
-  props: Schema.Struct({ live: Schema.Boolean }),
+  props: Schema.Struct({
+    live: Schema.Boolean,
+    members: Schema.optionalKey(Schema.Array(Member)),
+  }),
   model: Schema.Struct({
     live: Schema.Boolean,
     draft: Schema.NullOr(Draft),
@@ -281,9 +288,14 @@ export const HouseholdSettingsNoDeps = Html.component({
   view: (h, { draft, confirming, busy, error }) => {
     const original = draft?.original;
 
+    const members =
+      AsyncResult.isInitial(h.queries.members) && h.props.members !== undefined
+        ? AsyncResult.success(h.props.members)
+        : h.queries.members;
+
     return h.section.class("settings-panel").children(
       h.h2("Household"),
-      AsyncResult.match(h.queries.members, {
+      AsyncResult.match(members, {
         onInitial: () => h.p.attr("role", "status").children("Loading members…"),
         onFailure: () => h.p.attr("role", "alert").children("Couldn’t load household members."),
         onSuccess: ({ value }) =>

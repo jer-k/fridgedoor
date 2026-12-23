@@ -543,6 +543,8 @@ for (const removal of ["completion", "opt-out"] as const) {
     const { id, ...settings } = await response.json();
     await captureRelease(page);
     await page.goto(origin + "/tasks");
+    const underneath = page.getByRole("tab", { name: "My routine", exact: true });
+    await expect(underneath).toBeVisible();
     const action = dismiss(page, "Feed the cat");
     await action.tap({ trial: true });
     const box = await action.boundingBox();
@@ -577,7 +579,6 @@ for (const removal of ["completion", "opt-out"] as const) {
           }),
         ).toBeOK();
       await expect(action).toHaveCount(0);
-      const underneath = page.getByRole("tab", { name: "My routine", exact: true });
       expect(
         await page.evaluate(
           ({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent,
