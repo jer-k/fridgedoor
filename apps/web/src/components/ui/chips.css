@@ -1,0 +1,33 @@
+@layer utilities {
+  .fd-ui-chip {
+    border-radius: calc(var(--fd-orchard-target-size) / 2);
+    transition-property: scale, background-color, border-color, color;
+  }
+
+  .fd-ui-chips:has(:focus-visible) .fd-ui-chip {
+    transition-duration: 0s;
+  }
+
+  @media (forced-colors: active) {
+    .fd-ui-chip[aria-checked="true"] {
+      border-color: Highlight;
+      background-color: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
+
+    .fd-ui-chip[aria-checked="true"]:disabled {
+      border-color: GrayText;
+      background-color: GrayText;
+      color: Canvas;
+    }
+
+    .fd-ui-chip[aria-checked="false"]:disabled {
+      border-color: GrayText;
+    }
+
+    .fd-ui-chip .fd-ui-avatar {
+      forced-color-adjust: auto;
+    }
+  }
+}
