@@ -67,6 +67,40 @@ async function household(request: APIRequestContext, origin: string) {
 
 const bins = (page: Page) => page.getByRole("checkbox", { name: /Take out recycling/ });
 
+test("aligns the Show chores label with its switch in both densities @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+
+  for (const density of ["standard", "wall"]) {
+    await page.goto(density === "wall" ? url + "&density=wall" : url);
+    const toggle = page.getByRole("switch", { name: "Show chores" });
+    const label = page.getByText("Show chores", { exact: true });
+    await expect(page.getByText("Rehearsal", { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(() =>
+        label.evaluate((el) => {
+          if (!(el instanceof HTMLLabelElement) || !el.control) return null;
+          const words = el.getBoundingClientRect();
+          const button = el.control.getBoundingClientRect();
+
+          return [
+            Math.round(words.height),
+            Math.round(Math.abs(words.y + words.height / 2 - button.y - button.height / 2)),
+          ];
+        }),
+      )
+      .toEqual([density === "wall" ? 56 : 44, 0]);
+    await label.tap();
+    await expect(toggle).toBeChecked();
+    await toggle.tap();
+    await expect(toggle).not.toBeChecked();
+  }
+});
+
 test("opts into scheduled chores and checks the right part and person across reload @phone @pg", async ({
   page,
   request,

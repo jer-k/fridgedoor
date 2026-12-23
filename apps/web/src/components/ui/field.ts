@@ -9,7 +9,7 @@ const root = "relative m-0 box-border grid min-w-0 grid-cols-1 content-start gap
 
 const stack = "grid min-w-0 grid-cols-1 gap-1.5";
 
-const name = "m-0 box-border block min-w-0 p-0 text-start text-body font-semibold wrap-anywhere";
+const name = "m-0 box-border block min-w-0 text-start text-body font-semibold wrap-anywhere";
 
 const row = "relative m-0 box-border flex min-w-0 items-start font-sans";
 
@@ -124,7 +124,7 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
         name,
         disabled ? "text-muted" : "text-ink",
         labelHidden === true && "sr-only",
-        "justify-self-start",
+        "justify-self-start p-0",
       ]
         .filter(Boolean)
         .join(" ");
@@ -197,8 +197,8 @@ export const Field = <M, R = never>(h: Html.H<M>, options: FieldOptions<M, R>): 
           name,
           disabled ? "text-muted" : "cursor-pointer text-ink",
           labelHidden === true
-            ? "sr-only"
-            : "fd-field-row-label w-full touch-manipulation select-none tap-transparent",
+            ? "sr-only p-0"
+            : "fd-field-row-label w-full px-0 touch-manipulation select-none tap-transparent",
           labelHidden !== true && noted && "fd-field-row-label--noted",
         ]
           .filter(Boolean)
