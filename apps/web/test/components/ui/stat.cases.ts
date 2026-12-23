@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
+import { Card } from "../../../src/components/ui/card.ts";
 import { Stat, type StatOptions } from "../../../src/components/ui/stat.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./stat.cases.css";
@@ -19,9 +20,7 @@ const Item = Schema.Struct({
 const cards = <M>(h: Html.H<M>, items: ReadonlyArray<StatOptions>) =>
   h.div
     .class("fd-stat-cards")
-    .children(
-      items.map((item) => h.div.key(item.label).class("fd-stat-card").children(Stat(h, item))),
-    );
+    .children(items.map((item) => Card(h, { children: [Stat(h, item)] })));
 
 export const StatExample = Html.component({
   name: "StatExample",

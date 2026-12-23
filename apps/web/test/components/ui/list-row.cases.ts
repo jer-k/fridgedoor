@@ -2,10 +2,13 @@ import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
+import { Avatar } from "../../../src/components/ui/avatar.ts";
+import { Badge, type BadgeTone } from "../../../src/components/ui/badge.ts";
 import { Button } from "../../../src/components/ui/button.ts";
+import { Card } from "../../../src/components/ui/card.ts";
+import { Checkbox } from "../../../src/components/ui/checkbox.ts";
 import { Icon } from "../../../src/components/ui/icon.ts";
 import { calendar } from "../../../src/components/ui/icons/calendar.ts";
-import { check } from "../../../src/components/ui/icons/check.ts";
 import { List, ListRow } from "../../../src/components/ui/list-row.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./list-row.cases.css";
@@ -30,23 +33,22 @@ const scenarios = ["plain", "adorned", "pressable", "single", "long", "wide", "t
 /** The situations a list row is drawn in. */
 export const listScenarios: ReadonlyArray<(typeof scenarios)[number]> = scenarios;
 
-const checkbox = (h: Html.H<typeof Message.Type>, id: string, name: string, state: State) => {
-  const checked = state.done.includes(id);
+const checkbox = (
+  h: Html.H<typeof Message.Type>,
+  id: string,
+  name: string,
+  state: State,
+  key = id,
+) =>
+  Checkbox(h, {
+    key,
+    label: `Done: ${name}`,
+    checked: state.done.includes(id),
+    onToggle: () => Message.ToggledChore({ id }),
+  });
 
-  return h.button
-    .class("fd-list-check")
-    .attrs({
-      type: "button",
-      role: "checkbox",
-      "aria-checked": checked ? "true" : "false",
-      "aria-label": `Done: ${name}`,
-    })
-    .on("click", Message.ToggledChore({ id }))
-    .children(checked && Icon(h, { icon: check }));
-};
-
-const badge = (h: Html.H<typeof Message.Type>, text: string, late = false) =>
-  h.span.class(late ? "fd-list-badge fd-list-badge--late" : "fd-list-badge").children(text);
+const badge = (h: Html.H<typeof Message.Type>, label: string, tone: BadgeTone = "accent") =>
+  Badge(h, { label, tone });
 
 const rows = (
   h: Html.H<typeof Message.Type>,
@@ -68,7 +70,7 @@ const rows = (
           key: "kit",
           title: "Kit",
           detail: "3 chores today",
-          leading: h.span.class("fd-list-avatar").attr("aria-hidden", "true").children("K"),
+          leading: Avatar(h, { name: "Kit", size: "small", decorative: true }),
           trailing: badge(h, "Done"),
         }),
         ListRow(h, {
@@ -76,7 +78,7 @@ const rows = (
           title: "Dentist",
           detail: "Friday · 9:15 AM",
           leading: Icon(h, { icon: calendar, size: 1.5 }),
-          trailing: badge(h, "Late", true),
+          trailing: badge(h, "Late", "warning"),
         }),
       ];
     case "pressable":
@@ -107,7 +109,7 @@ const rows = (
           title: "Take the recycling and the food scraps out to the kerb before the truck comes",
           detail: "Kit, Alex and Grandma Josephine · Every other Thursday evening before 8:00 PM",
           leading: checkbox(h, "long", "Take the recycling out", state),
-          trailing: badge(h, "Late", true),
+          trailing: badge(h, "Late", "warning"),
           onPress: open("long"),
         }),
         ListRow(h, {
@@ -146,15 +148,15 @@ const rows = (
           key: "bag",
           title: "Pack school bag",
           detail: "Kit · Morning",
-          leading: checkbox(h, "bag", "Pack school bag", state),
+          leading: checkbox(h, "bag", "Pack school bag", state, "tonight-bag"),
           trailing: badge(h, "Done"),
         }),
         ListRow(h, {
           key: "table",
           title: "Set the table",
           detail: "Kit · Evening",
-          leading: checkbox(h, "table", "Set the table", state),
-          trailing: badge(h, "Late", true),
+          leading: checkbox(h, "table", "Set the table", state, "tonight-table"),
+          trailing: badge(h, "Late", "warning"),
         }),
       ];
   }
@@ -166,14 +168,18 @@ const card = (
   state: State,
   narrow: boolean,
 ) =>
-  h.section
+  h.div
     .key(scenario)
-    .class(narrow ? "fd-list-card fd-list-card--narrow" : "fd-list-card")
+    .class(narrow ? "fd-list-frame fd-list-frame--narrow" : "fd-list-frame")
     .children(
-      scenario === "tonight" && h.h3.class("fd-list-card__heading").children("Tonight"),
-      List(h, {
-        label: scenario === "tonight" ? "Tonight's chores" : `${scenario} rows`,
-        children: rows(h, scenario, state),
+      Card(h, {
+        children: [
+          scenario === "tonight" && h.h3.class("fd-list-heading").children("Tonight"),
+          List(h, {
+            label: scenario === "tonight" ? "Tonight's chores" : `${scenario} rows`,
+            children: rows(h, scenario, state),
+          }),
+        ],
       }),
     );
 

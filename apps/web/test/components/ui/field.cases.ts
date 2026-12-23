@@ -1,11 +1,14 @@
 import { Schema } from "effect";
 import { UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Checkbox, CheckboxGroup, Input, RadioGroup, Select, Switch } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
-import { Field, type FieldControl, type FieldText } from "../../../src/components/ui/field.ts";
-import { Icon } from "../../../src/components/ui/icon.ts";
-import { chevronDown } from "../../../src/components/ui/icons/chevron-down.ts";
+import { Checkbox, CheckboxGroup } from "../../../src/components/ui/checkbox.ts";
+import { Field, type FieldText } from "../../../src/components/ui/field.ts";
+import { Input } from "../../../src/components/ui/input.ts";
+import { RadioCards } from "../../../src/components/ui/radio-cards.ts";
+import { Select } from "../../../src/components/ui/select.ts";
+import { Switch } from "../../../src/components/ui/switch.ts";
+import { Textarea } from "../../../src/components/ui/textarea.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./field.cases.css";
 
@@ -15,8 +18,6 @@ const Message = UiSchema.TaggedEnum({
   UpdatedDays: { value: Schema.Array(Schema.String) },
   PickedCook: { value: Schema.String },
   PickedRepeat: { value: Schema.String },
-  OpenedRepeat: {},
-  ClosedRepeat: {},
   ToggledRemind: { checked: Schema.Boolean },
   ToggledPacked: { checked: Schema.Boolean },
 });
@@ -29,7 +30,6 @@ const model = Schema.Struct({
   days: Schema.Array(Schema.String),
   cook: Schema.NullOr(Schema.String),
   repeat: Schema.NullOr(Schema.String),
-  open: Schema.Boolean,
   remind: Schema.Boolean,
   packed: Schema.Boolean,
   toggles: Schema.Int,
@@ -43,7 +43,6 @@ const init = (): Model => ({
   days: ["Monday"],
   cook: "Kit",
   repeat: "Every week",
-  open: false,
   remind: true,
   packed: false,
   toggles: 0,
@@ -63,21 +62,14 @@ type Fixture = (typeof fixtures)[number];
 
 type Text = Omit<FieldText, "key"> & { readonly key?: string };
 
-const days = ["Monday", "Wednesday", "Friday"];
+const days = ["Monday", "Wednesday", "Friday"].map((value) => ({ value, label: value }));
 
-const cooks = ["Kit", "Sam"];
+const cooks = ["Kit", "Sam"].map((value) => ({ value, label: value }));
 
 const repeats = ["Never", "Every week", "Every other week"].map((value) => ({
   value,
   label: value,
 }));
-
-const textInput = (h: Html.H<Message>, value: string, field: FieldControl) =>
-  Input(h, {
-    element: field.part(h.input.class("fd-field-fixture__input")),
-    props: { value },
-    onUpdate: ({ value }) => Message.UpdatedName({ value }),
-  });
 
 const draw = (
   h: Html.H<Message>,
@@ -89,7 +81,12 @@ const draw = (
     return Field(h, {
       ...text,
       key,
-      control: (field) => textInput(h, values.name, field),
+      control: (field) =>
+        Input(h, {
+          field,
+          value: values.name,
+          onInput: (value) => Message.UpdatedName({ value }),
+        }),
     });
   }
 
@@ -98,11 +95,11 @@ const draw = (
       ...text,
       key,
       control: (field) =>
-        field
-          .part(h.textarea.class("fd-field-fixture__input"))
-          .attr("rows", "3")
-          .value(values.notes)
-          .on("input", ({ value }) => Message.UpdatedNotes({ value })),
+        Textarea(h, {
+          field,
+          value: values.notes,
+          onInput: (value) => Message.UpdatedNotes({ value }),
+        }),
     });
   }
 
@@ -113,27 +110,10 @@ const draw = (
       kind: "group",
       control: (field) =>
         CheckboxGroup(h, {
-          props: { value: values.days, disabled: field.disabled },
-          onEmit: { Updated: ({ value }) => Message.UpdatedDays({ value }) },
-          view: (group) =>
-            group.root(field.group(h.div.class("fd-field-fixture__choices"))).children(
-              days.map((day) =>
-                h.label
-                  .key(day)
-                  .class("fd-field-fixture__choice")
-                  .children(
-                    Checkbox(h, {
-                      key: day,
-                      props: { value: day, disabled: field.disabled },
-                      view: (checkbox) =>
-                        checkbox
-                          .root(field.part(h.button.class("fd-field-fixture__box")))
-                          .children(checkbox.indicator(h.span.class("fd-field-fixture__mark"))),
-                    }),
-                    day,
-                  ),
-              ),
-            ),
+          field,
+          value: values.days,
+          options: days,
+          onChange: (value) => Message.UpdatedDays({ value }),
         }),
     });
   }
@@ -144,38 +124,11 @@ const draw = (
       key,
       kind: "group",
       control: (field) =>
-        RadioGroup(h, {
-          props: {
-            value: values.cook,
-            items: cooks.map((value) => ({ value })),
-            disabled: field.disabled,
-            invalid: field.invalid,
-          },
-          onEmit: { Picked: ({ value }) => Message.PickedCook({ value }) },
-          view: (group) =>
-            group.root(field.group(h.div.class("fd-field-fixture__choices"))).children(
-              cooks.map((cook) =>
-                h.label
-                  .key(cook)
-                  .class("fd-field-fixture__choice")
-                  .children(
-                    group
-                      .radio({
-                        element: field.part(
-                          h.button.class("fd-field-fixture__box fd-field-fixture__box--round"),
-                        ),
-                        value: cook,
-                      })
-                      .children(
-                        group.indicator({
-                          element: h.span.class("fd-field-fixture__mark"),
-                          value: cook,
-                        }),
-                      ),
-                    cook,
-                  ),
-              ),
-            ),
+        RadioCards(h, {
+          field,
+          value: values.cook,
+          options: cooks,
+          onSelect: (value) => Message.PickedCook({ value }),
         }),
     });
   }
@@ -187,12 +140,9 @@ const draw = (
       kind: "switch",
       control: (field) =>
         Switch(h, {
-          props: { checked: values.remind, disabled: field.disabled },
-          onToggle: ({ checked }) => Message.ToggledRemind({ checked }),
-          view: (parts) =>
-            parts
-              .root(field.part(h.button.class("fd-field-fixture__switch")))
-              .children(parts.thumb(h.span.class("fd-field-fixture__thumb"))),
+          field,
+          checked: values.remind,
+          onToggle: (checked) => Message.ToggledRemind({ checked }),
         }),
     });
   }
@@ -205,12 +155,9 @@ const draw = (
       control: (field) =>
         Checkbox(h, {
           key: "box",
-          props: { checked: values.packed, disabled: field.disabled },
-          onEmit: { Toggled: ({ checked }) => Message.ToggledPacked({ checked }) },
-          view: (checkbox) =>
-            checkbox
-              .root(field.part(h.button.class("fd-field-fixture__box")))
-              .children(checkbox.indicator(h.span.class("fd-field-fixture__mark"))),
+          field,
+          checked: values.packed,
+          onToggle: (checked) => Message.ToggledPacked({ checked }),
         }),
     });
   }
@@ -221,43 +168,10 @@ const draw = (
     kind: "popup",
     control: (field) =>
       Select(h, {
-        props: {
-          open: values.open,
-          value: values.repeat,
-          items: repeats,
-          disabled: field.disabled,
-          alignItemWithTrigger: false,
-        },
-        onEmit: {
-          RequestedOpen: () => Message.OpenedRepeat(),
-          RequestedClose: () => Message.ClosedRepeat(),
-          Picked: ({ value }) => Message.PickedRepeat({ value: String(value) }),
-          Settled: () => undefined,
-        },
-        view: (select) =>
-          field.labelled(select.label, () => [
-            select
-              .trigger(field.part(h.button.class("fd-field-fixture__input")))
-              .children(
-                select.value(h.span),
-                select
-                  .icon(h.span.class("fd-field-fixture__arrow"))
-                  .children(Icon(h, { icon: chevronDown })),
-              ),
-            select
-              .positioner(h.div.class("fd-field-fixture__positioner"))
-              .children(
-                select
-                  .popup(h.div.class("fd-field-fixture__popup"))
-                  .children(
-                    repeats.map(({ value, label }) =>
-                      select
-                        .item({ element: h.div.class("fd-field-fixture__item"), value })
-                        .children(select.itemText(h.div).children(label)),
-                    ),
-                  ),
-              ),
-          ]),
+        field,
+        value: values.repeat,
+        options: repeats,
+        onSelect: (value) => Message.PickedRepeat({ value }),
       }),
   });
 };
@@ -288,8 +202,6 @@ export const FieldExample = Html.component({
     UpdatedDays: ($, { value }) => $.evolve({ days: value }),
     PickedCook: ($, { value }) => $.evolve({ cook: value }),
     PickedRepeat: ($, { value }) => $.evolve({ repeat: value }),
-    OpenedRepeat: ($) => $.evolve({ open: true }),
-    ClosedRepeat: ($) => $.evolve({ open: false }),
     ToggledRemind: ($, { checked }) => $.evolve({ remind: checked, toggles: $.model.toggles + 1 }),
     ToggledPacked: ($, { checked }) => $.evolve({ packed: checked, toggles: $.model.toggles + 1 }),
   },

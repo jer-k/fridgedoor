@@ -1,8 +1,10 @@
 import { Schema } from "effect";
-import { UiSchema, type View } from "effect/ui";
+import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
+import { Card } from "../../../src/components/ui/card.ts";
+import { List, ListRow } from "../../../src/components/ui/list-row.ts";
 import { Skeleton, type SkeletonKind } from "../../../src/components/ui/skeleton.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./skeleton.cases.css";
@@ -33,28 +35,14 @@ const content = <M>(h: Html.H<M>, kind: SkeletonKind) => {
     );
   }
 
-  return h.div.children(
-    chores.map(({ title, detail }) =>
-      h.div
-        .key(title)
-        .class("fd-skeleton-row")
-        .children(
-          h.span.class("fd-skeleton-mark"),
-          h.div.children(
-            h.p.class("fd-skeleton-line").children(title),
-            h.p.class("fd-skeleton-detail").children(detail),
-          ),
-        ),
+  return List(h, {
+    children: chores.map(({ title, detail }) =>
+      ListRow(h, { key: title, title, detail, leading: h.span.class("fd-skeleton-mark") }),
     ),
-  );
+  });
 };
 
-const swapExample = <M>(
-  h: Html.H<M>,
-  kind: SkeletonKind,
-  loaded: boolean,
-  onPress: M,
-): View.Input<M, never> => [
+const swapExample = <M>(h: Html.H<M>, kind: SkeletonKind, loaded: boolean, onPress: M) => [
   Button(h, { key: "swap", label: loaded ? "Load again" : "Finish loading", onPress }),
   h.div
     .key(`content-${kind}`)
@@ -81,16 +69,18 @@ export const SkeletonExample = Html.component({
   view: (h, { loaded }) => {
     const { label, kind, count } = h.props;
 
-    return h.div.class("fd-skeleton-case").children(
-      h.div
-        .class(h.props.narrow === true && "fd-skeleton-narrow")
-        .class(h.props.card === true && "fd-skeleton-card")
-        .children(
-          h.props.swaps === true
-            ? swapExample(h, kind, loaded, Message.PressedSwap())
-            : skeleton(h, kind, label, count),
-        ),
-    );
+    const shown =
+      h.props.swaps === true
+        ? swapExample(h, kind, loaded, Message.PressedSwap())
+        : [skeleton(h, kind, label, count)];
+
+    return h.div
+      .class("fd-skeleton-case")
+      .children(
+        h.div
+          .class(h.props.narrow === true && "fd-skeleton-narrow")
+          .children(h.props.card === true ? [Card(h, { children: shown })] : shown),
+      );
   },
 });
 
@@ -136,8 +126,8 @@ export const SkeletonShowcase = Html.component({
           h,
           "List rows in a card",
           h.div
-            .class("fd-skeleton-wide fd-skeleton-card")
-            .children(skeleton(h, "rows", "Loading chores")),
+            .class("fd-skeleton-wide")
+            .children(Card(h, { children: [skeleton(h, "rows", "Loading chores")] })),
         ),
         ShowcaseRow(
           h,
@@ -148,8 +138,8 @@ export const SkeletonShowcase = Html.component({
           h,
           "Rows in 320px",
           h.div
-            .class("fd-skeleton-narrow fd-skeleton-card")
-            .children(skeleton(h, "rows", "Loading lists", 2)),
+            .class("fd-skeleton-narrow")
+            .children(Card(h, { children: [skeleton(h, "rows", "Loading lists", 2)] })),
         ),
         ShowcaseRow(
           h,

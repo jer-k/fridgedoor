@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { Button, buttonVariants } from "../../../src/components/ui/button.ts";
+import { Dialog } from "../../../src/components/ui/dialog.ts";
 import { chevronRight } from "../../../src/components/ui/icons/chevron-right.ts";
 import { plus } from "../../../src/components/ui/icons/plus.ts";
 import { trash2 } from "../../../src/components/ui/icons/trash-2.ts";
@@ -25,31 +25,16 @@ const dialogExample = <M>(
   options: { readonly open: boolean; readonly onOpen: M; readonly onClose: M },
 ) =>
   Dialog(h, {
-    props: { open: options.open },
-    onEmit: {
-      RequestedOpen: () => options.onOpen,
-      RequestedClose: () => options.onClose,
-      Settled: () => undefined,
-    },
-    view: (dialog) =>
-      h.div(
-        Button(h, { label: "Open settings", part: dialog.trigger }),
-        dialog
-          .portal(h.div)
-          ?.children(
-            dialog
-              .viewport(h.div.class("fd-showcase-dialog"))
-              .children(
-                dialog
-                  .popup(h.div.class("fd-showcase-dialog__popup"))
-                  .children(
-                    dialog.title(h.h2).children("Settings"),
-                    h.p("A button can open a dialog and close it again."),
-                    Button(h, { label: "Close", variant: "primary", part: dialog.close }),
-                  ),
-              ),
-          ),
-      ),
+    id: "button-settings",
+    open: options.open,
+    onOpen: options.onOpen,
+    onClose: options.onClose,
+    trigger: (part) => Button(h, { label: "Open settings", part }),
+    title: "Settings",
+    children: [
+      h.p.style({ margin: "0" }).children("A button can open a dialog and close it again."),
+    ],
+    actions: (close) => [Button(h, { label: "Close", variant: "primary", part: close })],
   });
 
 export const ButtonExample = Html.component({

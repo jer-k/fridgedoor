@@ -22,11 +22,6 @@
   margin: 0;
 }
 
-.fd-showcase-separator-card {
-  box-sizing: border-box;
+.fd-showcase-separator-frame {
   inline-size: min(24rem, 100%);
-  padding: calc(var(--fd-ui-spacing) * 4);
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-panel-radius);
-  background: var(--fd-orchard-surface);
 }

@@ -27,41 +27,18 @@
   min-inline-size: 0;
 }
 
-.fd-page-section {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: calc(var(--fd-ui-spacing) * 3);
-}
-
-.fd-page-card {
-  box-sizing: border-box;
-  padding: calc(var(--fd-ui-spacing) * 5);
-  border: 1px solid var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-panel-radius);
-  background: var(--fd-orchard-surface);
-}
-
 .fd-page-title,
-.fd-page-heading,
 .fd-page-note,
-.fd-page-card {
+.fd-page-text {
   margin: 0;
 }
 
-.fd-page-title,
-.fd-page-heading {
+.fd-page-title {
   font-family: var(--fd-orchard-heading-font);
+  font-size: var(--fd-ui-text-title);
   font-weight: 560;
   letter-spacing: -0.02em;
   line-height: 1.2;
-}
-
-.fd-page-title {
-  font-size: var(--fd-ui-text-title);
-}
-
-.fd-page-heading {
-  font-size: var(--fd-ui-text-heading);
 }
 
 .fd-page-note {

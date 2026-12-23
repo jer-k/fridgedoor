@@ -2,25 +2,12 @@
   margin: 0;
 }
 
-.fd-sheet-input,
 .fd-sheet-range {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
   min-block-size: var(--fd-orchard-target-size);
   margin: 0;
-}
-
-.fd-sheet-input {
-  padding: 0.5em 0.85em;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-  font: 400 var(--fd-ui-text-body) / 1.4 var(--fd-orchard-font);
-}
-
-.fd-sheet-range {
   accent-color: var(--fd-orchard-accent);
 }
 

@@ -3,7 +3,10 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
+import { Card } from "../../../src/components/ui/card.ts";
+import { PageHeader } from "../../../src/components/ui/page-header.ts";
 import { Page, type PageWidth } from "../../../src/components/ui/page.ts";
+import { Section } from "../../../src/components/ui/section.ts";
 import { ShowcaseRow, type Showcase } from "./showcase.ts";
 import "./page.cases.css";
 
@@ -20,31 +23,34 @@ type Content = {
   readonly long?: boolean | undefined;
 };
 
-/** `embedded` keeps the overview to one `h1` by drawing lower heading levels. */
+/**
+ * `embedded` keeps the overview to one `h1` by drawing lower heading levels,
+ * which `PageHeader` can't, so it draws its own header there.
+ */
 const page = <M>(h: Html.H<M>, content: Content, embedded: boolean) => {
   const { title, width, long, sections: [first, second] = ["Tonight", "This week"] } = content;
-  const Title = embedded ? h.h3 : h.h1;
-  const Heading = embedded ? h.h4 : h.h2;
+  const name = long === true ? unbroken : title;
+  const subtitle = "Dec 21 – 27";
+  const add = Button(h, { label: "Add dinner", variant: "primary" });
 
-  const section = (heading: string, text: string) =>
-    h.section
-      .key(heading)
-      .class("fd-page-section")
-      .children(
-        Heading.class("fd-page-heading").children(heading),
-        h.p.class("fd-page-card").children(text),
-      );
+  const section = (heading: string, text: string) => {
+    const card = Card(h, { children: [h.p.class("fd-page-text").children(text)] });
+
+    return Section(h, { title: heading, headingLevel: embedded ? 4 : 2, children: [card] });
+  };
 
   return Page(h, {
-    header: h.header
-      .class("fd-page-header")
-      .children(
-        h.div.children(
-          Title.class("fd-page-title").children(long === true ? unbroken : title),
-          h.p.class("fd-page-note").children("Dec 21 – 27"),
-        ),
-        Button(h, { label: "Add dinner", variant: "primary" }),
-      ),
+    header: embedded
+      ? h.header
+          .class("fd-page-header")
+          .children(
+            h.div.children(
+              h.h3.class("fd-page-title").children(name),
+              h.p.class("fd-page-note").children(subtitle),
+            ),
+            add,
+          )
+      : PageHeader(h, { title: name, subtitle, actions: [add] }),
     width,
     children: [
       content.dinner === false

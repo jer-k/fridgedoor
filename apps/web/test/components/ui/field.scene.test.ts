@@ -7,6 +7,7 @@ import type { InputElement } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
 import { Field } from "../../../src/components/ui/field.ts";
+import { TrackSelectInput } from "../../../src/components/ui/select.ts";
 import { fieldExamples, FieldExample } from "./field.cases.ts";
 
 const role = HtmlLocator.role;
@@ -115,6 +116,8 @@ describe("Field", () => {
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(FieldExample, { ...example.props, ...described });
 
+        if (fixture === "select") scene.expectMount(TrackSelectInput({}));
+
         if (member !== undefined) {
           scene.expect(role(fixture === "radios" ? "radiogroup" : "group", { name })).toExist();
         }
@@ -137,6 +140,8 @@ describe("Field", () => {
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(FieldExample, example.props);
 
+        if (fixture === "select") scene.expectMount(TrackSelectInput({}));
+
         scene
           .expect(focused)
           .toHaveAttributes({ "aria-invalid": false, "aria-describedby": false })
@@ -154,6 +159,8 @@ describe("Field", () => {
           ...described,
           disabled: true,
         });
+
+        if (fixture === "select") scene.expectMount(TrackSelectInput({}));
 
         scene
           .expect(focused)

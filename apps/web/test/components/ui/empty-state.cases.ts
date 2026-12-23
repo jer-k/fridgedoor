@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
 import { Button } from "../../../src/components/ui/button.ts";
+import { Card } from "../../../src/components/ui/card.ts";
 import { EmptyState } from "../../../src/components/ui/empty-state.ts";
 import { calendar } from "../../../src/components/ui/icons/calendar.ts";
 import { circleCheck } from "../../../src/components/ui/icons/circle-check.ts";
@@ -52,7 +53,9 @@ export const EmptyStateExample = Html.component({
         h.div
           .class(h.props.narrow === true && "fd-showcase-narrow")
           .children(
-            h.props.card === true ? h.div.class("fd-empty-state-card").children(state) : state,
+            h.props.card === true
+              ? h.div.class("fd-empty-state-frame").children(Card(h, { children: [state] }))
+              : state,
           ),
         h.output(`Presses: ${presses}`),
       );
@@ -111,6 +114,13 @@ export const EmptyStateShowcase = Html.component({
   view: (h, { presses }) => {
     const press = Message.PressedAction();
 
+    const inCard = EmptyState(h, {
+      title: chores.title,
+      message: chores.message,
+      icon: circleCheck,
+      action: Button(h, { label: chores.action, icon: plus, onPress: press }),
+    });
+
     return h.div.class("fd-showcase").children(
       ShowcaseRow(h, "Title only", EmptyState(h, { title: "No reminders due" })),
       ShowcaseRow(
@@ -137,14 +147,7 @@ export const EmptyStateShowcase = Html.component({
       ShowcaseRow(
         h,
         "In a card",
-        h.div.class("fd-empty-state-card").children(
-          EmptyState(h, {
-            title: chores.title,
-            message: chores.message,
-            icon: circleCheck,
-            action: Button(h, { label: chores.action, icon: plus, onPress: press }),
-          }),
-        ),
+        h.div.class("fd-empty-state-frame").children(Card(h, { children: [inCard] })),
       ),
       ShowcaseRow(
         h,
