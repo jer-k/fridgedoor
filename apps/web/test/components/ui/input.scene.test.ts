@@ -1,0 +1,161 @@
+/* oxlint-disable fridgedoor/no-library-restyle -- these tests prove restyling is rejected */
+import { describe, expect, it } from "@effect/vitest";
+import { Effect } from "effect";
+import type { Html } from "effect/ui/html";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import type { FieldControl } from "../../../src/components/ui/field.ts";
+import { Input, inputKinds } from "../../../src/components/ui/input.ts";
+import { inputExamples, InputExample } from "./input.cases.ts";
+
+const textbox = (name: string) => HtmlLocator.role("textbox", { name });
+
+const closedApi = <M>(h: Html.H<M>, field: FieldControl, onInput: (value: string) => M) => {
+  const options = { field, value: "", onInput };
+
+  // @ts-expect-error: there is no class option.
+  Input(h, { ...options, class: "wide" });
+  // @ts-expect-error: there is no className option.
+  Input(h, { ...options, className: "wide" });
+  // @ts-expect-error: there is no style option.
+  Input(h, { ...options, style: {} });
+  // @ts-expect-error: a finished element takes no classes.
+  Input(h, options).class("wide");
+  // @ts-expect-error: a finished element takes no styles.
+  Input(h, options).style({});
+  // @ts-expect-error: the field is required, so no input goes unlabelled.
+  Input(h, { value: "", onInput });
+  // @ts-expect-error: the value is required.
+  Input(h, { field, onInput });
+  // @ts-expect-error: the input handler is required.
+  Input(h, { field, value: "" });
+  // @ts-expect-error: numbers have their own component.
+  Input(h, { ...options, kind: "number" });
+  // @ts-expect-error: dates have their own component.
+  Input(h, { ...options, kind: "date" });
+  // @ts-expect-error: disabling is the Field's job.
+  Input(h, { ...options, disabled: true });
+  // @ts-expect-error: the Enter key takes a fixed set of labels.
+  Input(h, { ...options, enterKey: "go" });
+};
+
+/* oxlint-enable fridgedoor/no-library-restyle */
+
+const attributes = {
+  text: {
+    type: "text",
+    dir: "auto",
+    autocapitalize: "sentences",
+    autocorrect: "on",
+    spellcheck: "true",
+    enterkeyhint: false,
+  },
+  search: {
+    type: "search",
+    dir: "auto",
+    autocapitalize: "none",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: "search",
+  },
+  email: {
+    type: "email",
+    dir: false,
+    autocapitalize: "none",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: false,
+  },
+  url: {
+    type: "url",
+    dir: false,
+    autocapitalize: "none",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: false,
+  },
+  password: {
+    type: "password",
+    dir: false,
+    autocapitalize: "none",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: false,
+  },
+} as const;
+
+const element = HtmlLocator.label("Dinner name");
+
+describe("Input", () => {
+  it("keeps its API closed to callers", () => {
+    expect(closedApi).toBeTypeOf("function");
+  });
+
+  it.effect("is named by the Field's label and sends each edit", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, inputExamples.empty.props);
+
+      scene
+        .expect(textbox("Dinner name"))
+        .toHaveAttributes({
+          placeholder: "Sheet-pan chicken",
+          autocomplete: "off",
+          required: false,
+          maxlength: false,
+          "aria-invalid": false,
+        })
+        .type(textbox("Dinner name"), "Tacos")
+        .expect(textbox("Dinner name"))
+        .toHaveValue("Tacos");
+    }),
+  );
+
+  it.effect("is described by the hint and error, and marked invalid by the error", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, {
+        ...inputExamples.hint.props,
+        error: "Give the dinner a name",
+      });
+
+      scene
+        .expect(textbox("Dinner name"))
+        .toHaveAttribute("aria-describedby", /^\S*description\S* \S*error\S*$/)
+        .expect(textbox("Dinner name"))
+        .toHaveAttribute("aria-invalid", "true");
+    }),
+  );
+
+  it.effect("sends nothing while the Field is disabled", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, inputExamples.disabledFilled.props);
+
+      scene.expect(textbox("Dinner name")).toBeDisabled();
+
+      expect(() => scene.type(textbox("Dinner name"), "Tacos")).toThrow(/nothing handles "input"/);
+    }),
+  );
+
+  it.effect("passes on the optional native attributes", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(InputExample, {
+        ...inputExamples.empty.props,
+        required: true,
+        maxLength: 80,
+        enterKey: "next",
+      });
+
+      scene
+        .expect(textbox("Dinner name"))
+        .toHaveAttributes({ required: "", maxlength: "80", enterkeyhint: "next" });
+    }),
+  );
+
+  for (const kind of inputKinds) {
+    it.effect(`sets the ${kind} keyboard and browser help`, () =>
+      Effect.gen(function* () {
+        const scene = yield* HtmlScene.make(InputExample, { label: "Dinner name", kind });
+
+        scene.expect(element).toHaveAttributes(attributes[kind]);
+      }),
+    );
+  }
+});
