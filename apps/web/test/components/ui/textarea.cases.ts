@@ -168,6 +168,13 @@ export const textareaExamples = {
   readOnly: { props: { ...filled, label: "Items from removed list", readOnly: true } },
   optional: { props: { ...notes, optional: true } },
   oneRow: { props: { ...notes, label: "Cooking step", rows: 1 } },
+  grown: {
+    props: {
+      label: "Add items",
+      value: "Milk\nEggs\nBread\nButter\nApples\nBananas\nCarrots\nRice",
+      rows: 2,
+    },
+  },
   long: { props: { label: "Method", value: long } },
   pasted: { props: { label: "Add items", value: groceries, rows: 2 } },
   unbroken: {
@@ -186,7 +193,10 @@ export const textareaExamples = {
 /** Textarea states as cases. */
 export const TextareaCases = Case.make(TextareaExample, textareaExamples);
 
-/** Every state of Textarea, for the library overview. */
+/**
+ * Every state of Textarea, for the library overview. Text past the limit is in
+ * the dialog, since axe can't judge the contrast of a box that scrolls.
+ */
 export const TextareaShowcase = Html.component({
   name: "TextareaShowcase",
   model: Schema.Struct({}),
@@ -215,8 +225,7 @@ export const TextareaShowcase = Html.component({
       ShowcaseRow(
         h,
         "Long text and right to left",
-        show("long"),
-        show("pasted"),
+        show("grown"),
         show("unbroken"),
         show("rightToLeft"),
       ),
