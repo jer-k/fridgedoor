@@ -255,6 +255,7 @@ function ScheduleFields(
 }
 
 const TaskEditorProps = Schema.Struct({
+  readOnly: Schema.optionalKey(Schema.Boolean),
   task: Schema.Union([Task, Schema.Null, EditorItemStatus]),
   members: Schema.Array(Member),
   today: Schema.String,
@@ -357,9 +358,9 @@ export const TaskEditorNoDeps = Html.component({
         icon,
       } = $.model;
 
-      const { task, position } = $.props;
+      const { task, position, readOnly } = $.props;
 
-      if (busy || deleted || isItemStatus(task)) return $.model;
+      if (busy || deleted || readOnly || isItemStatus(task)) return $.model;
 
       if (conflictVersion !== null && task?.version === conflictVersion) return $.model;
 
@@ -400,11 +401,12 @@ export const TaskEditorNoDeps = Html.component({
       );
     },
     ConfirmedDelete: ($) => {
-      const { task } = $.props;
+      const { task, readOnly } = $.props;
 
       const { busy, confirming, deleted, initialVersion, conflictVersion } = $.model;
 
-      if (task === null || isItemStatus(task) || busy || deleted || !confirming) return $.model;
+      if (task === null || isItemStatus(task) || busy || deleted || readOnly || !confirming)
+        return $.model;
 
       if (task.version === conflictVersion) return $.model;
 
@@ -439,7 +441,7 @@ export const TaskEditorNoDeps = Html.component({
       }),
   },
   view: (h, model) => {
-    const { task: current, members } = h.props;
+    const { task: current, members, readOnly } = h.props;
 
     const {
       busy,
@@ -459,6 +461,7 @@ export const TaskEditorNoDeps = Html.component({
 
     const writeDisabled =
       busy ||
+      readOnly ||
       current === "unavailable" ||
       (conflictVersion !== null && task?.version === conflictVersion);
 
@@ -468,7 +471,11 @@ export const TaskEditorNoDeps = Html.component({
         : "This task changed on another device. Save again to replace it with your changes, or Cancel to keep theirs.";
 
     const notice =
-      current === "unavailable" ? "Couldn’t load this task." : (error ?? conflictNotice);
+      current === "unavailable"
+        ? "Couldn’t load this task."
+        : readOnly
+          ? "Editing needs a fresh update."
+          : (error ?? conflictNotice);
 
     return Drawer(h, {
       props: { open: true, virtualKeyboard: true },

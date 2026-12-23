@@ -195,6 +195,7 @@ export const PreparationItemsNoDeps = Html.component({
     members: Schema.Array(Member),
     timeZone: PreparationCompletion.fields.timeZone,
     canComplete: Schema.Boolean,
+    readOnly: Schema.optionalKey(Schema.Boolean),
     waiting: Schema.Boolean,
     missing: Schema.optional(PreparationMissing),
     taskBoardHref: Schema.optional(Schema.String),
@@ -218,12 +219,13 @@ export const PreparationItemsNoDeps = Html.component({
     ClosedPreparation: ($) =>
       $.model.saving ? $.model : $.evolve({ open: false }).emit(Events.Closed()),
     ClickedCompletion: ($, { selection }) => {
-      const { checklist, timeZone, canComplete, waiting } = $.props;
+      const { checklist, timeZone, canComplete, waiting, readOnly } = $.props;
       const { saving, outcome } = $.model;
 
       if (
         checklist === null ||
         !canComplete ||
+        readOnly ||
         waiting ||
         saving ||
         Outcome.guards.Unconfirmed(outcome) ||
@@ -260,6 +262,7 @@ export const PreparationItemsNoDeps = Html.component({
     ClickedReviewChecklist: ($) =>
       $.model.saving ||
       $.props.checklist === null ||
+      $.props.readOnly ||
       $.props.waiting ||
       !Outcome.guards.Unconfirmed($.model.outcome)
         ? $.model
@@ -279,8 +282,17 @@ export const PreparationItemsNoDeps = Html.component({
     },
   },
   view: (h, { open, saving, outcome, attemptVersion }) => {
-    const { checklist, timeZone, members, canComplete, waiting, unlink, taskBoardHref, missing } =
-      h.props;
+    const {
+      checklist,
+      timeZone,
+      members,
+      canComplete,
+      waiting,
+      readOnly,
+      unlink,
+      taskBoardHref,
+      missing,
+    } = h.props;
 
     const uncertain = Outcome.guards.Unconfirmed(outcome);
 
@@ -336,7 +348,7 @@ export const PreparationItemsNoDeps = Html.component({
                     action(
                       label,
                       PreparationItemsMessage.ClickedCompletion({ selection }),
-                      saving || waiting || uncertain || timeZoneBlocked,
+                      saving || waiting || readOnly || uncertain || timeZoneBlocked,
                     ).attr("aria-label", `${label} ${item.title} · ${details}`),
                   unlink !== undefined &&
                     action(
@@ -401,7 +413,7 @@ export const PreparationItemsNoDeps = Html.component({
                     action(
                       "Review current checklist",
                       PreparationItemsMessage.ClickedReviewChecklist(),
-                      waiting || checklist === null,
+                      waiting || readOnly || checklist === null,
                     ),
                   ),
               ),

@@ -1,0 +1,25 @@
+.read-outage:not([data-visible]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.read-outage[data-visible] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-tint);
+  color: var(--fd-orchard-ink);
+}
+
+.read-outage p {
+  margin: 0.25rem 0;
+  font-size: var(--fd-ui-text-body);
+  line-height: 1.4;
+}

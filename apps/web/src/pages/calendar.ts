@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ScheduleReview, SaveScheduleChange } from "../calendar/schedule-review.ts";
 import { ZoneReview } from "#domain/zone-review";
@@ -25,7 +27,7 @@ import { UtcDateTime, Occurrence } from "@fridgedoor/calendar/model";
 import { StoredCalendar } from "@fridgedoor/domain/calendar";
 import { Id } from "@fridgedoor/domain/shared";
 import { Member } from "@fridgedoor/domain/members";
-import { Effect, Equal, Layer, Option, Schema, Stream } from "effect";
+import { Effect, Equal, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
@@ -69,6 +71,7 @@ import {
   compactCalendarMedia,
 } from "../calendar/time-views.ts";
 import {
+  isFinalOccurrenceFailure,
   occurrenceDetailsStatus,
   scheduleStatus,
   settledOccurrences,
@@ -204,7 +207,7 @@ function reconciledAgendaDetails(
   props: typeof DayAgendaProps.Type,
   result: Parameters<typeof settledOccurrences>[0],
 ) {
-  if (selection === null) return null;
+  if (selection === null || isFinalOccurrenceFailure(result)) return null;
 
   const { date, timeZone } = props;
   const changedZone = Selection.guards.Event(selection) && selection.timeZone !== timeZone;
@@ -319,9 +322,10 @@ const DayAgenda = Html.component({
 
     const { range, membersById, visibleCalendars, calendarsById, occurrences } = visibleDay(
       h.props,
-      AsyncResult.isSuccess(result) ? result.value : [],
+      shownReadValue(result) ?? [],
     );
 
+    const occurrencesRead = presentRead(result);
     const selection = reconciledAgendaDetails(storedSelection, h.props, result);
     const selected = selection?._tag === "Event" ? selection : undefined;
     const occurrence = selected?.snapshot;
@@ -378,7 +382,8 @@ const DayAgenda = Html.component({
     });
 
     return root.children(
-      !AsyncResult.isSuccess(result)
+      reportReadOutage(h, [result]),
+      !("value" in occurrencesRead)
         ? CalendarFeedback(
             h,
             AsyncResult.isFailure(result) ? "Couldn’t load events for this date." : null,
@@ -566,8 +571,8 @@ export const CalendarPageNoDeps = Html.component({
       !model.returnToCalendar &&
       (model.review.zone !== props.timeZone ||
         (model.review.dayCount !== 1 && model.review.dayCount !== (model.compact ? 3 : 7)) ||
-        !AsyncResult.isSuccess(queries.calendars) ||
-        !AsyncResult.isSuccess(queries.members)) &&
+        shownReadValue(queries.calendars) === undefined ||
+        shownReadValue(queries.members) === undefined) &&
       Subscription.make("lost-schedule-opener", Stream.succeed(PageMessage.LostReviewOpener())),
     HtmlSubscription.onMediaQuery(compactCalendarMedia, (compact) =>
       PageMessage.ChangedCalendarWidth({ compact }),
@@ -583,7 +588,7 @@ export const CalendarPageNoDeps = Html.component({
     const { route, timeZone } = h.props;
     const { date: requestedDate, member, density, calendarView = "agenda" } = route.search;
     const { calendars, members } = h.queries;
-    const roster = Option.getOrUndefined(AsyncResult.value(members));
+    const roster = shownReadValue(members);
 
     const today =
       now === null
@@ -600,7 +605,8 @@ export const CalendarPageNoDeps = Html.component({
 
     const memberIds = new Set(roster?.map(({ id }) => id));
 
-    const availableCalendars = Option.getOrUndefined(AsyncResult.value(calendars)) ?? [];
+    const calendarList = shownReadValue(calendars);
+    const availableCalendars = calendarList ?? [];
 
     const visibleCalendars = availableCalendars.filter(({ ownerId }) =>
       member === undefined
@@ -619,13 +625,13 @@ export const CalendarPageNoDeps = Html.component({
       review && visibleCalendars.find(({ value }) => value.id === review.calendar.value.id);
 
     const calendar = () => {
-      if (AsyncResult.isFailure(calendars) || AsyncResult.isFailure(members)) {
+      if (presentRead(calendars).state === "error" || presentRead(members).state === "error") {
         return CalendarFeedback(h, "Couldn’t load the calendar.", PageMessage.ClickedRetry());
       }
 
       if (
         roster === undefined ||
-        !AsyncResult.isSuccess(calendars) ||
+        calendarList === undefined ||
         now === null ||
         today === undefined ||
         date === undefined
@@ -634,6 +640,9 @@ export const CalendarPageNoDeps = Html.component({
       }
 
       if (member !== undefined && !roster.some(({ id }) => id === member)) {
+        if (AsyncResult.isFailure(members))
+          return CalendarFeedback(h, "Couldn’t load the calendar.", PageMessage.ClickedRetry());
+
         return h.p
           .class("calendar-feedback")
           .attr("role", "status")
@@ -646,7 +655,7 @@ export const CalendarPageNoDeps = Html.component({
 
       if (calendarView === "month") {
         return MonthViewNoDeps(h, {
-          props: { ...display, now, member, calendars: calendars.value, editable: true },
+          props: { ...display, now, member, calendars: calendarList, editable: true },
           onEmit: {
             RequestedMonthDate: PageMessage.PickedDate,
             RequestedDateAgenda: PageMessage.PickedMonthAgendaDate,
@@ -744,6 +753,11 @@ export const CalendarPageNoDeps = Html.component({
               onEmit: { PickedMember: PageMessage.PickedMember },
             }),
           ),
+        reportReadOutage(
+          h,
+          [members, ...(roster !== undefined && date !== undefined ? [calendars] : [])],
+          review !== null,
+        ),
         calendar(),
         review !== null &&
           ScheduleReview(h, {

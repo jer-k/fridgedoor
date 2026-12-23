@@ -74,7 +74,7 @@ const failureOnly = {
 
 const exceptions = {
   CheckSeriesOccurrence: [undefined, undefined],
-  GetWeather: ["1 minute", "1 minute"],
+  GetWeather: ["5 seconds", "1 minute"],
   ListReminders: [20_000, 20_000],
 };
 

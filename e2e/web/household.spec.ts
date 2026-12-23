@@ -653,13 +653,15 @@ test.describe("Meals planner", () => {
     await search.focus();
     failListRead = true;
     await peerEdit(name, 4);
-    await expect(library.getByRole("alert")).toHaveText("Couldn’t load saved meals.");
+    const outage = page.getByRole("status").filter({ hasText: "Last updated" });
+    await expect(outage).toContainText("Couldn’t refresh.");
+    await expect(title).toBeVisible();
     await expect(search).toBeFocused();
     await expect(search).toHaveValue("limes");
     await failReadsUntilNextClick(page, "/api/meals");
     failListRead = false;
-    await library.getByRole("button", { name: "Retry", exact: true }).press("Enter");
-    await expect(library.getByRole("alert")).toBeHidden();
+    await page.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+    await expect(outage).toHaveCount(0);
     await expectNoPageOverflow(page);
 
     const [detail] = await Promise.all([
@@ -1282,7 +1284,8 @@ test.describe("Today dashboard", () => {
 
         await page.clock.runFor(9_000);
 
-        await expect(chores.getByRole("alert")).toHaveText("Couldn’t load today’s chores.");
+        const outage = page.getByRole("status").filter({ hasText: "Last updated" });
+        await expect(outage).toBeVisible();
         await expect(idleBlocker).toHaveCount(0);
         await expect(check).toBeDisabled();
         await expect(check).not.toBeChecked();
@@ -1297,12 +1300,14 @@ test.describe("Today dashboard", () => {
         await page.clock.runFor(121_000);
         await expect(wake).toBeVisible();
         await wake.press("Enter");
-        await expect(chores.getByRole("alert")).toBeVisible();
+        await expect(outage).toBeVisible();
 
+        if (recovery === "Retry chores")
+          await failReadsUntilNextClick(page, "/api/task-occurrences");
         holdReads = false;
 
         if (recovery === "Retry chores") {
-          const retry = chores.getByRole("button", { name: recovery });
+          const retry = page.getByRole("button", { name: "Retry", exact: true });
           await expect(retry).toBeEnabled();
           await retry.press("Enter");
           await expect(check).toBeChecked();

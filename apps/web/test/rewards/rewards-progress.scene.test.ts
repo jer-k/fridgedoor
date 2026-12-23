@@ -95,7 +95,7 @@ it.effect(
       scene.loaded("account", progressAccount);
       scene.loadFailed("account", new RewardsReadFailed());
       scene.expect(progress).toHaveAttribute("value", "2");
-      scene.expect(HtmlLocator.role("button", { name: "Refresh rewards" })).toExist();
+      scene.expect(HtmlLocator.role("button", { name: "Refresh rewards" })).toBeAbsent();
 
       scene.loaded("account", reachedAccount);
       scene.expect(celebrating).toBeAbsent();
@@ -118,7 +118,7 @@ it.effect(
     }),
 );
 
-it.effect("hides the balance while offline and keeps Today read-only and quiet", () =>
+it.effect("keeps the balance available while offline and keeps Today read-only and quiet", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(RewardsProgressNoDeps, { memberId: "ada", mode: "today" });
     scene.loaded("account", progressAccount);
@@ -126,8 +126,7 @@ it.effect("hides the balance while offline and keeps Today read-only and quiet",
     scene.expect(browse).toBeAbsent();
 
     scene.connectivity(false);
-    scene.expect(Locator.text("You’re offline")).toExist();
-    scene.expect(progress).toBeAbsent();
+    scene.expect(progress).toHaveAttribute("value", "2");
     scene.connectivity(true);
     scene.loaded("account", reachedAccount);
     scene.expect(goalReached).toExist();

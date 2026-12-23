@@ -10,7 +10,7 @@ import { Query } from "effect/ui";
 import { DeparturePreparationApi } from "../services/api.ts";
 import { CalendarReadFailed } from "./calendar.ts";
 import { GetEventTravel } from "./travel.ts";
-import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
+import { permanentReadError, readFailureKind, retryFailedRead } from "./retry-failed-read.ts";
 
 export class GetDeparturePreparation extends Query.Service<GetDeparturePreparation>()(
   "calendar/GetDeparturePreparation",
@@ -29,7 +29,11 @@ export class GetDeparturePreparation extends Query.Service<GetDeparturePreparati
         api.departurePreparation.get({ params }).pipe(
           Effect.timeout("6 seconds"),
           Effect.mapError(
-            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+            (error) =>
+              new CalendarReadFailed({
+                ...readFailureKind(error),
+                permanent: permanentReadError(error),
+              }),
           ),
         ),
     ),
@@ -53,7 +57,11 @@ export class ListPreparationChoices extends Query.Service<ListPreparationChoices
         api.departurePreparation.choices(request).pipe(
           Effect.timeout("6 seconds"),
           Effect.mapError(
-            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+            (error) =>
+              new CalendarReadFailed({
+                ...readFailureKind(error),
+                permanent: permanentReadError(error),
+              }),
           ),
         ),
     ),
@@ -77,7 +85,11 @@ export class ListDeparturePreparation extends Query.Service<ListDeparturePrepara
         api.departurePreparation.list({ query }).pipe(
           Effect.timeout("6 seconds"),
           Effect.mapError(
-            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+            (error) =>
+              new CalendarReadFailed({
+                ...readFailureKind(error),
+                permanent: permanentReadError(error),
+              }),
           ),
         ),
     ),

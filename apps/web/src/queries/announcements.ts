@@ -2,13 +2,16 @@ import { Announcement } from "@fridgedoor/domain/announcements";
 import { Effect, Schedule, Schema } from "effect";
 import { Query } from "effect/ui";
 import { AnnouncementsApi } from "../services/api.ts";
-import { retryFailedRead } from "./retry-failed-read.ts";
+import { readFailureKind, retryFailedRead } from "./retry-failed-read.ts";
 
 export class ListAnnouncements extends Query.Service<ListAnnouncements>()(
   "announcements/ListAnnouncements",
   {
     success: Schema.Array(Announcement),
-    error: Schema.Literal("unavailable"),
+    error: Schema.Union([
+      Schema.Literal("unavailable"),
+      Schema.Struct({ unreachable: Schema.Literal(true) }),
+    ]),
     staleTime: 0,
     refetchInterval: retryFailedRead,
   },
@@ -21,7 +24,11 @@ export class ListAnnouncements extends Query.Service<ListAnnouncements>()(
           announcements.list().pipe(
             Effect.retry({ times: 1, schedule: Schedule.spaced("500 millis") }),
             Effect.timeout("6 seconds"),
-            Effect.mapError(() => "unavailable" as const),
+            Effect.mapError((error) =>
+              readFailureKind(error).unreachable === true
+                ? { unreachable: true as const }
+                : ("unavailable" as const),
+            ),
           ),
     ),
   );

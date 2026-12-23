@@ -645,7 +645,7 @@ it.effect(
         yield* Queue.offer(changes, "changed");
         yield* TestHost.settle;
         expect(reads).toBe(2);
-        yield* play.expect(tonightLink).toHaveText(/Soup.*Couldn’t refresh dinner/);
+        yield* play.expect(tonightLink).toHaveText(/Soup/);
         yield* TestClock.adjust("1 minute");
         yield* TestHost.settle;
         yield* play.expect(tonightLink).toHaveText(/Tacos/);
@@ -877,14 +877,14 @@ it.effect("refreshes a deadline with the Today clock and keeps rows on a failed 
       unavailable = true;
       yield* TestClock.adjust(60_000);
       expect(reads).toBe(3);
-      yield* play.expect(HtmlLocator.role("alert")).toHaveText("Couldn’t load today’s chores.");
+      yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
       yield* play.expect(Locator.and(late, Locator.attr("aria-readonly", "true"))).toExist();
       yield* play.expect(row).toBeFocused();
       yield* play.expect(Locator.text("Nothing is scheduled today.")).toExist();
       yield* play.click(row);
 
       unavailable = false;
-      yield* play.click(HtmlLocator.role("button", { name: "Retry chores" }));
+      yield* TestClock.adjust("5 seconds");
       yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
       yield* play.expect(late).toExist();
     }).pipe(

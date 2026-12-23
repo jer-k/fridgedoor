@@ -430,3 +430,37 @@ it.effect("keeps confirmed totals during a background Month refresh", () =>
     }).pipe(Effect.provide(Layer.mergeAll(TestHost.layer(), layer)));
   }),
 );
+
+it.effect(
+  "keeps the open month event during a failed refresh and hides the grid snapshot for a permanent error",
+  () => {
+    const event = allDay("Library visit", "2026-03-03", "2026-03-04");
+    let failure: CalendarReadFailed | undefined;
+
+    const layer = ListEventOccurrences.toLayer(() =>
+      failure === undefined ? Effect.succeed([event]) : Effect.fail(failure),
+    );
+
+    return Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(MonthViewNoDeps, props);
+      const visit = button(/^Library visit,/);
+      const dialog = HtmlLocator.role("dialog", { name: "Library visit" });
+
+      yield* play.click(visit);
+      failure = new CalendarReadFailed({ unreachable: true });
+      play.root.send(MonthViewMessage.ClickedRetry());
+      yield* TestHost.settle;
+      yield* play.expect(dialog).toExist();
+      yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
+
+      failure = new CalendarReadFailed({ permanent: true });
+      play.root.send(MonthViewMessage.ClickedRetry());
+      yield* TestHost.settle;
+      yield* play.expect(visit).toBeAbsent();
+      yield* play.expect(dialog).toBeAbsent();
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("Couldn’t load events for this month.");
+    }).pipe(Effect.provide(Layer.mergeAll(TestHost.layer(), layer)));
+  },
+);

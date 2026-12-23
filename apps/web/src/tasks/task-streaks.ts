@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { MemberAvatar } from "#components/member-avatar";
 import { ReadTaskStreaks } from "#queries/task-board";
@@ -106,7 +108,8 @@ export const TaskStreaksNoDeps = Html.component({
   view: (h, { retrying }) => {
     const { target, density } = h.props;
     const { streaks } = h.queries;
-    const last = AsyncResult.getOrElse(streaks, () => undefined);
+    const last = shownReadValue(streaks);
+    const failed = presentRead(streaks).state === "error";
     const personal = isPersonal(target);
     const headingId = h.id("task-streaks-heading");
     const heading = personal ? h.h3 : h.h2;
@@ -157,6 +160,7 @@ export const TaskStreaksNoDeps = Html.component({
         "data-audience": personal ? "personal" : "household",
       })
       .children(
+        last?.today === h.props.day && reportReadOutage(h, [streaks]),
         heading
           .class("task-streak-heading")
           .ref(Heading)
@@ -174,10 +178,9 @@ export const TaskStreaksNoDeps = Html.component({
                 ? rows(last.streaks)
                 : h.p("Waiting for the board and server dates to match…")),
             AsyncResult.isInitial(streaks) && h.p("Loading chore streaks…"),
-            AsyncResult.isFailure(streaks) &&
-              h.p.attr("role", "status").children("Couldn’t load chore streaks."),
+            failed && h.p.attr("role", "status").children("Couldn’t load chore streaks."),
           ),
-        AsyncResult.isFailure(streaks) &&
+        failed &&
           h.button
             .class("editor-button")
             .attr("type", "button")

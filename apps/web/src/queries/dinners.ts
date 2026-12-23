@@ -3,12 +3,20 @@ import { DinnerDay, Meal, MealId } from "@fridgedoor/domain/dinners";
 import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { MealsApi } from "../services/api.ts";
-import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
+import {
+  permanentReadError,
+  readFailureKind,
+  readFailureKindFields,
+  retryFailedRead,
+} from "./retry-failed-read.ts";
 
 export class DinnerReadFailed extends Schema.TaggedError<
   DinnerReadFailed,
   { readonly brand: unique symbol }
->()("DinnerReadFailed", { permanent: Schema.optionalKey(Schema.Boolean) }) {}
+>()("DinnerReadFailed", {
+  ...readFailureKindFields,
+  permanent: Schema.optionalKey(Schema.Boolean),
+}) {}
 
 export class ListDinnerDays extends Query.Service<ListDinnerDays>()("dinners/ListDinnerDays", {
   args: { from: DateString, to: DateString },
@@ -24,7 +32,11 @@ export class ListDinnerDays extends Query.Service<ListDinnerDays>()("dinners/Lis
         api.dinners.list({ query }).pipe(
           Effect.timeout("30 seconds"),
           Effect.mapError(
-            (error) => new DinnerReadFailed({ permanent: permanentReadError(error) }),
+            (error) =>
+              new DinnerReadFailed({
+                ...readFailureKind(error),
+                permanent: permanentReadError(error),
+              }),
           ),
         ),
     ),
@@ -44,7 +56,7 @@ export class GetDinnerDay extends Query.Service<GetDinnerDay>()("dinners/GetDinn
       (api) => (params) =>
         api.dinners.get({ params }).pipe(
           Effect.timeout("30 seconds"),
-          Effect.mapError(() => new DinnerReadFailed()),
+          Effect.mapError((error) => new DinnerReadFailed(readFailureKind(error))),
         ),
     ),
   );
@@ -62,7 +74,7 @@ export class ListMeals extends Query.Service<ListMeals>()("dinners/ListMeals", {
       (api) => () =>
         api.meals.list().pipe(
           Effect.timeout("30 seconds"),
-          Effect.mapError(() => new DinnerReadFailed()),
+          Effect.mapError((error) => new DinnerReadFailed(readFailureKind(error))),
         ),
     ),
   );
@@ -84,7 +96,11 @@ export class GetMeal extends Query.Service<GetMeal>()("dinners/GetMeal", {
         api.meals.get({ params }).pipe(
           Effect.timeout("30 seconds"),
           Effect.mapError(
-            (error) => new DinnerReadFailed({ permanent: permanentReadError(error) }),
+            (error) =>
+              new DinnerReadFailed({
+                ...readFailureKind(error),
+                permanent: permanentReadError(error),
+              }),
           ),
         ),
     ),

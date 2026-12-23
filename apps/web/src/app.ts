@@ -1,3 +1,4 @@
+import { ReadOutageOwner } from "#components/read-outage-notice";
 import { Component, Router, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
@@ -113,9 +114,20 @@ export const AppNoDeps = Html.component({
                   ),
               });
 
-              return AppShell(h, {
-                props: { route, appearance, displayId: id, deviceTimeZone: state.deviceTimeZone },
-                slots: { content: [feedback, content] },
+              return ReadOutageOwner(h, {
+                view: ({ outage }) =>
+                  AppShell(h, {
+                    props: {
+                      route,
+                      appearance,
+                      displayId: id,
+                      deviceTimeZone: state.deviceTimeZone,
+                      outage,
+                      monitorOutages: true,
+                      ...(timeZone !== null && { outageTimeZone: timeZone }),
+                    },
+                    slots: { content: [feedback, content] },
+                  }),
               });
             },
           }),
