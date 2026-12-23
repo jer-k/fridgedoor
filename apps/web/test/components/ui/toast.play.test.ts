@@ -131,7 +131,7 @@ describe("Toast with the real kit", () => {
     }).pipe(run),
   );
 
-  it.effect("shows three, and keeps at most three more waiting", () =>
+  it.effect("shows three, and keeps at most three more waiting, errors first", () =>
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(ToastCases.many);
 
@@ -140,6 +140,9 @@ describe("Toast with the real kit", () => {
       yield* play.expect(limited).toHaveCount(1);
       yield* play.click(button("Post two hundred"));
       yield* play.expect(staying).toHaveCount(6);
+      yield* play
+        .expect(Locator.and(staying, limited, Locator.attr("role", "alertdialog")))
+        .toHaveCount(3);
     }).pipe(run),
   );
 

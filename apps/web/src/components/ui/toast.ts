@@ -264,8 +264,8 @@ const ToastSwipes = Html.component({
 });
 
 /**
- * Closes the toasts it is given, which have waited too long for room. It takes
- * them one at a time, oldest first, so a flood never sends all at once.
+ * Closes the toasts it is given, which there is no room for. It takes them one
+ * at a time, last first, so a flood never sends all at once.
  */
 const ToastOverflow = Html.component({
   name: "ToastOverflow",
@@ -300,9 +300,9 @@ export type ToastRegionOptions<M, R> = {
  * confirm dialog for anything that needs an answer. A toast must never be the
  * only place that explains a failure someone has to fix.
  *
- * Three toasts show at once and three more wait their turn; older ones are
- * closed. Set `--fd-toast-clearance` on an element around the region to keep
- * the toasts above a bar at the bottom of the screen.
+ * Three toasts show at once and three more wait their turn. Past that the
+ * oldest close, errors last. Set `--fd-toast-clearance` on an element around
+ * the region to keep the toasts above a bar at the bottom of the screen.
  */
 export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOptions<M, R>) =>
   ToastSwipes(h, {
@@ -313,6 +313,11 @@ export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOpti
           const waiting = provider.toasts.filter(
             (toast) => toast.limited && toast.transitionStatus !== "ending",
           );
+
+          const kept = [
+            ...waiting.filter((toast) => toast.type === "danger"),
+            ...waiting.filter((toast) => toast.type !== "danger"),
+          ];
 
           const draw = (toast: ToastItem) =>
             provider.root({ element: h.div.class(card), toast }).children(
@@ -360,7 +365,7 @@ export const ToastRegion = <M, R = never>(h: Html.H<M>, options: ToastRegionOpti
                   .viewport(h.div.class("fd-toast-viewport"))
                   .children(provider.toasts.map(draw)),
               ),
-            ToastOverflow(h, { props: { ids: waiting.slice(3).map((toast) => toast.id) } }),
+            ToastOverflow(h, { props: { ids: kept.slice(3).map((toast) => toast.id) } }),
           );
         },
       }),
