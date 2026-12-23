@@ -48,6 +48,10 @@ const closedApi = <M>(
   Button(h, { label: "Save", part: (element) => element, onPress: message });
   // @ts-expect-error: a part has no pending state.
   Button(h, { label: "Save", part: (element) => element, pending: true });
+  // @ts-expect-error: parts own their expansion state.
+  Button(h, { label: "Save", part: withHints, expanded: false });
+  // @ts-expect-error: parts own their controlled element.
+  Button(h, { label: "Save", part: withHints, controls: "details" });
   // @ts-expect-error: the accessible name must contain the visible label.
   Button(h, { label: "Edit", accessibleLabel: "Change Tacos" });
 
@@ -59,7 +63,44 @@ const closedApi = <M>(
   return [required, free];
 };
 
+const disclosureMessages = UiSchema.TaggedEnum({ Toggled: {} });
+
+const Disclosure = Html.component({
+  name: "Disclosure",
+  model: Schema.Struct({ open: Schema.Boolean }),
+  message: disclosureMessages,
+}).make({
+  init: () => ({ open: false }),
+  update: { Toggled: ($) => $.evolve({ open: !$.model.open }) },
+  view: (h, { open }) =>
+    h.div.children(
+      Button(h, {
+        label: "Details",
+        expanded: open,
+        controls: open ? "details" : undefined,
+        onPress: disclosureMessages.Toggled(),
+      }),
+      open && h.div.id("details").children("More details"),
+    ),
+});
+
 describe("Button", () => {
+  it.effect("reports expansion and references only the mounted panel", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(Disclosure, {});
+      const target = button("Details");
+      scene
+        .expect(target)
+        .toHaveAttributes({ "aria-expanded": "false", "aria-controls": false })
+        .click(target)
+        .expect(target)
+        .toHaveAttributes({ "aria-expanded": "true", "aria-controls": "details" })
+        .click(target)
+        .expect(target)
+        .toHaveAttributes({ "aria-expanded": "false", "aria-controls": false });
+    }),
+  );
+
   it("keeps its API closed to callers", () => {
     expect(closedApi).toBeTypeOf("function");
   });
@@ -70,7 +111,13 @@ describe("Button", () => {
 
       scene
         .expect(button("Add dinner"))
-        .toHaveAttributes({ type: "button", "aria-label": false, "aria-busy": false })
+        .toHaveAttributes({
+          type: "button",
+          "aria-label": false,
+          "aria-busy": false,
+          "aria-expanded": false,
+          "aria-controls": false,
+        })
         .click(button("Add dinner"))
         .expect(status)
         .toHaveText("Presses: 1");

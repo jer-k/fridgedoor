@@ -45,6 +45,10 @@ export type ButtonOptions<M, R, Label extends string> = {
        * size, name and focus, and sends no press.
        */
       readonly pending?: boolean | undefined;
+      /** State of the disclosure controlled by this button. */
+      readonly expanded?: boolean | undefined;
+      /** ID of the controlled element while it is mounted. */
+      readonly controls?: string | undefined;
       readonly part?: never;
     }
   | {
@@ -57,6 +61,8 @@ export type ButtonOptions<M, R, Label extends string> = {
       readonly onPress?: never;
       readonly type?: never;
       readonly pending?: never;
+      readonly expanded?: never;
+      readonly controls?: never;
     }
 );
 
@@ -94,6 +100,13 @@ export const Button = <M, const Label extends string, R = never>(
     },
     onPress: options.onPress,
   });
+
+  if (options.part === undefined) {
+    if (options.expanded !== undefined)
+      button = button.attr("aria-expanded", options.expanded ? "true" : "false");
+
+    if (options.controls !== undefined) button = button.attr("aria-controls", options.controls);
+  }
 
   if (accessibleLabel !== undefined) button = button.attr("aria-label", accessibleLabel);
 
