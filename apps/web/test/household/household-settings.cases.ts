@@ -19,13 +19,11 @@ const max = { id: "max", name: "Max", colour: "#ba5c46", version: "1" };
 const fakeHousehold = (initial: ReadonlyArray<typeof Member.Type>) =>
   Layer.suspend(() => {
     let members = initial;
-    let next = 0;
 
     return Layer.mergeAll(
       ListMembers.toLayer(() => Effect.sync(() => members)),
-      SaveMember.toLayer(({ original, details }) =>
+      SaveMember.toLayer(({ id, details }) =>
         Effect.sync(() => {
-          const id = original?.id ?? `member-${++next}`;
           members = [
             ...members.filter((member) => member.id !== id),
             { id, ...details, version: "2" },

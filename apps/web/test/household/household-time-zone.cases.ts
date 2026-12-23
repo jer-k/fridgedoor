@@ -13,7 +13,10 @@ import { HouseholdChanges } from "../../src/services/household-changes.ts";
 
 export const TimeZoneExample = Html.component({
   name: "HouseholdTimeZoneExample",
-  props: Schema.Struct({ density: Schema.optional(Schema.Literal("wall")) }),
+  props: Schema.Struct({
+    density: Schema.optional(Schema.Literal("wall")),
+    observeZone: Schema.optional(Schema.Boolean),
+  }),
   model: Schema.Struct({}),
   message: Schema.Never,
 }).make({
@@ -21,11 +24,15 @@ export const TimeZoneExample = Html.component({
   update: {},
   view: (h) =>
     HouseholdTimeZoneScope(h, {
-      view: ({ state }) =>
+      view: ({ state, timeZone }) =>
         h.div
           .class("settings-page")
           .attr("data-density", h.props.density)
-          .children(HouseholdTimeZoneSettingsNoDeps(h, { props: state })),
+          .children(
+            h.props.observeZone &&
+              h.output.attr("aria-label", "Effective zone").children(timeZone ?? "paused"),
+            HouseholdTimeZoneSettingsNoDeps(h, { props: state }),
+          ),
     }),
 });
 
