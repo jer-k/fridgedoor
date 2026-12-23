@@ -13,6 +13,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { CalendarApi, DeparturePreparationApi } from "../services/api.ts";
+import { eventReminderExceptionEditor } from "./event-reminder-exception-editor.ts";
 import "./event-travel-editor.css";
 
 const Draft = Schema.Struct({ text: Schema.String, base: EventTravel });
@@ -404,7 +405,7 @@ export const EventTravelEditor = EventTravelEditorNoDeps.pipe(
   ),
 );
 
-/** Add the shared editor only for timed occurrences, keyed to the API's series identity. */
+/** Add the household settings editors for timed occurrences. */
 export function eventTravelEditor<M>(
   h: Html.H<M>,
   occurrence: Occurrence | undefined,
@@ -417,8 +418,11 @@ export function eventTravelEditor<M>(
     uid,
   } = occurrence;
 
-  return EventTravelEditorNoDeps(h, {
-    key: JSON.stringify([calendarId, uid]),
-    props: { params: { calendarId, uid }, suspended },
-  });
+  return h.div.class("event-settings").children(
+    EventTravelEditorNoDeps(h, {
+      key: JSON.stringify([calendarId, uid]),
+      props: { params: { calendarId, uid }, suspended },
+    }),
+    eventReminderExceptionEditor(h, occurrence, suspended),
+  );
 }

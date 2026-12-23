@@ -48,6 +48,36 @@ This folder contains a TLA+ model checked by
 
 All three allow an enabled schedule, an inactive sample and an active sample.
 
+- `WakeReminders.cfg` models a poll under a cover and two new appearances.
+  The second represents a returned snooze. A timed appearance can have
+  a lead threshold before the cover. An initial successful awake read
+  remembers the existing timed item. If that read fails or is still
+  pending, the first successful covered read may wake once for an unseen
+  allowed item. Timed identities expire with their reminders. Chores use
+  the cover and last-wake timestamps. Successful wakes restart the
+  existing inactivity detector.
+
+| Config        | Distinct states |
+| ------------- | --------------: |
+| Return        |             801 |
+| Photos        |           1,719 |
+| Lag           |           8,055 |
+| WakeReminders |              49 |
+
+| Property        | `Broken`        | Injected source fault                                            | Replay assertion                                                                             |
+| --------------- | --------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `WakesAllowed`  | `drop-wake`     | Drop timed reminders whose lead began after the cover.           | A fresh reminder wakes after the initial awake read failed.                                  |
+| `LateTimedWake` | `old-threshold` | Keep timed reminders only when their lead began after the cover. | A new timed item with a lead before the cover still wakes.                                   |
+| `WakeOnce`      | `wake-repeat`   | Ignore the remembered timed identities.                          | The previously visible reminder stays covered, as does the same appearance after re-dimming. |
+| `FreshRead`     | `wake-stale`    | Remove the wake read’s five-second timeout.                      | A six-second response leaves the cover on.                                                   |
+| `AllowedOnly`   | `wake-blocked`  | Drop the allowance check when processing a poll.                 | A response carrying a denied reminder leaves the cover on.                                   |
+| `Redims`        | `no-redim`      | Disable the inactivity detector after a reminder wake.           | The cover returns after the normal idle interval.                                            |
+
+The mounted replay **wakes once for a late timed reminder with an initial
+inbox that %s, then re-arms after snooze** caught each temporary source
+fault. Its initial inbox variants load, fail, or stay pending through the
+first cover.
+
 ## Run it
 
 From the repo root:
@@ -62,7 +92,9 @@ pnpm vitest --run apps/web/test/shell/wall-idle-return
   `BrowserHost` in happy-dom, advances Effect's `TestClock`, and delays
   the real `CheckWallIdle` at its clock read. It verifies wake, blocking,
   night priority, rearming, subscription gating and stale result delivery.
-  Existing AppShell and demo screensaver plays cover the wider integration.
+  A mounted shell replay also checks pre-cover reminders, failed and slow
+  reads, denied items, hidden-tab polling, re-dimming and a new appearance
+  after snooze. Existing demo screensaver plays cover the wider integration.
 - The conform run records `MessageLog.makeEncoded` frames during timer
   blocking, slideshow entry, handoff to the clock, waking, visibility
   changes and leaving for Settings. `wall-idle-return-trace.ts` projects
@@ -201,6 +233,7 @@ reviewed=$(git log -1 --format=%H -S "$record" -- "$skill")
 | `FinishedIdleCheck`, `FinishedStale`, `FinishedOffRoute`                                      | `update.FinishedIdleCheck` accepts the current session or ignores a stale reply.                                                                                                                                      |
 | `WokeDisplay`                                                                                 | `IdleDetector.ObservedActivity`, the clock wake button and key subscription, or `CaptureScreensaverKeys` and `CaptureScreensaverWake`. `update.WokeDisplay` clears the cover and interrupts a check.                  |
 | `Shown`, `WatchAvailability`, `WatchNightWindow`, `WatchWakeKeys`, `WatchTimers`, `TrackIdle` | `WallIdleReturnNoDeps.subscriptions` and `parts`, `AppShell` overlay and guard rendering, `FinishedTimers` guard output and `IdleDetector` subscriptions.                                                             |
+| `Poll`, reminder wake and re-dim                                                              | `ReminderCenter` checks each fresh wake-only response. `WallIdleReturnNoDeps.update.WokeForReminder` clears the current cover and starts a fresh idle interval.                                                       |
 | Trace conversion                                                                              | `wallIdleTrace` in `apps/web/test/shell/wall-idle-return-trace.ts`                                                                                                                                                    |
 
 Covered paths are listed in `apps/web/test/shell/wall-idle-return-spec.ts`.
@@ -211,4 +244,4 @@ the single line below with the value printed by that failure and run the
 tests again. The SHA-256 covers the path and content of each file and
 survives squash merges and rebases.
 
-**Covered fingerprint:** `sha256:14ef88b5b7c685a4784928d0b162e7c3033954ec4313abae2c3e51c6e6f22396`
+**Covered fingerprint:** `sha256:2e100df7d2a61c42fbdb22cecb72e13efdd2b6755cbbd74e0863859e792e2edf`

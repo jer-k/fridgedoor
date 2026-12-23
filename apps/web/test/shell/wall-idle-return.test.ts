@@ -37,7 +37,7 @@ describe("the wall idle model", () => {
       expect(result.distinct).toBeGreaterThan(0);
       expect(result.queue).toBe(0);
     },
-    30_000,
+    120_000,
   );
 
   it.each([
@@ -49,17 +49,59 @@ describe("the wall idle model", () => {
     ["priority", "invariant", "NightAndPhotoPriority"],
     ["keys", "invariant-init", "SubscriptionsGated"],
     ["deadline", "liveness", "EventuallyIdle"],
-  ] as const)("Legacy = %s breaks %s %s", async (legacy, status, property) => {
+  ] as const)(
+    "Legacy = %s breaks %s %s",
+    async (legacy, status, property) => {
+      await init();
+      const spec = wallIdleSpec("Lag");
+      const before = 'Legacy = "none"';
+      expect(spec.config).toContain(before);
+      const config = only(spec.config.replace(before, `Legacy = "${legacy}"`), property);
+      const { result } = check({ ...spec, config });
+      expect(result.status, JSON.stringify(result, null, 2)).toBe(status);
+      expect(result.name).toBe(property);
+      expect(result.trace?.length).toBeGreaterThan(status === "invariant" ? 1 : 0);
+    },
+    120_000,
+  );
+});
+
+describe("reminder wake", () => {
+  it("exhausts the wake model", async () => {
     await init();
-    const spec = wallIdleSpec("Lag");
-    const before = 'Legacy = "none"';
-    expect(spec.config).toContain(before);
-    const config = only(spec.config.replace(before, `Legacy = "${legacy}"`), property);
-    const { result } = check({ ...spec, config });
-    expect(result.status, JSON.stringify(result, null, 2)).toBe(status);
-    expect(result.name).toBe(property);
-    expect(result.trace?.length).toBeGreaterThan(status === "invariant" ? 1 : 0);
-  });
+    const { result } = check(wallIdleSpec("WakeReminders"));
+    expect(result.status, JSON.stringify(result)).toBe("ok");
+    expect(result.queue).toBe(0);
+  }, 120_000);
+
+  it.each([
+    ["drop-wake", "invariant", "WakesAllowed"],
+    ["old-threshold", "invariant", "LateTimedWake"],
+    ["wake-repeat", "invariant", "WakeOnce"],
+    ["wake-stale", "invariant", "FreshRead"],
+    ["wake-blocked", "invariant", "AllowedOnly"],
+    ["no-redim", "liveness", "Redims"],
+  ] as const)(
+    "Broken = %s breaks %s %s",
+    async (broken, status, property) => {
+      await init();
+      const spec = wallIdleSpec("WakeReminders");
+      const config = spec.config.replace('Broken = "none"', `Broken = "${broken}"`);
+      const { result } = check({ ...spec, config });
+      expect(result.status, JSON.stringify(result)).toBe(status);
+      expect(result.name).toBe(property);
+
+      const remaining = config
+        .split("\n")
+        .filter((line) => !line.endsWith(` ${property}`))
+        .join("\n");
+
+      const { result: others } = check({ ...spec, config: remaining });
+      expect(others.status, JSON.stringify(others)).toBe("ok");
+      expect(others.queue).toBe(0);
+    },
+    120_000,
+  );
 });
 
 describe("the coverage record", () => {

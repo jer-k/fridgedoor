@@ -14,7 +14,7 @@ import {
 import { Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
-import { Conflict, Id, NotFound, Version } from "./shared.ts";
+import { Conflict, DatabaseUnavailable, Id, NotFound, Version } from "./shared.ts";
 
 /** Supported calendar origins in the API, including local data, ICS, Google and CalDAV. */
 export const CalendarSource = Schema.Literals(["local", "ics", "google", "caldav"]);
@@ -202,6 +202,13 @@ export const OccurrenceQuery = Schema.Struct({
   members: Schema.optionalKey(OccurrenceFilter),
 });
 
+/** Household reminder exception for a series, with its own revision and the observed event revision. */
+export const EventReminderException = Schema.Struct({
+  allowed: Schema.Boolean,
+  version: Schema.NullOr(Version),
+  eventVersion: Version,
+});
+
 /** Longest supported travel duration in elapsed minutes. */
 export const maxTravelMinutes = 1_440;
 
@@ -387,6 +394,25 @@ export class EventsGroup extends HttpApiGroup.make("events").add(
     success: EventTravel,
     error: CalendarErrors,
   }),
+  HttpApiEndpoint.get(
+    "getReminderException",
+    "/api/calendars/:calendarId/events/:uid/reminder-exception",
+    {
+      params: eventParams,
+      success: EventReminderException,
+      error: [...CalendarErrors, DatabaseUnavailable.pipe(HttpApiSchema.status(503))],
+    },
+  ),
+  HttpApiEndpoint.put(
+    "setReminderException",
+    "/api/calendars/:calendarId/events/:uid/reminder-exception",
+    {
+      params: eventParams,
+      payload: EventReminderException,
+      success: EventReminderException,
+      error: [...CalendarErrors, DatabaseUnavailable.pipe(HttpApiSchema.status(503))],
+    },
+  ),
   HttpApiEndpoint.get("occurrences", "/api/occurrences", {
     query: OccurrenceQuery,
     success: Schema.Array(Occurrence),

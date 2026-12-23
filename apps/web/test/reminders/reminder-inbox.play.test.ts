@@ -198,7 +198,7 @@ it.effect("recovers automatically from first and later settings read failures", 
     const Center = ReminderCenterNoDeps.pipe(
       Component.provide(
         Layer.mergeAll(
-          GetReminderSettings.layer.pipe(Layer.provide(RemindersApi.layer)),
+          GetReminderSettings.layer.pipe(Layer.provideMerge(RemindersApi.layer)),
           Layer.succeed(HouseholdChanges, Stream.fromQueue(changes)),
         ),
       ),
@@ -206,9 +206,14 @@ it.effect("recovers automatically from first and later settings read failures", 
 
     const { id, wall, timeZone } = inboxProps;
 
-    yield* BrowserHost.mountEffect(Center, { id, wall, timeZone, paused: false }, root, {
-      head: false,
-    }).pipe(
+    yield* BrowserHost.mountEffect(
+      Center,
+      { id, wall, timeZone, paused: false, coveredSince: null },
+      root,
+      {
+        head: false,
+      },
+    ).pipe(
       Effect.provideService(HttpClient.HttpClient, http),
       Effect.provideService(Scheduler.Scheduler, new Scheduler.MixedScheduler("sync")),
     );

@@ -7,6 +7,7 @@ const Overlay = Schema.NullOr(Schema.Literals(["night", "screensaver"]));
 export const FinishedIdleCheck = Schema.TaggedStruct("FinishedIdleCheck", {
   key: Schema.String,
   overlay: Overlay,
+  checkedAt: Schema.NullOr(Schema.Finite),
 });
 
 const Availability = Schema.Struct({

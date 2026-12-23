@@ -53,6 +53,96 @@ for (const database of databases) {
   );
 
   layer(server, { buildPerTest: true })(database.name, (it) => {
+    it.effect(
+      "keeps a reminder exception on the original series and clears it on calendar deletion",
+      () =>
+        Effect.gen(function* () {
+          const { calendars, events } = yield* HttpApiClient.make(FridgedoorApi);
+          const params = { calendarId: "home", uid: "series" };
+          const newId = "following";
+
+          const createCalendar = {
+            value: calendar({ id: params.calendarId }),
+            source: "local" as const,
+            ownerId: null,
+          };
+
+          const original = event({
+            ...params,
+            start: utc("2026-01-01T09:00:00Z"),
+            rrule: { freq: "DAILY", count: 4 },
+          });
+
+          const create = { event: original, overrides: [] };
+          yield* calendars.create({ payload: createCalendar });
+          const saved = yield* events.create({ params, payload: create });
+
+          const exception = yield* events.setReminderException({
+            params,
+            payload: { allowed: true, version: null, eventVersion: saved.version },
+          });
+
+          yield* events.edit({
+            params,
+            payload: {
+              timeZone: "UTC",
+              version: saved.version,
+              edit: {
+                scope: "following",
+                recurrenceId: utc("2026-01-03T09:00:00Z"),
+                patch: { title: "Split" },
+                newUid: newId,
+              },
+            },
+          });
+
+          const splitOriginal = yield* events.getReminderException({ params });
+          assert.equal(splitOriginal.version, exception.version);
+          assert.isTrue(splitOriginal.allowed);
+          const following = { ...params, uid: newId };
+          assert.isFalse((yield* events.getReminderException({ params: following })).allowed);
+
+          const cancelled = yield* events.update({
+            params,
+            payload: {
+              version: splitOriginal.eventVersion,
+              value: { event: { ...original, status: "cancelled" }, overrides: [] },
+            },
+          });
+
+          const cleared = yield* events.setReminderException({
+            params,
+            payload: { ...splitOriginal, eventVersion: cancelled.version, allowed: false },
+          });
+
+          assert.isFalse(cleared.allowed);
+          assert.instanceOf(
+            yield* events
+              .setReminderException({ params, payload: { ...cleared, allowed: true } })
+              .pipe(Effect.flip),
+            InvalidCalendarRequest,
+          );
+
+          const stored = yield* calendars.get({ params });
+          yield* calendars.remove({ params, query: { version: stored.version } });
+          yield* calendars.create({ payload: createCalendar });
+
+          const allDay = yield* events.create({
+            params,
+            payload: { ...create, event: { ...original, start: date("2026-01-01") } },
+          });
+
+          const unset = { allowed: false, version: null, eventVersion: allDay.version };
+          assert.deepEqual(yield* events.getReminderException({ params }), unset);
+          assert.instanceOf(
+            yield* events
+              .setReminderException({ params, payload: { ...unset, allowed: true } })
+              .pipe(Effect.flip),
+            InvalidCalendarRequest,
+          );
+        }),
+    );
+
     it.effect("versions travel separately, retries writes and drops it on guarded deletion", () =>
       Effect.gen(function* () {
         const { calendars, events, changes: feed } = yield* HttpApiClient.make(FridgedoorApi);
@@ -416,6 +506,16 @@ for (const database of databases) {
             payload: { travelMinutes: 20, version: null, eventVersion: imported.version },
           });
 
+          const exception = yield* events.getReminderException({ params });
+          assert.deepEqual(exception, {
+            allowed: false,
+            version: null,
+            eventVersion: imported.version,
+          });
+          const exceptionRequest = { params, payload: { ...exception, allowed: true } };
+          const flagged = yield* events.setReminderException(exceptionRequest);
+          assert.deepEqual(yield* events.setReminderException(exceptionRequest), flagged);
+          assert.deepEqual(yield* events.getTravel({ params }), saved);
           assert.equal(fake.requests.length, requestCount);
           assert.equal((yield* calendars.get({ params })).version, feed.version);
           assert.equal(yield* calendars.exportIcs({ params }), before);
@@ -432,6 +532,13 @@ for (const database of databases) {
             vevent(params.uid, "Rescheduled").replace("20260101T090000Z", "20260101T100000Z"),
           );
           yield* calendars.refresh({ params });
+          const refreshedException = yield* events.getReminderException({ params });
+          assert.isTrue(refreshedException.allowed);
+          assert.equal(refreshedException.version, flagged.version);
+          assert.instanceOf(
+            yield* events.setReminderException(exceptionRequest).pipe(Effect.flip),
+            Conflict,
+          );
           const refreshed = yield* events.get({ params });
           assert.deepEqual(yield* events.getTravel({ params }), {
             ...saved,
@@ -447,6 +554,11 @@ for (const database of databases) {
 
           snapshot(4, vevent(params.uid, "Reappeared"));
           yield* calendars.refresh({ params });
+          assert.deepEqual(yield* events.getReminderException({ params }), {
+            allowed: false,
+            version: null,
+            eventVersion: (yield* events.get({ params })).version,
+          });
           assert.deepEqual(yield* events.getTravel({ params }), {
             travelMinutes: null,
             version: null,

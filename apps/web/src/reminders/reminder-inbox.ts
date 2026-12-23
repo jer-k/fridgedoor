@@ -36,6 +36,10 @@ export const ReminderInboxMessage = UiSchema.TaggedEnum({
 
 const Message = ReminderInboxMessage;
 
+export const ReminderInboxEvents = UiSchema.TaggedEnum({
+  ObservedItems: { items: Schema.Array(Reminder), at: Schema.Finite },
+});
+
 const Scope = { id: DisplayId, timeZone: TimeZone };
 
 const ActArgs = {
@@ -150,6 +154,7 @@ export const ReminderInboxNoDeps = Html.component({
     notice: Schema.NullOr(Message.cases.FinishedAction.fields.notice),
   }),
   message: Message,
+  events: ReminderInboxEvents,
   restore: false,
   queries: {
     inbox: {
@@ -163,7 +168,18 @@ export const ReminderInboxNoDeps = Html.component({
 }).make({
   init: () => ({ loaded: false, pending: false, refreshing: false, retry: null, notice: null }),
   update: {
-    LoadedInbox: ($) => ($.model.loaded ? $.model : $.evolve({ loaded: true })),
+    LoadedInbox: ($) => {
+      const next = $.evolve({ loaded: true });
+      const result = $.queries.inbox;
+
+      return $.props.wall && $.props.active && AsyncResult.isSuccess(result) && !result.waiting
+        ? next.emit(
+            ReminderInboxEvents.ObservedItems({ items: result.value.items, at: result.timestamp }),
+          )
+        : $.model.loaded
+          ? $.model
+          : next;
+    },
     PausedInbox: ($) => $.evolve({ loaded: false, notice: null }),
     ReceivedChange: ($) =>
       $.props.active

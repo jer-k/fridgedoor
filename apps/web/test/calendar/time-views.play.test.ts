@@ -1,3 +1,6 @@
+import { GetEventReminderException } from "#queries/event-reminder-exception";
+import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
+import { HouseholdChanges } from "../../src/services/household-changes.ts";
 // @vitest-environment happy-dom
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarReadFailed, GetStoredEvent, ListEventOccurrences } from "#queries/calendar";
@@ -5,7 +8,7 @@ import { GetDeparturePreparation, ListPreparationChoices } from "#queries/depart
 import { GetEventTravel } from "#queries/travel";
 import { PreparationUnavailable } from "@fridgedoor/domain/departure-preparation";
 import { expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Stream } from "effect";
 import { Component, Router } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 import { HtmlLocator } from "effect/ui/html/testing";
@@ -70,6 +73,9 @@ const Day = CalendarTimeViewsNoDeps.pipe(
       RefreshEventPreparation.layer,
       GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
       RefreshEventTravel.layer,
+      GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
+      Layer.succeed(HouseholdChanges, Stream.empty),
       SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
     ),
   ),

@@ -44,3 +44,12 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+.event-settings {
+  display: grid;
+  gap: var(--fd-orchard-gap);
+}
+
+.event-reminder-exception p {
+  margin-block: 0 0.5rem;
+}

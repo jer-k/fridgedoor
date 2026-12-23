@@ -112,6 +112,25 @@ export const calendarTools = [
     idempotent: true,
     destructive: true,
   }),
+  event("getReminderException", "calendar_reminder_exception_get", {
+    description:
+      "Read the household quiet-hours exception and both revisions for an event series on any calendar.",
+  }),
+  event("setReminderException", "calendar_reminder_exception_set", {
+    description:
+      "Allow or stop quiet-hours reminders for the whole timed event series, including on read-only calendars. Read calendar_reminder_exception_get first. Applies to upcoming event and time-to-leave reminders.",
+    fields: {
+      allowed:
+        "True allows reminders during quiet hours and can wake an idle wall display. False clears this event exception.",
+      version:
+        "Exception revision from calendar_reminder_exception_get, including null for a new setting.",
+      eventVersion: "Event revision from the same read.",
+    },
+    conflictAdvice:
+      "Read calendar_reminder_exception_get again and review the event and setting before saving with both current revisions.",
+    idempotent: true,
+    destructive: true,
+  }),
   event("occurrences", "calendar_occurrences_list", {
     description:
       "Expand calendar events in a half-open instant range using the board time zone and optional calendar and member filters.",

@@ -3,8 +3,7 @@
 Reminders are off until enabled for a display in Settings → Reminders. A
 browser profile has its own Display ID, including on phones and tablets.
 Tabs using the same ID share settings, snoozes and dismissals. Reminders
-appear at the top of the open app and pause while a wall display is dimmed
-or showing the screensaver.
+appear at the top of the open app.
 
 - Upcoming timed events use a configurable lead time between 1 minute and
   24 hours. They expire when the event starts.
@@ -15,14 +14,18 @@ or showing the screensaver.
   afternoon and evening. A chore without a part of day uses 9 a.m.
 - Quiet hours follow the display's device clock and may run overnight.
   The household zone governs calendar and chore dates when configured.
-  Without it, those schedules also use the display zone. Quiet hours
-  suppress display. An item can appear after quiet hours if it is still
-  due. Quiet hours can cover an event or departure's entire reminder
-  window, in which case it never appears.
-- The open app checks every 20 seconds while active and refreshes after
-  relevant household changes and when the display wakes. An item that
-  becomes due between reads appears on the next successful read if it is
-  still due.
+  Without it, those schedules also use the display zone. In **Allow during
+  quiet hours**, choose which enabled types can appear. In a timed event’s
+  details, **Show during quiet hours** allows both reminders for its whole
+  series. Turning quiet hours off suspends the type allowances and keeps
+  the saved choices. Event exceptions still apply. An exception never
+  enables a reminder type.
+- The app checks every 20 seconds while active and refreshes after relevant
+  household changes. A newly due allowed reminder can wake the dim clock
+  or photo screensaver, even outside quiet hours. The normal idle interval
+  starts again, and the same appearance cannot keep waking the display.
+  When a snooze ends it can wake again. Hidden tabs pause the wake check.
+  Failed reads and reads that exceed five seconds cannot wake the display.
 - A snooze lasts ten minutes from when the server admits the action after
   waiting for competing writes. A dismissal hides that occurrence reminder
   on the current display. Completing a chore or cancelling or moving an
@@ -58,6 +61,26 @@ UUID v4 Display ID from the target browser.
 | `PUT /settings`            | Replace `enabled`, `eventLeadMinutes` (number or null), `departures`, `chores` and `quietHours` (`{ start, end }` in HH:mm or null) using the observed `version`. Identical retries return the saved settings while that save is still current.                          |
 | `GET`                      | Pass `timeZone` for the display's device zone. Returns `items`, the effective schedule `timeZone` and whether the display is in `quiet` hours. Each item contains `reminderId`, nullable `version`, `kind`, `title`, `dueAt`, nullable `expiresAt` and nullable `chore`. |
 | `POST /:reminderId/action` | Pass the same `timeZone`, the item's observed `version`, `action` (`snooze` or `dismiss`) and a fresh lowercase UUID v4 `operationId`. Returns the accepted action, its revision and the original `snoozedUntil` (null for dismissal).                                   |
+
+`quietExceptions` in settings contains the three booleans `event`, `departure`
+and `chore`. All default to false. An older settings write may omit the field
+to preserve the saved values. `quiet` remains true during the quiet interval,
+even when the inbox has items. Actions on those items follow the same rule.
+
+Each item includes `allowedDuringQuietHours`. It is also computed outside
+quiet hours. A type allowance requires a quiet-hours schedule. For chores,
+`appearedAt` is the start of the current appearance, including a returned
+snooze. A carried undated chore keeps its initial appearance across local
+midnights. For timed reminders, `appearedAt` is null. An unseen timed
+reminder can wake the wall even when its lead threshold passed before the
+screen dimmed. The display remembers timed reminders it has shown until
+expiry. If the awake inbox could not load, the first successful covered
+read may wake for an already due timed reminder once. Query `wakeOnly=true` to return
+only actionable items eligible to wake the display. The browser uses this
+read only while covered and visible, with reminders enabled and an enabled
+type that could have a display or event exception. Checking every 20 seconds
+also picks up household event flags. When none apply, the server can skip
+occurrence and action queries.
 
 The top-level `dueAt` is the reminder threshold. For events and departures,
 `expiresAt` is the event start. For a chore, `chore` carries its scheduled

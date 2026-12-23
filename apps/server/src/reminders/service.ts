@@ -1,10 +1,11 @@
 import { CalendarStore } from "@fridgedoor/calendar/sql";
 import { maxTravelMinutes } from "@fridgedoor/domain/calendar";
-import type {
-  Reminder,
-  ReminderActionWrite,
-  ReminderInbox,
-  ReminderQuietHours,
+import {
+  defaultReminderQuietExceptions,
+  type Reminder,
+  type ReminderActionWrite,
+  type ReminderInbox,
+  type ReminderQuietHours,
 } from "@fridgedoor/domain/reminders";
 import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { partOfDayEndHour } from "@fridgedoor/domain/tasks";
@@ -16,6 +17,8 @@ import { TravelService } from "../travel/service.ts";
 import { ReminderStore } from "./store.ts";
 
 type Item = typeof Reminder.Type;
+
+const seriesKey = (calendarId: string, uid: string) => JSON.stringify([calendarId, uid]);
 
 const compare = Temporal.Instant.compare;
 
@@ -37,6 +40,19 @@ const choreHour = {
   evening: partOfDayEndHour.afternoon,
 };
 
+/** Keep a carried undated chore's first appearance stable across local midnights. */
+function undatedAppearance(createdAt: string | null, timeZone: string, hour: number) {
+  const created = Temporal.Instant.from(createdAt ?? "1970-01-01T00:00:00Z");
+
+  const firstThreshold = created
+    .toZonedDateTimeISO(timeZone)
+    .toPlainDate()
+    .toZonedDateTime({ timeZone, plainTime: { hour } })
+    .toInstant();
+
+  return before(created, firstThreshold) ? firstThreshold : created;
+}
+
 const make = Effect.gen(function* () {
   const calendar = yield* CalendarStore;
   const tasks = yield* TaskStore;
@@ -52,20 +68,33 @@ const make = Effect.gen(function* () {
     dueAt: string,
     expiresAt: Item["expiresAt"],
     identity: ReadonlyArray<unknown>,
+    allowedDuringQuietHours: boolean,
     chore: Item["chore"] = null,
+    appearedAt: Item["appearedAt"] = null,
   ) {
     const reminderId = yield* digest.digestHex(
       Digest.sha256,
       encoder.encode(JSON.stringify([kind, ...identity])),
     );
 
-    return { reminderId, version: null, kind, title, dueAt, expiresAt, chore };
+    return {
+      reminderId,
+      version: null,
+      kind,
+      title,
+      dueAt,
+      expiresAt,
+      chore,
+      allowedDuringQuietHours,
+      appearedAt,
+    };
   });
 
   const readEvents = Effect.fnUntraced(function* (
     now: Temporal.Instant,
     timeZone: string,
     minutes: number,
+    isAllowed: (calendarId: string, uid: string) => boolean,
   ) {
     const occurrences = yield* calendar.occurrences({
       from: now.toString(),
@@ -86,18 +115,25 @@ const make = Effect.gen(function* () {
       const { event, id } = occurrence;
 
       items.push(
-        yield* item("event", event.title, due.toString(), start.toString(), [
-          event.calendarId,
-          id,
+        yield* item(
+          "event",
+          event.title,
+          due.toString(),
           start.toString(),
-        ]),
+          [event.calendarId, id, start.toString()],
+          isAllowed(event.calendarId, occurrence.uid),
+        ),
       );
     }
 
     return items;
   });
 
-  const readDepartures = Effect.fnUntraced(function* (now: Temporal.Instant, timeZone: string) {
+  const readDepartures = Effect.fnUntraced(function* (
+    now: Temporal.Instant,
+    timeZone: string,
+    isAllowed: (calendarId: string, uid: string) => boolean,
+  ) {
     const departures = yield* travel.departures(
       {
         from: now.subtract({ minutes: maxTravelMinutes }).toString(),
@@ -119,19 +155,25 @@ const make = Effect.gen(function* () {
       const { event, id } = occurrence;
 
       items.push(
-        yield* item("departure", event.title, departureInstant, start.toString(), [
-          event.calendarId,
-          id,
+        yield* item(
+          "departure",
+          event.title,
+          departureInstant,
           start.toString(),
-          travelVersion,
-        ]),
+          [event.calendarId, id, start.toString(), travelVersion],
+          isAllowed(event.calendarId, occurrence.uid),
+        ),
       );
     }
 
     return items;
   });
 
-  const readChores = Effect.fnUntraced(function* (now: Temporal.Instant, timeZone: string) {
+  const readChores = Effect.fnUntraced(function* (
+    now: Temporal.Instant,
+    timeZone: string,
+    allowed: boolean,
+  ) {
     const today = now.toZonedDateTimeISO(timeZone).toPlainDate();
 
     const occurrences = yield* tasks.reminderOccurrences({
@@ -142,7 +184,7 @@ const make = Effect.gen(function* () {
 
     const items: Item[] = [];
 
-    for (const { incarnation, occurrence } of occurrences) {
+    for (const { incarnation, reminderCreatedAt, occurrence } of occurrences) {
       if (!occurrence.slots.some(({ status }) => status === "pending" || status === "late"))
         continue;
 
@@ -162,6 +204,9 @@ const make = Effect.gen(function* () {
 
       if (before(now, dueAt)) continue;
 
+      const appearedAt =
+        due !== null ? dueAt : undatedAppearance(reminderCreatedAt, timeZone, hour);
+
       items.push(
         yield* item(
           "chore",
@@ -175,11 +220,13 @@ const make = Effect.gen(function* () {
             dueInstant,
             partOfDay === null || due === null ? null : dueAt.toString(),
           ],
+          allowed,
           {
             day: due === null ? null : occurrence.day,
             partOfDay,
             dueAt: scheduled?.toString() ?? null,
           },
+          appearedAt.toString(),
         ),
       );
     }
@@ -188,7 +235,7 @@ const make = Effect.gen(function* () {
   });
 
   const read = Effect.fnUntraced(
-    function* (id: string, displayTimeZone: string, now: Temporal.Instant) {
+    function* (id: string, displayTimeZone: string, now: Temporal.Instant, wakeOnly = false) {
       const settings = yield* store.getSettings(id);
       const householdZone = yield* household.get;
       const timeZone = householdZone.timeZone ?? displayTimeZone;
@@ -198,18 +245,54 @@ const make = Effect.gen(function* () {
         now.toZonedDateTimeISO(displayTimeZone).toPlainTime(),
       );
 
-      if (!settings.enabled || quiet) return { inbox: { items: [], timeZone, quiet }, settings };
+      if (!settings.enabled) return { inbox: { items: [], timeZone, quiet }, settings };
 
       const { eventLeadMinutes, departures, chores } = settings;
 
-      const events =
-        eventLeadMinutes === null ? [] : yield* readEvents(now, timeZone, eventLeadMinutes);
+      const quietExceptions =
+        settings.quietHours === null ? defaultReminderQuietExceptions : settings.quietExceptions;
 
-      const leave = departures ? yield* readDepartures(now, timeZone) : [];
-      const due = chores ? yield* readChores(now, timeZone) : [];
+      const onlyAllowed = quiet || wakeOnly;
+
+      const needsSeries =
+        (eventLeadMinutes !== null && !quietExceptions.event) ||
+        (departures && !quietExceptions.departure);
+
+      const series = needsSeries ? yield* travel.allowedReminderSeries : [];
+
+      const allowedSeries = new Set(
+        series.map(({ calendarId, uid }) => seriesKey(calendarId, uid)),
+      );
+
+      const allowed = (calendarId: string, uid: string) =>
+        allowedSeries.has(seriesKey(calendarId, uid));
+
+      const events =
+        eventLeadMinutes !== null &&
+        (!onlyAllowed || quietExceptions.event || allowedSeries.size > 0)
+          ? yield* readEvents(
+              now,
+              timeZone,
+              eventLeadMinutes,
+              quietExceptions.event ? () => true : allowed,
+            )
+          : [];
+
+      const leave =
+        departures && (!onlyAllowed || quietExceptions.departure || allowedSeries.size > 0)
+          ? yield* readDepartures(now, timeZone, quietExceptions.departure ? () => true : allowed)
+          : [];
+
+      const due =
+        chores && (!onlyAllowed || quietExceptions.chore)
+          ? yield* readChores(now, timeZone, quietExceptions.chore)
+          : [];
 
       const candidates = new Map(
-        [...leave, ...events, ...due].map((entry) => [entry.reminderId, entry]),
+        [...leave, ...events, ...due]
+          .values()
+          .filter((entry) => !onlyAllowed || entry.allowedDuringQuietHours)
+          .map((entry) => [entry.reminderId, entry]),
       );
 
       const states = candidates.size === 0 ? [] : yield* store.states(id, [...candidates.keys()]);
@@ -225,7 +308,11 @@ const make = Effect.gen(function* () {
         )
           continue;
 
-        items.push({ ...entry, version: state?.operation_id ?? null });
+        items.push({
+          ...entry,
+          version: state?.operation_id ?? null,
+          appearedAt: entry.appearedAt === null ? null : (state?.snoozed_until ?? entry.appearedAt),
+        });
       }
 
       items.sort((a, b) => compare(a.dueAt, b.dueAt) || a.reminderId.localeCompare(b.reminderId));
@@ -235,9 +322,9 @@ const make = Effect.gen(function* () {
     Effect.mapError(() => new DatabaseUnavailable()),
   );
 
-  const list = Effect.fnUntraced(function* (id: string, displayTimeZone: string) {
+  const list = Effect.fnUntraced(function* (id: string, displayTimeZone: string, wakeOnly = false) {
     const now = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis);
-    const { inbox } = yield* read(id, displayTimeZone, now);
+    const { inbox } = yield* read(id, displayTimeZone, now, wakeOnly);
 
     return inbox satisfies typeof ReminderInbox.Type;
   });

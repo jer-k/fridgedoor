@@ -1,5 +1,6 @@
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { ReminderResponsePolicy } from "@fridgedoor/domain/reminders";
+import { DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect, Layer } from "effect";
 import { HttpEffect, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
@@ -22,7 +23,14 @@ export const RemindersHandlers = HttpApiBuilder.group(
     return handlers
       .handle("getSettings", ({ params }) => store.getSettings(params.id))
       .handle("updateSettings", ({ params, payload }) => store.updateSettings(params.id, payload))
-      .handle("list", ({ params, query }) => service.list(params.id, query.timeZone))
+      .handle("list", ({ params, query }) =>
+        query.wakeOnly === "true"
+          ? service.list(params.id, query.timeZone, true).pipe(
+              Effect.timeout("5 seconds"),
+              Effect.catchTag("TimeoutError", () => Effect.fail(new DatabaseUnavailable())),
+            )
+          : service.list(params.id, query.timeZone),
+      )
       .handle("act", ({ params, query, payload }) =>
         service.act(params.id, params.reminderId, query.timeZone, payload),
       );

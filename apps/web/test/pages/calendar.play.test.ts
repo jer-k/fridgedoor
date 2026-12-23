@@ -1,3 +1,5 @@
+import { GetEventReminderException } from "#queries/event-reminder-exception";
+import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
 import { SaveScheduleChange } from "../../src/calendar/schedule-review.ts";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
@@ -59,6 +61,8 @@ const preparationLayer = Layer.mergeAll(
 
 const eventEditorLayer = Layer.mergeAll(
   GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
+  GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+  SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
   GetEventTravel.toLayer(() =>
     Effect.succeed({ travelMinutes: null, version: null, eventVersion: "1" }),
   ),
@@ -1189,6 +1193,8 @@ it.effect("opens the stored one-off draft from Agenda details, preserving it thr
           ),
           preparationLayer,
           GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
+          GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+          SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
           RefreshEventTravel.layer,
           SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
           SaveLocalEvent.toLayer(() => Effect.die("Unexpected editor write")),
