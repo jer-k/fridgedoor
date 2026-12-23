@@ -1,0 +1,9 @@
+@layer utilities {
+  button.fd-button-disabled {
+    transition: none;
+  }
+
+  .fd-button-disabled:focus-visible > span {
+    color: color-mix(in srgb, currentColor 50%, var(--color-surface));
+  }
+}
