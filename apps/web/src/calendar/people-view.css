@@ -1,3 +1,16 @@
+.calendar-people-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--fd-orchard-gap);
+  min-inline-size: 0;
+  color: var(--fd-orchard-ink);
+  font: var(--fd-orchard-text-size) / 1.35 var(--fd-orchard-font);
+}
+
+.calendar-people-warning {
+  display: contents;
+}
+
 .calendar-people-schedule {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));
@@ -16,6 +29,21 @@
   align-items: start;
   min-inline-size: 0;
   padding-block-end: var(--fd-orchard-gap);
+}
+
+.calendar-people-schedule[data-chores] .calendar-people-column {
+  grid-row: span 4;
+}
+
+.calendar-people-chores {
+  min-inline-size: 0;
+}
+
+.calendar-people-chores h3 {
+  margin: 0;
+  padding: 0.5em;
+  color: var(--fd-orchard-muted);
+  font-size: 0.9em;
 }
 
 .calendar-people-heading {
@@ -52,6 +80,12 @@
 
 .calendar-people-list > li {
   border-block-end: 1px solid var(--fd-orchard-line);
+}
+
+.calendar-people-all-day[data-after-chores] {
+  margin-block-start: 0.5em;
+  border-block-start: 1px solid var(--fd-orchard-line);
+  padding-block-start: 0.25em;
 }
 
 .calendar-people-all-day .calendar-people-event {

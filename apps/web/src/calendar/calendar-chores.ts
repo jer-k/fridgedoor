@@ -1,10 +1,13 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { reportReadOutage } from "#components/read-outage-notice";
-import { Alert } from "#components/ui/alert";
+import { Alert, type AlertOptions } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
-import { Checkbox } from "#components/ui/checkbox";
-import { List, ListRow } from "#components/ui/list-row";
+import { ChoreList } from "./chore-list.ts";
+import { DayAgenda } from "./day-agenda.ts";
+import { UtcDateTime } from "@fridgedoor/calendar/model";
+import { StoredCalendar } from "@fridgedoor/domain/calendar";
+import { OpenEventEditor } from "./event-draft.ts";
 import { Chips } from "#components/ui/chips";
 import { scheduledChoreQuery, chorePeriod } from "./chore-period.ts";
 import { CalendarDate, calendarDateLabel } from "#domain/day-range";
@@ -16,9 +19,9 @@ import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences, ReadTaskStreaks } from "#queries/task-board";
 import { Member } from "@fridgedoor/domain/members";
 import { TaskCompletionTarget } from "@fridgedoor/domain/tasks";
-import { Clock, Effect, Layer, Option, Schema, Stream } from "effect";
+import { Clock, Effect, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui";
+import { Command, Router, Subscription, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { TasksApi } from "../services/api.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
@@ -32,6 +35,8 @@ import {
 import { calendarChoreRows } from "./chore-rows.ts";
 
 const ChoreEvents = UiSchema.TaggedEnum({
+  ClickedEditEvent: OpenEventEditor.fields,
+  ClickedRetry: {},
   DismissedHiddenIssue: {},
   ToggledList: {},
   RequestedTime: { date: CalendarDate, minute: Schema.Natural },
@@ -39,6 +44,8 @@ const ChoreEvents = UiSchema.TaggedEnum({
 });
 
 const Message = UiSchema.TaggedEnum({
+  ClickedEditEvent: OpenEventEditor.fields,
+  RetriedEvents: {},
   ToggledList: {},
   RequestedTime: { date: CalendarDate, minute: Schema.Natural },
   PickedChoreDate: { date: CalendarDate },
@@ -130,6 +137,13 @@ const Props = Schema.Struct({
   dayCount: Schema.Literals([1, 3, 7]),
   timedView: Schema.Boolean,
   gridAvailable: Schema.Boolean,
+  people: Schema.optional(
+    Schema.Struct({
+      now: UtcDateTime,
+      calendars: Schema.Array(StoredCalendar),
+      requestedDate: Schema.optional(CalendarDate),
+    }),
+  ),
   expanded: Schema.Boolean,
   enabled: Schema.Boolean,
   member: Schema.optional(Schema.String),
@@ -165,6 +179,8 @@ export const CalendarChoresNoDeps = Html.component({
 }).make({
   init: () => ({ saving: null, issue: null, rejected: null, overdueRefresh: false }),
   update: {
+    ClickedEditEvent: ($, target) => $.emit(ChoreEvents.ClickedEditEvent(target)),
+    RetriedEvents: ($) => $.emit(ChoreEvents.ClickedRetry()),
     ToggledList: ($) => $.emit(ChoreEvents.ToggledList()),
     RequestedTime: ($, { date, minute }) => $.emit(ChoreEvents.RequestedTime({ date, minute })),
     PickedChoreDate: ($, { date }) => $.emit(ChoreEvents.PickedChoreDate({ date })),
@@ -248,7 +264,22 @@ export const CalendarChoresNoDeps = Html.component({
   view: (h, model) => {
     const zoneBlocked = zoneReviewBlocked(model.rejected, h.props);
 
-    const issue = Alert(h, {
+    const { people } = h.props;
+
+    const warning = (key: string, options: AlertOptions<typeof Message.Type, never>) =>
+      people === undefined
+        ? [Alert(h, options)]
+        : [
+            h.div
+              .key(key)
+              .class("calendar-people-warning")
+              .children(
+                Alert(h, { ...options, action: undefined }),
+                options.action && h.div.children(options.action),
+              ),
+          ];
+
+    const issue = warning("dismiss-issue", {
       tone: "warning",
       live: true,
       message:
@@ -263,11 +294,11 @@ export const CalendarChoresNoDeps = Html.component({
             }),
     });
 
-    if (!h.props.enabled)
+    if (!h.props.enabled && people === undefined)
       return h.div.attr("hidden", model.issue === null ? "" : undefined).children(issue);
 
     const { chores } = h.queries;
-    const shown = shownReadValue(chores);
+    const shown = h.props.enabled ? shownReadValue(chores) : undefined;
     const rows = calendarChoreRows(shown ?? [], h.props);
     const { timedView, dayCount, date, locale } = h.props;
     const folded = timedView && !h.props.expanded;
@@ -284,59 +315,57 @@ export const CalendarChoresNoDeps = Html.component({
       }
     }
 
+    if (people !== undefined) controls.push("people");
+
     if (failed || zoneBlocked) controls.push("retry");
 
     if (model.issue !== null) controls.push("dismiss");
 
-    const list = (carried: boolean): View.Element<typeof Message.Type> =>
-      List(h, {
-        label: carried ? "Carried forward" : "Scheduled chores",
-        children: rows
-          .filter((row) => row.carried === carried)
-          .map((row) =>
-            ListRow(h, {
-              key: row.key,
-              title: row.title,
-              onPress:
-                canJump && row.minute !== undefined
-                  ? Message.RequestedTime({ date, minute: row.minute })
-                  : undefined,
-              detail: model.saving === row.key ? row.detail + " · Saving…" : row.detail,
-              leading: h.span.attr("data-completion-action", row.identity).children(
-                Checkbox(h, {
-                  key: row.key,
-                  checked: row.checked,
-                  disabled:
-                    blocked ||
-                    row.action === undefined ||
-                    (model.saving !== null && model.saving !== row.key),
-                  label: row.title + " · " + row.detail,
-                  onToggle: () => Message.ClickedChore({ identity: row.identity }),
-                }),
-              ),
+    const items = rows.map((row) => ({
+      key: row.key,
+      title: row.title,
+      ownerId: row.ownerId,
+      identity: row.identity,
+      checked: row.checked,
+      carried: row.carried,
+      minute: row.minute,
+      detail: model.saving === row.key ? row.detail + " · Saving…" : row.detail,
+      disabled:
+        blocked || row.action === undefined || (model.saving !== null && model.saving !== row.key),
+    }));
+
+    const list = (carried: boolean) =>
+      ChoreList(
+        h,
+        items,
+        carried,
+        Message.ClickedChore,
+        canJump ? (minute) => Message.RequestedTime({ date, minute }) : undefined,
+      );
+
+    const paused =
+      failed || zoneBlocked
+        ? warning("retry-chores", {
+            tone: "warning",
+            message: zoneBlocked
+              ? "Refresh the household time zone before changing chores."
+              : shown === undefined
+                ? "Couldn’t load chores."
+                : "Showing saved chores. Changes are paused.",
+            action: Button(h, {
+              label: "Retry chores",
+              variant: "secondary",
+              pending: chores.waiting,
+              onPress: Message.ClickedRetry(),
             }),
-          ),
-      });
+          })
+        : [];
 
     const children: View.Children<typeof Message.Type, never> = [
-      issue,
+      ...(people === undefined ? issue : paused),
       model.overdueRefresh &&
         h.p.attr("role", "status").children("Chore saved. The list hasn’t refreshed yet."),
-      (failed || zoneBlocked) &&
-        Alert(h, {
-          tone: "warning",
-          message: zoneBlocked
-            ? "Refresh the household time zone before changing chores."
-            : shown === undefined
-              ? "Couldn’t load chores."
-              : "Showing saved chores. Changes are paused.",
-          action: Button(h, {
-            label: "Retry chores",
-            variant: "secondary",
-            pending: chores.waiting,
-            onPress: Message.ClickedRetry(),
-          }),
-        }),
+      ...(people === undefined ? paused : issue),
       !folded &&
         canJump &&
         rows.some((r) => r.minute !== undefined) &&
@@ -364,13 +393,13 @@ export const CalendarChoresNoDeps = Html.component({
         shown !== undefined &&
         rows.length === 0 &&
         h.span.children("No chores scheduled."),
-      !folded && rows.some((row) => !row.carried) && list(false),
-      !folded && rows.some((row) => row.carried) && h.h3.children("Carried forward"),
-      !folded && rows.some((row) => row.carried) && list(true),
+      !people && !folded && rows.some((row) => !row.carried) && list(false),
+      !people && !folded && rows.some((row) => row.carried) && h.h3.children("Carried forward"),
+      !people && !folded && rows.some((row) => row.carried) && list(true),
     ];
 
     const frame = h.div.onMount(GuardCompletionPress({}));
-    const outage = reportReadOutage(h, [chores], true);
+    const outage = h.props.enabled && reportReadOutage(h, [chores], true);
 
     const panel = h.div.onMount(
       KeepPanelFocus({
@@ -378,6 +407,37 @@ export const CalendarChoresNoDeps = Html.component({
         ...(folded && { fallbackId: "calendar-show-list" }),
       }),
     );
+
+    if (people !== undefined) {
+      const schedule = DayAgenda(h, {
+        key: JSON.stringify(["people", people.requestedDate, h.props.member]),
+        props: {
+          view: "people",
+          date,
+          timeZone: h.props.timeZone,
+          locale,
+          zoneReview: h.props.zoneReview,
+          members: h.props.members,
+          member: h.props.member,
+          calendars: people.calendars,
+          now: people.now,
+          chores: shown === undefined ? undefined : items,
+        },
+        onEmit: {
+          ClickedEditEvent: Message.ClickedEditEvent,
+          ClickedRetry: () => Message.RetriedEvents(),
+          ClickedChore: Message.ClickedChore,
+        },
+      });
+
+      return frame.children(
+        outage,
+        panel
+          .class("calendar-people-panel")
+          .attrs({ tabindex: "-1", role: "group", "aria-label": "People schedule" })
+          .children(h.props.enabled ? children : issue, schedule),
+      );
+    }
 
     if (folded && !failed && !zoneBlocked && model.issue === null && !model.overdueRefresh)
       return frame.attr("hidden", "").children(outage, panel);
@@ -409,11 +469,3 @@ export const CalendarChoresNoDeps = Html.component({
     );
   },
 });
-
-export const CalendarChores = CalendarChoresNoDeps.pipe(
-  Component.provide(
-    Layer.merge(ListTaskOccurrences.layer, WriteCalendarChore.layer).pipe(
-      Layer.provide(TasksApi.layer),
-    ),
-  ),
-);

@@ -5,6 +5,7 @@ import type { Member } from "@fridgedoor/domain/members";
 import { repeatedCalendarTime } from "./calendar-time-zones.ts";
 import type { Html } from "effect/ui/html";
 import { DialogTrigger } from "effect/ui/kit";
+import { ChoreList, type ChoreItem } from "./chore-list.ts";
 import "./people-view.css";
 
 type Person = typeof Member.Type;
@@ -28,6 +29,13 @@ type PeopleScheduleProps<M> = {
   readonly member?: string | undefined;
   readonly popupId: string;
   readonly openTriggerId?: string | undefined;
+  readonly hasEventsRead?: boolean;
+  readonly chores?:
+    | {
+        readonly items: ReadonlyArray<typeof ChoreItem.Type>;
+        readonly onChore: (event: { identity: string }) => M;
+      }
+    | undefined;
   readonly onPress: (event: PeopleEvent) => M;
 };
 
@@ -92,7 +100,14 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
     .filter(({ id }) => member === undefined || id === member)
     .map(({ id, name, colour }) => ({ id, name, colour }));
 
-  const shared = calendars.some(({ ownerId }) => ownerId === null);
+  const chores = Map.groupBy(props.chores?.items ?? [], (row) => row.ownerId);
+  const known = new Set(columns.map(({ id }) => id));
+
+  const missing = Array.from(chores.keys()).filter(
+    (id) => id !== null && !known.has(id) && (member === undefined || member === id),
+  );
+
+  const shared = calendars.some(({ ownerId }) => ownerId === null) || chores.has(null);
   const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone });
 
   const offsetClock = new Intl.DateTimeFormat(locale, {
@@ -144,31 +159,39 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
       const triggerId = peopleDetailTriggerId(h, press);
       const conflict = overlapping.has(occurrence);
 
-      return h.li.key(triggerId).children(
-        DialogTrigger(h, {
-          element: h.button.class("calendar-people-event").attrs({ id: triggerId, type: "button" }),
-          props: { popupId: props.popupId, open: props.openTriggerId === triggerId },
-          onPress: props.onPress(press),
-        }).children(
-          h.span
-            .class("calendar-people-timing")
-            .children(
-              time(item),
-              conflict && h.span.class("calendar-people-conflict").children(" · Overlap"),
-            ),
-          h.span
-            .class("calendar-people-title")
-            .children(occurrence.event.title.trim() || "Untitled event"),
-          h.span.class("calendar-people-source").children(
+      return h.li
+        .key(triggerId)
+        .attr("data-completion-action", triggerId)
+        .children(
+          DialogTrigger(h, {
+            element: h.button
+              .class("calendar-people-event")
+              .attrs({ id: triggerId, type: "button" }),
+            props: { popupId: props.popupId, open: props.openTriggerId === triggerId },
+            onPress: props.onPress(press),
+          }).children(
             h.span
-              .class("calendar-people-calendar-mark")
-              .attr("aria-hidden", "true")
-              .style({ "--calendar-people-colour": colourValue(calendar.value.colour) }),
-            calendar.value.name,
+              .class("calendar-people-timing")
+              .children(
+                time(item),
+                conflict && h.span.class("calendar-people-conflict").children(" · Overlap"),
+              ),
+            h.span
+              .class("calendar-people-title")
+              .children(occurrence.event.title.trim() || "Untitled event"),
+            h.span.class("calendar-people-source").children(
+              h.span
+                .class("calendar-people-calendar-mark")
+                .attr("aria-hidden", "true")
+                .style({ "--calendar-people-colour": colourValue(calendar.value.colour) }),
+              calendar.value.name,
+            ),
           ),
-        ),
-      );
+        );
     };
+
+    const rows = chores.get(id) ?? [];
+    const includesEvents = id === null ? member === undefined : known.has(id);
 
     return h.section
       .key(JSON.stringify(id))
@@ -186,24 +209,38 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
                 .style({ "--calendar-people-colour": colourValue(colour) }),
             h.span.children(name),
           ),
+        props.chores !== undefined &&
+          h.div
+            .class("calendar-people-chores")
+            .children(
+              rows.some((item) => !item.carried) && h.h3.children("Chores"),
+              rows.some((item) => !item.carried) && ChoreList(h, rows, false, props.chores.onChore),
+              rows.some((item) => item.carried) && h.h3.children("Carried forward"),
+              rows.some((item) => item.carried) && ChoreList(h, rows, true, props.chores.onChore),
+            ),
         h.div
           .class("calendar-people-all-day")
+          .attr("data-after-chores", rows.length > 0 && entries.length > 0 ? "" : undefined)
           .children(
             allDay.length > 0 &&
               h.ul.class("calendar-people-list").children(allDay.map(renderEntry)),
           ),
         timed.length > 0
           ? h.ul.class("calendar-people-list").children(timed.map(renderEntry))
-          : entries.length === 0
+          : entries.length === 0 && includesEvents && props.hasEventsRead !== false
             ? h.p.class("calendar-people-empty").children("No events scheduled.")
             : null,
       );
   };
 
-  return columns.length === 0 && !shared
+  return columns.length === 0 && missing.length === 0 && !shared && props.hasEventsRead !== false
     ? h.p.class("calendar-feedback").children("No events scheduled.")
-    : h.div.class("calendar-people-schedule").children(
-        columns.map(({ id, name, colour }) => column(id, name, colour)),
-        shared && column(null, "Shared / unassigned"),
-      );
+    : h.div
+        .class("calendar-people-schedule")
+        .attr("data-chores", props.chores === undefined ? undefined : "")
+        .children(
+          columns.map(({ id, name, colour }) => column(id, name, colour)),
+          missing.map((id) => column(id, "Unknown member · " + id)),
+          shared && column(null, "Shared / unassigned"),
+        );
 }

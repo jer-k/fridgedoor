@@ -154,121 +154,125 @@ test("opts into scheduled chores and checks the right part and person across rel
   await expect(bins(page)).toHaveCount(0);
 });
 
-test("keeps appointments and pauses saved chores through an outage and stale write @phone", async ({
-  page,
-  request,
-  emptyHousehold,
-}) => {
-  const url = await household(request, emptyHousehold);
-  const schedule = page.getByText("Rehearsal", { exact: true });
-  let offline = true;
-  await page.route("**/api/task-occurrences?*", (route) =>
-    offline ? route.abort() : route.continue(),
-  );
-  await page.goto(url + "&chores=show");
-  const retry = page.getByRole("button", { name: "Retry chores" });
-  await expect(retry).toBeVisible();
-  await expect(schedule).toBeVisible();
-  offline = false;
-  await retry.press("Enter");
-  await expect(bins(page)).toBeEnabled();
-  offline = true;
-  await expect(
-    await request.post(emptyHousehold + "/api/members", {
-      data: { name: "Jules", id: "jules", colour: "#345678" },
-    }),
-  ).toBeOK();
-  await expect(bins(page)).toBeDisabled();
-  await expect(schedule).toBeVisible();
-  await expect(page.getByText(/Showing saved chores/)).toBeVisible();
-  offline = false;
-  await retry.click();
-  await expect(bins(page)).toBeEnabled();
-  await page.route(
-    "**/api/task-completions?*",
-    async (route) => {
+for (const view of ["agenda", "people"]) {
+  test(
+    "keeps appointments and pauses saved chores through an outage and stale write in " +
+      view +
+      " @phone",
+    async ({ page, request, emptyHousehold }) => {
+      const url = await household(request, emptyHousehold);
+      const schedule = page.getByText("Rehearsal", { exact: true });
+      let offline = true;
+      await page.route("**/api/task-occurrences?*", (route) =>
+        offline ? route.abort() : route.continue(),
+      );
+      await page.goto(url + "&chores=show&calendarView=" + view);
+      const retry = page.getByRole("button", { name: "Retry chores" });
+      await expect(retry).toBeVisible();
+      await expect(schedule).toBeVisible();
+      offline = false;
+      await retry.press("Enter");
+      await expect(bins(page)).toBeEnabled();
+      offline = true;
       await expect(
-        await request.put(emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York", {
-          data: {
-            taskId: "bins",
-            occurrenceKey: "once",
-            partOfDay: null,
-            status: "done",
-            memberId: "sam",
-          },
+        await request.post(emptyHousehold + "/api/members", {
+          data: { name: "Jules", id: "jules", colour: "#345678" },
         }),
       ).toBeOK();
-      await route.continue();
-    },
-    { times: 1 },
-  );
-  await bins(page).press("Space");
-  await expect(page.getByText(/This chore changed/)).toBeVisible();
-  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
-  await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
-  await bins(page).press("Space");
-  await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
-  await expect(bins(page)).toBeChecked();
-  await expect(schedule).toBeVisible();
-  await bins(page).press("Space");
-  await expect(bins(page)).not.toBeChecked();
-});
-
-test("ignores held touch and Space when a shared slot changes on another display", async ({
-  browserName,
-  page,
-  request,
-  emptyHousehold,
-}) => {
-  test.skip(browserName !== "chromium", "Native touch input through Chromium");
-  const url = await household(request, emptyHousehold);
-  await page.goto(url + "&chores=show");
-  const box = bins(page);
-  await box.tap({ trial: true });
-  const point = await box.boundingBox();
-
-  if (point === null) throw new Error("Expected a visible checkbox");
-
-  const input = await page.context().newCDPSession(page);
-  const writes: string[] = [];
-  page.on("request", (r) => {
-    if (r.url().includes("/task-completions?")) writes.push(r.method());
-  });
-  const endpoint = emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York";
-
-  try {
-    await input.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: [{ x: point.x + point.width / 2, y: point.y + point.height / 2 }],
-    });
-    await expect(
-      await request.put(endpoint, {
-        data: {
-          taskId: "bins",
-          occurrenceKey: "once",
-          partOfDay: null,
-          status: "done",
-          memberId: "ada",
+      await expect(bins(page)).toBeDisabled();
+      await expect(schedule).toBeVisible();
+      await expect(page.getByText(/Showing saved chores/)).toBeVisible();
+      offline = false;
+      await retry.click();
+      await expect(bins(page)).toBeEnabled();
+      await page.route(
+        "**/api/task-completions?*",
+        async (route) => {
+          await expect(
+            await request.put(
+              emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York",
+              {
+                data: {
+                  taskId: "bins",
+                  occurrenceKey: "once",
+                  partOfDay: null,
+                  status: "done",
+                  memberId: "sam",
+                },
+              },
+            ),
+          ).toBeOK();
+          await route.continue();
         },
-      }),
-    ).toBeOK();
-    await expect(box).toHaveAccessibleName(/Done by Ada/);
-    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  } finally {
-    await input.detach();
-  }
+        { times: 1 },
+      );
+      await bins(page).press("Space");
+      await expect(page.getByText(/This chore changed/)).toBeVisible();
+      await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+      await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
+      await bins(page).press("Space");
+      await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
+      await expect(bins(page)).toBeChecked();
+      await expect(schedule).toBeVisible();
+      await bins(page).press("Space");
+      await expect(bins(page)).not.toBeChecked();
+    },
+  );
 
-  await box.focus();
-  await page.keyboard.down("Space");
-  await expect(await request.delete(endpoint + "&taskId=bins&occurrenceKey=once")).toBeOK();
-  await expect(box).not.toBeChecked();
-  await page.keyboard.up("Space");
-  await expect(box).toBeFocused();
-  expect(writes).toEqual([]);
-  await box.tap();
-  await expect(box).toBeChecked();
-  expect(writes).toEqual(["PUT"]);
-});
+  test(
+    "ignores held touch and Space when a shared slot changes on another display in " + view,
+    async ({ browserName, page, request, emptyHousehold }) => {
+      test.skip(browserName !== "chromium", "Native touch input through Chromium");
+      const url = await household(request, emptyHousehold);
+      await page.goto(url + "&chores=show&calendarView=" + view);
+      const box = bins(page);
+      await box.tap({ trial: true });
+      const point = await box.boundingBox();
+
+      if (point === null) throw new Error("Expected a visible checkbox");
+
+      const input = await page.context().newCDPSession(page);
+      const writes: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().includes("/task-completions?")) writes.push(r.method());
+      });
+      const endpoint = emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York";
+
+      try {
+        await input.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: point.x + point.width / 2, y: point.y + point.height / 2 }],
+        });
+        await expect(
+          await request.put(endpoint, {
+            data: {
+              taskId: "bins",
+              occurrenceKey: "once",
+              partOfDay: null,
+              status: "done",
+              memberId: "ada",
+            },
+          }),
+        ).toBeOK();
+        await expect(box).toHaveAccessibleName(/Done by Ada/);
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } finally {
+        await input.detach();
+      }
+
+      await box.focus();
+      await page.keyboard.down("Space");
+      await expect(await request.delete(endpoint + "&taskId=bins&occurrenceKey=once")).toBeOK();
+      await expect(box).not.toBeChecked();
+      await page.keyboard.up("Space");
+      await expect(box).toBeFocused();
+      expect(writes).toEqual([]);
+      await box.tap();
+      await expect(box).toBeChecked();
+      expect(writes).toEqual(["PUT"]);
+    },
+  );
+}
 
 test("shares an overdue slot with Today and Tasks during a display change @phone @pg", async ({
   page,
@@ -341,17 +345,41 @@ test("waits for the roster and explains a members-only outage before retrying @p
   emptyHousehold,
 }) => {
   const url = await household(request, emptyHousehold);
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
+
+  const changes = Promise.withResolvers<void>();
+  const members = emptyHousehold + "/api/members";
+  const rosterRead = () => page.waitForResponse((r) => r.url() === members && r.ok());
   let offline = true;
-  await page.route("**/api/members", (route) => (offline ? route.abort() : route.continue()));
-  await page.goto(url + "&chores=show");
-  await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
-  await expect(page.getByText(/Unknown member/)).toHaveCount(0);
-  offline = false;
-  await page.getByRole("button", { name: "Try again", exact: true }).first().click();
-  await expect(bins(page)).toBeEnabled();
+  await page.route(members, (route) => (offline ? route.abort() : route.continue()));
+  await page.route("**/api/changes", async (route) => {
+    await changes.promise;
+    await route.continue();
+  });
+
+  try {
+    await page.goto(url + "&chores=show");
+    await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
+    await expect(page.getByText(/Unknown member/)).toHaveCount(0);
+    offline = false;
+    await Promise.all([
+      rosterRead(),
+      page.getByRole("button", { name: "Try again", exact: true }).click(),
+    ]);
+    await expect(bins(page)).toBeEnabled();
+
+    const readyRefresh = rosterRead();
+    changes.resolve();
+    await (await readyRefresh).finished();
+  } finally {
+    changes.resolve();
+  }
+
   offline = true;
   await expect(
-    await request.post(emptyHousehold + "/api/members", {
+    await request.post(members, {
       data: { name: "Jules", id: "jules", colour: "#345678" },
     }),
   ).toBeOK();
@@ -359,8 +387,11 @@ test("waits for the roster and explains a members-only outage before retrying @p
   await expect(page.getByText("Rehearsal", { exact: true })).toBeVisible();
   await expect(page.getByText(/Showing saved chores/)).toBeVisible();
   await expect(page.getByText(/Some actions need a fresh update/)).toBeVisible();
+  const retry = page.getByRole("button", { name: "Retry chores" });
+  await expect(retry).toBeEnabled();
   offline = false;
-  await page.getByRole("button", { name: "Retry chores" }).press("Enter");
+  await Promise.all([rosterRead(), retry.press("Enter")]);
+  await expect(page.getByRole("radio", { name: "Jules", exact: true })).toBeVisible();
   await expect(bins(page)).toBeEnabled();
   await expect(page.getByRole("group", { name: "Calendar chores" })).toBeFocused();
 });
@@ -765,22 +796,36 @@ test("returns folded chore feedback to the count without stealing focus on a lat
   const retry = page.getByRole("button", { name: "Retry chores" });
 
   for (const move of [false, true]) {
-    await page.route(pattern, (r) => r.abort());
-    await page.goto(target);
-    await expect(retry).toBeVisible();
     const started = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     const toggle = page.getByRole("switch", { name: "Show chores" });
-    await page.unroute(pattern);
+    let recovering = false;
+
     await page.route(pattern, async (r) => {
+      if (!recovering) return r.abort();
+
       started.resolve();
       await gate.promise;
       await r.continue();
     });
 
     try {
+      await page.goto(target);
+      await expect(retry).toBeVisible();
+      await expect(retry).toBeEnabled();
+      recovering = true;
       await retry.press("Enter");
       await started.promise;
+
+      const background = page.waitForRequest(pattern);
+
+      await expect(
+        await request.post(emptyHousehold + "/api/members", {
+          data: { name: "Peer", id: move ? "peer-b" : "peer-a", colour: "#345678" },
+        }),
+      ).toBeOK();
+      await background;
+      await expect(retry).toBeFocused();
 
       if (move) await toggle.focus();
     } finally {
@@ -1400,4 +1445,403 @@ test("counts skipped, missed and overdue slots only on their scheduled Month dat
   await expect(carried.getByRole("checkbox", { name: /outside/ })).toBeEnabled();
   await expect(carried.getByRole("checkbox", { disabled: false })).toHaveCount(2);
   await expect(carried.getByRole("checkbox", { name: /missed/ })).toHaveCount(0);
+});
+
+test("groups People chores by slot and puts shared work in one column @phone @pg", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.goto(url + "&calendarView=people");
+  const people = page.getByRole("region", { name: "Calendar people" });
+  const column = (name: string) => people.getByRole("region", { name, exact: true });
+  const ada = column("Ada");
+  const sam = column("Sam");
+  const shared = column("Shared / unassigned");
+  const toggle = page.getByRole("switch", { name: "Show chores" });
+  const event = shared.getByRole("button", { name: /Rehearsal/ });
+  await expect(event).toBeVisible();
+  await expect(people.getByRole("checkbox")).toHaveCount(0);
+  await toggle.tap();
+  await expect(ada.getByRole("checkbox")).toHaveCount(2);
+  await expect(sam.getByRole("checkbox")).toHaveCount(2);
+  await expect(shared.getByRole("checkbox")).toHaveCount(1);
+  await expect(shared.getByRole("checkbox")).toHaveAccessibleName(
+    /Take out recycling · Shared · Ada, Sam/,
+  );
+  const morning = sam.getByRole("checkbox", { name: /Sam · Morning/ });
+  await morning.press("Space");
+  await expect(morning).toBeChecked();
+  await expect(morning).toBeFocused();
+  await expect(ada.getByRole("checkbox", { name: /Ada · Morning/ })).not.toBeChecked();
+  await expect(sam.getByRole("checkbox", { name: /Sam · Evening/ })).not.toBeChecked();
+  await morning.tap();
+  await expect(morning).not.toBeChecked();
+  await event.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Rehearsal");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("radio", { name: "Sam", exact: true }).tap();
+  await expect(ada).toHaveCount(0);
+  await expect(morning).toBeEnabled();
+  await expect(event).toHaveCount(0);
+  await expect(shared.getByText("No events scheduled.")).toHaveCount(0);
+  await expect(shared.getByRole("checkbox")).toHaveCount(1);
+  await shared.getByRole("checkbox").tap();
+  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+  await page.getByRole("radio", { name: "Agenda", exact: true }).tap();
+  await expect(bins(page)).toBeChecked();
+  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+  await page.getByRole("radio", { name: "People", exact: true }).tap();
+  await expect(shared.getByRole("checkbox")).toBeChecked();
+  await shared.getByRole("checkbox").press("Space");
+  await expect(bins(page)).not.toBeChecked();
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(page.getByText("No chores scheduled.")).toBeVisible();
+  await expect(people.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("keeps People appointment and chore failures separate, including an empty household @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = emptyHousehold + "/calendar?date=" + day + "&calendarView=people&chores=show";
+  let eventsDown = true;
+  let choresDown = false;
+  await page.route("**/api/occurrences?*", (route) =>
+    eventsDown ? route.abort() : route.continue(),
+  );
+  await page.route("**/api/task-occurrences?*", (route) =>
+    choresDown ? route.abort() : route.continue(),
+  );
+  await page.goto(url);
+  const people = page.getByRole("region", { name: "Calendar people" });
+  const retry = people.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByText("No chores scheduled.")).toBeVisible();
+  await expect(people.getByText("No events scheduled.")).toHaveCount(0);
+  eventsDown = false;
+  await retry.click();
+  await expect(people.getByText("No events scheduled.")).toBeVisible();
+  await household(request, emptyHousehold);
+  eventsDown = true;
+  await page.reload();
+  await expect(retry).toBeVisible();
+  await expect(bins(page)).toBeEnabled();
+  await expect(people.getByText("No events scheduled.")).toHaveCount(0);
+  await bins(page).press("Space");
+  await expect(bins(page)).toBeChecked();
+  eventsDown = false;
+  choresDown = true;
+  await page.reload();
+  const retryChores = page.getByRole("button", { name: "Retry chores" });
+  await expect(retryChores).toBeVisible();
+  const event = people.getByRole("button", { name: /Rehearsal/ });
+  await event.click();
+  await expect(page.getByRole("dialog")).toContainText("Rehearsal");
+  await page.keyboard.press("Escape");
+  await expect(event).toBeFocused();
+  choresDown = false;
+  await retryChores.press("Enter");
+  await expect(bins(page)).toBeChecked();
+  await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
+});
+
+test("protects held People appointments when delayed chores move the next tap target", async ({
+  browserName,
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  test.skip(browserName !== "chromium", "Native touch input through Chromium");
+  await page.setViewportSize({ width: 320, height: 750 });
+  const api = emptyHousehold + "/api";
+  await expect(
+    await request.post(api + "/calendars", {
+      data: {
+        value: { id: "home", name: "Home", timeZone, colour: "#326845" },
+        ownerId: null,
+        source: "local",
+      },
+    }),
+  ).toBeOK();
+
+  for (const [title, hour] of [
+    ["Rehearsal", "13"],
+    ["Art", "15"],
+    ["Dinner", "18"],
+  ]) {
+    await expect(
+      await request.post(api + "/calendars/home/events", {
+        data: {
+          event: {
+            uid: title,
+            title,
+            calendarId: "home",
+            start: UtcValue.make({ value: day + "T" + hour + ":00:00Z" }),
+          },
+          overrides: [],
+        },
+      }),
+    ).toBeOK();
+  }
+
+  await expect(
+    await request.post(api + "/tasks", {
+      data: {
+        id: "bins",
+        title: "Take out recycling",
+        completion: "any",
+        assignees: [],
+        partsOfDay: [],
+        position: 0,
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: day }) }),
+      },
+    }),
+  ).toBeOK();
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/task-completions?")) writes.push(r.method());
+  });
+  const input = await page.context().newCDPSession(page);
+  const first = page.getByRole("button", { name: /Rehearsal/ });
+  const second = page.getByRole("button", { name: /Art/ });
+  const dialog = page.getByRole("dialog");
+
+  try {
+    for (const [initial, landed] of [
+      [first, bins(page)],
+      [second, first],
+    ] as const) {
+      const gate = Promise.withResolvers<void>();
+      const pattern = "**/api/task-occurrences?*";
+      await page.route(pattern, async (route) => {
+        await gate.promise;
+        await route.continue();
+      });
+
+      try {
+        await page.goto(
+          emptyHousehold + "/calendar?date=" + day + "&calendarView=people&chores=show",
+        );
+        await first.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await first.evaluate((el) => el.scrollIntoView({ block: "center" }));
+
+        const point = await initial.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+
+          return { x: box.left + 12, y: box.top + 36 };
+        });
+
+        const containsPoint = (target: typeof first) =>
+          target.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), point);
+
+        expect(await containsPoint(initial)).toBe(true);
+        await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+        gate.resolve();
+        await expect(bins(page)).toHaveAccessibleName(/Up for grabs/);
+        await expect.poll(() => containsPoint(landed)).toBe(true);
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(dialog).toBeHidden();
+        await expect(bins(page)).not.toBeChecked();
+        await initial.tap();
+        await expect(dialog).toContainText(initial === first ? "Rehearsal" : "Art");
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        expect(writes).toEqual([]);
+      } finally {
+        gate.resolve();
+        await page.unroute(pattern);
+      }
+    }
+  } finally {
+    await input.detach();
+  }
+
+  await bins(page).tap();
+  await expect(bins(page)).toBeChecked();
+  expect(writes).toEqual(["PUT"]);
+});
+
+test("keeps new personal chores visible and read-only during a People roster outage @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.goto(url + "&calendarView=people&chores=show");
+  await expect(bins(page)).toBeEnabled();
+  await page.route("**/api/members", (route) => route.abort());
+  await expect(
+    await request.post(emptyHousehold + "/api/members", {
+      data: { name: "Jules", id: "jules", colour: "#345678" },
+    }),
+  ).toBeOK();
+  await expect(bins(page)).toBeDisabled();
+  await expect(
+    await request.post(emptyHousehold + "/api/tasks", {
+      data: {
+        id: "post",
+        title: "Collect the mail",
+        assignees: ["jules"],
+        completion: "each",
+        partsOfDay: [],
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: day }) }),
+        position: 0,
+      },
+    }),
+  ).toBeOK();
+  const mail = page.getByRole("checkbox", { name: /Collect the mail/ });
+  await expect(mail).toBeDisabled();
+  await expect(mail).toHaveAccessibleName(/Unknown member/);
+  const shared = page.getByRole("region", { name: "Shared / unassigned" });
+  await expect(shared.getByRole("checkbox")).toHaveCount(1);
+  await page.unroute("**/api/members");
+  await page.getByRole("button", { name: "Retry chores" }).press("Enter");
+  await expect(mail).toHaveAccessibleName(/Collect the mail · Jules/);
+  await expect(mail).toBeEnabled();
+  await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
+});
+
+test("keeps keyboard focus when People recovers the calendar list @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.route("**/api/calendars", (r) => r.abort());
+  await page.goto(url + "&calendarView=people&chores=show");
+  await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
+  await expect(bins(page)).toBeEnabled();
+  await bins(page).focus();
+  await page.unroute("**/api/calendars");
+  await expect(
+    await request.post(emptyHousehold + "/api/members", {
+      data: { name: "Jules", id: "jules", colour: "#345678" },
+    }),
+  ).toBeOK();
+  await expect(page.getByRole("button", { name: /Rehearsal/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
+  await expect(bins(page)).not.toBeChecked();
+});
+
+test("carries unfinished People slots once under each owner and once for shared work @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await household(request, emptyHousehold);
+
+  for (const completion of ["each", "any"]) {
+    await expect(
+      await request.post(emptyHousehold + "/api/tasks", {
+        data: {
+          id: completion,
+          title: completion === "each" ? "Return books" : "Collect the mail",
+          assignees: ["ada", "sam"],
+          completion,
+          partsOfDay: [],
+          schedule: OnceSchedule.make({ due: DateValue.make({ value: "2020-05-03" }) }),
+          position: 0,
+        },
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(emptyHousehold + "/calendar?calendarView=people&chores=show");
+
+  const carried = (name: string) =>
+    page
+      .getByRole("region", { name, exact: true })
+      .getByRole("list", { name: "Carried forward" })
+      .getByRole("checkbox");
+
+  await expect(carried("Ada")).toHaveAccessibleName(/Return books · Ada · Due Sun, May 3/);
+  await expect(carried("Sam")).toHaveAccessibleName(/Return books · Sam · Due Sun, May 3/);
+  await expect(carried("Shared / unassigned")).toHaveAccessibleName(
+    /Collect the mail · Shared · Ada, Sam · Due Sun, May 3/,
+  );
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(page.getByText("No chores scheduled.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Carried forward" })).toHaveCount(0);
+});
+
+test("fits the People retry label on a narrow wall with enlarged text @phone", async ({
+  page,
+  emptyHousehold,
+}) => {
+  await page.setViewportSize({ width: 320, height: 790 });
+  await page.route("**/api/task-occurrences?*", (route) => route.abort());
+  await page.goto(emptyHousehold + "/calendar?calendarView=people&chores=show&density=wall");
+  await page.addStyleTag({ content: "html { font-size: 24px !important }" });
+
+  const retry = page
+    .getByRole("group", { name: "People schedule" })
+    .getByRole("button", { name: "Retry chores" });
+
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const lines = await retry.evaluate((el) => {
+    const label = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+
+    if (!label) throw new Error("Missing button text");
+    const word = document.createRange();
+    word.selectNodeContents(label);
+    word.setStart(label, "Retry ".length);
+
+    return word.getClientRects().length;
+  });
+
+  expect(lines).toBe(1);
+});
+
+test("keeps focus on People retry when a pending completion also fails @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await page.setViewportSize({ width: 320, height: 790 });
+  const url = await household(request, emptyHousehold);
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/api/task-completions?*", async (route) => {
+    await gate.promise;
+    await route.abort();
+  });
+  await page.goto(url + "&calendarView=people&chores=show&density=wall");
+  await page.addStyleTag({ content: "html { font-size:24px !important }" });
+  await page.evaluate(() => document.fonts.ready);
+  const schedule = page.getByRole("group", { name: "People schedule" });
+  const retry = schedule.getByRole("button", { name: "Retry chores" });
+
+  try {
+    await expect(schedule.getByRole("checkbox", { name: /Take out recycling/ })).toBeEnabled();
+    const started = page.waitForRequest("**/api/task-completions?*");
+    await bins(page).press("Space");
+    await started;
+    await page.route("**/api/task-occurrences?*", (r) => r.abort());
+    await expect(
+      await request.post(emptyHousehold + "/api/members", {
+        data: { name: "Jules", id: "jules", colour: "#345678" },
+      }),
+    ).toBeOK();
+    await expect(retry).toBeVisible();
+    await retry.focus();
+    await expect(retry).toBeFocused();
+    await expect(retry).toBeInViewport({ ratio: 1 });
+  } finally {
+    gate.resolve();
+  }
+
+  await expect(schedule.getByText(/Couldn’t confirm the change/)).toBeVisible();
+  await expect(retry).toBeFocused();
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await page.unroute("**/api/task-occurrences?*");
+  await page.keyboard.press("Enter");
+  await expect(bins(page)).toBeEnabled();
+  await expect(schedule).toBeFocused();
 });
