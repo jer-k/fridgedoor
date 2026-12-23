@@ -250,8 +250,7 @@ describe.each(completionDatabases)("Completion counterexamples on $dialect", ({ 
           yield* rejectsWithoutChanges(fixture, fixture.write(sam, "skipped", fresh));
 
           yield* fixture.write(sam, "skipped");
-          const legacyNoop = yield* fixture.snapshot;
-          assert.deepEqual(legacyNoop, { ...advanced, changes: advanced.changes + 1 });
+          assert.deepEqual(yield* fixture.snapshot, advanced);
         }),
     );
 

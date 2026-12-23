@@ -685,7 +685,7 @@ const makeTaskStore = Effect.gen(function* () {
 
         if (changed) yield* recordOnceSlotTransition(task, occurrenceKey, part, slot, preparation);
 
-        return true;
+        return changed || operation !== undefined;
       });
 
       const targetRows = completionRows(

@@ -255,3 +255,24 @@ it.effect("keeps the selected chore and read-only checklist through failed retri
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(TestHost.layer())),
 );
+
+it.effect("rejects a queued submission until the changed revision is reviewed", () =>
+  Effect.gen(function* () {
+    const latest = { ...initial, travelVersion: "changed-travel" };
+    const story = yield* Story.make(EventPreparationEditorNoDeps, props);
+
+    story
+      .loaded("preparation", checklist(initial, []))
+      .loaded("choices", choices(initial, [selected]))
+      .send(Message.ChangedSlot({ key: selectedKey }))
+      .loaded("preparation", checklist(latest, []))
+      .loaded("choices", choices(latest, [selected]))
+      .send(Message.SubmittedLink())
+      .expectNone()
+      .send(Message.ClickedReviewLatest())
+      .send(Message.SubmittedLink())
+      .expectExact(linkSelected(latest))
+      .resolve(ChangeEventPreparation, Message.SucceededChange({ version: "confirmed-link" }))
+      .waitExpired(ChangeEventPreparation);
+  }),
+);
