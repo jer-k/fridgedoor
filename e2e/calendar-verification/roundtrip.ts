@@ -178,7 +178,8 @@ export async function roundTrip(options: Options) {
 
       requireCheck(
         Date.parse(instant(30)) < Date.now() &&
-          (occurrence.startInstant < instant(0) || occurrence.startInstant >= instant(30)),
+          (Date.parse(occurrence.startInstant) < Date.parse(instant(0)) ||
+            Date.parse(occurrence.startInstant) >= Date.parse(instant(30))),
       );
       checks.push(stage);
 

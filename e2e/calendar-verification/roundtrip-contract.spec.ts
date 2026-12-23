@@ -84,10 +84,12 @@ test("fails a missing Agenda confirmation but still removes the verified disposa
   const info = test.info();
   await mkdir(info.outputDir, { recursive: true });
   const { options, fake } = await trialFixture(info.outputDir);
+
   const result = await roundTrip({
     ...options,
     agenda: async () => ({ verified: fake.committed.length !== 2, clean: true }),
   });
+
   expect(result).toMatchObject({ status: "failed", stage: "agenda", lockRetained: false });
   expect(fake.committed).toHaveLength(4);
   expect(
@@ -123,6 +125,7 @@ test("the private entry point refuses CI and extra arguments without echoing inp
     const invocation = promisify(execFile)(process.execPath, [entry, ...args], {
       env: { FRIDGEDOOR_GOOGLE_TRIAL: test.info().outputDir, ...(!args.length && { CI: "1" }) },
     });
+
     await expect(invocation).rejects.toMatchObject({
       code: 1,
       stdout: "",
