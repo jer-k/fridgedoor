@@ -8,9 +8,7 @@ import { TrackPickerRoot } from "../../../src/components/ui/internal/picker-box.
 import { TimeInput } from "../../../src/components/ui/time-input.ts";
 import { timeInputExamples, TimeInputExample } from "./time-input.cases.ts";
 
-const box = (name: string) => HtmlLocator.role("textbox", { name });
-
-const opener = (name: string) => HtmlLocator.role("button", { name: `Choose time for ${name}` });
+const box = (name: string) => HtmlLocator.role("button", { name: new RegExp(`^${name} `) });
 
 const closedApi = <M>(
   h: Html.H<M>,
@@ -64,13 +62,23 @@ describe("TimeInput", () => {
       scene
         .expectMount(TrackPickerRoot({}))
         .expect(box("Dinner time"))
-        .toHaveValue("6:30 PM")
+        .toHaveAttributes({
+          "aria-haspopup": "dialog",
+          "aria-expanded": "false",
+          "aria-invalid": "true",
+          "aria-describedby": /^\S*description\S* \S*error\S*$/,
+        });
+    }),
+  );
+
+  it.effect("says it is required in its description, never with aria-required", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(TimeInputExample, timeInputExamples.required.props);
+
+      scene
+        .expectMount(TrackPickerRoot({}))
         .expect(box("Dinner time"))
-        .toHaveAttribute("aria-invalid", "true")
-        .expect(box("Dinner time"))
-        .toHaveAttribute("aria-describedby", /^\S*description\S* \S*error\S*$/)
-        .expect(opener("Dinner time"))
-        .toHaveAttributes({ "aria-haspopup": "dialog", "aria-expanded": "false" });
+        .toHaveAttribute("aria-describedby", /^\S*required$/);
     }),
   );
 
@@ -80,27 +88,23 @@ describe("TimeInput", () => {
     ["noon", "Lunch time", "12:00 PM"],
     ["oddMinute", "School bus", "7:42 AM"],
     ["seconds", "Imported time", "9:30 AM"],
-    ["unreadable", "Broken time", ""],
+    ["unreadable", "Broken time", "Choose time"],
+    ["empty", "Pickup time", "Choose time"],
   ] as const) {
     it.effect(`writes the ${key} time`, () =>
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(TimeInputExample, timeInputExamples[key].props);
 
-        scene.expectMount(TrackPickerRoot({})).expect(box(label)).toHaveValue(shown);
+        scene.expectMount(TrackPickerRoot({})).expect(box(label)).toHaveText(shown);
       }),
     );
   }
 
-  it.effect("is disabled with its button while the Field is", () =>
+  it.effect("is disabled while the Field is", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(TimeInputExample, timeInputExamples.disabled.props);
 
-      scene
-        .expectMount(TrackPickerRoot({}))
-        .expect(box("Dinner time"))
-        .toBeDisabled()
-        .expect(opener("Dinner time"))
-        .toBeDisabled();
+      scene.expectMount(TrackPickerRoot({})).expect(box("Dinner time")).toBeDisabled();
     }),
   );
 });

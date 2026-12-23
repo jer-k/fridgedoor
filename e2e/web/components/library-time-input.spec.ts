@@ -7,7 +7,7 @@ const open = async (page: Page, key: string, opener: string) => {
   await page.goto(`${workbenchURL}TimeInputExample/${key}?bare`);
   await page.getByRole("button", { name: opener }).tap();
 
-  return page.getByRole("button", { name: "Choose time for Dinner time" });
+  return page.getByRole("button", { name: /^Dinner time / });
 };
 
 const hour = (page: Page, name: string) =>
@@ -35,6 +35,8 @@ for (const [key, opener] of [
     await button.tap();
     await expect(picked).toBeFocused();
 
+    await expect(popup.getByRole("button", { name: "Clear" })).toBeInViewport({ ratio: 1 });
+
     const done = await popup.getByRole("button", { name: "Done" }).boundingBox();
 
     expect(done).not.toBeNull();
@@ -61,7 +63,7 @@ for (const [key, opener] of [
     expect(await overlay.boundingBox()).toEqual(before);
 
     await hour(page, "11").tap();
-    await expect(page.getByRole("textbox", { name: "Dinner time" })).toHaveValue(/^11:30\sPM$/);
+    await expect(button).toHaveText(/^11:30\sPM$/);
     await expect(popup).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
     await expect(button).toBeFocused();
@@ -70,20 +72,96 @@ for (const [key, opener] of [
   });
 }
 
-test("opens by keyboard on a typed time and picks with the arrow keys", async ({ page }) => {
+test("opens and picks by keyboard, and takes no typing", async ({ page }) => {
   await page.goto(`${workbenchURL}TimeInputExample/filled?bare`);
-  const input = page.getByRole("textbox", { name: "Dinner time" });
-  const button = page.getByRole("button", { name: "Choose time for Dinner time" });
+  const box = page.getByRole("button", { name: /^Dinner time / });
 
-  await button.press("Enter");
-  await expect(hour(page, "6")).toBeFocused();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await page.getByText("Dinner time", { exact: true }).click();
+  await expect(box).toBeFocused();
   await expect(page.locator(".fd-popup")).toHaveCount(0);
-  await input.fill("9:42 am");
-  await input.press("Enter");
-  await button.press("Enter");
-  await expect(hour(page, "9")).toBeFocused();
+
+  for (const key of ["Enter", "Space", "ArrowDown", "ArrowUp"]) {
+    await page.keyboard.press(key);
+    await expect(hour(page, "6")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".fd-popup")).toHaveCount(0);
+    await expect(box).toBeFocused();
+  }
+
+  await page.keyboard.press("Enter");
+  await expect(hour(page, "6")).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(hour(page, "10")).toBeFocused();
-  await expect(input).toHaveValue(/^10:42\sAM$/);
+  await expect(hour(page, "7")).toBeFocused();
+  await expect(box).toHaveText(/^7:30\sPM$/);
+});
+
+test("Clear empties the box and gives it focus", async ({ page }) => {
+  await page.goto(`${workbenchURL}TimeInputExample/filled?bare`);
+  const box = page.getByRole("button", { name: /^Dinner time / });
+
+  await box.tap();
+  await page.getByRole("button", { name: "Clear" }).tap();
+  await expect(page.locator(".fd-popup")).toHaveCount(0);
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAccessibleName("Dinner time Choose time");
+  await expect(page.getByRole("log")).toHaveText("[null]");
+});
+
+test("a required empty box stops its form and takes focus", async ({ page }) => {
+  await page.goto(`${workbenchURL}TimeInputExample/requiredForm?bare`);
+  const box = page.getByRole("button", { name: /^Leave by / });
+
+  await expect(box).toHaveAccessibleDescription("Required");
+  await page.getByRole("button", { name: "Save" }).tap();
+  await expect(box).toBeFocused();
+  await expect(page.getByRole("status")).toBeEmpty();
+
+  await box.tap();
+  await hour(page, "5").tap();
+  await page.getByRole("button", { name: "Done" }).tap();
+  await page.getByRole("button", { name: "Save" }).tap();
+  await expect(page.getByRole("status")).toHaveText("Saved 05:00");
+});
+
+test("keeps Clear and Done whole at 200% text on the wall", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${workbenchURL}TimeInputExample/dialog?bare`);
+  await page.locator("html").evaluate((node) => {
+    node.dataset.density = "wall";
+    node.style.fontSize = "200%";
+  });
+  await page.getByRole("button", { name: "Plan a late supper" }).tap();
+  await page.getByRole("button", { name: /^Dinner time / }).tap();
+  const popup = page.locator(".fd-popup");
+
+  for (const name of ["Clear", "Done"]) {
+    const button = popup.getByRole("button", { name });
+
+    await expect(button).toBeInViewport({ ratio: 1 });
+    expect(
+      await button.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      }),
+    ).toBeLessThanOrEqual(2);
+  }
+
+  expect(await popup.evaluate((node) => node.scrollHeight <= node.clientHeight)).toBe(true);
+});
+
+test("opens beside its box in landscape, with Done on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(`${workbenchURL}TimeInputExample/dialog?bare`);
+  await page.locator("html").evaluate((node) => {
+    node.dataset.density = "wall";
+  });
+  await page.getByRole("button", { name: "Plan a late supper" }).tap();
+  await page.getByRole("button", { name: /^Dinner time / }).tap();
+  const popup = page.locator(".fd-popup");
+
+  await expect(popup.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
+  expect(await popup.evaluate((node) => node.scrollHeight <= node.clientHeight)).toBe(true);
 });

@@ -20,6 +20,7 @@ const meta: Meta = {
     locale: { control: "text" },
     optional: { control: "boolean" },
     disabled: { control: "boolean" },
+    required: { control: "boolean" },
     layout: {
       control: "select",
       options: ["field", "narrow", "pair", "rtl", "form", "dialog", "sheet", "lowDialog"],

@@ -1,22 +1,15 @@
 import { Effect, Schema, Stream } from "effect";
-import { Mount, UiSchema, View, type Component } from "effect/ui";
-import { Html } from "effect/ui/html";
-import { RadioGroup, TimeField, TimeOfDay } from "effect/ui/kit";
+import { Command, Mount, Subscription, UiSchema, View, type Component } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { Popover, RadioGroup } from "effect/ui/kit";
 import { Button } from "./button.ts";
 import type { FieldPopupControl } from "./field.ts";
+import { Icon } from "./icon.ts";
 import { clock as clockIcon } from "./icons/clock.ts";
-import { PickerBox, PickerState } from "./internal/picker-box.ts";
+import { controlClasses } from "./internal/control-look.ts";
+import { TrackPickerRoot } from "./internal/picker-box.ts";
+import { popupPositioner, popupRoot, popupSpacing, popupSurface } from "./internal/popup-look.ts";
 import "./time-input.css";
-
-/**
- * The kit's spelling of a stored "09:30" or "09:30:15", or `null` when the
- * text names no time.
- */
-const readTime = (text: string | null): TimeOfDay | null => {
-  if (text === null || !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(text)) return null;
-
-  return TimeOfDay.make(text.length === 8 && text.endsWith(":00") ? text.slice(0, 5) : text);
-};
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -41,6 +34,7 @@ const clockOf = (locale: string | undefined) => {
 
   return {
     twelve,
+    time: (hour: number, minute: number) => format.format(Date.UTC(1970, 0, 1, hour, minute)),
     hour: (hour: number) => word("hour", hour, 0),
     minute: (minute: number) => word("minute", 0, minute),
     period: (pm: boolean) => word("dayPeriod", pm ? 13 : 1, 0),
@@ -55,28 +49,31 @@ const TimeProps = Schema.Struct({
 });
 
 const Model = Schema.Struct({
+  open: Schema.Boolean,
   minute: Schema.NullOr(Schema.Int),
   pm: Schema.NullOr(Schema.Boolean),
   odd: Schema.NullOr(Schema.Int),
+  cleared: Schema.Boolean,
 });
 
 const Message = UiSchema.TaggedEnum({
-  Closed: {},
+  RequestedOpen: {},
+  RequestedClose: {},
+  Settled: { open: Schema.Boolean },
+  RequestedFocus: {},
   PickedHour: { hour: Schema.Int },
   PickedMinute: { minute: Schema.Int },
   PickedPeriod: { pm: Schema.Boolean },
-  CommittedText: { time: Schema.NullOr(TimeOfDay) },
+  ClickedClear: {},
 });
 
 const Events = UiSchema.TaggedEnum({ Changed: { value: Schema.NullOr(Schema.String) } });
 
-const partsOf = (value: string | null) => {
-  const time = readTime(value);
-
-  return time === null
+/** The hour and minute of a stored "09:30" or "09:30:15", or `null` when the text names no time. */
+const partsOf = (value: string | null) =>
+  value === null || !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value)
     ? null
-    : { hour: Number(time.slice(0, 2)), minute: Number(time.slice(3, 5)) };
-};
+    : { hour: Number(value.slice(0, 2)), minute: Number(value.slice(3, 5)) };
 
 /** The "HH:mm" to send, or `null` when the pick changes neither the hour nor the minute. */
 const changed = (value: string | null, hour: number, minute: number) => {
@@ -135,10 +132,14 @@ const columnsOf = (props: typeof TimeProps.Type, model: typeof Model.Type) => {
   };
 };
 
+const BoxRef = Html.ref("TimeInputBox", "button");
+
+const closeDisabled = Subscription.make("closeDisabled", Stream.make(Message.RequestedClose()));
+
 /**
- * Holds what was picked for an empty box, and joins the picker box to the
- * kit's parts. It holds nothing while the popup is closed, so the columns open
- * on the value's time.
+ * Whether the popup is open, what was picked for an empty box, and the parts
+ * that join the label, the box, the popup and its columns. A minute or AM/PM
+ * picked before any hour outlasts the popup, so closing it loses nothing.
  */
 const TimeInputState = Html.component({
   name: "TimeInputState",
@@ -148,9 +149,18 @@ const TimeInputState = Html.component({
   events: Events,
   restore: false,
 }).make({
-  init: () => ({ minute: null, pm: null, odd: null }),
+  init: () => ({ open: false, minute: null, pm: null, odd: null, cleared: false }),
   update: {
-    Closed: ($) => $.evolve({ minute: null, pm: null, odd: null }),
+    RequestedOpen: ($) => ($.props.disabled ? $.model : $.evolve({ open: true })),
+    RequestedClose: ($) => $.evolve({ open: false }),
+    Settled: ($, { open }) => {
+      if (open) return $.model;
+
+      return partsOf($.props.value) === null
+        ? $.evolve({ odd: null, cleared: false })
+        : $.evolve({ minute: null, pm: null, odd: null, cleared: false });
+    },
+    RequestedFocus: ($) => $.run(HtmlCommand.Focus.make({ ref: BoxRef }).pipe(Command.asNoop)),
     PickedHour: ($, { hour }) => {
       const current = partsOf($.props.value);
       const pm = current === null ? $.model.pm === true : current.hour >= 12;
@@ -183,13 +193,44 @@ const TimeInputState = Html.component({
 
       return value === null ? $.model : $.emit(Events.Changed({ value }));
     },
-    CommittedText: ($, { time }) =>
-      $.evolve({ minute: null, pm: null }).emit(Events.Changed({ value: time })),
+    ClickedClear: ($) =>
+      $.evolve({ open: false, minute: null, pm: null, cleared: true }).emit(
+        Events.Changed({ value: null }),
+      ),
   },
+  subscriptions: ({ model, props }) => [model.open && props.disabled && closeDisabled],
   parts: (p, model) => {
-    const { disabled, locale } = p.props;
-    const value = readTime(p.props.value);
+    const { disabled, locale, required, value } = p.props;
     const columns = columnsOf(p.props, model);
+    const current = partsOf(value);
+    const labelId = p.id("label");
+    const textId = p.id("text");
+    const requiredId = p.id("required");
+    const anchorId = p.id("anchor");
+
+    const label = p.part("div", (builder) =>
+      builder.attr("id", labelId).on("click", Message.RequestedFocus()),
+    );
+
+    const box = p.part("button", (builder) => {
+      const named = builder
+        .ref(BoxRef)
+        .attr("aria-labelledby", `${labelId} ${textId}`)
+        .on(
+          "keydown",
+          ({ key }) =>
+            key === "ArrowDown" || key === "ArrowUp" ? Message.RequestedOpen() : undefined,
+          { preventDefault: true },
+        );
+
+      return required === true ? named.attr("aria-describedby", requiredId) : named;
+    });
+
+    const formInput = p.part("input", (builder) =>
+      builder.value(current === null ? "" : (value ?? "")).on("focus", Message.RequestedFocus()),
+    );
+
+    const clear = p.part("button", (builder) => builder.on("click", Message.ClickedClear()));
 
     const group = <Out>(
       key: string,
@@ -204,33 +245,54 @@ const TimeInputState = Html.component({
         parts,
       });
 
-    return p.child(PickerState, {
-      props: { disabled },
-      onEmit: { Closed: () => Message.Closed() },
-      parts: (picker) =>
-        p.child(TimeField, {
-          props: { value, locale, disabled, required: p.props.required },
-          onEmit: { Committed: ({ time }) => Message.CommittedText({ time }) },
-          parts: (field) =>
+    return p.child(Popover, {
+      props: {
+        open: model.open && !disabled,
+        modal: true,
+        align: "end",
+        anchor: anchorId,
+        ...popupSpacing,
+      },
+      onEmit: {
+        RequestedOpen: () => Message.RequestedOpen(),
+        RequestedClose: () => Message.RequestedClose(),
+        Settled: ({ open }) => Message.Settled({ open }),
+      },
+      parts: (popover) =>
+        group(
+          "hour",
+          columns.hour,
+          (hour) => Message.PickedHour({ hour: Number(hour) }),
+          (hour) =>
             group(
-              "hour",
-              columns.hour,
-              (hour) => Message.PickedHour({ hour: Number(hour) }),
-              (hour) =>
+              "minute",
+              columns.minute,
+              (minute) => Message.PickedMinute({ minute: Number(minute) }),
+              (minute) =>
                 group(
-                  "minute",
-                  columns.minute,
-                  (minute) => Message.PickedMinute({ minute: Number(minute) }),
-                  (minute) =>
-                    group(
-                      "period",
-                      columns.period,
-                      (period) => Message.PickedPeriod({ pm: period === "pm" }),
-                      (period) => ({ picker, field, columns, hour, minute, period }),
-                    ),
+                  "period",
+                  columns.period,
+                  (period) => Message.PickedPeriod({ pm: period === "pm" }),
+                  (period) => ({
+                    popover,
+                    label,
+                    box,
+                    formInput,
+                    textId,
+                    requiredId,
+                    anchorId,
+                    text:
+                      current === null ? null : clockOf(locale).time(current.hour, current.minute),
+                    clearable: required !== true && (current !== null || model.cleared),
+                    clear,
+                    columns,
+                    hour,
+                    minute,
+                    period,
+                  }),
                 ),
             ),
-        }),
+        ),
     });
   },
 });
@@ -303,17 +365,20 @@ export type TimeInputOptions<M> = {
   /**
    * The time, or `null` for an empty box. Store what `onChange` sends and pass
    * it back. Seconds, as in "09:30:15", don't show and are kept until someone
-   * edits the time. Text that names no time, such as "" or "25:00", shows an
-   * empty box and sends nothing.
+   * picks another time. Text that names no time, such as "" or "25:00", shows
+   * an empty box and sends nothing.
    */
   readonly value: string | null;
   /**
-   * The message a change sends: a choice picked in the popup, sent at once, or
-   * a time typed, sent on Enter or on leaving the box, so pressing Save at
-   * once loses nothing. An emptied box sends `null`. Typed text that is no
-   * time sends nothing and the box goes back.
+   * The message a change sends: a time picked in the popup, sent at once, or
+   * `null` from "Clear". Opening, closing and picking the time already shown
+   * send nothing.
    */
   readonly onChange: (value: string | null) => M;
+  /**
+   * Says "Required" to screen readers, stops the surrounding form from
+   * submitting while the box is empty, and leaves out "Clear".
+   */
   readonly required?: boolean | undefined;
   /** Whether times read as AM and PM or on 24 hours. The runtime's locale by default. */
   readonly locale?: string | undefined;
@@ -328,13 +393,15 @@ const picked =
 const unpicked =
   "border-transparent bg-transparent text-ink hover:bg-fill active:bg-fill-hover focus-visible:outline-offset-0";
 
+const trigger = `block pe-target tabular-nums enabled:cursor-pointer ${controlClasses}`;
+
 const view = <M>(
   h: Html.H<M>,
   options: TimeInputOptions<M>,
   parts: Component.Headless.Parts<typeof TimeInputState>,
 ): View.Content<M> => {
-  const { field } = options;
-  const { columns, picker } = parts;
+  const { field, required } = options;
+  const { columns, popover, text } = parts;
 
   const draw = (name: string, column: Column, group: typeof parts.hour, focus: boolean) =>
     group
@@ -352,7 +419,7 @@ const view = <M>(
             })
             .forward((node) =>
               focus && (column.picked === null ? index === 0 : choice.value === column.picked)
-                ? picker.popover.initialFocus(node)
+                ? popover.initialFocus(node)
                 : node,
             )
             .key(choice.value)
@@ -360,37 +427,91 @@ const view = <M>(
         ),
       );
 
-  return PickerBox(h, {
-    field,
-    picker,
-    input: (builder) => View.build(parts.field.input(picker.box(field.part(builder))), []),
-    icon: clockIcon,
-    buttonName: `Choose time for ${field.label}`,
-    children: [
-      h.div
-        .class("fd-time-columns")
-        .attr("dir", "ltr")
-        .children(
-          draw("Hour", columns.hour, parts.hour, true),
-          draw("Minute", columns.minute, parts.minute, false),
-          columns.twelve && draw("AM or PM", columns.period, parts.period, false),
+  return field.labelled(parts.label, () => [
+    h.div
+      .class(popupRoot)
+      .onMount(TrackPickerRoot())
+      .children(
+        h.div.class("relative grid w-full min-w-0 grid-cols-1").children(
+          popover
+            .trigger({
+              element: parts.box(field.part(h.button.class(trigger))),
+              disabled: field.disabled,
+            })
+            .children(
+              h.span
+                .id(parts.textId)
+                .class("block min-w-0")
+                .class(text === null ? "text-muted" : "whitespace-nowrap")
+                .children(h.span.attr("dir", "auto").children(text ?? "Choose time")),
+              h.span
+                .id(parts.anchorId)
+                .class(
+                  "absolute inset-y-0 end-0 flex w-target items-center justify-center text-muted",
+                )
+                .children(Icon(h, { icon: clockIcon, size: 1.25 })),
+            ),
+          required === true &&
+            parts
+              .formInput(h.input.class("sr-only"))
+              .attr("type", "text")
+              .attr("required", "")
+              .attr("tabindex", "-1")
+              .attr("aria-hidden", "true")
+              .disabled(field.disabled),
+          required === true && h.span.id(parts.requiredId).attr("hidden", "").children("Required"),
         ),
-      h.div.class("mt-1 grid grid-cols-1").children(
-        Button(h, {
-          label: "Done",
-          variant: "quiet",
-          part: (element) => element.forward((node) => picker.popover.close(node)),
-        }),
+        popover.portal(h.div)?.children(
+          popover.positioner(h.div.class(popupPositioner)).children(
+            popover
+              .popup(h.div.class(`${popupSurface} fd-time-popup w-max rounded-control p-1`))
+              .attr("aria-label", field.label)
+              .attr("data-swipe-ignore", "")
+              .children(
+                h.div
+                  .class("fd-time-columns")
+                  .attr("dir", "ltr")
+                  .children(
+                    draw("Hour", columns.hour, parts.hour, true),
+                    draw("Minute", columns.minute, parts.minute, false),
+                    columns.twelve && draw("AM or PM", columns.period, parts.period, false),
+                  ),
+                h.div.class("mt-1 flex shrink-0 flex-wrap gap-1").children(
+                  parts.clearable &&
+                    h.div
+                      .key("clear")
+                      .class("grid flex-1")
+                      .children(
+                        Button(h, {
+                          label: "Clear",
+                          variant: "quiet",
+                          part: (element) => parts.clear(element),
+                        }),
+                      ),
+                  h.div
+                    .key("done")
+                    .class("grid flex-1")
+                    .children(
+                      Button(h, {
+                        label: "Done",
+                        variant: "quiet",
+                        part: (element) => element.forward((node) => popover.close(node)),
+                      }),
+                    ),
+                ),
+              ),
+          ),
+        ),
       ),
-    ],
-  });
+  ]);
 };
 
 /**
- * A box for a time of day, such as when a chore is due or the display dims,
- * that can be typed or picked from columns of hours and minutes in steps of
- * five. The columns make it work with no keyboard. It has no seconds, limits,
- * durations or time zones. Draw it as a popup `Field`'s control:
+ * A box for a time of day, such as when a chore is due or the display dims.
+ * The box is a button that shows the time and opens columns of hours and
+ * minutes in steps of five to pick from. It takes no typing, and has no
+ * seconds, limits, durations or time zones. Draw it as a popup `Field`'s
+ * control:
  * `Field(h, { key, label, kind: "popup", control: (field) => TimeInput(h, { field, value, onChange }) })`.
  */
 export const TimeInput = <M>(h: Html.H<M>, options: TimeInputOptions<M>): View.Node<M> => {

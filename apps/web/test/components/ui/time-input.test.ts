@@ -31,7 +31,6 @@ const mount = Effect.fnUntraced(function* (
     return found;
   };
 
-  const input = find<HTMLInputElement>("input[type='text']");
   const trigger = find<HTMLButtonElement>("button[aria-haspopup='dialog']");
 
   const click = (element: HTMLElement) =>
@@ -42,25 +41,6 @@ const mount = Effect.fnUntraced(function* (
     });
 
   const popup = () => container.querySelector<HTMLElement>("[role='dialog']");
-
-  const type = (text: string) =>
-    Effect.gen(function* () {
-      input.focus();
-      input.value = text;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      yield* settle;
-    });
-
-  const blur = Effect.gen(function* () {
-    input.blur();
-    yield* settle;
-  });
-
-  const key = (key: string) =>
-    Effect.gen(function* () {
-      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-      yield* settle;
-    });
 
   const column = (name: string) => find<HTMLElement>(`[role='radiogroup'][aria-label='${name}']`);
 
@@ -92,7 +72,6 @@ const mount = Effect.fnUntraced(function* (
 
   return {
     container,
-    input,
     trigger,
     click,
     popup,
@@ -102,30 +81,47 @@ const mount = Effect.fnUntraced(function* (
     picked,
     pick,
     press,
-    type,
-    blur,
-    key,
     named,
-    shown: () => input.value.replace(/\s/g, " "),
+    offers: (name: string) =>
+      Array.from(container.querySelectorAll("button")).some(
+        (button) => button.textContent === name,
+      ),
+    shown: () => trigger.firstElementChild?.textContent?.replace(/\s/g, " "),
     sent: () => container.querySelector("[role='log']")?.textContent,
     saved: () => container.querySelector("[role='status']")?.textContent,
   };
 });
 
 describe("TimeInput behavior", () => {
-  it.live("is named by the Field's label, which focuses the box", () =>
+  it.live("is named by the label and the time, and the label focuses it without opening", () =>
     Effect.gen(function* () {
       const box = yield* mount(timeInputExamples.filled.props);
-      const id = box.input.getAttribute("aria-labelledby");
-      const label = box.container.querySelector<HTMLElement>(`[id='${id}']`);
-      assert.isNotNull(label);
+      const ids = box.trigger.getAttribute("aria-labelledby")?.split(" ") ?? [];
 
-      expect(label.textContent).toBe("Dinner time");
-      label.click();
+      const words = ids.map(
+        (id) => box.container.querySelector<HTMLElement>(`[id='${id}']`)?.textContent,
+      );
+
+      expect(words.map((word) => word?.replace(/\s/g, " "))).toEqual(["Dinner time", "6:30 PM"]);
+      box.container.querySelector<HTMLElement>(`[id='${ids[0]}']`)?.click();
       yield* settle;
-      expect(document.activeElement).toBe(box.input);
+      expect(document.activeElement).toBe(box.trigger);
+      expect(box.popup()).toBeNull();
     }),
   );
+
+  for (const opener of ["ArrowDown", "ArrowUp"]) {
+    it.live(`opens on ${opener}`, () =>
+      Effect.gen(function* () {
+        const box = yield* mount(timeInputExamples.filled.props);
+
+        box.trigger.focus();
+        yield* box.press(box.trigger, opener);
+        expect(box.popup()).not.toBeNull();
+        expect(box.sent()).toBe("[]");
+      }),
+    );
+  }
 
   it.live("opens a named popup of three named columns, focused on the hour", () =>
     Effect.gen(function* () {
@@ -217,12 +213,6 @@ describe("TimeInput behavior", () => {
       yield* box.pick("AM or PM", "PM");
       yield* box.pick("AM or PM", "AM");
       expect(box.sent()).toBe('["12:00","00:00"]');
-      yield* box.click(box.named("Done"));
-      yield* box.type("12:00 pm");
-      yield* box.blur;
-      yield* box.type("12:00 am");
-      yield* box.blur;
-      expect(box.sent()).toBe('["12:00","00:00","12:00","00:00"]');
     }),
   );
 
@@ -259,138 +249,114 @@ describe("TimeInput behavior", () => {
     }),
   );
 
-  it.live("opens on a time typed while it was closed", () =>
-    Effect.gen(function* () {
-      const box = yield* mount(timeInputExamples.filled.props);
-
-      yield* box.click(box.trigger);
-      yield* box.click(box.named("Done"));
-      yield* box.type("9:42 am");
-      yield* box.key("Enter");
-      yield* box.click(box.trigger);
-      expect(box.radio("Hour", "9").hasAttribute("autofocus")).toBe(true);
-      expect([box.picked("Minute"), box.picked("AM or PM")]).toEqual(["42", "AM"]);
-      expect(box.radio("Hour", "9").tabIndex).toBe(0);
-    }),
-  );
-
-  it.live("keeps seconds until the time is edited", () =>
+  it.live("sends nothing for looking, Done, Escape or the time already shown", () =>
     Effect.gen(function* () {
       const box = yield* mount(timeInputExamples.seconds.props);
 
       yield* box.click(box.trigger);
+      yield* box.click(box.named("Done"));
+      yield* box.click(box.trigger);
+      yield* box.press(box.radio("Hour", "9"), "Escape");
+      expect(box.popup()).toBeNull();
+      yield* box.click(box.trigger);
       yield* box.pick("Hour", "9");
       yield* box.pick("Minute", "30");
-      yield* box.click(box.trigger);
-      box.input.focus();
-      yield* box.blur;
+      yield* box.pick("AM or PM", "AM");
       expect(box.sent()).toBe("[]");
-      yield* box.click(box.trigger);
+      expect(box.shown()).toBe("9:30 AM");
       yield* box.pick("Minute", "35");
       expect(box.sent()).toBe('["09:35"]');
     }),
   );
 
-  it.live("commits typing on Enter and on leaving, and clearing sends null", () =>
-    Effect.gen(function* () {
-      const box = yield* mount(timeInputExamples.filled.props);
-
-      yield* box.type("9:05 pm");
-      expect(box.sent()).toBe("[]");
-      yield* box.key("Enter");
-      expect(box.sent()).toBe('["21:05"]');
-      yield* box.type("7:15");
-      yield* box.blur;
-      yield* box.type("");
-      yield* box.blur;
-      expect(box.sent()).toBe('["21:05","07:15",null]');
-    }),
-  );
-
-  it.live("reads these shortcuts and no others", () =>
+  it.live("keeps a minute and PM picked in an empty box through Done", () =>
     Effect.gen(function* () {
       const box = yield* mount(timeInputExamples.empty.props);
-      const read: Record<string, string> = {};
 
-      for (const text of [
-        "9:30pm",
-        "9:30 PM",
-        "21:30",
-        "9:30",
-        "930",
-        "9pm",
-        "9 pm",
-        "9",
-        "9.30",
-      ]) {
-        yield* box.type(text);
-        yield* box.blur;
-        read[text] = box.shown();
-        yield* box.type("");
-        yield* box.blur;
-      }
-
-      expect(read).toEqual({
-        "9:30pm": "9:30 PM",
-        "9:30 PM": "9:30 PM",
-        "21:30": "9:30 PM",
-        "9:30": "9:30 AM",
-        "930": "",
-        "9pm": "",
-        "9 pm": "",
-        "9": "",
-        "9.30": "",
-      });
+      yield* box.click(box.trigger);
+      yield* box.pick("Minute", "15");
+      yield* box.pick("AM or PM", "PM");
+      yield* box.click(box.named("Done"));
+      expect(box.sent()).toBe("[]");
+      expect(box.shown()).toBe("Choose time");
+      yield* box.click(box.trigger);
+      expect([box.picked("Minute"), box.picked("AM or PM")]).toEqual(["15", "PM"]);
+      yield* box.pick("Hour", "8");
+      expect(box.sent()).toBe('["20:15"]');
     }),
   );
 
-  it.live("goes back to the last time when the text can't be read", () =>
+  it.live("clears to null, closes, returns focus and forgets the picks", () =>
     Effect.gen(function* () {
       const box = yield* mount(timeInputExamples.filled.props);
 
-      yield* box.type("teatime");
-      yield* box.key("Enter");
-      expect(box.input.value).toBe("teatime");
-      yield* box.blur;
-      expect(box.shown()).toBe("6:30 PM");
-      expect(box.sent()).toBe("[]");
+      yield* box.click(box.trigger);
+      yield* box.click(box.named("Clear"));
+      expect(box.sent()).toBe("[null]");
+      expect(box.popup()).toBeNull();
+      expect(document.activeElement).toBe(box.trigger);
+      expect(box.shown()).toBe("Choose time");
+      yield* box.click(box.trigger);
+      expect(box.offers("Clear")).toBe(false);
+      expect([box.picked("Hour"), box.picked("Minute"), box.picked("AM or PM")]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
     }),
   );
+
+  for (const key of ["required", "empty", "unreadable"] as const) {
+    it.live(`offers no Clear in the ${key} box`, () =>
+      Effect.gen(function* () {
+        const box = yield* mount(timeInputExamples[key].props);
+
+        yield* box.click(box.trigger);
+        expect(box.offers("Done")).toBe(true);
+        expect(box.offers("Clear")).toBe(false);
+      }),
+    );
+  }
 
   it.live("shows an unreadable value as empty and sends nothing", () =>
     Effect.gen(function* () {
       const box = yield* mount(timeInputExamples.unreadable.props);
 
-      yield* box.type("");
-      yield* box.blur;
+      expect(box.shown()).toBe("Choose time");
       yield* box.click(box.trigger);
       expect(box.picked("Hour")).toBeUndefined();
+      yield* box.click(box.named("Done"));
       expect(box.sent()).toBe("[]");
     }),
   );
 
-  it.live("keeps typed text when the value changes elsewhere", () =>
+  it.live("shows a time changed elsewhere, on the box and in the columns", () =>
     Effect.gen(function* () {
       const box = yield* mount(timeInputExamples.form.props);
 
-      yield* box.type("7:45 am");
       box.named("Change elsewhere").click();
       yield* settle;
-      expect(box.input.value).toBe("7:45 am");
-      yield* box.blur;
-      expect(box.sent()).toBe('["07:45"]');
+      expect(box.shown()).toBe("8:15 PM");
+      yield* box.click(box.trigger);
+      expect(box.radio("Hour", "8").hasAttribute("autofocus")).toBe(true);
+      expect([box.picked("Minute"), box.picked("AM or PM")]).toEqual(["15", "PM"]);
     }),
   );
 
-  it.live("loses nothing typed when the form is saved at once", () =>
+  it.live("gives a required box a hidden form value and no aria-required", () =>
     Effect.gen(function* () {
-      const box = yield* mount(timeInputExamples.form.props);
+      const box = yield* mount(timeInputExamples.requiredForm.props);
+      const input = box.container.querySelector<HTMLInputElement>("input[required]");
 
-      yield* box.type("5:20 pm");
-      box.input.blur();
-      box.container.querySelector("form")?.requestSubmit();
-      yield* settle;
-      expect(box.saved()).toBe("Saved 17:20");
+      expect(box.trigger.hasAttribute("aria-required")).toBe(false);
+      expect([input?.value, input?.getAttribute("aria-hidden"), input?.tabIndex]).toEqual([
+        "",
+        "true",
+        -1,
+      ]);
+      yield* box.click(box.trigger);
+      yield* box.pick("Hour", "5");
+      expect(input?.value).toBe("05:00");
     }),
   );
 
@@ -399,6 +365,7 @@ describe("TimeInput behavior", () => {
       const box = yield* mount(timeInputExamples.disabled.props);
 
       yield* box.click(box.trigger);
+      yield* box.press(box.trigger, "ArrowDown");
       expect(box.popup()).toBeNull();
     }),
   );
