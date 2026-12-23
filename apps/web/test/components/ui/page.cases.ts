@@ -117,60 +117,58 @@ export const PageShowcase = Html.component({
   init: () => ({}),
   update: {},
   view: (h) =>
-    h.div
-      .class("fd-showcase")
-      .children(
-        ShowcaseRow(
+    h.div.class("fd-showcase").children(
+      ShowcaseRow(
+        h,
+        "Header and two sections, full width",
+        frame(h, { title: "Meals", sections: ["Dinner tonight", "Dinners this week"] }, true),
+      ),
+      ShowcaseRow(
+        h,
+        "Reading width",
+        frame(
           h,
-          "Header and two sections, full width",
-          frame(h, { title: "Meals", sections: ["Dinner tonight", "Dinners this week"] }, true),
-        ),
-        ShowcaseRow(
-          h,
-          "Reading width",
-          frame(
-            h,
-            {
-              title: "Settings",
-              sections: ["Dinner reminder", "Planned dinners"],
-              width: "reading",
-            },
-            true,
-          ),
-        ),
-        ShowcaseRow(
-          h,
-          "A child left out",
-          frame(
-            h,
-            {
-              title: "Lists",
-              sections: ["Dinner to shop for", "More dinners to shop for"],
-              dinner: false,
-            },
-            true,
-          ),
-        ),
-        ShowcaseRow(
-          h,
-          "A child wider than the page",
-          frame(
-            h,
-            { title: "Planner", sections: ["Dinner today", "The rest of the week"], wide: true },
-            true,
-          ),
-        ),
-        ShowcaseRow(
-          h,
-          "Long and unbroken text in 320px",
-          frame(
-            h,
-            { title: "Recipes", sections: ["Family favorite", "Saved this month"], long: true },
-            true,
-            true,
-          ),
+          {
+            title: "Settings",
+            sections: ["Dinner reminder", "Planned dinners"],
+            width: "reading",
+          },
+          true,
         ),
       ),
+      ShowcaseRow(
+        h,
+        "A child left out",
+        frame(
+          h,
+          {
+            title: "Lists",
+            sections: ["Dinner to shop for", "More dinners to shop for"],
+            dinner: false,
+          },
+          true,
+        ),
+      ),
+      ShowcaseRow(
+        h,
+        "A child wider than the page",
+        frame(
+          h,
+          { title: "Planner", sections: ["Dinner today", "The rest of the week"], wide: true },
+          true,
+        ),
+      ),
+      ShowcaseRow(
+        h,
+        "Long and unbroken text in 320px",
+        frame(
+          h,
+          { title: "Recipes", sections: ["Family favorite", "Saved this month"], long: true },
+          true,
+          true,
+        ),
+      ),
+    ),
 });
 
 /** Page's entry in the library overview. */
