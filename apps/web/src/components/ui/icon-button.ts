@@ -51,6 +51,11 @@ export type IconButtonOptions<M, R> = {
     }
 );
 
+/** Fades the icon alone while focused, so the focus ring stays at full strength. */
+const focusableDisabled = "focus-visible:opacity-100";
+
+const focusableDisabledIcon = "flex in-focus-visible:opacity-50";
+
 /**
  * A square button that shows only an icon, such as "More", "Close" or "Next
  * week". Use it when the icon is familiar on its own, and `Button` when the
@@ -65,7 +70,15 @@ export const IconButton = <M, R = never>(
 
   const pending = options.pending === true;
   const disabled = options.disabled === true && !pending;
-  const classes = `${buttonClasses({ variant: options.variant, disabled, pending })} size-target min-w-target shrink-0 px-0`;
+  const keepsFocus = disabled && options.keepFocusWhenDisabled === true;
+
+  const classes = [
+    buttonClasses({ variant: options.variant, disabled, pending }),
+    "size-target min-w-target shrink-0 px-0",
+    keepsFocus && focusableDisabled,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   let bare: ButtonElement<M> = h.button.forward((node) => node.attr("class", classes));
 
@@ -91,5 +104,13 @@ export const IconButton = <M, R = never>(
 
   if (ref !== undefined) button = button.ref(ref);
 
-  return View.build(button, [pending ? ButtonSpinner(h) : Icon(h, { icon, size: 1.25 })]);
+  const glyph = Icon(h, { icon, size: 1.25 });
+
+  return View.build(button, [
+    pending
+      ? ButtonSpinner(h)
+      : keepsFocus
+        ? h.span.class(focusableDisabledIcon).children(glyph)
+        : glyph,
+  ]);
 };

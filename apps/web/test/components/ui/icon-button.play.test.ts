@@ -17,6 +17,7 @@ describe("IconButton in a real host", () => {
       yield* play.click(next);
       yield* play.expect(next).toHaveAttribute("aria-disabled", "true");
       yield* play.expect(next).toBeFocused();
+      yield* play.expect(next).toHaveAttribute("class", /focus-visible:opacity-100/);
       yield* play.click(next);
       yield* play.expectIgnored();
       yield* play.expect(status).toHaveText("Presses: 1");
