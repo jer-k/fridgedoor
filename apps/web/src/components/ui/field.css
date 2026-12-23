@@ -1,0 +1,9 @@
+@layer utilities {
+  .fd-field-row-label {
+    padding-block: max(0px, (var(--fd-orchard-target-size) - 1lh) / 2);
+  }
+
+  .fd-field-row-label--noted {
+    padding-block-end: 0;
+  }
+}
