@@ -3,6 +3,7 @@ import { Mount, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Menu as KitMenu, type ButtonElement } from "effect/ui/kit";
 import { Icon, type IconGlyph } from "./icon.ts";
+import { rescuePopupFocus } from "./internal/popup-focus.ts";
 import {
   popupPositioner,
   popupRoot,
@@ -75,68 +76,6 @@ const tone = (action: MenuAction<unknown>) => {
   return action.tone === "danger" ? "cursor-pointer text-danger" : "cursor-pointer text-ink";
 };
 
-/** The menu trigger of the row that takes over when the one at `index` goes. */
-const neighbor = (container: Element, index: number) =>
-  container.children[Math.min(index, container.children.length - 1)]?.querySelector<HTMLElement>(
-    "[data-menu-trigger]:not(:disabled)",
-  );
-
-/**
- * A menu removed with its row, such as by "Delete", would drop focus on the
- * page. This remembers where the menu sat while it had focus, and moves focus
- * to the menu trigger of the row now there, or else to the list itself.
- */
-const trackFocus = (root: Element) => {
-  const document = root.ownerDocument;
-  const listeners = new AbortController();
-  const options = { capture: true, signal: listeners.signal };
-  let places: Array<readonly [Element, number]> | undefined;
-
-  const remember = () => {
-    places = [];
-
-    for (let node = root; node.parentElement !== null; node = node.parentElement) {
-      const container = node.parentElement;
-
-      places.push([container, Array.from(container.children).indexOf(node)]);
-    }
-  };
-
-  const forget = (event: Event) => {
-    if (event.target instanceof Node && !root.contains(event.target)) places = undefined;
-  };
-
-  root.addEventListener("focusin", remember, options);
-  document.addEventListener("focusin", forget, options);
-  document.addEventListener("pointerdown", forget, options);
-
-  return () => {
-    listeners.abort();
-
-    if (places === undefined) return;
-    const remembered = places;
-
-    document.defaultView?.requestAnimationFrame(() => {
-      const active = document.activeElement;
-
-      if (root.isConnected || (active !== null && active !== document.body)) return;
-      const place = remembered.find(([container]) => container.isConnected);
-
-      if (place === undefined) return;
-      const [nearest, index] = place;
-      const next = neighbor(nearest, index);
-
-      if (next) return next.focus();
-
-      if (!(nearest instanceof HTMLElement) || nearest === document.body) return;
-
-      nearest.tabIndex = -1;
-      nearest.addEventListener("blur", () => nearest.removeAttribute("tabindex"), { once: true });
-      nearest.focus();
-    });
-  };
-};
-
 /**
  * Makes a keyboard-driven menu instant, and keeps focus on the page when an
  * action removes the menu. Exported so scene tests can acknowledge it.
@@ -144,7 +83,7 @@ const trackFocus = (root: Element) => {
 export const TrackMenuRoot = Mount.makeStream("TrackMenuRoot", {}, (root: HTMLElement) =>
   Stream.callback<never>(() =>
     Effect.acquireRelease(
-      Effect.sync(() => [trackPopupInput(root), trackFocus(root)]),
+      Effect.sync(() => [trackPopupInput(root), rescuePopupFocus(root, "[data-menu-trigger]")]),
       (cleanups) => Effect.sync(() => cleanups.forEach((cleanup) => cleanup())),
     ),
   ),
