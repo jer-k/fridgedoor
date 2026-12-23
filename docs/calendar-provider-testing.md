@@ -13,9 +13,11 @@ The standalone suite exercises the four configured viewports in each
 engine. For a shorter run, add `--project 'chromium / phone portrait'`
 or `--project 'webkit / wall display'`. Use
 `E2E_SUITE=calendar pnpm verify --workers=1` to also run the repo checks
-and build. The SQLite app matrix includes the same specs. The quick and full app Postgres
-matrices skip these specs. Run them on Postgres through the standalone
-suite below. The reports label each harness test with its database.
+and build. The SQLite app matrix includes the three provider flows.
+The private verification cases run only in the standalone suite. The
+quick and full app Postgres matrices skip both groups. Run them on
+Postgres through the standalone suite below. The reports label each
+provider fixture with its database.
 
 ## Disposable Postgres
 
@@ -79,3 +81,8 @@ This suite covers read-only Node sync, the built web UI, and a restart of
 the household app and scheduler within the isolated test process. Live
 provider authorization, generic CalDAV interoperability, Cloudflare
 alarms, outbound sync and native iOS are outside this coverage.
+
+The standalone suite also exercises the
+[private verification jobs](calendar-private-verification.md) with
+local fakes. The runbook describes the separate operator-only setup for
+an already linked test installation.
