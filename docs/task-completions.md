@@ -111,6 +111,14 @@ checking off a chore and undoing that change.
 
 ## Scheduled chores on Calendar
 
+On Calendar → Agenda, turn on **Show chores** to see the selected day’s
+chores alongside appointments. The choice stays in the Calendar URL
+(`chores=show`). Each personal checkbox shows whose slot it changes.
+Shared chores have one checkbox. Selecting one of the assignees gives
+that person credit for checking it off. With Everyone selected, the
+completion is shared. Check the box again to undo. Missed and skipped
+slots are read-only. A failed chore read leaves appointments available.
+
 Add `projection=calendar` to `GET /api/task-occurrences` for a schedule.
 Pass the selected dates as a half-open interval from local midnight to
 local midnight in the household zone (or the device zone when unset).

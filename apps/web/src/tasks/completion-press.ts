@@ -3,7 +3,7 @@ import { Mount } from "effect/ui";
 
 function action(event: Event) {
   return event.target instanceof Element
-    ? event.target.closest("button[data-completion-action]")?.getAttribute("data-completion-action")
+    ? event.target.closest("[data-completion-action]")?.getAttribute("data-completion-action")
     : undefined;
 }
 
@@ -44,7 +44,7 @@ export const GuardCompletionPress = Mount.make("GuardCompletionPress", {}, (root
         const pressed = pointer;
         pointer = undefined;
 
-        if (pressed != null && pressed !== action(event)) {
+        if (pressed !== undefined && pressed !== action(event)) {
           event.preventDefault();
           event.stopImmediatePropagation();
         }
