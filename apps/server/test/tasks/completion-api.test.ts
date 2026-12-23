@@ -654,6 +654,100 @@ describe.each([
       }),
     );
 
+    it.effect("keeps an early one-off on its calendar date with the actual undo revision", () =>
+      Effect.gen(function* () {
+        const { tasks } = yield* client;
+        const day = today.add({ days: 1 }).toString();
+        const query = { ...occurrenceRange, from: day + "T00:00Z" };
+        yield* tasks.create({
+          payload: {
+            ...shared,
+            id: once.taskId,
+            assignees: [],
+            schedule: OnceSchedule.make({ due: DateValue.make({ value: day }) }),
+          },
+        });
+        const calendar = tasks.occurrences({ query: { ...query, projection: "calendar" } });
+        const [pending] = yield* calendar;
+        assert.isDefined(pending);
+        yield* tasks.complete({
+          query: { ...zone, guard: observe(pending, null) },
+          payload: { ...once, partOfDay: null, status: "done" },
+        });
+        assert.deepEqual(yield* tasks.occurrences({ query }), []);
+        const [done] = yield* calendar;
+        assert.isDefined(done);
+        assert.equal(done.day, day);
+        assert.equal(done.slots[0]?.status, "done");
+        yield* tasks.undo({ query: { ...zone, ...once, guard: observe(done, null) } });
+        assert.equal((yield* calendar)[0]?.slots[0]?.status, "pending");
+      }),
+    );
+
+    it.effect(
+      "reads every slot of an older cycle by due key and guards undo against newer activity",
+      () =>
+        Effect.gen(function* () {
+          const { tasks, members } = yield* client;
+          const ada = yield* members.create({ payload: adaDetails });
+          const sam = yield* members.create({ payload: samDetails });
+          const start = today.add({ days: 1 }).toString();
+          const next = today.add({ days: 2 }).toString();
+          const taskId = "bins";
+          yield* tasks.create({
+            payload: {
+              ...shared,
+              id: taskId,
+              assignees: [ada.id, sam.id],
+              completion: "each",
+              schedule: AfterCompletionSchedule.make({ start, everyDays: 1 }),
+            },
+          });
+
+          const query = {
+            ...zone,
+            projection: "calendar",
+            from: start + "T00:00Z",
+            to: next + "T00:00Z",
+          } as const;
+
+          const finish = (occurrenceKey: string, memberId: string) =>
+            tasks.complete({
+              query: zone,
+              payload: { taskId, occurrenceKey, partOfDay: null, memberId, status: "done" },
+            });
+
+          yield* finish(start, ada.id);
+          yield* finish(start, sam.id);
+          yield* finish(next, sam.id);
+          const [early] = yield* tasks.occurrences({ query });
+          assert.isDefined(early);
+          assert.deepEqual(
+            early.slots.map((slot) => [slot.memberId, slot.status]),
+            [
+              [ada.id, "done"],
+              [sam.id, "done"],
+            ],
+          );
+          const [filtered] = yield* tasks.occurrences({ query: { ...query, members: [ada.id] } });
+          assert.isDefined(filtered);
+          assert.deepEqual(filtered.slots, early.slots.slice(0, 1));
+
+          const undo = tasks.undo({
+            query: {
+              ...zone,
+              taskId,
+              memberId: ada.id,
+              occurrenceKey: start,
+              guard: observe(filtered, ada.version, ada.id),
+            },
+          });
+
+          assert.instanceOf(yield* undo.pipe(Effect.flip), Conflict);
+          assert.deepEqual(yield* tasks.occurrences({ query }), [early]);
+        }),
+    );
+
     it.effect("replays the final slot across cycle advancement and guards reverse-order undo", () =>
       Effect.gen(function* () {
         const { tasks, members } = yield* client;

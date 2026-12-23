@@ -7,7 +7,7 @@ import {
   Task,
   type TaskDetails,
 } from "@fridgedoor/domain/tasks";
-import { Result } from "effect";
+import { Predicate, Result } from "effect";
 import {
   compareOccurrences,
   occurrenceRange,
@@ -60,6 +60,53 @@ const occurrences = (
   ).project(rows);
 
 describe("task occurrences", () => {
+  it("separates today's unfinished and just finished slots from unrelated and undated work", () => {
+    const now = "2026-01-08T13:00:00Z";
+    const calendar = (day: string) => ({ ...range(day), projection: "calendar" as const });
+    const slots = { completion: "each", assignees: ["ada", "sam", "max"] } as const;
+    const day = "2026-01-05";
+
+    for (const schedule of [
+      OnceSchedule.make({ due: DateValue.make({ value: day }) }),
+      AfterCompletionSchedule.make({ start: day, everyDays: 7 }),
+    ]) {
+      const definition = task({ ...slots, schedule });
+      const key = Predicate.isTagged(schedule, "Once") ? "once" : day;
+
+      const rows = [
+        { ...done(key, "2026-01-07T12:00Z"), slot: "ada" },
+        { ...done(key, now), slot: "sam", completed_by: "sam" },
+      ];
+
+      const today = calendar("2026-01-08");
+      const [carry] = occurrences(definition, today, now, rows);
+      assert.equal(carry?.day, day);
+      assert.deepEqual(
+        carry?.slots.map((slot) => [slot.memberId, slot.status]),
+        [
+          ["sam", "done"],
+          ["max", "late"],
+        ],
+      );
+      assert.deepEqual(occurrences(definition, today, now, rows, ["ada"]), []);
+
+      for (const other of ["2026-01-04", "2026-01-07", "2026-01-09"])
+        assert.deepEqual(occurrences(definition, calendar(other), now, rows), []);
+      const scheduled = occurrences(definition, calendar(day), now, rows);
+      assert.lengthOf(scheduled, 1);
+      assert.lengthOf(scheduled[0]?.slots ?? [], 3);
+      assert.deepEqual(
+        occurrences(definition, { ...today, from: calendar(day).from }, now, rows),
+        scheduled,
+      );
+    }
+
+    assert.deepEqual(
+      occurrences(task({ partsOfDay: ["morning"] }), calendar("2026-01-08"), now),
+      [],
+    );
+  });
+
   it("carries anytime tasks as shared slots until finished and shows the completion in its own range", () => {
     const anytime = task();
     const now = "2026-01-08T13:00:00Z";

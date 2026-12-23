@@ -397,15 +397,21 @@ const makeTaskStore = Effect.gen(function* () {
       )`,
     );
 
-  const rangedCycleRows = (taskId: string, from: Temporal.Instant, to: Temporal.Instant) =>
-    sql<CompletionRow>`
+  const rangedCycleRows = (taskId: string, { from, to, timeZone, projection }: OccurrenceRange) => {
+    const recorded = sql`at_ms >= ${millisecondBound(from)} AND at_ms < ${millisecondBound(to)}`;
+
+    const wanted =
+      projection === "calendar"
+        ? sql`(${recorded} OR occurrence_key BETWEEN ${from.toZonedDateTimeISO(timeZone).toPlainDate().toString()}
+          AND ${to.subtract({ nanoseconds: 1 }).toZonedDateTimeISO(timeZone).toPlainDate().toString()})`
+        : recorded;
+
+    return sql<CompletionRow>`
       ${latestCycleRows(taskId)}
       UNION
-      ${completionRows(
-        taskId,
-        sql`at_ms >= ${millisecondBound(from)} AND at_ms < ${millisecondBound(to)} AND ${cycleKeys}`,
-      )}
+      ${completionRows(taskId, sql`${wanted} AND ${cycleKeys}`)}
     `;
+  };
 
   const readOccurrenceSnapshot = <A, E>(effect: Effect.Effect<A, E>) =>
     sql.withTransaction(effect).pipe(
@@ -448,7 +454,7 @@ const makeTaskStore = Effect.gen(function* () {
           if (keys?.length === 0) return undefined;
 
           const rows = yield* keys === undefined
-            ? rangedCycleRows(task.id, range.from, range.to)
+            ? rangedCycleRows(task.id, range)
             : completionRows(task.id, sql`occurrence_key IN (${selectIds(sql, keys)})`);
 
           return {
@@ -535,9 +541,10 @@ const makeTaskStore = Effect.gen(function* () {
     to,
     timeZone,
     members,
+    ...options
   }: typeof TaskOccurrenceQuery.Type) {
     const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
-    const entries = yield* readVersionedOccurrences(range, members);
+    const entries = yield* readVersionedOccurrences({ ...range, ...options }, members);
 
     return entries.sort(compareOccurrences).map(({ occurrence }) => occurrence);
   }, readOccurrenceSnapshot);

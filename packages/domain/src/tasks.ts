@@ -153,7 +153,10 @@ export const VersionedTaskOccurrence = Schema.Struct({
 export type VersionedTaskOccurrence = typeof VersionedTaskOccurrence.Type;
 
 /** Half-open instant range and read zone. The optional member filter accepts up to 200 IDs. */
-export const TaskOccurrenceQuery = OccurrenceQuery.mapFields(Struct.omit(["calendars"]));
+export const TaskOccurrenceQuery = OccurrenceQuery.mapFields((fields) => ({
+  ...Struct.omit(fields, ["calendars"]),
+  projection: Schema.optionalKey(Schema.Literal("calendar")),
+}));
 
 /** A personal routine for one member on a calendar date in the caller's time zone. */
 export const TaskRoutineQuery = Schema.Struct({
