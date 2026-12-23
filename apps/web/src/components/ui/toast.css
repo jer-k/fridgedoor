@@ -45,6 +45,7 @@
 
   .fd-toast.fd-toast-still {
     position: relative;
+    inline-size: 100%;
     translate: none;
   }
 
