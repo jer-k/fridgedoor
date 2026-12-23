@@ -19,9 +19,9 @@ import { ListMembers } from "#queries/list-members";
 import { GetTaskRoutine, ListTaskOccurrences, ReadTaskStreaks } from "#queries/task-board";
 import { Member } from "@fridgedoor/domain/members";
 import { TaskCompletionTarget } from "@fridgedoor/domain/tasks";
-import { Clock, Effect, Layer, Option, Schema, Stream } from "effect";
+import { Clock, Effect, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui";
+import { Command, Router, Subscription, UiSchema, type View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { TasksApi } from "../services/api.ts";
 import { nextBoardRefresh } from "../tasks/board-time.ts";
@@ -302,6 +302,8 @@ export const CalendarChoresNoDeps = Html.component({
       }
     }
 
+    if (people !== undefined) controls.push("people");
+
     if (failed || zoneBlocked) controls.push("retry");
 
     if (model.issue !== null) controls.push("dismiss");
@@ -379,6 +381,16 @@ export const CalendarChoresNoDeps = Html.component({
       !people && !folded && rows.some((row) => row.carried) && list(true),
     ];
 
+    const frame = h.div.onMount(GuardCompletionPress({}));
+    const outage = h.props.enabled && reportReadOutage(h, [chores], true);
+
+    const panel = h.div.onMount(
+      KeepPanelFocus({
+        controls,
+        ...(folded && { fallbackId: "calendar-show-list" }),
+      }),
+    );
+
     if (people !== undefined) {
       const schedule = DayAgenda(h, {
         key: JSON.stringify(["people", people.requestedDate, h.props.member]),
@@ -401,24 +413,14 @@ export const CalendarChoresNoDeps = Html.component({
         },
       });
 
-      return h.div.onMount(GuardCompletionPress({})).children(
-        h.props.enabled && reportReadOutage(h, [chores], true),
-        h.div
+      return frame.children(
+        outage,
+        panel
+          .class("calendar-people-panel")
           .attrs({ tabindex: "-1", role: "group", "aria-label": "People schedule" })
-          .onMount(KeepPanelFocus({ controls }))
           .children(h.props.enabled ? children : issue, schedule),
       );
     }
-
-    const frame = h.div.onMount(GuardCompletionPress({}));
-    const outage = reportReadOutage(h, [chores], true);
-
-    const panel = h.div.onMount(
-      KeepPanelFocus({
-        controls,
-        ...(folded && { fallbackId: "calendar-show-list" }),
-      }),
-    );
 
     if (folded && !failed && !zoneBlocked && model.issue === null && !model.overdueRefresh)
       return frame.attr("hidden", "").children(outage, panel);
@@ -450,11 +452,3 @@ export const CalendarChoresNoDeps = Html.component({
     );
   },
 });
-
-export const CalendarChores = CalendarChoresNoDeps.pipe(
-  Component.provide(
-    Layer.merge(ListTaskOccurrences.layer, WriteCalendarChore.layer).pipe(
-      Layer.provide(TasksApi.layer),
-    ),
-  ),
-);

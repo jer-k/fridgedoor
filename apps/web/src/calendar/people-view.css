@@ -1,3 +1,12 @@
+.calendar-people-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--fd-orchard-gap);
+  min-inline-size: 0;
+  color: var(--fd-orchard-ink);
+  font: var(--fd-orchard-text-size) / 1.35 var(--fd-orchard-font);
+}
+
 .calendar-people-schedule {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));

@@ -101,6 +101,12 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
     .map(({ id, name, colour }) => ({ id, name, colour }));
 
   const chores = Map.groupBy(props.chores?.items ?? [], (row) => row.ownerId);
+  const known = new Set(columns.map(({ id }) => id));
+
+  const missing = Array.from(chores.keys()).filter(
+    (id) => id !== null && !known.has(id) && (member === undefined || member === id),
+  );
+
   const shared = calendars.some(({ ownerId }) => ownerId === null) || chores.has(null);
   const clock = new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone });
 
@@ -185,6 +191,7 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
     };
 
     const rows = chores.get(id) ?? [];
+    const includesEvents = id === null ? member === undefined : known.has(id);
 
     return h.section
       .key(JSON.stringify(id))
@@ -220,19 +227,20 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
           ),
         timed.length > 0
           ? h.ul.class("calendar-people-list").children(timed.map(renderEntry))
-          : entries.length === 0 && props.hasEventsRead !== false
+          : entries.length === 0 && includesEvents && props.hasEventsRead !== false
             ? h.p.class("calendar-people-empty").children("No events scheduled.")
             : null,
       );
   };
 
-  return columns.length === 0 && !shared && props.hasEventsRead !== false
+  return columns.length === 0 && missing.length === 0 && !shared && props.hasEventsRead !== false
     ? h.p.class("calendar-feedback").children("No events scheduled.")
     : h.div
         .class("calendar-people-schedule")
         .attr("data-chores", props.chores === undefined ? undefined : "")
         .children(
           columns.map(({ id, name, colour }) => column(id, name, colour)),
+          missing.map((id) => column(id, "Unknown member · " + id)),
           shared && column(null, "Shared / unassigned"),
         );
 }

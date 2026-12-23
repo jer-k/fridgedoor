@@ -154,67 +154,71 @@ test("opts into scheduled chores and checks the right part and person across rel
   await expect(bins(page)).toHaveCount(0);
 });
 
-test("keeps appointments and pauses saved chores through an outage and stale write @phone", async ({
-  page,
-  request,
-  emptyHousehold,
-}) => {
-  const url = await household(request, emptyHousehold);
-  const schedule = page.getByText("Rehearsal", { exact: true });
-  let offline = true;
-  await page.route("**/api/task-occurrences?*", (route) =>
-    offline ? route.abort() : route.continue(),
-  );
-  await page.goto(url + "&chores=show");
-  const retry = page.getByRole("button", { name: "Retry chores" });
-  await expect(retry).toBeVisible();
-  await expect(schedule).toBeVisible();
-  offline = false;
-  await retry.press("Enter");
-  await expect(bins(page)).toBeEnabled();
-  offline = true;
-  await expect(
-    await request.post(emptyHousehold + "/api/members", {
-      data: { name: "Jules", id: "jules", colour: "#345678" },
-    }),
-  ).toBeOK();
-  await expect(bins(page)).toBeDisabled();
-  await expect(schedule).toBeVisible();
-  await expect(page.getByText(/Showing saved chores/)).toBeVisible();
-  offline = false;
-  await retry.click();
-  await expect(bins(page)).toBeEnabled();
-  await page.route(
-    "**/api/task-completions?*",
-    async (route) => {
+for (const view of ["agenda", "people"]) {
+  test(
+    "keeps appointments and pauses saved chores through an outage and stale write in " +
+      view +
+      " @phone",
+    async ({ page, request, emptyHousehold }) => {
+      const url = await household(request, emptyHousehold);
+      const schedule = page.getByText("Rehearsal", { exact: true });
+      let offline = true;
+      await page.route("**/api/task-occurrences?*", (route) =>
+        offline ? route.abort() : route.continue(),
+      );
+      await page.goto(url + "&chores=show&calendarView=" + view);
+      const retry = page.getByRole("button", { name: "Retry chores" });
+      await expect(retry).toBeVisible();
+      await expect(schedule).toBeVisible();
+      offline = false;
+      await retry.press("Enter");
+      await expect(bins(page)).toBeEnabled();
+      offline = true;
       await expect(
-        await request.put(emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York", {
-          data: {
-            taskId: "bins",
-            occurrenceKey: "once",
-            partOfDay: null,
-            status: "done",
-            memberId: "sam",
-          },
+        await request.post(emptyHousehold + "/api/members", {
+          data: { name: "Jules", id: "jules", colour: "#345678" },
         }),
       ).toBeOK();
-      await route.continue();
+      await expect(bins(page)).toBeDisabled();
+      await expect(schedule).toBeVisible();
+      await expect(page.getByText(/Showing saved chores/)).toBeVisible();
+      offline = false;
+      await retry.click();
+      await expect(bins(page)).toBeEnabled();
+      await page.route(
+        "**/api/task-completions?*",
+        async (route) => {
+          await expect(
+            await request.put(
+              emptyHousehold + "/api/task-completions?timeZone=America%2FNew_York",
+              {
+                data: {
+                  taskId: "bins",
+                  occurrenceKey: "once",
+                  partOfDay: null,
+                  status: "done",
+                  memberId: "sam",
+                },
+              },
+            ),
+          ).toBeOK();
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      await bins(page).press("Space");
+      await expect(page.getByText(/This chore changed/)).toBeVisible();
+      await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+      await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
+      await bins(page).press("Space");
+      await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
+      await expect(bins(page)).toBeChecked();
+      await expect(schedule).toBeVisible();
+      await bins(page).press("Space");
+      await expect(bins(page)).not.toBeChecked();
     },
-    { times: 1 },
   );
-  await bins(page).press("Space");
-  await expect(page.getByText(/This chore changed/)).toBeVisible();
-  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
-  await page.route("**/api/task-completions?*", (route) => route.abort(), { times: 1 });
-  await bins(page).press("Space");
-  await expect(page.getByText(/Couldn’t confirm the change/)).toBeVisible();
-  await expect(bins(page)).toBeChecked();
-  await expect(schedule).toBeVisible();
-  await bins(page).press("Space");
-  await expect(bins(page)).not.toBeChecked();
-});
 
-for (const view of ["agenda", "people"]) {
   test(
     "ignores held touch and Space when a shared slot changes on another display in " + view,
     async ({ browserName, page, request, emptyHousehold }) => {
@@ -1442,6 +1446,7 @@ test("groups People chores by slot and puts shared work in one column @phone @pg
   await expect(ada).toHaveCount(0);
   await expect(morning).toBeEnabled();
   await expect(event).toHaveCount(0);
+  await expect(shared.getByText("No events scheduled.")).toHaveCount(0);
   await expect(shared.getByRole("checkbox")).toHaveCount(1);
   await shared.getByRole("checkbox").tap();
   await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
@@ -1619,4 +1624,107 @@ test("protects held People appointments when delayed chores move the next tap ta
   await bins(page).tap();
   await expect(bins(page)).toBeChecked();
   expect(writes).toEqual(["PUT"]);
+});
+
+test("keeps new personal chores visible and read-only during a People roster outage @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.goto(url + "&calendarView=people&chores=show");
+  await expect(bins(page)).toBeEnabled();
+  await page.route("**/api/members", (route) => route.abort());
+  await expect(
+    await request.post(emptyHousehold + "/api/members", {
+      data: { name: "Jules", id: "jules", colour: "#345678" },
+    }),
+  ).toBeOK();
+  await expect(bins(page)).toBeDisabled();
+  await expect(
+    await request.post(emptyHousehold + "/api/tasks", {
+      data: {
+        id: "post",
+        title: "Collect the mail",
+        assignees: ["jules"],
+        completion: "each",
+        partsOfDay: [],
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: day }) }),
+        position: 0,
+      },
+    }),
+  ).toBeOK();
+  const mail = page.getByRole("checkbox", { name: /Collect the mail/ });
+  await expect(mail).toBeDisabled();
+  await expect(mail).toHaveAccessibleName(/Unknown member/);
+  const shared = page.getByRole("region", { name: "Shared / unassigned" });
+  await expect(shared.getByRole("checkbox")).toHaveCount(1);
+  await page.unroute("**/api/members");
+  await page.getByRole("button", { name: "Retry chores" }).press("Enter");
+  await expect(mail).toHaveAccessibleName(/Collect the mail · Jules/);
+  await expect(mail).toBeEnabled();
+  await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
+});
+
+test("keeps keyboard focus when People recovers the calendar list @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.route("**/api/calendars", (r) => r.abort());
+  await page.goto(url + "&calendarView=people&chores=show");
+  await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
+  await expect(bins(page)).toBeEnabled();
+  await bins(page).focus();
+  await page.unroute("**/api/calendars");
+  await expect(
+    await request.post(emptyHousehold + "/api/members", {
+      data: { name: "Jules", id: "jules", colour: "#345678" },
+    }),
+  ).toBeOK();
+  await expect(page.getByRole("button", { name: /Rehearsal/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
+  await expect(bins(page)).not.toBeChecked();
+});
+
+test("carries unfinished People slots once under each owner and once for shared work @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  await household(request, emptyHousehold);
+
+  for (const completion of ["each", "any"]) {
+    await expect(
+      await request.post(emptyHousehold + "/api/tasks", {
+        data: {
+          id: completion,
+          title: completion === "each" ? "Return books" : "Collect the mail",
+          assignees: ["ada", "sam"],
+          completion,
+          partsOfDay: [],
+          schedule: OnceSchedule.make({ due: DateValue.make({ value: "2020-05-03" }) }),
+          position: 0,
+        },
+      }),
+    ).toBeOK();
+  }
+
+  await page.goto(emptyHousehold + "/calendar?calendarView=people&chores=show");
+
+  const carried = (name: string) =>
+    page
+      .getByRole("region", { name, exact: true })
+      .getByRole("list", { name: "Carried forward" })
+      .getByRole("checkbox");
+
+  await expect(carried("Ada")).toHaveAccessibleName(/Return books · Ada · Due Sun, May 3/);
+  await expect(carried("Sam")).toHaveAccessibleName(/Return books · Sam · Due Sun, May 3/);
+  await expect(carried("Shared / unassigned")).toHaveAccessibleName(
+    /Collect the mail · Shared · Ada, Sam · Due Sun, May 3/,
+  );
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(page.getByText("No chores scheduled.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Carried forward" })).toHaveCount(0);
 });
