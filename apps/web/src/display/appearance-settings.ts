@@ -11,6 +11,11 @@ import { Effect, Layer, Predicate, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Chips } from "#components/ui/chips";
+import { Field } from "#components/ui/field";
 import { DisplayAppearanceClient } from "./display-appearance.ts";
 import "./appearance-settings.css";
 
@@ -66,6 +71,11 @@ const RetryAppearance = Command.make(
 );
 
 const schemeNames = { system: "System", light: "Light", dark: "Dark" } as const;
+
+const schemeOptions = DisplayColorScheme.literals.map((value) => ({
+  value,
+  label: schemeNames[value],
+}));
 
 const paletteNames = { orchard: "Orchard", cider: "Cider", plum: "Plum", slate: "Slate" } as const;
 
@@ -197,7 +207,6 @@ export const AppearanceSettingsNoDeps = Html.component({
         : $.model,
   },
   view: (h, { draft, saving, issue }) => {
-    const heading = h.id("heading");
     const result = h.queries.appearance;
     const saved = AsyncResult.getOrElse(result, () => null);
     const pending = activeDraft(draft, saved);
@@ -214,141 +223,151 @@ export const AppearanceSettingsNoDeps = Html.component({
 
     const previewTheme = choices.colorScheme === "system" ? undefined : choices.colorScheme;
 
-    return h.section
-      .class("settings-panel appearance-settings")
-      .attr("aria-labelledby", heading)
+    const saveProblem = conflict
+      ? `Appearance changed elsewhere. Saved choices are ${schemeNames[saved.colorScheme]} and ${paletteNames[saved.palette]}.`
+      : pending !== null && issue === "unconfirmed"
+        ? "Couldn’t confirm the save. Your choices are still here."
+        : undefined;
+
+    const loadProblem = h.props.unavailable
+      ? "Display storage is unavailable. Allow site storage in this browser and reload Settings."
+      : AsyncResult.isFailure(result)
+        ? "Couldn’t load the saved appearance."
+        : undefined;
+
+    const schemeField = Field(h, {
+      key: "scheme",
+      label: "Color scheme",
+      kind: "group",
+      disabled: !editable,
+      control: (field) =>
+        Chips(h, {
+          field,
+          value: choices.colorScheme,
+          options: schemeOptions,
+          onSelect: (colorScheme) => AppearanceMessage.SelectedScheme({ colorScheme }),
+        }),
+    });
+
+    const useSavedButton =
+      conflict &&
+      Button(h, {
+        key: "use-saved",
+        label: "Use saved appearance",
+        disabled: !current,
+        onPress: AppearanceMessage.ClickedUseSaved(),
+      });
+
+    const keepButton =
+      conflict &&
+      Button(h, {
+        key: "keep",
+        label: "Keep my choices",
+        disabled: !current,
+        onPress: AppearanceMessage.ClickedKeepChoices({ version: saved.version }),
+      });
+
+    const saveAlert = Alert(h, { tone: "danger", live: true, message: saveProblem });
+
+    const saveButton = Button(h, {
+      key: "save",
+      label: "Save appearance",
+      variant: "primary",
+      type: "submit",
+      ref: SaveButton,
+      pending: busy,
+      disabled: !current || pending === null || conflict,
+    });
+
+    const discardButton =
+      !conflict &&
+      pending !== null &&
+      !busy &&
+      Button(h, {
+        key: "discard",
+        label: "Discard changes",
+        onPress: AppearanceMessage.ClickedUseSaved(),
+      });
+
+    const retryButton = Button(h, {
+      key: "retry",
+      label: "Retry loading appearance",
+      pending: readWaiting(result),
+      onPress: AppearanceMessage.ClickedRetry(),
+    });
+
+    const loadAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: loadProblem,
+      action: h.props.unavailable ? undefined : retryButton,
+    });
+
+    const form = h.form
+      .class("appearance-form")
+      .on("submit", AppearanceMessage.SubmittedAppearance(), { preventDefault: true })
       .children(
-        h.h2.attr("id", heading).children("Appearance"),
-        h.p(
-          "Choose how fridgedoor looks on this display. System follows this device’s light or dark setting.",
-        ),
-        h.form
-          .class("appearance-form")
-          .on("submit", AppearanceMessage.SubmittedAppearance(), { preventDefault: true })
-          .children(
-            h.fieldset.disabled(!editable).children(
-              h.legend("Color scheme"),
-              h.div.class("appearance-schemes").children(
-                DisplayColorScheme.literals.map((colorScheme) =>
-                  h.label.class("appearance-choice").children(
-                    h.input
-                      .attrs({ type: "radio", name: h.id("scheme"), value: colorScheme })
-                      .checked(choices.colorScheme === colorScheme)
-                      .on("change", AppearanceMessage.SelectedScheme({ colorScheme })),
-                    h.span(schemeNames[colorScheme]),
-                  ),
-                ),
-              ),
-            ),
-            h.fieldset.disabled(!editable).children(
-              h.legend("Palette"),
-              h.div.class("appearance-palettes").children(
-                DisplayPalette.literals.map((palette) =>
-                  h.label.class("appearance-choice appearance-palette").children(
-                    h.input
-                      .attrs({ type: "radio", name: h.id("palette"), value: palette })
-                      .checked(choices.palette === palette)
-                      .on("change", AppearanceMessage.SelectedPalette({ palette })),
+        h.div
+          .on("keyup", ({ key }) =>
+            key === "Enter" ? AppearanceMessage.SubmittedAppearance() : undefined,
+          )
+          .children(schemeField),
+        h.fieldset.disabled(!editable).children(
+          h.legend("Palette"),
+          h.div.class("appearance-palettes").children(
+            DisplayPalette.literals.map((palette) =>
+              h.label.class("appearance-choice appearance-palette").children(
+                h.input
+                  .attrs({ type: "radio", name: h.id("palette"), value: palette })
+                  .checked(choices.palette === palette)
+                  .on("change", AppearanceMessage.SelectedPalette({ palette })),
+                h.span
+                  .class("appearance-preview")
+                  .attrs({
+                    "aria-hidden": "true",
+                    "data-palette": palette,
+                    "data-theme": previewTheme,
+                  })
+                  .children(
+                    h.span.class("appearance-preview-heading").children("Today"),
                     h.span
-                      .class("appearance-preview")
-                      .attrs({
-                        "aria-hidden": "true",
-                        "data-palette": palette,
-                        "data-theme": previewTheme,
-                      })
+                      .class("appearance-preview-card")
                       .children(
-                        h.span.class("appearance-preview-heading").children("Today"),
+                        h.span.class("appearance-preview-lines"),
                         h.span
-                          .class("appearance-preview-card")
-                          .children(
-                            h.span.class("appearance-preview-lines"),
-                            h.span
-                              .class("appearance-preview-accent")
-                              .children(choices.palette === palette ? "✓" : null),
-                          ),
+                          .class("appearance-preview-accent")
+                          .children(choices.palette === palette ? "✓" : null),
                       ),
-                    h.span(paletteNames[palette]),
                   ),
-                ),
+                h.span(paletteNames[palette]),
               ),
             ),
-            conflict &&
-              h.div.class("appearance-message").children(
-                h.p
-                  .attr("role", "alert")
-                  .children(
-                    `Appearance changed elsewhere. Saved choices are ${schemeNames[saved.colorScheme]} and ${paletteNames[saved.palette]}.`,
-                  ),
-                h.div.class("appearance-actions").children(
-                  h.button
-                    .class("appearance-button")
-                    .attr("type", "button")
-                    .disabled(!current)
-                    .on("click", AppearanceMessage.ClickedUseSaved())
-                    .children("Use saved appearance"),
-                  h.button
-                    .class("appearance-button")
-                    .attr("type", "button")
-                    .disabled(!current)
-                    .on("click", AppearanceMessage.ClickedKeepChoices({ version: saved.version }))
-                    .children("Keep my choices"),
-                ),
-              ),
-            !conflict &&
-              pending !== null &&
-              issue === "unconfirmed" &&
-              h.p
-                .class("appearance-message")
-                .attr("role", "alert")
-                .children("Couldn’t confirm the save. Your choices are still here."),
-            h.div
-              .key("actions")
-              .class("appearance-actions")
-              .children(
-                h.button
-                  .ref(SaveButton)
-                  .class("appearance-button appearance-save")
-                  .attr("type", "submit")
-                  .attr(
-                    "aria-disabled",
-                    !current || busy || pending === null || conflict ? "true" : undefined,
-                  )
-                  .children("Save appearance"),
-                !conflict &&
-                  pending !== null &&
-                  !busy &&
-                  h.button
-                    .class("appearance-button")
-                    .attr("type", "button")
-                    .on("click", AppearanceMessage.ClickedUseSaved())
-                    .children("Discard changes"),
-              ),
           ),
-        busy && h.p.attr("role", "status").children("Saving appearance…"),
-        h.props.unavailable
-          ? h.p
-              .class("appearance-message")
-              .attr("role", "alert")
-              .children(
-                "Display storage is unavailable. Allow site storage in this browser and reload Settings.",
-              )
-          : AsyncResult.match(result, {
-              onInitial: () => h.p("Loading appearance…"),
-              onSuccess: () => null,
-              onFailure: () =>
-                h.div
-                  .class("appearance-message")
-                  .children(
-                    h.p.attr("role", "alert").children("Couldn’t load the saved appearance."),
-                    h.button
-                      .class("appearance-button")
-                      .attr("type", "button")
-                      .disabled(readWaiting(result))
-                      .on("click", AppearanceMessage.ClickedRetry())
-                      .children("Retry loading appearance"),
-                  ),
-            }),
+        ),
+        saveAlert,
+        conflict && h.div.class("appearance-actions").children(useSavedButton, keepButton),
+        h.div.key("actions").class("appearance-actions").children(saveButton, discardButton),
       );
+
+    return h.div.class("settings-card").children(
+      Card(h, {
+        title: "Appearance",
+        children: [
+          h.p
+            .class("settings-card-note")
+            .children(
+              "Choose how fridgedoor looks on this display. System follows this device’s light or dark setting.",
+            ),
+          form,
+          busy &&
+            h.p.class("settings-card-note").attr("role", "status").children("Saving appearance…"),
+          AsyncResult.isInitial(result) &&
+            !h.props.unavailable &&
+            h.p.class("settings-card-note").children("Loading appearance…"),
+          loadAlert,
+        ],
+      }),
+    );
   },
 });
 

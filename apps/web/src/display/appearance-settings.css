@@ -1,6 +1,7 @@
 .appearance-form,
 .appearance-form fieldset {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   gap: 0.75rem;
 }
@@ -16,22 +17,21 @@
 }
 
 .appearance-form legend {
-  margin-block-end: 0.4rem;
+  margin-block-end: calc(var(--fd-ui-spacing) * 1.5);
   padding: 0;
-  font-weight: 700;
+  color: var(--fd-orchard-ink);
+  font-size: var(--fd-ui-text-body);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-.appearance-schemes,
+.appearance-form fieldset:disabled legend {
+  color: var(--fd-orchard-muted);
+}
+
 .appearance-palettes {
   display: grid;
   gap: 0.5rem;
-}
-
-.appearance-schemes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.appearance-palettes {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -41,8 +41,7 @@
   }
 }
 
-.appearance-choice,
-.appearance-button {
+.appearance-choice {
   box-sizing: border-box;
   min-block-size: var(--fd-orchard-target-size);
   border: 1px solid var(--fd-orchard-control-border);
@@ -80,20 +79,13 @@
   box-shadow: inset 0 0 0 1px var(--fd-orchard-accent);
 }
 
-.appearance-choice:has(:focus-visible),
-.appearance-settings .appearance-button:focus-visible {
+.appearance-choice:has(:focus-visible) {
   outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }
 
-.appearance-choice:has(:disabled),
-.appearance-button:is(:disabled, [aria-disabled="true"]) {
+.appearance-choice:has(:disabled) {
   cursor: default;
-}
-
-.appearance-button:is(:disabled, [aria-disabled="true"]) {
-  background: var(--fd-orchard-tint);
-  color: var(--fd-orchard-muted);
 }
 
 .appearance-preview {
@@ -160,26 +152,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-.appearance-button {
-  padding: 0.4rem 0.75rem;
-  font-weight: 650;
-}
-
-.appearance-save:not([aria-disabled="true"]) {
-  border-color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent);
-  color: var(--fd-orchard-on-accent);
-}
-
-.appearance-message {
-  color: var(--fd-orchard-warning);
-}
-
-.appearance-message p,
-.appearance-form > .appearance-message {
-  margin-block: 0 0.5rem;
 }
 
 @media (forced-colors: active) {
