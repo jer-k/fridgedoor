@@ -157,6 +157,7 @@ test("reviews and retries an allowance posting before recording a separate payme
     ).toBeFocused();
     await expect(rate).toHaveValue("0.00");
     await button("Close").press("Enter");
+    await expect(editBonus).toBeFocused();
   });
 
   for (const name of [/Chore dishes(?!-)/, new RegExp(`Chore ${otherTask.id}`)]) {
@@ -168,6 +169,7 @@ test("reviews and retries an allowance posting before recording a separate payme
     await expect(label.locator("wbr")).toHaveCount(2);
     expect(await label.textContent()).toMatch(/\d:\d{2}:\d{2}\u00a0[AP]M/u);
     await candidate.press("Space");
+    await expect(candidate).toBeChecked();
   }
 
   const review = button("Review selected earnings");
