@@ -1,0 +1,129 @@
+@layer utilities {
+  .fd-toast-viewport {
+    position: fixed;
+    inset: auto;
+    inset-inline-end: max(1rem, env(safe-area-inset-right));
+    inset-block-end: calc(
+      var(--fd-toast-clearance, 0px) + var(--keyboard-inset, 0px) +
+        max(1rem, env(safe-area-inset-bottom))
+    );
+    inline-size: min(calc(var(--fd-ui-spacing) * 96), 100% - 2rem);
+    block-size: 0;
+    max-inline-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    background: none;
+    color: inherit;
+    pointer-events: none;
+    outline: none;
+  }
+
+  .fd-toast {
+    --fd-toast-gap: 8px;
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 1;
+    pointer-events: auto;
+    translate: var(--toast-swipe-movement-x, 0px)
+      calc(
+        var(--toast-swipe-movement-y, 0px) - var(--toast-offset-y, 0px) - var(--toast-index, 0) *
+          var(--fd-toast-gap)
+      );
+    transition-property: translate, opacity;
+  }
+
+  .fd-toast::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: var(--fd-toast-gap);
+  }
+
+  .fd-toast.fd-toast-still {
+    position: relative;
+    translate: none;
+  }
+
+  .fd-toast-viewport:focus-visible > .fd-toast {
+    outline: 3px solid var(--fd-orchard-focus);
+    outline-offset: 2px;
+  }
+
+  .fd-toast[data-limited] {
+    display: none;
+  }
+
+  .fd-toast[data-starting-style] {
+    opacity: 0;
+  }
+
+  .fd-toast[data-ending-style] {
+    z-index: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @starting-style {
+    .fd-toast:not(.fd-toast-still) {
+      opacity: 0;
+    }
+  }
+
+  .fd-toast-viewport[data-instant] > .fd-toast {
+    transition-duration: 0s;
+  }
+
+  @media (width < 40rem) {
+    .fd-toast-viewport {
+      inset-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+      inset-block-end: calc(
+        var(--fd-toast-clearance, 0px) + var(--keyboard-inset, 0px) +
+          max(12px, env(safe-area-inset-bottom))
+      );
+      inline-size: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .fd-toast[data-starting-style] {
+      translate: 0 calc(1rem - var(--toast-offset-y, 0px));
+    }
+
+    .fd-toast[data-ending-style] {
+      translate: 0
+        calc(0.5rem - var(--toast-offset-y, 0px) - var(--toast-index, 0) * var(--fd-toast-gap));
+    }
+
+    .fd-toast[data-ending-style][data-swipe-direction] {
+      --fd-toast-away-x: 0px;
+      --fd-toast-away-y: 0px;
+      translate: calc(var(--toast-swipe-movement-x, 0px) + var(--fd-toast-away-x))
+        calc(
+          var(--toast-swipe-movement-y, 0px) + var(--fd-toast-away-y) - var(--toast-offset-y, 0px) -
+            var(--toast-index, 0) * var(--fd-toast-gap)
+        );
+    }
+
+    .fd-toast[data-ending-style][data-swipe-direction="right"] {
+      --fd-toast-away-x: calc(100% + 1rem);
+    }
+
+    .fd-toast[data-ending-style][data-swipe-direction="left"] {
+      --fd-toast-away-x: calc(-100% - 1rem);
+    }
+
+    .fd-toast[data-ending-style][data-swipe-direction="down"] {
+      --fd-toast-away-y: calc(100% + 1rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fd-toast {
+      transition-property: opacity;
+    }
+  }
+}
