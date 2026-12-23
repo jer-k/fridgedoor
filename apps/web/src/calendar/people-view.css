@@ -7,6 +7,10 @@
   font: var(--fd-orchard-text-size) / 1.35 var(--fd-orchard-font);
 }
 
+.calendar-people-warning {
+  display: contents;
+}
+
 .calendar-people-schedule {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11em), 1fr));

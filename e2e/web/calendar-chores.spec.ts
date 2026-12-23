@@ -1778,13 +1778,16 @@ test("keeps focus on People retry when a pending completion also fails @phone", 
   request,
   emptyHousehold,
 }) => {
+  await page.setViewportSize({ width: 320, height: 790 });
   const url = await household(request, emptyHousehold);
   const gate = Promise.withResolvers<void>();
   await page.route("**/api/task-completions?*", async (route) => {
     await gate.promise;
     await route.abort();
   });
-  await page.goto(url + "&calendarView=people&chores=show");
+  await page.goto(url + "&calendarView=people&chores=show&density=wall");
+  await page.addStyleTag({ content: "html { font-size:24px !important }" });
+  await page.evaluate(() => document.fonts.ready);
   const schedule = page.getByRole("group", { name: "People schedule" });
   const retry = schedule.getByRole("button", { name: "Retry chores" });
 
@@ -1802,12 +1805,14 @@ test("keeps focus on People retry when a pending completion also fails @phone", 
     await expect(retry).toBeVisible();
     await retry.focus();
     await expect(retry).toBeFocused();
+    await expect(retry).toBeInViewport({ ratio: 1 });
   } finally {
     gate.resolve();
   }
 
   await expect(schedule.getByText(/Couldn’t confirm the change/)).toBeVisible();
   await expect(retry).toBeFocused();
+  await expect(retry).toBeInViewport({ ratio: 1 });
   await page.unroute("**/api/task-occurrences?*");
   await page.keyboard.press("Enter");
   await expect(bins(page)).toBeEnabled();

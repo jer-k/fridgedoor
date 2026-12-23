@@ -266,12 +266,17 @@ export const CalendarChoresNoDeps = Html.component({
 
     const { people } = h.props;
 
-    const warning = (actionKey: string, options: AlertOptions<typeof Message.Type, never>) =>
+    const warning = (key: string, options: AlertOptions<typeof Message.Type, never>) =>
       people === undefined
         ? [Alert(h, options)]
         : [
-            Alert(h, { ...options, action: undefined }),
-            options.action && h.div.key(actionKey).children(options.action),
+            h.div
+              .key(key)
+              .class("calendar-people-warning")
+              .children(
+                Alert(h, { ...options, action: undefined }),
+                options.action && h.div.children(options.action),
+              ),
           ];
 
     const issue = warning("dismiss-issue", {
@@ -338,11 +343,8 @@ export const CalendarChoresNoDeps = Html.component({
         canJump ? (minute) => Message.RequestedTime({ date, minute }) : undefined,
       );
 
-    const children: View.Children<typeof Message.Type, never> = [
-      ...issue,
-      model.overdueRefresh &&
-        h.p.attr("role", "status").children("Chore saved. The list hasn’t refreshed yet."),
-      ...(failed || zoneBlocked
+    const paused =
+      failed || zoneBlocked
         ? warning("retry-chores", {
             tone: "warning",
             message: zoneBlocked
@@ -357,7 +359,13 @@ export const CalendarChoresNoDeps = Html.component({
               onPress: Message.ClickedRetry(),
             }),
           })
-        : []),
+        : [];
+
+    const children: View.Children<typeof Message.Type, never> = [
+      ...(people === undefined ? issue : paused),
+      model.overdueRefresh &&
+        h.p.attr("role", "status").children("Chore saved. The list hasn’t refreshed yet."),
+      ...(people === undefined ? paused : issue),
       !folded &&
         canJump &&
         rows.some((r) => r.minute !== undefined) &&
