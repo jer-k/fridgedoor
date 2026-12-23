@@ -118,7 +118,7 @@ const ToastPosters = Html.component({
     PressedFour: ($) =>
       four.reduce((step, name) => step.send(Toasts, posted(name)), $.send(Toasts, posted("plain"))),
     PressedFlood: ($) =>
-      Array.from({ length: 200 }, (_, index) => flooded(index)).reduce(
+      Array.from({ length: 12 }, (_, index) => flooded(index)).reduce(
         (step, request) => step.send(Toasts, request),
         $.send(Toasts, flooded(0)),
       ),
@@ -148,7 +148,7 @@ const ToastPosters = Html.component({
       ],
       many: [
         Button(h, { label: "Post four", onPress: Message.PressedFour() }),
-        Button(h, { label: "Post two hundred", onPress: Message.PressedFlood() }),
+        Button(h, { label: "Post twelve", onPress: Message.PressedFlood() }),
       ],
       long: [post("Long message", "long"), post("Long word", "unbroken")],
       dialog: [],

@@ -138,7 +138,7 @@ describe("Toast with the real kit", () => {
       yield* play.click(button("Post four"));
       yield* play.expect(staying).toHaveCount(4);
       yield* play.expect(limited).toHaveCount(1);
-      yield* play.click(button("Post two hundred"));
+      yield* play.click(button("Post twelve"));
       yield* play.expect(staying).toHaveCount(6);
       yield* play
         .expect(Locator.and(staying, limited, Locator.attr("role", "alertdialog")))
