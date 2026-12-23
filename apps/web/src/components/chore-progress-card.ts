@@ -110,6 +110,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
               "aria-description": description,
               "aria-disabled": locked ? "true" : undefined,
               "data-state": status,
+              "data-pending": pending ? "" : undefined,
               "data-completion-action": completionAction?.(target, occurrence),
             })
             .children(
