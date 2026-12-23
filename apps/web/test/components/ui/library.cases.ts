@@ -66,12 +66,13 @@ const anchor = (name: string) => `library-${name.toLowerCase().replaceAll(" ", "
 
 const foundations = ["Type", "Colors", "Corners", "Icons"];
 
+/** Headed at level 2, so no heading a showcase ends on can make the next one skip a level. */
 const section = <M>(h: Html.H<M>, title: string, content: View.Input<M, any>) =>
   h.section
     .key(anchor(title))
     .class("fd-library__section")
     .id(anchor(title))
-    .children(h.h3.children(title), content);
+    .children(h.h2.children(title), content);
 
 const group = <M>(h: Html.H<M>, title: string, ...sections: ReadonlyArray<View.Input<M, any>>) =>
   h.section

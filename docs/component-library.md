@@ -120,6 +120,15 @@ that draws every variant and state. `library.cases.ts` collects them; a test
 fails for a cases file without one. A story varies one component through
 Controls.
 
+The overview draws every showcase on one page, so they share its landmarks
+and headings. `library.play.test.ts` fails when a showcase breaks either rule:
+
+- Give each named landmark, such as a titled `Card` or a toolbar's `nav`, a
+  name no other showcase uses. Invent a new title; don't reuse "Tonight".
+- The overview heads each component at level 2. Start a showcase's own
+  headings at level 3, and skip no level after that. A component that is
+  always an `h1`, like `PageHeader`, may stay one.
+
 ## Lint
 
 - `fridgedoor/no-raw-controls`: outside `components/ui/`, no `h.button`,

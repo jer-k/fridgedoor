@@ -8,37 +8,43 @@
   font: 400 var(--fd-ui-text-body) / 1.4 var(--fd-orchard-font);
 }
 
-.fd-library :is(h1, h2, h3, p, ul) {
+.fd-library > h1,
+.fd-library__group > h2,
+.fd-library__section > h2,
+.fd-library__types p,
+.fd-library > nav ul,
+.fd-library__tiles {
   margin: 0;
 }
 
-.fd-library ul {
+.fd-library > nav ul,
+.fd-library__tiles {
   padding: 0;
   list-style: none;
 }
 
-.fd-library h1,
-.fd-library h2,
-.fd-library h3,
+.fd-library > h1,
+.fd-library__group > h2,
+.fd-library__section > h2,
 .fd-library__serif {
   font-family: var(--fd-orchard-heading-font);
   font-weight: 560;
   overflow-wrap: break-word;
 }
 
-.fd-library h1 {
+.fd-library > h1 {
   font-size: var(--fd-ui-text-display);
   letter-spacing: -0.035em;
   line-height: 1.08;
 }
 
-.fd-library h2 {
+.fd-library__group > h2 {
   font-size: var(--fd-ui-text-title);
   letter-spacing: -0.035em;
   line-height: 1.08;
 }
 
-.fd-library h3 {
+.fd-library__section > h2 {
   font-size: var(--fd-ui-text-subtitle);
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -81,7 +87,7 @@
 }
 
 @media (max-width: 30rem) {
-  .fd-library h1 {
+  .fd-library > h1 {
     font-size: var(--fd-ui-text-title);
   }
 
