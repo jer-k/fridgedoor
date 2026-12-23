@@ -54,6 +54,9 @@ test("starts from per-browser preferences and preserves explicit links and task 
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page).toHaveURL(/\/settings\?view=by-time-of-day&density=wall$/u);
   await expect(page.locator(".app[data-wall]")).toHaveCount(0);
+  await expect(display.launch).toHaveText("Today");
+  await expect(display.density).toHaveText("Wall");
+  await expect(display.launch).toBeEnabled();
 
   const todayLink = page.getByRole("link", { name: "Today" });
 
