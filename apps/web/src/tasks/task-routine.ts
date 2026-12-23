@@ -444,9 +444,6 @@ export const TaskRoutineNoDeps = Routine.make({
       return clock === null ? part : `${part} · ${clock}`;
     };
 
-    const reviewing = zoneReviewBlocked(model.rejectedTimeZone, h.props);
-    const readFailed = results.some(AsyncResult.isFailure);
-
     const ignoreHeldKeys = ({ key, repeat }: { readonly key: string; readonly repeat: boolean }) =>
       repeat && (key === "Enter" || key === " ") ? TaskRoutineMessage.IgnoredRepeat() : undefined;
 
@@ -455,7 +452,7 @@ export const TaskRoutineNoDeps = Routine.make({
       status: (typeof StepAction.Type)["status"],
     ) => {
       const saving = model.pending?.occurrenceId === occurrence.id;
-      const disabled = !saving && (model.pending !== null || reviewing || readFailed);
+      const disabled = stepBlocked && !saving;
 
       const onPress =
         !stepBlocked && selected !== undefined && day !== undefined
@@ -605,11 +602,10 @@ export const TaskRoutineNoDeps = Routine.make({
 
     const zoneButton = Button(h, {
       label: timeZoneBlocked ? "Refresh time zone" : "Dismiss",
-      onPress: busy
-        ? undefined
-        : timeZoneBlocked
-          ? TaskRoutineMessage.RequestedTimeZoneRefresh()
-          : TaskRoutineMessage.DismissedTimeZoneError(),
+      disabled: busy,
+      onPress: timeZoneBlocked
+        ? TaskRoutineMessage.RequestedTimeZoneRefresh()
+        : TaskRoutineMessage.DismissedTimeZoneError(),
     });
 
     const zoneAction =

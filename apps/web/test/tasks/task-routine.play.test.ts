@@ -325,7 +325,7 @@ it.effect("disables the steps left on screen by a failed read, also while it ret
   }).pipe(Effect.provide(routine.layers));
 });
 
-it.effect("keeps the steps enabled during a plain refresh", () => {
+it.effect("disables the steps during a plain refresh, which ignores presses", () => {
   const routine = openSteps(() => Effect.never);
 
   return Effect.gen(function* () {
@@ -334,8 +334,8 @@ it.effect("keeps the steps enabled during a plain refresh", () => {
     play.root.send(TaskRoutineMessage.RequestedRefresh());
     yield* TestHost.settle;
     expect(routine.reads()).toBe(2);
-    yield* play.expect(mark).toHaveAttribute("aria-disabled", false);
-    yield* play.expect(undo).toHaveAttribute("aria-disabled", false);
+    yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(undo).toHaveAttribute("aria-disabled", "true");
   }).pipe(Effect.provide(routine.layers));
 });
 

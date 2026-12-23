@@ -1872,21 +1872,21 @@ test.describe("timed routine steps", () => {
       await page.getByRole("button", { name: "Ada", exact: true }).press("Enter");
       await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
       await expect(page.getByText("Up next · 5:30 PM")).toBeVisible();
-      await expect(mark.locator("..")).toHaveAttribute("data-completion-action", /,true\]$/u);
+      await expect(mark).toBeDisabled();
       await mark.press("Enter");
       expect(completions).toHaveLength(0);
     } finally {
       release.resolve();
     }
 
-    await expect(mark.locator("..")).toHaveAttribute("data-completion-action", /,false\]$/u);
+    await expect(mark).toBeEnabled();
     expect(completions).toHaveLength(0);
     await mark.press("Enter");
     await expect(page.getByText("Morning · 10:45 AM · Done")).toBeVisible();
     await expect(page.getByText("Do now · 5:30 PM")).toBeVisible();
     await expect(page.getByText("Up next · Anytime")).toBeVisible();
     const undo = page.getByRole("button", { name: "Undo Fill the bowl (Morning · 10:45 AM)" });
-    await expect(undo.locator("..")).toHaveAttribute("data-completion-action", /,false\]$/u);
+    await expect(undo).toBeEnabled();
     expect(completions).toHaveLength(1);
     await undo.press("Enter");
     await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
