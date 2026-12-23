@@ -15,17 +15,13 @@
   margin-block-end: 0.75rem;
 }
 
-.display-settings-id {
-  overflow-wrap: anywhere;
-}
-
-.display-settings :is(select, button, input):focus-visible {
+.display-settings :is(button, input):focus-visible {
   outline: 3px solid var(--fd-orchard-accent);
   outline-offset: -3px;
 }
 
 .display-settings-switch,
-.display-settings-field :is(select, input) {
+.display-settings-field input {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -43,7 +39,7 @@
   cursor: pointer;
 }
 
-.display-settings :is(select, button, input):disabled {
+.display-settings :is(button, input):disabled {
   color: var(--fd-orchard-muted);
   cursor: default;
 }
