@@ -184,7 +184,7 @@ export const Sheet = <M, RC = never, RA = never, RT = never>(
                         drawer
                           .content(
                             h.div.class(
-                              "fd-dialog-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 py-1.5 wrap-break-word scroll-py-3",
+                              "fd-dialog-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 wrap-break-word scroll-py-3",
                             ),
                           )
                           .children(...options.children),

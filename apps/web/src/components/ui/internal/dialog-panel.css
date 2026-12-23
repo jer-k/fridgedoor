@@ -14,6 +14,12 @@
     padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
   }
 
+  .fd-dialog-body {
+    --fd-dialog-body-padding: calc(var(--fd-ui-spacing) * 1.5);
+
+    padding-block: var(--fd-dialog-body-padding);
+  }
+
   .fd-dialog-footer {
     padding-block-end: calc(var(--fd-ui-spacing) * 5);
   }
@@ -47,7 +53,7 @@
     .fd-dialog-body::after {
       content: "";
       position: sticky;
-      inset-block-end: 0;
+      inset-block-end: calc(-1 * var(--fd-dialog-body-padding));
       flex: none;
       block-size: 1px;
       margin-block-start: -1px;
@@ -55,7 +61,8 @@
       opacity: 0;
       animation: fd-dialog-divider linear both;
       animation-timeline: scroll(nearest);
-      animation-range: calc(100% - 2px) 100%;
+      animation-range: calc(100% - var(--fd-dialog-body-padding) - 2px)
+        calc(100% - var(--fd-dialog-body-padding));
     }
   }
 
