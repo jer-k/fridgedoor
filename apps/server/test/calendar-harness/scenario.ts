@@ -30,6 +30,15 @@ export const providers = ["google", "caldav", "ics"] as const;
 export type Provider = (typeof providers)[number];
 
 export const actions = [
+  "inventory",
+  "lose-write",
+  "race",
+  "fail-list",
+  "reader",
+  "primary",
+  "writer",
+  "read-scope",
+  "remote-edit",
   "change",
   "revise",
   "fail",

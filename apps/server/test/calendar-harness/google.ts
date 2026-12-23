@@ -5,7 +5,7 @@ import { cancelledDay, firstDay, movedDay, remoteGoogleId, timeZone, titles } fr
 export function googleFixture() {
   const fake = makeFakeGoogle();
   fake.setPageSize(1);
-  fake.addCalendar(remoteGoogleId, { summary: "Fixture calendar", timeZone, primary: true });
+  fake.addCalendar(remoteGoogleId, { summary: "Fixture calendar", timeZone, primary: false });
 
   const put = (id: string, summary: string) =>
     fake.putEvent(remoteGoogleId, {
@@ -29,6 +29,28 @@ export function googleFixture() {
 
   return {
     layer: fake.layer,
+    race: fake.raceNextWrite,
+    "fail-list": fake.failList,
+    "lose-write": fake.loseNextWrite,
+    primary: () => fake.addCalendar(remoteGoogleId, { primary: true, timeZone }),
+    reader: () => fake.setRole("reader"),
+    writer: () => fake.setRole("writer"),
+    "read-scope": () => fake.grantScope("https://www.googleapis.com/auth/calendar.events.readonly"),
+    "remote-edit": () => {
+      const event = fake.snapshot(remoteGoogleId).find((entry) => entry.id.startsWith("fd"));
+
+      if (!event) throw new Error("Missing published appointment");
+      fake.putEvent(remoteGoogleId, { ...event, summary: "Changed in Google" });
+    },
+    inventory: () => ({
+      committed: fake.committed.length,
+      attempts: fake.requests.filter((r) => r.method !== "GET" && r.path.includes("/events"))
+        .length,
+      titles: fake
+        .snapshot(remoteGoogleId)
+        .filter((event) => event.status !== "cancelled")
+        .map((event) => event.summary ?? ""),
+    }),
     credential: Redacted.value(fake.issueRefreshToken()),
     change: () => {
       fake.cancelEvent(remoteGoogleId, "pickup");

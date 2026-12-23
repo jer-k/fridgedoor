@@ -31,6 +31,8 @@ export type GoogleEventJson = {
   readonly originalStartTime?: GoogleTimeJson;
   readonly recurringEventId?: string;
   readonly recurrence?: ReadonlyArray<string>;
+  readonly extendedProperties?: Schema.Json;
+  readonly organizer?: { readonly self: boolean };
   readonly attendees?: ReadonlyArray<{ readonly email: string }>;
 };
 
@@ -96,6 +98,11 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
     [];
 
   let sequence = 0;
+  let loseWrite = false;
+  let race = false;
+  let skipRead = false;
+  let accessRole = "owner";
+  const committed: string[] = [];
   let pageSizeOverride: number | undefined;
 
   let grantedScope =
@@ -182,6 +189,7 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
     request: HttpClientRequest.HttpClientRequest,
     path: string,
     params: URLSearchParams,
+    body: string,
   ) => {
     const bearer = request.headers["authorization"]?.replace(/^Bearer /, "");
 
@@ -196,7 +204,7 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         summary: calendar.summary,
         timeZone: calendar.timeZone,
         backgroundColor: "#9fe1e7",
-        accessRole: "owner",
+        accessRole,
         primary: calendar.primary,
       }));
 
@@ -207,13 +215,80 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         : json(request, 200, { items: slice, nextPageToken: next });
     }
 
-    const match = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(path);
+    const match = /^\/calendar\/v3\/calendars\/([^/]+)\/events(?:\/([^/]+))?$/.exec(path);
 
     const calendar =
       match?.[1] === undefined ? undefined : calendars.get(decodeURIComponent(match[1]));
 
     if (calendar === undefined) {
       return json(request, 404, { error: { code: 404, errors: [{ reason: "notFound" }] } });
+    }
+
+    const id = match?.[2];
+    const current = id === undefined ? undefined : calendar.events.get(id)?.event;
+
+    if (request.method !== "GET") {
+      if (
+        !["writer", "owner"].includes(accessRole) ||
+        !grantedScope.split(" ").includes("https://www.googleapis.com/auth/calendar.events")
+      ) {
+        return json(request, 403, {});
+      }
+
+      if (request.method === "POST" && id === undefined) {
+        const input = Schema.decodeSync(
+          Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
+        )(body);
+
+        const newId = Schema.decodeUnknownSync(Schema.String)(input["id"]);
+
+        if (calendar.events.has(newId)) return json(request, 409, {});
+        putEvent(calendar.id, {
+          ...input,
+          organizer: { self: true },
+          id: newId,
+          iCalUID: newId + "@google.com",
+        });
+        committed.push(newId);
+
+        return json(request, 200, calendar.events.get(newId)?.event ?? {});
+      }
+
+      if (race && id && current) {
+        race = false;
+        putEvent(calendar.id, { ...current, summary: "Remote " + request.method });
+      }
+
+      if (!id || !current || current.status === "cancelled") return json(request, 404, {});
+
+      if (request.headers["if-match"] !== calendar.events.get(id)?.event.etag)
+        return json(request, 412, {});
+
+      if (request.method === "DELETE") {
+        cancelEvent(calendar.id, id);
+        committed.push(id);
+
+        return HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }));
+      }
+
+      if (request.method !== "PATCH") return json(request, 405, {});
+
+      const input = Schema.decodeSync(
+        Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
+      )(body);
+
+      putEvent(calendar.id, { ...current, ...input, id });
+      committed.push(id);
+
+      return json(request, 200, calendar.events.get(id)?.event ?? {});
+    }
+
+    if (id !== undefined) return current ? json(request, 200, current) : json(request, 404, {});
+
+    if (skipRead) {
+      skipRead = false;
+
+      return json(request, 503, {});
     }
 
     const syncToken = params.get("syncToken");
@@ -300,7 +375,20 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         return tokenEndpoint(request, new URLSearchParams(body));
       }
 
-      if (url.host === apiHost) return apiEndpoint(request, url.pathname, url.searchParams);
+      if (url.host === apiHost) {
+        const before = committed.length;
+        const response = apiEndpoint(request, url.pathname, url.searchParams, body);
+
+        if (loseWrite && committed.length > before) {
+          loseWrite = false;
+
+          return yield* new HttpClientError.HttpClientError({
+            reason: new HttpClientError.TransportError({ request, cause: "Lost write response" }),
+          });
+        }
+
+        return response;
+      }
 
       return yield* new HttpClientError.HttpClientError({
         reason: new HttpClientError.TransportError({ request, cause: "Unknown fake host" }),
@@ -354,6 +442,21 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
     dropEvent,
     layer: Layer.succeed(HttpClient.HttpClient, client),
     requests,
+    committed,
+    raceNextWrite: () => {
+      race = true;
+    },
+    failList: () => {
+      skipRead = true;
+    },
+    loseNextWrite: () => {
+      loseWrite = true;
+    },
+    setRole: (role: string) => {
+      accessRole = role;
+    },
+    snapshot: (id: string) =>
+      Array.from(calendars.get(id)?.events.values() ?? [], (entry) => entry.event),
     addCalendar,
     putEvent,
     cancelEvent,
