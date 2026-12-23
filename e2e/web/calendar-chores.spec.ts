@@ -1503,3 +1503,120 @@ test("keeps People appointment and chore failures separate, including an empty h
   await expect(bins(page)).toBeChecked();
   await expect(page.getByRole("group", { name: "People schedule" })).toBeFocused();
 });
+
+test("protects held People appointments when delayed chores move the next tap target", async ({
+  browserName,
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  test.skip(browserName !== "chromium", "Native touch input through Chromium");
+  await page.setViewportSize({ width: 320, height: 750 });
+  const api = emptyHousehold + "/api";
+  await expect(
+    await request.post(api + "/calendars", {
+      data: {
+        value: { id: "home", name: "Home", timeZone, colour: "#326845" },
+        ownerId: null,
+        source: "local",
+      },
+    }),
+  ).toBeOK();
+
+  for (const [title, hour] of [
+    ["Rehearsal", "13"],
+    ["Art", "15"],
+    ["Dinner", "18"],
+  ]) {
+    await expect(
+      await request.post(api + "/calendars/home/events", {
+        data: {
+          event: {
+            uid: title,
+            title,
+            calendarId: "home",
+            start: UtcValue.make({ value: day + "T" + hour + ":00:00Z" }),
+          },
+          overrides: [],
+        },
+      }),
+    ).toBeOK();
+  }
+
+  await expect(
+    await request.post(api + "/tasks", {
+      data: {
+        id: "bins",
+        title: "Take out recycling",
+        completion: "any",
+        assignees: [],
+        partsOfDay: [],
+        position: 0,
+        schedule: OnceSchedule.make({ due: DateValue.make({ value: day }) }),
+      },
+    }),
+  ).toBeOK();
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/task-completions?")) writes.push(r.method());
+  });
+  const input = await page.context().newCDPSession(page);
+  const first = page.getByRole("button", { name: /Rehearsal/ });
+  const second = page.getByRole("button", { name: /Art/ });
+  const dialog = page.getByRole("dialog");
+
+  try {
+    for (const [initial, landed] of [
+      [first, bins(page)],
+      [second, first],
+    ] as const) {
+      const gate = Promise.withResolvers<void>();
+      const pattern = "**/api/task-occurrences?*";
+      await page.route(pattern, async (route) => {
+        await gate.promise;
+        await route.continue();
+      });
+
+      try {
+        await page.goto(
+          emptyHousehold + "/calendar?date=" + day + "&calendarView=people&chores=show",
+        );
+        await first.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await first.evaluate((el) => el.scrollIntoView({ block: "center" }));
+
+        const point = await initial.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+
+          return { x: box.left + 12, y: box.top + 36 };
+        });
+
+        const containsPoint = (target: typeof first) =>
+          target.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), point);
+
+        expect(await containsPoint(initial)).toBe(true);
+        await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+        gate.resolve();
+        await expect(bins(page)).toHaveAccessibleName(/Up for grabs/);
+        await expect.poll(() => containsPoint(landed)).toBe(true);
+        await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect(dialog).toBeHidden();
+        await expect(bins(page)).not.toBeChecked();
+        await initial.tap();
+        await expect(dialog).toContainText(initial === first ? "Rehearsal" : "Art");
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        expect(writes).toEqual([]);
+      } finally {
+        gate.resolve();
+        await page.unroute(pattern);
+      }
+    }
+  } finally {
+    await input.detach();
+  }
+
+  await bins(page).tap();
+  await expect(bins(page)).toBeChecked();
+  expect(writes).toEqual(["PUT"]);
+});

@@ -153,30 +153,35 @@ export function PeopleSchedule<M>(h: Html.H<M>, props: PeopleScheduleProps<M>) {
       const triggerId = peopleDetailTriggerId(h, press);
       const conflict = overlapping.has(occurrence);
 
-      return h.li.key(triggerId).children(
-        DialogTrigger(h, {
-          element: h.button.class("calendar-people-event").attrs({ id: triggerId, type: "button" }),
-          props: { popupId: props.popupId, open: props.openTriggerId === triggerId },
-          onPress: props.onPress(press),
-        }).children(
-          h.span
-            .class("calendar-people-timing")
-            .children(
-              time(item),
-              conflict && h.span.class("calendar-people-conflict").children(" · Overlap"),
-            ),
-          h.span
-            .class("calendar-people-title")
-            .children(occurrence.event.title.trim() || "Untitled event"),
-          h.span.class("calendar-people-source").children(
+      return h.li
+        .key(triggerId)
+        .attr("data-completion-action", triggerId)
+        .children(
+          DialogTrigger(h, {
+            element: h.button
+              .class("calendar-people-event")
+              .attrs({ id: triggerId, type: "button" }),
+            props: { popupId: props.popupId, open: props.openTriggerId === triggerId },
+            onPress: props.onPress(press),
+          }).children(
             h.span
-              .class("calendar-people-calendar-mark")
-              .attr("aria-hidden", "true")
-              .style({ "--calendar-people-colour": colourValue(calendar.value.colour) }),
-            calendar.value.name,
+              .class("calendar-people-timing")
+              .children(
+                time(item),
+                conflict && h.span.class("calendar-people-conflict").children(" · Overlap"),
+              ),
+            h.span
+              .class("calendar-people-title")
+              .children(occurrence.event.title.trim() || "Untitled event"),
+            h.span.class("calendar-people-source").children(
+              h.span
+                .class("calendar-people-calendar-mark")
+                .attr("aria-hidden", "true")
+                .style({ "--calendar-people-colour": colourValue(calendar.value.colour) }),
+              calendar.value.name,
+            ),
           ),
-        ),
-      );
+        );
     };
 
     const rows = chores.get(id) ?? [];
