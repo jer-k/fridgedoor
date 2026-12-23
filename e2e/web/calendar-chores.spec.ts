@@ -400,3 +400,107 @@ test("distinguishes a rejected household zone from a confirmed save with a faile
   await expect(bins(page)).toBeChecked();
   await expect(page.getByText(/Chore saved/)).toHaveCount(0);
 });
+
+test("prevents a held Agenda appointment from completing a chore after a refresh", async ({
+  browserName,
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  test.skip(browserName !== "chromium", "Native touch input through Chromium");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const url = (await household(request, emptyHousehold)) + "&chores=show";
+
+  for (const [title, hour] of [
+    ["Piano practice", "15"],
+    ["Family dinner", "19"],
+  ] as const) {
+    await expect(
+      await request.post(emptyHousehold + "/api/calendars/home/events", {
+        data: {
+          event: {
+            uid: "extra-" + hour,
+            title,
+            calendarId: "home",
+            start: UtcValue.make({ value: day + "T" + hour + ":00:00Z" }),
+          },
+          overrides: [],
+        },
+      }),
+    ).toBeOK();
+  }
+
+  const first = page.getByRole("checkbox").first();
+  const agenda = page.getByRole("region", { name: "Calendar agenda" });
+  let empty = true;
+  await page.route("**/api/occurrences?*", (route) =>
+    empty ? route.fulfill({ json: [] }) : route.continue(),
+  );
+  await page.goto(url);
+  await first.waitFor();
+  await expect(agenda.getByText("No events scheduled.")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const center = await first.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+
+    return { x: box.x + box.width / 2, top: box.y + box.height / 2 + scrollY };
+  });
+
+  const gate = Promise.withResolvers<void>();
+  const input = await page.context().newCDPSession(page);
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/task-completions?")) writes.push(req.method());
+  });
+
+  try {
+    empty = false;
+    await page.route("**/api/changes", async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.goto(url);
+    const appointment = agenda.getByText("Piano practice", { exact: true });
+    await appointment.waitFor();
+    await first.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+
+    const point = await page.evaluate(({ x, top }) => {
+      window.scrollTo(0, top - 460);
+
+      return { x, y: top - scrollY };
+    }, center);
+
+    expect(
+      await agenda.evaluate(
+        (el, { x, y }) => el.contains(document.elementFromPoint(x, y)?.closest("button") ?? null),
+        point,
+      ),
+    ).toBe(true);
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    empty = true;
+    gate.resolve();
+    await expect(appointment).toBeHidden();
+    await expect(agenda.getByText("No events scheduled.")).toBeVisible();
+    await expect
+      .poll(() =>
+        first.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), point),
+      )
+      .toBe(true);
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("button", { name: "Jump to date" }).tap();
+    await expect(page.getByRole("dialog", { name: "Jump to date" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    expect(writes).toEqual([]);
+    await expect(first).not.toBeChecked();
+    await first.tap();
+    await expect(first).toBeChecked();
+    expect(writes).toEqual(["PUT"]);
+  } finally {
+    gate.resolve();
+    await input.detach();
+  }
+});

@@ -1,10 +1,12 @@
 import { Effect } from "effect";
 import { Mount } from "effect/ui";
 
+/** Null records a press outside a completion control. Undefined is reserved for no observed press. */
 function action(event: Event) {
   return event.target instanceof Element
-    ? event.target.closest("[data-completion-action]")?.getAttribute("data-completion-action")
-    : undefined;
+    ? (event.target.closest("[data-completion-action]")?.getAttribute("data-completion-action") ??
+        null)
+    : null;
 }
 
 /**
