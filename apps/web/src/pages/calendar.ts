@@ -356,8 +356,8 @@ export const CalendarPageNoDeps = Html.component({
       visibleCalendars.find(({ source }) => source === "local") ??
       availableCalendars.find(({ source }) => source === "local");
 
-    const google = visibleCalendars.find((calendar) => calendar.googleWrites);
-    const googleTrigger = h.id("add-google-event");
+    const destinations = visibleCalendars.filter((calendar) => calendar.googleWrites);
+    const googleTrigger = (id: string) => h.id("add-google-event-" + id);
     const addTrigger = h.id("add-event");
     const reviewId = h.id("calendar-schedule-review");
 
@@ -535,19 +535,32 @@ export const CalendarPageNoDeps = Html.component({
               )
               .children("Add event"),
             date !== undefined &&
-              google?.googleLinkId !== undefined &&
-              Button(h, {
-                id: googleTrigger,
-                label: "Add to Google",
-                opensDialog: true,
-                onPress: PageMessage.ClickedAddEvent({
-                  day: date,
-                  timeZone,
-                  calendarId: google.value.id,
-                  googleLinkId: google.googleLinkId,
-                  triggerId: googleTrigger,
-                }),
-              }),
+              destinations.map(
+                (google) =>
+                  google.googleLinkId !== undefined &&
+                  Button(h, {
+                    key: google.googleLinkId,
+                    id: googleTrigger(google.value.id),
+                    label:
+                      destinations.length === 1
+                        ? "Add to Google"
+                        : "Add to Google · " +
+                          google.value.name +
+                          (destinations.some(
+                            (other) => other !== google && other.value.name === google.value.name,
+                          )
+                            ? " · " + google.google?.calendarId
+                            : ""),
+                    opensDialog: true,
+                    onPress: PageMessage.ClickedAddEvent({
+                      day: date,
+                      timeZone,
+                      calendarId: google.value.id,
+                      googleLinkId: google.googleLinkId,
+                      triggerId: googleTrigger(google.value.id),
+                    }),
+                  }),
+              ),
           ),
         ),
         ViewSwitcher(h, {
@@ -641,7 +654,9 @@ export const CalendarPageNoDeps = Html.component({
             props: {
               ...editor,
               calendars: availableCalendars,
-              addTriggerId: editor.googleLinkId ? googleTrigger : addTrigger,
+              addTriggerId: editor.googleLinkId
+                ? googleTrigger(editor.initial.calendarId)
+                : addTrigger,
             },
             onEmit: { Closed: () => PageMessage.ClosedEventEditor() },
           }),

@@ -18,6 +18,7 @@ import {
 import {
   allocateAppEventUid,
   GoogleAppointment,
+  GoogleTarget,
   isAppEventUid,
   isEditableEvent,
   isEditableSeries,
@@ -30,7 +31,7 @@ import {
   StoredEvent,
 } from "@fridgedoor/domain/calendar";
 import { Id, Version } from "@fridgedoor/domain/shared";
-import { Effect, Layer, Predicate, Result, Schema } from "effect";
+import { Effect, Layer, Match, Predicate, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
@@ -80,7 +81,8 @@ function selectedOriginal(
   return (isLocalEditCalendar(calendar, occurrence.event.calendarId) ||
     (calendar.googleWrites &&
       calendar.value.id === occurrence.event.calendarId &&
-      event.rrule === undefined)) &&
+      !event.exdates &&
+      !event.rdates)) &&
     event.calendarId === occurrence.event.calendarId &&
     event.uid === occurrence.uid
     ? stored.value
@@ -124,6 +126,7 @@ function editTarget(props: typeof EditActionProps.Type, stored: StoredRead, chec
   }
 
   return {
+    ...(calendar.googleWrites && { googleLinkId: calendar.googleLinkId }),
     event: effective.event,
     original,
     recurrenceId: effective.recurrenceId,
@@ -155,7 +158,11 @@ export const EditLocalEventActionNoDeps = Html.component({
       args: ({ props, queries }) => {
         const stored = selectedOriginal(props, queries.stored);
 
-        if (stored === undefined || !isEditableSeries(stored)) return undefined;
+        if (
+          stored === undefined ||
+          !(isEditableSeries(stored) || (props.calendar.googleWrites && stored.value.event.rrule))
+        )
+          return undefined;
 
         return {
           stored,
@@ -249,7 +256,10 @@ function googleFailure(error: { readonly _tag: string }): typeof WriteError.Type
   return failure === "unavailable" ? "unconfirmed" : failure;
 }
 
+const googleSlot = (id: TimeValue) => recurrenceKey(id).replace(/^(instant|date):/u, "");
+
 const SaveLocalEventArgs = Schema.Struct({
+  googleTarget: Schema.optionalKey(GoogleTarget),
   googleLinkId: Schema.optionalKey(Id),
   event: Event,
   version: Schema.NullOr(Version),
@@ -268,14 +278,13 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
   static readonly layer = this.toLayer(
     Effect.map(CalendarApi, (api) =>
       Effect.fnUntraced(
-        function* ({ event, version, googleLinkId }: typeof SaveLocalEventArgs.Type) {
+        function* ({ event, version, googleLinkId, googleTarget }: typeof SaveLocalEventArgs.Type) {
           const { calendarId, uid } = event;
 
           if (googleLinkId !== undefined) {
             const appointment = Schema.decodeUnknownResult(GoogleAppointment)(event);
 
-            if (Result.isFailure(appointment) || event.rrule !== undefined)
-              return yield* Effect.fail("invalid" as const);
+            if (Result.isFailure(appointment)) return yield* Effect.fail("invalid" as const);
             const payload = { linkId: googleLinkId, event: appointment.success };
 
             if (version === null) {
@@ -290,7 +299,7 @@ export class SaveLocalEvent extends Command.Service<SaveLocalEvent>()("calendar/
               yield* api.calendars
                 .updateGoogleEvent({
                   params: { calendarId, uid },
-                  payload: { ...payload, version },
+                  payload: { ...payload, version, ...googleTarget },
                 })
                 .pipe(Effect.mapError(googleFailure));
             }
@@ -451,10 +460,20 @@ export class RemoveLocalEvent extends Command.Service<RemoveLocalEvent>()(
       const params = { calendarId, uid };
 
       if (googleLinkId !== undefined) {
-        if (payload.scope !== "one-off") return Effect.fail("read-only" as const);
+        const target: typeof GoogleTarget.Type = Match.value(payload).pipe(
+          Match.discriminator("scope")("occurrence", ({ recurrenceId }) => ({
+            scope: "this" as const,
+            recurrenceId: googleSlot(recurrenceId),
+          })),
+          Match.discriminator("scope")("series", () => ({ scope: "series" as const })),
+          Match.orElse(() => ({})),
+        );
 
         return api.calendars
-          .deleteGoogleEvent({ params, query: { linkId: googleLinkId, version: payload.version } })
+          .deleteGoogleEvent({
+            params,
+            query: { linkId: googleLinkId, version: payload.version, ...target },
+          })
           .pipe(Effect.mapError(googleFailure));
       }
 
@@ -638,12 +657,22 @@ function freezesSave(failure: EditorFailure | null) {
   );
 }
 
+function canChangeGoogleSeries(original: typeof StoredEvent.Type) {
+  const { event, overrides } = original.value;
+
+  return overrides.length === 0 && event.rrule !== undefined && isRepeatPresetRule(event.rrule);
+}
+
 function removalAvailable(
   scope: EventRemovalScope,
   original: typeof StoredEvent.Type | null,
   recurrenceId: TimeValue | undefined,
+  google: boolean,
 ) {
   if (original === null) return false;
+
+  if (google && recurrenceId !== undefined)
+    return scope === "occurrence" || (scope === "series" && canChangeGoogleSeries(original));
 
   return scope === "one-off"
     ? recurrenceId === undefined && isEditableEvent(original)
@@ -709,13 +738,14 @@ function removalConfirmation(
       ? null
       : removalError(failure);
 
-  const copy = !google
-    ? removalCopy[scope]
-    : {
-        title: "Delete from Google?",
-        effect: "This also removes the event from the linked Google calendar.",
-        confirm: "Delete from Google",
-      };
+  const copy =
+    !google || scope !== "one-off"
+      ? removalCopy[scope]
+      : {
+          title: "Delete from Google?",
+          effect: "This also removes the event from the linked Google calendar.",
+          confirm: "Delete from Google",
+        };
 
   const date = Temporal.PlainDate.from(initial.startDate).toLocaleString(undefined, {
     dateStyle: "long",
@@ -758,6 +788,7 @@ function removalConfirmation(
               .children(
                 target,
                 h.br,
+                google && scope !== "one-off" && "This changes Google Calendar. ",
                 copy.effect,
                 scope === "series" && [
                   h.br,
@@ -841,6 +872,8 @@ function eventScopeField(
   h: Html.H<typeof Message.Type>,
   scope: SeriesEditScope | null,
   frozen: boolean,
+  google: boolean,
+  whole: boolean,
 ) {
   return h.label.class("event-editor-field").children(
     "Apply changes to",
@@ -853,8 +886,8 @@ function eventScopeField(
       .children(
         h.option.attr("value", "").disabled(true).children("Choose which events to edit"),
         h.option.attr("value", "this").children("This event"),
-        h.option.attr("value", "following").children("This and following"),
-        h.option.attr("value", "all").children("All events"),
+        !google && h.option.attr("value", "following").children("This and following"),
+        whole && h.option.attr("value", "all").children("All events"),
       ),
   );
 }
@@ -920,7 +953,8 @@ export const LocalEventEditorNoDeps = Html.component({
         ? $.model
         : $.evolve({ draft: { ...$.model.draft, calendarId }, validation: null, failure: null }),
     ChangedRepeat: ($, { repeat }) =>
-      $.props.googleLinkId !== undefined ||
+      uncertain($.model.failure) ||
+      uncertain($.model.removal?.failure) ||
       ($.props.original !== null && $.model.scope !== "all" && $.model.scope !== "following") ||
       $.model.saving
         ? $.model
@@ -933,6 +967,10 @@ export const LocalEventEditorNoDeps = Html.component({
         original === null ||
         recurrenceId === undefined ||
         scope === previous ||
+        uncertain(failure) ||
+        uncertain($.model.removal?.failure) ||
+        ($.props.googleLinkId !== undefined &&
+          (scope === "following" || (scope === "all" && !canChangeGoogleSeries(original)))) ||
         saving ||
         freezesSave(failure)
       ) {
@@ -967,7 +1005,13 @@ export const LocalEventEditorNoDeps = Html.component({
       $.model.removal?.open ||
       freezesSave($.model.failure) ||
       uncertain($.model.failure) ||
-      !removalAvailable(scope, $.props.original, $.props.recurrenceId)
+      (uncertain($.model.removal?.failure) && scope !== $.model.removal?.scope) ||
+      !removalAvailable(
+        scope,
+        $.props.original,
+        $.props.recurrenceId,
+        $.props.googleLinkId !== undefined,
+      )
         ? $.model
         : $.evolve({
             removal: {
@@ -992,7 +1036,7 @@ export const LocalEventEditorNoDeps = Html.component({
         !removal?.open ||
         original === null ||
         freezesSave(failure) ||
-        !removalAvailable(removal.scope, original, recurrenceId)
+        !removalAvailable(removal.scope, original, recurrenceId, $.props.googleLinkId !== undefined)
       )
         return $.model;
 
@@ -1073,6 +1117,37 @@ export const LocalEventEditorNoDeps = Html.component({
 
       if (original !== null && recurrenceId !== undefined) {
         if (scope === null) return $.evolve({ validation: "Choose which events to edit." });
+
+        if ($.props.googleLinkId !== undefined) {
+          if (scope === "following" || (scope === "all" && !canChangeGoogleSeries(original)))
+            return $.model;
+          const event = buildEvent(draft, uid, undefined, initial, zone);
+
+          if (Result.isFailure(event)) return $.evolve({ validation: event.failure });
+
+          const googleTarget: typeof GoogleTarget.Type =
+            scope === "this"
+              ? { scope: "this", recurrenceId: googleSlot(recurrenceId) }
+              : { scope: "series" };
+
+          return $.evolve({
+            saving: true,
+            validation: null,
+            failure: uncertain(failure) ? failure : null,
+          }).run(
+            SaveLocalEvent.make({
+              ...destination($.props),
+              googleTarget,
+              event: event.success,
+              version: original.version,
+            }).pipe(
+              Command.match({
+                onSuccess: () => Message.SucceededSave(),
+                onFailure: (error) => Message.FailedSave({ error }),
+              }),
+            ),
+          );
+        }
 
         return $.evolve({ saving: true, validation: null, failure: null }).run(
           SaveRepeatingEvent.make({
@@ -1166,7 +1241,7 @@ export const LocalEventEditorNoDeps = Html.component({
       calendar === undefined
         ? []
         : EventRemovalScope.literals.filter((option) =>
-            removalAvailable(option, original, recurrenceId),
+            removalAvailable(option, original, recurrenceId, google),
           );
 
     const choosingScope = recurrenceId !== undefined && scope === null;
@@ -1226,6 +1301,7 @@ export const LocalEventEditorNoDeps = Html.component({
                             .children(
                               google ? "Google Calendar · " : "",
                               calendar?.value.name ?? draft.calendarId,
+                              google && calendar?.google && " · " + calendar.google.calendarId,
                             )
                         : h.label.class("event-editor-field").children(
                             "Calendar",
@@ -1247,7 +1323,23 @@ export const LocalEventEditorNoDeps = Html.component({
                                 ),
                               ),
                           ),
-                      recurrenceId !== undefined && eventScopeField(h, scope, freezesSave(failure)),
+                      recurrenceId !== undefined &&
+                        eventScopeField(
+                          h,
+                          scope,
+                          fieldsLocked || freezesSave(failure),
+                          google,
+                          !google || (original !== null && canChangeGoogleSeries(original)),
+                        ),
+                      google &&
+                        recurrenceId !== undefined &&
+                        original !== null &&
+                        !canChangeGoogleSeries(original) &&
+                        h.p
+                          .class("event-editor-context")
+                          .children(
+                            "Only this event can change here. Review the full schedule and any exceptions in Google Calendar.",
+                          ),
                       original !== null &&
                         recurrenceId !== undefined &&
                         scope !== null &&
@@ -1284,8 +1376,7 @@ export const LocalEventEditorNoDeps = Html.component({
                             ),
                             !draft.allDay && eventField(h, draft, "endTime", "End time", "time"),
                           ),
-                        !google &&
-                          (!editing || scope === "following" || scope === "all") &&
+                        (!editing || scope === "following" || scope === "all") &&
                           eventRepeatField(h, draft, !editing),
                         eventField(h, draft, "location", "Location", "text"),
                         h.label.class("event-editor-field").children(
@@ -1317,9 +1408,18 @@ export const LocalEventEditorNoDeps = Html.component({
                                     ? removalFocusId
                                     : undefined,
                               })
-                              .disabled(saving || freezesSave(failure) || uncertain(failure))
+                              .disabled(
+                                saving ||
+                                  freezesSave(failure) ||
+                                  uncertain(failure) ||
+                                  (uncertainRemoval !== null && removal?.scope !== option),
+                              )
                               .on("click", Message.ChoseRemoval({ scope: option }))
-                              .children(google ? "Delete from Google" : removalCopy[option].action),
+                              .children(
+                                google && option === "one-off"
+                                  ? "Delete from Google"
+                                  : removalCopy[option].action,
+                              ),
                           ),
                         ),
                       h.div.class("editor-action-pair").children(

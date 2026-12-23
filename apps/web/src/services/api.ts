@@ -18,7 +18,13 @@ const areaClient = <const Names extends ReadonlyArray<keyof Groups>>(
 
 /** Administration and display association requests carry the deliberate-write marker. Authentication stays in the browser. */
 const adminClient = <
-  Name extends "admin" | "members" | "householdTimeZone" | "displayPairing" | "namedDisplays",
+  Name extends
+    | "calendars"
+    | "admin"
+    | "members"
+    | "householdTimeZone"
+    | "displayPairing"
+    | "namedDisplays",
 >(
   name: Name,
 ) =>
@@ -37,6 +43,13 @@ export class AdminApi extends Context.Service<AdminApi, AreaClient<"admin">>()(
   "fridgedoor/AdminApi",
 ) {
   static readonly layer = Layer.effect(this, adminClient("admin"));
+}
+
+export class GooglePermissionsApi extends Context.Service<
+  GooglePermissionsApi,
+  AreaClient<"calendars">
+>()("fridgedoor/GooglePermissionsApi") {
+  static readonly layer = Layer.effect(this, adminClient("calendars"));
 }
 
 export class DisplayPairingApi extends Context.Service<

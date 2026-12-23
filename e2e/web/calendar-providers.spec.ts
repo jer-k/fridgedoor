@@ -20,6 +20,7 @@ import {
   remoteCalDavHref,
   type Provider,
   remoteGoogleId,
+  secondGoogleId,
   timeZone,
   titles,
 } from "../../apps/server/test/calendar-harness/scenario.ts";
@@ -325,6 +326,122 @@ async function googleLink(calendarHarness: Harness, request: APIRequestContext) 
 
 test.describe("Google writes", () => {
   test.use({ provider: "google", timezoneId: timeZone, serviceWorkers: "block" });
+
+  test("approves two secondary links and changes only the chosen Google series or instance", async ({
+    calendarHarness,
+    request,
+    page,
+    browser,
+  }) => {
+    const { origin } = calendarHarness;
+    const { pin, calendar } = await googleLink(calendarHarness, request);
+    await calendarHarness.apply("secondary");
+    const second = origin + "/api/calendars/lessons";
+    await json(
+      await request.post(origin + "/api/calendars", {
+        data: {
+          source: "google",
+          google: { accountId: pin.accountId, calendarId: secondGoogleId },
+          value: { id: "lessons", name: "Lessons", colour: "#962545", timeZone },
+          ownerId: null,
+          enabled: false,
+        },
+      }),
+      StoredCalendar,
+      201,
+    );
+
+    const operator = await browser.newPage({
+      timezoneId: timeZone,
+      serviceWorkers: "block",
+      httpCredentials: { username: "admin@example.test", password: "synthetic:pass word", origin },
+    });
+
+    try {
+      const agenda = origin + "/calendar?calendarView=agenda&date=" + movedDay;
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const title = page.getByLabel("Title", { exact: true });
+      const scope = page.getByRole("combobox", { name: "Apply changes to" });
+
+      const edit = async (name: string) => {
+        await eventButton(page, name).click();
+        await button("Edit event").click();
+      };
+
+      const calendarRow = (remoteId: string) =>
+        operator
+          .getByRole("listitem")
+          .filter({ has: operator.getByText(remoteId, { exact: true }) });
+
+      const change = async (remoteId: string, enabled: boolean) => {
+        const row = calendarRow(remoteId);
+        const action = enabled ? "Allow Google writes" : "Turn off Google writes";
+        await row.getByRole("button", { name: action }).click();
+        await row.getByRole("button", { name: "Confirm as administrator" }).press("Enter");
+        await expect(
+          row.getByRole("button", {
+            name: enabled ? "Turn off Google writes" : "Allow Google writes",
+          }),
+        ).toBeFocused();
+      };
+
+      const ready = page.waitForResponse((r) => r.url() === origin + "/api/changes" && r.ok());
+      await page.goto(agenda);
+      await ready;
+      await expect(eventButton(page, titles.series)).toBeVisible();
+      await expect(eventButton(page, "Add to Google")).toHaveCount(0);
+      await operator.goto(origin + "/settings");
+      await change(remoteGoogleId, true);
+      await expect(button("Add to Google")).toBeVisible();
+      await change(secondGoogleId, true);
+      await button("Add to Google · Lessons").click();
+      await expect(page.getByText(new RegExp(secondGoogleId))).toBeVisible();
+      await title.fill("Sunday studio");
+      await page.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
+      await button("Save to Google").click();
+      await expect(eventButton(page, "Sunday studio")).toBeVisible();
+      await operator.goto(agenda);
+      await expect(eventButton(operator, "Sunday studio")).toBeVisible();
+      await edit("Sunday studio");
+      await scope.selectOption("all");
+      await title.fill("Weekly classes");
+      await button("Save to Google").click();
+      await expect(eventButton(operator, "Weekly classes")).toBeVisible();
+      await edit("Weekly classes");
+      await scope.selectOption("this");
+      await title.fill("Individual class");
+      await button("Save to Google").click();
+      await expect(eventButton(operator, "Individual class")).toBeVisible();
+      await expect(eventButton(operator, "Weekly classes")).toHaveCount(0);
+      const saved = await json(await request.get(second + "/events"), Events);
+      expect(saved).toHaveLength(1);
+      expect(saved[0]?.value.event.title).toBe("Weekly classes");
+      expect(saved[0]?.value.overrides[0]?.recurrenceId.value).toBe(movedDay + "T09:00:00");
+      expect(
+        (await json(await request.get(calendar() + "/events"), Events)).map(
+          (item) => item.value.event.title,
+        ),
+      ).not.toContain("Weekly classes");
+      await edit("Individual class");
+      await expect(scope.getByRole("option", { name: "All events" })).toHaveCount(0);
+      await expect(button("Delete entire series")).toHaveCount(0);
+      await button("Cancel this occurrence").click();
+      await button("Cancel occurrence").click();
+      await expect(eventButton(operator, "Individual class")).toHaveCount(0);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await button("Add to Google · Lessons").click();
+      await title.fill("Unsaved");
+      await operator.goto(origin + "/settings");
+      await change(secondGoogleId, false);
+      await expect(button("Save to Google")).toBeDisabled();
+      await expect(title).toHaveValue("Unsaved");
+      await button("Cancel").click();
+      await expect(button("Add to Google")).toBeVisible();
+      expect((await calendarHarness.inventory()).committed).toBe(4);
+    } finally {
+      await operator.close();
+    }
+  });
 
   test("targets original Google instances, keeps exceptions and rejects stale series operations", async ({
     calendarHarness,
