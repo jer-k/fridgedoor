@@ -1,4 +1,4 @@
-import { ics, vevent } from "../fake-ics-feed.ts";
+import { vevent } from "../fake-ics-feed.ts";
 import { cancelledDay, firstDay, movedDay, nextDay, timeZone, titles } from "./scenario.ts";
 
 const compact = (date: string) => date.replaceAll("-", "");
@@ -52,5 +52,3 @@ export const delivery = allDay("delivery", titles.added);
 export const revisedDelivery = allDay("delivery", titles.revised);
 
 export const scheduled = allDay("scheduled", titles.scheduled);
-
-export { ics };

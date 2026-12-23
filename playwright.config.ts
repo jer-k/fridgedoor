@@ -25,12 +25,9 @@ export const cloudflareMcpURL = `http://127.0.0.1:${mcpPort}/mcp`;
 
 const staticWorkbenchSpec = "static-workbench.spec.ts";
 
-/**
- * Specs that load the production preview build and the API server, and so
- * depend on the database. Every other spec runs against the workbench.
- */
 const calendarHarnessSpec = "calendar-providers.spec.ts";
 
+/** App specs exercise the built app against a database. Component specs use the workbench. */
 const appSpecs = [
   calendarHarnessSpec,
   "smoke.spec.ts",
@@ -84,9 +81,7 @@ if (matrix === "quick" && suite !== "app" && suite !== "components") {
 }
 
 const calendarHarnessIgnore =
-  suite !== "calendar" &&
-  process.env["TEST_DATABASE_URL"] !== undefined &&
-  process.env["CALENDAR_HARNESS_POSTGRES_PORT"] === undefined
+  suite !== "calendar" && process.env["TEST_DATABASE_URL"] !== undefined
     ? [calendarHarnessSpec]
     : [];
 

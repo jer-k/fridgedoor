@@ -13,9 +13,9 @@ The standalone suite exercises the four configured viewports in each
 engine. For a shorter run, add `--project 'chromium / phone portrait'`
 or `--project 'webkit / wall display'`. Use
 `E2E_SUITE=calendar pnpm verify --workers=1` to also run the repo checks
-and build. The SQLite app matrix includes the same specs. The existing app
-Postgres matrix excludes these specs unless the dedicated harness port is
-set. The reports label each harness test with its database.
+and build. The SQLite app matrix includes the same specs. The quick and full app Postgres
+matrices skip these specs. Run them on Postgres through the standalone
+suite below. The reports label each harness test with its database.
 
 ## Disposable Postgres
 
@@ -53,7 +53,8 @@ only a cluster created for this run. The harness does not read
   discovery through the iCloud partition redirect, paged collection sync
   and recovery from an expired DAV sync token.
 - ICS links a fixture URL and exercises authoritative snapshots and HTTP
-  validators.
+  validators. The test verifies that both unchanged refreshes send the
+  previous ETag in `If-None-Match`.
 
 Each provider exercises initial import, creation, revision and deletion
 at the provider, plus a moved and a cancelled occurrence across the Los

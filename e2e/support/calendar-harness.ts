@@ -1,5 +1,5 @@
 import { test as base } from "@playwright/test";
-import { Predicate, Schema } from "effect";
+import { Schema } from "effect";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -17,12 +17,21 @@ const Ready = Schema.Struct({
   credential: Schema.optionalKey(Schema.String),
 });
 
-const readMessage = Schema.decodeUnknownSync(Schema.Union([Ready, Schema.Literals(actions)]));
+const ValidatorReport = Schema.Struct({ validators: Schema.Array(Schema.NullOr(Schema.String)) });
+
+const readMessage = Schema.decodeUnknownSync(
+  Schema.Union([Ready, ValidatorReport, Schema.Literals(actions)]),
+);
+
+const isReady = Schema.is(Ready);
+
+const isValidatorReport = Schema.is(ValidatorReport);
 
 interface Harness {
   readonly origin: string;
   readonly credential: string | undefined;
-  readonly apply: (action: Exclude<Action, "restart">) => Promise<void>;
+  readonly apply: (action: Exclude<Action, "read-validators" | "restart">) => Promise<void>;
+  readonly readValidators: () => Promise<ReadonlyArray<string | null>>;
   readonly restart: () => Promise<void>;
 }
 
@@ -65,7 +74,7 @@ async function runHousehold(
     const ready = async (message: ReturnType<typeof nextMessage>) => {
       const value = await message;
 
-      if (Predicate.isString(value)) throw new Error("Expected a calendar household port");
+      if (!isReady(value)) throw new Error("Expected a calendar household port");
       const { port, credential } = value;
       const origin = `http://127.0.0.1:${port}`;
 
@@ -96,6 +105,13 @@ async function runHousehold(
       },
       apply: async (action) => {
         if ((await send(action)) !== action) throw new Error(`Unexpected response to ${action}`);
+      },
+      readValidators: async () => {
+        const value = await send("read-validators");
+
+        if (!isValidatorReport(value)) throw new Error("Expected ICS validator observations");
+
+        return value.validators;
       },
       restart: async () => {
         household = await ready(send("restart"));

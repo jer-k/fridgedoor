@@ -1,8 +1,8 @@
 import { makeFakeCalDav, password } from "@fridgedoor/calendar/testing/caldav";
+import { ics } from "../fake-ics-feed.ts";
 import {
   changedSeries,
   delivery,
-  ics,
   originalSeries,
   pickup,
   revisedDelivery,

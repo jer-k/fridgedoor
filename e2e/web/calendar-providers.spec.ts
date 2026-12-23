@@ -225,6 +225,10 @@ for (const source of providers) {
         expect(await json(await request.get(events), Events)).toEqual(changed);
       }
 
+      if (source === "ics") {
+        expect(await calendarHarness.readValidators()).toEqual(['"revised"', '"revised"']);
+      }
+
       const readOnly = new ReadOnlyCalendar({ id });
       const storedBeforeRejections = await json(await request.get(calendar), StoredCalendar);
       const seriesUrl = `${events}/rehearsal`;

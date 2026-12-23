@@ -1,9 +1,7 @@
-// oxlint-disable-next-line anti-slop-effect/no-service-constructor-imports -- The test harness owns its fake feed and injects its client layer.
-import { makeFakeFeed } from "../fake-ics-feed.ts";
+import * as fakeIcs from "../fake-ics-feed.ts";
 import {
   changedSeries,
   delivery,
-  ics,
   originalSeries,
   pickup,
   revisedDelivery,
@@ -12,10 +10,10 @@ import {
 import { icsFeedUrl } from "./scenario.ts";
 
 export function icsFixture() {
-  const fake = makeFakeFeed();
+  const fake = fakeIcs.makeFakeFeed();
 
   const snapshot = (etag: string, ...events: ReadonlyArray<string>) =>
-    fake.replies.set(icsFeedUrl, { kind: "snapshot", etag, body: ics(...events) });
+    fake.replies.set(icsFeedUrl, { kind: "snapshot", etag, body: fakeIcs.ics(...events) });
 
   const changed = () => snapshot('"changed"', ...changedSeries, delivery);
   const revised = () => snapshot('"revised"', ...changedSeries, revisedDelivery);
@@ -25,6 +23,7 @@ export function icsFixture() {
   return {
     layer: fake.layer,
     credential: undefined,
+    readValidators: () => fake.requests.slice(-2).map(({ etag }) => etag ?? null),
     change: changed,
     revise: revised,
     fail: () => fake.replies.set(icsFeedUrl, { kind: "status", status: 503 }),

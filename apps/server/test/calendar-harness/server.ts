@@ -93,6 +93,13 @@ const run = Effect.gen(function* () {
 
         if (action === "restart") return;
 
+        if (action === "read-validators") {
+          if (!("readValidators" in fixture)) throw new Error("Expected an ICS fixture");
+          send({ validators: fixture.readValidators() });
+
+          continue;
+        }
+
         fixture[action]();
         send(action);
       }
