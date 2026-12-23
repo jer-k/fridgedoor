@@ -27,6 +27,7 @@ import {
   eventPreparationEditor,
   RefreshEventPreparation,
 } from "./event-preparation-editor.ts";
+import { eventReminderExceptionEditorLayer } from "./event-reminder-exception-editor.ts";
 import { eventTravelEditor, RefreshEventTravel, SaveEventTravel } from "./event-travel-editor.ts";
 import {
   isFinalOccurrenceFailure,
@@ -438,6 +439,7 @@ export const MonthView = MonthViewNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
       ListEventOccurrences.layer,
+      eventReminderExceptionEditorLayer,
       GetStoredEvent.layer,
       GetEventTravel.layer,
       RefreshEventTravel.layer,

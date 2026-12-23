@@ -29,6 +29,7 @@ const failureOnly = {
   GetDisplay: storage,
   GetDisplayAppearance: storage,
   GetDisplayScreensaver: storage,
+  GetEventReminderException: permanent,
   GetEventTravel: permanent,
   GetGroupedList: [{ missing: true }],
   GetHealth: [],

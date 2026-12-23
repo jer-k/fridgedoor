@@ -253,6 +253,7 @@ export const AppShellNoDeps = Html.component({
                     id: displayId,
                     timeZone: deviceTimeZone,
                     paused: idle.dimmed || idle.screensaver !== null,
+                    coveredSince: idle.coveredSince,
                     wall: density === "wall",
                   },
                 }),

@@ -24,6 +24,7 @@ import {
   rememberScreensaverFocus,
 } from "../display/demo-screensaver.ts";
 import { DisplayScreensaverClient } from "../display/display-screensaver.ts";
+import { ReminderWakeOwner } from "./reminder-wake.ts";
 import { AppRoute } from "../routes.ts";
 import "../components/wall-night-clock.css";
 
@@ -48,17 +49,25 @@ const Model = Schema.Struct({
   generation: Schema.Natural,
   checking: Schema.Boolean,
   overlay: Overlay,
+  coveredSince: Schema.NullOr(Schema.Finite),
 });
 
 const Message = UiSchema.TaggedEnum({
   ObservedAvailability: Availability.fields,
   SampledNightWindow: WindowSample.fields,
   BecameIdle: { key: Schema.String },
-  FinishedIdleCheck: { key: Schema.String, overlay: Overlay },
+  FinishedIdleCheck: {
+    key: Schema.String,
+    overlay: Overlay,
+    checkedAt: Schema.NullOr(Schema.Finite),
+  },
+  WokeForReminder: { coveredSince: Schema.Finite },
   WokeDisplay: {},
 });
 
 const WallDisplayEvents = UiSchema.TaggedEnum({ Woke: {} });
+
+const wakeDisplay = WallDisplayEvents.Woke();
 
 export function isWallIdleView(route: typeof AppRoute.Type) {
   return (
@@ -380,7 +389,8 @@ class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallI
         screensaverId,
         isToday,
       }) {
-        const done = (overlay: typeof Overlay.Type) => Message.FinishedIdleCheck({ key, overlay });
+        const done = (overlay: typeof Overlay.Type, checkedAt: number | null = null) =>
+          Message.FinishedIdleCheck({ key, overlay, checkedAt });
 
         if (router === undefined) return done(null);
 
@@ -400,7 +410,7 @@ class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallI
         const night =
           schedule !== null && schedule.id === readDisplayId() && isNightScheduled(schedule, now);
 
-        if (night) return done("night");
+        if (night) return done("night", now);
 
         if (mode === "night") return done(null);
 
@@ -413,7 +423,7 @@ class CheckWallIdle extends Command.Service<CheckWallIdle>()("display/CheckWallI
 
           rememberScreensaverFocus(document);
 
-          return done("screensaver");
+          return done("screensaver", now);
         }
 
         if ((readCachedDisplay()?.wallIdleReturn ?? readLegacyWallIdleReturn()) !== true)
@@ -441,9 +451,22 @@ export const WallIdleReturnNoDeps = Html.component({
   model: Model,
   message: Message,
   events: WallDisplayEvents,
+  shares: {
+    key: ReminderWakeOwner,
+    schema: Schema.Null,
+    value: () => null,
+    receives: ["WokeForReminder"],
+  },
   restore: false,
 }).make({
-  init: () => ({ availability: null, window: null, generation: 0, checking: false, overlay: null }),
+  init: () => ({
+    availability: null,
+    window: null,
+    generation: 0,
+    checking: false,
+    overlay: null,
+    coveredSince: null,
+  }),
   subscriptions: ({ props, model }) => {
     const href = wallOrigin(props.route);
 
@@ -545,17 +568,39 @@ export const WallIdleReturnNoDeps = Html.component({
         }),
       );
     },
-    FinishedIdleCheck: ($, { key, overlay }) => {
+    FinishedIdleCheck: ($, { key, overlay, checkedAt }) => {
       if (!$.model.checking || idleSession($.model, $.props.route)?.key !== key) return $.model;
 
-      return $.evolve({ overlay, checking: false, generation: $.model.generation + 1 });
+      return $.evolve({
+        overlay,
+        coveredSince: checkedAt,
+        checking: false,
+        generation: $.model.generation + 1,
+      });
     },
+    WokeForReminder: ($, { coveredSince }) =>
+      $.model.overlay !== null &&
+      $.model.coveredSince === coveredSince &&
+      $.model.availability?.href === wallOrigin($.props.route) &&
+      $.model.availability.visible &&
+      document.visibilityState === "visible"
+        ? $.evolve({ overlay: null, coveredSince: null, generation: $.model.generation + 1 }).emit(
+            wakeDisplay,
+          )
+        : $.model,
     WokeDisplay: ($) => {
       const { model } = $;
-      const woken = $.evolve({ overlay: null, checking: false, generation: model.generation + 1 });
+
+      const woken = $.evolve({
+        overlay: null,
+        coveredSince: null,
+        checking: false,
+        generation: model.generation + 1,
+      });
+
       const next = model.checking ? woken.run(Command.interrupt(CheckWallIdle)) : woken;
 
-      return model.overlay !== null ? next.emit(WallDisplayEvents.Woke()) : next;
+      return model.overlay !== null ? next.emit(wakeDisplay) : next;
     },
   },
   parts: (p, model) => {
@@ -584,6 +629,7 @@ export const WallIdleReturnNoDeps = Html.component({
         dimmed,
         screensaver,
         watchTimers,
+        coveredSince: dimmed || screensaver !== null ? model.coveredSince : null,
         screensaverShell: p.part("div", (shell) =>
           shell.onMount(CaptureScreensaverKeys({}).pipe(Mount.map(() => Message.WokeDisplay()))),
         ),

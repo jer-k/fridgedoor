@@ -1,3 +1,6 @@
+import { GetEventReminderException } from "#queries/event-reminder-exception";
+import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
+import { HouseholdChanges } from "../../src/services/household-changes.ts";
 // @vitest-environment happy-dom
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
@@ -7,7 +10,7 @@ import { assert, expect, it } from "@effect/vitest";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import type { OccurrenceQuery } from "@fridgedoor/domain/calendar";
 import { PreparationUnavailable } from "@fridgedoor/domain/departure-preparation";
-import { Deferred, Effect, Layer } from "effect";
+import { Deferred, Effect, Layer, Stream } from "effect";
 import { Component } from "effect/ui";
 import { BrowserHost } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
@@ -40,6 +43,9 @@ const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
       RefreshEventPreparation.layer,
       GetEventTravel.toLayer(() => Effect.fail(new CalendarReadFailed())),
       RefreshEventTravel.layer,
+      GetEventReminderException.toLayer(() => Effect.fail(new CalendarReadFailed())),
+      SaveException.toLayer(() => Effect.die("Unexpected reminder exception write")),
+      Layer.succeed(HouseholdChanges, Stream.empty),
       SaveEventTravel.toLayer(() => Effect.die("Unexpected travel write")),
     ),
   ),

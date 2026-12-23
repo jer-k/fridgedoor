@@ -20,6 +20,7 @@ const Draft = Schema.Struct({
   departures: Schema.Boolean,
   chores: Schema.Boolean,
   quiet: Schema.Boolean,
+  quietExceptions: SavedSettings.fields.quietExceptions,
   start: Schema.String,
   end: Schema.String,
 });
@@ -29,6 +30,10 @@ type Draft = typeof Draft.Type;
 export const ReminderSettingsMessage = UiSchema.TaggedEnum({
   ChangedToggle: {
     field: Schema.Literals(["enabled", "eventAlerts", "departures", "chores", "quiet"]),
+    checked: Schema.Boolean,
+  },
+  ChangedException: {
+    kind: Schema.Literals(["event", "departure", "chore"]),
     checked: Schema.Boolean,
   },
   ChangedField: { field: Schema.Literals(["lead", "start", "end"]), value: Schema.String },
@@ -61,6 +66,7 @@ function draftFrom(saved: typeof SavedSettings.Type): Draft {
     departures: saved.departures,
     chores: saved.chores,
     quiet: saved.quietHours !== null,
+    quietExceptions: saved.quietExceptions,
     start: saved.quietHours?.start ?? "22:00",
     end: saved.quietHours?.end ?? "07:00",
   };
@@ -73,6 +79,7 @@ function writeFrom(draft: Draft) {
     eventLeadMinutes: draft.eventAlerts ? Number(draft.lead) : null,
     departures: draft.departures,
     chores: draft.chores,
+    quietExceptions: draft.quietExceptions,
     quietHours: draft.quiet ? { start: draft.start, end: draft.end } : null,
   });
 }
@@ -112,6 +119,23 @@ const RefreshSettings = Command.make(
   { args: { id: DisplayId } },
   ({ id }) => GetReminderSettings.invalidate({ id }),
 );
+
+export function ReminderSwitch<M>(
+  h: Html.H<M>,
+  label: string,
+  checked: boolean,
+  disabled: boolean,
+  changed: (checked: boolean) => M,
+) {
+  return h.label.class("reminder-toggle").children(
+    h.input
+      .attrs({ type: "checkbox", role: "switch" })
+      .checked(checked)
+      .disabled(disabled)
+      .on("change", ({ checked }) => changed(checked)),
+    h.span(label),
+  );
+}
 
 export const ReminderSettingsNoDeps = Html.component({
   name: "ReminderSettings",
@@ -168,6 +192,20 @@ export const ReminderSettingsNoDeps = Html.component({
       if (draft === null || $.model.saving) return $.model;
 
       const next = { ...draft, [field]: checked };
+      const write = writeFrom(next);
+
+      return $.evolve({
+        draft:
+          saved !== null && Option.isSome(write) && equivalent(write.value, saved) ? null : next,
+      });
+    },
+    ChangedException: ($, { kind, checked }) => {
+      const saved = Option.getOrNull(AsyncResult.value($.queries.settings));
+      const draft = $.model.draft ?? (saved === null ? null : draftFrom(saved));
+
+      if (draft === null || $.model.saving) return $.model;
+
+      const next = { ...draft, quietExceptions: { ...draft.quietExceptions, [kind]: checked } };
       const write = writeFrom(next);
 
       return $.evolve({
@@ -233,6 +271,11 @@ export const ReminderSettingsNoDeps = Html.component({
         h.span(text),
       );
 
+    const exception = (kind: keyof Draft["quietExceptions"], label: string, available: boolean) =>
+      ReminderSwitch(h, label, choices?.quietExceptions[kind] ?? false, !available, (checked) =>
+        Message.ChangedException({ kind, checked }),
+      );
+
     return h.section
       .class("settings-panel reminder-settings")
       .attr("aria-labelledby", heading)
@@ -251,7 +294,7 @@ export const ReminderSettingsNoDeps = Html.component({
       .children(
         h.h2.attr("id", heading).children("Reminders"),
         h.p(
-          "Reminders appear while this app is open. Tabs in this browser profile share snoozes and dismissals. Reminders pause when the display dims or the screensaver runs.",
+          "Reminders appear while this app is open. Tabs in this browser profile share snoozes and dismissals. Allowed reminders can wake this display from the dim clock or photo screensaver.",
         ),
         choices !== null &&
           h.form.on("submit", Message.SubmittedSettings(), { preventDefault: true }).children(
@@ -300,6 +343,14 @@ export const ReminderSettingsNoDeps = Html.component({
                     ),
                     choices.start === choices.end &&
                       h.p.attr("role", "alert").children("Choose different start and end times."),
+                    h.fieldset
+                      .class("reminder-fields reminder-exceptions")
+                      .children(
+                        h.legend("Allow during quiet hours"),
+                        exception("event", "Upcoming events", choices.eventAlerts),
+                        exception("departure", "Time to leave", choices.departures),
+                        exception("chore", "Chores", choices.chores),
+                      ),
                   ),
               ),
             conflict &&

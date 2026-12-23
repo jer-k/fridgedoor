@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const root = "WallIdleReturn";
-
 const repository = resolve(import.meta.dirname, "../../../..");
 
 const directory = resolve(repository, ".agents/skills/verify-wall-idle-return");
 
 /** Load the checked-in wall idle model and a display configuration. */
-export function wallIdleSpec(config: "Return" | "Photos" | "Lag") {
+export function wallIdleSpec(config: "Return" | "Photos" | "Lag" | "WakeReminders") {
+  const root = config === "WakeReminders" ? "ReminderWake" : "WallIdleReturn";
+
   return {
     root,
     modules: { [root]: readFileSync(resolve(directory, `${root}.tla`), "utf8") },
@@ -21,6 +21,8 @@ export function wallIdleSpec(config: "Return" | "Photos" | "Lag") {
 export const coveredFiles = [
   "apps/web/src/shell/wall-idle-return.ts",
   "apps/web/src/shell/app-shell.ts",
+  "apps/web/src/shell/reminder-wake.ts",
+  "apps/web/src/reminders/reminder-center.ts",
   "apps/web/src/domain/night-schedule.ts",
   "apps/web/src/display/demo-screensaver.ts",
   "apps/web/src/display/wall-idle-preference.ts",

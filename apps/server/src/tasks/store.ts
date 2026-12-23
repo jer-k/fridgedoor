@@ -75,6 +75,7 @@ const encodeView = Schema.encodeEffect(viewData);
 interface TaskRow extends VersionedRow {
   readonly member_id: string | null;
   readonly incarnation: string;
+  readonly reminder_created_at: string | null;
 }
 
 interface TaskRead {
@@ -217,7 +218,7 @@ const makeTaskStore = Effect.gen(function* () {
     transact(Effect.tap(operation, () => notify));
 
   const taskRows = (filter: Statement.Fragment) => sql<TaskRow>`
-    SELECT t.id, t.data, t.version, a.member_id, t.incarnation
+    SELECT t.id, t.data, t.version, a.member_id, t.incarnation, t.reminder_created_at
     FROM ${tasks} t LEFT JOIN ${assignees} a ON t.id = a.task_id
     ${filter} ORDER BY t.id, a.position
   `;
@@ -267,6 +268,8 @@ const makeTaskStore = Effect.gen(function* () {
   const createTask = Effect.fn(
     function* (id: string, details: TaskDetails) {
       yield* taskWrites.create(id, yield* encodeTask(details));
+      const created = Temporal.Instant.fromEpochMilliseconds(yield* Clock.currentTimeMillis);
+      yield* sql`UPDATE ${tasks} SET reminder_created_at = ${created.toString()} WHERE id = ${id}`;
       yield* setAssignees(id, details.assignees);
 
       return yield* getTask(id);
@@ -448,7 +451,12 @@ const makeTaskStore = Effect.gen(function* () {
             ? rangedCycleRows(task.id, range.from, range.to)
             : completionRows(task.id, sql`occurrence_key IN (${selectIds(sql, keys)})`);
 
-          return { task, incarnation: entry.row.incarnation, occurrences: project(rows) };
+          return {
+            task,
+            incarnation: entry.row.incarnation,
+            reminderCreatedAt: entry.row.reminder_created_at,
+            occurrences: project(rows),
+          };
         }),
       );
 
@@ -465,8 +473,8 @@ const makeTaskStore = Effect.gen(function* () {
     const range = yield* Effect.fromResult(occurrenceRange(from, to, timeZone));
     const groups = yield* readOccurrenceGroups(range, undefined);
 
-    return groups.flatMap(({ incarnation, occurrences }) =>
-      occurrences.map((occurrence) => ({ incarnation, occurrence })),
+    return groups.flatMap(({ incarnation, reminderCreatedAt, occurrences }) =>
+      occurrences.map((occurrence) => ({ incarnation, reminderCreatedAt, occurrence })),
     );
   }, readOccurrenceSnapshot);
 

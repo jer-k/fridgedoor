@@ -174,3 +174,49 @@ it.effect("names same-title actions by their start times in the effective zone",
     scene.expect(second).toExist();
   }),
 );
+
+it.effect(
+  "shows allowed items while quiet and preserves an exception when its type is disabled",
+  () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(ReminderSettingsNoDeps, settingsProps);
+      scene
+        .loaded("settings", {
+          ...overnightSettings,
+          departures: false,
+          quietExceptions: { event: false, departure: true, chore: false },
+        })
+        .expectMount(KeepPanelFocus({ controls: ["lead", "quiet"] }));
+      const exceptions = HtmlLocator.role("group", { name: "Allow during quiet hours" });
+      scene.expect(exceptions).toExist();
+      scene
+        .expect(HtmlLocator.role("switch", { name: "Time to leave" }))
+        .toHaveAttributes({ disabled: "" });
+      scene
+        .click(HtmlLocator.role("switch", { name: "Upcoming events" }))
+        .expectMount(KeepPanelFocus({ controls: ["lead", "quiet", "discard"] }));
+      scene.click(HtmlLocator.role("button", { name: "Save reminders" }));
+      expect(scene.pending[0]?.command.args).toMatchObject({
+        payload: {
+          departures: false,
+          quietExceptions: { event: true, departure: true, chore: false },
+        },
+      });
+
+      scene.resolve(
+        SaveReminderSettings,
+        ReminderSettingsMessage.FinishedSave({ saved: null, issue: "unconfirmed" }),
+      );
+
+      const inbox = yield* HtmlScene.make(ReminderInboxNoDeps, inboxProps);
+      inbox.loaded("inbox", {
+        ...activeInbox,
+        quiet: true,
+        items: activeInbox.items
+          .slice(0, 1)
+          .map((item) => ({ ...item, allowedDuringQuietHours: true })),
+      });
+      inbox.expectMount(KeepPanelFocus({ controls: ["1".repeat(64)] }));
+      inbox.expect(HtmlLocator.role("button", { name: /Dismiss Early swim/u })).toExist();
+    }),
+);

@@ -1,5 +1,6 @@
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
+import { eventReminderExceptionEditorLayer } from "../calendar/event-reminder-exception-editor.ts";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ScheduleReview, SaveScheduleChange } from "../calendar/schedule-review.ts";
 import { ZoneReview } from "#domain/zone-review";
@@ -800,6 +801,7 @@ export const CalendarPage = CalendarPageNoDeps.pipe(
     Layer.mergeAll(
       GetStoredEvent.layer,
       GetEventTravel.layer,
+      eventReminderExceptionEditorLayer,
       RefreshEventTravel.layer,
       SaveEventTravel.layer,
       GetDeparturePreparation.layer,

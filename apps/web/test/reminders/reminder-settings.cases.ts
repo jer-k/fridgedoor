@@ -27,7 +27,7 @@ function preset(initial: typeof ReminderSettings.Type) {
       GetReminderSettings.toLayer(() => Effect.sync(() => settings)),
       SaveReminderSettings.toLayer(({ id, payload }) =>
         Effect.sync(() => {
-          settings = { ...payload, id, version: settings.version + 1 };
+          settings = { ...settings, ...payload, id, version: settings.version + 1 };
 
           return ReminderSettingsMessage.FinishedSave({ saved: settings, issue: null });
         }),
