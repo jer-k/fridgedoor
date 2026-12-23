@@ -38,7 +38,7 @@ rules select by element, so they can reach library elements:
 - `components/time-grid.css`: `.fd-time-grid[data-calendar-root][data-view] button`, `.fd-time-grid [data-part="timed-group"] > span`, `.fd-time-grid[data-calendar-root][data-view] button[data-selected]`, `.fd-time-grid[data-calendar-root][data-view] button:hover`, `.fd-time-grid [data-part="timed-group"]:hover > span`
 - `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`
 - `countdowns/countdown-settings.css`: `.countdown-settings button:focus-visible`, `.countdown-conflict button`
-- `display/appearance-settings.css`: `.appearance-form legend`, `.appearance-choice > input`, `.appearance-message p`
+- `display/appearance-settings.css`: `.appearance-form legend`, `.appearance-choice > input`
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
 - `display/display-settings.css`: `.display-settings h2`, `.display-settings :is(button, input):focus-visible`, `.display-settings-field input`, `.display-settings :is(button, input):disabled`, `.display-settings-switch > span`, `.display-settings-switch > span::before`, `.display-settings-switch[data-checked] > span`, `.settings-panel.display-settings > p`
 - `display/private-photo-settings.css`: `.private-photo-actions button`, `.private-photo-actions button[aria-disabled="true"]`

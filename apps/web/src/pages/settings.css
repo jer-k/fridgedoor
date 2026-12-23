@@ -15,10 +15,8 @@
   min-inline-size: var(--fd-orchard-target-size);
 }
 
-@media (max-width: 24rem) {
-  .settings-page[data-density="wall"] .appearance-schemes {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.settings-page[data-density="wall"] .appearance-palettes {
+  overflow-wrap: anywhere;
 }
 
 .settings-page .admin-link {
