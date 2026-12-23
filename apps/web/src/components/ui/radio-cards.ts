@@ -42,8 +42,8 @@ export type RadioCardsOption<Value extends string> = {
 
 /**
  * What a set of radio cards shows and does. There is no way to add classes or
- * styles: the cards share a row when their container fits every label, and
- * stack otherwise.
+ * styles: the cards share one row when each gets at least 12rem, and stack
+ * otherwise.
  */
 export type RadioCardsOptions<M, Value extends string> = {
   /** The control of a `Field` with `kind: "group"`, which names the set. */
@@ -54,32 +54,6 @@ export type RadioCardsOptions<M, Value extends string> = {
   readonly options: ReadonlyArray<RadioCardsOption<Value>>;
   /** Maps a pick to a message. The pick moves only when `value` does. */
   readonly onSelect: (value: NoInfer<Value>) => NoInfer<M> | undefined;
-};
-
-const wide =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Extended_Pictographic}]/u;
-
-const length = (text: string) =>
-  Array.from(text).reduce((total, character) => total + (wide.test(character) ? 2 : 1), 0);
-
-/**
- * The narrowest container that holds every card in one row. It estimates the
- * text in `em`, so it follows density: a label stays on one line, and a
- * detail may wrap but keeps a readable measure.
- */
-const rowWidth = (options: ReadonlyArray<RadioCardsOption<string>>): string => {
-  const text = Math.max(
-    ...options.map((option) =>
-      Math.max(length(option.label) * 0.56, Math.min(length(option.detail ?? "") * 0.45, 9)),
-    ),
-  );
-
-  const icons = options.some((option) => option.icon !== undefined);
-  const spaces = icons ? 18 : 15;
-  const ems = text + (icons ? 1.2 : 0);
-  const gaps = (options.length - 1) * 2;
-
-  return `calc(${options.length} * (var(--fd-ui-spacing) * ${spaces} + 3px + ${ems.toFixed(2)}em) + var(--fd-ui-spacing) * ${gaps})`;
 };
 
 /**
@@ -113,7 +87,7 @@ export const RadioCards = <M, const Value extends string>(
         view: (group) =>
           group
             .root(field.group(h.div.class("m-0 box-border flex w-full min-w-0 flex-wrap gap-2")))
-            .style({ "--fd-radio-cards-row": rowWidth(items) })
+            .style({ "--fd-radio-cards": `${items.length}` })
             .children(
               items.map((item) => {
                 const checked = item.value === value;
