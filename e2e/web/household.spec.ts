@@ -2449,7 +2449,10 @@ test.describe("Calendar month view", () => {
 
 const idleMs = 120_000;
 
-/** Counts the idle countdowns the app starts, so a test can wait for one before it moves the clock. */
+/**
+ * Counts the idle countdowns the app starts, so a test can wait for one before it moves the clock.
+ * A countdown that starts while the clock runs is slightly shorter than the full interval.
+ */
 async function trackIdleDeadlines(page: Page) {
   await page.addInitScript((idleMs) => {
     document.addEventListener(
@@ -2462,7 +2465,7 @@ async function trackIdleDeadlines(page: Page) {
         browser.setTimeout = (callback, delay, ...args) => {
           const timer = schedule(callback, delay, ...args);
 
-          if (delay === idleMs)
+          if (delay !== undefined && delay > idleMs - 1_000 && delay <= idleMs)
             document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
 
           return timer;
@@ -2837,9 +2840,12 @@ test.describe("Wall idle return", () => {
       heldSave.resolve();
     }
 
-    await expect(page.getByRole("button", { name: "Water the basil", exact: true })).toBeVisible();
+    const basil = page.getByRole("button", { name: "Water the basil", exact: true });
+
+    await expect(basil).toBeVisible();
     await page.clock.runFor(500);
     await expect(drawer).toHaveCount(0);
+    await expect(basil).toBeFocused();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
     await page.clock.fastForward(idleMs - 1_000);
     await expect(page).toHaveURL(tasks);
