@@ -21,7 +21,6 @@ Remove or narrow a rule when the last raw element it styles converts. These
 rules select by element, so they can reach library elements:
 
 - `allowances/allowance-settings.css`: `:is(.allowance-settings, .allowance-dialog) :is(h2, h3, p, ul, ol)`, `.allowance-candidate input`, `.allowance-row > *`, `:is(.allowance-settings, .allowance-dialog) :is(button, input, select, summary, [tabindex]):focus-visible`
-- `announcements/today-announcements.css`: `.today-announcements-header h2`, `.today-announcements[data-compact] h2`, `.announcements-panel button:active`, `.announcements-panel .announcements-panel-header h2`, `.announcements-panel button[aria-disabled="true"]`, `.announcements-panel textarea`, `.announcements-panel textarea:focus-visible`
 - `calendar/calendar-settings.css`: `.settings-panel.calendar-settings h2`, `.settings-panel.calendar-settings > p`, `.settings-panel.calendar-settings > p:empty`, `.calendar-settings-details p`, `.calendar-settings-form h3`, `.calendar-settings :is(input, select)`, `.calendar-settings input[type="color"]`, `.calendar-settings :is(button, input, select):focus-visible`
 - `calendar/calendar.css`: `.calendar-page h1`, `.calendar-feedback p`, `.calendar-feedback button`, `.calendar-jump-header h2`
 - `calendar/event-editor.css`: `.event-editor-field :is(input, select, textarea)`, `.event-editor-field textarea`, `.event-editor-checkbox input`, `.event-editor :is(input, select, textarea):focus-visible`

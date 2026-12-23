@@ -55,8 +55,8 @@ test("posts once after a lost reply, keeps a live edit draft, and confirms remov
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list.getByRole("listitem")).toContainText("<b>Bring a blanket</b>");
   const noteActions = list.getByRole("group", { name: "Picnic at noon <b>Bring a blanket</b>" });
-  await noteActions.getByRole("button", { name: "Pin", exact: true }).tap();
-  await expect(list.getByRole("button", { name: "Unpin" })).toBeVisible();
+  await noteActions.getByRole("button", { name: /^Pin / }).tap();
+  await expect(list.getByRole("button", { name: /^Unpin / })).toBeVisible();
   await list.getByRole("button", { name: "Close" }).press("Escape");
   await expect(list).toBeHidden();
   await expect(post).toBeFocused();
@@ -66,7 +66,7 @@ test("posts once after a lost reply, keeps a live edit draft, and confirms remov
   );
 
   await card.getByRole("button", { name: "View all (1)" }).tap();
-  await list.getByRole("button", { name: "Edit", exact: true }).tap();
+  await list.getByRole("button", { name: /^Edit / }).tap();
   const editor = page.getByRole("dialog", { name: "Edit announcement" });
   const editDraft = editor.getByRole("textbox", { name: "Announcement" });
   await expect(editDraft).toBeFocused();
@@ -117,10 +117,10 @@ test("posts once after a lost reply, keeps a live edit draft, and confirms remov
   await expect(list.getByText(edited)).toBeVisible();
   expect(edits).toHaveLength(2);
   expect(edits[1]).toBe(edits[0]);
-  await list.getByRole("button", { name: "Unpin" }).tap();
-  await expect(list.getByRole("button", { name: "Pin", exact: true })).toBeVisible();
+  await list.getByRole("button", { name: /^Unpin / }).tap();
+  await expect(list.getByRole("button", { name: /^Pin / })).toBeVisible();
 
-  const remove = list.getByRole("button", { name: "Remove", exact: true });
+  const remove = list.getByRole("button", { name: /^Remove / });
   const confirmation = page.getByRole("dialog", { name: "Remove announcement?" });
   await remove.tap();
   const cancel = confirmation.getByRole("button", { name: "Cancel" });
@@ -133,6 +133,7 @@ test("posts once after a lost reply, keeps a live edit draft, and confirms remov
   await expect(list.getByText("No announcements yet.")).toBeVisible();
   expect(readAnnouncements(await (await request.get(collection)).json())).toEqual([]);
   await list.getByRole("button", { name: "Close" }).tap();
+  await expect(list).toBeHidden();
   await expect(card.getByRole("list")).toHaveCount(0);
   await expect(post).toBeFocused();
 });
@@ -157,7 +158,7 @@ test("adopts remote text in an untouched editor and saves a removed note as a ne
   const card = page.getByRole("region", { name: "Announcements" });
   await card.getByRole("button", { name: "View all (1)" }).tap();
   const list = page.getByRole("dialog", { name: "Announcements", exact: true });
-  await list.getByRole("button", { name: "Edit", exact: true }).tap();
+  await list.getByRole("button", { name: /^Edit / }).tap();
   const editor = page.getByRole("dialog", { name: "Edit announcement" });
   const draft = editor.getByRole("textbox", { name: "Announcement" });
   const save = editor.getByRole("button", { name: "Save changes" });
@@ -205,6 +206,7 @@ test("keeps a draft editable offline and sends it after reconnecting", async ({
   await card.getByRole("button", { name: "Post announcement" }).tap();
   const dialog = page.getByRole("dialog", { name: "Post an announcement" });
   const draft = dialog.getByRole("textbox", { name: "Announcement" });
+  await expect(draft).toBeFocused();
   const submit = dialog.getByRole("button", { name: "Post", exact: true });
   await context.setOffline(true);
   await expect(dialog.getByRole("status")).toContainText("Offline");
@@ -253,7 +255,7 @@ test("the wall dim clock waits for an announcement draft and confirmation", asyn
   await composer.getByRole("button", { name: "Post", exact: true }).click();
   const list = page.getByRole("dialog", { name: "Announcements", exact: true });
   await expect(list.getByText("Take bread out of the freezer.")).toBeVisible();
-  await list.getByRole("button", { name: "Remove", exact: true }).click();
+  await list.getByRole("button", { name: /^Remove / }).click();
   const confirmation = page.getByRole("dialog", { name: "Remove announcement?" });
   await page.clock.fastForward(125_000);
   await expect(wake).toBeHidden();

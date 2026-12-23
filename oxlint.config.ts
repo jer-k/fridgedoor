@@ -7,7 +7,6 @@ import { defineConfig } from "oxlint";
  */
 export const rawControlFiles = [
   "apps/web/src/allowances/allowance-settings.ts",
-  "apps/web/src/announcements/today-announcements.ts",
   "apps/web/src/app.ts",
   "apps/web/src/calendar/calendar-settings.ts",
   "apps/web/src/calendar/event-editor.ts",
@@ -74,7 +73,6 @@ export const rawControlFiles = [
  * so the list only shrinks.
  */
 export const kitControlFiles = [
-  "apps/web/src/announcements/today-announcements.ts",
   "apps/web/src/calendar/event-editor.ts",
   "apps/web/src/components/chore-progress-card.ts",
   "apps/web/src/components/date-navigator.ts",

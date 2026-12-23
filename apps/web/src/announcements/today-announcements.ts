@@ -14,9 +14,16 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
-import { Button, Dialog, DialogDismissReason } from "effect/ui/kit";
+import { DialogInteraction, DialogTrigger, type ButtonElement } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Badge } from "#components/ui/badge";
+import { Button } from "#components/ui/button";
+import { Dialog, type DialogPart } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Textarea } from "#components/ui/textarea";
 import { AnnouncementsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
+import { KeepFocusThroughMove } from "./keep-focus-through-move.ts";
 import "./today-announcements.css";
 
 const Panel = UiSchema.TaggedEnum({
@@ -36,8 +43,8 @@ const Write = UiSchema.TaggedEnum({
 const Issue = Schema.Literals(["invalid", "changed", "unconfirmed"]);
 
 const Message = UiSchema.TaggedEnum({
-  OpenedDialog: { post: Schema.Boolean },
-  RequestedClose: { reason: DialogDismissReason },
+  OpenedDialog: { post: Schema.Boolean, method: DialogInteraction },
+  RequestedClose: {},
   ClickedList: {},
   ClickedPost: {},
   ClickedEdit: { note: Announcement },
@@ -60,15 +67,17 @@ export { Message as TodayAnnouncementsMessage };
 
 const DraftInput = Html.ref("AnnouncementDraft", "textarea");
 
-const PanelHeading = Html.ref("AnnouncementsHeading", "h2");
+const PanelContent = Html.ref("AnnouncementsPanel", "div");
 
-const Feedback = Html.ref("AnnouncementFeedback", "p");
+const Feedback = Html.ref("AnnouncementFeedback", "div");
 
 const CancelRemoval = Html.ref("CancelRemoval", "button");
 
 const focusDraft = HtmlCommand.focus(DraftInput, () => Component.noop);
 
-const focusHeading = HtmlCommand.focus(PanelHeading, () => Component.noop);
+const focusPanel = HtmlCommand.focus(PanelContent, () => Component.noop);
+
+const focusCancel = HtmlCommand.focus(CancelRemoval, () => Component.noop);
 
 const focusFeedback = HtmlCommand.focus(Feedback, () => Component.noop);
 
@@ -162,18 +171,27 @@ function dirty(panel: typeof Panel.Type, text: string) {
   );
 }
 
-function action(
-  h: Html.H<typeof Message.Type>,
-  label: string,
-  message: typeof Message.Type,
-  disabled = false,
-) {
-  return Button(h, {
-    element: h.button.class("editor-button"),
-    props: { disabled, focusableWhenDisabled: true },
-    onPress: message,
-  }).children(label);
+/** The opening words of a note, which tell its buttons apart from the other rows'. */
+function noteName(notes: ReadonlyArray<Announcement>, note: Announcement) {
+  const snippet = ({ text }: Announcement) => {
+    const line = Array.from(text.trim().replace(/\s+/gu, " "));
+
+    return line.length > 40 ? `${line.slice(0, 40).join("").trimEnd()}…` : line.join("");
+  };
+
+  const name = snippet(note);
+  const alike = notes.filter((other) => snippet(other) === name);
+
+  return alike.length > 1 ? `“${name}” (${alike.indexOf(note) + 1})` : `“${name}”`;
 }
+
+/**
+ * How the dialog is told Post was pressed. After a touch it keeps focus off
+ * its first field, but Post opens straight into the draft, so a tap counts as
+ * a mouse press.
+ */
+const draftOpenMethod = (method: DialogInteraction): DialogInteraction =>
+  method === "touch" ? "mouse" : method;
 
 export const TodayAnnouncementsNoDeps = Html.component({
   name: "TodayAnnouncements",
@@ -184,6 +202,10 @@ export const TodayAnnouncementsNoDeps = Html.component({
   restore: false,
   model: Schema.Struct({
     panel: Schema.NullOr(Panel),
+    closing: Schema.NullOr(Panel),
+    openedByPost: Schema.Boolean,
+    openMethod: Schema.NullOr(DialogInteraction),
+    pinning: Schema.NullOr(AnnouncementId),
     text: Schema.String,
     online: Schema.Boolean,
     visible: Schema.Boolean,
@@ -197,6 +219,10 @@ export const TodayAnnouncementsNoDeps = Html.component({
 }).make({
   init: () => ({
     panel: null,
+    closing: null,
+    openedByPost: true,
+    openMethod: null,
+    pinning: null,
     text: "",
     online: true,
     visible: false,
@@ -206,19 +232,24 @@ export const TodayAnnouncementsNoDeps = Html.component({
     status: "",
   }),
   update: {
-    OpenedDialog: ($, { post }) =>
-      $.evolve({ panel: post ? Panel.New() : Panel.List(), text: "", issue: null, status: "" }),
-    RequestedClose: ($, { reason }) => {
+    OpenedDialog: ($, { post, method }) =>
+      $.evolve({
+        panel: post ? Panel.New() : Panel.List(),
+        openedByPost: post,
+        openMethod: post ? draftOpenMethod(method) : method,
+        text: "",
+        issue: null,
+        status: "",
+      }),
+    RequestedClose: ($) => {
       const { panel, saving, retry, text } = $.model;
 
-      if (panel === null || saving || retry !== null) return $.model;
+      if (panel === null || saving || retry !== null || dirty(panel, text)) return $.model;
 
-      if (reason !== "close-press" && dirty(panel, text)) return $.model;
-
-      return $.evolve({ panel: null, text: "", issue: null, status: "" });
+      return $.evolve({ panel: null, closing: panel, issue: null, status: "" });
     },
     ClickedList: ($) =>
-      $.evolve({ panel: Panel.List(), text: "", issue: null, status: "" }).run(focusHeading),
+      $.evolve({ panel: Panel.List(), text: "", issue: null, status: "" }).run(focusPanel),
     ClickedPost: ($) =>
       $.evolve({ panel: Panel.New(), text: "", issue: null, status: "" }).run(focusDraft),
     ClickedEdit: ($, { note }) =>
@@ -226,9 +257,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
         focusDraft,
       ),
     ClickedRemove: ($, { note }) =>
-      $.evolve({ panel: Panel.Remove({ note }), issue: null, status: "" }).run(
-        HtmlCommand.focus(CancelRemoval, () => Component.noop),
-      ),
+      $.evolve({ panel: Panel.Remove({ note }), issue: null, status: "" }).run(focusCancel),
     ChangedText: ($, { text }) =>
       $.model.saving || $.model.retry !== null
         ? $.model
@@ -276,7 +305,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
       if (current.version !== note.version)
         return $.evolve({ issue: "changed", status: "" }).run(focusFeedback);
 
-      return $.evolve({ saving: true, issue: null, status: "" }).run(
+      return $.evolve({ pinning: note.id, saving: true, issue: null, status: "" }).run(
         save(Write.Pin({ id: note.id, version: note.version, pinned: !note.pinned })),
       );
     },
@@ -322,10 +351,8 @@ export const TodayAnnouncementsNoDeps = Html.component({
             text: "",
             issue: null,
             status: "Announcement already removed.",
-          }).run(focusHeading)
-        : $.evolve({ panel: Panel.Remove({ note: latest }), issue: null }).run(
-            HtmlCommand.focus(CancelRemoval, () => Component.noop),
-          );
+          }).run(focusPanel)
+        : $.evolve({ panel: Panel.Remove({ note: latest }), issue: null }).run(focusCancel);
     },
     ClickedRetryLoading: ($) =>
       $.model.online && AsyncResult.isFailure($.queries.notes)
@@ -347,7 +374,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
             retry: null,
             issue: null,
             status: "Check the shared list for your change.",
-          }).run(RefreshAnnouncements.make(), focusHeading),
+          }).run(RefreshAnnouncements.make(), focusPanel),
     RefreshedAnnouncements: ($) => $.run(RefreshAnnouncements.make()),
     ChangedConnectivity: ($, { online }) => {
       const next = $.evolve({ online });
@@ -366,14 +393,18 @@ export const TodayAnnouncementsNoDeps = Html.component({
         panel: Panel.List(),
         text: "",
         saving: false,
+        pinning: null,
         retry: null,
         issue: null,
         status: savedText[action],
-      }).run(focusHeading),
+      }).run(focusPanel),
     FailedAnnouncement: ($, { write, issue }) =>
-      $.evolve({ saving: false, retry: issue === "unconfirmed" ? write : null, issue }).run(
-        focusFeedback,
-      ),
+      $.evolve({
+        saving: false,
+        pinning: null,
+        retry: issue === "unconfirmed" ? write : null,
+        issue,
+      }).run(focusFeedback),
   },
   subscriptions: ({ model }) => [
     HtmlSubscription.onConnectivity((online) => Message.ChangedConnectivity({ online })),
@@ -384,30 +415,34 @@ export const TodayAnnouncementsNoDeps = Html.component({
         Stream.unwrap(HouseholdChanges).pipe(Stream.as(Message.RefreshedAnnouncements())),
       ),
   ],
-  view: (h, { panel, text, online, saving, retry, issue, status }) => {
+  view: (h, model) => {
+    const { panel, text, online, saving, retry, issue, status, pinning } = model;
     const result = h.queries.notes;
     const cached = shownReadValue(result);
     const notes = cached ?? [];
-    const current = currentList(result);
     const pinned = notes.filter((note) => note.pinned);
     const preview = pinned.length > 0 ? pinned.slice(0, 2) : notes.slice(0, 1);
-    const list = Panel.guards.List(panel);
-    const compose = Panel.guards.New(panel) || Panel.guards.Edit(panel);
-    const selected = panel === null ? undefined : selectedNote(panel);
+    const shown = panel ?? model.closing;
+    const list = shown !== null && Panel.guards.List(shown);
+    const compose = shown !== null && (Panel.guards.New(shown) || Panel.guards.Edit(shown));
+    const removing = shown !== null && Panel.guards.Remove(shown);
+    const selected = shown === null ? undefined : selectedNote(shown);
     const latest = notes.find(({ id }) => id === selected?.id);
     const hasDraft = panel !== null && dirty(panel, text);
 
     const changed =
-      issue === "changed" ||
-      (retry === null &&
-        !saving &&
-        selected !== undefined &&
-        cached !== undefined &&
-        latest?.version !== selected.version);
+      panel !== null &&
+      (issue === "changed" ||
+        (retry === null &&
+          !saving &&
+          selected !== undefined &&
+          cached !== undefined &&
+          latest?.version !== selected.version));
 
     const locked = saving || retry !== null;
     const readFailed = presentRead(result).state === "error";
     const showListTrigger = notes.length > 0 || readFailed;
+    const current = currentList(result);
 
     const reviewDisabled =
       !online ||
@@ -418,303 +453,351 @@ export const TodayAnnouncementsNoDeps = Html.component({
 
     const headingId = h.id("announcements-heading");
     const postId = h.id("post-announcement");
+    const viewId = h.id("view-announcements");
+    const panelNameId = h.id("announcements-panel-name");
+    const dialogId = h.props.dialogId ?? h.id("announcements-dialog");
+    const panelTitle = shown === null ? title.List : title[shown._tag];
 
     const feedbackText =
       issue === "unconfirmed"
         ? "The change may have gone through. Retry to send the same request."
-        : issue === "invalid"
-          ? "Enter an announcement of up to 1,000 characters."
-          : changed
-            ? list
-              ? "This announcement changed elsewhere. Check the current list before trying again."
-              : selected === undefined
-                ? "This post could not use its original ID. Review your draft to try a new post."
-                : cached !== undefined && latest === undefined
-                  ? "This announcement was removed elsewhere."
-                  : "This announcement changed elsewhere. Review the current version."
-            : "";
+        : issue === "invalid" || !changed
+          ? ""
+          : list
+            ? "This announcement changed elsewhere. Check the current list before trying again."
+            : selected === undefined
+              ? "This post could not use its original ID. Review your draft to try a new post."
+              : cached !== undefined && latest === undefined
+                ? "This announcement was removed elsewhere."
+                : "This announcement changed elsewhere. Review the current version.";
 
     const hidden = h.props.hidden === true;
 
-    return Dialog(h, {
-      props: { id: h.props.dialogId, open: panel !== null, disablePointerDismissal: true },
-      onEmit: {
-        RequestedOpen: ({ triggerId }) => Message.OpenedDialog({ post: triggerId === postId }),
-        RequestedClose: ({ reason }) => Message.RequestedClose({ reason }),
-        Settled: () => undefined,
-      },
-      view: (dialog) => {
-        const post = dialog.trigger(
-          h.button.class("announcement-button").id(postId).attr("aria-label", "Post announcement"),
-        );
+    const trigger = (post: boolean) => (element: ButtonElement<typeof Message.Type>) =>
+      DialogTrigger(h, {
+        element,
+        props: { open: panel !== null && model.openedByPost === post, popupId: dialogId },
+        onPress: ({ method }) => Message.OpenedDialog({ post, method }),
+      });
 
-        return h.section
-          .class(hidden ? "today-announcements-hidden" : "today-announcements")
-          .attrs({
-            "aria-labelledby": hidden ? undefined : headingId,
-            "data-compact": preview.length === 0 ? "" : undefined,
-            "data-prevent-idle": panel !== null || saving ? "" : undefined,
-          })
-          .children(
-            (!hidden || panel !== null) && reportReadOutage(h, [result], panel !== null),
-            !hidden &&
-              h.header
-                .class("today-announcements-header")
-                .children(
-                  h.h2.id(headingId).children("Announcements"),
-                  h.div
-                    .class("today-announcements-actions")
-                    .children(
-                      (showListTrigger ? post : dialog.finalFocus(post)).children("Post"),
-                      (showListTrigger || panel !== null) &&
-                        dialog
-                          .trigger(h.button.class("announcement-button announcement-view"))
-                          .children(
-                            notes.length > 0 ? `View all (${notes.length})` : "View announcements",
-                          ),
-                    ),
-                ),
-            !hidden &&
-              readFailed &&
-              h.p
-                .class("announcements-status today-announcements-status")
-                .attr("role", "status")
-                .children(
-                  cached === undefined
-                    ? "Couldn’t load announcements."
-                    : "Announcements may be out of date.",
-                ),
-            !hidden &&
-              preview.length > 0 &&
-              h.ul
-                .class("today-announcements-preview")
-                .children(
-                  preview.map((note) =>
-                    h.li
-                      .key(note.id)
-                      .children(
-                        note.pinned && h.span.class("announcement-pin").children("Pinned"),
-                        h.p
-                          .class("announcement-text")
-                          .attr("dir", "auto")
-                          .children(note.text.trimStart()),
-                      ),
-                  ),
-                ),
-            dialog.portal(h.div)?.children(
-              dialog.backdrop(h.div.class("editor-backdrop")),
-              dialog.viewport(h.div.class("editor-viewport")).children(
-                dialog.popup(h.div.class("editor-panel announcements-panel")).children(
-                  h.header
-                    .class("announcements-panel-header")
-                    .children(
-                      dialog
-                        .title(h.h2.ref(PanelHeading).attr("tabindex", "-1"))
-                        .children(panel === null ? title.List : title[panel._tag]),
-                      list &&
-                        dialog
-                          .close(h.button.class("editor-button"))
-                          .disabled(locked)
-                          .children("Close"),
-                    ),
-                  h.p
-                    .class("announcements-status")
-                    .attr("role", "status")
-                    .children(
-                      hidden &&
-                        "Announcements are hidden on this display. You can finish here before closing.",
-                      hidden && (saving || !online || status !== "") && " ",
-                      saving ? "Saving…" : !online ? "Offline. Reconnect to send changes." : status,
-                    ),
-                  feedbackText !== "" &&
-                    h.p
-                      .ref(Feedback)
-                      .class("announcement-feedback")
-                      .attrs({ role: "alert", tabindex: "-1" })
-                      .children(feedbackText),
-                  readFailed &&
-                    (list || selected !== undefined) &&
-                    h.div
-                      .class("announcements-notice")
-                      .children(
-                        h.p("Couldn’t refresh announcements."),
-                        action(
-                          h,
-                          "Retry loading",
-                          Message.ClickedRetryLoading(),
-                          !online || readWaiting(result),
-                        ),
-                      ),
-                  retry !== null &&
-                    h.div
-                      .class("editor-choices")
-                      .children(
-                        action(h, "Retry change", Message.ClickedRetry(), !online || saving),
-                        action(
-                          h,
-                          compose ? "Discard draft and stop retrying" : "Stop retrying",
-                          Message.StoppedRetrying(),
-                          saving,
-                        ),
-                      ),
-                  list &&
-                    h.div
-                      .class("announcements-list-view")
-                      .children(
-                        action(h, "Post announcement", Message.ClickedPost(), locked),
-                        notes.length === 0 &&
-                          !readFailed &&
-                          h.p(
-                            AsyncResult.isInitial(result)
-                              ? "Loading announcements…"
-                              : "No announcements yet.",
-                          ),
-                        notes.length > 1 &&
-                          h.p(
-                            "Today shows up to two pinned notes, or one note when none are pinned.",
-                          ),
-                        announcementList(h, notes, locked, !online || current === undefined),
-                      ),
-                  changed &&
-                    !list &&
-                    !locked &&
-                    h.div
-                      .key(latest?.version ?? "announcement-review")
-                      .class("announcements-notice")
-                      .children(
-                        latest !== undefined &&
-                          latest.version !== selected?.version &&
-                          h.div(
-                            h.strong("Current announcement"),
-                            h.p
-                              .class("announcement-text")
-                              .attr("dir", "auto")
-                              .children(latest.text),
-                            latest.pinned && h.span.class("announcement-pin").children("Pinned"),
-                          ),
-                        h.div
-                          .class("editor-choices")
-                          .children(
-                            (latest !== undefined || !Panel.guards.Edit(panel) || !hasDraft) &&
-                              action(
-                                h,
-                                Panel.guards.New(panel)
-                                  ? "Review draft for a new post"
-                                  : latest === undefined
-                                    ? "Back to announcements"
-                                    : compose
-                                      ? "Use current text"
-                                      : "Review current version",
-                                Message.ClickedReview({ note: latest ?? null, keepDraft: false }),
-                                reviewDisabled,
-                              ),
-                            Panel.guards.Edit(panel) &&
-                              hasDraft &&
-                              action(
-                                h,
-                                latest === undefined ? "Keep draft as a new post" : "Keep my draft",
-                                Message.ClickedReview({ note: latest ?? null, keepDraft: true }),
-                                reviewDisabled,
-                              ),
-                          ),
-                      ),
-                  (compose || Panel.guards.Remove(panel)) &&
-                    h.form.on("submit", Message.SubmittedAnnouncement()).children(
-                      compose
-                        ? h.label.class("editor-field").children(
-                            "Announcement",
-                            dialog
-                              .initialFocus(h.textarea)
-                              .ref(DraftInput)
-                              .attrs({
-                                rows: "4",
-                                maxlength: "1000",
-                                readonly: locked ? "" : undefined,
-                                required: "",
-                                "aria-invalid": issue === "invalid" ? "true" : undefined,
-                              })
-                              .value(text)
-                              .on("input", ({ value }) => Message.ChangedText({ text: value })),
-                          )
-                        : h.div(
-                            h.p("This removes the announcement from every display."),
-                            h.p
-                              .class("announcement-text announcement-removal")
-                              .attr("dir", "auto")
-                              .children(selected?.text),
-                          ),
-                      h.div.class("editor-actions").children(
-                        Button(h, {
-                          element: (compose
-                            ? h.button
-                            : dialog.initialFocus(h.button.ref(CancelRemoval))
-                          ).class("editor-button"),
-                          props: { disabled: locked, focusableWhenDisabled: true },
-                          onPress: Message.ClickedList(),
-                        }).children(hasDraft ? "Discard draft" : "Cancel"),
-                        Button(h, {
-                          element: h.button.class(
-                            compose
-                              ? "editor-button editor-primary"
-                              : "editor-button editor-danger",
-                          ),
-                          props: {
-                            type: "submit",
-                            disabled: !canSubmit,
-                            focusableWhenDisabled: true,
-                          },
-                        }).children(
-                          Panel.guards.New(panel)
-                            ? "Post"
-                            : compose
-                              ? "Save changes"
-                              : "Remove announcement",
-                        ),
-                      ),
-                    ),
-                ),
-              ),
-            ),
-          );
-      },
+    const postTrigger = Button(h, {
+      id: postId,
+      label: "Post",
+      accessibleLabel: "Post announcement",
+      part: trigger(true),
     });
+
+    const viewTrigger =
+      (showListTrigger || panel !== null) &&
+      Button(h, {
+        id: viewId,
+        label: notes.length > 0 ? `View all (${notes.length})` : "View announcements",
+        variant: "quiet",
+        part: trigger(false),
+      });
+
+    const retryLoading =
+      readFailed &&
+      (list || selected !== undefined) &&
+      Button(h, {
+        label: "Retry loading",
+        onPress: Message.ClickedRetryLoading(),
+        disabled: !online,
+        pending: readWaiting(result),
+      });
+
+    const retryChange =
+      retry !== null &&
+      Button(h, {
+        label: "Retry change",
+        onPress: Message.ClickedRetry(),
+        disabled: !online,
+        pending: saving,
+      });
+
+    const stopRetrying =
+      retry !== null &&
+      Button(h, {
+        label: compose ? "Discard draft and stop retrying" : "Stop retrying",
+        onPress: Message.StoppedRetrying(),
+        disabled: saving,
+      });
+
+    const postInList =
+      list &&
+      Button(h, { label: "Post announcement", onPress: Message.ClickedPost(), disabled: locked });
+
+    const noteRows =
+      list &&
+      notes.length > 0 &&
+      h.ul.class("announcements-list").children(
+        notes.map((note) => {
+          const id = h.id(`announcement-${note.id}`);
+          const name = noteName(notes, note);
+          const stale = !online || current === undefined;
+          const pinLabel = note.pinned ? "Unpin" : "Pin";
+          const pinBadge = note.pinned && Badge(h, { label: "Pinned" });
+
+          const edit = Button(h, {
+            label: "Edit",
+            accessibleLabel: `Edit ${name}`,
+            variant: "quiet",
+            onPress: Message.ClickedEdit({ note }),
+            disabled: locked,
+          });
+
+          const pin = Button(h, {
+            label: pinLabel,
+            accessibleLabel: `${pinLabel} ${name}`,
+            variant: "quiet",
+            onPress: Message.ClickedPin({ note }),
+            disabled: locked || stale,
+            pending: pinning === note.id,
+          });
+
+          const remove = Button(h, {
+            label: "Remove",
+            accessibleLabel: `Remove ${name}`,
+            variant: "quiet",
+            onPress: Message.ClickedRemove({ note }),
+            disabled: locked || stale,
+          });
+
+          return h.li
+            .key(note.id)
+            .children(
+              pinBadge && h.div.class("announcement-pin").children(pinBadge),
+              h.p.id(id).class("announcement-text").attr("dir", "auto").children(note.text),
+              h.div
+                .class("announcement-choices")
+                .attr("aria-labelledby", id)
+                .attr("role", "group")
+                .children(edit, pin, remove),
+            );
+        }),
+      );
+
+    const feedbackAlert =
+      feedbackText !== "" && Alert(h, { tone: "warning", message: feedbackText });
+
+    const reviewOffered = changed && !list && !locked;
+    const latestPinBadge = latest?.pinned === true && Badge(h, { label: "Pinned" });
+
+    const reviewCurrent =
+      reviewOffered &&
+      shown !== null &&
+      (latest !== undefined || !Panel.guards.Edit(shown) || !hasDraft) &&
+      Button(h, {
+        label: Panel.guards.New(shown)
+          ? "Review draft for a new post"
+          : latest === undefined
+            ? "Back to announcements"
+            : compose
+              ? "Use current text"
+              : "Review current version",
+        onPress: Message.ClickedReview({ note: latest ?? null, keepDraft: false }),
+        disabled: reviewDisabled,
+      });
+
+    const reviewKeep =
+      reviewOffered &&
+      shown !== null &&
+      Panel.guards.Edit(shown) &&
+      hasDraft &&
+      Button(h, {
+        label: latest === undefined ? "Keep draft as a new post" : "Keep my draft",
+        onPress: Message.ClickedReview({ note: latest ?? null, keepDraft: true }),
+        disabled: reviewDisabled,
+      });
+
+    const draftField =
+      compose &&
+      Field(h, {
+        key: "announcement",
+        label: "Announcement",
+        error: issue === "invalid" ? "Enter an announcement of up to 1,000 characters." : undefined,
+        control: (field) =>
+          Textarea(h, {
+            field,
+            ref: DraftInput,
+            value: text,
+            rows: 4,
+            maxLength: 1000,
+            required: true,
+            readOnly: locked,
+            onInput: (value) => Message.ChangedText({ text: value }),
+          }),
+      });
+
+    const content = h.div
+      .ref(PanelContent)
+      .class("announcements-panel")
+      .onMount(KeepFocusThroughMove())
+      .attrs({ role: "group", "aria-labelledby": panelNameId, tabindex: "-1" })
+      .children(
+        h.span.id(panelNameId).attr("hidden", "").children(panelTitle),
+        h.p
+          .class("announcements-status")
+          .attr("role", "status")
+          .children(
+            hidden &&
+              "Announcements are hidden on this display. You can finish here before closing.",
+            hidden && (saving || !online || status !== "") && " ",
+            saving ? "Saving…" : !online ? "Offline. Reconnect to send changes." : status,
+          ),
+        feedbackAlert &&
+          h.div
+            .ref(Feedback)
+            .class("announcement-feedback")
+            .attrs({ role: "alert", tabindex: "-1" })
+            .children(feedbackAlert),
+        retryLoading &&
+          h.div
+            .class("announcements-notice")
+            .children(h.p("Couldn’t refresh announcements."), retryLoading),
+        retryChange &&
+          h.div.key("retry").class("announcement-choices").children(retryChange, stopRetrying),
+        list &&
+          h.div
+            .class("announcements-list-view")
+            .children(
+              h.div.children(postInList),
+              notes.length === 0 &&
+                !readFailed &&
+                h.p(
+                  AsyncResult.isInitial(result)
+                    ? "Loading announcements…"
+                    : "No announcements yet.",
+                ),
+              notes.length > 1 &&
+                h.p("Today shows up to two pinned notes, or one note when none are pinned."),
+              noteRows,
+            ),
+        reviewOffered &&
+          h.div
+            .key(latest?.version ?? "announcement-review")
+            .class("announcements-notice")
+            .children(
+              latest !== undefined &&
+                latest.version !== selected?.version &&
+                h.div(
+                  h.strong("Current announcement"),
+                  h.p.class("announcement-text").attr("dir", "auto").children(latest.text),
+                  latestPinBadge && h.div.class("announcement-pin").children(latestPinBadge),
+                ),
+              h.div.class("announcement-choices").children(reviewCurrent, reviewKeep),
+            ),
+        draftField,
+        removing &&
+          h.div
+            .class("announcements-removal")
+            .children(
+              h.p("This removes the announcement from every display."),
+              h.p
+                .class("announcement-text announcement-removal")
+                .attr("dir", "auto")
+                .children(selected?.text),
+            ),
+      );
+
+    const panelActions = (close: DialogPart<typeof Message.Type>) => {
+      if (list) {
+        const closeList = Button(h, {
+          key: "close",
+          label: "Close",
+          part: close,
+          disabled: locked,
+        });
+
+        return [closeList];
+      }
+
+      if (!compose && !removing) return [];
+
+      const cancel = Button(h, {
+        key: "cancel",
+        ref: removing ? CancelRemoval : undefined,
+        label: hasDraft ? "Discard draft" : "Cancel",
+        onPress: Message.ClickedList(),
+        disabled: locked,
+      });
+
+      const submit = Button(h, {
+        key: "submit",
+        label: removing
+          ? "Remove announcement"
+          : shown !== null && Panel.guards.New(shown)
+            ? "Post"
+            : "Save changes",
+        variant: removing ? "danger" : "primary",
+        type: "submit",
+        disabled: !canSubmit,
+        pending: saving && retry === null,
+      });
+
+      return [cancel, submit];
+    };
+
+    const dialog = Dialog(h, {
+      id: dialogId,
+      open: panel !== null,
+      title: panelTitle,
+      triggerId: showListTrigger && !model.openedByPost ? viewId : postId,
+      openMethod: model.openMethod,
+      keepOpenOnOutsidePress: true,
+      onClose: Message.RequestedClose(),
+      onSubmit: Message.SubmittedAnnouncement(),
+      children: [content],
+      actions: panelActions,
+    });
+
+    return h.section
+      .class(hidden ? "today-announcements-hidden" : "today-announcements")
+      .attrs({
+        "aria-labelledby": hidden ? undefined : headingId,
+        "data-compact": preview.length === 0 ? "" : undefined,
+        "data-prevent-idle": panel !== null || saving ? "" : undefined,
+      })
+      .children(
+        (!hidden || panel !== null) && reportReadOutage(h, [result], panel !== null),
+        !hidden &&
+          h.header
+            .class("today-announcements-header")
+            .children(
+              h.h2.id(headingId).children("Announcements"),
+              h.div.class("today-announcements-actions").children(postTrigger, viewTrigger),
+            ),
+        !hidden &&
+          readFailed &&
+          h.p
+            .class("announcements-status today-announcements-status")
+            .attr("role", "status")
+            .children(
+              cached === undefined
+                ? "Couldn’t load announcements."
+                : "Announcements may be out of date.",
+            ),
+        !hidden &&
+          preview.length > 0 &&
+          h.ul.class("today-announcements-preview").children(
+            preview.map((note) => {
+              const pinBadge = note.pinned && Badge(h, { label: "Pinned" });
+
+              return h.li
+                .key(note.id)
+                .children(
+                  pinBadge && h.div.class("announcement-pin").children(pinBadge),
+                  h.p
+                    .class("announcement-text")
+                    .attr("dir", "auto")
+                    .children(note.text.trimStart()),
+                );
+            }),
+          ),
+        dialog,
+      );
   },
 });
-
-function announcementList(
-  h: Html.H<typeof Message.Type>,
-  notes: ReadonlyArray<Announcement>,
-  locked: boolean,
-  stale: boolean,
-) {
-  return (
-    notes.length > 0 &&
-    h.ul.class("announcements-list").children(
-      notes.map((note) => {
-        const id = h.id(`announcement-${note.id}`);
-
-        return h.li.key(note.id).children(
-          note.pinned && h.span.class("announcement-pin").children("Pinned"),
-          h.p.id(id).class("announcement-text").attr("dir", "auto").children(note.text),
-          h.div
-            .class("editor-choices")
-            .attr("aria-labelledby", id)
-            .attr("role", "group")
-            .children(
-              action(h, "Edit", Message.ClickedEdit({ note }), locked),
-              action(
-                h,
-                note.pinned ? "Unpin" : "Pin",
-                Message.ClickedPin({ note }),
-                locked || stale,
-              ),
-              action(h, "Remove", Message.ClickedRemove({ note }), locked || stale),
-            ),
-        );
-      }),
-    )
-  );
-}
 
 /** Query and commands over the provided announcements API. */
 export const todayAnnouncementsDataLayer = Layer.mergeAll(
