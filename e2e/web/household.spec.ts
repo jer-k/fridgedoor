@@ -2447,12 +2447,40 @@ test.describe("Calendar month view", () => {
   });
 });
 
+const idleMs = 120_000;
+
+/** Counts the idle countdowns the app starts, so a test can wait for one before it moves the clock. */
+async function trackIdleDeadlines(page: Page) {
+  await page.addInitScript((idleMs) => {
+    document.addEventListener(
+      "readystatechange",
+      () => {
+        const browser: Window = window;
+        const schedule = browser.setTimeout.bind(browser);
+        let idleDeadlines = 0;
+
+        browser.setTimeout = (callback, delay, ...args) => {
+          const timer = schedule(callback, delay, ...args);
+
+          if (delay === idleMs)
+            document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
+
+          return timer;
+        };
+      },
+      { once: true },
+    );
+  }, idleMs);
+}
+
+const readIdleDeadlines = async (page: Page) =>
+  Number(await page.locator("html").getAttribute("data-e2e-idle-deadlines"));
+
 test.describe("Wall idle return", () => {
   const timezoneId = "America/Los_Angeles";
 
   test.use({ timezoneId });
 
-  const idleMs = 120_000;
   const search = "?view=by-person&density=wall";
 
   const preference = (page: Page) =>
@@ -2463,32 +2491,6 @@ test.describe("Wall idle return", () => {
       .getByRole("navigation", { name: "Main navigation" })
       .getByRole("link", { name })
       .press("Enter");
-
-  async function trackIdleDeadlines(page: Page) {
-    await page.addInitScript((idleMs) => {
-      document.addEventListener(
-        "readystatechange",
-        () => {
-          const browser: Window = window;
-          const schedule = browser.setTimeout.bind(browser);
-          let idleDeadlines = 0;
-
-          browser.setTimeout = (callback, delay, ...args) => {
-            const timer = schedule(callback, delay, ...args);
-
-            if (delay === idleMs)
-              document.documentElement.dataset["e2eIdleDeadlines"] = String(++idleDeadlines);
-
-            return timer;
-          };
-        },
-        { once: true },
-      );
-    }, idleMs);
-  }
-
-  const readIdleDeadlines = async (page: Page) =>
-    Number(await page.locator("html").getAttribute("data-e2e-idle-deadlines"));
 
   async function enable(page: Page, origin: string) {
     await page.goto(`${origin}/settings${search}`);
@@ -2645,6 +2647,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    await trackIdleDeadlines(page);
     await enable(page, emptyHousehold);
     const url = `${emptyHousehold}/meals${search}&date=2026-12-10`;
     await page.goto(url);
@@ -2652,12 +2655,15 @@ test.describe("Wall idle return", () => {
     await add.press("Enter");
     const draft = page.getByRole("textbox", { name: "Dinner name" });
     await draft.fill("Leftovers");
+    await expect(page.locator("[data-idle-zone]")).toHaveCount(0);
     await page.clock.fastForward(idleMs + 1_000);
     await expect(page).toHaveURL(url);
     await expect(draft).toHaveValue("Leftovers");
+    const deadlinesWhileOpen = await readIdleDeadlines(page);
     await draft.press("Escape");
     await page.clock.runFor(500);
     await expect(add).toBeFocused();
+    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileOpen);
     await page.clock.fastForward(idleMs - 1_000);
     await expect(page).toHaveURL(url);
     await page.clock.runFor(2_000);
@@ -2773,6 +2779,7 @@ test.describe("Wall idle return", () => {
     page,
     emptyHousehold,
   }) => {
+    await trackIdleDeadlines(page);
     await enable(page, emptyHousehold);
     const tasks = `${emptyHousehold}/tasks${search}`;
     await openPage(page, "Tasks");
@@ -2816,12 +2823,16 @@ test.describe("Wall idle return", () => {
       await route.continue();
     });
 
+    let deadlinesWhileHeld: number;
+
     try {
       await drawer.getByRole("button", { name: "Save task" }).press("Enter");
       await expect(drawer.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      await expect(page.locator("[data-idle-zone]")).toHaveCount(0);
       await page.clock.fastForward(idleMs + 1_000);
       await expect(page).toHaveURL(tasks);
       await expect(title).toHaveValue("Water the basil");
+      deadlinesWhileHeld = await readIdleDeadlines(page);
     } finally {
       heldSave.resolve();
     }
@@ -2829,6 +2840,7 @@ test.describe("Wall idle return", () => {
     await expect(page.getByRole("button", { name: "Water the basil", exact: true })).toBeVisible();
     await page.clock.runFor(500);
     await expect(drawer).toHaveCount(0);
+    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
     await page.clock.fastForward(idleMs - 1_000);
     await expect(page).toHaveURL(tasks);
     await page.clock.runFor(2_000);
@@ -4141,6 +4153,7 @@ test.describe("Local event editor", () => {
     await page.clock.install({ time });
     await page.clock.pauseAt(time + 1_000);
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await trackIdleDeadlines(page);
     await localCalendar(request, emptyHousehold);
     await page.goto(`${emptyHousehold}/settings?density=wall`);
     const preference = page.getByRole("switch", { name: "Return to Today when idle" });
@@ -4157,15 +4170,18 @@ test.describe("Local event editor", () => {
     const editor = page.getByRole("dialog", { name: "Add event" });
     const title = editor.getByRole("textbox", { name: "Title" });
     await title.fill("Pottery class");
+    await expect(page.locator("[data-idle-zone]")).toHaveCount(0);
     await page.clock.fastForward(121_000);
     await expect(page).toHaveURL(calendar);
     await expect(editor).toBeVisible();
     await expect(title).toHaveValue("Pottery class");
 
+    const deadlinesWhileOpen = await readIdleDeadlines(page);
     await editor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
     await page.clock.runFor(500);
     await expect(editor).toHaveCount(0);
     await expect(add).toBeFocused();
+    await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileOpen);
     await page.clock.fastForward(119_000);
     await expect(page).toHaveURL(calendar);
     await page.clock.runFor(2_000);
