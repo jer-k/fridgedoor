@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { DateValue, UtcValue } from "../../packages/calendar/src/model-entry.ts";
 import { Schema } from "effect";
 import { OnceSchedule, RepeatingSchedule, Task } from "../../packages/domain/src/tasks.ts";
+import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { test } from "../support/isolated-household.ts";
 
 test.use({ timezoneId: "Pacific/Honolulu", locale: "en-US" });
@@ -170,6 +171,7 @@ for (const view of ["agenda", "people"]) {
       const retry = page.getByRole("button", { name: "Retry chores" });
       await expect(retry).toBeVisible();
       await expect(schedule).toBeVisible();
+      await failReadsUntilNextClick(page, "/api/task-occurrences");
       offline = false;
       await retry.press("Enter");
       await expect(bins(page)).toBeEnabled();
@@ -182,6 +184,7 @@ for (const view of ["agenda", "people"]) {
       await expect(bins(page)).toBeDisabled();
       await expect(schedule).toBeVisible();
       await expect(page.getByText(/Showing saved chores/)).toBeVisible();
+      await failReadsUntilNextClick(page, "/api/task-occurrences");
       offline = false;
       await retry.click();
       await expect(bins(page)).toBeEnabled();
@@ -465,6 +468,7 @@ test("distinguishes a rejected household zone from a confirmed save with a faile
   await bins(page).press("Space");
   await expect(page.getByText(/Chore saved/)).toBeVisible();
   await expect(bins(page)).toBeDisabled();
+  await failReadsUntilNextClick(page, "/api/task-occurrences");
   await page.unroute("**/api/task-occurrences?*");
   await page.getByRole("button", { name: "Retry chores" }).click();
   await expect(bins(page)).toBeChecked();
@@ -903,6 +907,7 @@ test("opens chores without broken jumps when the calendar list is unavailable @p
   await page.getByRole("button", { name: "Hide list" }).press("Enter");
   await expect(open).toBeFocused();
   await page.keyboard.press("Enter");
+  await failReadsUntilNextClick(page, "/api/calendars");
   await page.unroute("**/api/calendars");
   await page.getByRole("button", { name: "Try again", exact: true }).press("Enter");
   await expect(jump).toBeVisible();
@@ -1035,6 +1040,7 @@ test("keeps a folded chore retry focused while the calendar list is still loadin
     await page.goto(url + "&calendarView=day&chores=show");
     const retry = page.getByRole("button", { name: "Retry chores" });
     await expect(retry).toBeVisible();
+    await failReadsUntilNextClick(page, "/api/task-occurrences");
     await page.unroute(pattern);
     await retry.press("Enter");
     await expect(retry).toHaveCount(0);
@@ -1114,6 +1120,7 @@ test("keeps the Month date and appointment available when chore counts fail @pho
   await expect(retry).toBeVisible();
   await expect(date).toBeEnabled();
   await expect(date).toHaveAccessibleDescription("");
+  await failReadsUntilNextClick(page, "/api/task-occurrences");
   await page.unroute("**/api/task-occurrences?*");
   await retry.press("Enter");
   await expect(date).toHaveAccessibleDescription("0 of 5 chores done");
@@ -1700,6 +1707,7 @@ test("keeps new personal chores visible and read-only during a People roster out
   await expect(mail).toHaveAccessibleName(/Unknown member/);
   const shared = page.getByRole("region", { name: "Shared / unassigned" });
   await expect(shared.getByRole("checkbox")).toHaveCount(1);
+  await failReadsUntilNextClick(page, "/api/members");
   await page.unroute("**/api/members");
   await page.getByRole("button", { name: "Retry chores" }).press("Enter");
   await expect(mail).toHaveAccessibleName(/Collect the mail · Jules/);
@@ -1840,6 +1848,7 @@ test("keeps focus on People retry when a pending completion also fails @phone", 
   await expect(schedule.getByText(/Couldn’t confirm the change/)).toBeVisible();
   await expect(retry).toBeFocused();
   await expect(retry).toBeInViewport({ ratio: 1 });
+  await failReadsUntilNextClick(page, "/api/task-occurrences");
   await page.unroute("**/api/task-occurrences?*");
   await page.keyboard.press("Enter");
   await expect(bins(page)).toBeEnabled();
