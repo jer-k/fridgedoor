@@ -2,6 +2,7 @@ import { Effect, Stream } from "effect";
 import { Mount, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Popover as KitPopover, Positioning, type ButtonElement } from "effect/ui/kit";
+import { rescuePopupFocus } from "./internal/popup-focus.ts";
 import {
   popupPositioner,
   popupRoot,
@@ -45,68 +46,6 @@ export type PopoverOptions<M, RC, RT> = {
 
 const surface = `fd-popover flex w-max flex-col rounded-card text-start font-normal focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${popupSurface}`;
 
-/** The popover trigger of the row that takes over when the one at `index` goes. */
-const neighbor = (container: Element, index: number) =>
-  container.children[Math.min(index, container.children.length - 1)]?.querySelector<HTMLElement>(
-    "[data-popover-root] > [data-dialog-trigger]:not(:disabled)",
-  );
-
-/**
- * A popover removed with its row would drop focus on the page. This remembers
- * where it sat while it had focus, and moves focus to the popover trigger of the
- * row now there, or else to the list itself.
- */
-const trackFocus = (root: Element) => {
-  const document = root.ownerDocument;
-  const listeners = new AbortController();
-  const options = { capture: true, signal: listeners.signal };
-  let places: Array<readonly [Element, number]> | undefined;
-
-  const remember = () => {
-    places = [];
-
-    for (let node = root; node.parentElement !== null; node = node.parentElement) {
-      const container = node.parentElement;
-
-      places.push([container, Array.from(container.children).indexOf(node)]);
-    }
-  };
-
-  const forget = (event: Event) => {
-    if (event.target instanceof Node && !root.contains(event.target)) places = undefined;
-  };
-
-  root.addEventListener("focusin", remember, options);
-  document.addEventListener("focusin", forget, options);
-  document.addEventListener("pointerdown", forget, options);
-
-  return () => {
-    listeners.abort();
-
-    if (places === undefined) return;
-    const remembered = places;
-
-    document.defaultView?.requestAnimationFrame(() => {
-      const active = document.activeElement;
-
-      if (root.isConnected || (active !== null && active !== document.body)) return;
-      const place = remembered.find(([container]) => container.isConnected);
-
-      if (place === undefined) return;
-      const [nearest, index] = place;
-      const next = neighbor(nearest, index);
-
-      if (next) return next.focus();
-
-      if (!(nearest instanceof HTMLElement) || nearest === document.body) return;
-
-      nearest.tabIndex = -1;
-      nearest.addEventListener("blur", () => nearest.removeAttribute("tabindex"), { once: true });
-      nearest.focus();
-    });
-  };
-};
-
 /**
  * Makes a keyboard-driven popover instant, and keeps focus on the page when its
  * row is removed. Exported so scene tests can acknowledge it.
@@ -114,7 +53,10 @@ const trackFocus = (root: Element) => {
 export const TrackPopoverRoot = Mount.makeStream("TrackPopoverRoot", {}, (root: HTMLElement) =>
   Stream.callback<never>(() =>
     Effect.acquireRelease(
-      Effect.sync(() => [trackPopupInput(root), trackFocus(root)]),
+      Effect.sync(() => [
+        trackPopupInput(root),
+        rescuePopupFocus(root, "[data-popover-root] > [data-dialog-trigger]"),
+      ]),
       (cleanups) => Effect.sync(() => cleanups.forEach((cleanup) => cleanup())),
     ),
   ),
