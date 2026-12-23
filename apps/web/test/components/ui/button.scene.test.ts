@@ -52,6 +52,8 @@ const closedApi = <M>(
   Button(h, { label: "Save", part: withHints, expanded: false });
   // @ts-expect-error: parts own their controlled element.
   Button(h, { label: "Save", part: withHints, controls: "details" });
+  // @ts-expect-error: a kit trigger says what it opens itself.
+  Button(h, { label: "Save", part: withHints, opensDialog: true });
   // @ts-expect-error: the accessible name must contain the visible label.
   Button(h, { label: "Edit", accessibleLabel: "Change Tacos" });
 
@@ -132,15 +134,33 @@ describe("Button", () => {
     }),
   );
 
-  it.effect("is natively disabled and keeps its variant otherwise", () =>
+  it.effect("says it opens a dialog only when asked to", () =>
+    Effect.gen(function* () {
+      const opening = yield* HtmlScene.make(ButtonExample, buttonExamples.opensDialog.props);
+
+      opening
+        .expect(button("Rename"))
+        .toHaveAttributes({ "aria-haspopup": "dialog", "aria-expanded": false });
+
+      const plain = yield* HtmlScene.make(ButtonExample, buttonExamples.secondary.props);
+
+      plain.expect(button("Save")).toHaveAttribute("aria-haspopup", false);
+    }),
+  );
+
+  it.effect("stays focusable while disabled, looks disabled and sends no press", () =>
     Effect.gen(function* () {
       const scene = yield* HtmlScene.make(ButtonExample, buttonExamples.disabled.props);
 
       scene
         .expect(button("Save"))
-        .toBeDisabled()
+        .toHaveAttributes({ "aria-disabled": "true", disabled: false, "aria-busy": false })
         .expect(button("Save"))
-        .toHaveAttribute("class", /opacity-50/);
+        .toHaveAttribute("class", /opacity-50/)
+        .click(button("Save"))
+        .expectIgnored()
+        .expect(status)
+        .toHaveText("Presses: 0");
     }),
   );
 

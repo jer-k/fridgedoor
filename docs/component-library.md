@@ -55,6 +55,14 @@ in the result's type.
 element it submits or commands should still ignore repeat requests, and
 announce progress in a `role="status"` element.
 
+A disabled `Button` stays focusable and in the tab order, so focus isn't lost
+when a press disables it. It has `aria-disabled` rather than `disabled`, sends
+no press, submits and resets no form, and its `part` doesn't act. Test for
+`aria-disabled="true"`.
+
+A button that opens a dialog with `part: dialog.trigger` says so itself. When
+`onPress` sends the message that opens one, add `opensDialog: true`.
+
 ## Tokens
 
 `components/ui/theme.css` maps the Orchard variables into Tailwind with
