@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
@@ -281,6 +283,17 @@ const RefreshBoardTimeZone = Command.make("tasks/RefreshBoardTimeZone", {}, () =
 const selectedView = (views: ReadonlyArray<TaskView>, viewId: string | undefined) =>
   views.find(({ id }) => id === viewId) ?? views[0];
 
+const displayedBoardView = (
+  result: AsyncResult.AsyncResult<ReadonlyArray<TaskView>, unknown>,
+  viewId: string | undefined,
+) => {
+  const views = shownReadValue(result) ?? [];
+
+  return viewId !== undefined && AsyncResult.isFailure(result)
+    ? views.find(({ id }) => id === viewId)
+    : selectedView(views, viewId);
+};
+
 const getValue = <A, E>(result: AsyncResult.AsyncResult<A, E>) =>
   AsyncResult.isSuccess(result) ? result.value : undefined;
 
@@ -291,9 +304,8 @@ const editorItem = <A extends { readonly id: string }, E>(
   result: AsyncResult.AsyncResult<ReadonlyArray<A>, E>,
   id: string,
 ) =>
-  AsyncResult.isSuccess(result)
-    ? (result.value.find((item) => item.id === id) ?? "deleted")
-    : "unavailable";
+  shownReadValue(result)?.find((item) => item.id === id) ??
+  (AsyncResult.isSuccess(result) ? "deleted" : "unavailable");
 
 const Board = Html.component({
   name: "TaskBoard",
@@ -338,7 +350,7 @@ const Board = Html.component({
       dropPrevious: true,
       onChange: onBoardReadChange,
       args: ({ model, props, queries }) => {
-        const view = selectedView(getValue(queries.views) ?? [], props.viewId);
+        const view = displayedBoardView(queries.views, props.viewId);
 
         if (
           model.now === null ||
@@ -427,11 +439,12 @@ function readBoard(
   queries: BoardUpdate["queries"],
   props: BoardUpdate["props"],
   model: BoardUpdate["model"],
+  valueOf = getValue,
 ) {
-  const view = selectedView(getValue(queries.views) ?? [], props.viewId);
-  const tasks = getValue(queries.tasks);
-  const members = getValue(queries.members);
-  const items = getValue(queries.occurrences);
+  const view = selectedView(valueOf(queries.views) ?? [], props.viewId);
+  const tasks = valueOf(queries.tasks);
+  const members = valueOf(queries.members);
+  const items = valueOf(queries.occurrences);
   const { now, pendingOrder, pendingWrites, heldStatuses } = model;
 
   if (
@@ -690,6 +703,7 @@ interface RowContext {
   readonly dragArea?: DragParts | undefined;
   readonly landing?: DropTarget | null | undefined;
   readonly orderBusy: boolean;
+  readonly readOnly: boolean;
 }
 
 const MemberDot = (h: BoardHtml, member: typeof Member.Type) =>
@@ -783,10 +797,13 @@ const SlotControls = (
   const moveItems = context.destinations.map(({ id, title }) => ({
     value: id,
     label: `Move to ${title}`,
-    disabled: busySlots.size > 0,
+    disabled: context.readOnly || busySlots.size > 0,
   }));
 
-  const menuItems = completion === undefined ? moveItems : [completion, ...moveItems];
+  const menuItems =
+    completion === undefined
+      ? moveItems
+      : [{ ...completion, disabled: context.readOnly }, ...moveItems];
 
   return h.div
     .key(slotId)
@@ -807,10 +824,11 @@ const SlotControls = (
           "data-completion-action": JSON.stringify([menuId, slot.target, isDone, observed]),
           "aria-label": isDone ? `Undo ${label}` : `Mark ${title} done${memberSuffix}${daySuffix}`,
           "aria-pressed": isDone ? "true" : "false",
+          "aria-disabled": context.readOnly ? "true" : undefined,
         })
         .disabled(isSkipped || isMissed || busy || observed === undefined)
         .on("click", () =>
-          observed === undefined
+          observed === undefined || context.readOnly
             ? undefined
             : TaskBoardMessage.ClickedDoneToggle({ slot, pressed: isDone, observed }),
         )
@@ -832,6 +850,8 @@ const SlotControls = (
               RequestedOpen: () => TaskBoardMessage.RequestedOpenTaskMenu({ menuId }),
               RequestedClose: () => TaskBoardMessage.RequestedCloseTaskMenu({ menuId }),
               Picked: ({ value }) => {
+                if (context.readOnly) return undefined;
+
                 if (value === "undo" || value === "skipped") {
                   return completion?.value === value
                     ? TaskBoardMessage.PickedTaskMenuAction({
@@ -1046,7 +1066,7 @@ export const TaskBoardNoDeps = Board.make({
         }),
       }),
     ClickedTaskTitle: ($, { taskId }) => {
-      const task = getValue($.queries.tasks)?.find(({ id }) => id === taskId);
+      const task = shownReadValue($.queries.tasks)?.find(({ id }) => id === taskId);
 
       return task === undefined
         ? $.model
@@ -1202,8 +1222,8 @@ export const TaskBoardNoDeps = Board.make({
   },
   view: (h, model) => {
     const { members, views, tasks, occurrences } = h.queries;
-    const saved = getValue(views) ?? [];
-    const view = selectedView(saved, h.props.viewId);
+    const saved = shownReadValue(views) ?? [];
+    const view = displayedBoardView(views, h.props.viewId);
     const { timeZone, density } = h.props;
     const boardNow = !model.live || model.sampledTimeZone === timeZone ? model.now : null;
 
@@ -1217,11 +1237,21 @@ export const TaskBoardNoDeps = Board.make({
           ? undefined
           : [dayLabel(localDay(boardNow, timeZone))];
 
+    const boardReads: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown>> = [
+      members,
+      views,
+      tasks,
+      occurrences,
+    ];
+
+    const readOnly = boardReads.some((result) => !AsyncResult.isSuccess<unknown, unknown>(result));
+
+    const requestedViewMissing = view === undefined && AsyncResult.isFailure(views);
+
     const renderBoard = () => {
       if (
-        [members, views, tasks, occurrences].some(
-          (result: AsyncResult.AsyncResult<unknown, unknown>) => AsyncResult.isFailure(result),
-        )
+        requestedViewMissing ||
+        boardReads.some((result) => presentRead(result).state === "error")
       ) {
         return h.div
           .attr("role", "status")
@@ -1234,19 +1264,16 @@ export const TaskBoardNoDeps = Board.make({
           );
       }
 
-      if (AsyncResult.isSuccess(views) && saved.length === 0) return h.p("No saved task views.");
+      if (shownReadValue(views)?.length === 0) return h.p("No saved task views.");
 
-      if (
-        view === undefined ||
-        range === null ||
-        model.now === null ||
-        !AsyncResult.isSuccess(members) ||
-        !AsyncResult.isSuccess(tasks) ||
-        !AsyncResult.isSuccess(occurrences)
-      )
+      if (range === null || boardNow === null)
         return h.p.attr("role", "status").children("Loading tasks…");
 
-      if (tasks.value.length === 0) {
+      const board = readBoard(h.queries, h.props, model, shownReadValue);
+
+      if (board === null) return h.p.attr("role", "status").children("Loading tasks…");
+
+      if (board.tasks.length === 0) {
         return h.div
           .class("onboarding")
           .children(
@@ -1255,17 +1282,14 @@ export const TaskBoardNoDeps = Board.make({
             h.button
               .class("editor-button editor-primary")
               .attr("type", "button")
+              .disabled(readOnly)
               .on("click", TaskBoardMessage.ClickedAddTask())
               .children("Add first task"),
           );
       }
 
-      const board = readBoard(h.queries, h.props, model);
-
-      if (board === null) return null;
-
-      const { sections, today } = board;
-      const byId = new Map(members.value.map((member) => [member.id, member]));
+      const { sections, today, view } = board;
+      const byId = new Map(board.members.map((member) => [member.id, member]));
       const taskById = new Map(board.tasks.map((task) => [task.id, task]));
       const showRowDay = view.range === "week" && view.groupBy !== "due";
       const busySlots = new Set(model.pendingWrites.map(({ slotId }) => slotId));
@@ -1338,6 +1362,7 @@ export const TaskBoardNoDeps = Board.make({
                                 landing,
                                 openMenu: model.openMenu,
                                 orderBusy,
+                                readOnly,
                                 source: sourceFor(section.id, row),
                                 destinations:
                                   manual && canMove
@@ -1379,7 +1404,7 @@ export const TaskBoardNoDeps = Board.make({
             props: {
               labels,
               pressDelay: 180,
-              disabled: orderBusy || busySlots.size > 0 || model.editor !== null,
+              disabled: readOnly || orderBusy || busySlots.size > 0 || model.editor !== null,
             },
             onEmit: {
               Dropped: ({ item, zone, placement }) =>
@@ -1413,7 +1438,7 @@ export const TaskBoardNoDeps = Board.make({
         : content;
     };
 
-    const memberList = getValue(members) ?? [];
+    const memberList = shownReadValue(members) ?? [];
     const { editor } = model;
     const editingTask = Predicate.isTagged("Task")(editor);
     const editingView = Predicate.isTagged("View")(editor);
@@ -1424,6 +1449,7 @@ export const TaskBoardNoDeps = Board.make({
             key: editingTask ? editor.id : undefined,
             props: {
               task: editingTask ? editorItem(tasks, editor.id) : null,
+              readOnly: editingTask && !AsyncResult.isSuccess(tasks),
               position: editingTask ? 0 : editor.position,
               members: memberList,
               today: localDay(model.now, timeZone),
@@ -1438,7 +1464,12 @@ export const TaskBoardNoDeps = Board.make({
         ? TaskViewEditorNoDeps(h, {
             key: editingView ? editor.id : undefined,
             props: {
-              view: editingView ? editorItem(views, editor.id) : null,
+              view:
+                editingView && !AsyncResult.isSuccess(views)
+                  ? "unavailable"
+                  : editingView
+                    ? editorItem(views, editor.id)
+                    : null,
               position: editingView ? 0 : editor.position,
               members: memberList,
             },
@@ -1464,11 +1495,11 @@ export const TaskBoardNoDeps = Board.make({
     if (
       !tabLocked &&
       h.props.settingsHref !== undefined &&
-      memberList.length === 0 &&
-      getValue(tasks)?.length === 0 &&
-      AsyncResult.isSuccess(members)
+      shownReadValue(members)?.length === 0 &&
+      shownReadValue(tasks)?.length === 0
     ) {
       return board.children(
+        reportReadOutage(h, [members, tasks]),
         h.header.attr("data-part", "task-header").children(h.h1("Tasks")),
         FirstRun(h, { props: { settingsHref: h.props.settingsHref } }),
       );
@@ -1481,9 +1512,13 @@ export const TaskBoardNoDeps = Board.make({
       checked: id === view?.id,
     }));
 
+    const canEditViews = AsyncResult.isSuccess(views) && AsyncResult.isSuccess(members);
+
     const viewActions = [
-      { value: "add", label: "Add view" },
-      ...(view === undefined ? [] : [{ value: "edit", label: "Edit view" }]),
+      { value: "add", label: "Add view", disabled: !canEditViews },
+      ...(view === undefined
+        ? []
+        : [{ value: "edit", label: "Edit view", disabled: !canEditViews }]),
     ];
 
     const viewPicker = () =>
@@ -1492,13 +1527,15 @@ export const TaskBoardNoDeps = Board.make({
         props: {
           open: model.viewsMenuOpen,
           items: [...viewItems, ...viewActions],
-          disabled: !AsyncResult.isSuccess(views) || !AsyncResult.isSuccess(members),
+          disabled: shownReadValue(views) === undefined || shownReadValue(members) === undefined,
           align: "start",
         },
         onEmit: {
           RequestedOpen: () => TaskBoardMessage.RequestedOpenViewsMenu(),
           RequestedClose: () => TaskBoardMessage.RequestedCloseViewsMenu(),
           Picked: ({ value }) => {
+            if (!canEditViews && (value === "add" || value === "edit")) return undefined;
+
             if (value === "add") return TaskBoardMessage.ClickedAddView();
 
             if (value === "edit" && view !== undefined)
@@ -1549,10 +1586,13 @@ export const TaskBoardNoDeps = Board.make({
                           ),
                         menu.separator(h.div.class("task-view-separator")),
                       ],
-                  viewActions.map(({ value, label }) =>
+                  viewActions.map(({ value, label, disabled }) =>
                     menu
                       .item({ element: h.div, value })
-                      .attr("data-part", "task-menu-item")
+                      .attrs({
+                        "data-part": "task-menu-item",
+                        "aria-disabled": disabled ? "true" : undefined,
+                      })
                       .children(label),
                   ),
                 ),
@@ -1561,6 +1601,15 @@ export const TaskBoardNoDeps = Board.make({
       });
 
     return board.attr("aria-busy", busy ? "true" : undefined).children(
+      reportReadOutage(
+        h,
+        model.tab === "board"
+          ? boardReads.every((result) => shownReadValue<unknown>(result) !== undefined)
+            ? boardReads
+            : [views]
+          : [members],
+        true,
+      ),
       h.header.attr("data-part", "task-header").children(
         h.div
           .class("task-heading")
@@ -1621,10 +1670,12 @@ export const TaskBoardNoDeps = Board.make({
               h.div
                 .attrs({ role: "group", "aria-label": "Household streaks", tabindex: "-1" })
                 .onMount(
-                  KeepPanelFocus({ controls: AsyncResult.isFailure(members) ? ["retry"] : [] }),
+                  KeepPanelFocus({
+                    controls: presentRead(members).state === "error" ? ["retry"] : [],
+                  }),
                 )
                 .children(
-                  AsyncResult.isFailure(members)
+                  presentRead(members).state === "error"
                     ? h.div(
                         h.p.attr("role", "status").children("Couldn’t load household members."),
                         h.button
@@ -1637,7 +1688,7 @@ export const TaskBoardNoDeps = Board.make({
                         props: {
                           target: TaskStreakAudience.Household({ members: memberList }),
                           day:
-                            boardNow === null || !AsyncResult.isSuccess(members)
+                            boardNow === null || shownReadValue(members) === undefined
                               ? null
                               : localDay(boardNow, timeZone),
                           timeZone,

@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Meal, type DinnerDay } from "@fridgedoor/domain/dinners";
@@ -163,11 +165,13 @@ function ReloadableRead<A, E>(
   noun: string,
   render: (value: A) => View.Input<Message>,
 ) {
-  return AsyncResult.match(result, {
-    onInitial: () => h.p.attr("role", "status").children(`Loading ${noun}…`),
-    onSuccess: ({ value }) => render(value),
-    onFailure: () =>
-      h.div
+  const read = presentRead(result);
+
+  if ("value" in read) return render(read.value);
+
+  return read.state === "loading"
+    ? h.p.attr("role", "status").children(`Loading ${noun}…`)
+    : h.div
         .class("meals-read-error")
         .children(
           h.p.attr("role", "alert").children(`Couldn’t load ${noun}.`),
@@ -175,8 +179,7 @@ function ReloadableRead<A, E>(
             .class("editor-button")
             .on("click", Message.ClickedReloadMeals())
             .children("Retry"),
-        ),
-  });
+        );
 }
 
 function DinnerWeek(
@@ -674,11 +677,10 @@ export const MealsPageNoDeps = Html.component({
     const date = selected ?? today;
     const week = date === null ? undefined : dinnerWeek(date);
 
-    const savedMeals = AsyncResult.value(meals);
+    const savedMeals = shownReadValue(meals);
+    const savedDays = shownReadValue(days);
 
-    const mealList = Option.getOrElse(savedMeals, () => []).toSorted((a, b) =>
-      a.name.localeCompare(b.name, locale),
-    );
+    const mealList = (savedMeals ?? []).toSorted((a, b) => a.name.localeCompare(b.name, locale));
 
     const addTrigger = mealLibraryTriggerId(h);
     const matches = searchRecipes(mealList, recipeSearch, locale);
@@ -695,7 +697,7 @@ export const MealsPageNoDeps = Html.component({
 
     const reviewDay =
       ingredientReview !== null
-        ? AsyncResult.getOrElse(days, () => []).find(({ date }) => date === ingredientReview.date)
+        ? savedDays?.find(({ date }) => date === ingredientReview.date)
         : undefined;
 
     const reviewTrigger =
@@ -709,6 +711,7 @@ export const MealsPageNoDeps = Html.component({
       .class("meals-page")
       .attr("data-density", density)
       .children(
+        reportReadOutage(h, [days, meals]),
         SectionHeader(h, { level: 1, title: "Meals" }),
         h.section
           .class("meals-plan")
@@ -751,7 +754,7 @@ export const MealsPageNoDeps = Html.component({
             RecipeLibraryHeader(h),
             RecipeSearch(h, recipeSearch),
             ReloadableRead(h, meals, "saved meals", () => undefined),
-            Option.isSome(savedMeals) && RecipeLibrary(h, matches, mealList.length, locale),
+            savedMeals !== undefined && RecipeLibrary(h, matches, mealList.length, locale),
           ),
         MealEditor(h, {
           draft,
@@ -766,11 +769,7 @@ export const MealsPageNoDeps = Html.component({
             reading === null
               ? null
               : {
-                  meal: selectedRecipe(
-                    mealList,
-                    Option.getOrElse(AsyncResult.value(days), () => []),
-                    reading.mealId,
-                  ),
+                  meal: selectedRecipe(mealList, savedDays ?? [], reading.mealId),
                 },
           currentDinner: currentResource(currentDinner),
           currentMeal:

@@ -4,6 +4,7 @@ import { recurrenceKey } from "@fridgedoor/calendar/model";
 import { Departure } from "@fridgedoor/domain/calendar";
 import { Member } from "@fridgedoor/domain/members";
 import { PreparationChecklist } from "@fridgedoor/domain/departure-preparation";
+import type { View } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AppRoute } from "../routes.ts";
 import "./today-departure.css";
@@ -84,7 +85,9 @@ export function TodayDeparture<M>(
     isUpcoming,
     zoneReview,
     preparationWaiting,
+    preparationReadOnly,
     preparationMissing,
+    preparationFeedback,
     locale,
     timeZone,
     now,
@@ -99,7 +102,9 @@ export function TodayDeparture<M>(
     readonly isUpcoming: boolean;
     readonly zoneReview: typeof ZoneReview.Type | undefined;
     readonly preparationWaiting: boolean;
+    readonly preparationReadOnly: boolean;
     readonly preparationMissing: typeof PreparationMissing.Type | undefined;
+    readonly preparationFeedback: View.Input<M>;
     readonly locale: string;
     readonly timeZone: string;
     readonly now: string | null;
@@ -130,6 +135,7 @@ export function TodayDeparture<M>(
               .children(departureDuration(departure.departureInstant, now, locale)),
           ),
       h.bdi(departure.occurrence.event.title || "Untitled event"),
+      preparationFeedback,
       displayedChecklist !== undefined &&
         PreparationItemsNoDeps(h, {
           key: JSON.stringify([
@@ -150,6 +156,7 @@ export function TodayDeparture<M>(
             zoneReview,
             canComplete: isUpcoming && checklist !== undefined,
             waiting: preparationWaiting,
+            readOnly: preparationReadOnly,
             missing: preparationMissing,
           },
         }),

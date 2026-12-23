@@ -1,20 +1,25 @@
-import { Option, Predicate } from "effect";
+import { Cause, Option, Predicate, Schema } from "effect";
+import { HttpClientError } from "effect/http";
+import { isTransientRead } from "#domain/read-outage";
 import { AsyncResult } from "effect/reactivity";
 import type { DisplayReadFailed } from "../display/display-preferences.ts";
 
 /** Retry a watched read only while its last attempt failed transiently. */
 export const retryFailedRead = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
-  AsyncResult.isFailure(result) &&
-  !Option.exists(
-    AsyncResult.error(result),
-    (error) =>
-      error === "missing" ||
-      error === "invalid" ||
-      (Predicate.hasProperty(error, "missing") && error.missing === true) ||
-      (Predicate.hasProperty(error, "permanent") && error.permanent === true),
-  )
-    ? ("5 seconds" as const)
-    : undefined;
+  isTransientRead(result) ? ("5 seconds" as const) : undefined;
+
+/** Classify failures without retaining transport details. */
+export const readFailureKind = (error: { readonly _tag: string }) => ({
+  unreachable:
+    Cause.isTimeoutError(error) ||
+    (HttpClientError.isHttpClientError(error) && Predicate.isTagged(error.reason, "TransportError"))
+      ? (true as const)
+      : undefined,
+});
+
+export const readFailureKindFields = {
+  unreachable: Schema.optional(Schema.Literal(true)),
+};
 
 /** A retry keeps its failure visible. Loading indicators describe reads without a settled failure. */
 export const readWaiting = (result: AsyncResult.AsyncResult<unknown, unknown>) =>

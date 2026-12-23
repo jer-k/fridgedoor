@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { ZoneReview } from "#domain/zone-review";
 import {
   CalendarDetails,
@@ -42,6 +44,7 @@ import { EditLocalEventAction } from "./event-editor.ts";
 import { eventPreparationEditor } from "./event-preparation-editor.ts";
 import { eventTravelEditor } from "./event-travel-editor.ts";
 import {
+  isFinalOccurrenceFailure,
   occurrenceDay,
   occurrenceDetailsStatus,
   scheduleStatus,
@@ -186,7 +189,7 @@ function reconciledTimeDetails(
 ) {
   const { selection } = model;
 
-  if (selection === null) return null;
+  if (selection === null || isFinalOccurrenceFailure(result)) return null;
 
   const changedZone = selection.timeZone !== props.timeZone;
 
@@ -509,12 +512,13 @@ export const CalendarTimeViewsNoDeps = Html.component({
     const resultAt = (index: number) => periodResult(h.props, h.queries.occurrences, period, index);
 
     const itemsAt = (result: ReturnType<typeof resultAt>) =>
-      result !== undefined && AsyncResult.isSuccess(result)
-        ? result.value.filter(({ event }) => calendarsById.has(event.calendarId))
-        : [];
+      result === undefined
+        ? []
+        : (shownReadValue(result) ?? []).filter(({ event }) => calendarsById.has(event.calendarId));
 
     const activeResult = resultAt(period.index);
     const activeItems = itemsAt(activeResult);
+    const activeRead = activeResult === undefined ? undefined : presentRead(activeResult);
 
     const selection = reconciledTimeDetails(model, h.props, period, activeResult);
     const event = selection?.snapshot;
@@ -691,6 +695,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
     });
 
     return root.children(
+      activeResult !== undefined && reportReadOutage(h, [activeResult]),
       CalendarPager(h, {
         key: "time-view-pager",
         index: period.index,
@@ -701,7 +706,7 @@ export const CalendarTimeViewsNoDeps = Html.component({
         renderPeriod,
         onRequestPeriod: (index) => Message.RequestedPeriod({ index }),
       }),
-      activeResult === undefined || !AsyncResult.isSuccess(activeResult)
+      activeRead === undefined || !("value" in activeRead)
         ? h.div
             .class("calendar-feedback")
             .children(

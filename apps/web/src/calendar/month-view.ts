@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { ZoneReview } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
 import { CalendarDetails, calendarDetailsId, eventDetails } from "#components/calendar-details";
@@ -27,6 +29,7 @@ import {
 } from "./event-preparation-editor.ts";
 import { eventTravelEditor, RefreshEventTravel, SaveEventTravel } from "./event-travel-editor.ts";
 import {
+  isFinalOccurrenceFailure,
   occurrenceDay,
   occurrenceDetailsStatus,
   settledOccurrences,
@@ -173,6 +176,7 @@ function reconciledMonthDetails(
 ) {
   if (
     selected === null ||
+    isFinalOccurrenceFailure(result) ||
     selected.member !== props.member ||
     !visibleCalendars(props).has(selected.calendarId)
   )
@@ -303,9 +307,10 @@ export const MonthViewNoDeps = Html.component({
     const selected = reconciledMonthDetails(storedSelection, h.props, result);
     const pending = selected !== null && selected.timeZone !== timeZone;
 
-    const occurrences = AsyncResult.isSuccess(result)
-      ? result.value.filter(({ event }) => calendars.has(event.calendarId))
-      : [];
+    const read = presentRead(result);
+
+    const occurrences =
+      shownReadValue(result)?.filter(({ event }) => calendars.has(event.calendarId)) ?? [];
 
     const calendar = selected === null ? undefined : calendars.get(selected.calendarId);
     const occurrence = selected?.snapshot;
@@ -342,6 +347,7 @@ export const MonthViewNoDeps = Html.component({
     });
 
     return (focus === null ? root : root.onMount(WatchMonthFocus())).children(
+      reportReadOutage(h, [result]),
       CalendarPager(h, {
         key: "months",
         index,
@@ -361,7 +367,7 @@ export const MonthViewNoDeps = Html.component({
               zone: timeZone,
               locale,
               now,
-              showEventCounts: active && AsyncResult.isSuccess(result),
+              showEventCounts: active && "value" in read,
               occurrences: active
                 ? occurrences.map((occurrence) => {
                     const colour = calendars.get(occurrence.event.calendarId)?.value.colour.trim();
@@ -388,7 +394,7 @@ export const MonthViewNoDeps = Html.component({
       }),
       AsyncResult.isInitial(result) &&
         h.p.class("calendar-month-status").attr("role", "status").children("Loading events…"),
-      AsyncResult.isFailure(result) &&
+      read.state === "error" &&
         h.div
           .class("calendar-month-status")
           .children(

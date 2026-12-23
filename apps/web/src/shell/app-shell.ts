@@ -1,8 +1,31 @@
+import { GetWeather, GetWeatherSettings } from "#queries/weather";
+import { ListAnnouncements } from "#queries/announcements";
+import { ListCalendars, ListEventOccurrences } from "#queries/calendar";
+import { ListCountdowns } from "#queries/countdowns";
+import { ListDeparturePreparation } from "#queries/departure-preparation";
+import { GetDinnerDay, ListDinnerDays, ListMeals } from "#queries/dinners";
+import { ListMembers } from "#queries/list-members";
+import { GetMemberRewards, ListRewards, ListRewardReceipts } from "#queries/rewards";
+import {
+  GetTaskRoutine,
+  ListTaskOccurrences,
+  ListTasks,
+  ListTaskViews,
+  ReadTaskStreaks,
+} from "#queries/task-board";
+import { ListDepartures } from "#queries/travel";
 import { ListKitchenTimers } from "#queries/kitchen-timers";
 import { DisplayColorScheme, DisplayId, DisplayPalette } from "@fridgedoor/domain/displays";
-import { Predicate, Schema } from "effect";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Effect, Predicate, Schema, Stream } from "effect";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
+import {
+  calendarClockMessageFields,
+  calendarClockSubscriptions,
+} from "../components/calendar-clock.ts";
+import { ReadOutageNotice, ReadOutageReport } from "../components/read-outage-notice.ts";
+import { HouseholdConnection } from "../services/household-changes.ts";
+import { outageProbes } from "./outage-probe.ts";
 import { DemoScreensaver } from "../display/demo-screensaver.ts";
 import { FinishedTimers } from "../kitchen-timers/finished-timers.ts";
 import { ReminderCenter } from "../reminders/reminder-center.ts";
@@ -16,11 +39,82 @@ import {
   WallNightClock,
 } from "./wall-idle-return.ts";
 
-const Message = UiSchema.TaggedEnum({ WokeWallDisplay: {} });
+const Message = UiSchema.TaggedEnum({
+  WokeWallDisplay: {},
+  ClickedRetryOutage: {},
+  DetectedLongDisconnect: {},
+});
+
+const NoticeMessage = UiSchema.TaggedEnum({
+  ClickedRetryOutage: {},
+  ...calendarClockMessageFields,
+});
+
+const RefreshOutageReads = Command.make("shell/RefreshOutageReads", {}, () =>
+  Effect.all(
+    [
+      ListAnnouncements.invalidate(),
+      ListCalendars.invalidate(),
+      ListCountdowns.invalidate(),
+      ListDeparturePreparation.invalidate(),
+      ListDepartures.invalidate(),
+      ListDinnerDays.invalidate(),
+      ListEventOccurrences.invalidate(),
+      ListKitchenTimers.invalidate(),
+      ListMeals.invalidate(),
+      GetWeather.invalidate(),
+      GetWeatherSettings.invalidate(),
+      ListMembers.invalidate(),
+      ListRewards.invalidate(),
+      GetMemberRewards.invalidate(),
+      ListRewardReceipts.invalidate(),
+      GetDinnerDay.invalidate(),
+      GetTaskRoutine.invalidate(),
+      ListTaskOccurrences.invalidate(),
+      ListTasks.invalidate(),
+      ListTaskViews.invalidate(),
+      ReadTaskStreaks.invalidate(),
+    ],
+    { discard: true },
+  ),
+);
 
 const RefreshTimersOnWake = Command.make("shell/RefreshTimersOnWake", {}, () =>
   ListKitchenTimers.invalidate(),
 );
+
+const RetryEvents = UiSchema.TaggedEnum({ RequestedRetry: {} });
+
+const ShellReadOutage = Html.component({
+  name: "ShellReadOutage",
+  props: Schema.Struct({
+    outage: ReadOutageReport,
+    timeZone: Schema.optional(Schema.String),
+    focusFallback: Schema.optional(Schema.String),
+  }),
+  model: Schema.Struct({ now: Schema.NullOr(Schema.Finite), visible: Schema.Boolean }),
+  message: NoticeMessage,
+  events: RetryEvents,
+  restore: false,
+}).make({
+  init: () => ({ now: null, visible: false }),
+  update: {
+    SampledCalendarClock: ($, { now }) => $.evolve({ now: Date.parse(now) }),
+    ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
+    ClickedRetryOutage: ($) => $.emit(RetryEvents.RequestedRetry()),
+  },
+  subscriptions: ({ props, model }) =>
+    calendarClockSubscriptions(model.visible && props.outage !== null),
+  view: (h, { now }) =>
+    ReadOutageNotice(
+      h,
+      h.props.outage,
+      now,
+      h.props.timeZone,
+      NoticeMessage.ClickedRetryOutage(),
+      h.props.focusFallback,
+    ),
+});
 
 export const AppShellNoDeps = Html.component({
   name: "AppShell",
@@ -28,6 +122,9 @@ export const AppShellNoDeps = Html.component({
     route: AppRoute,
     displayId: Schema.optionalKey(Schema.NullOr(DisplayId)),
     deviceTimeZone: Schema.optionalKey(Schema.String),
+    outageTimeZone: Schema.optionalKey(Schema.String),
+    outage: Schema.optionalKey(ReadOutageReport),
+    monitorOutages: Schema.optionalKey(Schema.Boolean),
     appearance: Schema.optionalKey(
       Schema.Struct({ colorScheme: DisplayColorScheme, palette: DisplayPalette }),
     ),
@@ -38,11 +135,24 @@ export const AppShellNoDeps = Html.component({
 }).make({
   init: () => ({}),
   update: {
+    ClickedRetryOutage: ($) => $.run(RefreshOutageReads.make().pipe(Command.asNoop)),
+    DetectedLongDisconnect: ($) => $.run(RefreshOutageReads.make().pipe(Command.asNoop)),
     WokeWallDisplay: ($) =>
       AppRoute.guards.Today($.props.route)
         ? $.run(RefreshTimersOnWake.make().pipe(Command.asNoop))
         : $.model,
   },
+  subscriptions: ({ props }) => [
+    props.monitorOutages === true &&
+      !AppRoute.guards.Lists(props.route) &&
+      Subscription.make(
+        "outage-probe",
+        Stream.unwrap(HouseholdConnection).pipe(
+          outageProbes,
+          Stream.as(Message.DetectedLongDisconnect()),
+        ),
+      ),
+  ],
   view: (h) => {
     const { route, appearance, displayId, deviceTimeZone } = h.props;
 
@@ -66,7 +176,12 @@ export const AppShellNoDeps = Html.component({
       member: today || calendar ? route.search.member : undefined,
     };
 
-    const main = h.main.class("app-main");
+    const mainId = h.props.monitorOutages === true ? h.id("main") : undefined;
+
+    const main = h.main.class("app-main").attrs({
+      id: mainId,
+      tabindex: mainId === undefined ? undefined : "-1",
+    });
 
     const nav = h.nav
       .class("app-nav")
@@ -141,6 +256,14 @@ export const AppShellNoDeps = Html.component({
                     wall: density === "wall",
                   },
                 }),
+              ShellReadOutage(h, {
+                props: {
+                  outage: h.props.outage ?? null,
+                  timeZone: h.props.outageTimeZone ?? deviceTimeZone,
+                  focusFallback: mainId,
+                },
+                onEmit: () => Message.ClickedRetryOutage(),
+              }),
               h.slots.content,
             ),
           ),
@@ -179,4 +302,6 @@ export const AppShellNoDeps = Html.component({
   },
 });
 
-export const AppShell = AppShellNoDeps.pipe(Component.provide(wallIdleReturnLayer));
+export const AppShell = AppShellNoDeps.pipe(
+  Component.provide([wallIdleReturnLayer, HouseholdConnection.layer]),
+);

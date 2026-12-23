@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 import { Html } from "effect/ui/html";
 import { Case } from "effect/ui/testing";
-import { AppShell } from "../../src/shell/app-shell.ts";
 import { AppRoute } from "../../src/routes.ts";
+import { FixtureAppShell } from "./fixture-app-shell.ts";
 import { TaskBoardNoDeps } from "../../src/tasks/task-board.ts";
 import { boardFake, boardProps, chores } from "../tasks/board-fixtures.ts";
 
@@ -29,7 +29,7 @@ const AppShellExample = Html.component({
       },
     });
 
-    return AppShell<never, never, { content: typeof content }>(h, {
+    return FixtureAppShell(h, {
       props: { route: AppRoute.Tasks({ search }) },
       slots: { content },
     });

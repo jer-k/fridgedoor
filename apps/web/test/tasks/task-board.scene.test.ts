@@ -1,3 +1,4 @@
+import { BoardReadFailed } from "#queries/task-board";
 import { DragArea, DragAreaEvents } from "@fridgedoor/components/dnd";
 import { AfterCompletionSchedule } from "@fridgedoor/domain/tasks";
 import { Component } from "effect/ui";
@@ -314,5 +315,40 @@ it.effect("withholds the move announcement if the refreshed destination is empty
       .toHaveText("")
       .expect(alert)
       .toHaveText("This chore can’t appear in Up for Grabs in this view.");
+  }),
+);
+
+it.effect("keeps a task visible through a transient read failure and blocks completion", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(pending);
+
+    board
+      .loadFailed("occurrences", new BoardReadFailed({ unreachable: true }))
+      .expect(button("Wash dishes"))
+      .toExist()
+      .expect(mark)
+      .toHaveAttribute("aria-disabled", "true")
+      .expect(Locator.text("The task board couldn’t load."))
+      .toBeAbsent();
+
+    board
+      .loadFailed("occurrences", new BoardReadFailed({ permanent: true }))
+      .expect(button("Wash dishes"))
+      .toBeAbsent()
+      .expect(Locator.text("The task board couldn’t load."))
+      .toExist();
+  }),
+);
+
+it.effect("does not substitute a saved board for an unknown requested view during an outage", () =>
+  Effect.gen(function* () {
+    const board = yield* scene(pending, "unseen");
+
+    board
+      .loadFailed("views", new BoardReadFailed({ unreachable: true }))
+      .expect(button("Wash dishes"))
+      .toBeAbsent()
+      .expect(Locator.text("The task board couldn’t load."))
+      .toExist();
   }),
 );

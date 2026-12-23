@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ListKitchenTimers, monotonicMillis } from "#queries/kitchen-timers";
 import { KitchenTimerId, StartKitchenTimer } from "@fridgedoor/domain/kitchen-timers";
@@ -311,7 +313,7 @@ export const KitchenTimersNoDeps = Html.component({
   ],
   view: (h, { open, now, draft, focusedDraftField, online, saving, unconfirmed, error }) => {
     const result = h.queries.timers;
-    const snapshot = Option.getOrNull(AsyncResult.value(result));
+    const snapshot = shownReadValue(result) ?? null;
     const timers = timerDisplay(snapshot, now);
     const running = timers.filter(({ state }) => state === "running");
     const finished = timers.filter(({ state }) => state === "expired").length;
@@ -333,7 +335,7 @@ export const KitchenTimersNoDeps = Html.component({
     const finishedLabel =
       finishedCount !== null && h.strong.class("kitchen-timer-finished").children(finishedCount);
 
-    const unavailable = AsyncResult.isFailure(result);
+    const unavailable = presentRead(result).state === "error";
 
     const status =
       snapshot === null ? (unavailable ? "Unavailable" : "Loading…") : counts || "No timers";
@@ -366,6 +368,7 @@ export const KitchenTimersNoDeps = Html.component({
           .class(showTrigger ? "kitchen-timers" : "kitchen-timers-hidden")
           .attr("data-prevent-idle", saving ? "" : undefined)
           .children(
+            (showTrigger || open) && reportReadOutage(h, [result], open),
             showTrigger &&
               dialog
                 .trigger(h.button.class("kitchen-timer-trigger"))

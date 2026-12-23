@@ -8,12 +8,20 @@ import {
   SeriesValidationUnavailable,
 } from "../calendar/load-series-validator.ts";
 import { CalendarApi } from "../services/api.ts";
-import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
+import {
+  permanentReadError,
+  readFailureKind,
+  readFailureKindFields,
+  retryFailedRead,
+} from "./retry-failed-read.ts";
 
 export class CalendarReadFailed extends Schema.TaggedError<
   CalendarReadFailed,
   { readonly brand: unique symbol }
->()("CalendarReadFailed", { permanent: Schema.optionalKey(Schema.Boolean) }) {}
+>()("CalendarReadFailed", {
+  ...readFailureKindFields,
+  permanent: Schema.optionalKey(Schema.Boolean),
+}) {}
 
 export class ListCalendars extends Query.Service<ListCalendars>()("calendar/ListCalendars", {
   success: Schema.Array(StoredCalendar),
@@ -27,7 +35,7 @@ export class ListCalendars extends Query.Service<ListCalendars>()("calendar/List
       (api) => () =>
         api.calendars.list().pipe(
           Effect.timeout("30 seconds"),
-          Effect.mapError(() => new CalendarReadFailed()),
+          Effect.mapError((error) => new CalendarReadFailed(readFailureKind(error))),
         ),
     ),
   );
@@ -51,7 +59,11 @@ export class ListEventOccurrences extends Query.Service<ListEventOccurrences>()(
       return api.events.occurrences({ query }).pipe(
         Effect.timeout("30 seconds"),
         Effect.mapError(
-          (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+          (error) =>
+            new CalendarReadFailed({
+              ...readFailureKind(error),
+              permanent: permanentReadError(error),
+            }),
         ),
       );
     }),
@@ -73,7 +85,11 @@ export class GetStoredEvent extends Query.Service<GetStoredEvent>()("calendar/Ge
         api.events.get({ params }).pipe(
           Effect.timeout("30 seconds"),
           Effect.mapError(
-            (error) => new CalendarReadFailed({ permanent: permanentReadError(error) }),
+            (error) =>
+              new CalendarReadFailed({
+                ...readFailureKind(error),
+                permanent: permanentReadError(error),
+              }),
           ),
         ),
     ),

@@ -155,3 +155,41 @@ it.effect("drops the previous person's counts while a reused ID is loading", () 
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(TestHost.layer())),
 );
+
+it.effect("does not recover an evicted member’s old counts on a failed revisit", () =>
+  Effect.gen(function* () {
+    let outage = false;
+
+    const layer = streakReads((query) =>
+      outage
+        ? Effect.fail(new BoardReadFailed({ unreachable: true }))
+        : Effect.succeed(streakSnapshot(query)),
+    );
+
+    const original = {
+      day: "2026-12-01",
+      timeZone: "UTC",
+      target: TaskStreakAudience.Personal({ memberId: "ada", version: "1" }),
+    };
+
+    const qualified = Locator.text("Qualified", { exact: true });
+    const error = Locator.text("Couldn’t load chore streaks.", { exact: true });
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(TaskStreaksNoDeps, original);
+
+      yield* play.expect(qualified).toExist();
+      outage = true;
+      play.root.setProps({
+        ...original,
+        target: TaskStreakAudience.Personal({ memberId: "max", version: "1" }),
+      });
+      yield* play.expect(error).toExist();
+      yield* play.expect(qualified).toBeAbsent();
+      yield* TestClock.adjust(0);
+      play.root.setProps(original);
+      yield* play.expect(error).toExist();
+      yield* play.expect(qualified).toBeAbsent();
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(TestHost.layer())),
+);

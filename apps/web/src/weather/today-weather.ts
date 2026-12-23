@@ -1,3 +1,5 @@
+import { reportReadOutage } from "#components/read-outage-notice";
+import { shownReadValue } from "#domain/read-outage";
 import { GetWeather } from "#queries/weather";
 import { UtcDateTime } from "@fridgedoor/calendar/model";
 import { WeatherSettings, type WeatherCode } from "@fridgedoor/domain/weather";
@@ -106,12 +108,11 @@ export const TodayWeather = Html.component({
   view: (h, expiredAt) => {
     const result = h.queries.weather;
 
-    if (!AsyncResult.isSuccess(result)) return View.text("");
-
-    const reading = result.value;
+    const reading = shownReadValue(result);
     const { version, locale, now } = h.props;
 
-    if (reading.version !== version || !("fetchedAt" in reading)) return View.text("");
+    if (reading === undefined || reading.version !== version || !("fetchedAt" in reading))
+      return View.text("");
 
     const instant = Temporal.Instant.from(now);
 
@@ -138,6 +139,7 @@ export const TodayWeather = Html.component({
       .attr("role", "group")
       .attr("aria-label", "Weather")
       .children(
+        reportReadOutage(h, [result]),
         h.p
           .class("today-weather-conditions")
           .children(

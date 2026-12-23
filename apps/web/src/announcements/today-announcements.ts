@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ListAnnouncements } from "#queries/announcements";
 import {
@@ -7,7 +9,7 @@ import {
   AnnouncementPin,
   AnnouncementText,
 } from "@fridgedoor/domain/announcements";
-import { Effect, Layer, Match, Option, Predicate, Schema, Stream } from "effect";
+import { Effect, Layer, Match, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
@@ -148,9 +150,8 @@ const savedText = {
   Remove: "Announcement removed.",
 };
 
-const currentList = (
-  result: AsyncResult.AsyncResult<ReadonlyArray<Announcement>, "unavailable">,
-) => (AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined);
+const currentList = (result: AsyncResult.AsyncResult<ReadonlyArray<Announcement>, unknown>) =>
+  AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined;
 
 const selectedNote = (panel: typeof Panel.Type) => ("note" in panel ? panel.note : undefined);
 
@@ -385,7 +386,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
   ],
   view: (h, { panel, text, online, saving, retry, issue, status }) => {
     const result = h.queries.notes;
-    const cached = Option.getOrUndefined(AsyncResult.value(result));
+    const cached = shownReadValue(result);
     const notes = cached ?? [];
     const current = currentList(result);
     const pinned = notes.filter((note) => note.pinned);
@@ -405,7 +406,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
         latest?.version !== selected.version);
 
     const locked = saving || retry !== null;
-    const readFailed = AsyncResult.isFailure(result);
+    const readFailed = presentRead(result).state === "error";
     const showListTrigger = notes.length > 0 || readFailed;
 
     const reviewDisabled =
@@ -455,6 +456,7 @@ export const TodayAnnouncementsNoDeps = Html.component({
             "data-prevent-idle": panel !== null || saving ? "" : undefined,
           })
           .children(
+            (!hidden || panel !== null) && reportReadOutage(h, [result], panel !== null),
             !hidden &&
               h.header
                 .class("today-announcements-header")

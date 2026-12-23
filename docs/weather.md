@@ -96,10 +96,11 @@ and `client.weather.get()`. Schemas and attribution links are exported from
 `@fridgedoor/domain/weather`. Refetch settings and weather after a shared
 change signal, and use the version to discard weather from earlier settings.
 
-While displaying enabled weather, read again once a minute and on wake,
-including after an unavailable result or a failed request. The server reuses
-fresh readings. A forecast refresh does not publish a change event. Stop
-polling on `disabled` until a settings change or reconnection.
+While displaying enabled weather, read again once a minute and on wake.
+Retry a failed request after five seconds while the widget is open. Keep the
+minute interval when the server returns an unavailable forecast. The server
+reuses fresh readings. A forecast refresh does not publish a change event.
+Stop polling on `disabled` until a settings change or reconnection.
 
 ## Attribution for displays
 

@@ -110,7 +110,7 @@ it.effect("keeps a conflict visible through an unrelated refresh and a failed re
     scene.loadFailed("notes", "unavailable");
     scene.expect(alert).toHaveText(/changed elsewhere/);
     scene.expect(currentText).toExist();
-    scene.expect(Locator.text("Announcements may be out of date.")).toExist();
+    scene.expect(Locator.text("Announcements may be out of date.")).toBeAbsent();
     scene.expect(review).toHaveAttribute("aria-disabled", "true");
     scene.expect(save).toHaveAttribute("aria-disabled", "true");
 

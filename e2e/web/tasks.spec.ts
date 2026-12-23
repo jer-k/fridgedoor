@@ -341,8 +341,12 @@ test.describe("task board read recovery", () => {
       const allowReads = await failTaskOccurrenceReads(page, `${emptyHousehold}/api`);
 
       await addHouseholdMember(request, emptyHousehold);
-      const error = page.getByText("The task board couldn’t load.", { exact: true });
-      await expect(error).toBeAttached();
+
+      const notice = page
+        .getByRole("status", { includeHidden: true })
+        .filter({ hasText: "Last updated" });
+
+      await expect(notice).toBeAttached();
       await expect(input).toHaveValue("Unsaved draft");
 
       await allowReads();
@@ -350,7 +354,7 @@ test.describe("task board read recovery", () => {
       await expect(
         page.getByRole("button", { name: task.title, exact: true, includeHidden: true }),
       ).toBeVisible();
-      await expect(error).toHaveCount(0);
+      await expect(notice).toHaveCount(0);
       await expect(input).toHaveValue("Unsaved draft");
     });
   }
@@ -1783,9 +1787,10 @@ test("keeps streaks in step with a routine and peer Undo at narrow widths @pg", 
     await request.post(origin + "/api/members", { data: { ...member, id: "ben", name: "Ben" } }),
   ).toBeOK();
   const panel = page.getByRole("group", { name: "Household streaks" });
-  await panel.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+  await expect(panel.getByText(member.name)).toBeVisible();
+  await page.getByRole("button", { name: "Retry", exact: true }).press("Enter");
   await expect(household).toBeVisible();
-  await expect(panel).toBeFocused();
+  await expect(page.getByRole("main")).toBeFocused();
   await expect(household.getByText("Not yet", { exact: true })).toHaveCount(2);
 });
 

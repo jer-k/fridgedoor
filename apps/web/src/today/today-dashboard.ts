@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { ZoneReview, RejectedZone, zoneReviewBlocked } from "#domain/zone-review";
 import { SetPreparationCompletion } from "#components/preparation-items";
@@ -136,6 +138,8 @@ const Message = UiSchema.TaggedEnum({
   ClickedRetry: {},
   ClickedMembersRetry: {},
   ClickedChoresRetry: {},
+  ClickedDinnerRetry: {},
+  ClickedCountdownRetry: {},
   FinishedMembersRetry: {},
   ToggledChore: {
     timeZone: Schema.String,
@@ -164,13 +168,25 @@ const Message = UiSchema.TaggedEnum({
 });
 
 export class RefreshToday extends Command.Service<RefreshToday>()("today/RefreshToday", {
-  args: { area: Schema.Literals(["all", "calendar", "chores", "members", "dinner", "weather"]) },
+  args: {
+    area: Schema.Literals([
+      "all",
+      "calendar",
+      "chores",
+      "members",
+      "dinner",
+      "weather",
+      "countdowns",
+    ]),
+  },
   invalidates: ({ area }) => {
     if (area === "members") return [ListMembers];
 
     if (area === "chores") return [ListTaskOccurrences];
 
     if (area === "dinner") return [GetDinnerDay];
+
+    if (area === "countdowns") return [ListCountdowns];
 
     if (area === "weather") return [GetWeatherSettings];
 
@@ -282,20 +298,24 @@ function upcomingDeparture(
     readonly departures: AsyncResult.AsyncResult<ReadonlyArray<typeof Departure.Type>, unknown>;
   },
 ) {
+  const calendarList = shownReadValue(calendars);
+  const membersList = shownReadValue(members);
+  const departuresList = shownReadValue(departures);
+
   if (
     now === null ||
-    !AsyncResult.isSuccess(calendars) ||
-    !AsyncResult.isSuccess(members) ||
-    !AsyncResult.isSuccess(departures) ||
-    (memberId !== undefined && !hasMember(members.value, memberId))
+    calendarList === undefined ||
+    membersList === undefined ||
+    departuresList === undefined ||
+    (memberId !== undefined && !hasMember(membersList, memberId))
   )
     return undefined;
 
-  const owners = new Map(calendars.value.map(({ value, ownerId }) => [value.id, ownerId]));
-  const roster = new Set(members.value.map(({ id }) => id));
+  const owners = new Map(calendarList.map(({ value, ownerId }) => [value.id, ownerId]));
+  const roster = new Set(membersList.map(({ id }) => id));
   const instant = Date.parse(now);
 
-  return departures.value.find(
+  return departuresList.find(
     ({ departureInstant, occurrence }) =>
       Date.parse(departureInstant) > instant &&
       matchesCalendarOwner(owners.get(occurrence.event.calendarId), memberId, (id) =>
@@ -339,20 +359,24 @@ function todayCalendar(
     readonly occurrences: AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown>;
   },
 ) {
+  const calendarList = shownReadValue(calendars);
+  const membersList = shownReadValue(members);
+  const items = shownReadValue(occurrences);
+
   if (
     now === null ||
-    !AsyncResult.isSuccess(calendars) ||
-    !AsyncResult.isSuccess(members) ||
-    !AsyncResult.isSuccess(occurrences)
+    calendarList === undefined ||
+    membersList === undefined ||
+    items === undefined
   )
     return null;
 
   const { timeZone, density, memberId, widgets } = props;
   const range = todayRange(now, timeZone);
-  const rosterById = new Map(members.value.map((member) => [member.id, member]));
-  const calendarsById = new Map(calendars.value.map((calendar) => [calendar.value.id, calendar]));
+  const rosterById = new Map(membersList.map((member) => [member.id, member]));
+  const calendarsById = new Map(calendarList.map((calendar) => [calendar.value.id, calendar]));
 
-  const visible = occurrences.value.filter(({ event }) => {
+  const visible = items.filter(({ event }) => {
     const ownerId = calendarsById.get(event.calendarId)?.ownerId;
 
     return matchesCalendarOwner(ownerId, memberId, (id) => rosterById.has(id));
@@ -381,8 +405,8 @@ function todayCalendar(
     range,
     rosterById,
     calendarsById,
-    calendars: calendars.value,
-    members: members.value,
+    calendars: calendarList,
+    members: membersList,
     all,
     hero,
     agenda: widgetShown(widgets, "agenda") ? agenda : [],
@@ -578,6 +602,8 @@ export const TodayDashboardNoDeps = Html.component({
           ),
     FinishedMembersRetry: ($) => $.evolve({ retryingMembers: false }),
     ClickedChoresRetry: ($) => $.run(RefreshToday.make({ area: "chores" })),
+    ClickedDinnerRetry: ($) => $.run(RefreshToday.make({ area: "dinner" })),
+    ClickedCountdownRetry: ($) => $.run(RefreshToday.make({ area: "countdowns" })),
     ToggledChore: ($, { day, target, checked, observed, timeZone }) => {
       const result = $.queries.chores;
       const { pendingChores, choreError, rejectedChoreTimeZone } = $.model;
@@ -749,7 +775,7 @@ export const TodayDashboardNoDeps = Html.component({
     const memberId = h.props.memberId ?? null;
     const { calendars, members, occurrences, dinner, preparation } = h.queries;
     const chores = h.queries.chores;
-    const weatherSettings = AsyncResult.getOrElse(h.queries.weatherSettings, () => null);
+    const weatherSettings = shownReadValue(h.queries.weatherSettings);
     const range = now === null ? null : todayRange(now, timeZone);
     const day = range?.dates.from ?? null;
     const departure = upcomingDeparture(now, h.props.memberId, h.queries);
@@ -767,7 +793,7 @@ export const TodayDashboardNoDeps = Html.component({
         ? null
         : new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(date);
 
-    const roster = Option.getOrUndefined(AsyncResult.value(members));
+    const roster = shownReadValue(members);
 
     const observeChore = (target: TaskCompletionTarget, occurrence: VersionedTaskOccurrence) =>
       observeTaskCompletion(
@@ -799,7 +825,7 @@ export const TodayDashboardNoDeps = Html.component({
           .children(choreTimeZoneBlocked ? "Refresh time zone" : "Dismiss"),
       );
 
-    const choreRows = Option.getOrUndefined(AsyncResult.value(chores))?.map((occurrence) => ({
+    const choreRows = shownReadValue(chores)?.map((occurrence) => ({
       ...occurrence,
       slots: occurrence.slots.filter((slot) => showsChoreSlot(slot.memberId, memberId, roster)),
     }));
@@ -807,7 +833,7 @@ export const TodayDashboardNoDeps = Html.component({
     const overdue = overdueChoreRefresh && chores.waiting;
 
     const choreLoadError =
-      AsyncResult.isFailure(chores) || overdue
+      presentRead(chores).state === "error" || overdue
         ? h.div
             .key("chore-load-error")
             .class("today-chore-message")
@@ -886,9 +912,17 @@ export const TodayDashboardNoDeps = Html.component({
             taskBoardHref,
           });
 
-    const knownDinner = Option.getOrUndefined(AsyncResult.value(dinner));
+    const knownDinner = shownReadValue(dinner);
 
-    const tonight =
+    const retrySection = (label: string, retry: typeof Message.Type) =>
+      h.button.class("today-action").attr("type", "button").on("click", retry).children(label);
+
+    const failedSection = (label: string, action: string, retry: typeof Message.Type) =>
+      h.div
+        .class("today-feedback")
+        .children(h.p.attr("role", "alert").children(label), retrySection(action, retry));
+
+    const dinnerLink =
       now !== null &&
       day !== null &&
       h.a
@@ -908,21 +942,26 @@ export const TodayDashboardNoDeps = Html.component({
                     ? "Couldn’t load dinner"
                     : "Loading dinner…",
               ),
-            knownDinner && AsyncResult.isFailure(dinner) && h.small("Couldn’t refresh dinner"),
           ),
           h.span.class("today-tonight-link").children("Meal planner"),
         );
 
+    const tonight =
+      presentRead(dinner).state === "error"
+        ? h.div(dinnerLink, retrySection("Retry dinner", Message.ClickedDinnerRetry()))
+        : dinnerLink;
+
     const countdown =
       range !== null &&
-      NextCountdown(
-        h,
-        AsyncResult.getOrElse(h.queries.countdowns, () => []),
-        range.dates.from,
-        locale,
-      );
+      (presentRead(h.queries.countdowns).state === "error"
+        ? failedSection(
+            "Couldn’t load countdowns.",
+            "Retry countdowns",
+            Message.ClickedCountdownRetry(),
+          )
+        : NextCountdown(h, shownReadValue(h.queries.countdowns) ?? [], range.dates.from, locale));
 
-    const checklists = AsyncResult.getOrElse(preparation, () => []);
+    const checklists = shownReadValue(preparation) ?? [];
 
     const nextChecklist =
       departure === undefined ? undefined : preparationForDeparture(departure, checklists);
@@ -942,7 +981,7 @@ export const TodayDashboardNoDeps = Html.component({
     const preparationFailed =
       AsyncResult.isFailure(preparation) || AsyncResult.isFailure(h.queries.departures);
 
-    const currentChecklist = isUpcoming && !preparationFailed ? nextChecklist : undefined;
+    const currentChecklist = isUpcoming ? nextChecklist : undefined;
 
     const missingPreparation = () => {
       if (now === null || range === null || displayedDeparture === undefined) return "loading";
@@ -965,9 +1004,18 @@ export const TodayDashboardNoDeps = Html.component({
             departure: displayedDeparture,
             zoneReview: h.props.zoneReview,
             checklist: currentChecklist,
+            preparationReadOnly: preparationFailed,
             displayedChecklist,
             isUpcoming,
             preparationMissing: currentChecklist === undefined ? missingPreparation() : undefined,
+            preparationFeedback:
+              displayedChecklist === undefined && presentRead(preparation).state === "error"
+                ? failedSection(
+                    "Couldn’t load preparation.",
+                    "Retry preparation",
+                    Message.ClickedRetry(),
+                  )
+                : null,
             preparationWaiting,
             now,
             locale,
@@ -983,7 +1031,9 @@ export const TodayDashboardNoDeps = Html.component({
                   }),
             onClosed: Message.ClosedPreparation(),
           })
-        : null;
+        : presentRead(h.queries.departures).state === "error"
+          ? failedSection("Couldn’t load departures.", "Retry departures", Message.ClickedRetry())
+          : null;
 
     const withTonight = (agenda: View.Content<typeof Message.Type>) =>
       h.div.class("today-agenda-stack").children(departureCard, tonight, countdown, agenda);
@@ -997,7 +1047,13 @@ export const TodayDashboardNoDeps = Html.component({
         .children(withTonight(agenda), choresWidget);
 
     const calendar = () => {
-      if (AsyncResult.isFailure(members)) {
+      if (
+        presentRead(members).state === "error" ||
+        (AsyncResult.isFailure(members) &&
+          memberId !== null &&
+          roster !== undefined &&
+          !hasMember(roster, memberId))
+      ) {
         const feedback = h.div.class("today-feedback").children(
           h.p.attr("role", "alert").children("Couldn’t load household members."),
           h.button
@@ -1020,7 +1076,7 @@ export const TodayDashboardNoDeps = Html.component({
         };
       }
 
-      if (AsyncResult.isFailure(occurrences) || AsyncResult.isFailure(calendars)) {
+      if (presentRead(occurrences).state === "error" || presentRead(calendars).state === "error") {
         return {
           feedback: h.div
             .class("today-feedback")
@@ -1167,6 +1223,40 @@ export const TodayDashboardNoDeps = Html.component({
     };
 
     const schedule = calendar();
+
+    const shownWidget = (id: typeof TodayWidgetId.Type) =>
+      !loadingLayout && (widgets === undefined || widgetShown(widgets, id));
+
+    const outage = reportReadOutage(
+      h,
+      [
+        ...(roster !== undefined ? [members] : []),
+        ...(!loadingLayout &&
+        (widgets === undefined || shownWidget("weather")) &&
+        weatherSettings?.location != null &&
+        weatherSettings.canConfigure
+          ? [h.queries.weatherSettings]
+          : []),
+        ...(schedule.agenda !== undefined && (shownWidget("agenda") || shownWidget("up-next"))
+          ? [calendars, occurrences]
+          : []),
+        ...(shownWidget("departure") && departure !== undefined
+          ? [calendars, h.queries.departures]
+          : []),
+        ...(shownWidget("departure") &&
+        departureCard &&
+        displayedChecklist !== undefined &&
+        nextChecklist !== undefined
+          ? [preparation]
+          : []),
+        ...(shownWidget("chores") && !schedule.blockedMember ? [chores] : []),
+        ...(shownWidget("tonight") ? [dinner] : []),
+        ...(shownWidget("countdown") && countdown ? [h.queries.countdowns] : []),
+      ],
+      (shownWidget("chores") && choreRows !== undefined && !AsyncResult.isSuccess(chores)) ||
+        (displayedChecklist !== undefined && preparationFailed),
+    );
+
     const agenda = schedule.feedback ?? schedule.loading ?? schedule.agenda;
 
     const weather =
@@ -1221,6 +1311,7 @@ export const TodayDashboardNoDeps = Html.component({
       })
       .attr("data-prevent-idle", pendingChores.length > 0 ? "" : undefined)
       .children(
+        outage,
         h.header.class("today-overview").children(
           h.div.class("today-overview-copy").children(
             h.h1

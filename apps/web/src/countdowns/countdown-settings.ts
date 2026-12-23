@@ -1,3 +1,5 @@
+import { presentRead, shownReadValue } from "#domain/read-outage";
+import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
 import { SectionHeader } from "#components/section-header";
 import { ListCountdowns } from "#queries/countdowns";
@@ -437,7 +439,7 @@ export const CountdownSettingsNoDeps = Html.component({
   view: (h, { draft, status }) => {
     const { countdowns } = h.queries;
     const { locale } = h.props;
-    const rows = AsyncResult.getOrElse(countdowns, () => []);
+    const rows = shownReadValue(countdowns) ?? [];
     const titleId = h.id("countdowns-title");
     const addId = h.id("add-countdown");
     const popupId = countdownEditorId(h);
@@ -446,6 +448,7 @@ export const CountdownSettingsNoDeps = Html.component({
       .class("settings-panel countdown-settings")
       .attr("aria-labelledby", titleId)
       .children(
+        reportReadOutage(h, [countdowns], rows.length > 0),
         SectionHeader(h, {
           title: "Countdowns",
           level: 2,
@@ -459,7 +462,7 @@ export const CountdownSettingsNoDeps = Html.component({
         }),
         AsyncResult.isInitial(countdowns) &&
           h.p.attr("role", "status").children("Loading countdowns…"),
-        AsyncResult.isFailure(countdowns) &&
+        presentRead(countdowns).state === "error" &&
           h.div.children(
             h.p.class("editor-error").attr("role", "alert").children("Couldn’t load countdowns."),
             h.button
@@ -468,7 +471,7 @@ export const CountdownSettingsNoDeps = Html.component({
               .on("click", Message.ClickedReload())
               .children("Reload countdowns"),
           ),
-        AsyncResult.isSuccess(countdowns) && rows.length === 0 && h.p("No countdowns yet."),
+        shownReadValue(countdowns) !== undefined && rows.length === 0 && h.p("No countdowns yet."),
         rows.length > 0 &&
           h.ul.class("countdown-list").children(
             rows.map((row) =>
@@ -484,7 +487,8 @@ export const CountdownSettingsNoDeps = Html.component({
                         .key(mode)
                         .id(triggerId)
                         .class(mode === "Delete" ? "editor-button editor-danger" : "editor-button")
-                        .attr("aria-label", `${mode} ${row.name}`),
+                        .attr("aria-label", `${mode} ${row.name}`)
+                        .disabled(!AsyncResult.isSuccess(countdowns)),
                       onPress: Message.OpenedRow({ id: row.id, mode, triggerId }),
                     }).children(mode);
                   }),

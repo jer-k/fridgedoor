@@ -342,3 +342,22 @@ it.effect("rebases only edits made after a lost create and a peer update", () =>
       .loaded("currentMeal", { ...updatedBeanTacos, portions: 2 });
   }),
 );
+
+it.effect("keeps the unsaved recipe draft through a list failure and recovery", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(MealsPageNoDeps, props);
+
+    story
+      .loaded("days", [])
+      .loaded("meals", [beanTacos])
+      .send(Message.OpenedNewMeal({ mealId: "fresh", triggerId: "new-meal" }))
+      .send(changedField("name", "An unsaved recipe"));
+
+    const draft = story.model.draft;
+
+    story.loadFailed("meals", new DinnerReadFailed({ unreachable: true }));
+    expect(story.model.draft).toEqual(draft);
+    story.loaded("meals", [updatedBeanTacos]);
+    expect(story.model.draft).toEqual(draft);
+  }),
+);

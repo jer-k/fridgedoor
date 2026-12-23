@@ -2,7 +2,7 @@ import { KitchenTimerList } from "@fridgedoor/domain/kitchen-timers";
 import { Clock, Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { KitchenTimersApi } from "../services/api.ts";
-import { retryFailedRead } from "./retry-failed-read.ts";
+import { readFailureKind, retryFailedRead } from "./retry-failed-read.ts";
 
 export const monotonicMillis = Clock.monotonicTimeNanos.pipe(
   Effect.map((nanos) => Number(nanos) / 1_000_000),
@@ -21,7 +21,10 @@ export class ListKitchenTimers extends Query.Service<ListKitchenTimers>()(
   "kitchen-timers/ListKitchenTimers",
   {
     success: TimedKitchenTimerList,
-    error: Schema.Literal("unavailable"),
+    error: Schema.Union([
+      Schema.Literal("unavailable"),
+      Schema.Struct({ unreachable: Schema.Literal(true) }),
+    ]),
     staleTime: 0,
     refetchInterval: retryFailedRead,
     idleTimeToLive: 0,
@@ -37,7 +40,13 @@ export class ListKitchenTimers extends Query.Service<ListKitchenTimers>()(
           const receivedAtMs = yield* monotonicMillis;
 
           return { ...list, sampledAtMs: (requestedAtMs + receivedAtMs) / 2, receivedAtMs };
-        }).pipe(Effect.mapError(() => "unavailable" as const)),
+        }).pipe(
+          Effect.mapError((error) =>
+            readFailureKind(error).unreachable === true
+              ? { unreachable: true as const }
+              : ("unavailable" as const),
+          ),
+        ),
     ),
   );
 }

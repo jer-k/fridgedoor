@@ -11,12 +11,20 @@ import {
 } from "@fridgedoor/domain/tasks";
 import { Effect, Schema } from "effect";
 import { TasksApi } from "../services/api.ts";
-import { permanentReadError, retryFailedRead } from "./retry-failed-read.ts";
+import {
+  permanentReadError,
+  readFailureKind,
+  readFailureKindFields,
+  retryFailedRead,
+} from "./retry-failed-read.ts";
 
 export class BoardReadFailed extends Schema.TaggedError<
   BoardReadFailed,
   { readonly brand: unique symbol }
->()("BoardReadFailed", { permanent: Schema.optionalKey(Schema.Boolean) }) {}
+>()("BoardReadFailed", {
+  ...readFailureKindFields,
+  permanent: Schema.optionalKey(Schema.Boolean),
+}) {}
 
 export class ListTaskViews extends Query.Service<ListTaskViews>()("tasks/ListTaskViews", {
   success: Schema.Array(TaskView),
@@ -30,7 +38,7 @@ export class ListTaskViews extends Query.Service<ListTaskViews>()("tasks/ListTas
       (api) => () =>
         api.taskViews.list().pipe(
           Effect.timeout("30 seconds"),
-          Effect.mapError(() => new BoardReadFailed()),
+          Effect.mapError((error) => new BoardReadFailed(readFailureKind(error))),
         ),
     ),
   );
@@ -48,7 +56,7 @@ export class ListTasks extends Query.Service<ListTasks>()("tasks/ListTasks", {
       (api) => () =>
         api.tasks.list().pipe(
           Effect.timeout("30 seconds"),
-          Effect.mapError(() => new BoardReadFailed()),
+          Effect.mapError((error) => new BoardReadFailed(readFailureKind(error))),
         ),
     ),
   );
@@ -72,7 +80,11 @@ export class ListTaskOccurrences extends Query.Service<ListTaskOccurrences>()(
           api.tasks.occurrences({ query }).pipe(
             Effect.timeout("8 seconds"),
             Effect.mapError(
-              (error) => new BoardReadFailed({ permanent: permanentReadError(error) }),
+              (error) =>
+                new BoardReadFailed({
+                  ...readFailureKind(error),
+                  permanent: permanentReadError(error),
+                }),
             ),
           ),
     ),
@@ -94,7 +106,11 @@ export class GetTaskRoutine extends Query.Service<GetTaskRoutine>()("tasks/GetTa
           api.tasks.routine({ query }).pipe(
             Effect.timeout("30 seconds"),
             Effect.mapError(
-              (error) => new BoardReadFailed({ permanent: permanentReadError(error) }),
+              (error) =>
+                new BoardReadFailed({
+                  ...readFailureKind(error),
+                  permanent: permanentReadError(error),
+                }),
             ),
           ),
     ),
@@ -122,7 +138,11 @@ export class ReadTaskStreaks extends Query.Service<ReadTaskStreaks>()("tasks/Rea
           tasks.streaks({ query }).pipe(
             Effect.timeout("8 seconds"),
             Effect.mapError(
-              (error) => new BoardReadFailed({ permanent: permanentReadError(error) }),
+              (error) =>
+                new BoardReadFailed({
+                  ...readFailureKind(error),
+                  permanent: permanentReadError(error),
+                }),
             ),
           ),
     ),

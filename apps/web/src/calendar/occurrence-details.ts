@@ -1,9 +1,14 @@
+import { isTransientRead, shownReadValue } from "#domain/read-outage";
 import type { Occurrence } from "@fridgedoor/calendar/model";
 import { AsyncResult } from "effect/reactivity";
 import type { Html } from "effect/ui/html";
 import { calendarDayRange, occurrencesOnDay } from "#domain/day-range";
 
 type OccurrenceRead = AsyncResult.AsyncResult<ReadonlyArray<Occurrence>, unknown> | undefined;
+
+/** A permanent read failure can no longer support an open occurrence snapshot. */
+export const isFinalOccurrenceFailure = (result: OccurrenceRead) =>
+  result !== undefined && AsyncResult.isFailure(result) && !isTransientRead(result);
 
 /** An empty settled result is distinct from a result that is still loading or failed. */
 export function settledOccurrences(result: OccurrenceRead) {
@@ -47,7 +52,7 @@ export function scheduleStatus<M>(
   result: OccurrenceRead,
   retry: M,
 ) {
-  if (result && AsyncResult.isSuccess(result)) return null;
+  if (result && shownReadValue(result) !== undefined) return null;
 
   return {
     title: `Schedule for ${dateLabel}`,
