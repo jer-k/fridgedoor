@@ -106,6 +106,7 @@ const exampleProps = Schema.Struct({
   refuses: Schema.optional(Schema.Boolean),
   narrow: Schema.optional(Schema.Boolean),
   rtl: Schema.optional(Schema.Boolean),
+  quiet: Schema.optional(Schema.Boolean),
 });
 
 export const ChipsExample = Html.component({
@@ -126,7 +127,9 @@ export const ChipsExample = Html.component({
       }),
   },
   view: (h, model) => {
-    const { set, label, multiple, list, error, disabled, disabledValue, narrow, rtl } = h.props;
+    const { set, label, multiple, list, error, disabled, disabledValue, narrow, rtl, quiet } =
+      h.props;
+
     const values = model.picked ?? h.props.values;
 
     const options = sets[set].map((option): ChipOption<string> =>
@@ -143,7 +146,7 @@ export const ChipsExample = Html.component({
           })
         : Chips(h, {
             ...name,
-            value: values[0] ?? "",
+            value: values[0] ?? null,
             options,
             onSelect: (next) => Message.PickedChips({ values: [next] }),
           });
@@ -180,7 +183,8 @@ export const ChipsExample = Html.component({
       .attr("dir", rtl === true ? "rtl" : "ltr")
       .children(
         h.div.class(narrow === true ? "fd-showcase-narrow" : "").children(control),
-        h.output(`Picked: ${values.join(", ") || "nothing"}. Picks: ${model.asked}`),
+        quiet !== true &&
+          h.output(`Picked: ${values.join(", ") || "nothing"}. Picks: ${model.asked}`),
       );
   },
 });
@@ -230,7 +234,7 @@ export const ChipsShowcase = Html.component({
       h.div
         .key(key)
         .class("fd-showcase-row")
-        .children(ChipsExample(h, { key, props: chipsExamples[key].props }));
+        .children(ChipsExample(h, { key, props: { ...chipsExamples[key].props, quiet: true } }));
 
     return h.div
       .class("fd-showcase")

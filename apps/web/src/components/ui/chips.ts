@@ -55,8 +55,8 @@ export type ChipsName =
  * styles: each chip sizes itself to its label, and the set wraps.
  */
 export type ChipsOptions<M, Value extends string> = ChipsName & {
-  /** The picked option. The caller owns it. */
-  readonly value: NoInfer<Value>;
+  /** The picked option, or `null` when nobody has picked yet. The caller owns it. */
+  readonly value: NoInfer<Value> | null;
   /** The choices, in reading and keyboard order. */
   readonly options: ReadonlyArray<ChipOption<Value>>;
   /** Maps a pick to a message. The pick moves only when `value` does. */
@@ -87,7 +87,7 @@ type ChipState = {
 
 const look = ({ picked, disabled, invalid }: ChipState) => {
   if (disabled) {
-    return picked ? "border-muted bg-muted text-surface" : "border-line bg-surface text-muted";
+    return `text-muted ${picked ? "border-control bg-fill-hover" : "border-line bg-surface"}`;
   }
 
   if (picked) {
@@ -120,7 +120,9 @@ const contents = <M, Value extends string>(
       Avatar(h, { name: avatar.name, color: avatar.color, size: "small", decorative: true }),
     icon !== undefined && Icon(h, { icon }),
     h.span
-      .class(`min-w-0 text-center ${wrapping(label)}`)
+      .class(
+        `min-w-0 ${avatar === undefined && icon === undefined ? "text-center" : "text-start"} ${wrapping(label)}`,
+      )
       .attr("dir", "auto")
       .children(label),
   ]);
