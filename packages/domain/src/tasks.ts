@@ -152,7 +152,10 @@ export const VersionedTaskOccurrence = Schema.Struct({
 /** Decoded occurrence with the observed task and canonical slot revisions. */
 export type VersionedTaskOccurrence = typeof VersionedTaskOccurrence.Type;
 
-/** Half-open instant range and read zone. The optional member filter accepts up to 200 IDs. */
+/**
+ * Half-open instant range and read zone, optionally filtered by up to 200 member IDs.
+ * Use calendar with local midnight bounds to read scheduled slots by due date.
+ */
 export const TaskOccurrenceQuery = OccurrenceQuery.mapFields((fields) => ({
   ...Struct.omit(fields, ["calendars"]),
   projection: Schema.optionalKey(Schema.Literal("calendar")),

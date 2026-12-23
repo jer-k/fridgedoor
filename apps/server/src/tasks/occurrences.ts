@@ -372,21 +372,21 @@ function projectOccurrence(
   )
     return undefined;
 
-  if (carry) {
+  if (scheduled) {
     const today = dayOf(now, timeZone);
     visible = visible.filter((_, i) => {
       const row = rows[i];
 
       return row === undefined
         ? current
-        : dayOf(Temporal.Instant.from(row.at), timeZone).equals(today);
+        : !carry || dayOf(Temporal.Instant.from(row.at), timeZone).equals(today);
     });
 
     if (visible.length === 0) return undefined;
-  } else if (!scheduled && isRepeating(task.schedule)) {
+  } else if (isRepeating(task.schedule)) {
     if (part !== null && !earlier(range.from, partBoundary(day, timeZone, partOfDayEndHour[part])))
       return undefined;
-  } else if (!scheduled) {
+  } else {
     const pending =
       current && rows.includes(undefined) && (dueAt === null || earlier(dueAt, range.to));
 

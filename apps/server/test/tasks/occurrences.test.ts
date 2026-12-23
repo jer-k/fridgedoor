@@ -107,6 +107,52 @@ describe("task occurrences", () => {
     );
   });
 
+  it("never invents open slots when assignees or day parts change after a cycle closes", () => {
+    const start = "2026-01-05";
+    const query = { ...range(start), projection: "calendar" as const };
+    const now = "2026-01-07T10:00Z";
+    const closed = { ...done(start, now), slot: "ada", cycle_finished: 1 };
+    const schedule = AfterCompletionSchedule.make({ start, everyDays: 7 });
+    const added = task({ schedule, assignees: ["ada", "sam"] });
+    const [row] = occurrences(added, query, now, [closed]);
+
+    assert.deepEqual(
+      row?.slots.map((slot) => slot.memberId),
+      ["ada"],
+    );
+    assert.deepEqual(occurrences(added, query, now, [closed], ["sam"]), []);
+    assert.deepEqual(occurrences(task({ schedule, assignees: ["sam"] }), query, now, [closed]), []);
+    assert.deepEqual(
+      occurrences(task({ schedule, assignees: ["ada"], partsOfDay: ["evening"] }), query, now, [
+        closed,
+      ]),
+      [],
+    );
+  });
+
+  it("uses local midnight bounds across DST for timed recurring chores with day parts", () => {
+    const zone = "America/New_York";
+    const now = "2026-03-10T15:00Z";
+
+    const schedule = RepeatingSchedule.make({
+      start: ZonedValue.make({ value: "2026-03-08T04:30:00", timeZone: "UTC" }),
+      rrule: { freq: "DAILY", count: 2 },
+    });
+
+    const series = task({ schedule, partsOfDay: ["evening"] });
+
+    const on = (day: string) =>
+      occurrences(series, { ...range(day, zone), projection: "calendar" as const }, now);
+
+    assert.deepEqual(
+      on("2026-03-07").map((row) => [row.day, row.partOfDay, row.slots[0]?.status]),
+      [["2026-03-07", "evening", "missed"]],
+    );
+    assert.deepEqual(on("2026-03-08"), []);
+    assert.equal(on("2026-03-09")[0]?.dueInstant, "2026-03-09T04:30:00Z");
+    assert.deepEqual(on("2026-03-10"), []);
+  });
+
   it("carries anytime tasks as shared slots until finished and shows the completion in its own range", () => {
     const anytime = task();
     const now = "2026-01-08T13:00:00Z";

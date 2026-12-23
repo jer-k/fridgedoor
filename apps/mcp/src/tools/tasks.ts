@@ -49,7 +49,7 @@ export const taskTools = [
       timeZone: boardTimeZone,
       members: "Optional member filter of up to 200 IDs.",
       projection:
-        "Use calendar for dated chores by due date, including completed slots. A range containing now also returns earlier unfinished or finished-today slots with their original day. Omit for the task board.",
+        "Use calendar with local midnight bounds in timeZone for chores by due date, including completed slots. A range containing now also returns earlier unfinished or finished-today slots with their original day. Omit for the task board.",
     },
     output: "occurrences",
   }),
