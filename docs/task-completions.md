@@ -111,7 +111,7 @@ checking off a chore and undoing that change.
 
 ## Scheduled chores on Calendar
 
-In Calendar’s Agenda, Day or Week, turn on **Show chores** to see scheduled
+In Calendar’s Agenda, Day, Week or Month, turn on **Show chores** to see scheduled
 chores alongside appointments. The choice stays in the Calendar URL
 (`chores=show`). Each personal checkbox shows whose slot it changes.
 Shared chores have one checkbox. Selecting one of the assignees gives
@@ -132,6 +132,12 @@ Week counts each slot once on its scheduled date. If that date is before the
 visible range, overdue work appears once under **Carried forward** on Today.
 Changing between three and seven days can move that same slot between its
 scheduled date and Today without increasing the count.
+
+Month shows the number done over the total scheduled for each date.
+Shared chores count once. Each person and day part with a separate
+checkbox counts separately. Missed and skipped chores stay in the
+total. Overdue work counts only on its original date. Open a date in
+Agenda to see its chores and check them off or undo them.
 
 Add `projection=calendar` to `GET /api/task-occurrences` for a schedule.
 Pass the selected dates as a half-open interval from local midnight to

@@ -1,3 +1,4 @@
+import { ListTaskOccurrences } from "#queries/task-board";
 import { GetEventReminderException } from "#queries/event-reminder-exception";
 import { SaveException } from "../../src/calendar/event-reminder-exception-editor.ts";
 import { HouseholdChanges } from "../../src/services/household-changes.ts";
@@ -33,6 +34,7 @@ import { allDay, timed } from "../today/today-fixtures.ts";
 const MonthViewNoDeps = EditableMonthViewNoDeps.pipe(
   Component.provide(
     Layer.mergeAll(
+      ListTaskOccurrences.toLayer(() => Effect.die("Unexpected chore read")),
       GetStoredEvent.toLayer(() => Effect.fail(new CalendarReadFailed())),
       GetDeparturePreparation.toLayer(() =>
         Effect.succeed(PreparationUnavailable.make({ reason: "noTravel" })),

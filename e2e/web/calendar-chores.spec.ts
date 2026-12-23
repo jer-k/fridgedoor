@@ -1003,3 +1003,77 @@ test("keeps a folded chore retry focused while the calendar list is still loadin
   await page.keyboard.press("Enter");
   await expect(bins(page)).toBeEnabled();
 });
+
+test("counts scheduled slots in Month and opens the correct Agenda for a live update @phone @pg", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  const reads: URL[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/task-occurrences?")) reads.push(new URL(r.url()));
+  });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(url + "&calendarView=month");
+  const month = page.getByRole("region", { name: "Calendar month", exact: true });
+  const date = month.getByRole("button", { name: /March 14, 2032, 1 event/ });
+  await expect(date).toBeVisible();
+  expect(reads).toHaveLength(0);
+  const toggle = page.getByRole("switch", { name: "Show chores" });
+  await toggle.tap();
+  await expect(date).toHaveAccessibleDescription("0 of 5 chores done");
+  await expect(date).toContainText("0/5");
+  await expect(month.getByRole("button", { name: /March 15, 2032/ })).toHaveAccessibleDescription(
+    "",
+  );
+  expect(reads[0]?.searchParams.get("from")).toBe("2032-02-29T05:00:00Z");
+  expect(reads[0]?.searchParams.get("to")).toBe("2032-04-04T04:00:00Z");
+  await page.getByRole("radio", { name: "Sam", exact: true }).click();
+  const filtered = month.getByRole("button", { name: /March 14, 2032/ });
+  await expect(filtered).toHaveAccessibleDescription("0 of 3 chores done");
+  await filtered.press("Enter");
+  await expect(page.getByRole("radio", { name: "Agenda", exact: true })).toBeChecked();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByRole("checkbox")).toHaveCount(3);
+  await bins(page).tap();
+  await expect(bins(page)).toHaveAccessibleName(/Done by Sam/);
+  await page.getByRole("radio", { name: "Month", exact: true }).click();
+  await expect(filtered).toHaveAccessibleDescription("1 of 3 chores done");
+  const peer = await page.context().newPage();
+  await peer.goto(url + "&chores=show");
+  await expect(bins(peer)).toBeChecked();
+  await bins(peer).click();
+  await expect(filtered).toHaveAccessibleDescription("0 of 3 chores done");
+  await peer.close();
+  await page.getByRole("button", { name: "Next month" }).click();
+  await expect(filtered).toHaveCount(0);
+  await expect(month.getByText("0/3", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await expect(filtered).toHaveAccessibleDescription("0 of 3 chores done");
+  await toggle.tap();
+  await expect(filtered).toHaveAccessibleDescription("");
+});
+
+test("keeps the Month date and appointment available when chore counts fail @phone", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const url = await household(request, emptyHousehold);
+  await page.route("**/api/task-occurrences?*", (route) => route.abort());
+  await page.goto(url + "&calendarView=month&chores=show");
+  const month = page.getByRole("region", { name: "Calendar month", exact: true });
+  const retry = month.getByRole("button", { name: "Retry chores" });
+  const date = month.getByRole("button", { name: /March 14, 2032, 1 event/ });
+  await expect(retry).toBeVisible();
+  await expect(date).toBeEnabled();
+  await expect(date).toHaveAccessibleDescription("");
+  await page.unroute("**/api/task-occurrences?*");
+  await retry.press("Enter");
+  await expect(date).toHaveAccessibleDescription("0 of 5 chores done");
+  await expect(month).toBeFocused();
+  await date.tap();
+  await expect(page.getByText("Rehearsal", { exact: true })).toBeVisible();
+  await expect(bins(page)).toBeVisible();
+});

@@ -35,6 +35,10 @@ type MonthGridOptions<M> = View.Child.Options<MonthGridProps, MonthGridEvents, M
   /** Assign IDs to event buttons that open a dialog so the dialog can restore focus. */
   readonly detailTriggerId?: (day: string, occurrenceId: string) => string;
   readonly responsiveSchedule?: boolean;
+  /** Completed and scheduled chore slots, keyed by the local due date. */
+  readonly progress?:
+    | ReadonlyMap<string, { readonly done: number; readonly total: number }>
+    | undefined;
 };
 
 /** Draw the Orchard grid with optional parent-owned date focus and event dialog triggers. */
@@ -48,6 +52,7 @@ export function renderMonthGrid<M>(
     dayFocus,
     detailTriggerId,
     responsiveSchedule,
+    progress,
   }: MonthGridOptions<M>,
 ) {
   const { density, ...calendar } = props;
@@ -75,24 +80,39 @@ export function renderMonthGrid<M>(
             weekRow(h.div.key(key)).children(
               weekNumber?.part(h.div).children(weekNumber.label),
               days.map(
-                ({ day, dayCell, dayNumber, label, weekday, eventCount, events, overflow }) =>
-                  dayCell(h.div.key(day)).children(
-                    dayNumber(
-                      dayFocus?.day === day ? h.button.ref(dayFocus.ref) : h.button,
-                    ).children(
-                      responsiveSchedule &&
-                        h.span
-                          .class("fd-month-grid-date-weekday")
-                          .attr("aria-hidden", "true")
-                          .children(weekday),
-                      h.span.class("fd-month-grid-date").children(label),
-                      responsiveSchedule &&
-                        eventCount !== undefined &&
-                        h.span
-                          .class("fd-month-grid-date-count")
-                          .attr("aria-hidden", "true")
-                          .children(eventCount),
-                    ),
+                ({ day, dayCell, dayNumber, label, weekday, eventCount, events, overflow }) => {
+                  const count = progress?.get(day);
+
+                  return dayCell(h.div.key(day)).children(
+                    dayNumber(dayFocus?.day === day ? h.button.ref(dayFocus.ref) : h.button)
+                      .attr(
+                        "aria-description",
+                        count === undefined
+                          ? undefined
+                          : count.done +
+                              " of " +
+                              count.total +
+                              (count.total === 1 ? " chore done" : " chores done"),
+                      )
+                      .children(
+                        responsiveSchedule &&
+                          h.span
+                            .class("fd-month-grid-date-weekday")
+                            .attr("aria-hidden", "true")
+                            .children(weekday),
+                        h.span.class("fd-month-grid-date").children(label),
+                        responsiveSchedule &&
+                          eventCount !== undefined &&
+                          h.span
+                            .class("fd-month-grid-date-count")
+                            .attr("aria-hidden", "true")
+                            .children(eventCount),
+                        count !== undefined &&
+                          h.span
+                            .class("fd-month-grid-progress")
+                            .attr("aria-hidden", "true")
+                            .children(String(count.done), "/", h.wbr, String(count.total)),
+                      ),
                     events.map(
                       ({
                         key: eventKey,
@@ -130,7 +150,8 @@ export function renderMonthGrid<M>(
                           ),
                     ),
                     overflow?.trigger(h.button).children(overflow.label),
-                  ),
+                  );
+                },
               ),
             ),
           ),
@@ -142,9 +163,18 @@ export function renderMonthGrid<M>(
         .class("fd-month-schedule")
         .attrs({ "data-density": density })
         .children(
-          calendar.showEventCounts &&
-            calendar.occurrences.length > 0 &&
-            h.p.class("fd-month-grid-count-key").children("Events per day"),
+          progress !== undefined
+            ? h.div
+                .class("fd-month-grid-key")
+                .children(
+                  calendar.showEventCounts &&
+                    calendar.occurrences.length > 0 &&
+                    h.span.class("fd-month-grid-event-key").children("Events per day"),
+                  h.span.children("Chores done / total"),
+                )
+            : calendar.showEventCounts &&
+                calendar.occurrences.length > 0 &&
+                h.p.class("fd-month-grid-count-key").children("Events per day"),
           grid,
         )
     : grid;

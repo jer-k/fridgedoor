@@ -664,7 +664,7 @@ export const CalendarPageNoDeps = Html.component({
 
     const date = requestedDate ?? today;
     const timedView = calendarView === "week" || calendarView === "day";
-    const supportsChores = calendarView === "agenda" || timedView;
+    const supportsChores = calendarView !== "people";
     const showChores = supportsChores && route.search.chores === "show";
     const dayCount = calendarView === "week" ? (compact ? 3 : 7) : 1;
 
@@ -745,7 +745,7 @@ export const CalendarPageNoDeps = Html.component({
 
       if (calendarView === "month") {
         return MonthViewNoDeps(h, {
-          props: { ...display, now, member, calendars: calendarList, editable: true },
+          props: { ...display, now, member, calendars: calendarList, editable: true, showChores },
           onEmit: {
             RequestedMonthDate: PageMessage.PickedDate,
             RequestedDateAgenda: PageMessage.PickedMonthAgendaDate,
@@ -798,7 +798,7 @@ export const CalendarPageNoDeps = Html.component({
           timedView,
           gridAvailable: calendarList !== undefined && now !== null,
           expanded,
-          enabled: choresEnabled,
+          enabled: choresEnabled && calendarView !== "month",
           date,
           timeZone,
           member,
@@ -810,7 +810,7 @@ export const CalendarPageNoDeps = Html.component({
       });
 
     const schedule = h.div.class(
-      showChores && !timedView ? "calendar-with-chores" : "calendar-schedule",
+      showChores && calendarView === "agenda" ? "calendar-with-chores" : "calendar-schedule",
     );
 
     const wrapper =
