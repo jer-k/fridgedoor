@@ -1,48 +1,23 @@
-import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
 import { AdminRequired, AdminForbidden } from "@fridgedoor/domain/admin";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
 import { Member } from "@fridgedoor/domain/members";
-import { ConfigProvider, Effect, Layer, Queue, Schema, Stream } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpRouter } from "effect/http";
+import { Effect, Queue, Schema, Stream } from "effect";
+import { HttpClientRequest } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { apiLayer } from "../../src/api.ts";
-import { SyncScheduler } from "../../src/feeds/sync-scheduler.ts";
-import { layerUrl } from "../../src/node/database.ts";
-import { IcsFeedPolicyLive } from "../../src/node/ics-feed-network.ts";
-import { isolatedPostgresUrl } from "../isolated-postgres.ts";
-
-const scheduler = SyncScheduler.layer({
-  concurrency: 2,
-  start: () => Effect.void,
-  reschedule: () => Effect.void,
-});
-
-const server = (url: string, config: Record<string, string>) =>
-  HttpRouter.serve(apiLayer(scheduler), { disableListenLog: true, disableLogger: true }).pipe(
-    Layer.provide([FetchHttpClient.layer, IcsFeedPolicyLive]),
-    Layer.provide(layerUrl(url)),
-    Layer.provideMerge(NodeHttpServer.layerTest),
-    Layer.provide(
-      ConfigProvider.layer(ConfigProvider.fromUnknown(config, { preserveEmptyStrings: true })),
-    ),
-  );
-
-const email = "admin@example.test";
-
-const password = "synthetic:pass word";
-
-const basic = (user: string, secret: string) => `Basic ${btoa(`${user}:${secret}`)}`;
-
-const config = { FRIDGEDOOR_ADMIN_EMAIL: email, FRIDGEDOOR_ADMIN_PASSWORD: password };
-
-const demo = { FRIDGEDOOR_ADMIN_DEMO: "true" };
-
-const header = { "x-fridgedoor-admin": "1" };
-
-const credentials = { authorization: basic(email, password) };
-
-const allowed = { ...header, ...credentials };
+import {
+  allowed,
+  basic,
+  config,
+  credentials,
+  databases,
+  demo,
+  email,
+  header,
+  password,
+  requests,
+  server,
+} from "./admin-fixture.ts";
 
 const name = { name: "Sunny House", version: 0 };
 
@@ -60,13 +35,6 @@ const setZone = HttpClientRequest.put("/api/household/time-zone").pipe(
   HttpClientRequest.bodyJsonUnsafe(zone),
 );
 
-const requests = Effect.gen(function* () {
-  const client = yield* HttpClient.HttpClient;
-
-  return (request: HttpClientRequest.HttpClientRequest, headers: Record<string, string> = {}) =>
-    client.execute(HttpClientRequest.setHeaders(request, headers));
-});
-
 const access = Effect.fnUntraced(function* (mode: string) {
   const send = yield* requests;
   const response = yield* send(HttpClientRequest.get("/api/admin/access"));
@@ -77,31 +45,6 @@ const access = Effect.fnUntraced(function* (mode: string) {
 });
 
 describe("Administration configuration", () => {
-  for (const [label, env] of [
-    ["email only", { FRIDGEDOOR_ADMIN_EMAIL: email }],
-    ["password only", { FRIDGEDOOR_ADMIN_PASSWORD: password }],
-    ["blank", { FRIDGEDOOR_ADMIN_EMAIL: "", FRIDGEDOOR_ADMIN_PASSWORD: "" }],
-    ["unusable address", { ...config, FRIDGEDOOR_ADMIN_EMAIL: "bad:user@example.test" }],
-    ["whitespace", { ...config, FRIDGEDOOR_ADMIN_PASSWORD: "  " }],
-  ] as const) {
-    it.effect(`blocks even demo writes without prompting for ${label}`, () =>
-      Effect.gen(function* () {
-        const send = yield* requests;
-        yield* access("misconfigured");
-
-        for (const request of [HttpClientRequest.get("/api/admin"), writeName, add, setZone]) {
-          const result = yield* send(request, allowed);
-          assert.equal(result.status, 403);
-          assert.isUndefined(result.headers["www-authenticate"]);
-          assert.deepEqual(
-            yield* result.json,
-            Schema.encodeSync(AdminForbidden)(new AdminForbidden()),
-          );
-        }
-      }).pipe(Effect.provide(server(":memory:", { ...demo, ...env }))),
-    );
-  }
-
   it.effect("seeding data alone leaves admin disabled and existing LAN writes available", () =>
     Effect.gen(function* () {
       const send = yield* requests;
@@ -126,12 +69,41 @@ describe("Administration configuration", () => {
   );
 });
 
-const pg = process.env["TEST_DATABASE_URL"];
+describe.each(databases)("Household administration on $dialect", ({ database }) => {
+  it.effect("rejects each bad credential setting with or without demo", () =>
+    Effect.gen(function* () {
+      const url = yield* database;
 
-describe.each([
-  { dialect: "SQLite", database: Effect.succeed(":memory:") },
-  ...(pg === undefined ? [] : [{ dialect: "Postgres", database: isolatedPostgresUrl(pg) }]),
-])("Household administration on $dialect", ({ database }) => {
+      for (const env of [
+        { FRIDGEDOOR_ADMIN_EMAIL: email },
+        { FRIDGEDOOR_ADMIN_PASSWORD: password },
+        { FRIDGEDOOR_ADMIN_EMAIL: "", FRIDGEDOOR_ADMIN_PASSWORD: "" },
+        { ...config, FRIDGEDOOR_ADMIN_EMAIL: "" },
+        { ...config, FRIDGEDOOR_ADMIN_EMAIL: "bad:user@example.test" },
+        { ...config, FRIDGEDOOR_ADMIN_PASSWORD: "" },
+        { ...config, FRIDGEDOOR_ADMIN_PASSWORD: "  " },
+      ] as const) {
+        for (const demoEnv of [{}, demo]) {
+          yield* Effect.gen(function* () {
+            const send = yield* requests;
+            yield* access("misconfigured");
+
+            for (const request of [HttpClientRequest.get("/api/admin"), writeName, add, setZone]) {
+              const result = yield* send(request, allowed);
+              assert.equal(result.status, 403);
+              assert.equal(result.headers["cache-control"], "no-store");
+              assert.isUndefined(result.headers["www-authenticate"]);
+              assert.deepEqual(
+                yield* result.json,
+                Schema.encodeSync(AdminForbidden)(new AdminForbidden()),
+              );
+            }
+          }).pipe(Effect.provide(server(url, { ...demoEnv, ...env })));
+        }
+      }
+    }),
+  );
+
   it.effect(
     "protects every direct write, keeps reads open and challenges only on admin entry",
     () =>
