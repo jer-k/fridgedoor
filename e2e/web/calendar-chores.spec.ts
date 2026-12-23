@@ -345,17 +345,41 @@ test("waits for the roster and explains a members-only outage before retrying @p
   emptyHousehold,
 }) => {
   const url = await household(request, emptyHousehold);
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1_000);
+
+  const changes = Promise.withResolvers<void>();
+  const members = emptyHousehold + "/api/members";
+  const rosterRead = () => page.waitForResponse((r) => r.url() === members && r.ok());
   let offline = true;
-  await page.route("**/api/members", (route) => (offline ? route.abort() : route.continue()));
-  await page.goto(url + "&chores=show");
-  await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
-  await expect(page.getByText(/Unknown member/)).toHaveCount(0);
-  offline = false;
-  await page.getByRole("button", { name: "Try again", exact: true }).first().click();
-  await expect(bins(page)).toBeEnabled();
+  await page.route(members, (route) => (offline ? route.abort() : route.continue()));
+  await page.route("**/api/changes", async (route) => {
+    await changes.promise;
+    await route.continue();
+  });
+
+  try {
+    await page.goto(url + "&chores=show");
+    await expect(page.getByText("Couldn’t load the calendar.")).toBeVisible();
+    await expect(page.getByText(/Unknown member/)).toHaveCount(0);
+    offline = false;
+    await Promise.all([
+      rosterRead(),
+      page.getByRole("button", { name: "Try again", exact: true }).click(),
+    ]);
+    await expect(bins(page)).toBeEnabled();
+
+    const readyRefresh = rosterRead();
+    changes.resolve();
+    await (await readyRefresh).finished();
+  } finally {
+    changes.resolve();
+  }
+
   offline = true;
   await expect(
-    await request.post(emptyHousehold + "/api/members", {
+    await request.post(members, {
       data: { name: "Jules", id: "jules", colour: "#345678" },
     }),
   ).toBeOK();
@@ -363,8 +387,11 @@ test("waits for the roster and explains a members-only outage before retrying @p
   await expect(page.getByText("Rehearsal", { exact: true })).toBeVisible();
   await expect(page.getByText(/Showing saved chores/)).toBeVisible();
   await expect(page.getByText(/Some actions need a fresh update/)).toBeVisible();
+  const retry = page.getByRole("button", { name: "Retry chores" });
+  await expect(retry).toBeEnabled();
   offline = false;
-  await page.getByRole("button", { name: "Retry chores" }).press("Enter");
+  await Promise.all([rosterRead(), retry.press("Enter")]);
+  await expect(page.getByRole("radio", { name: "Jules", exact: true })).toBeVisible();
   await expect(bins(page)).toBeEnabled();
   await expect(page.getByRole("group", { name: "Calendar chores" })).toBeFocused();
 });
