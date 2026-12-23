@@ -236,3 +236,11 @@ a generic `ApiError`.
 Update the tool list here and any affected skills. After editing a skill,
 run `pnpm --filter @fridgedoor/mcp embed-skills` and format the generated
 module. The package tests verify the embedded bytes against the Markdown.
+
+### Scheduled chore reads
+
+For calendar dates, pass `projection: "calendar"` to `tasks_occurrences`
+with local midnight bounds and the board time zone. Omit it for a task
+board. Use the [scheduled chore rules](task-completions.md#scheduled-chores-on-calendar)
+for completion history and carry-forward. The returned guards work with
+the existing `tasks_complete` and `tasks_undo` tools.

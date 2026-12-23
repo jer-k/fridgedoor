@@ -53,7 +53,7 @@ const startOfOccurrenceDay = (day: string, timeZone: string) =>
 const endOfOccurrenceDay = (day: string, timeZone: string) =>
   DateTime.toEpochMillis(shiftedDay(startOfOccurrenceDay(day, timeZone), 1));
 
-function deadlineOf({ day, due, dueInstant, partOfDay }: TaskOccurrence, timeZone: string) {
+export function deadlineOf({ day, due, dueInstant, partOfDay }: TaskOccurrence, timeZone: string) {
   if (partOfDay === "evening" || (partOfDay === null && due?._tag === "Date")) {
     return endOfOccurrenceDay(day, timeZone);
   }

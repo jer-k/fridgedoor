@@ -20,6 +20,7 @@ export const AppRoute = Route.union({
       ...tasksSearch,
       date: Schema.optional(CalendarDate),
       calendarView: Schema.optional(HouseholdCalendarView),
+      chores: Schema.optional(Schema.Literal("show")),
       member: Schema.optional(Id),
     },
   }),

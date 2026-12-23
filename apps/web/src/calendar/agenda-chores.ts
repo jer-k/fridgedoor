@@ -1,0 +1,343 @@
+import { KeepPanelFocus } from "#components/keep-panel-focus";
+import { reportReadOutage } from "#components/read-outage-notice";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Checkbox } from "#components/ui/checkbox";
+import { List, ListRow } from "#components/ui/list-row";
+import { calendarDayRange, CalendarDate } from "#domain/day-range";
+import { shownReadValue } from "#domain/read-outage";
+import { RejectedZone, ZoneReview, zoneReviewBlocked } from "#domain/zone-review";
+import { GetDeparturePreparation, ListPreparationChoices } from "#queries/departure-preparation";
+import { GetHouseholdTimeZone } from "#queries/household-time-zone";
+import { ListMembers } from "#queries/list-members";
+import { GetTaskRoutine, ListTaskOccurrences, ReadTaskStreaks } from "#queries/task-board";
+import { Member } from "@fridgedoor/domain/members";
+import { TaskCompletionTarget } from "@fridgedoor/domain/tasks";
+import { Clock, Effect, Layer, Option, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, Router, Subscription, UiSchema, type View } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { TasksApi } from "../services/api.ts";
+import { nextBoardRefresh } from "../tasks/board-time.ts";
+import { GuardCompletionPress } from "../tasks/completion-press.ts";
+import {
+  CompletionWriteError,
+  taskCompletionGuard,
+  TaskCompletionObservation,
+  writeTaskCompletion,
+} from "../tasks/task-completion.ts";
+import { calendarChoreRows } from "./chore-rows.ts";
+
+const ChoreEvents = UiSchema.TaggedEnum({ DismissedHiddenIssue: {} });
+
+const Message = UiSchema.TaggedEnum({
+  ClickedChore: { identity: Schema.String },
+  SettledRead: {},
+  FinishedWrite: {
+    label: Schema.String,
+    issue: Schema.NullOr(CompletionWriteError),
+    zone: RejectedZone,
+  },
+  RequestedRefresh: {},
+  ClickedRetry: {},
+  DismissedIssue: {},
+});
+
+const refresh = Command.make("calendar/RefreshChores", {}, () => ListTaskOccurrences.invalidate());
+
+const retry = Command.make("calendar/RetryChores", {}, () =>
+  Effect.all(
+    [ListTaskOccurrences.invalidate(), ListMembers.invalidate(), GetHouseholdTimeZone.invalidate()],
+    { discard: true },
+  ),
+);
+
+const holdNavigation = Effect.serviceOption(Router.Router).pipe(
+  Effect.flatMap((router) =>
+    Option.isSome(router) ? router.value.block("calendar-chore") : Effect.void,
+  ),
+);
+
+/** The command protects the request. Keep the panel mounted until its result reaches update. */
+const protectWrite = Subscription.make(
+  "calendar-chore",
+  Stream.callback<never>(() => holdNavigation),
+);
+
+export class WriteCalendarChore extends Command.Service<WriteCalendarChore>()(
+  "calendar/WriteChore",
+  {
+    args: {
+      target: TaskCompletionTarget,
+      status: Schema.Literals(["done", "undo"]),
+      timeZone: Schema.String,
+      observed: TaskCompletionObservation,
+    },
+    success: Schema.NullOr(CompletionWriteError),
+    invalidates: () => [
+      ListTaskOccurrences,
+      ListMembers,
+      GetTaskRoutine,
+      ReadTaskStreaks,
+      GetDeparturePreparation,
+      ListPreparationChoices,
+      GetHouseholdTimeZone,
+    ],
+  },
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(TasksApi, (api) =>
+      Effect.fnUntraced(function* ({ observed, ...args }) {
+        yield* holdNavigation;
+
+        return yield* writeTaskCompletion(api, {
+          ...args,
+          guard: taskCompletionGuard(observed),
+        }).pipe(
+          Effect.timeout("10 seconds"),
+          Effect.match({
+            onSuccess: () => null,
+            onFailure: (error) =>
+              Schema.is(CompletionWriteError)(error) ? error : ("unavailable" as const),
+          }),
+        );
+      }),
+    ),
+  );
+}
+
+const messages = {
+  conflict: "This chore changed. Check the updated list before trying again.",
+  "time-zone-changed": "The household time zone changed. Check the date and chores again.",
+  unavailable: "Couldn’t confirm the change. Check the saved status before trying again.",
+};
+
+const Props = Schema.Struct({
+  date: CalendarDate,
+  enabled: Schema.Boolean,
+  member: Schema.optional(Schema.String),
+  members: Schema.Array(Member),
+  membersReady: Schema.Boolean,
+  timeZone: Schema.String,
+  zoneReview: Schema.optional(ZoneReview),
+  visible: Schema.Boolean,
+});
+
+export const AgendaChoresNoDeps = Html.component({
+  name: "AgendaChores",
+  props: Props,
+  model: Schema.Struct({
+    saving: Schema.NullOr(Schema.String),
+    issue: Schema.NullOr(Schema.Struct({ label: Schema.String, reason: CompletionWriteError })),
+    overdueRefresh: Schema.Boolean,
+    rejected: Schema.NullOr(RejectedZone),
+  }),
+  message: Message,
+  events: ChoreEvents,
+  restore: false,
+  queries: {
+    chores: {
+      query: ListTaskOccurrences,
+      onChange: (read) =>
+        AsyncResult.isSuccess(read) && !read.waiting ? Message.SettledRead() : undefined,
+      dropPrevious: true,
+      restore: false,
+      args: ({ props: { date, timeZone, member, zoneReview, enabled } }) =>
+        !enabled
+          ? undefined
+          : {
+              ...calendarDayRange(Temporal.PlainDate.from(date), timeZone).query,
+              projection: "calendar" as const,
+              zoneVersion: zoneReview?.version,
+              ...(member !== undefined && { members: [member] }),
+            },
+    },
+  },
+}).make({
+  init: () => ({ saving: null, issue: null, rejected: null, overdueRefresh: false }),
+  update: {
+    ClickedChore: ($, { identity }) => {
+      const { chores } = $.queries;
+
+      if (
+        $.model.saving !== null ||
+        !$.props.enabled ||
+        !$.props.membersReady ||
+        !AsyncResult.isSuccess(chores) ||
+        ($.model.overdueRefresh && chores.waiting) ||
+        zoneReviewBlocked($.model.rejected, $.props)
+      )
+        return $.model;
+
+      const row = calendarChoreRows(chores.value, $.props).find(
+        (item) => item.identity === identity,
+      );
+
+      if (row?.action === undefined) return $.model;
+
+      const zone = { timeZone: $.props.timeZone, version: $.props.zoneReview?.version };
+
+      return $.evolve({ saving: row.key, issue: null, rejected: null }).run(
+        WriteCalendarChore.make(row.action).pipe(
+          Command.map((issue) =>
+            Message.FinishedWrite({
+              issue,
+              zone,
+              label: row.title + " · " + row.detail + " · " + $.props.date,
+            }),
+          ),
+          Command.afterRefetch("5 seconds"),
+        ),
+      );
+    },
+    FinishedWrite: ($, { issue, zone, label }) =>
+      $.evolve({
+        saving: null,
+        issue: issue === null ? null : { label, reason: issue },
+        rejected: issue === "time-zone-changed" ? zone : null,
+        overdueRefresh:
+          issue === null &&
+          $.props.enabled &&
+          ($.queries.chores.waiting || AsyncResult.isFailure($.queries.chores)),
+      }),
+    SettledRead: ($) => ($.model.overdueRefresh ? $.evolve({ overdueRefresh: false }) : $.model),
+    DismissedIssue: ($) =>
+      $.props.enabled
+        ? $.evolve({ issue: null })
+        : $.evolve({ issue: null }).emit(ChoreEvents.DismissedHiddenIssue()),
+    ClickedRetry: ($) => $.run(retry.make().pipe(Command.asNoop)),
+    RequestedRefresh: ($) => $.run(refresh.make().pipe(Command.asNoop)),
+  },
+  subscriptions: ({ props, model, queries: { chores } }) => {
+    const hold = model.saving === null ? [] : [protectWrite];
+
+    if (!props.enabled || !props.visible || !AsyncResult.isSuccess(chores)) return hold;
+    const deadline = nextBoardRefresh(chores.timestamp, props.timeZone, chores.value);
+
+    return [
+      ...hold,
+      Subscription.make("calendar-deadline", [deadline] as const, ([at]) =>
+        Stream.fromEffect(
+          Effect.gen(function* () {
+            let now = yield* Clock.currentTimeMillis;
+
+            while (at > now) {
+              yield* Effect.sleep(at - now);
+              now = yield* Clock.currentTimeMillis;
+            }
+
+            return Message.RequestedRefresh();
+          }),
+        ),
+      ),
+    ];
+  },
+  view: (h, model) => {
+    const zoneBlocked = zoneReviewBlocked(model.rejected, h.props);
+
+    const issue = Alert(h, {
+      tone: "warning",
+      live: true,
+      message:
+        model.issue === null ? undefined : model.issue.label + ". " + messages[model.issue.reason],
+      action:
+        model.issue === null || (zoneBlocked && h.props.enabled)
+          ? undefined
+          : Button(h, {
+              label: "Dismiss",
+              variant: "secondary",
+              onPress: Message.DismissedIssue(),
+            }),
+    });
+
+    if (!h.props.enabled)
+      return h.div.attr("hidden", model.issue === null ? "" : undefined).children(issue);
+
+    const { chores } = h.queries;
+    const shown = shownReadValue(chores);
+    const rows = calendarChoreRows(shown ?? [], h.props);
+    const failed = AsyncResult.isFailure(chores) || !h.props.membersReady;
+    const blocked = failed || zoneBlocked || model.overdueRefresh;
+
+    const controls = blocked
+      ? []
+      : rows.filter((row) => row.action !== undefined).map((row) => row.key);
+
+    if (failed || zoneBlocked) controls.push("retry");
+
+    if (model.issue !== null) controls.push("dismiss");
+
+    const list = (carried: boolean): View.Element<typeof Message.Type> =>
+      List(h, {
+        label: carried ? "Carried forward" : "Scheduled chores",
+        children: rows
+          .filter((row) => row.carried === carried)
+          .map((row) =>
+            ListRow(h, {
+              key: row.key,
+              title: row.title,
+              detail: model.saving === row.key ? row.detail + " · Saving…" : row.detail,
+              leading: h.span.attr("data-completion-action", row.identity).children(
+                Checkbox(h, {
+                  key: row.key,
+                  checked: row.checked,
+                  disabled:
+                    blocked ||
+                    row.action === undefined ||
+                    (model.saving !== null && model.saving !== row.key),
+                  label: row.title + " · " + row.detail,
+                  onToggle: () => Message.ClickedChore({ identity: row.identity }),
+                }),
+              ),
+            }),
+          ),
+      });
+
+    const children: View.Children<typeof Message.Type, never> = [
+      issue,
+      model.overdueRefresh &&
+        h.p.attr("role", "status").children("Chore saved. The list hasn’t refreshed yet."),
+      (failed || zoneBlocked) &&
+        Alert(h, {
+          tone: "warning",
+          message: zoneBlocked
+            ? "Refresh the household time zone before changing chores."
+            : shown === undefined
+              ? "Couldn’t load chores."
+              : "Showing saved chores. Changes are paused.",
+          action: Button(h, {
+            label: "Retry chores",
+            variant: "secondary",
+            pending: chores.waiting,
+            onPress: Message.ClickedRetry(),
+          }),
+        }),
+      !failed && shown === undefined && h.span.attr("role", "status").children("Loading chores…"),
+      shown !== undefined && rows.length === 0 && h.span.children("No chores scheduled."),
+      rows.some((row) => !row.carried) && list(false),
+      rows.some((row) => row.carried) && h.h3.children("Carried forward"),
+      rows.some((row) => row.carried) && list(true),
+    ];
+
+    const card = Card(h, { title: "Chores", children });
+
+    return h.div
+      .onMount(GuardCompletionPress({}))
+      .children(
+        reportReadOutage(h, [chores], true),
+        h.div
+          .attrs({ role: "group", "aria-label": "Calendar chores", tabindex: "-1" })
+          .onMount(KeepPanelFocus({ controls }))
+          .children(card),
+      );
+  },
+});
+
+export const AgendaChores = AgendaChoresNoDeps.pipe(
+  Component.provide(
+    Layer.merge(ListTaskOccurrences.layer, WriteCalendarChore.layer).pipe(
+      Layer.provide(TasksApi.layer),
+    ),
+  ),
+);

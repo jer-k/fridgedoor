@@ -8,6 +8,8 @@ description: Find today's chores for each member, manage completion and review s
 3. To undo, call `tasks_undo` with the same occurrence, member and board `timeZone`. Omit the part of day for an anytime slot.
 4. On `HouseholdTimeZoneMismatch`, read the setting and refresh the board in the current zone. After any undo conflict, refresh the board. Activity in a later after-completion cycle prevents undoing an earlier cycle.
 
+For a calendar date, use `tasks_occurrences` with `projection: "calendar"` and local midnight bounds. Group by the returned due day. Show earlier days separately as carry-forward on Today. Count each slot once. Leave the projection out for the regular task board.
+
 ## Personal streaks
 
 - Call `tasks_streaks` with the board's `timeZone` and the member ID, or omit the member ID for the household. Report current and best streaks with whether today qualified. One personal Done qualifies its recorded day even with zero stars. Skips and shared chores do not qualify.

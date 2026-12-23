@@ -25,6 +25,7 @@ export interface CompletionRow {
 }
 
 export interface OccurrenceRange {
+  readonly projection?: "calendar";
   readonly from: Temporal.Instant;
   readonly to: Temporal.Instant;
   readonly timeZone: string;
@@ -335,8 +336,7 @@ function projectOccurrence(
   const { timeZone } = range;
   const ids = slotIds(task);
 
-  const visible =
-    members === undefined ? ids : ids.filter((id) => id === "" || members.includes(id));
+  let visible = members === undefined ? ids : ids.filter((id) => id === "" || members.includes(id));
 
   if (visible.length === 0) return undefined;
 
@@ -353,10 +353,37 @@ function projectOccurrence(
 
   const day = isDate(due) ? Temporal.PlainDate.from(due.value) : dayOf(reference, timeZone);
 
-  if (part !== null && !earlier(partBoundary(day, timeZone, partOfDayStartHour[part]), range.to))
+  const scheduled = range.projection === "calendar";
+
+  const carry =
+    scheduled &&
+    !isRepeating(task.schedule) &&
+    dueAt !== null &&
+    !inRange(dueAt, range) &&
+    inRange(now, range) &&
+    Temporal.PlainDate.compare(day, dayOf(now, timeZone)) < 0;
+
+  if (scheduled && (dueAt === null || (!carry && !inRange(dueAt, range)))) return undefined;
+
+  if (
+    !scheduled &&
+    part !== null &&
+    !earlier(partBoundary(day, timeZone, partOfDayStartHour[part]), range.to)
+  )
     return undefined;
 
-  if (isRepeating(task.schedule)) {
+  if (scheduled) {
+    const today = dayOf(now, timeZone);
+    visible = visible.filter((_, i) => {
+      const row = rows[i];
+
+      return row === undefined
+        ? current
+        : !carry || dayOf(Temporal.Instant.from(row.at), timeZone).equals(today);
+    });
+
+    if (visible.length === 0) return undefined;
+  } else if (isRepeating(task.schedule)) {
     if (part !== null && !earlier(range.from, partBoundary(day, timeZone, partOfDayEndHour[part])))
       return undefined;
   } else {

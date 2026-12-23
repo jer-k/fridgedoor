@@ -132,3 +132,26 @@
     --fd-mini-month-target: var(--fd-orchard-touch-target);
   }
 }
+
+.calendar-filters {
+  display: flex;
+  gap: var(--fd-orchard-gap);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.calendar-filters .fd-member-picker-container {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+
+.calendar-schedule {
+  display: contents;
+}
+
+.calendar-with-chores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--fd-orchard-gap);
+  align-items: start;
+}

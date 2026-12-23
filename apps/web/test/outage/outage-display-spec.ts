@@ -19,6 +19,7 @@ export function outageDisplaySpec(config: "Display" | "Probe") {
 const coveredFiles = [
   "apps/web/src/announcements/today-announcements.ts",
   "apps/web/src/app.ts",
+  "apps/web/src/calendar/agenda-chores.ts",
   "apps/web/src/calendar/month-view.ts",
   "apps/web/src/calendar/occurrence-details.ts",
   "apps/web/src/calendar/time-views.ts",

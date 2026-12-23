@@ -108,3 +108,35 @@ revision even if the requested status and credit already match. An exact
 retry does neither. Use the revision returned by the API for the action
 you are taking. A linked preparation checklist has its own revision for
 checking off a chore and undoing that change.
+
+## Scheduled chores on Calendar
+
+On Calendar → Agenda, turn on **Show chores** to see the selected day’s
+chores alongside appointments. The choice stays in the Calendar URL
+(`chores=show`). Each personal checkbox shows whose slot it changes.
+Shared chores have one checkbox. Selecting one of the assignees gives
+that person credit for checking it off. With Everyone selected, the
+completion is shared. Check the box again to undo. Missed and skipped
+slots are read-only. A failed chore read leaves appointments available.
+
+Add `projection=calendar` to `GET /api/task-occurrences` for a schedule.
+Pass the selected dates as a half-open interval from local midnight to
+local midnight in the household zone (or the device zone when unset).
+Omit the parameter for the usual Tasks board. Both reads return the same
+task and slot guards, apply the same assignee filter and use the same
+completion operations. A personal slot belongs to its member. Shared work
+has a single slot, even with several assignees.
+
+- Group by the returned `day`. This is the original due date, even when the
+  chore was finished early or late. A date-only chore belongs to its local
+  date. A timed chore uses its due instant. Day parts stay separate.
+- Completed cycles remain on their due dates. The next cycle appears only
+  when the current cycle closes. Later activity can still prevent Undo.
+- A range containing now also includes older one-offs and cycles with
+  unfinished slots or slots finished today. When the due date precedes
+  the range, show these slots separately on Today. When both dates are
+  inside the range, the due occurrence appears once with all matching slots.
+  Do not add a second scheduled count on Today.
+- Undated work stays on Tasks. Repeating chores do not carry forward.
+  The read creates no calendar events and changes no completion, streak,
+  recognition or allowance dates.
