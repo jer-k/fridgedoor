@@ -44,6 +44,7 @@ const open = async (page: Page, kind: string, trigger: string, density = "standa
   const sheet = page.getByRole("dialog");
 
   await expect(sheet).toBeVisible();
+  await expect(sheet).not.toHaveAttribute("data-starting-style");
   await sheet.evaluate((node) =>
     Promise.all(node.getAnimations().map((animation) => animation.finished)),
   );
