@@ -244,7 +244,10 @@ export const CheckboxShowcase = Html.component({
   update: {},
   view: (h) => {
     const show = (key: string, props: Props) =>
-      h.div.key(key).children(CheckboxExample(h, { key, props: { ...props, embedded: true } }));
+      h.div
+        .key(key)
+        .style({ maxInlineSize: "100%" })
+        .children(CheckboxExample(h, { key, props: { ...props, embedded: true } }));
 
     const examples = checkboxExamples;
 
