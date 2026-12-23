@@ -1728,3 +1728,29 @@ test("carries unfinished People slots once under each owner and once for shared 
   await expect(page.getByText("No chores scheduled.")).toBeVisible();
   await expect(page.getByRole("list", { name: "Carried forward" })).toHaveCount(0);
 });
+
+test("fits the People retry label on a narrow wall with enlarged text @phone", async ({
+  page,
+  emptyHousehold,
+}) => {
+  await page.setViewportSize({ width: 320, height: 790 });
+  await page.route("**/api/task-occurrences?*", (route) => route.abort());
+  await page.goto(emptyHousehold + "/calendar?calendarView=people&chores=show&density=wall");
+  await page.addStyleTag({ content: "html { font-size: 24px !important }" });
+  const retry = page.getByRole("button", { name: "Retry chores" });
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const lines = await retry.evaluate((el) => {
+    const label = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+
+    if (!label) throw new Error("Missing button text");
+    const word = document.createRange();
+    word.selectNodeContents(label);
+    word.setStart(label, "Retry ".length);
+
+    return word.getClientRects().length;
+  });
+
+  expect(lines).toBe(1);
+});

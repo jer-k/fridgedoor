@@ -1,6 +1,6 @@
 import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { reportReadOutage } from "#components/read-outage-notice";
-import { Alert } from "#components/ui/alert";
+import { Alert, type AlertOptions } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { ChoreList } from "./chore-list.ts";
@@ -264,7 +264,17 @@ export const CalendarChoresNoDeps = Html.component({
   view: (h, model) => {
     const zoneBlocked = zoneReviewBlocked(model.rejected, h.props);
 
-    const issue = Alert(h, {
+    const { people } = h.props;
+
+    const warning = (options: AlertOptions<typeof Message.Type, never>) =>
+      people === undefined
+        ? [Alert(h, options)]
+        : [
+            Alert(h, { ...options, action: undefined }),
+            options.action && h.div.children(options.action),
+          ];
+
+    const issue = warning({
       tone: "warning",
       live: true,
       message:
@@ -278,8 +288,6 @@ export const CalendarChoresNoDeps = Html.component({
               onPress: Message.DismissedIssue(),
             }),
     });
-
-    const { people } = h.props;
 
     if (!h.props.enabled && people === undefined)
       return h.div.attr("hidden", model.issue === null ? "" : undefined).children(issue);
@@ -331,24 +339,25 @@ export const CalendarChoresNoDeps = Html.component({
       );
 
     const children: View.Children<typeof Message.Type, never> = [
-      issue,
+      ...issue,
       model.overdueRefresh &&
         h.p.attr("role", "status").children("Chore saved. The list hasn’t refreshed yet."),
-      (failed || zoneBlocked) &&
-        Alert(h, {
-          tone: "warning",
-          message: zoneBlocked
-            ? "Refresh the household time zone before changing chores."
-            : shown === undefined
-              ? "Couldn’t load chores."
-              : "Showing saved chores. Changes are paused.",
-          action: Button(h, {
-            label: "Retry chores",
-            variant: "secondary",
-            pending: chores.waiting,
-            onPress: Message.ClickedRetry(),
-          }),
-        }),
+      ...(failed || zoneBlocked
+        ? warning({
+            tone: "warning",
+            message: zoneBlocked
+              ? "Refresh the household time zone before changing chores."
+              : shown === undefined
+                ? "Couldn’t load chores."
+                : "Showing saved chores. Changes are paused.",
+            action: Button(h, {
+              label: "Retry chores",
+              variant: "secondary",
+              pending: chores.waiting,
+              onPress: Message.ClickedRetry(),
+            }),
+          })
+        : []),
       !folded &&
         canJump &&
         rows.some((r) => r.minute !== undefined) &&
