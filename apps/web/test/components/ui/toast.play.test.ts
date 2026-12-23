@@ -41,7 +41,7 @@ const Relayed = Html.component({
     update: {},
     view: (h) => ToastRegion(h, { children: [ToasterRelay(h, {})] }),
   })
-  .pipe(Component.provide(Toaster.layer));
+  .pipe(Component.provide(Layer.provideMerge(PostsOnStart, Toaster.layer)));
 
 const run = Effect.provide(TestHost.layer());
 
