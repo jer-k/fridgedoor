@@ -769,22 +769,36 @@ test("returns folded chore feedback to the count without stealing focus on a lat
   const retry = page.getByRole("button", { name: "Retry chores" });
 
   for (const move of [false, true]) {
-    await page.route(pattern, (r) => r.abort());
-    await page.goto(target);
-    await expect(retry).toBeVisible();
     const started = Promise.withResolvers<void>();
     const gate = Promise.withResolvers<void>();
     const toggle = page.getByRole("switch", { name: "Show chores" });
-    await page.unroute(pattern);
+    let recovering = false;
+
     await page.route(pattern, async (r) => {
+      if (!recovering) return r.abort();
+
       started.resolve();
       await gate.promise;
       await r.continue();
     });
 
     try {
+      await page.goto(target);
+      await expect(retry).toBeVisible();
+      await expect(retry).toBeEnabled();
+      recovering = true;
       await retry.press("Enter");
       await started.promise;
+
+      const background = page.waitForRequest(pattern);
+
+      await expect(
+        await request.post(emptyHousehold + "/api/members", {
+          data: { name: "Peer", id: move ? "peer-b" : "peer-a", colour: "#345678" },
+        }),
+      ).toBeOK();
+      await background;
+      await expect(retry).toBeFocused();
 
       if (move) await toggle.focus();
     } finally {
