@@ -34,7 +34,6 @@ const DateProps = Schema.Struct({
 const Model = Schema.Struct({ month: Schema.NullOr(Schema.DateTimeUtc) });
 
 const Message = UiSchema.TaggedEnum({
-  Opened: {},
   Closed: {},
   RequestedMonth: { month: Schema.DateTimeUtc },
   PickedDay: { date: Schema.DateTimeUtc },
@@ -58,7 +57,8 @@ const openingMonth = (props: typeof DateProps.Type) => {
 
 /**
  * Holds which month shows, and joins the picker box to the kit's parts. The
- * month is `null` while the popup is closed, so it opens on the value's month.
+ * month is `null` until someone changes it, so the popup opens on the value's
+ * month and stays there.
  */
 const DateInputState = Html.component({
   name: "DateInputState",
@@ -70,7 +70,6 @@ const DateInputState = Html.component({
 }).make({
   init: () => ({ month: null }),
   update: {
-    Opened: ($) => $.evolve({ month: $.model.month ?? openingMonth($.props) }),
     Closed: ($) => $.evolve({ month: null }),
     RequestedMonth: ($, { month }) => $.evolve({ month }),
     PickedDay: ($, { date }) => {
@@ -97,7 +96,7 @@ const DateInputState = Html.component({
 
     return p.child(PickerState, {
       props: { disabled },
-      onEmit: { Opened: () => Message.Opened(), Closed: () => Message.Closed() },
+      onEmit: { Closed: () => Message.Closed() },
       parts: (picker) =>
         p.child(DateField, {
           props: { value, locale, disabled, required: p.props.required },

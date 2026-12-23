@@ -23,7 +23,7 @@ const Message = UiSchema.TaggedEnum({
   ClickedLabel: {},
 });
 
-const Events = UiSchema.TaggedEnum({ Opened: {}, Closed: {} });
+const Events = UiSchema.TaggedEnum({ Closed: {} });
 
 const BoxRef = Html.ref("PickerBoxInput", "input");
 
@@ -32,10 +32,10 @@ const closeDisabled = Subscription.make("closeDisabled", Stream.make(Message.Req
 /**
  * Whether a typed box's popup is open, and the parts that join the box, the
  * label and the popup. Draw it with `p.child`, and draw its parts with
- * `PickerBox`. It emits `Opened` each time the popup is asked for and `Closed`
- * once it is gone. The popup is drawn before the parent handles `Opened`, and
- * focus goes to what it holds then, so what it opens on must already follow the
- * value while it is closed. Reset it on `Closed`, not on `Opened`. Put `popover.close` on whatever picks a value.
+ * `PickerBox`. It emits `Closed` once the popup is gone. Focus moves as soon as
+ * the popup is drawn, so what it opens on must follow the value: set browsing
+ * state only when someone browses, and reset it on `Closed`. Put
+ * `popover.close` on whatever picks a value.
  */
 export const PickerState = Html.component({
   name: "PickerState",
@@ -47,8 +47,7 @@ export const PickerState = Html.component({
 }).make({
   init: () => ({ open: false }),
   update: {
-    RequestedOpen: ($) =>
-      $.props.disabled ? $.model : $.evolve({ open: true }).emit(Events.Opened()),
+    RequestedOpen: ($) => ($.props.disabled ? $.model : $.evolve({ open: true })),
     RequestedClose: ($) => $.evolve({ open: false }),
     Settled: ($, { open }) => (open ? $.model : $.emit(Events.Closed())),
     ClickedLabel: ($) => $.run(HtmlCommand.Focus.make({ ref: BoxRef }).pipe(Command.asNoop)),
