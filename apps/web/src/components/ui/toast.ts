@@ -185,16 +185,15 @@ const TrackToastKeys = Mount.makeStream("TrackToastKeys", { args: {} }, (node: H
           viewport?.toggleAttribute("data-instant", next);
         };
 
-        toast?.addEventListener(
+        document.defaultView?.addEventListener(
           "keydown",
           (event) => {
-            const closes =
-              event.key === "Escape" ||
-              (dismissKeys.has(event.key) &&
-                event.target instanceof Element &&
-                event.target.closest("button") !== null);
+            const { key, target } = event;
 
-            if (closes) use(true);
+            if (!(target instanceof Element) || toast?.contains(target) !== true) return;
+
+            if (key === "Escape" || (dismissKeys.has(key) && target.closest("button") !== null))
+              use(true);
           },
           options,
         );
