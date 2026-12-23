@@ -3,8 +3,11 @@ import { AdminForbidden, AdminRequired, type AdminAccess } from "@fridgedoor/dom
 import { Conflict, DatabaseUnavailable } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { TestClock } from "effect/testing";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
+import { conform, init, type Observation } from "everystate";
+import { readFileSync } from "node:fs";
 import { AdminPage } from "../../src/pages/admin.ts";
 
 const props = {
@@ -29,13 +32,15 @@ const decode = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ name: Schema.String, version: Schema.Natural })),
 );
 
-function fixture(mode: AdminAccess["mode"], responses: Response[]) {
+function fixture(mode: AdminAccess["mode"], responses: Array<Response | "timeout">) {
   const requests: string[] = [];
-  const writes: unknown[] = [];
+  const writes: Array<ReturnType<typeof decode>> = [];
 
   const http = HttpClient.make((request, url) =>
-    Effect.sync(() => {
-      const respond = (response: Response) => HttpClientResponse.fromWeb(request, response);
+    Effect.suspend(() => {
+      const respond = (response: Response) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, response));
+
       const path = url.pathname;
       expect(request.headers["authorization"]).toBeUndefined();
       expect(request.headers["x-fridgedoor-admin"]).toBe(
@@ -60,7 +65,7 @@ function fixture(mode: AdminAccess["mode"], responses: Response[]) {
 
       if (next === undefined) throw new Error(`Unexpected request ${path}`);
 
-      return respond(next);
+      return next === "timeout" ? Effect.never : respond(next);
     }),
   ).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl("http://localhost")));
 
@@ -266,3 +271,132 @@ it.effect(
     }).pipe(Effect.provide([api.layer, TestHost.layer()]));
   },
 );
+
+it.effect("conforms through a canceled prompt, timed-out save, retry and peer review", () => {
+  const api = fixture("protected", [
+    Response.json(new AdminRequired(), { status: 401 }),
+    Response.json({ name: "A", version: 0 }),
+    "timeout",
+    Response.json({ name: "B", version: 1 }),
+    Response.json({ name: "A", version: 2 }),
+    Response.json(new Conflict({ id: "household" }), { status: 409 }),
+    Response.json({ name: "B", version: 3 }),
+  ]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(AdminPage, props);
+    const trace: Observation[] = [{ state: { kind: "web", phase: "mount" } }];
+    let reads = 0;
+    let writes = 0;
+
+    const observe = (action: string, params?: Observation["params"]) => {
+      const field = play.root.query(name);
+      const submit = play.root.query(save);
+      const protectedReads = api.requests.filter((path) => path === "GET /api/admin").length;
+      const submitted = api.writes.slice(writes);
+      expect(submitted.length).toBeLessThanOrEqual(1);
+
+      const entry: Observation = {
+        action,
+        state: {
+          viewName: field === undefined ? "" : HtmlLocator.value(field),
+          canSave: submit?._tag === "Element" && submit.attrs["aria-disabled"] !== "true",
+          read: protectedReads > reads,
+          sent: submitted[0]?.version ?? 4,
+        },
+      };
+
+      if (params !== undefined) entry.params = params;
+      trace.push(entry);
+      reads = protectedReads;
+      writes = api.writes.length;
+    };
+
+    yield* play.expect(button("Sign in again")).toExist();
+    observe("Canceled");
+    yield* TestClock.adjust("10 minutes");
+    yield* TestHost.settle;
+    observe("Read", ["idle", "", 0]);
+
+    yield* play.click(button("Sign in again"));
+    observe("Read", ["press", "A", 0]);
+    yield* play.type(name, "B");
+    observe("Edit", ["B"]);
+    yield* play.click(save);
+    yield* TestClock.adjust("6 seconds");
+    yield* play.expect(Locator.text("Couldn’t confirm the save")).toExist();
+    observe("Submit", ["failed"]);
+    yield* play.click(save);
+    yield* play.expect(Locator.text("Household name saved.")).toExist();
+    observe("Submit", ["ok"]);
+
+    yield* play.type(name, "C");
+    observe("Edit", ["C"]);
+    yield* play.click(refresh);
+    yield* play.expect(Locator.text("Current name: A")).toExist();
+    observe("Read", ["press", "A", 2]);
+    yield* play.fire(name, "submit");
+    observe("Submit", ["blocked"]);
+    yield* play.click(button("Keep my draft"));
+    observe("Keep");
+    yield* play.click(save);
+    yield* play.expect(Locator.text("changed on another device")).toExist();
+    observe("Submit", ["conflict"]);
+
+    yield* play.click(refresh);
+    yield* play.expect(Locator.text("Current name: B")).toExist();
+    observe("Read", ["press", "B", 3]);
+    yield* play.fire(name, "submit");
+    observe("Submit", ["blocked"]);
+    yield* play.click(button("Discard draft"));
+    observe("Discard");
+    expect(api.writes).toEqual([
+      { name: "B", version: 0 },
+      { name: "B", version: 0 },
+      { name: "C", version: 2 },
+    ]);
+
+    yield* Effect.promise(async () => {
+      const directory = new URL("../../../../.agents/skills/verify-admin-access/", import.meta.url);
+
+      const spec = {
+        root: "AdminName",
+        modules: { AdminName: readFileSync(new URL("AdminName.tla", directory), "utf8") },
+        config: readFileSync(new URL("Name.cfg", directory), "utf8"),
+      };
+
+      await init();
+      const result = conform({ ...spec, trace });
+      expect(result.status, JSON.stringify({ result, trace }, null, 2)).toBe("conforms");
+      expect(result.matched).toBe(trace.length);
+
+      const altered = trace.map((entry, index) =>
+        index === 6 ? { ...entry, state: { ...entry.state, sent: 1 } } : entry,
+      );
+
+      const mismatch = conform({ ...spec, trace: altered });
+      expect(mismatch.status, JSON.stringify(mismatch)).toBe("mismatch");
+      expect(mismatch.line).toBe(7);
+    });
+  }).pipe(Effect.provide([api.layer, TestHost.layer()]));
+});
+
+it.effect("clears an unconfirmed draft when refresh observes the saved name", () => {
+  const api = fixture("protected", [
+    Response.json({ name: "A", version: 0 }),
+    Response.json(new DatabaseUnavailable(), { status: 503 }),
+    Response.json({ name: "B", version: 1 }),
+  ]);
+
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(AdminPage, props);
+    yield* play.type(name, " B ");
+    yield* play.click(save);
+    yield* play.expect(name).toHaveValue(" B ");
+    yield* play.click(refresh);
+    yield* play.expect(name).toHaveValue("B");
+    yield* play.expect(button("Discard draft")).toBeAbsent();
+    yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(api.writes).toEqual([{ name: "B", version: 0 }]);
+  }).pipe(Effect.provide([api.layer, TestHost.layer()]));
+});
