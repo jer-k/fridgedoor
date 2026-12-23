@@ -34,6 +34,7 @@ export const AppearanceMessage = UiSchema.TaggedEnum({
 export class SaveAppearance extends Command.Service<SaveAppearance>()("display/SaveAppearance", {
   args: { id: DisplayId, payload: DisplayAppearanceWrite },
   success: AppearanceMessage.cases.FinishedSave,
+  mode: "switch",
   invalidates: ({ id }) => [GetDisplayAppearance.entry({ id })],
   writes: ({ appearance }) =>
     appearance === null ? [] : [GetDisplayAppearance.set({ id: appearance.id }, appearance)],
@@ -76,6 +77,16 @@ const activeDraft = (
   saved: typeof DisplayAppearance.Type | null,
 ) => (draft !== null && (saved === null || differs(draft, saved)) ? draft : null);
 
+/**
+ * Whether the card still waits on a save. The saved appearance can show the
+ * submitted choices before the save answers, and the save is over once it does.
+ */
+const inFlight = (
+  saving: boolean,
+  draft: typeof DisplayAppearance.Type | null,
+  saved: typeof DisplayAppearance.Type | null,
+) => saving && activeDraft(draft, saved) !== null;
+
 export const AppearanceSettingsNoDeps = Html.component({
   name: "AppearanceSettings",
   props: Schema.Struct({
@@ -116,9 +127,10 @@ export const AppearanceSettingsNoDeps = Html.component({
       const pending = activeDraft($.model.draft, saved);
       const current = pending ?? saved;
 
-      return $.model.saving || current === null
+      return inFlight($.model.saving, $.model.draft, saved) || current === null
         ? $.model
         : $.evolve({
+            saving: false,
             draft: activeDraft({ ...current, colorScheme }, saved),
             issue: pending === null ? null : $.model.issue,
           });
@@ -128,9 +140,10 @@ export const AppearanceSettingsNoDeps = Html.component({
       const pending = activeDraft($.model.draft, saved);
       const current = pending ?? saved;
 
-      return $.model.saving || current === null
+      return inFlight($.model.saving, $.model.draft, saved) || current === null
         ? $.model
         : $.evolve({
+            saving: false,
             draft: activeDraft({ ...current, palette }, saved),
             issue: pending === null ? null : $.model.issue,
           });
@@ -175,11 +188,13 @@ export const AppearanceSettingsNoDeps = Html.component({
         ? $.model
         : $.run(RetryAppearance.make({ id: $.props.id }).pipe(Command.asNoop)),
     FinishedSave: ($, { issue }) =>
-      $.evolve({
-        saving: false,
-        issue,
-        draft: issue === null ? null : $.model.draft,
-      }),
+      $.model.saving
+        ? $.evolve({
+            saving: false,
+            issue,
+            draft: issue === null ? null : $.model.draft,
+          })
+        : $.model,
   },
   view: (h, { draft, saving, issue }) => {
     const heading = h.id("heading");
@@ -187,11 +202,12 @@ export const AppearanceSettingsNoDeps = Html.component({
     const saved = AsyncResult.getOrElse(result, () => null);
     const pending = activeDraft(draft, saved);
     const choices = pending ?? saved ?? h.props.fallback;
-    const editable = !saving && saved !== null;
+    const busy = inFlight(saving, draft, saved);
+    const editable = !busy && saved !== null;
     const current = AsyncResult.isSuccess(result);
 
     const conflict =
-      !saving &&
+      !busy &&
       pending !== null &&
       saved !== null &&
       (issue === "conflict" || pending.version !== saved.version);
@@ -285,27 +301,30 @@ export const AppearanceSettingsNoDeps = Html.component({
                 .class("appearance-message")
                 .attr("role", "alert")
                 .children("Couldn’t confirm the save. Your choices are still here."),
-            h.div.class("appearance-actions").children(
-              h.button
-                .ref(SaveButton)
-                .class("appearance-button appearance-save")
-                .attr("type", "submit")
-                .attr(
-                  "aria-disabled",
-                  !current || saving || pending === null || conflict ? "true" : undefined,
-                )
-                .children("Save appearance"),
-              !conflict &&
-                pending !== null &&
-                !saving &&
+            h.div
+              .key("actions")
+              .class("appearance-actions")
+              .children(
                 h.button
-                  .class("appearance-button")
-                  .attr("type", "button")
-                  .on("click", AppearanceMessage.ClickedUseSaved())
-                  .children("Discard changes"),
-            ),
+                  .ref(SaveButton)
+                  .class("appearance-button appearance-save")
+                  .attr("type", "submit")
+                  .attr(
+                    "aria-disabled",
+                    !current || busy || pending === null || conflict ? "true" : undefined,
+                  )
+                  .children("Save appearance"),
+                !conflict &&
+                  pending !== null &&
+                  !busy &&
+                  h.button
+                    .class("appearance-button")
+                    .attr("type", "button")
+                    .on("click", AppearanceMessage.ClickedUseSaved())
+                    .children("Discard changes"),
+              ),
           ),
-        saving && h.p.attr("role", "status").children("Saving appearance…"),
+        busy && h.p.attr("role", "status").children("Saving appearance…"),
         h.props.unavailable
           ? h.p
               .class("appearance-message")

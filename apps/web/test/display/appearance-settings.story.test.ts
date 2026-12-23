@@ -86,3 +86,22 @@ it.effect("clears an unconfirmed draft once the saved choices arrive", () =>
     expect(story.model.issue).toBeNull();
   }),
 );
+
+it.effect("takes new choices once the saved appearance confirms a save still in flight", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(AppearanceSettingsNoDeps, appearanceProps);
+    const saved = { ...orchardAppearance, palette: "plum" as const, version: 1 };
+
+    story
+      .loaded("appearance", orchardAppearance)
+      .send(Message.SelectedPalette({ palette: "plum" }))
+      .send(Message.SubmittedAppearance())
+      .resolve(HtmlCommand.Focus, { found: true })
+      .loaded("appearance", saved)
+      .send(Message.SelectedPalette({ palette: "slate" }))
+      .resolve(SaveAppearance, Message.FinishedSave({ appearance: saved, issue: null }));
+
+    expect(story.model.saving).toBe(false);
+    expect(story.model.draft).toMatchObject({ version: 1, palette: "slate" });
+  }),
+);

@@ -156,10 +156,13 @@ test("preserves a pending draft through a stale write and a failed retry", async
     await route.fulfill({ response: stale });
   });
 
-  await settings.save.click();
+  await settings.save.focus();
+  await expect(settings.save).toBeEnabled();
+  await page.keyboard.press("Enter");
   await expect(settings.panel.getByRole("alert")).toContainText(
     "Saved choices are Light and Cider.",
   );
+  await expect(settings.save).toBeFocused();
   await expect(settings.root).toHaveAttribute("data-palette", "cider");
   await expect(settings.choice("Plum")).toBeChecked();
   await expect(settings.save).toBeDisabled();
@@ -280,6 +283,58 @@ test("keeps Save focused and usable during a background appearance refresh", asy
     await settings.choice("Slate").press("Enter");
     await expect(settings.root).toHaveAttribute("data-palette", "slate");
     await expect(settings.save).toBeFocused();
+  } finally {
+    release.resolve();
+    await page.unroute(match);
+  }
+});
+
+test("takes keys on the choices once the saved appearance shows, before the save answers", async ({
+  page,
+  request,
+}) => {
+  const connected = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/changes" && r.ok(),
+  );
+
+  await page.goto("/settings");
+  await connected;
+  const settings = appearance(page);
+  const endpoint = `/api/displays/${await settings.id.innerText()}/appearance`;
+  const match = "**/api/displays/*/appearance";
+  const release = Promise.withResolvers<void>();
+  let held = false;
+
+  await page.route(match, async (route) => {
+    if (route.request().method() !== "PUT" || held) return route.continue();
+
+    held = true;
+
+    const response = await route.fetch();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+
+  try {
+    await settings.choice("Plum").click();
+    await settings.save.focus();
+    await page.keyboard.press("Enter");
+    await expect(settings.root).toHaveAttribute("data-palette", "plum");
+    await settings.choice("Plum").press("ArrowRight");
+    await expect(settings.choice("Slate")).toBeFocused();
+    await expect(settings.choice("Slate")).toBeChecked();
+
+    const answered = page.waitForResponse((r) => r.request().method() === "PUT" && r.ok());
+    release.resolve();
+    await answered;
+    await expect(settings.choice("Slate")).toBeFocused();
+    await expect(settings.choice("Slate")).toBeChecked();
+    await settings.choice("Slate").press("Enter");
+    await expect(settings.root).toHaveAttribute("data-palette", "slate");
+    await expect(settings.save).toBeFocused();
+    await expect
+      .poll(async () => (await request.get(endpoint)).json())
+      .toMatchObject({ version: 2, palette: "slate" });
   } finally {
     release.resolve();
     await page.unroute(match);
