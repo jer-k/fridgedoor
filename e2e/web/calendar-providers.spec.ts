@@ -342,7 +342,7 @@ test.describe("Google writes", () => {
         data: {
           source: "google",
           google: { accountId: pin.accountId, calendarId: secondGoogleId },
-          value: { id: "lessons", name: "Lessons", colour: "#962545", timeZone },
+          value: { id: "lessons", name: "Test schedule", colour: "#962545", timeZone },
           ownerId: null,
           enabled: false,
         },
@@ -394,8 +394,25 @@ test.describe("Google writes", () => {
       await change(remoteGoogleId, true);
       await expect(button("Add to Google")).toBeVisible();
       await change(secondGoogleId, true);
-      await button("Add to Google · Lessons").click();
-      await expect(page.getByText(new RegExp(secondGoogleId))).toBeVisible();
+      const addGoogle = button("Add to Google");
+      await expect(addGoogle).toHaveAttribute("aria-haspopup", "menu");
+      await addGoogle.press("Enter");
+
+      const destination = page.getByRole("menuitem", {
+        name: "Test schedule · " + secondGoogleId,
+        exact: true,
+      });
+
+      await expect(
+        page.getByRole("menuitem", { name: "Test schedule · " + remoteGoogleId, exact: true }),
+      ).toBeVisible();
+      await destination.press("Enter");
+      await expect(title).toBeFocused();
+      await expect(
+        page
+          .getByRole("dialog")
+          .getByText("Google Calendar · Test schedule · " + secondGoogleId, { exact: true }),
+      ).toBeVisible();
       await title.fill("Sunday studio");
       await page.getByRole("combobox", { name: "Repeat", exact: true }).selectOption("WEEKLY");
       await button("Save to Google").click();
@@ -429,14 +446,25 @@ test.describe("Google writes", () => {
       await button("Cancel occurrence").click();
       await expect(eventButton(operator, "Individual class")).toHaveCount(0);
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await button("Add to Google · Lessons").click();
+      await addGoogle.click();
+      await destination.click();
       await title.fill("Unsaved");
       await operator.goto(origin + "/settings");
       await change(secondGoogleId, false);
       await expect(button("Save to Google")).toBeDisabled();
       await expect(title).toHaveValue("Unsaved");
       await button("Cancel").click();
-      await expect(button("Add to Google")).toBeVisible();
+      await expect(addGoogle).toBeFocused();
+      await expect(addGoogle).toHaveAttribute("aria-haspopup", "dialog");
+      await addGoogle.press("Enter");
+      await expect(title).toBeFocused();
+      await title.fill("Still a draft");
+      await change(remoteGoogleId, false);
+      await expect(button("Save to Google")).toBeDisabled();
+      await expect(title).toHaveValue("Still a draft");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("heading", { name: "Calendar", exact: true })).toBeFocused();
+      await expect(addGoogle).toHaveCount(0);
       expect((await calendarHarness.inventory()).committed).toBe(4);
     } finally {
       await operator.close();

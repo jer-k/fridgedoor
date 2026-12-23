@@ -159,8 +159,9 @@ owner before connecting. Google's consent covers more than the selected link.
    to the intended calendar in Google. Select **Allow Google writes** and
    **Confirm as administrator**. Sign in if prompted. Check for **Google writes on**.
    The server checks for writer or owner access and rejects primary calendars.
-3. In Calendar, choose **Add to Google** for the intended link. Review the
-   destination shown in the editor. Use **Repeat** to create a series. Open
+3. In Calendar, choose **Add to Google**. If several calendars are writable,
+   choose one from the menu. Calendars with the same name show their Google
+   IDs. Review the destination shown in the editor. Use **Repeat** to create a series. Open
    an existing event and choose **Edit event** to change just that occurrence
    or the entire series when available. Series with exceptions cannot be
    replaced or deleted here. Review them in Google Calendar.
