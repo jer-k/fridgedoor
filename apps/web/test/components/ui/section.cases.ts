@@ -106,9 +106,9 @@ export const SectionShowcase = Html.component({
         h,
         "Title, detail and action",
         h.div.class("fd-section-stack").children(
-          Section(h, { title: "Tonight", headingLevel: 3, children: cards("Tacos") }),
+          Section(h, { title: "Leftovers", headingLevel: 3, children: cards("Tacos") }),
           Section(h, {
-            title: "This week",
+            title: "Next week",
             headingLevel: 3,
             detail: "5 dinners planned",
             children: cards("Sheet-pan chicken and greens", "Lentil soup"),
