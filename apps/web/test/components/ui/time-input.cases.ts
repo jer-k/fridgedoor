@@ -176,6 +176,7 @@ export const timeInputExamples = {
   error: { props: { label: "Due time", error: "Choose a due time" } },
   disabled: { props: { ...dinner, disabled: true } },
   optional: { props: { label: "Remind me at", optional: true } },
+  required: { props: { ...dinner, required: true } },
   british: { props: { ...dinner, locale: "en-GB" } },
   britishEmpty: { props: { label: "Bin collection", locale: "en-GB" } },
   oddMinute: { props: { label: "School bus", value: "07:42" } },
@@ -193,6 +194,7 @@ export const timeInputExamples = {
     },
   },
   form: { props: { ...dinner, layout: "form" } },
+  requiredForm: { props: { label: "Leave by", required: true, layout: "form" } },
   dialog: { props: { ...dinner, layout: "dialog", opener: "Plan a late supper" } },
   sheet: { props: { ...dinner, layout: "sheet", opener: "Schedule the bath" } },
   lowInDialog: { props: { ...dinner, layout: "lowDialog", opener: "Set up a feast" } },
@@ -219,6 +221,7 @@ export const TimeInputShowcase = Html.component({
     return h.div.class("fd-showcase").children(
       ShowcaseRow(h, "Empty and filled", show("filled"), show("empty"), show("hint")),
       ShowcaseRow(h, "States", show("error"), show("disabled"), show("optional")),
+      ShowcaseRow(h, "Required, so no Clear", show("required")),
       ShowcaseRow(h, "Clocks", show("british"), show("oddMinute"), show("seconds")),
       ShowcaseRow(h, "Midnight and noon", show("midnight"), show("noon")),
       ShowcaseRow(h, "Side by side and narrow", show("pair"), show("narrow")),
