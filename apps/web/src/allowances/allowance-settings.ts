@@ -81,24 +81,51 @@ const cardPlace = Html.ref("AllowanceCard", "div");
 
 const saveStatus = Html.ref("AllowanceSaveStatus", "p");
 
-/** A peer can settle the review and remove its trigger before the dialog closes. */
+/**
+ * Return focus to the trigger, or to the card once the trigger is gone. The page
+ * can still be inert when the dialog's content goes, so wait for that to end.
+ */
+const returnFocus = (card: HTMLDivElement, triggerId: string) =>
+  Effect.callback<void>((resume, signal) => {
+    const doc = card.ownerDocument;
+
+    const attempt = () => {
+      if (signal.aborted) return;
+
+      if (card.isConnected && doc.activeElement === doc.body) {
+        const trigger = doc.getElementById(triggerId);
+
+        if (trigger !== null && trigger.closest("[inert]") !== null) return;
+        trigger?.focus();
+
+        if (doc.activeElement === doc.body) card.focus();
+      }
+
+      observer.disconnect();
+      resume(Effect.void);
+    };
+
+    const observer = new MutationObserver(attempt);
+    observer.observe(doc, { subtree: true, attributes: true, attributeFilter: ["inert"] });
+    signal.addEventListener("abort", () => observer.disconnect());
+    queueMicrotask(attempt);
+  });
+
+/**
+ * A peer can settle the review while its dialog is open, which removes the
+ * trigger or replaces it with a new element that the dialog doesn't know.
+ */
 const RestoreAllowanceFocus = Mount.make(
   "RestoreAllowanceFocus",
   { args: { open: Schema.Boolean, triggerId: Schema.NullOr(Schema.String) } },
   (card: HTMLDivElement, _, changes) =>
-    Stream.runForEach(changes, ({ open, triggerId }) =>
-      Effect.sync(() => {
-        if (open || triggerId === null) return;
-        const doc = card.ownerDocument;
-        queueMicrotask(() => {
-          if (!card.isConnected || doc.activeElement !== doc.body) return;
-          const trigger = doc.getElementById(triggerId);
-          trigger?.focus();
-
-          if (doc.activeElement === doc.body) card.focus();
-        });
-      }),
-    ).pipe(Effect.as(Component.noop)),
+    changes.pipe(
+      Stream.switchMap(({ open, triggerId }) =>
+        open || triggerId === null ? Stream.empty : Stream.fromEffect(returnFocus(card, triggerId)),
+      ),
+      Stream.runDrain,
+      Effect.as(Component.noop),
+    ),
 );
 
 /** Mounted on the element around the button that confirms or retries a review. */

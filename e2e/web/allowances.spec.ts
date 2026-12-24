@@ -476,6 +476,36 @@ for (const delay of [60, 120, 240]) {
   });
 }
 
+test("returns focus to the opening button when the page is still inert as the dialog closes", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await setup(request, origin);
+  await setBonus(request, origin, task.id);
+  await complete(request, origin);
+  await page.goto(origin + "/settings");
+  await openAllowances(page);
+  await page.getByRole("checkbox", { name: new RegExp(choreTitle) }).check();
+  const review = page.getByRole("button", { name: "Review selected earnings", exact: true });
+  await review.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await review.evaluate((button) => {
+    const actions = button.parentElement!;
+    actions.inert = true;
+
+    const release = () => {
+      if (document.querySelector("[role=dialog] button") === null) actions.inert = false;
+      else requestAnimationFrame(release);
+    };
+
+    requestAnimationFrame(release);
+  });
+  await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(review).toBeFocused();
+});
+
 test("returns focus to Allowances when a peer settles an open confirmation @pg", async ({
   page,
   request,
