@@ -157,6 +157,16 @@
   padding-block-start: 0.25em;
 }
 
+.recipe-reader-edit {
+  position: sticky;
+  inset-block-start: calc(-1 * var(--fd-dialog-body-padding, 0px));
+  display: flex;
+  justify-content: flex-end;
+  margin-block: calc(-1 * var(--fd-dialog-body-padding, 0px));
+  padding-block: var(--fd-dialog-body-padding, 0px);
+  background: var(--fd-orchard-surface);
+}
+
 .recipe-content {
   display: grid;
   gap: var(--fd-orchard-gap);

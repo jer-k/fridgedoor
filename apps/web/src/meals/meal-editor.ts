@@ -335,9 +335,22 @@ export function MealEditor(
     if (draft === null) {
       if (reading === null) return [];
 
-      return reading.meal === undefined
-        ? [h.p.attr("role", "status").children("This recipe is unavailable.")]
-        : [RecipeContent(h, reading.meal, locale)];
+      if (reading.meal === undefined) {
+        return [h.p.attr("role", "status").children("This recipe is unavailable.")];
+      }
+
+      const edit = h.div
+        .key("edit")
+        .class("recipe-reader-edit")
+        .children(
+          Button(h, {
+            label: "Edit meal",
+            variant: "primary",
+            onPress: Message.OpenedRecipeEditor(),
+          }),
+        );
+
+      return [edit, RecipeContent(h, reading.meal, locale)];
     }
 
     const clear =
@@ -413,20 +426,7 @@ export function MealEditor(
   const actions = (close: DialogPart<Message>) => {
     if (discarding) return [];
 
-    if (draft === null) {
-      const done = Button(h, { key: "close", label: "Close", part: close });
-
-      const edit =
-        reading?.meal !== undefined &&
-        Button(h, {
-          key: "edit",
-          label: "Edit meal",
-          variant: "primary",
-          onPress: Message.OpenedRecipeEditor(),
-        });
-
-      return [done, edit];
-    }
+    if (draft === null) return [Button(h, { key: "close", label: "Close", part: close })];
 
     const cancel = Button(h, {
       key: "cancel",

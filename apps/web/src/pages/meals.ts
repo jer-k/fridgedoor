@@ -399,9 +399,9 @@ export const MealsPageNoDeps = Html.component({
 
       return meal === undefined
         ? $.model
-        : $.evolve({ reading: null, draft: draftMeal(meal.id, reading.triggerId, meal) }).run(
-            focusMealPanel,
-          );
+        : $.evolve({ reading: null, draft: draftMeal(meal.id, reading.triggerId, meal) })
+            .run(focusMealPanel)
+            .run(showMealPanelTop);
     },
     OpenedNewMeal: ($, { mealId, triggerId }) =>
       $.model.draft === null && $.model.ingredientReview === null && $.model.reading === null

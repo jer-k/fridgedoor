@@ -563,6 +563,53 @@ test.describe("Meals planner", () => {
     await expect(clearedReader.getByText("No cooking steps saved.")).toBeVisible();
   });
 
+  test("opens the editor at its top and saves nothing on a second tap on Edit meal", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const name = "Thirty step stew";
+    const instructions = Array.from({ length: 30 }, (_, index) => `Do step ${index + 1}.`);
+
+    await expect(
+      await request.post(`${emptyHousehold}/api/meals`, {
+        data: { id: "stew", name, ingredients: ["water"], instructions },
+      }),
+    ).toBeOK();
+    let writes = 0;
+    page.on("request", (sent) => {
+      if (sent.method() !== "GET") writes += 1;
+    });
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto(`${emptyHousehold}/meals`);
+    const view = page.getByRole("button", { name: `View recipe for ${name}` });
+    const reader = page.getByRole("dialog", { name, exact: true });
+    const edit = reader.getByRole("button", { name: "Edit meal" });
+    const editor = page.getByRole("dialog", { name: "Edit meal" });
+    const nameField = editor.getByRole("textbox", { name: "Meal name" });
+
+    await view.tap();
+    await edit.tap({ trial: true });
+    const box = (await edit.boundingBox())!;
+    const point = [box.x + box.width / 2, box.y + box.height / 2] as const;
+
+    await page.touchscreen.tap(...point);
+    await expect(nameField).toBeVisible();
+    await page.touchscreen.tap(...point);
+    await editor.getByRole("button", { name: "Cancel" }).tap({ trial: true });
+    await expect(editor).toBeVisible();
+    expect(writes).toBe(0);
+
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    await view.tap();
+    await reader.getByText("Do step 30.").scrollIntoViewIfNeeded();
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await edit.press("Enter");
+    await expect(nameField).toBeInViewport({ ratio: 1 });
+    expect(writes).toBe(0);
+  });
+
   test("keeps focus on failed reads and reviews recipe conflicts by keyboard at 320px wall", async ({
     page,
     request,
