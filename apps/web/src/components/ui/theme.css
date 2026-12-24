@@ -118,11 +118,11 @@
 
   :where([data-density="wall"], .app[data-wall]) {
     --fd-ui-spacing: calc(1rem / 3);
-    --fd-ui-text-caption: 1.125rem;
-    --fd-ui-text-body: 1.375rem;
-    --fd-ui-text-heading: 1.75rem;
-    --fd-ui-text-subtitle: 2.125rem;
-    --fd-ui-text-title: 3rem;
-    --fd-ui-text-display: 4.75rem;
+    --fd-ui-text-caption: clamp(1.125rem, 0.5rem + 0.78125vw, 1.4375rem);
+    --fd-ui-text-body: clamp(1.375rem, 0.625rem + 0.9375vw, 1.75rem);
+    --fd-ui-text-heading: clamp(1.75rem, 0.75rem + 1.25vw, 2.25rem);
+    --fd-ui-text-subtitle: clamp(2.125rem, 1rem + 1.40625vw, 2.6875rem);
+    --fd-ui-text-title: clamp(3rem, 1.375rem + 2.03125vw, 3.8125rem);
+    --fd-ui-text-display: clamp(4.75rem, 2.125rem + 3.28125vw, 6.0625rem);
   }
 }

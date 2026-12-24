@@ -490,7 +490,10 @@
   },
   "wall/library-overview--overview": {
     "color-contrast": [
-      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-kitchen"]
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-kitchen"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-laundry"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_eight_2l_-tab-garden"],
+      ["#_1b_LibraryOverview_1b_TabsShowcase_2j_Tabs_2l__1b_Tabs_2j_long_2l_-tab-short"]
     ]
   },
   "wall/tasks-task-board--task-board": {

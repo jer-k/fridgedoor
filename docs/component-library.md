@@ -89,10 +89,13 @@ Density comes from tokens, never from a prop or variant. Under
 (44px to 56px) and the spacing unit (4px to 5.33px, so `gap-3` goes from
 12px to 16px) grow. A nested `data-density="standard"` restores them.
 
-| Type     | caption | body | heading | subtitle | title | display |
-| -------- | ------- | ---- | ------- | -------- | ----- | ------- |
-| Standard | 14      | 16   | 20      | 24       | 36    | 56      |
-| Wall     | 18      | 22   | 28      | 34       | 48    | 76      |
+Wall type also grows with the width of the screen: it holds its first size
+up to 1280px wide and reaches its second at 1920px. Standard type doesn't.
+
+| Type     | caption | body  | heading | subtitle | title | display |
+| -------- | ------- | ----- | ------- | -------- | ----- | ------- |
+| Standard | 14      | 16    | 20      | 24       | 36    | 56      |
+| Wall     | 18–23   | 22–28 | 28–36   | 34–43    | 48–61 | 76–97   |
 
 ## Motion
 
