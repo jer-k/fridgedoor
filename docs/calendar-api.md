@@ -121,11 +121,18 @@ This example uses placeholders.
 
 A match adds `googleWrites: true` to the calendar read. This means the operator
 selected that link. Before sending a change the server checks a fresh access
-grant for `calendar.events`, looks up the exact non-primary calendar with owner
-or writer access, and checks the current approval or pin again. A replacement
+grant for `calendar.events`, requires owner or writer access to the exact secondary
+calendar, and checks the current approval or pin again. A replacement
 link, changed account revision or missing grant blocks publication. The pin grants the whole trusted
 installation access through HTTP and MCP. It provides no per-person access
 control. Never set it on a public instance, Preview or shared household.
+
+Google [calendar list entries](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList)
+identify the signed-in user's own primary calendar. Another person's primary
+can also appear with writer access. The calendar discovery response sets
+`secondary` only when the entry is not primary and Google supplies `dataOwner`.
+Fridgedoor discards that owner address. Missing evidence blocks both approval
+and publishing, including on pinned links.
 
 For a later supervised live trial, get explicit authorization first. Use a
 separate isolated installation and dedicated test account with only synthetic
@@ -167,13 +174,19 @@ fields in the query. A one-off must omit both fields.
   the existing rule. An explicit new preset replaces it. The editor
   offers series edits for preset schedules without exceptions. A series
   with individual changes or cancellations cannot be edited or removed as
-  a whole. Additional dates and exclusion lists are unsupported.
+  a whole. The provider must report a single RRULE without additional
+  dates or exclusions, including EXRULE. Before a whole-series edit or
+  deletion, a separate unexpanded Google list by iCalUID must return
+  only the reviewed master. This also catches exceptions that could not
+  be imported on a previous refresh.
 
 Before changing a series or instance the server refreshes its mirror and
 checks the reviewed revision and provider records. A concurrent edit to the
 target is checked again by Google. Google provides no atomic precondition
 across the master and all instances. Avoid concurrent series and instance
-changes on different devices. Review the refreshed calendar after a conflict.
+changes on different devices. When a provider instance conflicts, the server
+attempts a refresh before returning 409. If that read also fails, the local
+copy can still be stale. Refresh successfully and review before retrying.
 
 An example event follows. Give all-day appointments two `Date` values with
 an exclusive end. Timed endpoints must use the same zone and unambiguous

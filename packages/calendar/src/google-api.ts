@@ -141,6 +141,7 @@ const CalendarListPage = Schema.Struct({
         backgroundColor: Schema.optionalKey(Schema.String),
         accessRole: Schema.optionalKey(Schema.String),
         primary: Schema.optionalKey(Schema.Boolean),
+        dataOwner: Schema.optionalKey(Schema.String),
         deleted: Schema.optionalKey(Schema.Boolean),
       }),
     ),
@@ -158,6 +159,7 @@ export interface GoogleCalendarListEntry {
   readonly colour: string | null;
   readonly accessRole: string | null;
   readonly primary: boolean;
+  readonly secondary: boolean;
 }
 
 /** Page through `calendarList.list` for the account behind GoogleAccessToken. */
@@ -189,6 +191,7 @@ export const listCalendars = Effect.fn(function* (options: GoogleApiOptions = {}
         colour: item.backgroundColor ?? null,
         accessRole: item.accessRole ?? null,
         primary: item.primary === true,
+        secondary: !item.primary && !!item.dataOwner?.trim(),
       });
     }
 
@@ -392,7 +395,51 @@ const master = (event: typeof WriteReceipt.Type, series: boolean) =>
   writable(event) &&
   event.recurringEventId === undefined &&
   event.originalStartTime === undefined &&
-  Boolean(event.recurrence?.length) === series;
+  (series
+    ? event.recurrence?.length === 1 && /^RRULE:[^\r\n]+$/i.test(event.recurrence[0] ?? "")
+    : !event.recurrence?.length);
+
+/** Check the unexpanded provider inventory, including exceptions that could not be imported. */
+const soleMaster = Effect.fn(function* (
+  url: string,
+  current: GoogleEvent,
+  options: GoogleApiOptions,
+) {
+  if (!current.iCalUID) return false;
+
+  const response = yield* googleGet(
+    url,
+    [
+      ["iCalUID", current.iCalUID],
+      ["singleEvents", "false"],
+      ["showDeleted", "true"],
+      ["maxResults", "2"],
+    ],
+    options,
+  );
+
+  if (response.status !== 200) return yield* googleStatusError(response);
+  const page = decodeEventsPage(response.body);
+
+  if (Result.isFailure(page)) return yield* unreadable();
+
+  if (page.success.nextPageToken !== undefined || page.success.items?.length !== 1) return false;
+
+  const only = decodeEvent(page.success.items[0]);
+
+  return (
+    Result.isSuccess(only) && only.success.id === current.id && only.success.etag === current.etag
+  );
+});
+
+/** Clear the opposite nested fields when a PATCH changes the date representation. */
+const patchTime = (old: GoogleEvent["start"], next: typeof GoogleTime.Type) => {
+  if (next.date && old?.dateTime) return { ...next, dateTime: null, timeZone: null };
+
+  if (next.dateTime && old?.date) return { ...next, date: null };
+
+  return next;
+};
 
 function matchesInstance(event: typeof WriteReceipt.Type, target: InstanceTarget) {
   const start = event.originalStartTime;
@@ -509,10 +556,19 @@ export const mutateGoogleEvent = Effect.fn(function* (
 
     if (!supported || !/^"[^"\r\n]+"$/.test(mutation.etag)) return "unsupported" as const;
 
+    if (mutation.series && !(yield* soleMaster(url, current, options)))
+      return "unsupported" as const;
+
     const change =
       method === "DELETE"
         ? HttpClientRequest.delete(item)
-        : HttpClientRequest.patch(item).pipe(HttpClientRequest.bodyJsonUnsafe(mutation.fields));
+        : HttpClientRequest.patch(item).pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              ...mutation.fields,
+              start: patchTime(current.start, mutation.fields.start),
+              end: patchTime(current.end, mutation.fields.end),
+            }),
+          );
 
     request = HttpClientRequest.setHeader(change, "If-Match", mutation.etag);
   }

@@ -147,6 +147,7 @@ export async function confirmDestination(
     targets.length !== 1 ||
     !target ||
     target.primary ||
+    !target.secondary ||
     target.accessRole !== "owner" ||
     target.timeZone !== zone
   )

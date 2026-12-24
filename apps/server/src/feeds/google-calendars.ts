@@ -608,6 +608,7 @@ const makeGoogleCalendars = Effect.gen(function* () {
       targets.length !== 1 ||
       !target ||
       target.primary ||
+      !target.secondary ||
       !["writer", "owner"].includes(target.accessRole ?? "")
     )
       return yield* blocked;
@@ -761,14 +762,18 @@ const makeGoogleCalendars = Effect.gen(function* () {
 
           if (found === "unsupported") return yield* blocked;
 
-          if (found === "conflict") return yield* stale;
           const known = children.filter((item) => item.recurrenceKey === key);
 
           if (
+            found === "conflict" ||
             known.length > 1 ||
             known.some((item) => item.id !== found.id || item.etag !== found.etag)
-          )
+          ) {
+            yield* sync(calendarId, row).pipe(Effect.mapError(() => stale));
+
             return yield* stale;
+          }
+
           destination = found;
         }
 

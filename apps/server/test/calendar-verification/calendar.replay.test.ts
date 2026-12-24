@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { zoned } from "@fridgedoor/calendar/testing";
-import { TimedOccurrence } from "@fridgedoor/calendar/model";
+import { DateValue, TimedOccurrence } from "@fridgedoor/calendar/model";
 import { StoredCalendar, StoredEvent } from "@fridgedoor/domain/calendar";
 import { Redacted, Schema } from "effect";
 import type { Observation } from "everystate";
@@ -289,5 +289,150 @@ it("replays a Google exception across DST, stale edit, whole-series refusal and 
     await window(1, 9, 10);
     await window(3, 9, 10);
     await replay("Series", trace, 6, { count: 2 });
+  });
+});
+
+const recurring = { ...appointment, rrule: { freq: "DAILY" as const } };
+
+for (const lost of [true, false]) {
+  it(
+    lost
+      ? "refreshes a cancelled instance on retry after a lost DELETE"
+      : "refreshes a known instance changed before the request",
+    async () => {
+      await run(async (app, { fake, options }) => {
+        const { linkId, remoteId } = options.pin;
+
+        const created = await app.api(writes, StoredEvent, "POST", {
+          requestId: crypto.randomUUID(),
+          linkId,
+          event: recurring,
+        });
+
+        const suffix = "/" + encodeURIComponent(created.value.event.uid);
+        const slot = { linkId, scope: "this" as const, recurrenceId: "2025-03-09T16:00:00Z" };
+
+        const moved = await app.api(writes + suffix, StoredEvent, "PUT", {
+          ...slot,
+          version: created.version,
+          event: appt("2025-03-09", 11),
+        });
+
+        const child = fake.snapshot(remoteId).find((item) => item.recurringEventId);
+
+        if (!child) throw new Error("Missing exception");
+
+        const remove = () =>
+          app.request(
+            writes + suffix + "?" + new URLSearchParams({ ...slot, version: moved.version }),
+            "DELETE",
+          );
+
+        if (lost) {
+          fake.loseNextWrite();
+          expect((await remove()).status).toBe(502);
+        } else {
+          fake.putEvent(remoteId, { ...child, summary: "Provider winner" });
+        }
+
+        expect((await remove()).status).toBe(409);
+        const latest = await app.api(base + "/events" + suffix, StoredEvent);
+        expect(latest.version).not.toBe(moved.version);
+        expect(latest.value.overrides).toMatchObject([
+          lost ? { cancelled: true } : { patch: { title: "Provider winner" } },
+        ]);
+        expect(fake.committed).toHaveLength(lost ? 3 : 2);
+      });
+    },
+  );
+}
+
+for (const problem of ["exrule", "unmapped"] as const) {
+  it("protects a series with a previously imported " + problem + " exclusion", async () => {
+    await run(async (app, { fake, options }) => {
+      const { linkId, remoteId } = options.pin;
+      const uid = "excluded@google.com";
+      const recurrence = ["RRULE:FREQ=DAILY"];
+
+      if (problem === "exrule") recurrence.push("EXRULE:FREQ=WEEKLY;BYDAY=SU");
+      fake.putEvent(remoteId, {
+        id: "excluded",
+        iCalUID: uid,
+        organizer: { self: true },
+        recurrence,
+        start: { dateTime: "2025-03-08T17:00:00Z", timeZone: zone },
+        end: { dateTime: "2025-03-08T18:00:00Z", timeZone: zone },
+      });
+
+      if (problem === "unmapped")
+        fake.putEvent(remoteId, {
+          id: "missingstart",
+          recurringEventId: "excluded",
+          iCalUID: uid,
+          originalStartTime: { dateTime: "2025-03-09T16:00:00Z" },
+        });
+      await app.api(base + "/refresh", StoredCalendar, "POST");
+      const suffix = "/" + encodeURIComponent(uid);
+      const { version } = await app.api(base + "/events" + suffix, StoredEvent);
+      expect(
+        (
+          await app.request(writes + suffix, "PUT", {
+            version,
+            linkId,
+            scope: "series",
+            event: recurring,
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await app.request(
+            writes + suffix + "?" + new URLSearchParams({ version, linkId, scope: "series" }),
+            "DELETE",
+          )
+        ).status,
+      ).toBe(403);
+      expect(fake.committed).toHaveLength(0);
+    });
+  });
+}
+
+it("clears nested time fields when switching a series to all-day and back", async () => {
+  await run(async (app, { fake, options }) => {
+    const { linkId, remoteId } = options.pin;
+
+    const created = await app.api(writes, StoredEvent, "POST", {
+      requestId: crypto.randomUUID(),
+      linkId,
+      event: recurring,
+    });
+
+    const url = writes + "/" + encodeURIComponent(created.value.event.uid);
+
+    const remote = () =>
+      fake.snapshot(remoteId).find((item) => item.iCalUID === created.value.event.uid);
+
+    const dates = await app.api(url, StoredEvent, "PUT", {
+      linkId,
+      scope: "series",
+      version: created.version,
+      event: {
+        title: "Away",
+        start: DateValue.make({ value: "2025-03-08" }),
+        end: DateValue.make({ value: "2025-03-09" }),
+      },
+    });
+
+    expect(remote()?.start).toEqual({ date: "2025-03-08" });
+    expect(remote()?.end).toEqual({ date: "2025-03-09" });
+    await app.api(url, StoredEvent, "PUT", {
+      linkId,
+      scope: "series",
+      version: dates.version,
+      event: appointment,
+    });
+    expect(remote()?.start).toEqual({ dateTime: "2025-03-08T17:00:00Z", timeZone: zone });
+    expect(remote()?.end).toEqual({ dateTime: "2025-03-08T18:00:00Z", timeZone: zone });
+    expect(remote()?.recurrence).toEqual(["RRULE:FREQ=DAILY"]);
   });
 });

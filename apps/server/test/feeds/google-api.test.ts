@@ -86,6 +86,8 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
   const sharing = makeFakeGoogle();
   const primary = "owner@example.test";
   const second = "classes@example.test";
+  const sharedPrimary = "other-parent@example.test";
+  sharing.addCalendar(sharedPrimary, { primary: false, secondary: false, timeZone: la });
   sharing.addCalendar(primary, { primary: true, timeZone: la });
   sharing.addCalendar(family, { timeZone: la });
   sharing.addCalendar(second, { timeZone: la });
@@ -115,6 +117,7 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
           const first = yield* link(family);
           const other = yield* link(second);
           const personal = yield* link(primary);
+          const shared = yield* link(sharedPrimary);
 
           const access = (cal: typeof first, enabled = true) =>
             HttpClientRequest.put(`/api/calendars/${cal.value.id}/google-writes`).pipe(
@@ -141,6 +144,8 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
           sharing.setRole("reader");
           assert.equal((yield* send(access(first), allowed)).status, 403);
           sharing.setRole("writer");
+          assert.equal((yield* send(access(shared), allowed)).status, 403);
+          assert.isUndefined((yield* read(shared)).googleWrites);
           assert.equal((yield* send(access(first), allowed)).status, 200);
           assert.equal((yield* send(access(first), allowed)).status, 409);
           const granted = yield* read(first);
@@ -221,6 +226,10 @@ describe.each(databases)("Google API ($dialect)", ({ url }) => {
           calendars.map(({ id, primary }) => `${id} ${primary}`),
           ["ada@example.test true", `${family} false`],
         );
+
+        assert.isTrue(calendars.some((cal) => cal.id === family && cal.secondary));
+        assert.isFalse(calendars.some((cal) => cal.primary && cal.secondary));
+        assert.notInclude(JSON.stringify(calendars), "secondary-owner@example.test");
 
         const revoked = fake.issueRefreshToken();
         fake.revoke(revoked);

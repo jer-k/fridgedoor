@@ -48,6 +48,7 @@ interface FakeCalendar {
   readonly summary: string;
   readonly timeZone: string;
   readonly primary: boolean;
+  readonly secondary: boolean;
   readonly events: Map<string, StoredEvent>;
 }
 
@@ -207,6 +208,7 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         backgroundColor: "#9fe1e7",
         accessRole,
         primary: calendar.primary,
+        ...(calendar.secondary && { dataOwner: "secondary-owner@example.test" }),
       }));
 
       const { slice, next } = page(entries, params);
@@ -316,7 +318,30 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
         Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
       )(body);
 
-      putEvent(calendar.id, { ...current, ...input, id });
+      const patch = (key: "start" | "end") => {
+        const next = input[key];
+
+        if (next === undefined) return current[key];
+
+        const values = Schema.decodeUnknownSync(
+          Schema.Record(Schema.String, Schema.NullOr(Schema.String)),
+        )(next);
+
+        return Object.fromEntries(
+          Object.entries({ ...current[key], ...values }).filter((entry) => entry[1] !== null),
+        );
+      };
+
+      const start = patch("start");
+      const end = patch("end");
+
+      if (
+        !start ||
+        !end ||
+        [start, end].some((value) => value.date && (value.dateTime || value.timeZone))
+      )
+        return json(request, 400, {});
+      putEvent(calendar.id, { ...current, ...input, id, start, end });
       committed.push(id);
 
       return json(request, 200, calendar.events.get(id)?.event ?? {});
@@ -337,7 +362,10 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
       return json(request, 410, { error: { code: 410, errors: [{ reason: "fullSyncRequired" }] } });
     }
 
+    const uid = params.get("iCalUID");
+
     const all = [...calendar.events.values()]
+      .filter(({ event }) => uid === null || event.iCalUID === uid)
       .filter((stored) =>
         since === undefined
           ? params.get("showDeleted") === "true" || stored.event.status !== "cancelled"
@@ -437,13 +465,14 @@ export const makeFakeGoogle = (onRequest?: (request: RecordedRequest) => void) =
 
   const addCalendar = (
     id: string,
-    fields: { summary?: string; timeZone?: string; primary?: boolean } = {},
+    fields: { summary?: string; timeZone?: string; primary?: boolean; secondary?: boolean } = {},
   ) => {
     calendars.set(id, {
       id,
       summary: fields.summary ?? id,
       timeZone: fields.timeZone ?? "America/Los_Angeles",
       primary: fields.primary ?? false,
+      secondary: fields.secondary ?? !fields.primary,
       events: new Map(),
     });
   };

@@ -65,6 +65,8 @@ export const calendarTools = [
     destructive: true,
   }),
   calendar("updateGoogleEvent", "google_event_update", {
+    conflictAdvice:
+      "Call calendars_refresh, then read calendars_get and calendar_events_get. Review the destination, scope and latest event with the user before retrying.",
     description:
       "Edit an approved guest-free Google event. Confirm scope and destination with the user. Read the calendar and event first. Refresh and review before retrying an uncertain change.",
     fields: {
@@ -81,6 +83,8 @@ export const calendarTools = [
     destructive: true,
   }),
   calendar("deleteGoogleEvent", "google_event_delete", {
+    conflictAdvice:
+      "Call calendars_refresh, then read calendars_get and calendar_events_get. Review the destination, scope and latest event with the user before retrying.",
     description:
       "Delete an approved Google event. Confirm scope and destination with the user. Requires googleWrites and the current link and event revision. Refresh after an uncertain result.",
     fields: {

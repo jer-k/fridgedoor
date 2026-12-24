@@ -51,7 +51,8 @@ deliberately corrupted observation that must fail at the expected step.
   reconnects. Grant or revoke under protected administration, rotate the
   reviewed link, isolate its sibling and revoke both on reconnect. Publishing
   needs a current target, a grant, provider role and scope. Freshness and
-  eligibility are abstract inputs. Inspect the code that computes them.
+  eligibility are abstract inputs. The API tests also check the positive
+  secondary-calendar marker and reject a shared primary with writer access.
 - **Delivery** covers one request ID, an insert, an edit, a peer edit and
   deletion. Only a matching receipt may confirm a retry. Keep uncertainty
   through a rejected retry. Both the reviewed revision and provider ETag
@@ -63,6 +64,9 @@ deliberately corrupted observation that must fail at the expected step.
   exceptions on unsafe master changes. Query half-open windows with no
   duplicates or revived cancellations. Replay the spring Pacific offset
   change using the original UTC key and both neighboring dates.
+  Separate HTTP cases cover an already changed exception, a lost
+  cancellation reply, EXRULE, an unmapped child and timed/all-day
+  conversions. These provider details are outside the finite model.
 - **Following** covers four local daily slots. Split on each surviving
   original key with one move and a separate cancellation. Replay all 36
   combinations across the autumn Pacific offset change. Compare both
@@ -99,4 +103,4 @@ not constitute an atomic transaction.
    from the test below, keeping one line. Repeat the suite and confirm
    the browser tests and the other affected verification skills still pass.
 
-**Covered fingerprint:** `sha256:349fa7caeeaf778f46a16321d17ab53b88f869378960830e489f2894ffc3ffb5`
+**Covered fingerprint:** `sha256:7b88886dd0251ab91fdbba9c9ab48e04a7176be8ef4a00ba8329ec26b4c62025`

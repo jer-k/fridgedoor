@@ -158,7 +158,9 @@ owner before connecting. Google's consent covers more than the selected link.
 2. On a personal device, open **Settings → Calendars**. Match the remote ID
    to the intended calendar in Google. Select **Allow Google writes** and
    **Confirm as admin**. Sign in if prompted. Check for **Google writes on**.
-   The server checks for writer or owner access and rejects primary calendars.
+   The server requires writer or owner access and Google's secondary-calendar
+   marker (`dataOwner`). It refuses shared primary calendars and calendars
+   with missing evidence, even when Google allows edits.
 3. In Calendar, choose **Add to Google**. If several calendars are writable,
    choose one from the menu. Calendars with the same name show their Google
    IDs. Review the destination shown in the editor. Use **Repeat** to create a series. Open

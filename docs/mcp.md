@@ -73,6 +73,8 @@ for the current version before an edit or delete. Confirm whether the user
 means one occurrence or the whole series. Use `scope: "this"` with the
 original date or UTC start in `recurrenceId`, or `scope: "series"` without
 that field when there are no exceptions. Omit both fields for one-offs.
+After an edit or delete conflict, call `calendars_refresh`, then review
+`calendars_get` and `calendar_events_get` with the user.
 Never broaden the scope or change links on retry. After `GoogleWriteUnconfirmed`
 reconcile with `calendars_refresh` and inspect events. Never generate a second
 request ID for an uncertain create. The tools do not accept Google credentials.
