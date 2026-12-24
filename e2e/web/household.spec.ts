@@ -381,14 +381,17 @@ test.describe("Meals planner", () => {
     const clearDinner = dialog.getByRole("button", { name: "Clear dinner" });
     const saveDinner = dialog.getByRole("button", { name: "Save dinner" });
 
-    const [clear, cancel, save] = await Promise.all([
-      clearDinner.boundingBox(),
-      dialog.getByRole("button", { name: "Cancel", exact: true }).boundingBox(),
-      saveDinner.boundingBox(),
-    ]);
+    await expect
+      .poll(async () => {
+        const [clear, cancel, save] = await Promise.all([
+          clearDinner.boundingBox(),
+          dialog.getByRole("button", { name: "Cancel", exact: true }).boundingBox(),
+          saveDinner.boundingBox(),
+        ]);
 
-    expect(save).toMatchObject({ y: cancel?.y });
-    expect(clear?.y).toBeLessThan(cancel?.y ?? 0);
+        return save?.y === cancel?.y && (clear?.y ?? 0) < (cancel?.y ?? 0);
+      })
+      .toBe(true);
 
     await input.fill("Soup and bread");
     await saveDinner.press("Enter");
