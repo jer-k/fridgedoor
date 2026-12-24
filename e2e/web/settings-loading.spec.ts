@@ -399,3 +399,111 @@ for (const width of [320, 390, 1920]) {
     );
   });
 }
+
+const displayId = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
+
+const reminderSettings = `/api/displays/${displayId}/reminders/settings`;
+
+async function useDisplay(page: Page) {
+  await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), displayId);
+}
+
+/** Record the height of the Reminders card in every frame it is drawn in, from the first one. */
+async function recordReminderHeights(page: Page) {
+  await page.addInitScript(() => {
+    const heights: number[] = [];
+    Object.assign(window, { reminderHeights: heights });
+
+    const sample = () => {
+      const card = document.querySelector(".reminder-settings");
+
+      if (card?.checkVisibility()) heights.push(card.getBoundingClientRect().height);
+
+      requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
+  });
+
+  return () => page.evaluate<number[]>("window.reminderHeights");
+}
+
+const savedReminders = {
+  "quiet hours on": { eventLeadMinutes: 15, quietHours: { start: "22:00", end: "07:00" } },
+  "event alerts off": { eventLeadMinutes: null, quietHours: null },
+};
+
+for (const [name, saved] of Object.entries(savedReminders)) {
+  test(`draws the Reminders card at its final height with ${name}, when its read answers last`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    await useDisplay(page);
+    const data = { version: 0, enabled: true, departures: true, chores: true, ...saved };
+    await expect(await page.request.put(`${origin}${reminderSettings}`, { data })).toBeOK();
+    const heights = await recordReminderHeights(page);
+
+    await page.route(`${origin}${reminderSettings}`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await route.continue();
+    });
+
+    await page.goto(`${origin}/settings`);
+    await expect(page.getByRole("checkbox", { name: "Enable reminders" })).toBeEnabled();
+    const until = (await heights()).length + 30;
+    await expect.poll(async () => (await heights()).length).toBeGreaterThan(until);
+
+    expect([...new Set(await heights())]).toHaveLength(1);
+  });
+}
+
+for (const outcome of ["answers after the 2 second limit", "fails"]) {
+  test(`draws the household cards as usual when the reminder read ${outcome}`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    await addMembers(page, origin);
+    await useDisplay(page);
+    const gate = Promise.withResolvers<void>();
+
+    await page.route(`${origin}${reminderSettings}`, async (route) => {
+      if (outcome === "fails") return route.abort();
+
+      await gate.promise;
+      await route.continue();
+    });
+
+    await page.goto(`${origin}/settings`);
+    await expect(reviewStars(page)).toBeVisible({ timeout: 4000 });
+
+    if (outcome !== "fails") {
+      expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
+    }
+
+    await expect(loading(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit Ada" })).toBeVisible();
+    await expect(showHousehold(page)).toHaveCount(0);
+    await expect(page.getByText("Household settings didn’t all load in time.")).toHaveCount(0);
+    gate.resolve();
+  });
+}
+
+test("does not wait for reminder settings when display storage is unavailable", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem;
+
+    Storage.prototype.getItem = function (key) {
+      if (key === "fridgedoor.display-id") throw new DOMException("Blocked", "SecurityError");
+
+      return read.call(this, key);
+    };
+  });
+
+  await page.goto(`${origin}/settings`);
+  await expect(reviewStars(page)).toBeVisible();
+  expect(await page.evaluate(() => performance.now())).toBeLessThan(2000);
+  await expect(page.getByText("Display storage is unavailable.").first()).toBeAttached();
+});
