@@ -505,6 +505,7 @@ isolatedTest(
     const dialog = page.getByRole("dialog", { name: "Kitchen timers" });
 
     const heading = page.getByRole("heading", { name: "Today", level: 1, includeHidden: true });
+
     const customized = () =>
       heading.evaluate((title) => title.closest("[data-custom-layout]") !== null);
 
