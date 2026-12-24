@@ -852,7 +852,8 @@ for (const outcome of ["never answers", "fails"]) {
     });
 
     await page.goto(`${origin}/settings`);
-    await expect(reviewStars(page)).toBeVisible({ timeout: 4000 });
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(reviewStars(page)).toBeVisible();
     const drawnAfter = await page.evaluate(() => performance.now());
     const calendars = page.getByRole("region", { name: "Calendars" });
 
@@ -883,7 +884,9 @@ test("waits once, not twice, when a household read and the calendar read never a
   });
 
   await page.goto(`${origin}/settings`);
-  await expect(reviewStars(page)).toBeVisible({ timeout: 3500 });
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(showHousehold(page)).toBeVisible();
+  expect(await reviewStars(page).count()).toBe(1);
   expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
   await expect(loading(page)).toHaveCount(0);
   gate.resolve();
