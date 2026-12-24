@@ -485,6 +485,7 @@ test.describe("Google writes", () => {
     await expect(page.getByRole("alert")).toContainText("Couldn’t publish to Google");
     expect((await calendarHarness.inventory()).committed).toBe(2);
     await calendarHarness.apply("lose-write");
+    await expect(again).toBeEnabled();
     await again.press("Enter");
     await expect(page.getByRole("alert")).toContainText("check Google Calendar");
     await expect(page.getByRole("button", { name: "Save change" })).toHaveCount(0);
