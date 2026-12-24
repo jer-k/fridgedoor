@@ -48,6 +48,8 @@ const closedApi = <M>(
   Button(h, { label: "Save", part: (element) => element, onPress: message });
   // @ts-expect-error: a part has no pending state.
   Button(h, { label: "Save", part: (element) => element, pending: true });
+  // @ts-expect-error: a part's button never submits a form.
+  Button(h, { label: "Save", part: (element) => element, type: "submit" });
   // @ts-expect-error: parts own their expansion state.
   Button(h, { label: "Save", part: withHints, expanded: false });
   // @ts-expect-error: parts own their controlled element.

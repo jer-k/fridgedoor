@@ -180,6 +180,7 @@ test("keeps the card and dims its row buttons when a refresh fails", async ({
   const other = { id: "fair", name: "Fair", date: "2030-04-01" };
   await expect(await request.post(collection, { data: other })).toBeOK();
   await expect(edit).toBeDisabled();
+  await expect(edit).toHaveAttribute("aria-haspopup", "dialog");
   await expect(settings.getByRole("button", { name: "Delete Museum day" })).toBeDisabled();
   await edit.tap({ force: true });
   await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -33,16 +33,28 @@ describe("Disabled Button parts", () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(ButtonDisabledCases.parts);
 
-      for (const name of ["Dialog", "Sheet", "Menu", "Popover"]) {
+      for (const name of ["Dialog", "Sheet", "Menu", "Popover", "Elsewhere"]) {
         yield* play.expect(button(name)).toHaveAttributes({
           "aria-disabled": "true",
           disabled: false,
+          type: "button",
         });
         yield* play.click(button(name));
         yield* play.expectIgnored();
       }
 
       yield* play.expect(HtmlLocator.role("status")).toHaveText("Log:");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
+
+  it.effect("still say that they open a dialog drawn elsewhere", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(ButtonDisabledCases.parts);
+
+      yield* play.expect(button("Elsewhere")).toHaveAttributes({
+        "aria-haspopup": "dialog",
+        "aria-expanded": "false",
+      });
     }).pipe(Effect.provide(TestHost.layer())),
   );
 

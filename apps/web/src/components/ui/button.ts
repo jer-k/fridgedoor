@@ -92,27 +92,34 @@ export type ButtonOptions<M, R, Label extends string> = {
     }
 );
 
-/** Drops what each kit part on an element does on an event. */
-const silenceParts = <M, R>(element: ButtonElement<M, R>): ButtonElement<M, R> =>
+/** Drops what a finished button does on an event, whether it or a kit part on it would act. */
+const silence = <M, R>(element: ButtonElement<M, R>): ButtonElement<M, R> =>
   View.withFields(element, {
+    handlers: {},
+    eventOptions: {},
     owned: element.owned.map((layer) => ({ ...layer, handlers: {}, eventOptions: {} })),
   });
 
 /**
  * Applies a part to a disabled button, keeping what it says and dropping what
  * it does: the button stays focusable, so it still receives the events a part
- * answers. The part reads `disabled`, which the kit's button later swaps for
+ * answers. The part reads `disabled`, which the kit's button swaps for
  * `aria-disabled`.
  *
- * Handlers arrive two ways. A kit part adds its own layer, sometimes from a
- * `forward` hook, and the hook set here first runs after all of those. A part
- * drawn by a view function, such as `DialogTrigger`, sets them on the element.
+ * `forward` hooks run last set first. So the part's own hook runs before the
+ * silence, and the kit's button cancels presses after it.
  */
 const disabledPart = <M, R>(
+  h: Html.H<M>,
   bare: ButtonElement<M>,
   part: (element: ButtonElement<M>) => ButtonElement<M, R>,
 ): ButtonElement<M, R> =>
-  View.withFields(part(bare.forward(silenceParts)), { handlers: {}, eventOptions: {} });
+  part(
+    KitButton(h, {
+      element: bare,
+      props: { disabled: true, focusableWhenDisabled: true },
+    }).forward(silence),
+  );
 
 /**
  * The library's button: a native button with an Orchard look, built on the
@@ -147,20 +154,18 @@ export const Button = <M, const Label extends string, R = never>(
 
   if (disabled) bare = bare.disabled(true);
 
-  let element: ButtonElement<M, R> = bare;
-
-  if (options.part !== undefined)
-    element = disabled ? disabledPart(bare, options.part) : options.part(bare);
-
-  let button = KitButton(h, {
-    element,
-    props: {
-      disabled: disabled || pending,
-      focusableWhenDisabled: disabled || pending,
-      type: options.type,
-    },
-    onPress: options.onPress,
-  });
+  let button: ButtonElement<M, R> =
+    options.part !== undefined && disabled
+      ? disabledPart(h, bare, options.part)
+      : KitButton(h, {
+          element: options.part === undefined ? bare : options.part(bare),
+          props: {
+            disabled: disabled || pending,
+            focusableWhenDisabled: disabled || pending,
+            type: options.type,
+          },
+          onPress: options.onPress,
+        });
 
   if (options.part === undefined) {
     if (options.expanded !== undefined)
