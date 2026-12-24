@@ -2,6 +2,8 @@ import { it } from "@effect/vitest";
 import { Effect } from "effect";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
+import { SettleOnEnter } from "../../src/components/ui/number-input.ts";
 import { DisplayReadFailed } from "../../src/display/display-preferences.ts";
 import {
   SaveScreensaver,
@@ -9,6 +11,13 @@ import {
   ScreensaverSettingsNoDeps,
 } from "../../src/display/screensaver-settings.ts";
 import { defaultScreensaver, screensaverProps } from "./screensaver-settings.cases.ts";
+
+const numberBox = (index: number) =>
+  Locator.make(`number box ${index}`, (root) =>
+    Locator.className("isolate")
+      .all(root)
+      .slice(index, index + 1),
+  );
 
 it.effect("keeps peer actions and edited fields available throughout repeated refreshes", () =>
   Effect.gen(function* () {
@@ -19,7 +28,11 @@ it.effect("keeps peer actions and edited fields available throughout repeated re
     const discard = HtmlLocator.role("button", { name: "Use saved settings" });
     const peer = { ...defaultScreensaver, version: 1, idleSeconds: 600 };
 
-    scene.loaded("screensaver", defaultScreensaver).click(toggle);
+    scene
+      .loaded("screensaver", defaultScreensaver)
+      .expectMount(numberBox(0), SettleOnEnter({}))
+      .expectMount(numberBox(1), SettleOnEnter({}))
+      .click(toggle);
     scene.loaded("screensaver", peer).loaded("screensaver", peer, { waiting: true });
     scene.expect(keep).toBeDisabled(false);
     scene.expect(discard).toBeDisabled(false);
@@ -41,6 +54,8 @@ it.effect("disables the reload of a conflicting save while the saved settings re
 
     scene
       .loaded("screensaver", defaultScreensaver)
+      .expectMount(numberBox(0), SettleOnEnter({}))
+      .expectMount(numberBox(1), SettleOnEnter({}))
       .click(HtmlLocator.role("switch", { name: "Enable demo slideshow" }))
       .submit(HtmlLocator.role("button", { name: "Save screensaver" }))
       .resolve(HtmlCommand.Focus, { found: true })

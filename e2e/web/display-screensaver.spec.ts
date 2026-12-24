@@ -105,6 +105,47 @@ test("reviews live per-display settings before saving a pending change", async (
   await expect(form.slide).toHaveValue("10");
 });
 
+test("shows the number Enter saved", async ({ page, emptyHousehold: origin }) => {
+  await page.goto(`${origin}/settings`);
+  const form = settings(page);
+  await expect(form.toggle).toBeEnabled();
+  await form.idle.fill("119");
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PUT" && response.url().endsWith("/screensaver"),
+  );
+  await form.idle.press("Enter");
+
+  expect(await (await saved).json()).toMatchObject({ idleSeconds: 120 });
+  await expect(form.idle).toHaveValue("120");
+});
+
+test("keeps the number buttons under the phone navigation bar", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${origin}/settings`);
+  const form = settings(page);
+  await expect(form.toggle).toBeEnabled();
+  const link = page.getByRole("navigation").getByRole("link", { name: "Settings" });
+  const bar = (await link.boundingBox())!;
+  const centre = bar.y + bar.height / 2;
+
+  for (const name of ["Decrease Start after (seconds)", "Increase Start after (seconds)"]) {
+    const button = form.panel.getByRole("button", { name });
+    await button.evaluate((node, centre) => {
+      const { top, height } = node.getBoundingClientRect();
+      scrollBy({ top: top + height / 2 - centre, behavior: "instant" });
+    }, centre);
+    const box = (await button.boundingBox())!;
+    expect(Math.abs(box.y + box.height / 2 - centre)).toBeLessThan(2);
+    await page.touchscreen.tap(box.x + box.width / 2, centre);
+    await expect(form.idle).toHaveValue("300");
+    await page.goto(`${origin}/settings`);
+    await expect(form.toggle).toBeEnabled();
+  }
+});
+
 test("rotates local wall images and uses the first touch or key only to wake", async ({
   page,
   request,
