@@ -119,6 +119,7 @@
 }
 
 .calendar-action.event-editor-save {
+  scroll-margin-block: var(--fd-orchard-gap);
   background: var(--fd-orchard-accent);
   color: var(--fd-orchard-on-accent);
 }

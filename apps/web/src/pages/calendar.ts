@@ -132,6 +132,7 @@ const PageMessage = UiSchema.TaggedEnum({
   ChangedCalendarWidth: { compact: Schema.Boolean },
   ClickedAddEvent: {
     day: CalendarDate,
+    googleLinkId: Schema.optionalKey(Id),
     calendarId: Id,
     triggerId: Schema.String,
     timeZone: Schema.String,
@@ -208,11 +209,12 @@ export const CalendarPageNoDeps = Html.component({
     SampledCalendarClock: ($, { now }) => $.evolve({ now, visible: true }),
     ReceivedHouseholdChange: ($) => $.run(RefreshCalendar.make({})),
     ClickedRetry: ($) => $.run(RefreshCalendar.make({})),
-    ClickedAddEvent: ($, { day, calendarId, triggerId, timeZone }) =>
+    ClickedAddEvent: ($, { day, calendarId, triggerId, timeZone, ...target }) =>
       $.model.editor === null && $.props.timeZone === timeZone
         ? $.evolve({
             editor: {
               initial: newEventDraft(day, calendarId),
+              ...target,
               original: null,
               zone: timeZone,
               triggerId,
@@ -354,6 +356,8 @@ export const CalendarPageNoDeps = Html.component({
       visibleCalendars.find(({ source }) => source === "local") ??
       availableCalendars.find(({ source }) => source === "local");
 
+    const google = visibleCalendars.find((calendar) => calendar.googleWrites);
+    const googleTrigger = h.id("add-google-event");
     const addTrigger = h.id("add-event");
     const reviewId = h.id("calendar-schedule-review");
 
@@ -514,21 +518,37 @@ export const CalendarPageNoDeps = Html.component({
             .ref(calendarHeading)
             .attrs({ tabindex: "-1", "data-final-focus": returnToCalendar ? reviewId : undefined })
             .children("Calendar"),
-          h.button
-            .class("calendar-action calendar-add-event")
-            .attrs({ id: addTrigger, type: "button", "aria-haspopup": "dialog" })
-            .disabled(date === undefined || defaultLocal === undefined)
-            .on("click", () =>
-              date !== undefined && defaultLocal !== undefined
-                ? PageMessage.ClickedAddEvent({
-                    day: date,
-                    timeZone,
-                    calendarId: defaultLocal.value.id,
-                    triggerId: addTrigger,
-                  })
-                : undefined,
-            )
-            .children("Add event"),
+          h.div.class("editor-action-pair").children(
+            h.button
+              .class("calendar-action calendar-add-event")
+              .attrs({ id: addTrigger, type: "button", "aria-haspopup": "dialog" })
+              .disabled(date === undefined || defaultLocal === undefined)
+              .on("click", () =>
+                date !== undefined && defaultLocal !== undefined
+                  ? PageMessage.ClickedAddEvent({
+                      day: date,
+                      timeZone,
+                      calendarId: defaultLocal.value.id,
+                      triggerId: addTrigger,
+                    })
+                  : undefined,
+              )
+              .children("Add event"),
+            date !== undefined &&
+              google?.googleLinkId !== undefined &&
+              Button(h, {
+                id: googleTrigger,
+                label: "Add to Google",
+                opensDialog: true,
+                onPress: PageMessage.ClickedAddEvent({
+                  day: date,
+                  timeZone,
+                  calendarId: google.value.id,
+                  googleLinkId: google.googleLinkId,
+                  triggerId: googleTrigger,
+                }),
+              }),
+          ),
         ),
         ViewSwitcher(h, {
           key: "calendar-view",
@@ -618,7 +638,11 @@ export const CalendarPageNoDeps = Html.component({
           }),
         editor !== null &&
           LocalEventEditorNoDeps(h, {
-            props: { ...editor, calendars: availableCalendars, addTriggerId: addTrigger },
+            props: {
+              ...editor,
+              calendars: availableCalendars,
+              addTriggerId: editor.googleLinkId ? googleTrigger : addTrigger,
+            },
             onEmit: { Closed: () => PageMessage.ClosedEventEditor() },
           }),
       );

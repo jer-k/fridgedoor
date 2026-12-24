@@ -1,8 +1,9 @@
 import { expect, type APIRequestContext, type APIResponse, type Page } from "@playwright/test";
 import { Schema } from "effect";
-import { Occurrence } from "../../packages/calendar/src/model-entry.ts";
+import { DateValue, Occurrence, ZonedValue } from "../../packages/calendar/src/model-entry.ts";
 import {
   ReadOnlyCalendar,
+  GoogleWriteUnconfirmed,
   StoredCalendar,
   StoredEvent,
   type CalendarWrite,
@@ -13,6 +14,7 @@ import {
   caldavUsername,
   icsFeedUrl,
   movedDay,
+  nextDay,
   providers,
   remoteCalDavHref,
   type Provider,
@@ -20,7 +22,7 @@ import {
   timeZone,
   titles,
 } from "../../apps/server/test/calendar-harness/scenario.ts";
-import { test } from "../support/calendar-harness.ts";
+import { test, type Harness } from "../support/calendar-harness.ts";
 
 const Occurrences = Schema.Array(Occurrence);
 
@@ -281,3 +283,415 @@ for (const source of providers) {
     });
   });
 }
+
+async function googleLink(calendarHarness: Harness, request: APIRequestContext) {
+  const { origin, credential } = calendarHarness;
+  const link = await connect(request, origin, "google", credential);
+  const id = "google-outbound";
+
+  const linked = await json(
+    await request.post(`${origin}/api/calendars`, {
+      data: {
+        ...link,
+        ownerId: null,
+        enabled: false,
+        value: { id, name: "Test schedule", colour: "#27634c", timeZone },
+      },
+    }),
+    StoredCalendar,
+    201,
+  );
+
+  const calendar = () => `${calendarHarness.origin}/api/calendars/${id}`;
+
+  const [account] = await json(
+    await request.get(origin + "/api/google/accounts"),
+    Schema.Array(GoogleAccount),
+  );
+
+  if (!account || !linked.googleLinkId) throw new Error("Missing test link");
+
+  const pin = {
+    calendarId: id,
+    linkId: linked.googleLinkId,
+    remoteId: remoteGoogleId,
+    accountId: account.id,
+    accountUpdatedAt: account.updatedAt,
+  };
+
+  return { calendar, pin };
+}
+
+test.describe("Google writes", () => {
+  test.use({ provider: "google", timezoneId: timeZone, serviceWorkers: "block" });
+
+  test("writes a single appointment through Google and reads it back in Agenda", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    const { calendar, pin } = await googleLink(calendarHarness, request);
+    const title = "Pottery class";
+
+    const data = {
+      linkId: pin.linkId,
+      requestId: "7698ab0d-d568-47f8-9c83-92212ec6caa1",
+      event: {
+        title,
+        start: ZonedValue.make({ value: movedDay + "T13:30:00", timeZone }),
+        end: ZonedValue.make({ value: movedDay + "T14:30:00", timeZone }),
+      },
+    };
+
+    const create = () => request.post(`${calendar()}/google-events`, { data });
+    await json(await create(), ReadOnlyCalendar, 403);
+    await json(await request.post(`${calendar()}/refresh`), StoredCalendar);
+
+    for (const mismatch of [
+      { remoteId: "other@example.test" },
+      { linkId: "stale" },
+      { calendarId: "another" },
+      { accountId: "another" },
+      { accountUpdatedAt: "stale" },
+    ]) {
+      await calendarHarness.pinGoogle({ ...pin, ...mismatch });
+      await json(await create(), ReadOnlyCalendar, 403);
+    }
+
+    await calendarHarness.pinGoogle(pin);
+    expect(
+      (
+        await request.post(calendar() + "/google-events", { data: { ...data, linkId: "replaced" } })
+      ).status(),
+    ).toBe(409);
+
+    const gap = {
+      ...data.event,
+      start: ZonedValue.make({ value: movedDay + "T02:30:00", timeZone }),
+    };
+
+    expect(
+      (
+        await request.post(calendar() + "/google-events", { data: { ...data, event: gap } })
+      ).status(),
+    ).toBe(400);
+    await calendarHarness.apply("reader");
+    await json(await create(), ReadOnlyCalendar, 403);
+    expect((await calendarHarness.inventory()).attempts).toBe(0);
+    await calendarHarness.apply("writer");
+    await calendarHarness.apply("lose-write");
+    await json(await create(), GoogleWriteUnconfirmed, 502);
+    expect((await calendarHarness.inventory()).committed).toBe(1);
+    await calendarHarness.restart();
+    const stored = await json(await create(), StoredEvent);
+    expect(
+      (
+        await request.post(calendar() + "/google-events", {
+          data: { ...data, event: { ...data.event, title: "Duplicate" } },
+        })
+      ).status(),
+    ).toBe(409);
+    const inventory = await calendarHarness.inventory();
+    expect(inventory.committed).toBe(1);
+    expect(inventory.titles.filter((value) => value === title)).toHaveLength(1);
+    expect(stored.value.event.title).toBe(title);
+    await json(await request.post(`${calendar()}/refresh`), StoredCalendar);
+    await page.goto(`${calendarHarness.origin}/calendar?date=${movedDay}&calendarView=agenda`);
+    await expect(eventButton(page, title)).toHaveCount(1);
+    await expect(eventButton(page, title)).toBeVisible();
+    const uid = encodeURIComponent(stored.value.event.uid);
+    const url = calendar() + "/google-events/" + uid;
+    const get = async () => json(await request.get(calendar() + "/events/" + uid), StoredEvent);
+
+    const update = (version: string) =>
+      request.put(url, {
+        data: { linkId: pin.linkId, version, event: { ...data.event, title: "Updated here" } },
+      });
+
+    const remove = (version: string) =>
+      request.delete(url, { params: { linkId: pin.linkId, version } });
+
+    await calendarHarness.apply("race");
+    expect((await update(stored.version)).status()).toBe(409);
+    await expect(eventButton(page, "Remote PATCH")).toBeVisible();
+    expect((await remove(stored.version)).status()).toBe(409);
+    const edited = await json(await update((await get()).version), StoredEvent);
+    await expect(eventButton(page, "Updated here")).toBeVisible();
+    await calendarHarness.apply("race");
+    expect((await remove(edited.version)).status()).toBe(409);
+    await expect(eventButton(page, "Remote DELETE")).toBeVisible();
+    await calendarHarness.apply("remote-edit");
+    await json(await request.post(calendar() + "/refresh"), StoredCalendar);
+    await expect(eventButton(page, "Changed in Google")).toBeVisible();
+    expect((await remove((await get()).version)).status()).toBe(204);
+    await expect(eventButton(page, "Changed in Google")).toHaveCount(0);
+    expect((await calendarHarness.inventory()).committed).toBe(3);
+    await calendarHarness.apply("read-scope");
+    const before = await calendarHarness.inventory();
+    await json(await create(), ReadOnlyCalendar, 403);
+    expect(await calendarHarness.inventory()).toEqual(before);
+  });
+
+  test("keeps unowned appointments untouched and reconciles lost Google edit and delete replies", async ({
+    calendarHarness,
+    request,
+  }) => {
+    const { calendar, pin } = await googleLink(calendarHarness, request);
+    await calendarHarness.pinGoogle(pin);
+    await json(await request.post(calendar() + "/refresh"), StoredCalendar);
+    const { linkId } = pin;
+    const base = calendar() + "/google-events";
+    const read = (uid: string) => request.get(calendar() + "/events/" + encodeURIComponent(uid));
+    const pickup = await json(await read("pickup"), StoredEvent);
+    await json(
+      await request.delete(base + "/pickup", { params: { linkId, version: pickup.version } }),
+      ReadOnlyCalendar,
+      403,
+    );
+    expect((await calendarHarness.inventory()).attempts).toBe(0);
+
+    const event = {
+      title: "Museum day",
+      start: DateValue.make({ value: movedDay }),
+      end: DateValue.make({ value: nextDay }),
+    };
+
+    const original = await json(
+      await request.post(base, {
+        data: { linkId, requestId: "61865387-9ff7-4418-afa5-50575ab079a7", event },
+      }),
+      StoredEvent,
+    );
+
+    const { uid } = original.value.event;
+    const url = base + "/" + encodeURIComponent(uid);
+
+    const update = () =>
+      request.put(url, {
+        data: { linkId, version: original.version, event: { ...event, title: "Library day" } },
+      });
+
+    await calendarHarness.apply("lose-write");
+    await json(await update(), GoogleWriteUnconfirmed, 502);
+    expect((await update()).status()).toBe(409);
+    const changed = await json(await read(uid), StoredEvent);
+    expect(changed.value.event.title).toBe("Library day");
+    expect(changed.value.event.end).toEqual(event.end);
+
+    const remove = () => request.delete(url, { params: { linkId, version: changed.version } });
+    await calendarHarness.apply("lose-write");
+    await json(await remove(), GoogleWriteUnconfirmed, 502);
+    expect((await remove()).status()).toBe(409);
+    expect((await read(uid)).status()).toBe(404);
+    expect((await calendarHarness.inventory()).committed).toBe(3);
+  });
+
+  test("refuses Google publication to a primary calendar and keeps the draft", async ({
+    calendarHarness,
+    page,
+    request,
+  }) => {
+    const { pin } = await googleLink(calendarHarness, request);
+    await calendarHarness.pinGoogle(pin);
+    await calendarHarness.apply("primary");
+    await page.goto(calendarHarness.origin + "/calendar?calendarView=agenda&date=" + movedDay);
+    await eventButton(page, "Add to Google").click();
+    await page.getByLabel("Title", { exact: true }).fill("Private class");
+    await eventButton(page, "Save to Google").click();
+    await expect(page.getByRole("alert")).toHaveText(
+      "This calendar is no longer available for editing.",
+    );
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Private class");
+    await expect(eventButton(page, "Retry Google save")).toHaveCount(0);
+    expect((await calendarHarness.inventory()).attempts).toBe(0);
+  });
+
+  test("keeps uncertain Google edits and deletions locked across an access failure", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    const { pin } = await googleLink(calendarHarness, request);
+    await calendarHarness.pinGoogle(pin);
+    await page.goto(calendarHarness.origin + "/calendar?calendarView=agenda&date=" + movedDay);
+
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const input = page.getByLabel("Title", { exact: true });
+    const alert = page.getByRole("alert");
+    const retry = button("Retry Google save");
+    await button("Add to Google").click();
+    await input.fill("Original");
+    await calendarHarness.apply("fail-token");
+    await button("Save to Google").click();
+    await expect(alert).toContainText("Couldn’t publish to Google");
+    await expect(input).toBeEnabled();
+    await expect(retry).toHaveCount(0);
+    expect((await calendarHarness.inventory()).attempts).toBe(0);
+    await input.fill("Class");
+    await button("Save to Google").click();
+
+    const open = async (name: string) => {
+      await eventButton(page, name).click();
+      await button("Edit event").click();
+      await expect(input).toHaveValue(name);
+    };
+
+    await open("Class");
+    await input.fill("Moved class");
+    await calendarHarness.apply("lose-write");
+    await button("Save to Google").click();
+    await expect(retry).toBeFocused();
+    await calendarHarness.apply("fail-token");
+    await retry.click();
+    await expect(alert).toHaveText(/Google save unconfirmed.*ask its owner/);
+    await expect(input).toBeDisabled();
+    await expect(button("Delete from Google")).toBeDisabled();
+    await retry.click();
+    await expect(alert).toHaveText(/Google save unconfirmed.*changed/);
+    await expect(retry).toBeDisabled();
+    await button("Cancel").click();
+
+    await open("Moved class");
+    const dialog = page.getByRole("dialog", { name: "Delete from Google?" });
+    const confirm = dialog.getByRole("button", { name: "Delete from Google" });
+    await button("Delete from Google").click();
+    await calendarHarness.apply("lose-write");
+    await confirm.click();
+    await expect(alert).toContainText("Google deletion unconfirmed");
+    await button("Back to edit").click();
+    await expect(dialog).toBeHidden();
+    await expect(input).toBeDisabled();
+    await expect(button("Save to Google")).toBeDisabled();
+    await expect(alert).toContainText("Google deletion unconfirmed");
+    await button("Delete from Google").click();
+    await calendarHarness.apply("fail-token");
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      /Google deletion unconfirmed.*ask its owner/,
+    );
+    await confirm.click();
+    await expect(confirm).toBeDisabled();
+    await expect(button("Back to edit")).toBeEnabled();
+    await button("Back to edit").click();
+    await expect(dialog).toBeHidden();
+    await expect(button("Delete from Google")).toBeDisabled();
+    await expect(alert).toContainText("Google deletion unconfirmed");
+    await button("Cancel").click();
+    await expect(eventButton(page, "Moved class")).toHaveCount(0);
+    expect((await calendarHarness.inventory()).committed).toBe(3);
+  });
+
+  for (const fault of ["lose-write", "fail-list"] as const) {
+    test(`reconciles a Google create in the editor and on a peer after ${fault}`, async ({
+      calendarHarness,
+      request,
+      page,
+      browser,
+    }) => {
+      const { pin } = await googleLink(calendarHarness, request);
+      await calendarHarness.pinGoogle(pin);
+      const { origin } = calendarHarness;
+      const peer = await browser.newPage({ timezoneId: timeZone, serviceWorkers: "block" });
+
+      try {
+        for (const display of [page, peer]) {
+          await display.route("**/*", (route) =>
+            new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+          );
+
+          const ready = display.waitForResponse(
+            (r) => r.url() === origin + "/api/changes" && r.ok(),
+          );
+
+          await display.goto(origin + "/calendar?calendarView=agenda&date=" + movedDay);
+          await ready;
+          await expect(eventButton(display, titles.series)).toBeVisible();
+        }
+
+        const title = "Community pottery";
+        const button = (name: string) => page.getByRole("button", { name, exact: true });
+        const input = page.getByLabel("Title", { exact: true });
+        const posted: { url: string; body: string | null }[] = [];
+        page.on("request", (r) => {
+          if (r.method() === "POST" && r.url().endsWith("/google-events"))
+            posted.push({ url: r.url(), body: r.postData() });
+        });
+        await button("Add to Google").click();
+        await input.fill(title);
+        await calendarHarness.apply(fault);
+        await button("Save to Google").click();
+        await expect(page.getByText(/Google save unconfirmed/)).toBeVisible();
+        await expect(input).toBeDisabled();
+        expect((await calendarHarness.inventory()).committed).toBe(1);
+        const retry = button("Retry Google save");
+        await expect(retry).toBeFocused();
+        await expect(retry).toBeInViewport({ ratio: 1 });
+        await calendarHarness.apply("fail-token");
+        const rejected = page.waitForResponse((r) => r.url().endsWith("/google-events"));
+        await page.keyboard.press("Enter");
+        expect(await (await rejected).json()).toHaveProperty("_tag", "SubscriptionFeedError");
+        await expect(retry).toBeFocused();
+        await expect(page.getByRole("alert")).toHaveText(/Google save unconfirmed.*ask its owner/);
+        await expect(input).toBeDisabled();
+        await expect(input).toHaveValue(title);
+        await expect(retry).toBeInViewport({ ratio: 1 });
+        expect((await calendarHarness.inventory()).committed).toBe(1);
+        await page.keyboard.press("Enter");
+
+        for (const display of [page, peer]) {
+          await expect(eventButton(display, title)).toHaveCount(1);
+          await expect(eventButton(display, title)).toBeVisible();
+        }
+
+        expect(posted).toEqual([posted[0], posted[0], posted[0]]);
+
+        const inventory = await calendarHarness.inventory();
+        expect(inventory.committed).toBe(1);
+        expect(inventory.titles.filter((value) => value === title)).toHaveLength(1);
+
+        if (fault === "fail-list") return;
+
+        const open = async (name: string) => {
+          await eventButton(page, name).click();
+          await button("Edit event").click();
+          await expect(input).toHaveValue(name);
+        };
+
+        await open(title);
+        await input.fill("Studio");
+        await calendarHarness.apply("race");
+        await button("Save to Google").click();
+        await expect(page.getByText(/changed on another device/)).toBeVisible();
+        await expect(input).toHaveValue("Studio");
+        await expect(eventButton(peer, "Remote PATCH")).toBeVisible();
+        await button("Cancel").click();
+        await open("Remote PATCH");
+        await input.fill("Studio");
+        await button("Save to Google").click();
+        await expect(eventButton(peer, "Studio")).toBeVisible();
+        await open("Studio");
+
+        const remove = async () => {
+          await button("Delete from Google").click();
+          await page
+            .getByRole("dialog", { name: "Delete from Google?" })
+            .getByRole("button", { name: "Delete from Google" })
+            .click();
+        };
+
+        await calendarHarness.apply("race");
+        await remove();
+        await expect(page.getByRole("alert").getByText(/changed on another device/)).toBeVisible();
+        await expect(eventButton(peer, "Remote DELETE")).toBeVisible();
+        await button("Back to edit").click();
+        await button("Cancel").click();
+        await open("Remote DELETE");
+        await remove();
+        await expect(eventButton(peer, "Remote DELETE")).toHaveCount(0);
+        expect((await calendarHarness.inventory()).committed).toBe(3);
+      } finally {
+        await peer.close();
+      }
+    });
+  }
+});

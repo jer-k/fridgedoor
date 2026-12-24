@@ -17,23 +17,31 @@ const Ready = Schema.Struct({
   credential: Schema.optionalKey(Schema.String),
 });
 
+const Inventory = Schema.Struct({
+  committed: Schema.Int,
+  attempts: Schema.Int,
+  titles: Schema.Array(Schema.String),
+});
+
 const ValidatorReport = Schema.Struct({ validators: Schema.Array(Schema.NullOr(Schema.String)) });
 
 const readMessage = Schema.decodeUnknownSync(
-  Schema.Union([Ready, ValidatorReport, Schema.Literals(actions)]),
+  Schema.Union([Ready, Inventory, ValidatorReport, Schema.Literals(actions)]),
 );
 
 const isReady = Schema.is(Ready);
 
 const isValidatorReport = Schema.is(ValidatorReport);
 
-interface Harness {
+export interface Harness {
   readonly origin: string;
   readonly credential: string | undefined;
   readonly apply: (
-    action: Exclude<Action, "read-validators" | "restart" | "verify">,
+    action: Exclude<Action, "inventory" | "read-validators" | "restart" | "verify">,
   ) => Promise<void>;
   readonly readValidators: () => Promise<ReadonlyArray<string | null>>;
+  readonly pinGoogle: (pin: Readonly<Record<string, string>>) => Promise<void>;
+  readonly inventory: () => Promise<typeof Inventory.Type>;
   readonly restart: () => Promise<void>;
   readonly restartForVerification: () => Promise<void>;
 }
@@ -116,6 +124,12 @@ async function runHousehold(
 
         return value.validators;
       },
+      pinGoogle: async (pin) => {
+        const message = nextMessage();
+        child.send({ pin: JSON.stringify(pin) });
+        household = await ready(message);
+      },
+      inventory: async () => Schema.decodeUnknownSync(Inventory)(await send("inventory")),
       restartForVerification: async () => {
         household = await ready(send("verify"));
       },

@@ -344,7 +344,7 @@ export const DayAgenda = Html.component({
           occurrence && pending && occurrenceDetailsStatus(h, result, AgendaMessage.ClickedRetry()),
           !pending &&
             occurrence &&
-            calendar?.source === "local" &&
+            (calendar?.source === "local" || calendar?.googleWrites) &&
             triggerId !== undefined &&
             EditLocalEventAction(h, {
               props: { occurrence, calendar, timeZone, triggerId },

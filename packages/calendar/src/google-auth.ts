@@ -86,6 +86,7 @@ export interface GoogleRefreshTokenOptions extends GoogleClientCredentials {
 export interface GoogleAccessGrant {
   readonly accessToken: Redacted.Redacted<string>;
   readonly expiresInSeconds: number;
+  readonly scopes?: ReadonlyArray<string>;
 }
 
 const TokenResponse = Schema.Struct({
@@ -158,6 +159,7 @@ export const refreshAccessToken = Effect.fn(function* (options: GoogleRefreshTok
   return {
     accessToken: Redacted.make(response.access_token),
     expiresInSeconds: response.expires_in,
+    ...(response.scope !== undefined && { scopes: response.scope.split(" ") }),
   } satisfies GoogleAccessGrant;
 });
 

@@ -1,6 +1,10 @@
 import { assert, it } from "@effect/vitest";
 import { FridgedoorApi } from "@fridgedoor/domain/api";
-import { SubscriptionFeedError } from "@fridgedoor/domain/calendar";
+import {
+  GoogleAppointment,
+  GoogleWriteUnconfirmed,
+  SubscriptionFeedError,
+} from "@fridgedoor/domain/calendar";
 import { Effect, Layer } from "effect";
 import { McpTest, Skill } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
@@ -83,6 +87,16 @@ it.effect("publishes object schemas and MCP annotations for the registered tools
       idempotentHint: true,
     });
     assert.include(hints("calendar_events_remove_local"), { destructiveHint: true });
+
+    for (const name of ["google_event_create", "google_event_update", "google_event_delete"]) {
+      assert.include(hints(name), {
+        readOnlyHint: false,
+        destructiveHint: true,
+        openWorldHint: true,
+        idempotentHint: name === "google_event_create",
+      });
+    }
+
     assert.include(hints("calendars_delete"), { destructiveHint: true });
     assert.include(hints("displays_set_today_layout"), {
       readOnlyHint: false,
@@ -156,6 +170,42 @@ it.effect("returns a scrubbed MCP tool error on HTTP transport failure", () =>
     assert.deepInclude(result.structuredContent, { code: "HttpClientError" });
     assert.notInclude(JSON.stringify(result), "private transport diagnostic");
   }),
+);
+
+it.effect(
+  "keeps the original Google request ID in the retry instructions after a lost response",
+  () =>
+    Effect.gen(function* () {
+      const [DateValue] = GoogleAppointment.fields.start.members;
+
+      const lost: typeof fetch = () =>
+        Promise.resolve(Response.json(new GoogleWriteUnconfirmed(), { status: 502 }));
+
+      const layer = registrations("https://household.example").pipe(
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provide(Layer.succeed(FetchHttpClient.Fetch, lost)),
+      );
+
+      const client = yield* McpTest.makeClient(layer, { protocols });
+
+      const result = yield* client.callTool({
+        name: "google_event_create",
+        arguments: {
+          calendarId: "pottery",
+          linkId: "reviewed",
+          requestId: "7698ab0d-d568-47f8-9c83-92212ec6caa1",
+          event: {
+            title: "Studio",
+            start: DateValue.make({ value: "2026-03-08" }),
+            end: DateValue.make({ value: "2026-03-09" }),
+          },
+        },
+      });
+
+      assert.isTrue(result.isError);
+      assert.deepInclude(result.structuredContent, { code: "GoogleWriteUnconfirmed" });
+      assert.include(JSON.stringify(result.content), "original requestId");
+    }),
 );
 
 it.effect("withholds provider diagnostics that might contain a feed URL", () =>

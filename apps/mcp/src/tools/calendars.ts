@@ -19,7 +19,7 @@ export const calendarTools = [
   }),
   calendar("get", "calendars_get", {
     description:
-      "Read one calendar and its current revision. ICS, Google and CalDAV events are read-only.",
+      "Read one calendar and its current revision. Only googleWrites=true permits explicit Google event commands. Other subscriptions are read-only.",
   }),
   calendar("create", "calendars_create", {
     description:
@@ -47,6 +47,41 @@ export const calendarTools = [
   }),
   calendar("refresh", "calendars_refresh", {
     description: "Refresh the external subscription now and read its latest sync status.",
+    openWorld: true,
+    destructive: true,
+  }),
+  calendar("createGoogleEvent", "google_event_create", {
+    description:
+      "Publish a one-off event to the operator-pinned Google calendar only with explicit approval. Check googleWrites and googleLinkId first.",
+    fields: {
+      linkId: "Exact googleLinkId from calendars_get.",
+      requestId:
+        "Fresh lowercase UUID v4. Reuse it with identical fields after any uncertain result.",
+      event:
+        "Title, start and exclusive end as dates or same-zone zoned times. No guests or recurrence.",
+    },
+    idempotent: true,
+    openWorld: true,
+    destructive: true,
+  }),
+  calendar("updateGoogleEvent", "google_event_update", {
+    description:
+      "Edit an approved Google one-off without guests. Read the calendar and event first. Refresh and review before retrying an uncertain change.",
+    fields: {
+      linkId: "Exact googleLinkId from calendars_get.",
+      version: "Current calendar_events_get revision.",
+      event: "Replacement title, start, exclusive end, location and description.",
+    },
+    openWorld: true,
+    destructive: true,
+  }),
+  calendar("deleteGoogleEvent", "google_event_delete", {
+    description:
+      "Delete an approved one-off from Google. Requires googleWrites and the current link and event revision. Refresh after an uncertain result.",
+    fields: {
+      linkId: "Exact googleLinkId from calendars_get.",
+      version: "Current calendar_events_get revision.",
+    },
     openWorld: true,
     destructive: true,
   }),

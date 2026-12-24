@@ -1,5 +1,7 @@
 import { Effect, Result, Schema } from "effect";
-import { HttpClientRequest } from "effect/http";
+import { Digest } from "effect/crypto";
+import { Base64Url } from "effect/encoding";
+import { HttpBody, HttpClientRequest } from "effect/http";
 import { GoogleAccessToken } from "./google-auth.ts";
 import type { GoogleAuthError } from "./google-auth.ts";
 import { googleErrorReasons, sendGoogleRequest } from "./google-http.ts";
@@ -315,4 +317,147 @@ export const listEventChanges = Effect.fn(function* (
   }
 
   return yield* calendarError("tooLarge", "Google Calendar events exceeded the page limit");
+});
+
+/** A single event publication or conditional change. A create uses a stable caller-supplied Google ID. */
+export type GoogleMutation =
+  | { readonly method: "POST"; readonly id: string; readonly fields: GoogleEventFields }
+  | {
+      readonly method: "PATCH";
+      readonly id: string;
+      readonly etag: string;
+      readonly fields: GoogleEventFields;
+    }
+  | { readonly method: "DELETE"; readonly id: string; readonly etag: string };
+
+/** The small set of writable Google fields. Both time boundaries are required. */
+export interface GoogleEventFields {
+  readonly summary: string;
+  readonly location: string;
+  readonly description: string;
+  readonly start: typeof GoogleTime.Type;
+  readonly end: typeof GoogleTime.Type;
+}
+
+const createFingerprint = (fields: GoogleEventFields) =>
+  Effect.gen(function* () {
+    const digest = yield* Digest.Digest;
+    const bytes = HttpBody.text(JSON.stringify(fields)).body;
+
+    return Base64Url.encode(yield* digest.digest(Digest.sha256, bytes));
+  }).pipe(Effect.provide(Digest.layerWebCrypto));
+
+const WriteReceipt = Schema.Struct({
+  ...GoogleEvent.fields,
+  attendees: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+  attendeesOmitted: Schema.optionalKey(Schema.Boolean),
+  eventType: Schema.optionalKey(Schema.String),
+  locked: Schema.optionalKey(Schema.Boolean),
+  organizer: Schema.optionalKey(Schema.Struct({ self: Schema.optionalKey(Schema.Boolean) })),
+  extendedProperties: Schema.optionalKey(
+    Schema.Struct({
+      private: Schema.optionalKey(
+        Schema.Struct({ fridgedoorCreate: Schema.optionalKey(Schema.String) }),
+      ),
+    }),
+  ),
+});
+
+const receipt = Schema.decodeUnknownResult(WriteReceipt);
+
+const simple = (event: typeof WriteReceipt.Type) =>
+  event.status !== "cancelled" &&
+  !event.locked &&
+  !event.attendeesOmitted &&
+  !event.attendees?.length &&
+  !event.recurrence?.length &&
+  event.recurringEventId === undefined &&
+  event.originalStartTime === undefined &&
+  event.organizer?.self === true &&
+  (event.eventType === undefined || event.eventType === "default");
+
+const readForWrite = Effect.fn(function* (url: string, id: string, options: GoogleApiOptions) {
+  const response = yield* googleGet(url, [], options);
+
+  if (response.status === 410 || response.status === 404) return "conflict" as const;
+
+  if (response.status !== 200) return yield* googleStatusError(response);
+  const decoded = receipt(response.body);
+
+  if (Result.isFailure(decoded) || decoded.success.id !== id) return yield* unreadable();
+
+  return decoded.success;
+});
+
+/** Publish exactly one request. Reconcile an insert collision by checking the original private receipt. */
+export const mutateGoogleEvent = Effect.fn(function* (
+  calendarId: string,
+  mutation: GoogleMutation,
+  options: GoogleApiOptions = {},
+) {
+  const url = `${options.apiUrl ?? googleCalendarApiUrl}/calendars/${encodeURIComponent(calendarId)}/events`;
+  const { id, method } = mutation;
+
+  if (!/^[a-v0-9]{5,1024}$/.test(id)) return "unsupported" as const;
+  const item = `${url}/${id}`;
+  let request: HttpClientRequest.HttpClientRequest;
+  let fingerprint: string | undefined;
+
+  if (method === "POST") {
+    fingerprint = yield* createFingerprint(mutation.fields);
+    request = HttpClientRequest.post(url).pipe(
+      HttpClientRequest.bodyJsonUnsafe({
+        ...mutation.fields,
+        id,
+        extendedProperties: { private: { fridgedoorCreate: fingerprint } },
+      }),
+    );
+  } else {
+    const current = yield* readForWrite(item, id, options);
+
+    if (current === "conflict" || current.etag !== mutation.etag) return "conflict" as const;
+
+    if (!simple(current) || !/^"[^"\r\n]+"$/.test(mutation.etag)) return "unsupported" as const;
+
+    const change =
+      method === "DELETE"
+        ? HttpClientRequest.delete(item)
+        : HttpClientRequest.patch(item).pipe(HttpClientRequest.bodyJsonUnsafe(mutation.fields));
+
+    request = HttpClientRequest.setHeader(change, "If-Match", mutation.etag);
+  }
+
+  const credentials = yield* GoogleAccessToken;
+  const token = yield* credentials.get.pipe(Effect.mapError(fromAuthError));
+
+  const response = yield* sendGoogleRequest(
+    request.pipe(HttpClientRequest.acceptJson, HttpClientRequest.bearerToken(token)),
+    options,
+    calendarError,
+  );
+
+  if (method === "POST" && response.status === 409) {
+    const current = yield* readForWrite(item, id, options);
+
+    if (
+      current === "conflict" ||
+      !simple(current) ||
+      current.extendedProperties?.private?.fridgedoorCreate !== fingerprint
+    )
+      return "conflict" as const;
+
+    return current;
+  }
+
+  if ([404, 409, 410, 412].includes(response.status)) return "conflict" as const;
+
+  if (method === "DELETE" && response.status === 204) return "removed" as const;
+
+  if (response.status !== 200 && response.status !== 201) return yield* googleStatusError(response);
+  const result = receipt(response.body);
+
+  if (Result.isFailure(result) || result.success.id !== id || !result.success.etag)
+    return yield* unreadable();
+
+  return result.success;
 });

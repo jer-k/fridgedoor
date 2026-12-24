@@ -2,7 +2,7 @@
 
 fridgedoor reads Google calendars with your own Google Cloud OAuth client.
 There is no shared fridgedoor client and no relay, and the server does not
-need a public domain. Writing to Google calendars comes later (phase 3b-2).
+need a public domain. Publishing is off by default. The [test-only publishing procedure](calendar-api.md#publish-a-google-test-appointment) needs a separate reviewed destination.
 
 You need:
 
@@ -134,8 +134,7 @@ curl -X POST http://fridgedoor.local:3000/api/calendars \
 The server then polls the calendar every 5 minutes with jitter, using
 Google's incremental sync tokens. Failures back off exponentially up to a day
 and respect Google's `Retry-After`. `POST /api/calendars/family/refresh`
-syncs immediately. Google calendars are read-only in fridgedoor. Event edits
-and ICS uploads answer 403.
+syncs immediately. Generic event edits and ICS uploads always answer 403 on Google calendars.
 
 `DELETE /api/google/accounts/ACCOUNT_ID` removes the account and its refresh
 token and stops syncing its calendars. The calendars and their last synced

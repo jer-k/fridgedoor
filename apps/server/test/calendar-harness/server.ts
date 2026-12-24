@@ -32,15 +32,17 @@ const provider = Schema.decodeUnknownSync(Schema.Literals(providers))(
   process.env["CALENDAR_FIXTURE"],
 );
 
-const fixtures = { google: googleFixture, caldav: caldavFixture, ics: icsFixture };
+const google = provider === "google" ? googleFixture() : undefined;
 
-const fixture = fixtures[provider]();
+const fixture = google ?? (provider === "ics" ? icsFixture() : caldavFixture());
 
 const household = HttpRouter.serve(Layer.merge(apiLayer(NodeSyncScheduler), assets), {
   disableListenLog: true,
 });
 
 const restricted = verificationApp("a".repeat(40));
+
+let pin: string | undefined;
 
 const app = (verify: boolean) =>
   (verify ? restricted : household).pipe(
@@ -50,6 +52,7 @@ const app = (verify: boolean) =>
         ConfigProvider.fromUnknown({
           DATABASE_URL: process.env["DATABASE_URL"],
           ...(provider === "google" && {
+            FRIDGEDOOR_GOOGLE_WRITE_PIN: verify ? undefined : pin,
             GOOGLE_CLIENT_ID: fakeClientId,
             GOOGLE_CLIENT_SECRET: Redacted.value(fakeClientSecret),
           }),
@@ -78,6 +81,13 @@ const run = Effect.gen(function* () {
   const inbox = yield* Queue.unbounded<Action>();
 
   const onMessage = (message: Serializable) => {
+    if (Predicate.hasProperty(message, "pin") && Predicate.isString(message.pin)) {
+      pin = message.pin;
+      Queue.offerUnsafe(inbox, "restart");
+
+      return;
+    }
+
     const action = actions.find((candidate) => message === candidate);
 
     if (action !== undefined) Queue.offerUnsafe(inbox, action);
@@ -112,7 +122,26 @@ const run = Effect.gen(function* () {
           continue;
         }
 
-        fixture[action]();
+        if (action === "inventory") {
+          if (google === undefined) throw new Error("Expected Google fixture");
+          send(google.inventory());
+          continue;
+        }
+
+        if (
+          action === "race" ||
+          action === "fail-list" ||
+          action === "fail-token" ||
+          action === "lose-write" ||
+          action === "primary" ||
+          action === "reader" ||
+          action === "writer" ||
+          action === "read-scope" ||
+          action === "remote-edit"
+        ) {
+          if (google === undefined) throw new Error("Expected Google fixture");
+          google[action]();
+        } else fixture[action]();
         send(action);
       }
     }),

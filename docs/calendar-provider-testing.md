@@ -13,7 +13,7 @@ The standalone suite exercises the four configured viewports in each
 engine. For a shorter run, add `--project 'chromium / phone portrait'`
 or `--project 'webkit / wall display'`. Use
 `E2E_SUITE=calendar pnpm verify --workers=1` to also run the repo checks
-and build. The SQLite app matrix includes the three provider flows.
+and build. The SQLite app matrix includes the three read-only provider flows and Google publication cases.
 The private verification cases run only in the standalone suite. The
 quick and full app Postgres matrices skip both groups. Run them on
 Postgres through the standalone suite below. The reports label each
@@ -77,10 +77,24 @@ mode, fixture selection and disposable database location. Provider
 controls use private IPC. The standalone suite starts no Vite or
 Cloudflare servers.
 
-This suite covers read-only Node sync, the built web UI, and a restart of
+The Google publication tests create a separate synthetic secondary link with
+polling off. The harness injects an exact [write pin](calendar-api.md#publish-a-google-test-appointment)
+through private IPC when rebuilding the app. The existing private read-only
+runner never receives it. To run just these cases after a build, use
+`E2E_SUITE=calendar pnpm test:e2e e2e/web/calendar-providers.spec.ts -g 'Google writes' --workers=1`.
+
+The tests compare remote commits, stored events and Agenda across a restart,
+lost insert, edit and delete replies, a failed post-write list, stale versions, and provider
+edits made between the event read and conditional update or delete. They also
+check denied destinations and roles, missing organizer or write consent, and a nonexistent
+spring-forward time. Two browsers verify the original request survives a
+retry and only one event appears. The fake Google transport survives a
+household restart within the same test.
+
+This suite covers Node sync, the built web UI, and a restart of
 the household app and scheduler within the isolated test process. Live
 provider authorization, generic CalDAV interoperability, Cloudflare
-alarms, outbound sync and native iOS are outside this coverage.
+alarms, writes to real providers and native iOS are outside this coverage.
 
 The standalone suite also exercises the
 [private verification jobs](calendar-private-verification.md) with
