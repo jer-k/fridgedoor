@@ -1,4 +1,10 @@
 @layer utilities {
+  @media (width >= 40rem) {
+    .fd-dialog-motion.fd-confirm-dialog {
+      max-inline-size: max(28rem, calc(448 / 22 * var(--fd-ui-text-body)));
+    }
+  }
+
   [data-confirm-dialog-return]:focus-visible {
     outline: 3px solid var(--fd-orchard-focus);
     outline-offset: 2px;
