@@ -69,10 +69,11 @@ export async function prepareWeights(
     progress("Saved " + part, bytes);
   }
 
+  const buffers: ArrayBuffer[] = [];
   let previous = Promise.resolve();
   let remaining = files.size;
 
-  return async (url: string | URL, init?: RequestInit) => {
+  async function load(url: string | URL, init?: RequestInit) {
     const weight = files.get(String(url));
 
     if (!weight) return fetchModelFile(url, init);
@@ -89,6 +90,7 @@ export async function prepareWeights(
         try {
           progress("Loading " + part, bytes);
           const buffer = await file.arrayBuffer();
+          buffers.push(buffer);
 
           remaining -= 1;
 
@@ -102,5 +104,16 @@ export async function prepareWeights(
     }
 
     return new WeightResponse(file);
-  };
+  }
+
+  /** ONNX has copied the weights into its own heap after all three sessions open. */
+  function release() {
+    for (const buffer of buffers) {
+      if (buffer.byteLength) buffer.transfer?.(0);
+    }
+
+    buffers.length = 0;
+  }
+
+  return { load, release };
 }

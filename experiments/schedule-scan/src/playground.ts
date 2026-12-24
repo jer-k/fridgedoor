@@ -5,6 +5,10 @@ import type { Report, Request } from "./inference.ts";
 import { preparePhoto } from "./photo.ts";
 import { rememberStage } from "./scan-interruption.ts";
 
+const processing = "Processing image and prompt";
+
+const generatingText = "Generating text";
+
 const Device = Schema.Literals(["webgpu", "wasm"]);
 
 const Engine = Schema.Literals(["ocr", "256m", "500m"]);
@@ -76,6 +80,7 @@ const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElemen
       const large = args.engine === "500m";
 
       let leaving = false;
+      let generating = false;
 
       if (large) {
         rememberStage("Preparing model");
@@ -101,7 +106,12 @@ const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElemen
         if (large && data.phase === "loading")
           rememberStage(data.stage + " · " + Math.round(data.bytes / 1_000_000) + " MB");
 
-        if (large && data.phase === "reading") rememberStage("Reading schedule");
+        if (large && data.phase === "reading") rememberStage(processing);
+
+        if (large && data.phase === "generated" && !generating) {
+          generating = true;
+          rememberStage(generatingText);
+        }
 
         Queue.offerUnsafe(queue, received(data));
       };
@@ -180,8 +190,14 @@ export const Playground = Html.component({
       $.evolve({ ...empty, busy: true, singleBlock: !$.model.singleBlock }),
     ClickedStop: ($) => $.evolve(empty),
     LoadedBytes: ($, { bytes, stage }) => $.evolve({ bytes, stage }),
-    StartedReading: ($, { bytes, loadMs }) => $.evolve({ bytes, loadMs }),
-    GeneratedText: ($, { text }) => $.evolve({ text }),
+    StartedReading: ($, { bytes, loadMs }) =>
+      $.evolve({
+        bytes,
+        loadMs,
+        stage: $.model.engine === "500m" ? processing : "Reading schedule",
+      }),
+    GeneratedText: ($, { text }) =>
+      $.evolve({ text, stage: $.model.engine === "500m" ? generatingText : $.model.stage }),
     FinishedScan: ($, { text, inferenceMs }) => $.evolve({ busy: false, text, inferenceMs }),
     RejectedPhoto: ($) =>
       $.evolve({ error: "Cannot open this image. Try a JPEG or a screenshot." }),
@@ -347,7 +363,7 @@ export const Playground = Html.component({
                 )
                 .children(
                   loadMs
-                    ? "Reading schedule…"
+                    ? model.stage + "…"
                     : ocr
                       ? "Loading OCR…"
                       : bytes
@@ -359,9 +375,9 @@ export const Playground = Html.component({
                 .children(
                   ocr
                     ? "First scan downloads about 7 MB."
-                    : "First scan downloads about " +
-                        (engine === "500m" ? "350" : "300") +
-                        " MB. Wi-Fi recommended.",
+                    : engine === "500m"
+                      ? "About 350 MB on first use. Running 500M can cause Safari to reload. Try OCR or 256M if that happens."
+                      : "First scan downloads about 300 MB. Wi-Fi recommended.",
                 ),
           error && h.div.class("error").attr("role", "alert").children(error),
           h.div

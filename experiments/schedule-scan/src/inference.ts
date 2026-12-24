@@ -6,6 +6,7 @@ import {
   env,
   type ProgressInfo,
 } from "@huggingface/transformers";
+import { runtimePaths } from "./runtime-paths.ts";
 import { fetchModelFile, prepareWeights } from "./model-fetch.ts";
 
 const models = {
@@ -71,10 +72,19 @@ async function scan({ engine, tiled, image, prompt, device }: Request) {
     loading("Loading model", bytes);
   }
 
+  const large = engine === "500m";
+  const wasm = env.backends.onnx.wasm;
+
+  if (large && wasm && wasm.wasmPaths instanceof Object) {
+    wasm.wasmPaths = runtimePaths(
+      wasm.wasmPaths,
+      device,
+      "Suspending" in WebAssembly && "promising" in WebAssembly,
+    );
+  }
+
   const options = { revision, progress_callback: progress };
   const processor = await AutoProcessor.from_pretrained(modelId, options);
-
-  const large = engine === "500m";
 
   const storage = large
     ? await navigator.storage?.getDirectory?.().catch(() => undefined)
@@ -85,6 +95,8 @@ async function scan({ engine, tiled, image, prompt, device }: Request) {
     "FileSystemFileHandle" in globalThis &&
     "createWritable" in FileSystemFileHandle.prototype;
 
+  let weights: Awaited<ReturnType<typeof prepareWeights>> | undefined;
+
   if (staged) {
     const directory = await storage.getDirectoryHandle("schedule-scan-" + revision, {
       create: true,
@@ -93,11 +105,12 @@ async function scan({ engine, tiled, image, prompt, device }: Request) {
     const processorBytes = bytes;
 
     env.useBrowserCache = false;
-    env.fetch = await prepareWeights(
+    weights = await prepareWeights(
       "https://huggingface.co/" + modelId + "/resolve/" + revision + "/onnx/",
       directory,
       (stage, loaded) => loading(stage, processorBytes + loaded),
     );
+    env.fetch = weights.load;
     loading("Opening model files", bytes);
   }
 
@@ -120,9 +133,11 @@ async function scan({ engine, tiled, image, prompt, device }: Request) {
       : { dtype: "q4" as const }),
   });
 
+  weights?.release();
   const ready = performance.now();
 
-  report({ phase: "reading", bytes, loadMs: ready - start });
+  if (large) loading("Preparing image", bytes);
+  else report({ phase: "reading", bytes, loadMs: ready - start });
 
   const input = processor.apply_chat_template(
     [{ role: "user", content: [{ type: "image" }, { type: "text", text: prompt }] }],
@@ -146,6 +161,8 @@ async function scan({ engine, tiled, image, prompt, device }: Request) {
       report({ phase: "generated", text });
     },
   });
+
+  if (large) report({ phase: "reading", bytes, loadMs: ready - start });
 
   await model.generate({
     ...inputs,

@@ -52,7 +52,12 @@ it("reuses complete 500M weights and serializes simultaneous model reads", async
   const root = "https://example.test/pinned/";
   const request = vi.fn();
   const pending = Promise.withResolvers<ArrayBuffer>();
-  const read = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(new ArrayBuffer(1));
+
+  const read = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockImplementation(async () => new ArrayBuffer(1));
+
   const getFileHandle = vi.fn();
 
   for (const size of [229119140, 66734107, 47309344]) {
@@ -65,7 +70,7 @@ it("reuses complete 500M weights and serializes simultaneous model reads", async
 
   vi.stubGlobal("fetch", request);
   const progress = vi.fn();
-  const load = await prepareWeights(root, { getFileHandle }, progress);
+  const { load, release } = await prepareWeights(root, { getFileHandle }, progress);
 
   const responses = await Promise.all(
     ["embed_tokens_int8.onnx", "decoder_model_merged_q4.onnx", "vision_encoder_q4.onnx"].map(
@@ -78,7 +83,10 @@ it("reuses complete 500M weights and serializes simultaneous model reads", async
   await Promise.resolve();
   expect(read).toHaveBeenCalledTimes(1);
   pending.resolve(new ArrayBuffer(1));
-  await results;
+  const buffers = await results;
+  expect(buffers.map((buffer) => buffer.byteLength)).toEqual([1, 1, 1]);
+  release();
+  expect(buffers.map((buffer) => buffer.byteLength)).toEqual([0, 0, 0]);
   expect(read).toHaveBeenCalledTimes(3);
   expect(request).not.toHaveBeenCalled();
   expect(progress).toHaveBeenLastCalledWith("Starting model", 343162591);

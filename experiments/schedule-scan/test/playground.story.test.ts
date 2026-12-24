@@ -112,3 +112,20 @@ it.effect("opens on OCR after a 500M interruption and clears the notice on the n
     expect(story.model).toMatchObject({ interrupted: "", busy: true });
   }),
 );
+
+it.effect("separates image preparation, model processing and the first text in a 500M scan", () =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(Playground, { sample: "sample", gpu: true });
+    story
+      .send(Message.SelectedEngine({ engine: "500m" }))
+      .send(Message.ClickedScan())
+      .send(Message.LoadedBytes({ bytes: 100, stage: "Preparing image" }));
+    expect(story.model.stage).toBe("Preparing image");
+    story.send(Message.StartedReading({ bytes: 100, loadMs: 40 }));
+    expect(story.model.stage).toBe("Processing image and prompt");
+    story.send(Message.GeneratedText({ text: "May " }));
+    expect(story.model.stage).toBe("Generating text");
+    story.send(Message.ClickedStop());
+    expect(story.model.stage).toBe("");
+  }),
+);
