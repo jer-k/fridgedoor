@@ -39,7 +39,7 @@
 
 .pairing-code {
   font-family: ui-monospace, monospace;
-  font-size: clamp(1.5rem, 7vw, 2.25rem);
+  font-size: clamp(1.5rem, 7vw, var(--fd-ui-text-title));
   letter-spacing: 0.06em;
   overflow-wrap: normal;
 }
