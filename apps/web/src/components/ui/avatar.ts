@@ -7,10 +7,14 @@ const base =
 
 const sizes = {
   small: { circle: "fd-ui-avatar-small", initials: "text-caption" },
-  medium: { circle: "size-target", initials: "text-body" },
+  medium: { circle: "fd-ui-avatar-medium", initials: "text-body" },
 };
 
-/** The avatar's role: `small` sits in a line of text or a list row, `medium` stands on its own. */
+/**
+ * The avatar's role: `small` sits in a line of text or a list row, `medium`
+ * stands on its own. `medium` is the size of a touch target, and grows with
+ * the initials where a wide wall screen has larger text.
+ */
 export type AvatarSize = keyof typeof sizes;
 
 /** Who an avatar stands for and how it appears. Density tokens size it. */

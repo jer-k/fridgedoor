@@ -74,7 +74,7 @@ describe("Avatar", () => {
       const medium = yield* HtmlScene.make(AvatarExample, avatarExamples.medium.props);
       const small = yield* HtmlScene.make(AvatarExample, avatarExamples.small.props);
 
-      medium.expect(image).toHaveAttribute("class", /size-target/);
+      medium.expect(image).toHaveAttribute("class", /fd-ui-avatar-medium/);
       medium.expect(Locator.text("KA")).toHaveAttribute("class", "text-body");
       small.expect(image).toHaveAttribute("class", /fd-ui-avatar-small/);
       small.expect(Locator.text("KA")).toHaveAttribute("class", "text-caption");
