@@ -11,6 +11,8 @@ const readTemplate = Schema.decodeUnknownSync(ListTemplate);
 
 const readList = Schema.decodeUnknownSync(SharedListDetail);
 
+const readTemplates = Schema.decodeUnknownSync(Schema.Array(ListTemplate));
+
 function launch(page: Page) {
   return page.getByRole("button", { name: "Templates", exact: true });
 }
@@ -21,6 +23,18 @@ function chooser(page: Page) {
 
 function saveDialog(page: Page) {
   return page.getByRole("dialog", { name: "Save as template", exact: true });
+}
+
+async function choose(page: Page, name: string, nth = 0) {
+  await chooser(page).getByRole("combobox", { name: "Template" }).click();
+  await page.getByRole("option", { name, exact: true }).nth(nth).click();
+  await expect(page.getByRole("listbox")).toBeHidden();
+}
+
+async function templateId(request: APIRequestContext, origin: string, name: string) {
+  const templates = readTemplates(await (await request.get(`${origin}/api/list-templates`)).json());
+
+  return templates.find((template) => template.name === name)?.id;
 }
 
 async function openSave(page: Page) {
@@ -72,9 +86,14 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await expect(dialog.getByRole("status")).toHaveText(["Saved “Weekly shopping”."]);
   const templates = dialog.getByRole("combobox", { name: "Template" });
 
-  await expect(templates.getByRole("option", { name: "Weekly shopping" })).toHaveCount(1);
-  expect((await templates.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  const selected = await templates.inputValue();
+  await expect(templates).toHaveText("Weekly shopping");
+  await expect.poll(async () => (await templates.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await templates.press("Enter");
+  await expect(page.getByRole("option", { name: "Weekly shopping" })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(dialog).toBeVisible();
+  const selected = await templateId(request, emptyHousehold, "Weekly shopping");
   await expect(dialog.getByRole("listitem")).toHaveText(["Pears", "Pears"]);
   await expect(
     await dialog.evaluate((element) => element.scrollWidth - element.clientWidth),
@@ -88,7 +107,7 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
   await expect(launch(page)).toBeFocused();
   await launch(page).press("Enter");
-  await templates.selectOption({ label: "Weekly shopping" });
+  await choose(page, "Weekly shopping");
   const name = dialog.getByRole("textbox", { name: "New list name" });
 
   await name.fill("Saturday groceries");
@@ -109,12 +128,14 @@ test("saves, copies and deletes a named template by keyboard at 320px", async ({
   expect(copy.items.map(({ id }) => id)).not.toEqual(before.items.map(({ id }) => id));
 
   await launch(page).press("Enter");
-  await templates.selectOption({ label: "Weekly shopping" });
+  await choose(page, "Weekly shopping");
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   const confirm = page.getByRole("dialog", { name: "Delete template?" });
   await expect(confirm.getByRole("listitem")).toHaveText(["Pears", "Pears"]);
-  await expect(confirm).toHaveAccessibleDescription(/original list and all lists created.*kept/);
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toHaveAccessibleDescription(
+    /original list and all lists created.*kept/,
+  );
   await expect(await request.get(`${templatesUrl}/${selected}`)).toBeOK();
   await confirm.getByRole("button", { name: "Confirm delete" }).press("Enter");
   await expect(dialog.getByRole("status")).toHaveText(["Template removed."]);
@@ -182,9 +203,8 @@ test("retries identical saves and copies after the source and template disappear
   expect(saves).toHaveLength(2);
   expect(saves[1]).toBe(saves[0]);
 
-  const select = chooser(page).getByRole("combobox", { name: "Template" });
-  await select.selectOption({ label: "Camping" });
-  const templateUrl = `${templatesUrl}/${await select.inputValue()}`;
+  await choose(page, "Camping");
+  const templateUrl = `${templatesUrl}/${await templateId(request, emptyHousehold, "Camping")}`;
   const template = readTemplate(await (await request.get(templateUrl)).json());
   const copies: Array<string | null> = [];
   const committed = Promise.withResolvers<void>();
@@ -339,7 +359,7 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   await page.goto(lists);
   await launch(page).press("Enter");
   const dialog = chooser(page);
-  await dialog.getByRole("combobox", { name: "Template" }).selectOption({ label: stale.name });
+  await choose(page, stale.name);
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   const confirm = page.getByRole("dialog", { name: "Delete template?" });
   const remove = confirm.getByRole("button", { name: "Confirm delete" });
@@ -354,7 +374,7 @@ test("requires fresh delete confirmation after a conflict and releases wall idle
   expect(await (await reloaded).json()).toEqual([template]);
   await expect(await request.get(templateUrl)).toBeOK();
   await expect(confirm).toBeHidden();
-  await expect(dialog.getByRole("option", { name: template.name, exact: true })).toHaveCount(1);
+  await expect(dialog.getByRole("combobox", { name: "Template" })).toHaveText(template.name);
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
   await expect(remove).toBeEnabled();
   await expect(confirm).toContainText(`Delete “${template.name}”?`);
@@ -397,11 +417,10 @@ test("shows the selected snapshot when template names match", async ({
   await launch(page).press("Enter");
 
   const dialog = chooser(page);
-  const select = dialog.getByRole("combobox", { name: "Template" });
 
-  await select.selectOption("Boots");
+  await choose(page, "Weekend", 0);
   await expect(dialog.getByRole("listitem")).toHaveText(["Coats", "Boots"]);
-  await select.selectOption("Coats");
+  await choose(page, "Weekend", 1);
   await dialog.getByRole("button", { name: "Delete template" }).press("Enter");
 
   const confirm = page.getByRole("dialog", { name: "Delete template?" });

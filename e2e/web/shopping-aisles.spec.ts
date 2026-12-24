@@ -43,7 +43,9 @@ async function moveItem(page: Page, text: string, name: string) {
   const select = page.getByRole("combobox", { name: "Destination aisle" });
 
   await expect(select).toBeFocused();
-  await select.selectOption({ label: name });
+  await select.click();
+  await page.getByRole("option", { name, exact: true }).click();
+  await expect(page.getByRole("listbox")).toBeHidden();
   await button(page, "Move item").press("Enter");
 
   const item = group(page, name).getByRole("checkbox", { name: text, exact: true });
@@ -130,7 +132,7 @@ test("shops by aisle at 320px, keeps check order and follows another display", a
 
     await expect(manage).toBeEnabled();
     await manage.press("Enter");
-    const up = button(page, "Move Bakery up");
+    const up = button(page, "Move up Bakery");
 
     await up.press("Enter");
     await expect(aisleNames(display)).toHaveText(["Bakery", "Produce", "Unassigned"]);
@@ -223,10 +225,10 @@ test("recovers from stale catalog writes and a lost placement response @pg", asy
     },
     { times: 1 },
   );
-  await button(page, "Move Bakery up").press("Enter");
+  await button(page, "Move up Bakery").press("Enter");
   await expect(page.getByRole("alert")).toContainText("The aisle order changed.");
   await expect(aisleNames(page)).toHaveText(["Produce", "Bakery", "Dairy", "Unassigned"]);
-  await button(page, "Move Bakery up").press("Enter");
+  await button(page, "Move up Bakery").press("Enter");
   await expect(aisleNames(page)).toHaveText(["Bakery", "Produce", "Dairy", "Unassigned"]);
 
   const changeProduce = async (name: string) => {

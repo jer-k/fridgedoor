@@ -38,7 +38,6 @@ export const rawControlFiles = [
   "apps/web/src/household/setup-summary.ts",
   "apps/web/src/kitchen-timers/kitchen-timers.ts",
   "apps/web/src/lists/list-items.ts",
-  "apps/web/src/lists/list-templates-dialog.ts",
   "apps/web/src/lists/shopping-aisles.ts",
   "apps/web/src/meals/ingredient-review.ts",
   "apps/web/src/meals/meal-editor.ts",
