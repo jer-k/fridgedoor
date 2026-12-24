@@ -227,6 +227,13 @@ async function readEvent(request: APIRequestContext, url: string) {
   return decodeEvent(await response.json());
 }
 
+/** Wait for the grid's opening scroll, which would move an event measured before it. */
+async function openingScroll(page: Page) {
+  const grid = page.getByRole("region", { name: "Calendar schedule", exact: true });
+
+  await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+}
+
 async function prepareResize(page: Page) {
   await page.getByRole("button", { name: eventName }).press("Enter");
   await page
@@ -247,6 +254,7 @@ test("reviews a Week drag before saving and undoes the move @pg", async ({
 }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(`${schedule.pageUrl}&calendarView=week`);
+  await openingScroll(page);
 
   const week = page.getByRole("region", { name: "Calendar week", exact: true });
 
@@ -354,6 +362,7 @@ test("distinguishes opening, cancelling and holding an event on the grid", async
   await page.clock.install({ time: now });
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto(schedule.pageUrl + "&calendarView=week");
+  await openingScroll(page);
   const source = page.getByRole("button", { name: eventName });
   await source.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const bounds = await source.boundingBox();

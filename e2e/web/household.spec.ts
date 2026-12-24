@@ -506,7 +506,9 @@ test.describe("Meals planner", () => {
     const plan = page.getByRole("dialog", { name: `Dinner for ${label}` });
 
     const dinnerType = plan.getByRole("combobox", { name: "Dinner type" });
-    expect((await dinnerType.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    await expect
+      .poll(async () => (await dinnerType.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(56);
     await dinnerType.tap();
     await page.getByRole("option", { name: "Bean tacos", exact: true }).tap();
     await expect(dinnerType).toHaveText("Bean tacos");

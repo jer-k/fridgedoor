@@ -76,7 +76,9 @@ test("starts from per-browser preferences and preserves explicit links and task 
 
   await page.getByRole("button", { name: "Add countdown" }).click();
   const countdown = page.getByRole("dialog", { name: "New countdown" });
-  expect((await countdown.getByLabel("Name").boundingBox())?.height).toBeGreaterThanOrEqual(56);
+  await expect
+    .poll(async () => (await countdown.getByLabel("Name").boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(56);
   const saveCountdown = countdown.getByRole("button", { name: "Save countdown" });
   await expect
     .poll(async () => (await saveCountdown.boundingBox())?.height ?? 0)
