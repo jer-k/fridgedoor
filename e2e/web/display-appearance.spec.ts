@@ -278,6 +278,7 @@ test("keeps Save focused and usable during a background appearance refresh", asy
     await page.keyboard.press("Enter");
     await expect(settings.root).toHaveAttribute("data-palette", "plum");
     await expect(settings.save).toBeFocused();
+    await expect(settings.choice("Plum")).toBeEnabled();
     await settings.choice("Plum").press("ArrowRight");
     await expect(settings.choice("Slate")).toBeFocused();
     await settings.choice("Slate").press("Enter");
@@ -321,6 +322,7 @@ test("takes keys on the choices once the saved appearance shows, before the save
     await expect(settings.save).toBeEnabled();
     await page.keyboard.press("Enter");
     await expect(settings.root).toHaveAttribute("data-palette", "plum");
+    await expect(settings.choice("Plum")).toBeEnabled();
     await settings.choice("Plum").press("ArrowRight");
     await expect(settings.choice("Slate")).toBeFocused();
     await expect(settings.choice("Slate")).toBeChecked();

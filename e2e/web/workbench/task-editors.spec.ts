@@ -72,6 +72,11 @@ test("toggles the member filter from the edges of its label row", async ({ page 
 
   const filter = page.getByRole("checkbox", { name: "Only selected members" });
   await expect(filter).toBeVisible();
+  const editor = page.getByRole("dialog");
+  await expect(editor).not.toHaveAttribute("data-starting-style");
+  await editor.evaluate((node) =>
+    Promise.all(node.getAnimations().map((animation) => animation.finished)),
+  );
   const row = filter.locator("../..");
   const size = (await row.boundingBox())!;
   expect(size.width).toBeGreaterThanOrEqual(44);
