@@ -556,12 +556,7 @@ export const SharedListPanelNoDeps = Html.component({
     const listFailure = Alert(h, {
       tone: "danger",
       live: true,
-      message:
-        !empty && AsyncResult.isFailure(result)
-          ? missing
-            ? "This list is no longer available."
-            : "Couldn’t refresh this list."
-          : undefined,
+      message: missing ? "This list is no longer available." : "Couldn’t refresh this list.",
       action: retryList,
     });
 
@@ -668,13 +663,13 @@ export const SharedListPanelNoDeps = Html.component({
         );
     };
 
-    const itemFailure = Alert(h, { tone: "danger", live: true, message: itemError ?? undefined });
+    const itemFailure = itemError && Alert(h, { tone: "danger", live: true, message: itemError });
 
     const content = h.div.class("lists-card").children(
       removedDrafts,
       AsyncResult.isInitial(result) ? h.p.attr("role", "status").children("Loading list…") : null,
       empty && EmptyLists(h, true),
-      listFailure,
+      !empty && AsyncResult.isFailure(result) ? listFailure : null,
       list &&
         h.header
           .class("lists-panel-header")

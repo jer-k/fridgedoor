@@ -252,7 +252,7 @@ export const ListsPageNoDeps = Html.component({
     const listsFailure = Alert(h, {
       tone: "danger",
       live: true,
-      message: AsyncResult.isFailure(h.queries.lists) ? "Couldn’t refresh your lists." : undefined,
+      message: "Couldn’t refresh your lists.",
       action: retryLists,
     });
 
@@ -279,7 +279,7 @@ export const ListsPageNoDeps = Html.component({
       AsyncResult.isInitial(h.queries.lists)
         ? h.p.attr("role", "status").children("Loading lists…")
         : null,
-      listsFailure,
+      AsyncResult.isFailure(h.queries.lists) ? listsFailure : null,
       lists.length > 0
         ? h.nav
             .attr("aria-label", "Household lists")
