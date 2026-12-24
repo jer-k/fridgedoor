@@ -614,6 +614,7 @@ export const CalendarSettingsNoDeps = Html.component({
                   calendar.googleLinkId &&
                   calendar.googleAccountUpdatedAt &&
                   h.div
+                    .class("calendar-settings-google")
                     .onMount(
                       KeepPanelFocus({
                         controls: [calendar.googleLinkId],
@@ -752,7 +753,6 @@ export const CalendarSettingsNoDeps = Html.component({
         tone: "danger",
         live: true,
         message: busy || nameError !== undefined ? undefined : (alert ?? undefined),
-        action: remedy,
       });
 
       const createFields = Draft.guards.Create(draft) && [
@@ -842,6 +842,7 @@ export const CalendarSettingsNoDeps = Html.component({
               : "Add calendar",
           ),
           formAlert,
+          !busy && remedy !== undefined && h.div.key("remedy").children(remedy),
           createFields,
           h.div
             .key("owner-field")

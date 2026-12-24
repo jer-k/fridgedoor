@@ -51,7 +51,8 @@
   color: var(--fd-orchard-muted);
 }
 
-.calendar-settings-meta {
+.calendar-settings-meta,
+.calendar-settings-google p:first-child {
   font-size: var(--fd-ui-text-caption);
 }
 
@@ -73,10 +74,12 @@
 .calendar-settings-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 0.5rem;
   max-inline-size: 100%;
-  margin-inline-start: auto;
+}
+
+.calendar-settings-form .calendar-settings-actions {
+  justify-content: flex-end;
 }
 
 .calendar-settings-form {
@@ -117,4 +120,48 @@
 
 .calendar-ics-setup:empty {
   display: none;
+}
+
+.admin-page
+  .calendar-settings
+  :is(
+    .calendar-settings-name strong,
+    .calendar-settings-details p,
+    .calendar-settings-google p,
+    .settings-card-note
+  ) {
+  font-size: var(--fd-orchard-text-size);
+  line-height: normal;
+}
+
+.admin-page .calendar-settings-name strong {
+  font-weight: 700;
+}
+
+.admin-page .calendar-settings-form h3 {
+  font-size: calc(1.17 * var(--fd-orchard-text-size));
+  font-weight: 700;
+  line-height: normal;
+}
+
+@media (min-width: 80rem) {
+  .admin-page
+    .calendar-settings
+    :is(
+      .calendar-settings-name strong,
+      .calendar-settings-details p,
+      .calendar-settings-google p,
+      .settings-card-note
+    ) {
+    font-size: var(--fd-orchard-wall-text);
+  }
+
+  .admin-page .calendar-settings-form h3 {
+    font-size: calc(1.17 * var(--fd-orchard-wall-text));
+  }
+}
+
+.calendar-settings-list ~ .calendar-settings-form {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--fd-orchard-line);
 }
