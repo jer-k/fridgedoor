@@ -1,13 +1,25 @@
 import { it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Component, Mount } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Dialog, DialogEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
+import { KeepFocusThroughMove } from "../../src/announcements/keep-focus-through-move.ts";
 import { TodayAnnouncementsNoDeps } from "../../src/announcements/today-announcements.ts";
 import { pinnedNote, regularNote } from "./today-announcements.cases.ts";
 
 const notes = [pinnedNote, regularNote];
+
+/** Stands for one of the library dialog's own mounts, which a scene matches by name. */
+const dialogMount = (name: string) =>
+  Mount.make(name, { args: {} }, () => Effect.succeed(Component.noop));
+
+const overlayKeyboard = dialogMount("TrackOverlayKeyboard");
+
+const overlayScroll = dialogMount("TrackOverlayScroll");
+
+const revealField = dialogMount("RevealDialogField");
 
 const dialog = HtmlLocator.role("dialog", { name: "Announcements" });
 
@@ -15,7 +27,8 @@ const button = (name: string | RegExp) => HtmlLocator.role("button", { name });
 
 it.effect("previews the pinned note and shows both notes in the announcements dialog", () =>
   Effect.gen(function* () {
-    const scene = yield* HtmlScene.make(TodayAnnouncementsNoDeps, {});
+    const scene = yield* HtmlScene.make(TodayAnnouncementsNoDeps, { dialogId: "announcements" });
+
     const pinned = Locator.text(pinnedNote.text, { exact: true });
     const regular = Locator.text(regularNote.text, { exact: true });
 
@@ -24,12 +37,21 @@ it.effect("previews the pinned note and shows both notes in the announcements di
     scene.expect(regular).toHaveCount(0);
     scene.expect(button("View all (2)")).toExist();
 
-    scene.childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null }));
+    scene
+      .click(button("View all (2)"))
+      .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
+      .expectMount(KeepFocusThroughMove());
     scene.expect(dialog).toExist();
     scene.expect(Locator.inside(dialog, pinned)).toExist();
     scene.expect(Locator.inside(dialog, regular)).toExist();
 
-    scene.childEmit(Dialog, DialogEvents.RequestedClose({ reason: "close-press" }));
+    scene.childEmit(
+      Dialog,
+      "announcements",
+      DialogEvents.RequestedClose({ reason: "close-press" }),
+    );
     scene.expect(dialog).toHaveCount(0);
   }),
 );
@@ -46,6 +68,28 @@ it.effect(
       scene.expect(button(/^View all/)).toHaveCount(0);
       scene.expect(button("Post announcement")).toBeDisabled(false);
     }),
+);
+
+it.effect("disables pinning and removing while the list refreshes", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(TodayAnnouncementsNoDeps, {});
+
+    scene
+      .loaded("notes", [pinnedNote])
+      .click(button("View all (1)"))
+      .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
+      .expectMount(KeepFocusThroughMove())
+      .loaded("notes", [pinnedNote], { waiting: true });
+    scene.expect(button(/^Unpin /)).toHaveAttribute("aria-disabled", "true");
+    scene.expect(button(/^Remove /)).toHaveAttribute("aria-disabled", "true");
+    scene.expect(button(/^Edit /)).toBeDisabled(false);
+
+    scene.loaded("notes", [pinnedNote]);
+    scene.expect(button(/^Unpin /)).toHaveAttribute("aria-disabled", false);
+    scene.expect(button(/^Remove /)).toHaveAttribute("aria-disabled", false);
+  }),
 );
 
 it.effect("keeps the edit draft when a refreshed note needs review", () =>
@@ -65,8 +109,12 @@ it.effect("keeps the edit draft when a refreshed note needs review", () =>
 
     scene
       .loaded("notes", [pinnedNote])
-      .childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null }))
-      .click(button("Edit"))
+      .click(button("View all (1)"))
+      .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
+      .expectMount(KeepFocusThroughMove())
+      .click(button(/^Edit /))
       .resolve(HtmlCommand.Focus, { found: true })
       .type(field, draft)
       .loaded("notes", [updated]);
@@ -95,8 +143,12 @@ it.effect("keeps a conflict visible through an unrelated refresh and a failed re
 
     scene
       .loaded("notes", [pinnedNote])
-      .childEmit(Dialog, DialogEvents.RequestedOpen({ triggerId: null }))
-      .click(HtmlLocator.role("button", { name: "Edit" }))
+      .click(button("View all (1)"))
+      .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
+      .expectMount(KeepFocusThroughMove())
+      .click(button(/^Edit /))
       .resolve(HtmlCommand.Focus, { found: true })
       .loaded("notes", [changedNote]);
     scene.expect(review).toHaveAttribute("aria-disabled", false);
