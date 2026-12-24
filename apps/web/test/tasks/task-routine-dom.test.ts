@@ -97,7 +97,7 @@ it.effect("protects a routine write and restores focus when its controls disappe
     button("Ada").click();
     yield* settle;
 
-    const mark = button("Mark Brush teeth done");
+    const mark = button("Mark done: Brush teeth");
     mark.focus();
     mark.click();
     yield* settle;

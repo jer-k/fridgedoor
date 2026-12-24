@@ -331,7 +331,7 @@ test("reports a stale routine check-off for the same person even when their new 
   const empty = routine.getByText("You have no personal steps today.");
   const alert = routine.getByRole("alert");
   await routine.getByRole("button", { name: "Ada", exact: true }).tap();
-  const mark = routine.getByRole("button", { name: "Mark Water the plants done" });
+  const mark = routine.getByRole("button", { name: "Mark done: Water the plants" });
   await expect(mark).toBeEnabled();
 
   try {
@@ -352,6 +352,6 @@ test("reports a stale routine check-off for the same person even when their new 
   await routine.getByRole("button", { name: "Change person" }).tap();
   await routine.getByRole("button", { name: "Max", exact: true }).tap();
   await expect(empty).toBeVisible();
-  await expect(alert).toHaveCount(0);
+  await expect(alert).toHaveText("");
   expect(zones).toEqual([eastern]);
 });

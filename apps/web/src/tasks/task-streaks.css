@@ -80,17 +80,11 @@
   flex: none;
 }
 
-.task-streaks .editor-button {
-  min-block-size: var(--fd-orchard-target-size);
+.task-streak-retry {
   margin-block-start: 0.65em;
 }
 
-.task-streaks .editor-button[aria-disabled="true"] {
-  opacity: 0.65;
-  cursor: default;
-}
-
-.task-streaks :is(.task-streak-heading, .editor-button) {
+.task-streaks :is(.task-streak-heading, .task-streak-retry) {
   scroll-margin-block: 0.5em;
 }
 

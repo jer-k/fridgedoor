@@ -1,6 +1,6 @@
 import { ListMembers } from "#queries/list-members";
 import { GetMemberRewards } from "#queries/rewards";
-import { GetTaskRoutine } from "#queries/task-board";
+import { BoardReadFailed, GetTaskRoutine } from "#queries/task-board";
 import type { MemberRewards } from "@fridgedoor/domain/rewards";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Layer } from "effect";
@@ -111,7 +111,7 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
 
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(TaskRoutineNoDeps, props);
-    const mark = HtmlLocator.role("button", { name: "Mark Brush teeth done" });
+    const mark = HtmlLocator.role("button", { name: "Mark done: Brush teeth" });
 
     const renderedClick = {
       memberId: "ada",
@@ -126,7 +126,9 @@ it.effect("keeps the chosen person at midnight and drops clicks from an older ro
     yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
     yield* play.expect(mark).toExist();
     yield* play.expect(Locator.text("Pack school bag", { exact: true })).toExist();
-    yield* play.expect(Locator.text("0 of 2 finished", { exact: true })).toExist();
+    yield* play
+      .expect(Locator.and(HtmlLocator.role("status"), Locator.text("0 of 2 finished")))
+      .toExist();
     yield* play.expect(Locator.text("3 days", { exact: true })).toExist();
     yield* play.expect(Locator.text("Qualified", { exact: true })).toExist();
 
@@ -180,7 +182,7 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
     const nextDay = "2026-12-02";
     const midnight = Date.parse(`${nextDay}T00:00:00Z`);
     const props = { now: midnight - 1, timeZone: "UTC" };
-    const mark = HtmlLocator.role("button", { name: "Mark Brush teeth done" });
+    const mark = HtmlLocator.role("button", { name: "Mark done: Brush teeth" });
     const changePerson = HtmlLocator.role("button", { name: "Change person" });
     const alert = HtmlLocator.role("alert");
     const empty = Locator.text("You have no personal steps today.");
@@ -190,7 +192,7 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
       const play = yield* HtmlPlay.make(TaskRoutineNoDeps, props);
       yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
       yield* play.click(mark);
-      yield* play.expect(changePerson).toHaveAttribute("disabled", "");
+      yield* play.expect(changePerson).toHaveAttribute("aria-disabled", "true");
 
       play.root.setProps({ ...props, now: midnight });
       yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
@@ -206,7 +208,7 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
       yield* play.expect(empty).toExist();
       yield* play.expect(alert).toHaveText(/household time zone changed/);
       yield* play.click(HtmlLocator.role("button", { name: "Dismiss" }));
-      yield* play.expect(alert).toBeAbsent();
+      yield* play.expect(Locator.text("The household time zone changed.")).toBeAbsent();
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
@@ -247,6 +249,95 @@ it.effect("keeps a rejected zone visible when the clock changes and the new rout
     );
   }),
 );
+
+/** Shows one current and one finished step, then answers each later routine read with `later`. */
+const openSteps = (later: () => Effect.Effect<void, BoardReadFailed>) => {
+  let reads = 0;
+
+  const step = (title: string, status: "pending" | "done") => ({
+    occurrence: exampleOccurrence(title, { day }),
+    slot: { memberId: "ada", status, at: null, completedBy: null, slotVersion: status },
+  });
+
+  const current = step("Brush teeth", "pending");
+
+  const layers = Layer.mergeAll(
+    boardRewards,
+    streakReads((query) => Effect.succeed(streakSnapshot(query, household))),
+    ListMembers.toLayer(() => Effect.succeed(household)),
+    GetTaskRoutine.toLayer((query) =>
+      Effect.suspend(() => (reads++ === 0 ? Effect.void : later())).pipe(
+        Effect.as({
+          ...query,
+          steps: [step("Get dressed", "done"), current],
+          current,
+          next: null,
+          progress: { finished: 1, total: 2 },
+        }),
+      ),
+    ),
+    RefreshRoutine.layer,
+    WriteRoutineStep.toLayer(() => Effect.never),
+    TestHost.layer(),
+  );
+
+  return { layers, reads: () => reads };
+};
+
+const openRoutine = Effect.gen(function* () {
+  const play = yield* HtmlPlay.make(TaskRoutineNoDeps, {
+    now: Date.parse(`${day}T12:00:00Z`),
+    timeZone: "UTC",
+  });
+
+  yield* play.click(HtmlLocator.role("button", { name: "Ada" }));
+
+  const mark = HtmlLocator.role("button", { name: "Mark done: Brush teeth" });
+  const undo = HtmlLocator.role("button", { name: "Undo Get dressed (Anytime)" });
+
+  yield* play.expect(mark).toHaveAttribute("aria-disabled", false);
+  yield* play.expect(undo).toHaveAttribute("aria-disabled", false);
+
+  return { play, mark, undo };
+});
+
+it.effect("disables the steps left on screen by a failed read, also while it retries", () => {
+  let retrying = false;
+
+  const routine = openSteps(() =>
+    retrying ? Effect.never : Effect.fail(new BoardReadFailed({ unreachable: true })),
+  );
+
+  return Effect.gen(function* () {
+    const { play, mark, undo } = yield* openRoutine;
+
+    play.root.send(TaskRoutineMessage.RequestedRefresh());
+    yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(undo).toHaveAttribute("aria-disabled", "true");
+
+    const failedReads = routine.reads();
+
+    retrying = true;
+    yield* TestClock.adjust("5 seconds");
+    expect(routine.reads()).toBe(failedReads + 1);
+    yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(undo).toHaveAttribute("aria-disabled", "true");
+  }).pipe(Effect.provide(routine.layers));
+});
+
+it.effect("disables the steps during a plain refresh, which ignores presses", () => {
+  const routine = openSteps(() => Effect.never);
+
+  return Effect.gen(function* () {
+    const { play, mark, undo } = yield* openRoutine;
+
+    play.root.send(TaskRoutineMessage.RequestedRefresh());
+    yield* TestHost.settle;
+    expect(routine.reads()).toBe(2);
+    yield* play.expect(mark).toHaveAttribute("aria-disabled", "true");
+    yield* play.expect(undo).toHaveAttribute("aria-disabled", "true");
+  }).pipe(Effect.provide(routine.layers));
+});
 
 it.effect("opens the routine tab through TaskBoardNoDeps with synthetic services", () =>
   Effect.gen(function* () {

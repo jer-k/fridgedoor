@@ -63,8 +63,6 @@ export const rawControlFiles = [
   "apps/web/src/tasks/editor-controls.ts",
   "apps/web/src/tasks/task-board.ts",
   "apps/web/src/tasks/task-editor.ts",
-  "apps/web/src/tasks/task-routine.ts",
-  "apps/web/src/tasks/task-streaks.ts",
   "apps/web/src/tasks/task-view-editor.ts",
   "apps/web/src/today/today-dashboard.ts",
   "apps/web/src/weather/weather-settings.ts",
