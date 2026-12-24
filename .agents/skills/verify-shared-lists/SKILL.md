@@ -260,4 +260,4 @@ The fingerprint covers paths and normalized contents. The covered file list
 lives in `apps/server/test/lists/lists-spec.ts`. Review the behavior and
 update its models and replays before recording a new fingerprint.
 
-**Covered fingerprint:** `sha256:47872d66447063d153c473064f0731bf11875b48ba7e603abe5d805a6616be52`
+**Covered fingerprint:** `sha256:b36d8e6f2eef3ec1216049735cc54b10680c4d75531d075d1a05ab406d83110f`
