@@ -629,7 +629,12 @@ test("shows the lower cards with the household cards when display storage is una
   const frames = () =>
     page.evaluate<{ together: number; waiting: number }>("window.householdFrames");
 
+  await page.route(`${origin}${weatherSettings}`, (route) => route.fulfill({ json: weatherOn }));
+  const members = await hold(page, origin, reads["member list"]);
+
   await page.goto(`${origin}/settings`);
+  await expect(page.getByRole("region", { name: "Weather", includeHidden: true })).toBeAttached();
+  await members.release();
   await expect(reviewStars(page)).toBeVisible();
   await expect.poll(async () => (await frames()).together).toBeGreaterThan(0);
   expect((await frames()).waiting).toBe(0);
