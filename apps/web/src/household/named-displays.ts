@@ -457,7 +457,12 @@ export const NamedDisplaysNoDeps = Html.component({
 
     const card = Card(h, {
       title: "Displays",
-      children: [h.div.class("named-display-actions").children(toggle, open && reload), body],
+      children: [
+        h.div
+          .class("named-display-actions")
+          .children(h.div.children(toggle), open && h.div.children(reload)),
+        body,
+      ],
     });
 
     return h.div.class("settings-card named-displays").children(card);
@@ -669,7 +674,9 @@ function DisplayEditor(h: H, model: Model, draft: typeof Draft.Type) {
             .children(
               "This removes remote management. The display keeps its settings. To link it again, approve a new code.",
             ),
-      h.div.class("editor-actions").children(cancel, editing ? save : confirm),
+      h.div
+        .class("named-display-actions")
+        .children(h.div.children(cancel), h.div.key(action).children(editing ? save : confirm)),
     );
 }
 
@@ -713,6 +720,6 @@ function DisplayRow(h: H, model: Model, display: NamedDisplay) {
         .children(
           `${launches[preferences.launch]} · ${layouts[preferences.density]} · Idle return ${preferences.wallIdleReturn ? "on" : "off"}`,
         ),
-      h.div.class("editor-actions").children(edit, unlink),
+      h.div.class("named-display-actions").children(h.div.children(edit), h.div.children(unlink)),
     );
 }

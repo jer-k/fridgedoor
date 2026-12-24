@@ -55,8 +55,33 @@
   outline-offset: 2px;
 }
 
+.settings-loading-cards {
+  display: grid;
+  gap: 1rem;
+  margin-block-start: 1rem;
+  animation: settings-loading-appear 0s 200ms backwards;
+}
+
+@keyframes settings-loading-appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 .admin-page {
   overflow-wrap: anywhere;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.admin-actions > * {
+  display: grid;
+  flex: 1 0 auto;
+  max-inline-size: 100%;
 }
 
 .admin-page :is(input, button):focus-visible {

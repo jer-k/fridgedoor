@@ -51,8 +51,10 @@ test("an admin phone links a wall without a wall login and changes only the next
         await expect(wall.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
         await edit.click();
         await phone.getByRole("textbox", { name: "Display name" }).fill("Den");
-        await phone.getByRole("combobox", { name: "Open from home" }).selectOption("today");
-        await phone.getByRole("combobox", { name: "Home layout" }).selectOption("wall");
+        await phone.getByRole("combobox", { name: "Open from home" }).click();
+        await phone.getByRole("option", { name: "Today", exact: true }).click();
+        await phone.getByRole("combobox", { name: "Home layout" }).click();
+        await phone.getByRole("option", { name: "Wall", exact: true }).click();
         await phone.getByRole("checkbox", { name: /Return to Today/u }).check();
         await button(phone, "Save display").click();
         await expect(button(phone, /^Edit Den · /u)).toBeEnabled();

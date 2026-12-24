@@ -5,8 +5,13 @@
 .named-display-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 0.75rem;
+}
+
+.named-display-actions > * {
+  display: grid;
+  flex: 1 0 auto;
+  max-inline-size: 100%;
 }
 
 .named-display-panel[hidden] {
@@ -27,11 +32,6 @@
 .named-display-row {
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--fd-orchard-line);
-}
-
-.named-display-form .editor-actions,
-.named-display-row .editor-actions {
-  margin: 0;
 }
 
 .named-display-heading,

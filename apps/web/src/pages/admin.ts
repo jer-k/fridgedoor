@@ -7,7 +7,7 @@ import { Input } from "#components/ui/input";
 import { PageHeader } from "#components/ui/page-header";
 import { AdminAccess, AdminHousehold } from "@fridgedoor/domain/admin";
 import { Effect, Layer, Predicate, Schema } from "effect";
-import { Command, Component, Head, UiSchema } from "effect/ui";
+import { Command, Component, Head, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { CalendarSettings } from "../calendar/calendar-settings.ts";
 import { SetupSummary } from "../household/setup-summary.ts";
@@ -324,6 +324,9 @@ export const AdminPageNoDeps = Html.component({
           pending: saving,
         });
 
+        const fill = (key: string, button: View.Element<typeof Message.Type>) =>
+          h.div.key(key).children(button);
+
         const nameCard = Card(h, {
           children: [
             mode === "disabled" &&
@@ -338,15 +341,15 @@ export const AdminPageNoDeps = Html.component({
             issue,
             h.div
               .key("actions")
-              .class("editor-actions")
+              .class("admin-actions")
               .children(
-                (!authorized || guide === null || guide === "name") && refresh,
-                phase === "review" && keep,
+                (!authorized || guide === null || guide === "name") && fill("refresh", refresh),
+                phase === "review" && fill("keep", keep),
                 saved !== null &&
                   draft !== null &&
                   (phase === "review" || phase === "editing" || phase === "failed") &&
-                  discard,
-                authorized && save,
+                  fill("discard", discard),
+                authorized && fill("save", save),
               ),
           ],
         });
@@ -489,11 +492,11 @@ export const AdminPageNoDeps = Html.component({
               step !== null &&
               h.div
                 .key("step-controls")
-                .class("editor-actions setup-actions")
+                .class("admin-actions setup-actions")
                 .children(
-                  (guide === "members" || guide === "zone") && refresh,
-                  guide !== "calendars" && overview,
-                  next,
+                  (guide === "members" || guide === "zone") && fill("refresh", refresh),
+                  guide !== "calendars" && fill("overview", overview),
+                  next && fill("next", next),
                 ),
           );
       },

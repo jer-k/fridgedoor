@@ -129,7 +129,7 @@ export const SetupSummaryNoDeps = Html.component({
       children: [
         note,
         steps,
-        failed && h.div.key("retry").class("settings-card-actions").children(retry),
+        failed && h.div.key("retry").class("admin-actions").children(h.div.children(retry)),
         drafts.length > 0 &&
           h.p
             .key("drafts")
@@ -138,8 +138,11 @@ export const SetupSummaryNoDeps = Html.component({
             .children("Save or discard unsaved changes before finishing."),
         h.div
           .key("actions")
-          .class("editor-actions")
-          .children(!drafts.includes("calendars") && close, drafts.length === 0 && finish),
+          .class("admin-actions")
+          .children(
+            !drafts.includes("calendars") && h.div.key("close").children(close),
+            drafts.length === 0 && h.div.key("finish").children(finish),
+          ),
       ],
     });
 
