@@ -28,10 +28,12 @@ export function settledClock(page: Page) {
     const nextTask = () =>
       new Promise<void>((resolve) => {
         const { port1, port2 } = new MessageChannel();
+
         port1.onmessage = () => {
           port1.close();
           resolve();
         };
+
         port2.postMessage(null);
       });
 
@@ -62,12 +64,7 @@ export function settledClock(page: Page) {
 
   return async (ms: number) => {
     await counting;
-    await expect
-      .poll(
-        async () =>
-          reads.size + (await page.evaluate((name) => Reflect.get(window, name), unhandled)),
-      )
-      .toBe(0);
+    await expect.poll(async () => reads.size + (await page.evaluate<number>(unhandled))).toBe(0);
     await page.clock.fastForward(ms);
   };
 }
