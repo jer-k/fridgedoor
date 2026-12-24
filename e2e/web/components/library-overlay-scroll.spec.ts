@@ -140,12 +140,26 @@ test("starts a confirm dialog with text to scroll on Cancel", async ({ page }) =
 });
 
 test("leaves initial focus on the first button past text that scrolls", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 200 });
+  await page.setViewportSize({ width: 320, height: 280 });
+  await page.goto(`${workbenchURL}DialogExample/longLabels?bare`);
+  await page.locator("html").evaluate((n) => n.setAttribute("data-density", "wall"));
+  await page.getByRole("button", { name: "Move dinner" }).press("Enter");
 
-  const overlay = await open(page, "DialogExample/longLabels", "Move dinner");
+  const overlay = page.getByRole("dialog");
 
   await expect(bodyOf(overlay)).toHaveAttribute("tabindex", "0");
   await expect(overlay.getByRole("button", { name: "Keep it on Tuesday evening" })).toBeFocused();
+});
+
+test("leaves initial focus on the first button of a very short dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 200 });
+
+  const overlay = await open(page, "DialogExample/longLabels", "Move dinner");
+  const button = overlay.getByRole("button", { name: "Keep it on Tuesday evening" });
+
+  await expect(button).toBeFocused();
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect(bodyOf(overlay)).not.toHaveAttribute("tabindex");
 });
 
 for (const panel of panels) {
@@ -212,6 +226,26 @@ test("scrolls a very short sheet by its frame", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 230 });
   await expect(body).not.toHaveAttribute("tabindex");
   await expect(overlay.getByRole("heading", { name: "Pool day" })).toBeFocused();
+
+  await page.keyboard.press("End");
+  await fromEnd(frame).toBeLessThan(1);
+  await page.keyboard.press("Home");
+  await scrolled(frame).toBe(0);
+  await page.keyboard.press("ArrowDown");
+  await scrolled(frame).toBeGreaterThan(0);
+});
+
+test("scrolls a very short dialog by its frame", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 420 });
+
+  const overlay = await open(page, "DialogExample/longText", "Read house rules");
+  const body = bodyOf(overlay);
+  const frame = overlay.locator(".fd-dialog-frame");
+
+  await tabTo(page, body);
+  await page.setViewportSize({ width: 844, height: 230 });
+  await expect(body).not.toHaveAttribute("tabindex");
+  await expect(overlay.getByRole("heading", { name: "House rules" })).toBeFocused();
 
   await page.keyboard.press("End");
   await fromEnd(frame).toBeLessThan(1);

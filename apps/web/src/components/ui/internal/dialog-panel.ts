@@ -2,6 +2,7 @@ import { Effect, Stream } from "effect";
 import { Mount, type Component, type View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { Form, VirtualKeyboard, type Dialog as KitDialog } from "effect/ui/kit";
+import { watchReveal } from "./reveal-field.ts";
 import "./dialog-panel.css";
 
 /** What a kit `Dialog` or `AlertDialog` hands its view. */
@@ -182,6 +183,22 @@ export const TrackOverlayScroll = Mount.makeStream(
     ),
 );
 
+/**
+ * Keeps a dialog's focused field in view together with its hint and error.
+ * Mount it on the element that fills the popup.
+ */
+export const RevealDialogField = Mount.makeStream(
+  "RevealDialogField",
+  { args: {} },
+  (node: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.acquireRelease(
+        Effect.sync(() => watchReveal(node, ".fd-dialog-header")),
+        (stop) => Effect.sync(stop),
+      ),
+    ),
+);
+
 /** What a dialog panel shows. */
 export type DialogPanelOptions<M, RC, RA> = {
   /** Tells two forms under one parent apart. */
@@ -194,12 +211,18 @@ export type DialogPanelOptions<M, RC, RA> = {
   readonly onSubmit?: M | undefined;
   readonly children: ReadonlyArray<View.Input<M, RC>>;
   readonly actions: ReadonlyArray<View.Input<M, RA>>;
+  /**
+   * On a very short screen the actions scroll with the content, and a focused
+   * field keeps its hint and error in view.
+   */
+  readonly actionsScrollWhenShort?: boolean | undefined;
 };
 
 /**
  * The layers and panel of a modal dialog, from a kit `Dialog` or
  * `AlertDialog`'s parts. The title stays at the top and the actions at the
- * bottom, and only what is between them scrolls.
+ * bottom, and only what is between them scrolls, unless
+ * `actionsScrollWhenShort` says otherwise.
  */
 export const DialogPanel = <M, RC = never, RA = never>(
   h: Html.H<M>,
@@ -240,18 +263,28 @@ export const DialogPanel = <M, RC = never, RA = never>(
       .children(...actions),
   ];
 
-  const frame = "m-0 flex min-h-0 flex-col";
+  const scrolls = options.actionsScrollWhenShort === true;
+  const frame = scrolls ? "fd-dialog-frame m-0 flex min-h-0 flex-col" : "m-0 flex min-h-0 flex-col";
 
   return parts.portal(h.div)?.children(
     parts.backdrop(h.div.class(overlayBackdrop).attr("data-instant", instant)),
     parts.viewport(h.div.class(dialogViewport).onMount(TrackOverlayKeyboard())).children(
       parts.popup(h.div.class(dialogPopup).attr("data-instant", instant)).children(
         onSubmit === undefined
-          ? h.div.class(frame).children(...content)
+          ? scrolls
+            ? h.div
+                .class(frame)
+                .onMount(RevealDialogField())
+                .children(...content)
+            : h.div.class(frame).children(...content)
           : Form(h, {
               key,
               onEmit: { Submitted: () => onSubmit },
-              view: (form) => form.root(h.form.class(frame)).children(...content),
+              view: (form) => {
+                const root = form.root(h.form.class(frame));
+
+                return (scrolls ? root.onMount(RevealDialogField()) : root).children(...content);
+              },
             }),
       ),
     ),

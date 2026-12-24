@@ -1,22 +1,10 @@
-const phones = "(width < 40rem)";
+import { fields, watchReveal } from "./reveal-field.ts";
 
-const fields =
-  "input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset]),textarea,select,[contenteditable]:not([contenteditable=false]),[role=slider]";
+const phones = "(width < 40rem)";
 
 const scrollsSideways = (element: Element) =>
   element.scrollWidth > element.clientWidth &&
   /auto|scroll/u.test(getComputedStyle(element).overflowX);
-
-/** The space left around a revealed field and its error, when there is enough. */
-const roomAround = 12;
-
-const scrollerOf = (element: Element): Element | null => {
-  const parent = element.parentElement;
-
-  if (parent === null || /auto|scroll/u.test(getComputedStyle(parent).overflowY)) return parent;
-
-  return scrollerOf(parent);
-};
 
 /**
  * What a kit `Drawer` leaves to a sheet, watched from the element that fills
@@ -56,44 +44,6 @@ export const watchSheet = (
   };
 
   const report = () => onEdge(edge());
-
-  const reveal = () => {
-    const field = document.activeElement;
-
-    if (!(field instanceof view.HTMLElement) || !node.contains(field) || !field.matches(fields)) {
-      return;
-    }
-
-    const keyboardUp = viewport?.style.getPropertyValue("--keyboard-inset");
-
-    if (!keyboardUp && field.getAttribute("aria-invalid") !== "true") return;
-
-    const scroller = scrollerOf(field);
-
-    if (scroller === null) return;
-
-    const described = field.getAttribute("aria-describedby")?.split(" ") ?? [];
-
-    const boxes = [field, ...described.map((id) => document.getElementById(id))].flatMap(
-      (element) => element?.getBoundingClientRect() ?? [],
-    );
-
-    const top = Math.min(...boxes.map((box) => box.top));
-    const bottom = Math.max(...boxes.map((box) => box.bottom));
-    const from = node.querySelector(".fd-sheet-header")?.getBoundingClientRect().bottom ?? 0;
-    const to = scroller.getBoundingClientRect().bottom;
-    const spare = to - from - (bottom - top);
-
-    if (spare < 0) return field.scrollIntoView({ block: "nearest" });
-
-    const gap = Math.min(roomAround, spare / 2);
-
-    if (top < from + gap) scroller.scrollTop -= from + gap - top;
-    else if (bottom > to - gap) scroller.scrollTop += bottom - (to - gap);
-  };
-
-  const keyboard = new view.MutationObserver(reveal);
-  const errors = new view.MutationObserver(reveal);
 
   const place = (x: number, y: number) => {
     popup.style.setProperty("--fd-sheet-caught-x", `${x}px`);
@@ -227,18 +177,14 @@ export const watchSheet = (
     },
     capture,
   );
-  node.addEventListener("focusin", () => view.requestAnimationFrame(reveal), capture);
+  const stopRevealing = watchReveal(node, ".fd-sheet-header");
 
-  if (viewport !== null) keyboard.observe(viewport, { attributeFilter: ["style"] });
-
-  errors.observe(node, { subtree: true, attributeFilter: ["aria-describedby", "aria-invalid"] });
   narrow.addEventListener("change", report, { signal: listening.signal });
   report();
 
   return () => {
     listening.abort();
-    keyboard.disconnect();
-    errors.disconnect();
+    stopRevealing();
     letGo();
   };
 };
