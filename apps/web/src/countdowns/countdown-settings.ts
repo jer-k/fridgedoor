@@ -562,7 +562,8 @@ export const CountdownSettingsNoDeps = Html.component({
               label: mode,
               accessibleLabel: `${mode} ${row.name}`,
               variant: mode === "Delete" ? "danger" : "secondary",
-              ...(AsyncResult.isSuccess(countdowns) ? { part: open } : { disabled: true }),
+              disabled: !AsyncResult.isSuccess(countdowns),
+              part: open,
             });
           });
 

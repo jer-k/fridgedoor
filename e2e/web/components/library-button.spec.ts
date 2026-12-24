@@ -102,7 +102,7 @@ test("submits the same form once its button is enabled", async ({ page }) => {
 test("opens nothing from a disabled kit trigger", async ({ page }) => {
   const log = await open(page, "parts");
 
-  for (const name of ["Dialog", "Sheet", "Menu", "Popover"]) {
+  for (const name of ["Dialog", "Sheet", "Menu", "Popover", "Elsewhere"]) {
     await press(page, name);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowUp");

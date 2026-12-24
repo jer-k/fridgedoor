@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Form } from "effect/ui/kit";
+import { DialogTrigger, Form } from "effect/ui/kit";
 import { Case } from "effect/ui/testing";
 import { Button, buttonVariants } from "../../../src/components/ui/button.ts";
 import { Dialog } from "../../../src/components/ui/dialog.ts";
@@ -295,6 +295,17 @@ export const ButtonDisabledExample = Html.component({
           trigger: (part) => Button(h, { label: "Popover", disabled, part }),
           title: "Popover",
           children: [],
+        }),
+        Button(h, {
+          id: "button-off-elsewhere",
+          label: "Elsewhere",
+          disabled,
+          part: (element) =>
+            DialogTrigger(h, {
+              element,
+              props: { popupId: "button-off-elsewhere-dialog", open: state.open === "elsewhere" },
+              onPress: opened("elsewhere"),
+            }),
         }),
         Button(h, { label: "Closers", onPress: opened("closers") }),
       ),
