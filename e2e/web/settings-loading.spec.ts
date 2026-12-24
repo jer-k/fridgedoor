@@ -312,6 +312,12 @@ const displayCards = [
     read: /\/api\/displays\/[^/]+\/screensaver$/u,
     text: "Loading screensaver settings…",
   },
+  {
+    card: "Countdowns",
+    read: /\/api\/countdowns$/u,
+    text: "Loading countdowns…",
+    added: "Add countdown",
+  },
   ...[320, 390, 1920].map((width) => ({
     card: "Reminders",
     read: /\/api\/displays\/[^/]+\/reminders\/settings$/u,
@@ -340,14 +346,20 @@ for (const displayCard of displayCards) {
     await page.goto(`${origin}/settings`);
     const region = page.getByRole("region", { name: card });
 
-    const control = region
-      .getByRole("switch")
-      .or(region.getByRole("radio"))
-      .or(region.getByRole("checkbox"))
-      .last();
+    const added = "added" in displayCard ? displayCard.added : undefined;
+
+    const control =
+      added === undefined
+        ? region
+            .getByRole("switch")
+            .or(region.getByRole("radio"))
+            .or(region.getByRole("checkbox"))
+            .last()
+        : region.getByRole("button", { name: added });
 
     await expect(region.getByRole("status").filter({ hasText: text })).toHaveCount(1);
-    await expect(control).toBeDisabled();
+
+    if (added === undefined) await expect(control).toBeDisabled();
     await page.evaluate(() => document.fonts.ready);
     const height = () => region.evaluate((node) => node.getBoundingClientRect().height);
     const loadingHeight = await height();

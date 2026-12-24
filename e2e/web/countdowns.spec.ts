@@ -52,7 +52,7 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
   await create.getByRole("button", { name: "Save countdown" }).tap();
   await expect(create.getByRole("alert")).toContainText("Enter a single-line name");
   await create.getByLabel("Name").fill("Museum day");
-  await create.getByLabel("Date").fill("2020-03-08");
+  await create.getByLabel("Date", { exact: true }).fill("2020-03-08");
   await create.getByRole("button", { name: "Save countdown" }).tap();
   await expect(create.getByRole("alert")).toContainText("didn’t confirm");
   await expect(create.getByLabel("Name")).toBeDisabled();
@@ -120,9 +120,12 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
 
   const remove = settings.getByRole("button", { name: "Delete Our museum day" });
   await remove.tap();
-  const confirmation = page.getByRole("alertdialog", { name: "Delete countdown?" });
+  const confirmation = page.getByRole("dialog", { name: "Delete countdown?" });
   await expect(confirmation).toContainText("Permanently delete Our museum day");
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(confirmation.getByRole("button", { name: "Cancel" })).toHaveAccessibleDescription(
+    /^Permanently delete Our museum day on /u,
+  );
   await confirmation.getByRole("button", { name: "Cancel" }).tap();
   await expect(confirmation).toBeHidden();
   expect(deleteUrls).toEqual([]);
@@ -158,6 +161,53 @@ test("manages past countdowns, reviews the row version, and resends unconfirmed 
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBe(0);
+});
+
+test("keeps the card and dims its row buttons when a refresh fails", async ({
+  page,
+  request,
+  countdownHousehold,
+}) => {
+  const collection = `${countdownHousehold}/api/countdowns`;
+  const data = { id: "museum", name: "Museum day", date: "2030-03-08" };
+  await expect(await request.post(collection, { data })).toBeOK();
+  await page.goto(`${countdownHousehold}/settings`);
+  const settings = page.getByRole("region", { name: "Countdowns" });
+  const edit = settings.getByRole("button", { name: "Edit Museum day" });
+  await expect(edit).toBeEnabled();
+
+  await page.route(collection, (route) => route.abort());
+  const other = { id: "fair", name: "Fair", date: "2030-04-01" };
+  await expect(await request.post(collection, { data: other })).toBeOK();
+  await expect(edit).toBeDisabled();
+  await expect(settings.getByRole("button", { name: "Delete Museum day" })).toBeDisabled();
+  await edit.tap({ force: true });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.unroute(collection);
+  await expect(edit).toBeEnabled({ timeout: 15_000 });
+  await edit.tap();
+  await expect(page.getByRole("dialog", { name: "Edit countdown" })).toBeVisible();
+});
+
+test("saves an untouched year zero date as it was", async ({
+  page,
+  request,
+  countdownHousehold,
+}) => {
+  const collection = `${countdownHousehold}/api/countdowns`;
+  const data = { id: "old", name: "Long ago", date: "0000-03-08" };
+  await expect(await request.post(collection, { data })).toBeOK();
+  await page.goto(`${countdownHousehold}/settings`);
+  await page.getByRole("button", { name: "Edit Long ago" }).tap();
+  const editor = page.getByRole("dialog", { name: "Edit countdown" });
+  await expect(editor.getByLabel("Date", { exact: true })).toHaveValue("03/08/0000");
+  await editor.getByLabel("Date", { exact: true }).focus();
+  await editor.getByLabel("Name").fill("Very long ago");
+  await editor.getByRole("button", { name: "Save countdown" }).tap();
+  await expect(editor).toBeHidden();
+  const saved = await request.get(`${collection}/old`);
+  expect(readCountdown(await saved.json())).toMatchObject({ date: "0000-03-08" });
 });
 
 test("shows the nearest live countdown alongside the wall agenda and adapts to a phone", async ({

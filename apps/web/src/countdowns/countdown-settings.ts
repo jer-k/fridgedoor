@@ -1,7 +1,6 @@
 import { presentRead, shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
 import { readWaiting } from "#queries/retry-failed-read";
-import { SectionHeader } from "#components/section-header";
 import { ListCountdowns } from "#queries/countdowns";
 import {
   Countdown,
@@ -12,9 +11,17 @@ import {
 import { Effect, Layer, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
+import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlSubscription } from "effect/ui/html";
-import { AlertDialog, Dialog, DialogTrigger } from "effect/ui/kit";
+import { DialogInteraction, DialogTrigger, type ButtonElement } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { DateInput } from "#components/ui/date-input";
+import { Dialog } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { List, ListRow } from "#components/ui/list-row";
 import { calendarDateLabel } from "#domain/day-range";
 import { CountdownsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -38,15 +45,24 @@ const WriteIssue = Schema.Literals(["conflict", "missing", "unconfirmed"]);
 
 const Status = Schema.NullOr(Schema.Literals(["saving", "invalid", ...WriteIssue.literals]));
 
+const Closing = Schema.Struct({ draft: Draft, status: Status });
+
 const Message = UiSchema.TaggedEnum({
   ChangedVisibility: { visible: Schema.Boolean },
   ReceivedHouseholdChange: {},
   ClickedReload: {},
-  OpenedCreate: { id: CountdownId, triggerId: Schema.String },
+  OpenedCreate: {
+    id: CountdownId,
+    triggerId: Schema.String,
+    method: DialogInteraction,
+    today: Schema.String,
+  },
   OpenedRow: {
     id: CountdownId,
     mode: Schema.Literals(["Edit", "Delete"]),
     triggerId: Schema.String,
+    method: DialogInteraction,
+    today: Schema.String,
   },
   ChangedField: { field: Schema.Literals(["name", "date"]), value: Schema.String },
   ClosedEditor: {},
@@ -137,197 +153,197 @@ function CountdownDetails(h: Html.H<Message>, row: Countdown, locale: string) {
     );
 }
 
+function editorProblem(draft: typeof Draft.Type, status: typeof Status.Type) {
+  if (status === "invalid")
+    return "Enter a single-line name of up to 120 characters and a valid date.";
+
+  if (status === "missing") return "This countdown is no longer available.";
+
+  if (status === "unconfirmed")
+    return "The server didn’t confirm the change. Retry to send the same request.";
+
+  if (status !== "conflict") return undefined;
+
+  if (Draft.guards.Create(draft))
+    return "This countdown may already have been saved. Close this form and check the list before adding it again.";
+
+  return Draft.guards.Delete(draft)
+    ? "This countdown changed on another device. Review it before deleting."
+    : "This countdown changed on another device. Your draft is still here.";
+}
+
 function ConflictReview(
   h: Html.H<Message>,
-  draft: typeof Draft.Type,
+  draft: Exclude<typeof Draft.Type, { readonly _tag: "Create" }>,
   result: AsyncResult.AsyncResult<ReadonlyArray<Countdown>, unknown>,
   locale: string,
 ) {
-  if (Draft.guards.Create(draft))
-    return h.p
-      .class("editor-error")
-      .attr("role", "alert")
-      .children(
-        "This countdown may already have been saved. Close this form and check the list before adding it again.",
-      );
-
   const current = settledRow(result, draft.original.id);
 
-  return h.div
-    .key("conflict")
-    .class("countdown-conflict")
-    .children(
-      h.p
-        .class("editor-error")
-        .attr("role", "alert")
-        .children(
-          Draft.guards.Delete(draft)
-            ? "This countdown changed on another device. Review it before deleting."
-            : "This countdown changed on another device. Your draft is still here.",
-        ),
-      current === null
-        ? h.p("This countdown is no longer available.")
-        : current !== undefined && current.version !== draft.original.version
-          ? [
-              h.p("Current version"),
-              CountdownDetails(h, current, locale),
-              h.button
-                .class("editor-button")
-                .attr("type", "button")
-                .on("click", Message.ReviewedVersion({ version: current.version }), {
-                  preventDefault: true,
-                })
-                .children(
-                  Draft.guards.Delete(draft) ? "Review this countdown" : "Keep editing my draft",
-                ),
-            ]
-          : readWaiting(result)
-            ? h.p.attr("role", "status").children("Loading the current version…")
-            : h.button
-                .class("editor-button")
-                .attr("type", "button")
-                .on("click", Message.ClickedReload(), { preventDefault: true })
-                .children("Reload current version"),
-    );
+  if (current === null)
+    return h.p.class("countdown-note").children("This countdown is no longer available.");
+
+  if (current !== undefined && current.version !== draft.original.version) {
+    const review = Button(h, {
+      label: Draft.guards.Delete(draft) ? "Review this countdown" : "Keep editing my draft",
+      onPress: Message.ReviewedVersion({ version: current.version }),
+    });
+
+    return h.div
+      .key("conflict")
+      .class("countdown-conflict")
+      .children(
+        h.p.class("countdown-note").children("Current version"),
+        CountdownDetails(h, current, locale),
+        h.div.children(review),
+      );
+  }
+
+  if (readWaiting(result))
+    return h.p
+      .class("countdown-note")
+      .attr("role", "status")
+      .children("Loading the current version…");
+
+  const reload = Button(h, { label: "Reload current version", onPress: Message.ClickedReload() });
+
+  return h.div.children(reload);
 }
 
 const countdownEditorId = (h: Html.H<Message>) => h.id("countdown-editor");
 
+/** What the editor shows: the open draft, or the one still fading out. */
+interface EditorState {
+  readonly draft: typeof Draft.Type | null;
+  readonly closing: typeof Closing.Type | null;
+  readonly status: typeof Status.Type;
+  readonly openMethod: DialogInteraction | null;
+  readonly today: string;
+}
+
 function CountdownEditor(
   h: Html.H<Message>,
-  draft: typeof Draft.Type | null,
-  status: typeof Status.Type,
+  { draft, closing, status: openStatus, openMethod, today }: EditorState,
   result: AsyncResult.AsyncResult<ReadonlyArray<Countdown>, unknown>,
   locale: string,
 ) {
-  const removing = Draft.guards.Delete(draft);
-  const Popup = removing ? AlertDialog : Dialog;
+  const shown = draft ?? closing?.draft;
+
+  if (shown === undefined) return null;
+
+  const status = draft === null ? (closing?.status ?? null) : openStatus;
+
+  const removing = Draft.guards.Delete(shown);
   const busy = status === "saving";
   const retrying = status === "unconfirmed";
   const canSubmit = status === null || status === "invalid";
-  const usesYearZero = Draft.guards.Edit(draft) && draft.original.date.startsWith("0000-");
+  const locked = busy || retrying || status === "missing";
+  const usesYearZero = Draft.guards.Edit(shown) && shown.original.date.startsWith("0000-");
   const action = removing ? "Delete countdown" : "Save countdown";
+  const problem = editorProblem(shown, status);
 
   const title = removing
     ? "Delete countdown?"
-    : Draft.guards.Edit(draft)
+    : Draft.guards.Edit(shown)
       ? "Edit countdown"
       : "New countdown";
 
-  return Popup(h, {
-    props: {
-      id: countdownEditorId(h),
-      open: draft !== null,
-      triggerId: removing && busy ? h.id("add-countdown") : draft?.triggerId,
-      disablePointerDismissal: true,
+  const nameField =
+    !Draft.guards.Delete(shown) &&
+    Field(h, {
+      key: "name",
+      label: "Name",
+      disabled: locked,
+      control: (field) =>
+        Input(h, {
+          field,
+          value: shown.name,
+          maxLength: 120,
+          onInput: (value) => Message.ChangedField({ field: "name", value }),
+        }),
+    });
+
+  const dateField =
+    !Draft.guards.Delete(shown) &&
+    Field(h, {
+      key: "date",
+      label: "Date",
+      kind: "popup",
+      disabled: locked,
+      control: (field) =>
+        DateInput(h, {
+          field,
+          value: shown.date === "" ? null : shown.date,
+          today,
+          min: usesYearZero ? "0000-01-01" : "0001-01-01",
+          max: "9999-12-31",
+          locale,
+          onChange: (value) => Message.ChangedField({ field: "date", value: value ?? "" }),
+        }),
+    });
+
+  const alert = Alert(h, { tone: "danger", live: true, message: problem });
+
+  const progress =
+    busy &&
+    h.p
+      .class("countdown-note")
+      .attr("role", "status")
+      .children(removing ? "Deleting…" : "Saving…");
+
+  const review =
+    status === "conflict" &&
+    !Draft.guards.Create(shown) &&
+    ConflictReview(h, shown, result, locale);
+
+  const descriptionId = h.id("countdown-delete-description");
+
+  const description =
+    Draft.guards.Delete(shown) &&
+    h.p
+      .id(descriptionId)
+      .class("countdown-delete-description")
+      .children(
+        "Permanently delete ",
+        h.strong.attr("dir", "auto").children(shown.original.name),
+        " on ",
+        h.time
+          .attr("datetime", shown.original.date)
+          .children(calendarDateLabel(shown.original.date, locale)),
+        "?",
+      );
+
+  return Dialog(h, {
+    id: countdownEditorId(h),
+    open: draft !== null,
+    title,
+    triggerId: removing && busy ? h.id("add-countdown") : draft?.triggerId,
+    openMethod,
+    keepOpenOnOutsidePress: true,
+    onClose: Message.ClosedEditor(),
+    onSubmit: Message.SubmittedCountdown(),
+    children: [description, nameField, dateField, alert, progress, review],
+    actions: (close) => {
+      const cancel = Button(h, {
+        key: "cancel",
+        label: retrying ? "Close" : "Cancel",
+        part: close,
+        disabled: busy,
+        describedBy: removing ? descriptionId : undefined,
+      });
+
+      const submit = Button(h, {
+        key: "submit",
+        label: retrying ? (removing ? "Retry delete" : "Retry save") : action,
+        variant: removing ? "danger" : "primary",
+        type: retrying ? "button" : "submit",
+        onPress: retrying ? Message.RetriedWrite() : undefined,
+        disabled: !canSubmit && !retrying,
+        pending: busy,
+      });
+
+      return [cancel, submit];
     },
-    onEmit: {
-      RequestedOpen: () => undefined,
-      RequestedClose: () => Message.ClosedEditor(),
-      Settled: () => undefined,
-    },
-    view: (dialog) =>
-      draft === null
-        ? View.text("")
-        : (dialog.portal(h.div)?.children(
-            dialog.backdrop(h.div.class("editor-backdrop")),
-            dialog.viewport(h.div.class("editor-viewport")).children(
-              dialog.popup(h.div.class("editor-panel")).children(
-                dialog.title(h.h2).children(title),
-                removing &&
-                  dialog
-                    .description(h.p.class("countdown-delete-description"))
-                    .children(
-                      "Permanently delete ",
-                      h.strong.attr("dir", "auto").children(draft.original.name),
-                      " on ",
-                      h.time
-                        .attr("datetime", draft.original.date)
-                        .children(calendarDateLabel(draft.original.date, locale)),
-                      "?",
-                    ),
-                h.form.on("submit", Message.SubmittedCountdown()).children(
-                  !removing &&
-                    h.fieldset.disabled(busy || retrying || status === "missing").children(
-                      h.label.class("editor-field").children(
-                        "Name",
-                        h.input
-                          .attr("maxlength", "120")
-                          .value(draft.name)
-                          .on("input", ({ value }) =>
-                            Message.ChangedField({ field: "name", value }),
-                          ),
-                      ),
-                      h.label.class("editor-field").children(
-                        "Date",
-                        h.input
-                          .attrs(
-                            usesYearZero
-                              ? { placeholder: "YYYY-MM-DD" }
-                              : { type: "date", min: "0001-01-01", max: "9999-12-31" },
-                          )
-                          .value(draft.date)
-                          .on("input", ({ value }) =>
-                            Message.ChangedField({ field: "date", value }),
-                          ),
-                      ),
-                    ),
-                  status === "invalid" &&
-                    h.p
-                      .class("editor-error")
-                      .attr("role", "alert")
-                      .children(
-                        "Enter a single-line name of up to 120 characters and a valid date.",
-                      ),
-                  status === "missing" &&
-                    h.p
-                      .class("editor-error")
-                      .attr("role", "alert")
-                      .children("This countdown is no longer available."),
-                  busy && h.p.attr("role", "status").children(removing ? "Deleting…" : "Saving…"),
-                  retrying &&
-                    h.p
-                      .class("editor-error")
-                      .attr("role", "alert")
-                      .children(
-                        "The server didn’t confirm the change. Retry to send the same request.",
-                      ),
-                  status === "conflict" && ConflictReview(h, draft, result, locale),
-                  h.div
-                    .key("actions")
-                    .class("editor-actions")
-                    .children(
-                      dialog
-                        .initialFocus(
-                          dialog.close(
-                            h.button.class("editor-button").attr("type", "button").disabled(busy),
-                          ),
-                        )
-                        .children(retrying ? "Close" : "Cancel"),
-                      retrying
-                        ? h.button
-                            .class(
-                              removing
-                                ? "editor-button editor-danger"
-                                : "editor-button editor-primary",
-                            )
-                            .attr("type", "button")
-                            .on("click", Message.RetriedWrite(), { preventDefault: true })
-                            .children(removing ? "Retry delete" : "Retry save")
-                        : h.button
-                            .class(
-                              removing
-                                ? "editor-button editor-danger"
-                                : "editor-button editor-primary",
-                            )
-                            .attr("type", "submit")
-                            .disabled(!canSubmit)
-                            .children(action),
-                    ),
-                ),
-              ),
-            ),
-          ) ?? View.text("")),
   });
 }
 
@@ -340,19 +356,37 @@ const runWrite = (write: typeof Write.Type) =>
     Command.afterRefetch("8 seconds"),
   );
 
+/**
+ * How the dialog is told Delete was pressed. After a touch it focuses no
+ * control, but the confirmation starts on Cancel, so a tap counts as a mouse
+ * press.
+ */
+const confirmationOpenMethod = (method: DialogInteraction): DialogInteraction =>
+  method === "touch" ? "mouse" : method;
+
 export const CountdownSettingsNoDeps = Html.component({
   name: "CountdownSettings",
-  props: Schema.Struct({ locale: Schema.String }),
+  props: Schema.Struct({ locale: Schema.String, timeZone: Schema.String }),
   model: Schema.Struct({
     visible: Schema.Boolean,
     draft: Schema.NullOr(Draft),
+    closing: Schema.NullOr(Closing),
     status: Status,
+    openMethod: Schema.NullOr(DialogInteraction),
+    today: Schema.String,
   }),
   message: Message,
   queries: { countdowns: { query: ListCountdowns, args: () => ({}) } },
   restore: false,
 }).make({
-  init: () => ({ visible: false, draft: null, status: null }),
+  init: () => ({
+    visible: false,
+    draft: null,
+    closing: null,
+    status: null,
+    openMethod: null,
+    today: "",
+  }),
   subscriptions: ({ model }) => [
     HtmlSubscription.onVisibility((visible) => Message.ChangedVisibility({ visible })),
     model.visible &&
@@ -365,11 +399,16 @@ export const CountdownSettingsNoDeps = Html.component({
     ChangedVisibility: ($, { visible }) => $.evolve({ visible }),
     ReceivedHouseholdChange: ($) => $.run(RefreshCountdowns.make({})),
     ClickedReload: ($) => $.run(RefreshCountdowns.make({})),
-    OpenedCreate: ($, { id, triggerId }) =>
+    OpenedCreate: ($, { id, triggerId, method, today }) =>
       $.model.draft === null
-        ? $.evolve({ draft: Draft.Create({ id, triggerId, name: "", date: "" }), status: null })
+        ? $.evolve({
+            draft: Draft.Create({ id, triggerId, name: "", date: "" }),
+            status: null,
+            openMethod: method,
+            today,
+          })
         : $.model,
-    OpenedRow: ($, { mode, id, triggerId }) => {
+    OpenedRow: ($, { mode, id, triggerId, method, today }) => {
       if ($.model.draft !== null) return $.model;
 
       const row = AsyncResult.getOrElse($.queries.countdowns, () => []).find(
@@ -384,6 +423,8 @@ export const CountdownSettingsNoDeps = Html.component({
             ? Draft.Delete({ original: row, triggerId })
             : Draft.Edit({ original: row, triggerId, name: row.name, date: row.date }),
         status: null,
+        openMethod: mode === "Delete" ? confirmationOpenMethod(method) : method,
+        today,
       });
     },
     ChangedField: ($, { field, value }) => {
@@ -401,7 +442,13 @@ export const CountdownSettingsNoDeps = Html.component({
           });
     },
     ClosedEditor: ($) =>
-      $.model.status === "saving" ? $.model : $.evolve({ draft: null, status: null }),
+      $.model.status === "saving" || $.model.draft === null
+        ? $.model
+        : $.evolve({
+            draft: null,
+            closing: { draft: $.model.draft, status: $.model.status },
+            status: null,
+          }),
     SubmittedCountdown: ($) => {
       const { draft, status } = $.model;
 
@@ -433,71 +480,112 @@ export const CountdownSettingsNoDeps = Html.component({
         ? $.model
         : $.evolve({ draft: { ...draft, original: row }, status: null });
     },
-    SavedCountdown: ($) => $.evolve({ draft: null, status: null }),
+    SavedCountdown: ($) =>
+      $.evolve({
+        draft: null,
+        closing: $.model.draft === null ? null : { draft: $.model.draft, status: $.model.status },
+        status: null,
+      }),
     FailedWrite: ($, { issue }) => $.evolve({ status: issue }),
   },
-  view: (h, { draft, status }) => {
+  view: (h, model) => {
+    const { draft } = model;
     const { countdowns } = h.queries;
-    const { locale } = h.props;
+    const { locale, timeZone } = h.props;
     const rows = shownReadValue(countdowns) ?? [];
-    const titleId = h.id("countdowns-title");
     const addId = h.id("add-countdown");
     const popupId = countdownEditorId(h);
+    const today = () => Temporal.Now.plainDateISO(timeZone).toString();
 
-    return h.section
-      .class("settings-panel countdown-settings")
-      .attr("aria-labelledby", titleId)
-      .children(
-        reportReadOutage(h, [countdowns], rows.length > 0),
-        SectionHeader(h, {
-          title: "Countdowns",
-          level: 2,
-          headingId: titleId,
-          action: DialogTrigger(h, {
-            props: { popupId, open: draft?.triggerId === addId },
-            element: h.button.id(addId).class("editor-button editor-primary"),
-            onPress: () =>
-              Message.OpenedCreate({ id: SecureRandom.uuidV4Unsafe(), triggerId: addId }),
-          }).children("Add countdown"),
+    const trigger =
+      (
+        triggerId: string,
+        opened: (method: DialogInteraction) => Message,
+      ): ((element: ButtonElement<Message>) => ButtonElement<Message>) =>
+      (element) =>
+        DialogTrigger(h, {
+          element,
+          props: { popupId, open: draft?.triggerId === triggerId },
+          onPress: ({ method }) => opened(method),
+        });
+
+    const add = Button(h, {
+      id: addId,
+      label: "Add countdown",
+      variant: "primary",
+      part: trigger(addId, (method) =>
+        Message.OpenedCreate({
+          id: SecureRandom.uuidV4Unsafe(),
+          triggerId: addId,
+          method,
+          today: today(),
         }),
-        AsyncResult.isInitial(countdowns) &&
-          h.p.attr("role", "status").children("Loading countdowns…"),
-        presentRead(countdowns).state === "error" &&
-          h.div.children(
-            h.p.class("editor-error").attr("role", "alert").children("Couldn’t load countdowns."),
-            h.button
-              .class("editor-button")
-              .disabled(readWaiting(countdowns))
-              .on("click", Message.ClickedReload())
-              .children("Reload countdowns"),
-          ),
-        shownReadValue(countdowns) !== undefined && rows.length === 0 && h.p("No countdowns yet."),
-        rows.length > 0 &&
-          h.ul.class("countdown-list").children(
-            rows.map((row) =>
-              h.li.key(row.id).children(
-                CountdownDetails(h, row, locale),
-                h.div.class("countdown-row-actions").children(
-                  (["Edit", "Delete"] as const).map((mode) => {
-                    const triggerId = h.id(`${mode.toLowerCase()}-${row.id}`);
+      ),
+    });
 
-                    return DialogTrigger(h, {
-                      props: { popupId, open: draft?.triggerId === triggerId },
-                      element: h.button
-                        .key(mode)
-                        .id(triggerId)
-                        .class(mode === "Delete" ? "editor-button editor-danger" : "editor-button")
-                        .attr("aria-label", `${mode} ${row.name}`)
-                        .disabled(!AsyncResult.isSuccess(countdowns)),
-                      onPress: Message.OpenedRow({ id: row.id, mode, triggerId }),
-                    }).children(mode);
-                  }),
-                ),
-              ),
-            ),
-          ),
-        CountdownEditor(h, draft, status, countdowns, locale),
-      );
+    const loading =
+      AsyncResult.isInitial(countdowns) &&
+      h.p.class("settings-card-note").attr("role", "status").children("Loading countdowns…");
+
+    const reload = Button(h, {
+      label: "Reload countdowns",
+      pending: readWaiting(countdowns),
+      onPress: Message.ClickedReload(),
+    });
+
+    const loadAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: presentRead(countdowns).state === "error" ? "Couldn’t load countdowns." : undefined,
+      action: reload,
+    });
+
+    const empty =
+      shownReadValue(countdowns) !== undefined &&
+      rows.length === 0 &&
+      h.p.class("settings-card-note").children("No countdowns yet.");
+
+    const list =
+      rows.length > 0 &&
+      List(h, {
+        children: rows.map((row) => {
+          const [edit, remove] = (["Edit", "Delete"] as const).map((mode) => {
+            const triggerId = h.id(`${mode.toLowerCase()}-${row.id}`);
+
+            const open = trigger(triggerId, (method) =>
+              Message.OpenedRow({ id: row.id, mode, triggerId, method, today: today() }),
+            );
+
+            return Button(h, {
+              key: mode,
+              id: triggerId,
+              label: mode,
+              accessibleLabel: `${mode} ${row.name}`,
+              variant: mode === "Delete" ? "danger" : "secondary",
+              ...(AsyncResult.isSuccess(countdowns) ? { part: open } : { disabled: true }),
+            });
+          });
+
+          return ListRow(h, {
+            key: row.id,
+            title: row.name,
+            detail: calendarDateLabel(row.date, locale),
+            trailing: h.div.class("countdown-row-actions").children(edit, remove),
+          });
+        }),
+      });
+
+    const card = Card(h, {
+      title: "Countdowns",
+      action: add,
+      children: [loading, loadAlert, empty, list],
+    });
+
+    const editor = CountdownEditor(h, model, countdowns, locale);
+
+    return h.div
+      .class("settings-card")
+      .children(reportReadOutage(h, [countdowns], rows.length > 0), card, editor);
   },
 });
 

@@ -29,7 +29,6 @@ export const rawControlFiles = [
   "apps/web/src/components/time-grid.ts",
   "apps/web/src/components/underline-tabs.ts",
   "apps/web/src/components/view-switcher.ts",
-  "apps/web/src/countdowns/countdown-settings.ts",
   "apps/web/src/display/appearance-settings.ts",
   "apps/web/src/display/today-layout-editor.ts",
   "apps/web/src/household/household-settings.ts",

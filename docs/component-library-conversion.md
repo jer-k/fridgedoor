@@ -36,7 +36,6 @@ rules select by element, so they can reach library elements:
 - `components/section-header.css`: `.section-header__action > :is(button, a[href])`
 - `components/time-grid.css`: `.fd-time-grid[data-calendar-root][data-view] button`, `.fd-time-grid [data-part="timed-group"] > span`, `.fd-time-grid[data-calendar-root][data-view] button[data-selected]`, `.fd-time-grid[data-calendar-root][data-view] button:hover`, `.fd-time-grid [data-part="timed-group"]:hover > span`
 - `components/wall-night-clock.css`: `.wall-night-wake:focus-visible > span`
-- `countdowns/countdown-settings.css`: `.countdown-settings button:focus-visible`, `.countdown-conflict button`
 - `display/appearance-settings.css`: `.appearance-form legend`, `.appearance-choice > input`
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
 - `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor:has(.today-layout-footer > :first-child:not(.today-layout-status)) .today-layout-header p`
