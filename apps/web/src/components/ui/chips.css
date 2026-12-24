@@ -1,6 +1,8 @@
 @layer utilities {
   .fd-ui-chip {
-    border-radius: calc(var(--fd-orchard-target-size) / 2);
+    border-radius: calc(
+      var(--fd-orchard-target-size) / 2 + max(0px, 1.2 * (var(--fd-ui-text-caption) - 1.125rem))
+    );
     transition-property: scale, background-color, border-color, color;
   }
 
