@@ -26,7 +26,14 @@ and start in Agenda and removes the generated event through Fridgedoor.
 The original fixture is read throughout. The command never sends an event mutation for its UID.
 
 1. Use a private test account and an unshared secondary calendar owned by
-   that account. Follow [Google setup](google-setup.md) for write consent.
+   that account. Before each run, confirm independently in Google that the
+   test account is the actual data owner and the calendar is unshared.
+   The runner checks the pinned destination, secondary status and the
+   [Google CalendarList](https://developers.google.com/workspace/calendar/api/v3/reference/calendarList)
+   `owner` role. That role allows management and can belong to someone
+   other than the data owner. Fridgedoor discards the owner email and
+   does not inspect sharing permissions. Stop if either check is uncertain.
+   Follow [Google setup](google-setup.md) for write consent.
    In a dedicated SQLite household, link only that calendar, turn off polling
    and stop the app. Use a link that exposes a Google link ID. Keep the
    database exclusive for the entire check. Never use a real household,
