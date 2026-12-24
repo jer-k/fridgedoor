@@ -38,6 +38,22 @@ const showHousehold = (page: Page) => page.getByRole("button", { name: "Show hou
 
 const loading = (page: Page) => page.getByRole("status").filter({ hasText: "Loading settings" });
 
+/**
+ * Keep the page's 2 second card read limit from running out, for a test about reads that
+ * answer within it. However slow the machine is, the cards are then drawn only once every
+ * read they wait for has answered.
+ */
+async function holdReadLimit(page: Page) {
+  await page.addInitScript(() => {
+    const later = window.setTimeout.bind(window);
+
+    Object.assign(window, {
+      setTimeout: (run: TimerHandler, delay?: number, ...rest: unknown[]) =>
+        delay === 2000 ? 0 : later(run, delay, ...rest),
+    });
+  });
+}
+
 /** Wait until both household cards hold their data, drawn or not, and a frame has passed. */
 async function householdCardsLoaded(page: Page) {
   await expect(page.getByRole("button", { name: "Edit Ada", includeHidden: true })).toBeAttached();
@@ -575,22 +591,6 @@ async function answerCalendarReads(page: Page, origin: string, held?: keyof type
   return () => gate.resolve();
 }
 
-/**
- * Keep the page's 2 second card read limit from running out, for a test about reads that
- * answer within it. However slow the machine is, the cards are then drawn only once every
- * read they wait for has answered.
- */
-async function holdReadLimit(page: Page) {
-  await page.addInitScript(() => {
-    const later = window.setTimeout.bind(window);
-
-    Object.assign(window, {
-      setTimeout: (run: TimerHandler, delay?: number, ...rest: unknown[]) =>
-        delay === 2000 ? 0 : later(run, delay, ...rest),
-    });
-  });
-}
-
 /** Record where the Reminders card is in every frame it is drawn in, from the first one. */
 async function recordReminderPlaces(page: Page) {
   await page.addInitScript(() => {
@@ -722,6 +722,7 @@ test("shows the lower cards with the household cards when display storage is una
   const frames = () =>
     page.evaluate<{ together: number; waiting: number }>("window.householdFrames");
 
+  await holdReadLimit(page);
   await page.route(`${origin}${weatherSettings}`, (route) => route.fulfill({ json: weatherOn }));
   const release = await answerCalendarReads(page, origin, "member list");
   const drawn = drawnByCalendarRead(page);
