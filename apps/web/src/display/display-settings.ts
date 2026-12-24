@@ -82,6 +82,7 @@ const saveProblems = {
 
 export const DisplaySettingsNoDeps = Html.component({
   name: "DisplaySettings",
+  props: Schema.Struct({ id: Schema.NullOr(DisplayId) }),
   model: Schema.Struct({
     pending: Schema.NullOr(DisplayWrite),
     issue: Schema.NullOr(Issue),
@@ -126,6 +127,7 @@ export const DisplaySettingsNoDeps = Html.component({
     const result = h.queries.display;
     const display = AsyncResult.getOrElse(result, () => null);
     const { launch, density, wallIdleReturn } = pending ?? display ?? defaultDisplayDetails;
+    const id = display?.id ?? h.props.id;
     const disabled = !AsyncResult.isSuccess(result) || pending !== null;
 
     const saveProblem = issue === null ? undefined : saveProblems[issue];
@@ -200,10 +202,10 @@ export const DisplaySettingsNoDeps = Html.component({
           launchField,
           densityField,
           idleField,
-          display !== null &&
+          id !== null &&
             h.p
               .class("settings-card-note")
-              .children("Display ID ", h.code.class("settings-card-code").children(display.id)),
+              .children("Display ID ", h.code.class("settings-card-code").children(id)),
           pending !== null &&
             h.p
               .class("settings-card-note")
@@ -211,7 +213,10 @@ export const DisplaySettingsNoDeps = Html.component({
               .children("Saving display preferences…"),
           saveAlert,
           AsyncResult.isInitial(result) &&
-            h.p.class("settings-card-note").children("Loading display preferences…"),
+            h.p
+              .class("settings-card-status")
+              .attr("role", "status")
+              .children("Loading display preferences…"),
           loadAlert,
         ],
       }),

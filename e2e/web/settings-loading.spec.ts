@@ -293,6 +293,16 @@ for (const last of [undefined, ...Object.keys(reads)] as const) {
 
 const displayCards = [
   {
+    card: "Display",
+    read: /\/api\/displays\/[^/]+$/u,
+    text: "Loading display preferences…",
+  },
+  {
+    card: "Appearance",
+    read: /\/api\/displays\/[^/]+\/appearance$/u,
+    text: "Loading appearance…",
+  },
+  {
     card: "Dim clock",
     read: /\/api\/displays\/[^/]+\/night-schedule$/u,
     text: "Loading night schedule…",
@@ -318,15 +328,15 @@ for (const { card, read, text } of displayCards) {
 
     await page.goto(`${origin}/settings`);
     const region = page.getByRole("region", { name: card });
-    const toggle = region.getByRole("switch");
+    const control = region.getByRole("switch").or(region.getByRole("radio")).last();
     await expect(region.getByRole("status").filter({ hasText: text })).toHaveCount(1);
-    await expect(toggle).toBeDisabled();
+    await expect(control).toBeDisabled();
     await page.evaluate(() => document.fonts.ready);
     const height = () => region.evaluate((node) => node.getBoundingClientRect().height);
     const loadingHeight = await height();
 
     gate.resolve();
-    await expect(toggle).toBeEnabled();
+    await expect(control).toBeEnabled();
     await expect(region.getByText(text)).toHaveCount(0);
     expect(await height()).toBe(loadingHeight);
   });
