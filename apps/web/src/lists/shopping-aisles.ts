@@ -316,23 +316,6 @@ function focusEditor(editor: Editor) {
   });
 }
 
-/** A raw button, for what the library's `Button` cannot say yet. */
-function rawButton(
-  h: Html.H<typeof Message.Type>,
-  name: string,
-  message: typeof Message.Type,
-  blocked: boolean,
-) {
-  return h
-    .button(name)
-    .class("lists-button")
-    .attrs({
-      type: "button",
-      "aria-disabled": blocked ? "true" : undefined,
-    })
-    .on("click", message);
-}
-
 function editorForm(
   h: Html.H<typeof Message.Type>,
   editor: Editor,
@@ -464,18 +447,21 @@ function manageAisles(
       list.aisles.map(({ id, name, version }, index) => {
         const label = labels.get(id) ?? name;
 
-        const reorder = (direction: typeof Direction.Type, boundary: boolean) =>
-          rawButton(
-            h,
-            direction === "up" ? "Move up" : "Move down",
-            Message.ClickedReorder({
+        const reorder = (direction: typeof Direction.Type, boundary: boolean) => {
+          const move = direction === "up" ? "Move up" : "Move down";
+
+          return Button(h, {
+            label: move,
+            accessibleLabel: `${move} ${label}`,
+            disabled: blocked || boundary,
+            onPress: Message.ClickedReorder({
               listId: list.id,
               aisleId: id,
               version: list.aislesVersion,
               direction,
             }),
-            blocked || boundary,
-          ).attr("aria-label", `Move ${label} ${direction}`);
+          });
+        };
 
         const rename = Button(h, {
           label: "Rename",
@@ -803,12 +789,15 @@ export const ShoppingAislesNoDeps = Html.component({
     });
 
     const toolbar = () => {
-      const grouping = rawButton(
-        h,
-        "Shop by aisle",
-        Message.ClickedGrouping(),
-        view !== undefined && hasWork(view),
-      ).attr("aria-pressed", view ? "true" : "false");
+      const grouping = h
+        .button("Shop by aisle")
+        .class("lists-button")
+        .attrs({
+          type: "button",
+          "aria-disabled": view !== undefined && hasWork(view) ? "true" : undefined,
+          "aria-pressed": view ? "true" : "false",
+        })
+        .on("click", Message.ClickedGrouping());
 
       const add =
         view &&
