@@ -9,6 +9,14 @@ import {
 } from "../../src/household/household-settings.ts";
 import { ada } from "./household-settings.cases.ts";
 
+/** An alert with something to say: the card's live regions stay, empty. */
+const alert = Locator.and(
+  HtmlLocator.role("alert"),
+  Locator.make("with text", (root) =>
+    Locator.elements(root).filter((node) => Locator.textOf(node) !== ""),
+  ),
+);
+
 it.effect("shows members and opens the selected member’s editor", () =>
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(HouseholdSettingsNoDeps, { live: false });
@@ -46,8 +54,24 @@ it.effect("closes a stale editor and leaves the conflict visible beside the refr
       .loaded("members", [{ ...ada, name: "Adeline", version: "2" }]);
 
     scene
-      .expect(Locator.attr("role", "alert"))
+      .expect(alert)
       .toHaveText("This member changed on another device. Reopen their details to try again.");
     scene.expect(Locator.attr("aria-label", "Edit Adeline")).toExist();
+  }),
+);
+
+it.effect("puts a blank name on the Name field rather than in the card’s alert", () =>
+  Effect.gen(function* () {
+    const scene = yield* HtmlScene.make(HouseholdSettingsNoDeps, { live: false });
+    const name = HtmlLocator.role("textbox", { name: "Name" });
+
+    scene
+      .loaded("members", [ada])
+      .click(HtmlLocator.role("button", { name: "Add member" }))
+      .click(HtmlLocator.role("button", { name: "Save member" }))
+      .expectNone();
+
+    scene.expect(name).toHaveAttribute("aria-invalid", "true");
+    scene.expect(alert).toHaveText("Enter a name.");
   }),
 );

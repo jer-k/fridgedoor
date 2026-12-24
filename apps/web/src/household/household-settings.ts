@@ -7,7 +7,13 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { AlertDialog } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { List, ListRow } from "#components/ui/list-row";
 import { MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { adminWriteError } from "./admin-error.ts";
@@ -43,6 +49,8 @@ export const HouseholdSettingsMessage = UiSchema.TaggedEnum({
 const Message = HouseholdSettingsMessage;
 
 const changedMember = "This member changed on another device. Reopen their details to try again.";
+
+const missingName = "Enter a name.";
 
 const saveError = "Couldn’t save this member. Try again.";
 
@@ -259,7 +267,7 @@ export const HouseholdSettingsNoDeps = Html.component({
       if (busy || draft === null) return $.model;
       const details = { name: draft.name.trim(), colour: draft.colour.trim() };
 
-      if (details.name === "") return $.evolve({ error: "Enter a name." });
+      if (details.name === "") return $.evolve({ error: missingName });
 
       return $.evolve({ busy: true, error: null }).run(
         SaveMember.make({ id: draft.id, original: draft.original, details }).pipe(
@@ -287,139 +295,168 @@ export const HouseholdSettingsNoDeps = Html.component({
   },
   view: (h, { draft, confirming, busy, error }) => {
     const original = draft?.original;
+    const saving = busy && !confirming;
 
     const members =
       AsyncResult.isInitial(h.queries.members) && h.props.members !== undefined
         ? AsyncResult.success(h.props.members)
         : h.queries.members;
 
-    return h.section.class("settings-panel").children(
-      h.h2("Household"),
-      AsyncResult.match(members, {
-        onInitial: () => h.p.attr("role", "status").children("Loading members…"),
-        onFailure: () => h.p.attr("role", "alert").children("Couldn’t load household members."),
-        onSuccess: ({ value }) =>
-          value.length === 0
-            ? h.p("Your household has no members yet.")
-            : h.ul.class("member-list").children(
-                value.map((member) =>
-                  h.li.key(member.id).children(
-                    h.span
-                      .class("member-colour")
-                      .attr("aria-hidden", "true")
-                      .style({ backgroundColor: member.colour }),
-                    h.span.class("member-name").children(member.name),
-                    h.button
-                      .class("editor-button")
-                      .attrs({ type: "button", "aria-label": `Edit ${member.name}` })
-                      .disabled(draft !== null)
-                      .on("click", Message.ClickedEditMember({ member }))
-                      .children("Edit"),
-                  ),
-                ),
+    const loadAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: AsyncResult.isFailure(members) ? "Couldn’t load household members." : undefined,
+    });
+
+    const list = AsyncResult.match(members, {
+      onInitial: () =>
+        h.p.class("settings-card-status").attr("role", "status").children("Loading members…"),
+      onFailure: () => false as const,
+      onSuccess: ({ value }) =>
+        value.length === 0
+          ? h.p
+              .class("settings-card-note member-empty")
+              .children("Your household has no members yet.")
+          : List(h, {
+              children: value.map((member) =>
+                ListRow(h, {
+                  key: member.id,
+                  title: member.name,
+                  leading: h.span
+                    .class("member-colour")
+                    .attr("aria-hidden", "true")
+                    .style({ backgroundColor: member.colour }),
+                  trailing: Button(h, {
+                    label: "Edit",
+                    accessibleLabel: `Edit ${member.name}`,
+                    disabled: draft !== null,
+                    onPress: Message.ClickedEditMember({ member }),
+                  }),
+                }),
               ),
-      }),
-      error === null ? null : h.p.attr("role", "alert").class("editor-error").children(error),
-      draft === null
-        ? h.button
-            .class("editor-button editor-primary")
-            .attr("type", "button")
-            .on("click", () => Message.ClickedAddMember({ id: SecureRandom.uuidV4Unsafe() }))
-            .children("Add member")
-        : h.form
-            .class("member-form")
-            .on("submit", Message.SubmittedMember())
+            }),
+    });
+
+    const errorAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: error === null || error === missingName ? undefined : error,
+    });
+
+    const addButton =
+      draft === null &&
+      Button(h, {
+        key: "add",
+        label: "Add member",
+        variant: "primary",
+        part: (element) =>
+          element.on("click", () => Message.ClickedAddMember({ id: SecureRandom.uuidV4Unsafe() })),
+      });
+
+    const nameField =
+      draft !== null &&
+      Field(h, {
+        key: "name",
+        label: "Name",
+        disabled: busy,
+        error: error === missingName ? error : undefined,
+        control: (field) =>
+          Input(h, {
+            field,
+            value: draft.name,
+            onInput: (value) => Message.UpdatedName({ value }),
+          }),
+      });
+
+    const colourField =
+      draft !== null &&
+      Field(h, {
+        key: "colour",
+        label: "Colour",
+        disabled: busy,
+        control: (field) =>
+          Input(h, {
+            field,
+            value: draft.colour,
+            onInput: (value) => Message.UpdatedColour({ value }),
+          }),
+      });
+
+    const removeDialog =
+      original != null &&
+      ConfirmDialog(h, {
+        open: confirming,
+        title: `Remove ${original.name}?`,
+        message:
+          "Their tasks stay on the board. Tasks with no remaining assignees move to Up for Grabs. Recorded completions stay in the task history. Move any calendars they own before removing them.",
+        confirm: { label: "Confirm removal", onPress: Message.ConfirmedRemoveMember() },
+        onCancel: Message.RequestedCloseRemoveDialog(),
+        onOpen: Message.RequestedOpenRemoveDialog(),
+        pending: busy,
+        trigger: (part) =>
+          Button(h, {
+            label: "Remove member",
+            variant: "danger",
+            disabled: busy,
+            part,
+          }),
+      });
+
+    const cancelButton = Button(h, {
+      label: "Cancel",
+      disabled: busy,
+      onPress: Message.ClickedCancel(),
+    });
+
+    const saveButton = Button(h, {
+      label: "Save member",
+      variant: "primary",
+      type: "submit",
+      pending: saving,
+      disabled: busy && confirming,
+    });
+
+    const form =
+      draft !== null &&
+      h.form
+        .key("member-editor")
+        .class("member-editor")
+        .on("submit", Message.SubmittedMember())
+        .children(
+          h.h3(original ? `Edit ${original.name}` : "Add member"),
+          nameField,
+          colourField,
+          h.div
+            .class("editor-choices")
+            .attrs({ role: "group", "aria-label": "Preset colours" })
             .children(
-              h.h3(original ? `Edit ${original.name}` : "Add member"),
-              h.fieldset.disabled(busy).children(
-                h.label.class("editor-field").children(
-                  "Name",
-                  h.input
-                    .value(draft.name)
-                    .on("input", ({ value }) => Message.UpdatedName({ value })),
-                ),
-                h.label.class("editor-field").children(
-                  "Colour",
-                  h.input
-                    .value(draft.colour)
-                    .on("input", ({ value }) => Message.UpdatedColour({ value })),
-                ),
-                h.div
-                  .class("editor-choices")
-                  .attrs({ role: "group", "aria-label": "Preset colours" })
-                  .children(
-                    colours.map(([name, colour]) =>
-                      h.button
-                        .key(colour)
-                        .class("editor-button member-swatch")
-                        .attrs({
-                          type: "button",
-                          "aria-label": name,
-                          "aria-pressed": draft.colour === colour ? "true" : "false",
-                        })
-                        .on("click", Message.UpdatedColour({ value: colour }))
-                        .children(h.span.class("member-colour").style({ backgroundColor: colour })),
-                    ),
-                  ),
-              ),
-              h.div.class("editor-actions").children(
-                original == null
-                  ? null
-                  : AlertDialog(h, {
-                      props: { open: confirming },
-                      onEmit: {
-                        RequestedOpen: () => Message.RequestedOpenRemoveDialog(),
-                        RequestedClose: () => Message.RequestedCloseRemoveDialog(),
-                        Settled: () => undefined,
-                      },
-                      view: (dialog) =>
-                        h.div(
-                          dialog
-                            .trigger(h.button.class("editor-button editor-danger"))
-                            .attr("type", "button")
-                            .disabled(busy)
-                            .children("Remove member"),
-                          dialog.portal(h.div)?.children(
-                            dialog.backdrop(h.div.class("editor-backdrop")),
-                            dialog.viewport(h.div.class("editor-viewport")).children(
-                              dialog.popup(h.div.class("editor-panel")).children(
-                                dialog.title(h.h2).children(`Remove ${original.name}?`),
-                                dialog
-                                  .description(h.p)
-                                  .children(
-                                    "Their tasks stay on the board. Tasks with no remaining assignees move to Up for Grabs. Recorded completions stay in the task history. Move any calendars they own before removing them.",
-                                  ),
-                                h.div.class("editor-actions").children(
-                                  dialog
-                                    .initialFocus(dialog.close(h.button.class("editor-button")))
-                                    .attr("type", "button")
-                                    .disabled(busy)
-                                    .children("Cancel"),
-                                  h.button
-                                    .class("editor-button editor-danger")
-                                    .attr("type", "button")
-                                    .disabled(busy)
-                                    .on("click", Message.ConfirmedRemoveMember())
-                                    .children("Confirm removal"),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    }),
+              colours.map(([name, colour]) =>
                 h.button
-                  .class("editor-button")
-                  .attr("type", "button")
+                  .key(colour)
+                  .class("editor-button member-swatch")
+                  .attrs({
+                    type: "button",
+                    "aria-label": name,
+                    "aria-pressed": draft.colour === colour ? "true" : "false",
+                  })
                   .disabled(busy)
-                  .on("click", Message.ClickedCancel())
-                  .children("Cancel"),
-                h.button
-                  .class("editor-button editor-primary")
-                  .attr("type", "submit")
-                  .disabled(busy)
-                  .children("Save member"),
+                  .on("click", Message.UpdatedColour({ value: colour }))
+                  .children(h.span.class("member-colour").style({ backgroundColor: colour })),
               ),
             ),
+          h.div
+            .class("member-actions")
+            .children(
+              removeDialog,
+              h.div.class("member-actions").children(cancelButton, saveButton),
+            ),
+        );
+
+    return h.div.class("settings-card").children(
+      Card(h, {
+        title: "Household",
+        children: [list, loadAlert, errorAlert, addButton, form],
+      }),
     );
   },
 });
