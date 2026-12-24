@@ -578,7 +578,7 @@ export const CountdownSettingsNoDeps = Html.component({
     const card = Card(h, {
       title: "Countdowns",
       action: add,
-      children: [loading, loadAlert, empty, list],
+      children: [h.div.class("countdown-body").children(loading, loadAlert, empty, list)],
     });
 
     const editor = CountdownEditor(h, model, countdowns, locale);
