@@ -1,26 +1,17 @@
+.allowance-card {
+  border-radius: 20px;
+}
+
+:is(.allowance-card, .allowance-status[tabindex]):focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
 .allowance-settings,
-.allowance-dialog {
+.allowance-review {
   overflow-wrap: anywhere;
 }
 
-:is(.allowance-settings, .allowance-dialog)[data-density="wall"] {
-  --fd-orchard-target-size: var(--fd-orchard-wall-target);
-  font-size: var(--fd-orchard-wall-text);
-}
-
-:is(.allowance-settings, .allowance-dialog)
-  :is(.editor-button, input:not([type="checkbox"]), select) {
-  min-block-size: var(--fd-orchard-target-size, 44px);
-}
-
-:is(.allowance-settings, .allowance-dialog) .editor-button:is(:disabled, [aria-disabled="true"]) {
-  background: var(--fd-orchard-tint);
-  border-color: var(--fd-orchard-line);
-  color: var(--fd-orchard-muted);
-  cursor: default;
-}
-
-.allowance-heading,
 .allowance-actions,
 .allowance-row {
   display: flex;
@@ -29,7 +20,6 @@
   gap: 0.5rem 1rem;
 }
 
-.allowance-heading,
 .allowance-row {
   justify-content: space-between;
 }
@@ -38,17 +28,39 @@
 .allowance-list,
 .allowance-summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   gap: 0.75rem;
 }
 
 .allowance-stack[hidden],
-:is(.allowance-settings, .allowance-dialog) [role="status"]:empty {
+.allowance-status:empty,
+.allowance-messages:not(:has(:not(:empty))) {
   display: none;
 }
 
-:is(.allowance-settings, .allowance-dialog) :is(h2, h3, p, ul, ol) {
+:is(.allowance-settings, .allowance-review) :is(h3, p, ul, ol) {
   margin: 0;
+}
+
+.allowance-subheading {
+  font-size: 1.17em;
+  font-weight: 700;
+}
+
+.allowance-settings:not([data-density="wall"] *) {
+  line-height: normal;
+}
+
+.allowance-review:not([data-density="wall"] *) {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+:where([data-density="wall"]) .allowance-subheading {
+  font-family: var(--fd-orchard-heading-font);
+  font-size: var(--fd-ui-text-heading);
+  font-weight: 560;
 }
 
 .allowance-summary,
@@ -75,13 +87,7 @@
   gap: 0.75rem;
   min-block-size: var(--fd-orchard-target-size, 44px);
   cursor: pointer;
-}
-
-.allowance-candidate input {
-  accent-color: var(--fd-orchard-accent);
-  min-block-size: 1.25rem;
-  inline-size: 1.25rem;
-  margin: 0.125rem 0 0;
+  touch-action: manipulation;
 }
 
 .allowance-row > * {
@@ -92,18 +98,28 @@
   display: list-item;
   padding-block: 0.625rem;
   min-block-size: var(--fd-orchard-target-size, 44px);
+  border-radius: 12px;
   cursor: pointer;
   font-weight: 650;
 }
 
-:is(.allowance-settings, .allowance-dialog)
-  :is(button, input, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--fd-orchard-focus);
+.allowance-disclosure > summary:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
 }
 
-.allowance-dialog {
-  inline-size: min(100%, 34rem);
+/** Saving and failure messages stay in view above the dialog's buttons. */
+.allowance-messages {
+  position: sticky;
+  inset-block-end: calc(var(--fd-ui-spacing) * -1.5);
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.25rem;
+  background: var(--fd-orchard-surface);
+}
+
+.allowance-confirm {
+  display: grid;
 }
 
 @media (max-width: 26rem) {

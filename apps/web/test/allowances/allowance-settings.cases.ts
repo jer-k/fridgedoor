@@ -21,7 +21,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Case } from "effect/ui/testing";
 import { AllowanceSettings } from "../../src/allowances/allowance-settings.ts";
 
-export const allowanceProps = { locale: "en-US", wall: false, timeZone: "America/Los_Angeles" };
+export const allowanceProps = { locale: "en-US", timeZone: "America/Los_Angeles" };
 
 const initial: AllowanceAccount = {
   memberId: "ada",
