@@ -10,11 +10,15 @@ import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Renderer, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Switch } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Field } from "#components/ui/field";
+import { NumberInput } from "#components/ui/number-input";
+import { Switch } from "#components/ui/switch";
 import { DisplayClient } from "./display-preferences.ts";
 import { DisplayScreensaverClient } from "./display-screensaver.ts";
 import "./display-settings.css";
-import "./screensaver-settings.css";
 
 const { version, enabled, idleSeconds, slideSeconds } = DisplayScreensaverWrite.fields;
 
@@ -238,8 +242,6 @@ export const ScreensaverSettingsNoDeps = Html.component({
     },
   },
   view: (h, { draft: pending, saving, issue }) => {
-    const heading = h.id("heading");
-    const description = h.id("description");
     const result = h.queries.screensaver;
     const saved = AsyncResult.getOrElse(result, () => null);
     const draft = pending !== null && (saved === null || !matches(pending, saved)) ? pending : null;
@@ -256,150 +258,164 @@ export const ScreensaverSettingsNoDeps = Html.component({
     const invalidIdle = !validIdle(Number(values.idleSeconds));
     const invalidSlide = !validSlide(Number(values.slideSeconds));
 
+    const enabledField = Field(h, {
+      key: "enabled",
+      label: "Enable demo slideshow",
+      hint: "Show built-in demo images while this wall display is idle. The dim clock and idle return take priority.",
+      disabled: !editable,
+      kind: "switch",
+      control: (field) =>
+        Switch(h, {
+          field,
+          checked: values.enabled,
+          onToggle: (checked) => Message.EditedScreensaver({ enabled: checked }),
+        }),
+    });
+
     const timing = (
-      field: "idleSeconds" | "slideSeconds",
+      key: "idleSeconds" | "slideSeconds",
       label: string,
       min: number,
       max: number,
       invalid: boolean,
     ) =>
-      h.div.class("display-settings-field screensaver-timing").children(
-        h.label.attr("for", h.id(field)).children(label),
-        h.input
-          .attrs({
-            id: h.id(field),
-            type: "number",
-            inputmode: "numeric",
-            min: String(min),
-            max: String(max),
-            step: "1",
-            required: "",
-            "aria-describedby": h.id(field + "-hint"),
-            "aria-invalid": invalid ? "true" : undefined,
-          })
-          .value(values[field])
-          .disabled(!editable)
-          .on("input", ({ value }) => Message.EditedScreensaver({ [field]: value })),
-        h.span
-          .attr("id", h.id(field + "-hint"))
-          .children(
-            invalid
-              ? `Enter a whole number from ${min} to ${max} seconds.`
-              : `${min}–${max} seconds`,
-          ),
+      Field(h, {
+        key,
+        label,
+        hint: `${min}–${max} seconds`,
+        error: invalid ? `Enter a whole number from ${min} to ${max} seconds.` : undefined,
+        disabled: !editable,
+        control: (field) =>
+          NumberInput(h, {
+            field,
+            value: values[key] === "" ? null : Number(values[key]),
+            min,
+            max,
+            required: true,
+            onChange: (value) =>
+              Message.EditedScreensaver({ [key]: value === null ? "" : String(value) }),
+          }),
+      });
+
+    const idleField = timing("idleSeconds", "Start after (seconds)", 120, 3600, invalidIdle);
+    const slideField = timing("slideSeconds", "Change every (seconds)", 10, 120, invalidSlide);
+
+    const reloadButton = Button(h, {
+      label: "Reload saved settings",
+      disabled: readWaiting(result),
+      onPress: Message.RequestedRefresh(),
+    });
+
+    const conflictAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message:
+        saving || !conflict
+          ? undefined
+          : latest === null
+            ? "Screensaver settings changed elsewhere. Reload the saved settings to review your changes."
+            : `Screensaver settings changed elsewhere. Saved slideshow: ${latest.enabled ? "on" : "off"}, starts after ${latest.idleSeconds} seconds, changes every ${latest.slideSeconds} seconds.`,
+      action: latest === null ? reloadButton : undefined,
+    });
+
+    const useSavedButton =
+      latest !== null &&
+      Button(h, {
+        key: "use-saved",
+        label: "Use saved settings",
+        onPress: Message.ClickedUseSaved({ version: latest.version }),
+      });
+
+    const keepButton =
+      latest !== null &&
+      Button(h, {
+        key: "keep",
+        label: "Keep my changes",
+        onPress: Message.ClickedKeepDraft({ version: latest.version }),
+      });
+
+    const saveButton = Button(h, {
+      key: "save",
+      label: "Save screensaver",
+      variant: "primary",
+      type: "submit",
+      ref: SaveButton,
+      pending: saving,
+      disabled: !editable || draft === null || conflict || invalidIdle || invalidSlide,
+    });
+
+    const discardButton =
+      draft !== null &&
+      !saving &&
+      (!conflict || latest === null) &&
+      Button(h, {
+        key: "discard",
+        label: "Discard changes",
+        onPress: Message.ClickedDiscardDraft(),
+      });
+
+    const unconfirmedAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message:
+        issue === "unconfirmed"
+          ? "Couldn’t confirm the save. Your changes are still here."
+          : undefined,
+    });
+
+    const retryButton = Button(h, {
+      label: "Retry loading screensaver",
+      disabled: readWaiting(result),
+      onPress: Message.RequestedRefresh(),
+    });
+
+    const loadProblem = h.props.unavailable
+      ? "Allow site storage in this browser and reload Settings."
+      : AsyncResult.isFailure(result) && !(conflict && latest === null)
+        ? "Couldn’t load the saved screensaver settings."
+        : undefined;
+
+    const loadAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: loadProblem,
+      action: h.props.unavailable ? undefined : retryButton,
+    });
+
+    const form = h.form
+      .class("screensaver-settings-form")
+      .on("submit", Message.SubmittedScreensaver(), { preventDefault: true })
+      .children(
+        enabledField,
+        h.div.class("screensaver-settings-timings").children(idleField, slideField),
+        conflictAlert,
+        !saving &&
+          latest !== null &&
+          h.div.class("screensaver-settings-actions").children(useSavedButton, keepButton),
+        h.div
+          .key("actions")
+          .class("screensaver-settings-actions")
+          .children(saveButton, discardButton),
       );
 
-    return h.section
-      .class("settings-panel display-settings")
-      .attr("aria-labelledby", heading)
-      .children(
-        h.h2.attr("id", heading).children("Photo screensaver"),
-        h.p
-          .attr("id", description)
-          .children(
-            "Show built-in demo images while this wall display is idle. The dim clock and idle return take priority.",
-          ),
-        h.form
-          .class("screensaver-settings-form")
-          .on("submit", Message.SubmittedScreensaver(), { preventDefault: true })
-          .children(
-            Switch(h, {
-              props: { checked: values.enabled, disabled: !editable },
-              onToggle: ({ checked }) => Message.EditedScreensaver({ enabled: checked }),
-              view: (parts) =>
-                parts
-                  .root(h.button.class("display-settings-switch"))
-                  .attr("aria-describedby", description)
-                  .children("Enable demo slideshow", parts.thumb(h.span)),
-            }),
-            h.div
-              .class("screensaver-settings-timings")
-              .children(
-                timing("idleSeconds", "Start after (seconds)", 120, 3600, invalidIdle),
-                timing("slideSeconds", "Change every (seconds)", 10, 120, invalidSlide),
-              ),
-            !saving &&
-              conflict &&
-              h.div.class("screensaver-settings-feedback").children(
-                h.p
-                  .attr("role", "alert")
-                  .children(
-                    latest === null
-                      ? "Screensaver settings changed elsewhere. Reload the saved settings to review your changes."
-                      : `Screensaver settings changed elsewhere. Saved slideshow: ${latest.enabled ? "on" : "off"}, starts after ${latest.idleSeconds} seconds, changes every ${latest.slideSeconds} seconds.`,
-                  ),
-                latest === null
-                  ? h.button
-                      .class("display-settings-switch")
-                      .attr("type", "button")
-                      .disabled(readWaiting(result))
-                      .on("click", Message.RequestedRefresh())
-                      .children("Reload saved settings")
-                  : h.div.class("screensaver-settings-actions").children(
-                      h.button
-                        .class("display-settings-switch")
-                        .attr("type", "button")
-                        .on("click", Message.ClickedUseSaved({ version: latest.version }))
-                        .children("Use saved settings"),
-                      h.button
-                        .class("display-settings-switch")
-                        .attr("type", "button")
-                        .on("click", Message.ClickedKeepDraft({ version: latest.version }))
-                        .children("Keep my changes"),
-                    ),
-              ),
-            h.div.class("screensaver-settings-actions").children(
-              h.button
-                .ref(SaveButton)
-                .class("display-settings-switch screensaver-settings-save")
-                .attr("type", "submit")
-                .attr(
-                  "aria-disabled",
-                  !editable || draft === null || conflict || invalidIdle || invalidSlide
-                    ? "true"
-                    : undefined,
-                )
-                .children("Save screensaver"),
-              draft !== null &&
-                !saving &&
-                (!conflict || latest === null) &&
-                h.button
-                  .class("display-settings-switch")
-                  .attr("type", "button")
-                  .on("click", Message.ClickedDiscardDraft())
-                  .children("Discard changes"),
-            ),
-          ),
-        saving && h.p.attr("role", "status").children("Saving screensaver…"),
-        issue === "unconfirmed" &&
-          h.p
-            .attr("role", "alert")
-            .children("Couldn’t confirm the save. Your changes are still here."),
-        h.props.unavailable
-          ? h.p
-              .attr("role", "alert")
-              .children("Allow site storage in this browser and reload Settings.")
-          : AsyncResult.match(result, {
-              onInitial: () => h.p.attr("role", "status").children("Loading screensaver settings…"),
-              onSuccess: () => null,
-              onFailure: () =>
-                conflict && latest === null
-                  ? null
-                  : h.div
-                      .class("screensaver-settings-feedback")
-                      .children(
-                        h.p
-                          .attr("role", "alert")
-                          .children("Couldn’t load the saved screensaver settings."),
-                        h.button
-                          .class("display-settings-switch")
-                          .attr("type", "button")
-                          .disabled(readWaiting(result))
-                          .on("click", Message.RequestedRefresh())
-                          .children("Retry loading screensaver"),
-                      ),
-            }),
-      );
+    return h.div.class("settings-card").children(
+      Card(h, {
+        title: "Photo screensaver",
+        children: [
+          form,
+          saving &&
+            h.p.class("settings-card-note").attr("role", "status").children("Saving screensaver…"),
+          unconfirmedAlert,
+          AsyncResult.isInitial(result) &&
+            !h.props.unavailable &&
+            h.p
+              .class("settings-card-status")
+              .attr("role", "status")
+              .children("Loading screensaver settings…"),
+          loadAlert,
+        ],
+      }),
+    );
   },
 });
 

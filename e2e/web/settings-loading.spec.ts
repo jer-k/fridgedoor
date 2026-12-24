@@ -290,3 +290,44 @@ for (const last of [undefined, ...Object.keys(reads)] as const) {
     expect([...new Set(await places())]).toHaveLength(1);
   });
 }
+
+const displayCards = [
+  {
+    card: "Dim clock",
+    read: /\/api\/displays\/[^/]+\/night-schedule$/u,
+    text: "Loading night schedule…",
+  },
+  {
+    card: "Photo screensaver",
+    read: /\/api\/displays\/[^/]+\/screensaver$/u,
+    text: "Loading screensaver settings…",
+  },
+];
+
+for (const { card, read, text } of displayCards) {
+  test(`keeps the ${card} card's height when its own read answers last`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    const gate = Promise.withResolvers<void>();
+
+    await page.route(read, async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+
+    await page.goto(`${origin}/settings`);
+    const region = page.getByRole("region", { name: card });
+    const toggle = region.getByRole("switch");
+    await expect(region.getByRole("status").filter({ hasText: text })).toHaveCount(1);
+    await expect(toggle).toBeDisabled();
+    await page.evaluate(() => document.fonts.ready);
+    const height = () => region.evaluate((node) => node.getBoundingClientRect().height);
+    const loadingHeight = await height();
+
+    gate.resolve();
+    await expect(toggle).toBeEnabled();
+    await expect(region.getByText(text)).toHaveCount(0);
+    expect(await height()).toBe(loadingHeight);
+  });
+}

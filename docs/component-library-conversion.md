@@ -40,9 +40,8 @@ rules select by element, so they can reach library elements:
 - `countdowns/countdown-settings.css`: `.countdown-settings button:focus-visible`, `.countdown-conflict button`
 - `display/appearance-settings.css`: `.appearance-form legend`, `.appearance-choice > input`
 - `display/demo-screensaver.css`: `.demo-screensaver-wake span`, `.demo-screensaver-wake:focus-visible span`
-- `display/display-settings.css`: `.display-settings h2`, `.display-settings :is(button, input):focus-visible`, `.display-settings-field input`, `.display-settings :is(button, input):disabled`, `.display-settings-switch > span`, `.display-settings-switch > span::before`, `.display-settings-switch[data-checked] > span`, `.settings-panel.display-settings > p`
+- `display/display-settings.css`: `.display-settings h2`, `.display-settings :is(button, input):focus-visible`, `.display-settings :is(button, input):disabled`, `.settings-panel.display-settings > p`
 - `display/private-photo-settings.css`: `.private-photo-actions button`, `.private-photo-actions button[aria-disabled="true"]`
-- `display/screensaver-settings.css`: `.screensaver-timing span`, `.screensaver-timing input[aria-invalid="true"]`, `.screensaver-timing input[aria-invalid="true"] + span`
 - `display/today-layout-editor.css`: `.today-layout-header h2`, `.today-layout-header p`, `.today-layout-visible input`, `.today-layout-editor button[aria-disabled="true"]`, `.today-layout-editor:has(.today-layout-footer > :first-child:not(.today-layout-status)) .today-layout-header p`
 - `household/household-time-zone.css`: `.household-time-zone-form select`, `.household-time-zone-form > p`, `.household-time-zone-feedback > p`, `.household-time-zone-form :is(select, button):focus-visible`
 - `household/named-displays.css`: `.named-display-content p`, `.named-displays p`, `.named-display-idle input`, `.named-displays :is(select, h3):focus-visible`

@@ -33,9 +33,7 @@ export const rawControlFiles = [
   "apps/web/src/components/view-switcher.ts",
   "apps/web/src/countdowns/countdown-settings.ts",
   "apps/web/src/display/appearance-settings.ts",
-  "apps/web/src/display/night-schedule-settings.ts",
   "apps/web/src/display/pairing-settings.ts",
-  "apps/web/src/display/screensaver-settings.ts",
   "apps/web/src/display/today-layout-editor.ts",
   "apps/web/src/household/household-settings.ts",
   "apps/web/src/household/household-time-zone-settings.ts",
@@ -88,8 +86,6 @@ export const kitControlFiles = [
   "apps/web/src/components/preparation-items.ts",
   "apps/web/src/components/underline-tabs.ts",
   "apps/web/src/components/view-switcher.ts",
-  "apps/web/src/display/night-schedule-settings.ts",
-  "apps/web/src/display/screensaver-settings.ts",
   "apps/web/src/kitchen-timers/kitchen-timers.ts",
 ];
 
