@@ -2907,8 +2907,8 @@ test.describe("Wall idle return", () => {
     const basil = page.getByRole("button", { name: "Water the basil", exact: true });
 
     await expect(basil).toBeVisible();
-    await page.clock.runFor(500);
     await expect(drawer).toHaveCount(0);
+    await page.clock.runFor(500);
     await expect(basil).toBeFocused();
     await expect.poll(() => readIdleDeadlines(page)).toBeGreaterThan(deadlinesWhileHeld);
     await advance(idleMs - 1_000);
