@@ -34,7 +34,7 @@ l expect-state --path "$editor" --props 'task.version="1"' --model 'conflictVers
 snap blocked
 ```
 
-Deliver the remote change, then retry from the same Drawer. The outgoing
+Deliver the remote change, then retry from the same sheet. The outgoing
 write uses the refreshed version and the local title.
 
 ```sh

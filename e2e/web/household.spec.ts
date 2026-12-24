@@ -2893,7 +2893,8 @@ test.describe("Wall idle return", () => {
 
     try {
       await drawer.getByRole("button", { name: "Save task" }).press("Enter");
-      await expect(drawer.getByRole("button", { name: "Saving…" })).toBeDisabled();
+      await expect(drawer.getByRole("button", { name: "Save task" })).toBeDisabled();
+      await expect(drawer.getByRole("status").filter({ hasText: "Saving…" })).toBeVisible();
       await expect(page.locator("[data-idle-zone]")).toHaveCount(0);
       await advance(idleMs + 1_000);
       await expect(page).toHaveURL(tasks);

@@ -13,15 +13,17 @@ test("edits a task in a scrollable phone drawer and cancels deletion", async ({ 
 
   await drawer.getByRole("button", { name: "Replace schedule" }).tap();
   const repeat = drawer.getByRole("combobox", { name: "Repeat" });
-  await repeat.selectOption("afterCompletion");
-  await drawer.getByRole("spinbutton", { name: "Days after completion" }).fill("366");
+  await repeat.tap();
+  await page.getByRole("option", { name: "Every N days after it’s done" }).tap();
+  await drawer.getByRole("textbox", { name: "Days after completion" }).fill("");
   await drawer.getByRole("button", { name: "Save task" }).tap();
   await expect(drawer.getByRole("alert")).toHaveText("Enter a whole number of days from 1 to 365.");
 
-  await repeat.selectOption("weekly");
-  const friday = drawer.getByRole("button", { name: "Friday" });
+  await repeat.tap();
+  await page.getByRole("option", { name: "Weekly", exact: true }).tap();
+  const friday = drawer.getByRole("checkbox", { name: "Friday" });
   await friday.tap();
-  await expect(friday).toHaveAttribute("aria-pressed", "true");
+  await expect(friday).toBeChecked();
   expect((await friday.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 
   await drawer.getByRole("button", { name: "Delete task" }).tap();
@@ -30,7 +32,7 @@ test("edits a task in a scrollable phone drawer and cancels deletion", async ({ 
   await page.keyboard.press("Escape");
   await expect(confirm).toHaveCount(0);
   await expect(drawer).toBeVisible();
-  await expect(friday).toHaveAttribute("aria-pressed", "true");
+  await expect(friday).toBeChecked();
 });
 
 test("changes view filters and keeps the draft after a failed save", async ({ page }) => {
@@ -70,7 +72,12 @@ test("toggles the member filter from the edges of its label row", async ({ page 
 
   const filter = page.getByRole("checkbox", { name: "Only selected members" });
   await expect(filter).toBeVisible();
-  const row = filter.locator("..");
+  const editor = page.getByRole("dialog");
+  await expect(editor).not.toHaveAttribute("data-starting-style");
+  await editor.evaluate((node) =>
+    Promise.all(node.getAnimations().map((animation) => animation.finished)),
+  );
+  const row = filter.locator("../..");
   const size = (await row.boundingBox())!;
   expect(size.width).toBeGreaterThanOrEqual(44);
   expect(size.height).toBeGreaterThanOrEqual(44);

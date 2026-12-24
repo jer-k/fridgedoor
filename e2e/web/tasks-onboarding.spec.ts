@@ -65,8 +65,9 @@ test("keeps the edit task deletion notice open when the last task is deleted rem
   await deleteTask(request, emptyHousehold, lastTask);
 
   await expect(editor.getByRole("alert")).toHaveText("This task was deleted on another device.");
-  await expect(editor.getByRole("button")).toHaveText(["Close"]);
-  await editor.getByRole("button", { name: "Close" }).tap();
+  await expect(editor.getByRole("button")).toHaveCount(2);
+  await expect(editor.getByRole("button", { name: "Close", exact: true })).toHaveCount(2);
+  await editor.getByRole("button", { name: "Close", exact: true }).last().tap();
   await expectEditorStaysClosed(page, request, emptyHousehold);
 });
 
