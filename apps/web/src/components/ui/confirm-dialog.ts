@@ -166,7 +166,8 @@ export const ConfirmDialog = <M, RT = never>(
           {
             ...parts,
             title: (element) => parts.title(element.attr("dir", "auto")),
-            popup: (element) => parts.popup(element.attr("class", `${dialogPopup} sm:max-w-md`)),
+            popup: (element) =>
+              parts.popup(element.attr("class", `${dialogPopup} fd-confirm-dialog`)),
           },
           {
             key,
