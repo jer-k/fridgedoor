@@ -23,7 +23,6 @@ const meta: Meta<Args> = {
   argTypes: {
     locale: { control: false },
     timeZone: { control: false },
-    wall: { control: "boolean" },
     data: { control: { type: "inline-radio" }, options: Object.keys(cases) },
   },
 };

@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { Predicate, Schema } from "effect";
 import { AllowanceChore, AllowanceEntry } from "../../packages/domain/src/allowances.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
@@ -99,6 +99,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   await page.keyboard.insertText("21474836.479");
   await expect(rate).toHaveValue("21474836.479");
   await expect(rate).toHaveAttribute("aria-invalid", "true");
+  await expect(rate).toHaveAccessibleDescription(/Enter 0\.00 to turn off the rate/);
   await expect(button("Save rate")).toBeDisabled();
   await rate.fill("5,00");
   await button("Save rate").press("Enter");
@@ -125,7 +126,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   await spaced.press("Enter");
   await spaced.evaluate((element) => element.closest("details")?.removeAttribute("open"));
   await button("Close").press("Enter");
-  await expect(page.getByRole("heading", { name: "Allowances", exact: true })).toBeFocused();
+  await expect(page.getByRole("group", { name: "Allowances", exact: true })).toBeFocused();
   await page.getByText("Chore bonuses", { exact: true }).tap();
   const editBonus = button(`Edit bonus for ${choreTitle} · Chore dishes`);
   await editBonus.press("Enter");
@@ -243,7 +244,7 @@ test("reviews and retries an allowance posting before recording a separate payme
   await page
     .getByRole("listitem")
     .filter({ hasText: `Chore ${otherTask.id}` })
-    .getByRole("button", { name: /Correct Put away/ })
+    .getByRole("button", { name: /Correct entry Put away/ })
     .tap();
   await page.getByRole("textbox", { name: "Reason" }).fill("Bonus entered for the wrong chore");
   await button("Confirm correction").press("Enter");
@@ -382,6 +383,7 @@ test("requires a fresh touch after opening the approval dialog @phone", async ({
     if (event.method() === "POST" && event.url().endsWith("/api/allowance-approvals"))
       approvals.push(event.url());
   });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(origin + "/settings");
   await openAllowances(page);
   await page.getByRole("checkbox", { name: /Chore dishes/ }).check();
@@ -424,6 +426,86 @@ test("requires a fresh touch after opening the approval dialog @phone", async ({
   expect(approvals).toHaveLength(1);
 });
 
+/** Make every later frame arrive late, so that late focus work shows up. */
+async function delayFrames(page: Page, delay: number) {
+  await page.evaluate((ms) => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (run) => window.setTimeout(() => frame(run), ms);
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+  }, delay);
+}
+
+for (const delay of [60, 120, 240]) {
+  test(`leaves focus where it moved after closing a dialog with frames ${delay} ms late`, async ({
+    page,
+    request,
+    emptyHousehold: origin,
+  }) => {
+    await setup(request, origin);
+    await setBonus(request, origin, task.id);
+    await complete(request, origin);
+    await page.goto(origin + "/settings");
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    await openAllowances(page);
+    await page.getByText("Chore bonuses", { exact: true }).tap();
+    const editBonus = button(`Edit bonus for ${choreTitle} · Chore dishes`);
+    const checkbox = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
+
+    const moveOnAfterClose = async (returnsTo: Locator) => {
+      await button("Close").focus();
+      await delayFrames(page, delay);
+      await page.keyboard.press("Enter");
+      await expect(returnsTo).toBeFocused();
+      await checkbox.focus();
+      await page.keyboard.press("Space");
+      await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), delay * 3 + 400);
+      await expect(checkbox).toBeChecked();
+      await expect(checkbox).toBeFocused();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    };
+
+    await editBonus.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await moveOnAfterClose(editBonus);
+
+    await checkbox.press("Space");
+    await editBonus.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await editBonus.evaluate((element) => element.closest("details")?.removeAttribute("open"));
+    await moveOnAfterClose(page.getByRole("group", { name: "Allowances", exact: true }));
+  });
+}
+
+test("returns focus to the opening button when the page is still inert as the dialog closes", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await setup(request, origin);
+  await setBonus(request, origin, task.id);
+  await complete(request, origin);
+  await page.goto(origin + "/settings");
+  await openAllowances(page);
+  await page.getByRole("checkbox", { name: new RegExp(choreTitle) }).check();
+  const review = page.getByRole("button", { name: "Review selected earnings", exact: true });
+  await review.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await review.evaluate((button) => {
+    const actions = button.parentElement!;
+    actions.inert = true;
+
+    const release = () => {
+      if (document.querySelector("[role=dialog] button") === null) actions.inert = false;
+      else requestAnimationFrame(release);
+    };
+
+    requestAnimationFrame(release);
+  });
+  await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(review).toBeFocused();
+});
+
 test("returns focus to Allowances when a peer settles an open confirmation @pg", async ({
   page,
   request,
@@ -452,8 +534,8 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   await page.bringToFront();
   await expect(page.getByText("No earnings are waiting for approval.")).toBeVisible();
   await first("Close").press("Enter");
-  const title = page.getByRole("heading", { name: "Allowances", exact: true });
-  await expect(title).toBeFocused();
+  const place = page.getByRole("group", { name: "Allowances", exact: true });
+  await expect(place).toBeFocused();
   const pay = first("Mark paid for Ada Rose");
   await pay.press("Enter");
   await second("Mark paid for Ada Rose").press("Enter");
@@ -461,7 +543,7 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   await expect(peer.getByText("Payment recorded.")).toBeVisible();
   await expect(page.getByText("Mark paid", { exact: true })).toHaveCount(0);
   await peer.getByText("Allowance history", { exact: true }).click();
-  await peer.getByRole("button", { name: /^Correct Payment for/ }).press("Enter");
+  await peer.getByRole("button", { name: /^Correct entry Payment for/ }).press("Enter");
   await peer.getByRole("textbox", { name: "Reason" }).fill("Recorded on the wrong day");
   await second("Confirm correction").press("Enter");
   await expect(peer.getByText("Correction recorded.")).toBeVisible();
@@ -478,7 +560,7 @@ test("returns focus to Allowances when a peer settles an open confirmation @pg",
   await first("Confirm paid").press("Enter");
   await expect(first("Retry same request")).toBeVisible();
   await first("Close").press("Enter");
-  await expect(title).toBeFocused();
+  await expect(place).toBeFocused();
   await expect(first("Mark paid for Ada Rose")).toHaveCount(0);
 });
 
@@ -509,9 +591,14 @@ test("distinguishes members with the same name and balance throughout payment an
   const picker = page.getByRole("combobox", { name: "Member", exact: true });
   const dialog = page.getByRole("dialog");
 
+  const pick = async (name: string) => {
+    await picker.click();
+    await page.getByRole("option", { name, exact: true }).click();
+  };
+
   for (const id of ids) {
     const name = "Alex · Member " + id;
-    await picker.selectOption({ label: name });
+    await pick(name);
     await expect(button("Edit weekly rate for " + name)).toBeVisible();
     const candidate = page.getByRole("checkbox", { name: new RegExp(choreTitle) });
 
@@ -538,15 +625,15 @@ test("distinguishes members with the same name and balance throughout payment an
   await expect(await request.post(origin + "/api/members", { data: member })).toBeOK();
   await confirm.press("Enter");
   await expect(page.getByText("Payment recorded.")).toBeVisible();
-  await expect(picker).toHaveValue("alex-b");
+  await expect(picker).toHaveText("Alex · Member alex-b");
   await expect(page.getByText("0.00 owed", { exact: true })).toBeVisible();
-  await picker.selectOption("alex-a");
+  await pick("Alex · Member alex-a");
   await expect(button("Mark paid for Alex · Member alex-a")).toBeVisible();
   await expect(page.getByText("5.00 owed", { exact: true })).toBeVisible();
   await page.getByText("Allowance history", { exact: true }).click();
 
   const correction = page.getByRole("button", {
-    name: /^Correct Payment for Alex · Member alex-b/,
+    name: /^Correct entry Payment for Alex · Member alex-b/,
   });
 
   await expect(page.getByRole("listitem").filter({ has: correction })).toContainText(

@@ -60,7 +60,7 @@ it.effect("approves two identical bonuses, replays payment and corrects the inte
     expect(writes[2]).toBe(writes[1]);
 
     yield* play.click(
-      button(/^Correct Put away.*3:30:00 PM GMT\+9.*Asia\/Tokyo.*Chore dishes-back$/),
+      button(/^Correct entry Put away.*3:30:00 PM GMT\+9.*Asia\/Tokyo.*Chore dishes-back$/),
     );
     yield* play.expect(Locator.text("Subtract 2.50 from the balance", { exact: false })).toExist();
     yield* play.type(reason, "Recorded against wrong chore");
@@ -68,8 +68,8 @@ it.effect("approves two identical bonuses, replays payment and corrects the inte
     yield* play.expect(Locator.text("Correction recorded.")).toExist();
     expect(state.entries[0]?.source).toMatchObject({ entryId: back?.id });
     expect(state.account.balanceMinor).toBe(-250);
-    yield* play.expect(button(/^Correct Put away.*Chore dishes-back$/)).toBeAbsent();
-    yield* play.expect(button(/^Correct Correction.*Chore dishes-back$/)).toExist();
+    yield* play.expect(button(/^Correct entry Put away.*Chore dishes-back$/)).toBeAbsent();
+    yield* play.expect(button(/^Correct entry Correction.*Chore dishes-back$/)).toExist();
 
     yield* play.click(button("Clear credit for Ada Rose"));
     yield* play.type(reason, "Household agreed to settle the credit");
@@ -101,11 +101,11 @@ it.effect(
       const [earning, offset] = state.entries;
       expect(offset?.decline?.earningEntryId).toBe(earning?.id);
       expect(earning?.recordedAt).toBe(offset?.recordedAt);
-      yield* play.expect(button(/^Correct Declined earning/)).toBeAbsent();
-      yield* play.expect(button(/^Correct Decline offset/)).toExist();
-      yield* play.expect(button(/^Correct Payment for Ada Morgan/)).toBeAbsent();
+      yield* play.expect(button(/^Correct entry Declined earning/)).toBeAbsent();
+      yield* play.expect(button(/^Correct entry Decline offset/)).toExist();
+      yield* play.expect(button(/^Correct entry Payment for Ada Morgan/)).toBeAbsent();
 
-      yield* play.click(button(/^Correct Decline offset/));
+      yield* play.click(button(/^Correct entry Decline offset/));
       yield* play.type(reason, "Undo the decline offset");
       yield* play.click(button("Confirm correction"));
       yield* play.expect(Locator.text("Correction recorded.")).toExist();
@@ -196,7 +196,15 @@ it.effect("shows both weekly dates and limits a saved bonus without personal slo
     const amount = HtmlLocator.role("textbox", { name: "Amount" });
     const save = button("Save bonus");
 
-    yield* play.expect(amount).toHaveAttribute("aria-describedby", "allowance-amount-hint");
+    yield* play.expect(amount).toHaveAttribute("aria-invalid", "true");
+    yield* play
+      .expect(
+        Locator.text(
+          "Enter 0.00 to turn this saved bonus off. Positive amounts require personal slots.",
+          { exact: false },
+        ),
+      )
+      .toExist();
     yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
     yield* play.type(amount, "2.75");
     yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
@@ -218,11 +226,15 @@ it.effect(
       yield* play.click(manage);
       yield* play.click(markPaid);
       yield* play.click(button("Confirm paid"));
-      yield* play.click(button(/^Correct Payment for Ada Rose · Dec 21, 2026.*9:00:00 PM GMT-8/));
+      yield* play.click(
+        button(/^Correct entry Payment for Ada Rose · Dec 21, 2026.*9:00:00 PM GMT-8/),
+      );
       yield* play.expect(Locator.text("recorded Dec 21, 2026", { exact: false })).toExist();
       yield* play.type(reason, "Mistaken payment");
       yield* play.click(button("Confirm correction"));
-      yield* play.expect(button(/^Correct Correction.*Dec 21, 2026.*9:00:00 PM GMT-8/)).toExist();
+      yield* play
+        .expect(button(/^Correct entry Correction.*Dec 21, 2026.*9:00:00 PM GMT-8/))
+        .toExist();
       yield* play
         .expect(Locator.text("Reverses Payment · −2.50 · Dec 21, 2026", { exact: false }))
         .toExist();
@@ -250,8 +262,8 @@ it.effect("names the original week on each correction for a joint decline", () =
     yield* play.click(button("Review decline"));
     yield* play.type(reason, "Settled previously");
     yield* play.click(button("Confirm decline"));
-    yield* play.expect(button(/^Correct Decline offset.*Week of 2026-12-07/)).toExist();
-    yield* play.expect(button(/^Correct Decline offset.*Week of 2026-12-14/)).toExist();
+    yield* play.expect(button(/^Correct entry Decline offset.*Week of 2026-12-07/)).toExist();
+    yield* play.expect(button(/^Correct entry Decline offset.*Week of 2026-12-14/)).toExist();
   }).pipe(Effect.provide([layer, TestHost.layer()]));
 });
 
