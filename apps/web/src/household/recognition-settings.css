@@ -78,12 +78,7 @@
 
 @media (width >= 40rem) {
   .recognition-content {
-    box-sizing: border-box;
     flex: none;
     block-size: min(25em, 35rem, 100dvh - 16rem);
-    margin: -0.375rem -0.5rem;
-    padding: 0.375rem 0.5rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 }
