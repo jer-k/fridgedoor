@@ -210,7 +210,8 @@ it.effect(
       yield* play.type(member, "Sample");
       yield* play.click(button("Save member"));
       yield* play.expect(Locator.text("Refresh access in Household administration")).toExist();
-      yield* play.change(zone, "Asia/Tokyo");
+      yield* play.click(zone);
+      yield* play.click(HtmlLocator.role("option", { name: "Asia/Tokyo" }));
       yield* play.click(button("Save time zone"));
       yield* play.expect(Locator.text("server denied this change")).toExist();
       expect(api.requests).toEqual([
@@ -221,7 +222,7 @@ it.effect(
       ]);
       yield* play.click(refresh);
       yield* play.expect(member).toHaveValue("Sample");
-      yield* play.expect(zone).toHaveValue("Asia/Tokyo");
+      yield* play.expect(zone).toHaveText("Asia/Tokyo");
     }).pipe(Effect.provide([api.layer, TestHost.layer()]));
   },
 );

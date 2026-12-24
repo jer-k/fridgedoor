@@ -8,6 +8,11 @@ import { calendarTimeZones } from "../calendar/calendar-time-zones.ts";
 import { HouseholdTimeZoneApi } from "../services/api.ts";
 import { HouseholdTimeZoneState, RefreshHouseholdTimeZone } from "./household-time-zone-scope.ts";
 import { adminWriteError } from "./admin-error.ts";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Field } from "#components/ui/field";
+import { Select } from "#components/ui/select";
 import "./household-time-zone.css";
 
 export const HouseholdTimeZoneSettingsMessage = UiSchema.TaggedEnum({
@@ -177,10 +182,11 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
     const { saved, deviceTimeZone, failed } = h.props;
     const { fresh, confirmed, review, busy, editable, canSave } = editState(h.props, draft, phase);
     const value = draft === null ? saved?.timeZone : draft.timeZone;
-    const heading = h.id("household-time-zone-heading");
-    const description = h.id("household-time-zone-description");
-    const preview = h.id("household-time-zone-choice");
     const showChoice = draft !== null && !confirmed;
+    const loading = !failed && saved === null;
+
+    const description =
+      "Choose one time zone for daily plans or use each device’s own. Dimming always follows the device clock.";
 
     const zoneLabel = (zone: string) =>
       h.span(zone.split(/(?<=[/_])/u).flatMap((part, index) => [index > 0 && h.wbr, part]));
@@ -193,130 +199,153 @@ export const HouseholdTimeZoneSettingsNoDeps = Html.component({
       ]),
     );
 
-    return h.section
-      .class("settings-panel household-time-zone")
-      .attr("aria-labelledby", heading)
-      .children(
-        h.h2.id(heading).children("Household time zone"),
-        h.p
-          .id(description)
-          .children(
-            "Choose one time zone for daily plans or use each device’s own. Dimming always follows the device clock.",
-          ),
-        saved !== null &&
-          h.p
-            .attr("role", "status")
-            .children(
-              saved.timeZone === null
-                ? ["Current time zone on this device: ", zoneLabel(deviceTimeZone)]
-                : ["Current household time zone: ", zoneLabel(saved.timeZone)],
-            ),
-        !failed &&
-          saved === null &&
-          h.p.attr("role", "status").children("Loading household time zone…"),
-        failed &&
-          h.div
-            .class("household-time-zone-feedback")
-            .children(
-              h.p
-                .attr("role", "status")
-                .children(
-                  saved === null
-                    ? "Couldn’t load the household time zone."
-                    : "Couldn’t refresh the household time zone. Showing the last known setting.",
-                ),
-              h.button
-                .class("editor-button")
-                .attr("type", "button")
-                .on("click", Message.RequestedRetry())
-                .children("Retry time zone"),
-            ),
-        saved !== null &&
-          h.form
-            .class("household-time-zone-form")
-            .on("submit", Message.SubmittedTimeZone())
-            .children(
-              h.label.class("editor-field").children(
-                h.span("Time zone"),
-                h.select
-                  .attr("aria-describedby", showChoice ? `${description} ${preview}` : description)
-                  .disabled(!editable)
-                  .value(value ?? "")
-                  .on("change", ({ value }) =>
-                    isZoneChoice(value === "" ? null : value)
-                      ? Message.PickedTimeZone({ timeZone: value === "" ? null : value })
-                      : undefined,
-                  )
-                  .children(
-                    h.option.attr("value", "").children("Use device time zone"),
-                    zones.map((zone) => h.option.key(zone).attr("value", zone).children(zone)),
-                  ),
+    const options = [
+      { value: "", label: "Use device time zone" },
+      ...zones.map((zone) => ({ value: zone, label: zone })),
+    ];
+
+    const zoneField = Field(h, {
+      key: "time-zone",
+      label: "Time zone",
+      hint: description,
+      disabled: !editable,
+      kind: "popup",
+      control: (field) =>
+        Select(h, {
+          field,
+          value: value ?? "",
+          options,
+          onSelect: (picked) => {
+            const timeZone = picked === "" ? null : picked;
+
+            return isZoneChoice(timeZone) ? Message.PickedTimeZone({ timeZone }) : undefined;
+          },
+        }),
+    });
+
+    const loadAlert = Alert(h, {
+      tone: "warning",
+      live: true,
+      message: !failed
+        ? undefined
+        : saved === null
+          ? "Couldn’t load the household time zone."
+          : "Couldn’t refresh the household time zone. Showing the last known setting.",
+      action: Button(h, { label: "Retry time zone", onPress: Message.RequestedRetry() }),
+    });
+
+    const denialAlert = Alert(h, { tone: "danger", live: true, message: denial ?? undefined });
+
+    const reviewAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message:
+        !busy && review
+          ? "The household time zone changed. Review it above, then keep or discard your choice."
+          : undefined,
+    });
+
+    const unconfirmedAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message:
+        phase === "unconfirmed" && !confirmed && !review
+          ? "Couldn’t confirm the save. Check the current setting or retry the same request."
+          : undefined,
+    });
+
+    const keepButton =
+      saved !== null &&
+      review &&
+      !busy &&
+      saved.version !== draft?.version &&
+      Button(h, {
+        label: "Keep my choice",
+        disabled: !fresh,
+        onPress: Message.ReviewedCurrentTimeZone({ version: saved.version }),
+      });
+
+    const retrySaveButton =
+      phase === "unconfirmed" &&
+      !confirmed &&
+      !review &&
+      Button(h, { label: "Retry save", disabled: !fresh, onPress: Message.RetriedTimeZone() });
+
+    const discardButton =
+      draft !== null &&
+      !confirmed &&
+      !busy &&
+      Button(h, { label: "Discard", onPress: Message.DiscardedTimeZone() });
+
+    const saveButton = Button(h, {
+      key: "save",
+      label: "Save time zone",
+      variant: "primary",
+      type: "submit",
+      ref: SaveButton,
+      pending: busy,
+      disabled: !canSave,
+    });
+
+    return h.div.class("settings-card household-time-zone").children(
+      Card(h, {
+        title: "Household time zone",
+        children: [
+          failed && saved === null && h.p.class("settings-card-note").children(description),
+          saved !== null &&
+            h.p
+              .class("settings-card-note")
+              .attr("role", "status")
+              .children(
+                saved.timeZone === null
+                  ? ["Current time zone on this device: ", zoneLabel(deviceTimeZone)]
+                  : ["Current household time zone: ", zoneLabel(saved.timeZone)],
               ),
-              showChoice &&
-                h.p
-                  .id(preview)
-                  .class("household-time-zone-choice")
-                  .children(
-                    value === null
-                      ? ["Use this device’s time zone (", zoneLabel(deviceTimeZone), ")"]
-                      : ["Selected: ", zoneLabel(value ?? "")],
-                  ),
-              denial !== null && h.p.attr("role", "alert").children(denial),
-              busy && h.p.attr("role", "status").children("Saving time zone…"),
-              (phase === "saved" || confirmed) &&
-                h.p.attr("role", "status").children("Household time zone saved."),
-              !busy &&
-                review &&
-                h.p
-                  .attr("role", "alert")
-                  .children(
-                    "The household time zone changed. Review it above, then keep or discard your choice.",
-                  ),
-              phase === "unconfirmed" &&
-                !confirmed &&
-                !review &&
-                h.p
-                  .attr("role", "alert")
-                  .children(
-                    "Couldn’t confirm the save. Check the current setting or retry the same request.",
-                  ),
-              h.div.class("household-time-zone-actions").children(
-                review &&
-                  !busy &&
-                  saved.version !== draft?.version &&
-                  h.button
-                    .class("editor-button")
-                    .attr("type", "button")
-                    .attr("aria-disabled", !fresh ? "true" : undefined)
-                    .on("click", Message.ReviewedCurrentTimeZone({ version: saved.version }))
-                    .children("Keep my choice"),
-                phase === "unconfirmed" &&
-                  !confirmed &&
-                  !review &&
-                  h.button
-                    .class("editor-button")
-                    .attr("type", "button")
-                    .attr("aria-disabled", !fresh ? "true" : undefined)
-                    .on("click", Message.RetriedTimeZone())
-                    .children("Retry save"),
-                draft !== null &&
-                  !confirmed &&
-                  !busy &&
-                  h.button
-                    .class("editor-button")
-                    .attr("type", "button")
-                    .on("click", Message.DiscardedTimeZone())
-                    .children("Discard"),
-                h.button
-                  .key("save")
-                  .ref(SaveButton)
-                  .class("editor-button editor-primary")
-                  .attr("type", "submit")
-                  .attr("aria-disabled", !canSave ? "true" : undefined)
-                  .children("Save time zone"),
+          loading &&
+            h.p
+              .class("settings-card-note household-time-zone-reserve")
+              .attr("aria-hidden", "true")
+              .children("Current time zone on this device: ", zoneLabel(deviceTimeZone)),
+          loading &&
+            h.p
+              .class("settings-card-status")
+              .attr("role", "status")
+              .children("Loading household time zone…"),
+          loadAlert,
+          (saved !== null || loading) &&
+            h.form
+              .class("household-time-zone-form")
+              .on("submit", Message.SubmittedTimeZone())
+              .children(
+                zoneField,
+                showChoice &&
+                  h.p
+                    .class("settings-card-note")
+                    .children(
+                      value === null
+                        ? ["Use this device’s time zone (", zoneLabel(deviceTimeZone), ")"]
+                        : ["Selected: ", zoneLabel(value ?? "")],
+                    ),
+                denialAlert,
+                busy &&
+                  h.p
+                    .class("settings-card-note")
+                    .attr("role", "status")
+                    .children("Saving time zone…"),
+                (phase === "saved" || confirmed) &&
+                  h.p
+                    .class("settings-card-note")
+                    .attr("role", "status")
+                    .children("Household time zone saved."),
+                reviewAlert,
+                unconfirmedAlert,
+                h.div
+                  .class("household-time-zone-actions")
+                  .children(keepButton, retrySaveButton, discardButton, saveButton),
               ),
-            ),
-      );
+        ],
+      }),
+    );
   },
 });
 

@@ -1,5 +1,6 @@
 import { AdminRequired } from "../../packages/domain/src/admin.ts";
 import { expect, test as base } from "@playwright/test";
+import { pickTimeZone } from "../support/pick-time-zone.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { isolatedHousehold } from "../support/isolated-household.ts";
 
@@ -79,7 +80,7 @@ test("edits the public demo with deliberate writes and reviews a competing name 
   await button("Confirm removal").click();
   await expect(page.getByText("Your household has no members yet.")).toBeVisible();
 
-  await page.getByRole("combobox", { name: "Time zone" }).selectOption("Asia/Tokyo");
+  await pickTimeZone(page.getByRole("combobox", { name: "Time zone" }), "Asia/Tokyo");
   await button("Save time zone").click();
   await expect(page.getByText("Household time zone saved.")).toBeVisible();
   expect(writes).toEqual([
@@ -94,7 +95,7 @@ test("edits the public demo with deliberate writes and reviews a competing name 
   expect(reads.filter((path) => path === "/api/admin")).toHaveLength(2);
   await page.reload();
   await expect(name).toHaveValue("My draft");
-  await expect(page.getByRole("combobox", { name: "Time zone" })).toHaveValue("Asia/Tokyo");
+  await expect(page.getByRole("combobox", { name: "Time zone" })).toHaveText("Asia/Tokyo");
 });
 
 test("keeps protected reads off Settings and waits for a deliberate sign-in retry", async ({
@@ -145,7 +146,7 @@ test("Settings keeps both drafts when restoring visibility triggers a failed acc
   const member = page.getByRole("textbox", { name: "Name", exact: true });
   const zone = page.getByRole("combobox", { name: "Time zone" });
   await member.fill("Not saved");
-  await zone.selectOption("Asia/Tokyo");
+  await pickTimeZone(zone, "Asia/Tokyo");
   await page.route(url, (route) => route.fulfill({ status: 503 }), { times: 1 });
   await page.evaluate(() => {
     for (const value of ["hidden", "visible"]) {
@@ -156,11 +157,11 @@ test("Settings keeps both drafts when restoring visibility triggers a failed acc
   const warning = page.getByText(/Couldn’t check administrator access/);
   await expect(warning).toBeVisible();
   await expect(member).toHaveValue("Not saved");
-  await expect(zone).toHaveValue("Asia/Tokyo");
+  await expect(zone).toHaveText("Asia/Tokyo");
   await page.waitForResponse((response) => response.url() === url && response.ok());
   await expect(warning).toBeHidden();
   await expect(member).toHaveValue("Not saved");
-  await expect(zone).toHaveValue("Asia/Tokyo");
+  await expect(zone).toHaveText("Asia/Tokyo");
 });
 
 test("Save name keeps keyboard focus after a failed save and a successful retry @phone", async ({
@@ -196,7 +197,7 @@ test("setup keeps drafts on their own steps across peer changes and uses the sav
   await page.goto(adminHousehold + "/admin?density=wall");
   await button("Guided setup").press("Enter");
   await button(/^Time zone/).press("Enter");
-  await zone.selectOption("Asia/Tokyo");
+  await pickTimeZone(zone, "Asia/Tokyo");
   await button("Next: Family members").press("Enter");
   await button("Add member").click();
   await member.fill("Rowan");
@@ -211,7 +212,7 @@ test("setup keeps drafts on their own steps across peer changes and uses the sav
   await expect(button(/^Family members 1 member Unsaved changes/)).toBeVisible();
   await expect(finish).toHaveCount(0);
   await button(/^Time zone .*Unsaved changes/).click();
-  await expect(zone).toHaveValue("Asia/Tokyo");
+  await expect(zone).toHaveText("Asia/Tokyo");
   await button("Save time zone").click();
   await expect(page.getByText("Household time zone saved.")).toBeVisible();
   await button("Next: Family members").click();
@@ -338,8 +339,8 @@ test("guided member and time zone steps recover access in place without losing e
   await button("Setup overview").click();
   await button(/^Time zone/).click();
   const zone = page.getByRole("combobox", { name: "Time zone" });
-  await zone.selectOption("Asia/Tokyo");
+  await pickTimeZone(zone, "Asia/Tokyo");
   await button("Refresh access").press("Enter");
   await expect(page.getByRole("heading", { name: /Set the time zone/ })).toBeFocused();
-  await expect(zone).toHaveValue("Asia/Tokyo");
+  await expect(zone).toHaveText("Asia/Tokyo");
 });

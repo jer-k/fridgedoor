@@ -5,16 +5,12 @@
 .household-time-zone-form,
 .household-time-zone-feedback {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
 .household-time-zone-form {
   max-inline-size: 32rem;
-}
-
-.household-time-zone-form select {
-  inline-size: 100%;
-  min-inline-size: 0;
 }
 
 .household-time-zone-actions {
@@ -23,9 +19,8 @@
   gap: 0.5rem;
 }
 
-.household-time-zone-feedback .editor-button {
-  min-block-size: max(44px, var(--fd-orchard-target-size));
-  justify-self: start;
+.household-time-zone-reserve {
+  visibility: hidden;
 }
 
 .household-time-zone-banner {
@@ -36,25 +31,10 @@
   display: none;
 }
 
-.household-time-zone-form > p,
 .household-time-zone-feedback > p {
   margin: 0;
 }
 
-.household-time-zone-form .editor-button {
-  max-inline-size: 100%;
-  flex: 1 0 auto;
-  padding-inline: 0.625rem;
-}
-
-.household-time-zone-form .editor-button[aria-disabled="true"] {
-  border-color: var(--fd-orchard-control-border);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-muted);
-  cursor: default;
-}
-
-.household-time-zone-form :is(select, button):focus-visible {
-  outline: 2px solid var(--fd-orchard-accent);
-  outline-offset: 2px;
+.household-time-zone-retry {
+  justify-self: start;
 }

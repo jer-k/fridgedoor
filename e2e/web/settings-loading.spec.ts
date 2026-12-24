@@ -43,7 +43,7 @@ async function householdCardsLoaded(page: Page) {
   await expect(page.getByRole("button", { name: "Edit Ada", includeHidden: true })).toBeAttached();
   await expect(
     page.getByRole("combobox", { name: "Time zone", includeHidden: true }),
-  ).toBeAttached();
+  ).toBeEnabled();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 }
 
@@ -527,3 +527,29 @@ test("shows the lower cards with the household cards when display storage is una
   expect((await frames()).waiting).toBe(0);
   await expect(page.getByText("Display storage is unavailable.").first()).toBeAttached();
 });
+
+for (const width of [320, 390, 1920]) {
+  test(`keeps the Household time zone card's height when its own read answers last at ${width}px`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    const read = await hold(page, origin, reads["household time zone"]);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${origin}/settings`);
+    await showHousehold(page).click();
+    const region = page.getByRole("region", { name: "Household time zone" });
+    const zone = region.getByRole("combobox", { name: "Time zone" });
+
+    await expect(
+      region.getByRole("status").filter({ hasText: "Loading household time zone…" }),
+    ).toHaveCount(1);
+    await expect(zone).toBeDisabled();
+    await page.evaluate(() => document.fonts.ready);
+    const height = () => region.evaluate((node) => node.getBoundingClientRect().height);
+    const loadingHeight = await height();
+
+    await read.release();
+    await expect(zone).toBeEnabled();
+    await expect.poll(height).toBe(loadingHeight);
+  });
+}

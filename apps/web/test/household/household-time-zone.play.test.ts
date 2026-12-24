@@ -15,6 +15,9 @@ const save = HtmlLocator.role("button", { name: "Save time zone" });
 
 const retry = HtmlLocator.role("button", { name: "Retry time zone" });
 
+const pick = (play: Pick<HtmlPlay.HtmlPlay<unknown, unknown, never>, "click">, name: string) =>
+  play.click(zone).pipe(Effect.andThen(play.click(HtmlLocator.role("option", { name }))));
+
 it.effect("reviews a peer version and confirms a lost response without writing again", () =>
   Effect.gen(function* () {
     const fixture = timeZoneFixture({ timeZone: null, version: 0 });
@@ -23,7 +26,7 @@ it.effect("reviews a peer version and confirms a lost response without writing a
     yield* Effect.gen(function* () {
       const play = yield* HtmlPlay.make(TimeZoneExample, {});
       const trace: Observation[] = [{ state: { version: 0 } }];
-      yield* play.change(zone, "Asia/Tokyo");
+      yield* pick(play, "Asia/Tokyo");
       trace.push({ action: "Choose", params: ["B"] });
 
       fixture.set({ timeZone: "America/Los_Angeles", version: 1 });
@@ -35,7 +38,7 @@ it.effect("reviews a peer version and confirms a lost response without writing a
       yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
       yield* play.submit(zone);
       expect(fixture.writes).toEqual([]);
-      yield* play.expect(zone).toHaveValue("Asia/Tokyo");
+      yield* play.expect(zone).toHaveText("Asia/Tokyo");
       yield* play.click(HtmlLocator.role("button", { name: "Keep my choice" }));
       trace.push({ action: "Keep" });
 
@@ -53,9 +56,9 @@ it.effect("reviews a peer version and confirms a lost response without writing a
       yield* Queue.offer(changes, "changed");
       yield* Effect.yieldNow;
       yield* TestHost.settle;
-      yield* play.expect(zone).toHaveValue("Europe/Paris");
-      yield* play.expect(HtmlLocator.role("alert")).toBeAbsent();
-      yield* play.change(zone, "");
+      yield* play.expect(zone).toHaveText("Europe/Paris");
+      yield* play.expect(Locator.text("The household time zone changed.")).toBeAbsent();
+      yield* pick(play, "Use device time zone");
       yield* play.click(save);
       expect(fixture.writes.at(-1)).toEqual({ timeZone: null, version: 3 });
     }).pipe(
@@ -80,7 +83,7 @@ it.effect("retries the first read and preserves the selected draft through a fai
       fixture.set({ timeZone: "America/Los_Angeles", version: 1 });
 
       yield* play.click(retry);
-      yield* play.change(zone, "Asia/Tokyo");
+      yield* pick(play, "Asia/Tokyo");
       fixture.set(null);
       yield* Queue.offer(changes, "changed");
       yield* Effect.yieldNow;
@@ -90,7 +93,7 @@ it.effect("retries the first read and preserves the selected draft through a fai
           Locator.text("Couldn’t refresh the household time zone. Showing the last known setting."),
         )
         .toExist();
-      yield* play.expect(zone).toHaveValue("Asia/Tokyo");
+      yield* play.expect(zone).toHaveText("Asia/Tokyo");
       yield* play.expect(save).toHaveAttribute("aria-disabled", "true");
 
       fixture.set({ timeZone: "America/Los_Angeles", version: 1 });

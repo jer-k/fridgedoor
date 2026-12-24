@@ -7,7 +7,6 @@ import { defineConfig } from "oxlint";
  */
 export const rawControlFiles = [
   "apps/web/src/allowances/allowance-settings.ts",
-  "apps/web/src/app.ts",
   "apps/web/src/calendar/calendar-settings.ts",
   "apps/web/src/calendar/event-editor.ts",
   "apps/web/src/calendar/event-preparation-editor.ts",
@@ -34,7 +33,6 @@ export const rawControlFiles = [
   "apps/web/src/display/appearance-settings.ts",
   "apps/web/src/display/today-layout-editor.ts",
   "apps/web/src/household/household-settings.ts",
-  "apps/web/src/household/household-time-zone-settings.ts",
   "apps/web/src/household/named-displays.ts",
   "apps/web/src/household/recognition-settings.ts",
   "apps/web/src/household/rewards-settings.ts",
@@ -63,7 +61,6 @@ export const rawControlFiles = [
   "apps/web/src/tasks/task-editor.ts",
   "apps/web/src/tasks/task-view-editor.ts",
   "apps/web/src/today/today-dashboard.ts",
-  "apps/web/src/weather/weather-settings.ts",
 ];
 
 /**

@@ -1034,7 +1034,7 @@ body {
   font: inherit;
 }
 
-:is(.editor-field, .event-editor-field, .event-preparation-editor, .weather-settings, .lists-form)
+:is(.editor-field, .event-editor-field, .event-preparation-editor, .lists-form)
   select:not([multiple], [size]) {
   block-size: max(2em, var(--fd-orchard-target-size));
   padding-block: 0;
@@ -1238,4 +1238,9 @@ body {
   border-radius: 0.6rem;
   background: var(--fd-orchard-surface);
   box-shadow: 0 0.25rem 0.75rem #0003;
+}
+
+.page-not-found {
+  display: grid;
+  gap: 1rem;
 }
