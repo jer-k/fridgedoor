@@ -37,7 +37,7 @@
 }
 
 .calendar-settings-name strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .calendar-settings-name .member-colour {
@@ -51,9 +51,15 @@
   color: var(--fd-orchard-muted);
 }
 
-.calendar-settings-meta,
-.calendar-settings-google p:first-child {
-  font-size: var(--fd-ui-text-caption);
+.calendar-settings
+  :is(
+    .calendar-settings-name strong,
+    .calendar-settings-details p,
+    .calendar-settings-google p,
+    .settings-card-note
+  ) {
+  font-size: var(--fd-ui-text-body);
+  line-height: normal;
 }
 
 .calendar-settings-reserve {
@@ -90,8 +96,9 @@
 
 .calendar-settings-form h3 {
   margin: 0;
-  font-size: var(--fd-ui-text-body);
-  font-weight: 600;
+  font-size: calc(1.17 * var(--fd-ui-text-body));
+  font-weight: 700;
+  line-height: normal;
   overflow-wrap: anywhere;
 }
 
@@ -122,46 +129,23 @@
   display: none;
 }
 
-.admin-page
-  .calendar-settings
-  :is(
-    .calendar-settings-name strong,
-    .calendar-settings-details p,
-    .calendar-settings-google p,
-    .settings-card-note
-  ) {
-  font-size: var(--fd-orchard-text-size);
-  line-height: normal;
-}
-
-.admin-page .calendar-settings-name strong {
-  font-weight: 700;
-}
-
-.admin-page .calendar-settings-form h3 {
-  font-size: calc(1.17 * var(--fd-orchard-text-size));
-  font-weight: 700;
-  line-height: normal;
+.calendar-settings-list ~ .calendar-settings-form {
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--fd-orchard-line);
 }
 
 @media (min-width: 80rem) {
-  .admin-page
-    .calendar-settings
+  .calendar-settings
     :is(
       .calendar-settings-name strong,
       .calendar-settings-details p,
       .calendar-settings-google p,
       .settings-card-note
     ) {
-    font-size: var(--fd-orchard-wall-text);
+    font-size: max(var(--fd-ui-text-body), var(--fd-orchard-wall-text));
   }
 
-  .admin-page .calendar-settings-form h3 {
-    font-size: calc(1.17 * var(--fd-orchard-wall-text));
+  .calendar-settings-form h3 {
+    font-size: calc(1.17 * max(var(--fd-ui-text-body), var(--fd-orchard-wall-text)));
   }
-}
-
-.calendar-settings-list ~ .calendar-settings-form {
-  padding-block-start: 0.75rem;
-  border-block-start: 1px solid var(--fd-orchard-line);
 }
