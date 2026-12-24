@@ -204,12 +204,13 @@
     margin-inline: -0.875rem;
   }
 
-  .rewards-celebration {
-    padding-inline: 0.375rem;
+  .rewards-settings > .rewards-actions > .rewards-text {
+    margin-inline: 0.875rem;
   }
 
   .rewards-celebration {
     display: grid;
     gap: 0.25rem;
+    padding-inline: 0.375rem;
   }
 }
