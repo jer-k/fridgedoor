@@ -472,7 +472,7 @@ export const IcsFeedSetupNoDeps = Html.component({
         confirming,
         noticeAlert,
         h.div
-          .class("editor-grid")
+          .class("calendar-ics-fields")
           .children(
             h.div.ref(Feed).attr("tabindex", "-1").onMount(ForwardToSelect()).children(feedField),
             ownerField,
