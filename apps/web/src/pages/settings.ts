@@ -260,15 +260,22 @@ export const SettingsPageNoDeps = Html.component({
                   props: { id: h.props.displayId, demo: mode === "demo" },
                 })
               : h.props.appearanceUnavailable &&
-                h.section
-                  .class("settings-panel")
-                  .children(
-                    h.h2("Display pairing"),
-                    mode === "demo" && h.p("Public demo. Use sample data only."),
-                    h.p(
-                      "Pairing needs browser storage. Allow site data on this device and reload.",
-                    ),
-                  )),
+                h.div.class("settings-card").children(
+                  Card(h, {
+                    title: "Display pairing",
+                    children: [
+                      mode === "demo" &&
+                        h.p
+                          .class("settings-card-note")
+                          .children("Public demo. Use sample data only."),
+                      h.p
+                        .class("settings-card-note")
+                        .children(
+                          "Pairing needs browser storage. Allow site data on this device and reload.",
+                        ),
+                    ],
+                  }),
+                )),
           h.section.class("settings-panel").children(
             h.h2("About"),
             h.p.attr("role", "status").children(

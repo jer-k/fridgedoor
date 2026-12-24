@@ -1,42 +1,3 @@
-.settings-panel.display-settings {
-  border-color: var(--fd-orchard-line);
-  border-radius: var(--fd-orchard-panel-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-}
-
-.display-settings h2 {
-  font-family: var(--fd-orchard-heading-font);
-}
-
-.display-settings :is(button, input):focus-visible {
-  outline: 3px solid var(--fd-orchard-accent);
-  outline-offset: -3px;
-}
-
-.display-settings-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-block-size: var(--fd-orchard-target-size);
-  inline-size: 100%;
-  box-sizing: border-box;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: var(--fd-orchard-control-radius);
-  background: var(--fd-orchard-surface);
-  color: var(--fd-orchard-ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.display-settings :is(button, input):disabled {
-  color: var(--fd-orchard-muted);
-  cursor: default;
-}
-
 .night-schedule-form,
 .screensaver-settings-form {
   display: grid;
@@ -46,7 +7,8 @@
 
 .night-schedule-hours,
 .screensaver-settings-timings,
-.screensaver-settings-actions {
+.screensaver-settings-actions,
+.pairing-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.75rem;
@@ -59,36 +21,25 @@
   );
 }
 
-.display-settings-switch {
-  padding-block: 0.5rem;
+.pairing-actions {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(13 * var(--fd-ui-text-body))), 1fr)
+  );
 }
 
-@container phone-shell (max-width: 16rem) {
-  .display-settings-switch {
-    gap: 0.5rem;
-    padding-inline: 0.5rem;
-  }
+.pairing-approval {
+  display: grid;
+  gap: 0.75rem;
 }
 
-.settings-panel.display-settings > p {
-  color: var(--fd-orchard-muted);
+.pairing-approval p {
+  margin: 0;
 }
 
-.settings-panel.display-settings [role="alert"] {
-  color: var(--fd-orchard-warning);
-}
-
-.pairing-settings {
-  overflow-wrap: anywhere;
-}
-
-.pairing-settings .pairing-code {
+.pairing-code {
   font-family: ui-monospace, monospace;
-  font-size: clamp(1.5rem, 7vw, 2.25rem);
+  font-size: clamp(1.5rem, 7vw, var(--fd-ui-text-title));
   letter-spacing: 0.06em;
   overflow-wrap: normal;
-}
-
-.pairing-settings .editor-button {
-  max-inline-size: 100%;
 }

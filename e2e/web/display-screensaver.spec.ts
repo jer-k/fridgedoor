@@ -805,6 +805,91 @@ test("removes private photos offline and requires fresh approval after replaceme
   expect(outgoingMediaUrls).toEqual([]);
 });
 
+test("changes private photos only for real, single presses on a button outside a permission check", async ({
+  page,
+  request,
+  context,
+  emptyHousehold: origin,
+}, info) => {
+  const { endpoint, id, version } = await configurePrivateDisplay(page, request, origin);
+  let hold: PromiseWithResolvers<void> | null = null;
+  let held = false;
+
+  await context.route(`${endpoint}/capability`, async (route) => {
+    if (hold !== null) {
+      held = true;
+      await hold.promise;
+    }
+
+    await route.fulfill({
+      headers: { "Cache-Control": "no-store" },
+      json: { id, version, enabled: true, privatePhotosAllowed: true },
+    });
+  });
+
+  await keepHouseholdChangesAlive(page);
+
+  const { approve, remove, select, recheck, localApproval } = await privatePhotoFixture(
+    page,
+    info,
+    origin,
+  );
+
+  const stillUnapproved = async () => {
+    await page.waitForTimeout(500);
+    expect(await localApproval()).toBeNull();
+    await expect(approve).toBeEnabled();
+  };
+
+  const checking = async (start: () => PromiseLike<void>) => {
+    held = false;
+    hold = Promise.withResolvers<void>();
+    await start();
+    await expect.poll(() => held).toBe(true);
+    await expect(approve).toBeDisabled();
+  };
+
+  const answer = () => {
+    hold?.resolve();
+    hold = null;
+  };
+
+  await select();
+
+  await approve.evaluate((button: HTMLElement) => button.click());
+  await stillUnapproved();
+  await remove.evaluate((button: HTMLElement) => button.click());
+  await stillUnapproved();
+
+  await checking(async () => {
+    await recheck();
+  });
+  await approve.focus();
+  await page.keyboard.down("Enter");
+  answer();
+  await expect(approve).toBeEnabled();
+  await page.keyboard.down("Enter");
+  await stillUnapproved();
+  await page.keyboard.up("Enter");
+
+  await checking(() => page.clock.runFor(11_000));
+  await approve.press("Enter");
+  await approve.press("Space");
+  await approve.click({ force: true });
+  answer();
+  await stillUnapproved();
+
+  await page.addStyleTag({ content: "[data-private-photo-action] { padding-block: 2rem }" });
+
+  for (const button of [approve, remove]) {
+    await button.locator("..").click({ position: { x: 8, y: 8 } });
+    await stillUnapproved();
+  }
+
+  await approve.click();
+  await expect.poll(localApproval).toBe(version);
+});
+
 test("removes approved photos when Settings opens during a stalled check or a disconnect", async ({
   page,
   request,
