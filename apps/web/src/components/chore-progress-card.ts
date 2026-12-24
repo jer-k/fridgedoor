@@ -139,7 +139,7 @@ export function ChoreProgressCard<M, O extends TaskOccurrence>(
     taskBoardHref !== undefined &&
     h.div
       .class("chore-progress-link")
-      .children(LinkButton(h, { label: "Open task board", href: taskBoardHref, variant: "quiet" }));
+      .children(LinkButton(h, { label: "Open task board", href: taskBoardHref }));
 
   const body = h.div.class("chore-progress-body").children(
     h.header
