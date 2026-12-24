@@ -1,0 +1,26 @@
+.first-run {
+  box-sizing: border-box;
+  max-inline-size: 42rem;
+}
+
+.first-run h2,
+.first-run p {
+  margin: 0;
+}
+
+.first-run h2 {
+  font-family: var(--fd-orchard-heading-font);
+  font-size: calc(1.5 * var(--task-font, 1rem));
+  font-weight: 610;
+  letter-spacing: var(--fd-orchard-heading-spacing);
+  overflow-wrap: anywhere;
+}
+
+.first-run p {
+  color: var(--fd-orchard-muted);
+  font-size: var(--task-font, 1rem);
+}
+
+.first-run-actions {
+  display: flex;
+}

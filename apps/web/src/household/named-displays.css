@@ -2,6 +2,18 @@
   margin-block-start: 1rem;
 }
 
+.named-display-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.named-display-panel[hidden] {
+  display: none;
+}
+
+.named-display-panel,
 .named-display-content,
 .named-display-form,
 .named-display-row {
@@ -9,46 +21,69 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   min-inline-size: 0;
-  margin-block-start: 1rem;
 }
 
 .named-display-form,
 .named-display-row {
-  margin: 0;
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--fd-orchard-line);
 }
 
-.named-displays :is(h3, h4, .editor-actions),
-.named-display-content p {
+.named-display-form .editor-actions,
+.named-display-row .editor-actions {
   margin: 0;
 }
 
-.named-displays p {
-  color: var(--fd-orchard-muted);
-}
-
-.named-displays [role="alert"] {
-  color: var(--fd-orchard-warning);
-}
-
-.named-display-idle {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  min-block-size: var(--fd-orchard-target-size);
-  cursor: pointer;
-}
-
-.named-display-idle input {
-  flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+.named-display-heading,
+.named-display-name {
   margin: 0;
-  accent-color: var(--fd-orchard-accent);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  line-height: normal;
+  font-size: 1.17em;
 }
 
-.named-displays :is(select, h3):focus-visible {
-  outline: 2px solid var(--fd-orchard-accent);
+.named-display-name {
+  font-size: var(--fd-ui-text-body);
+}
+
+[data-density="wall"] .named-display-heading {
+  font-size: var(--fd-ui-text-heading);
+}
+
+.named-display-heading:focus-visible {
+  border-radius: var(--fd-orchard-control-radius);
+  outline: 3px solid var(--fd-orchard-focus);
   outline-offset: 2px;
+}
+
+.named-display-issue {
+  display: contents;
+}
+
+.named-displays .named-display-code {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--fd-orchard-target-size);
+  margin: 0;
+  padding: calc(var(--fd-ui-spacing) * 2) calc(var(--fd-ui-spacing) * 3);
+  appearance: none;
+  border: 1px solid var(--fd-orchard-control-border);
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-surface);
+  color: var(--fd-orchard-ink);
+  font-family: var(--fd-orchard-font);
+  font-size: var(--fd-ui-text-body);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.named-displays .named-display-code:focus {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.named-displays .named-display-code:disabled {
+  opacity: 0.5;
 }

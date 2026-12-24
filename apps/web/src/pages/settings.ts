@@ -20,6 +20,8 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import webPackage from "../../package.json" with { type: "json" };
 import { Button } from "../components/ui/button.ts";
 import { Card } from "../components/ui/card.ts";
+import { LinkButton } from "../components/ui/link-button.ts";
+import { PageHeader } from "../components/ui/page-header.ts";
 import { Skeleton } from "../components/ui/skeleton.ts";
 import { AppearanceSettings } from "../display/appearance-settings.ts";
 import { DisplaySettings } from "../display/display-settings.ts";
@@ -237,37 +239,81 @@ export const SettingsPageNoDeps = Html.component({
 
     const loadingCard = () => Card(h, { children: [loadingLines] });
 
+    const note = (text: string) => h.p.class("settings-card-note").children(text);
+
+    const administrationHeading = h.h2
+      .class("settings-card-heading")
+      .ref(AdministrationHeading)
+      .attr("tabindex", "-1")
+      .children("Administration");
+
+    const accessNotes = describesAccess && [
+      mode === "protected" && note("Sign in to edit the household name, members and time zone."),
+      (mode === "protected" || mode === "demo") &&
+        note("Open household administration for guided setup. You can return at any time."),
+      mode === "misconfigured" &&
+        note("Check the server’s administrator configuration to enable household changes."),
+      mode === "demo" &&
+        note("Open public demo. Anyone can edit this household. Use sample data only."),
+      mode === "disabled" &&
+        note("Administration is off. You can still edit members and the time zone here."),
+      AsyncResult.isFailure(access) &&
+        h.p
+          .class("settings-card-note")
+          .attr("role", "alert")
+          .children("Couldn’t check administrator access. Retrying…"),
+      AsyncResult.isInitial(access) &&
+        h.p
+          .class("settings-card-note")
+          .attr("role", "status")
+          .children("Checking administrator access…"),
+    ];
+
+    const heldNote =
+      held &&
+      h.p
+        .class("settings-card-note")
+        .attr("role", "status")
+        .children("Household settings didn’t all load in time.");
+
+    const administrationLink = LinkButton(h, {
+      label: "Household administration",
+      href: AppRoute.Admin.href({
+        search: { view: h.props.boardView, density: h.props.wall ? "wall" : undefined },
+      }),
+    });
+
+    const administrationCard = Card(h, {
+      children: [
+        administrationHeading,
+        ...(accessNotes || []),
+        heldNote,
+        h.div.key("link").class("settings-card-actions").children(administrationLink),
+        held && h.div.key("show").class("settings-card-actions").children(showHousehold),
+      ],
+    });
+
+    const serverStatus = h.p
+      .class("settings-card-note")
+      .attr("role", "status")
+      .children(
+        AsyncResult.match(h.queries.health, {
+          onInitial: () => "Connecting…",
+          onFailure: () => "Server unavailable",
+          onSuccess: ({ value }) => `Connected · ${value.database}`,
+        }),
+      );
+
+    const aboutCard = Card(h, {
+      title: "About",
+      children: [serverStatus, note(`App version ${webPackage.version}`)],
+    });
+
+    const header = PageHeader(h, { title: "Settings" });
+
     return page.children(
-      h.h1("Settings"),
-      h.section.class("settings-panel").children(
-        h.h2.ref(AdministrationHeading).attr("tabindex", "-1").children("Administration"),
-        describesAccess && [
-          mode === "protected" && h.p("Sign in to edit the household name, members and time zone."),
-          (mode === "protected" || mode === "demo") &&
-            h.p("Open household administration for guided setup. You can return at any time."),
-          mode === "misconfigured" &&
-            h.p("Check the server’s administrator configuration to enable household changes."),
-          mode === "demo" &&
-            h.p("Open public demo. Anyone can edit this household. Use sample data only."),
-          mode === "disabled" &&
-            h.p("Administration is off. You can still edit members and the time zone here."),
-          AsyncResult.isFailure(access) &&
-            h.p.attr("role", "alert").children("Couldn’t check administrator access. Retrying…"),
-          AsyncResult.isInitial(access) &&
-            h.p.attr("role", "status").children("Checking administrator access…"),
-        ],
-        held && h.p.attr("role", "status").children("Household settings didn’t all load in time."),
-        h.a
-          .class("editor-button admin-link")
-          .attr(
-            "href",
-            AppRoute.Admin.href({
-              search: { view: h.props.boardView, density: h.props.wall ? "wall" : undefined },
-            }),
-          )
-          .children("Household administration"),
-        held && h.div.class("settings-show-household").children(showHousehold),
-      ),
+      h.div.class("settings-header").children(header),
+      h.div.class("settings-card").children(administrationCard),
       localEditors &&
         h.div
           .key("household-cards")
@@ -355,17 +401,7 @@ export const SettingsPageNoDeps = Html.component({
                     ],
                   }),
                 )),
-          h.section.class("settings-panel").children(
-            h.h2("About"),
-            h.p.attr("role", "status").children(
-              AsyncResult.match(h.queries.health, {
-                onInitial: () => "Connecting…",
-                onFailure: () => "Server unavailable",
-                onSuccess: ({ value }) => `Connected · ${value.database}`,
-              }),
-            ),
-            h.p(`App version ${webPackage.version}`),
-          ),
+          h.div.class("settings-card").children(aboutCard),
         ),
       !showsLowerCards &&
         h.div
