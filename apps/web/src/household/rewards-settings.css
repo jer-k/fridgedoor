@@ -175,6 +175,12 @@
   }
 }
 
+@media (width >= 40rem) {
+  .rewards-review {
+    min-block-size: min(18em - 11rem, 100dvh - 16rem);
+  }
+}
+
 @container (width < 28em) {
   .rewards-main-action {
     flex-basis: 100%;
