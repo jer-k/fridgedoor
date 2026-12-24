@@ -1,12 +1,16 @@
 import { shownReadValue } from "#domain/read-outage";
 import { reportReadOutage } from "#components/read-outage-notice";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Card } from "#components/ui/card";
+import { Progress } from "#components/ui/progress";
 import { readWaiting } from "#queries/retry-failed-read";
 import { GetMemberRewards, ListRewards } from "#queries/rewards";
 import type { MemberRewards } from "@fridgedoor/domain/rewards";
 import { Id } from "@fridgedoor/domain/shared";
 import { Effect, Layer, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { RewardsApi } from "../services/api.ts";
 import { HouseholdConnection } from "../services/household-changes.ts";
@@ -242,22 +246,36 @@ export const RewardsProgressNoDeps = Html.component({
     const catalogId = h.id("rewards-catalog");
     const heading = mode === "routine" ? h.h3 : h.h2;
 
-    const retry = (area: typeof RetryArea.Type, label: string) =>
-      h.div(
-        h.p
-          .attr("role", "alert")
-          .children(
-            area === "catalog" ? "Couldn’t load available rewards." : "Couldn’t check your stars.",
-          ),
-        h.button
-          .class("editor-button")
-          .attrs({ type: "button", "aria-disabled": retrying !== null ? "true" : undefined })
-          .on("focus", Message.FocusedRetry({ area }))
-          .on("blur", Message.BlurredRetry({ area }))
-          .on("click", Message.ClickedRetry({ area }))
-          .children(label),
-        retrying === area && h.p.attr("role", "status").children("Refreshing rewards…"),
+    const retry = (area: typeof RetryArea.Type, label: string) => {
+      const button = Button(h, {
+        label,
+        disabled: retrying !== null && retrying !== area,
+        pending: retrying === area,
+        onPress: Message.ClickedRetry({ area }),
+      });
+
+      const action = View.build(
+        h.div
+          .on("focusin", Message.FocusedRetry({ area }))
+          .on("focusout", Message.BlurredRetry({ area })),
+        [button],
       );
+
+      const alert = Alert(h, {
+        tone: "danger",
+        live: true,
+        message:
+          area === "catalog" ? "Couldn’t load available rewards." : "Couldn’t check your stars.",
+      });
+
+      return h.div
+        .class("rewards-progress-retry")
+        .children(
+          alert,
+          action,
+          retrying === area && h.p.attr("role", "status").children("Refreshing rewards…"),
+        );
+    };
 
     const refreshing = (label: string) => h.p.class("rewards-progress-refreshing").children(label);
 
@@ -324,12 +342,13 @@ export const RewardsProgressNoDeps = Html.component({
                     goal.reward.archived
                       ? h.p("This reward is no longer available.")
                       : [
-                          h.progress.attrs({
-                            "aria-label": "Stars toward your reward goal",
-                            max: String(goal.reward.starCost),
-                            value: String(
-                              Math.min(account.balance.available, goal.reward.starCost),
-                            ),
+                          Progress(h, {
+                            key: "rewards-goal",
+                            label: "Stars toward your reward goal",
+                            labelHidden: true,
+                            value: Math.min(account.balance.available, goal.reward.starCost),
+                            max: goal.reward.starCost,
+                            valueText: `${Math.min(account.balance.available, goal.reward.starCost)} of ${stars(goal.reward.starCost)}`,
                           }),
                           reached
                             ? h.p
@@ -347,41 +366,46 @@ export const RewardsProgressNoDeps = Html.component({
         );
     };
 
-    return h.section
-      .class("rewards-progress", mode === "today" && "today-rewards-progress")
-      .attrs({ "aria-labelledby": headingId, "data-density": density })
-      .children(
-        reportReadOutage(h, [
-          ...(account !== undefined ? [accountRead] : []),
-          ...(memberId !== null && mode === "routine" && browsing ? [catalogRead] : []),
-        ]),
-        heading
-          .ref(ProgressHeading)
-          .attrs({ id: headingId, tabindex: "-1" })
-          .children("Rewards progress"),
-        progress(),
-        mode === "routine" &&
-          h.div.class("rewards-progress-browse").children(
-            h.button
-              .class("editor-button")
-              .ref(BrowseCatalog)
-              .attrs({
-                type: "button",
-                "aria-expanded": browsing ? "true" : "false",
-                "aria-controls": catalogId,
-              })
-              .on("click", Message.ToggledCatalog())
-              .children(browsing ? "Hide rewards" : "Browse rewards"),
+    const toggle = Button(h, {
+      label: browsing ? "Hide rewards" : "Browse rewards",
+      ref: BrowseCatalog,
+      expanded: browsing,
+      controls: catalogId,
+      onPress: Message.ToggledCatalog(),
+    });
+
+    const body = h.div.class("rewards-progress-body").children(
+      reportReadOutage(h, [
+        ...(account !== undefined ? [accountRead] : []),
+        ...(memberId !== null && mode === "routine" && browsing ? [catalogRead] : []),
+      ]),
+      heading
+        .ref(ProgressHeading)
+        .attrs({ id: headingId, tabindex: "-1" })
+        .children("Rewards progress"),
+      progress(),
+      mode === "routine" &&
+        h.div
+          .class("rewards-progress-browse")
+          .children(
+            h.div.class("rewards-progress-toggle").children(toggle),
             h.div
               .attrs({ id: catalogId, hidden: browsing ? undefined : "" })
               .children(browsing && catalog()),
           ),
-        mode === "routine" &&
-          h.p
-            .class("rewards-progress-announcement")
-            .attr("role", "status")
-            .children(showCelebration && goal != null ? `Goal reached! ${goal.reward.name}` : null),
-      );
+      mode === "routine" &&
+        h.p
+          .class("rewards-progress-announcement")
+          .attr("role", "status")
+          .children(showCelebration && goal != null ? `Goal reached! ${goal.reward.name}` : null),
+    );
+
+    const card = Card(h, { children: [body] });
+
+    return h.section
+      .class("rewards-progress")
+      .attrs({ "aria-labelledby": headingId, "data-density": density })
+      .children(card);
   },
 });
 

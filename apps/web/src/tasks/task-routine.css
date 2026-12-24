@@ -48,7 +48,6 @@
 
 .routine-panel .rewards-progress {
   margin-block-start: 0.75rem;
-  padding-inline: clamp(0.3em, 50% - 3em, 0.85em);
 }
 
 .routine-progress {
@@ -101,11 +100,6 @@
   margin-block-start: 0.75rem;
 }
 
-.routine-panel .rewards-progress button:is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.65;
-  cursor: default;
-}
-
 .routine-next {
   padding-inline: 0.8em;
   border-inline-start: 3px solid var(--fd-orchard-line);
@@ -113,8 +107,4 @@
 
 .routine-next p {
   margin: 0;
-}
-
-.routine-panel .rewards-progress [role="alert"] {
-  color: var(--fd-orchard-warning);
 }

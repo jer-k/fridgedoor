@@ -25,7 +25,11 @@ it.effect("celebrates a live goal crossing once and keeps an already reached goa
   Effect.gen(function* () {
     const scene = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
     scene.loaded("account", progressAccount);
-    scene.expect(progress).toHaveAttributes({ value: "2", max: "5" });
+    scene.expect(progress).toHaveAttributes({
+      "aria-valuenow": "2",
+      "aria-valuemax": "5",
+      "aria-valuetext": "2 of 5 stars",
+    });
     scene.expect(Locator.text("3 stars to go")).toExist();
     scene.loaded("account", progressAccount, { waiting: true });
     scene.expect(progress).toBeAbsent();
@@ -70,7 +74,7 @@ it.effect("shows archived goals and shortfalls while browsing only active catalo
       balance: { ...progressAccount.balance, earned: 1, available: 0, shortfall: 1 },
       goal: { reward: longReward, starsToGo: 6 },
     });
-    scene.expect(progress).toHaveAttribute("value", "0");
+    scene.expect(progress).toHaveAttribute("aria-valuenow", "0");
     scene.expect(Locator.text("6 stars to go")).toExist();
 
     scene.click(browse).loaded("catalog", [longReward, retiredReward]);
@@ -94,7 +98,7 @@ it.effect(
       const scene = yield* HtmlScene.make(RewardsProgressNoDeps, routine);
       scene.loaded("account", progressAccount);
       scene.loadFailed("account", new RewardsReadFailed());
-      scene.expect(progress).toHaveAttribute("value", "2");
+      scene.expect(progress).toHaveAttribute("aria-valuenow", "2");
       scene.expect(HtmlLocator.role("button", { name: "Refresh rewards" })).toBeAbsent();
 
       scene.loaded("account", reachedAccount);
@@ -126,7 +130,7 @@ it.effect("keeps the balance available while offline and keeps Today read-only a
     scene.expect(browse).toBeAbsent();
 
     scene.connectivity(false);
-    scene.expect(progress).toHaveAttribute("value", "2");
+    scene.expect(progress).toHaveAttribute("aria-valuenow", "2");
     scene.connectivity(true);
     scene.loaded("account", reachedAccount);
     scene.expect(goalReached).toExist();
