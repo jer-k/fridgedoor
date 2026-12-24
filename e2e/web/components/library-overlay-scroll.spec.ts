@@ -52,6 +52,26 @@ const scrolled = (scroller: Locator) => expect.poll(() => scroller.evaluate((n) 
 const fromEnd = (scroller: Locator) =>
   expect.poll(() => scroller.evaluate((n) => n.scrollHeight - n.clientHeight - n.scrollTop));
 
+/** Waits until the scroll position has stayed the same for ten frames in a row. */
+const scrollStopped = (scroller: Locator) =>
+  scroller.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let last = n.scrollTop;
+        let still = 0;
+
+        const sample = () => {
+          still = n.scrollTop === last ? still + 1 : 0;
+          last = n.scrollTop;
+
+          if (still === 10) resolve();
+          else requestAnimationFrame(sample);
+        };
+
+        requestAnimationFrame(sample);
+      }),
+  );
+
 /** Tabs until the content has focus. */
 const tabTo = async (page: Page, target: Locator) => {
   await expect(target).toHaveAttribute("tabindex", "0");
@@ -85,6 +105,7 @@ for (const panel of panels) {
     for (const key of ["ArrowDown", "PageDown", "Space"]) {
       await page.keyboard.press(key);
       await scrolled(body).toBeGreaterThan(0);
+      await scrollStopped(body);
       await page.keyboard.press("Home");
       await scrolled(body).toBe(0);
     }
@@ -97,6 +118,7 @@ for (const panel of panels) {
       await fromEnd(body).toBeLessThan(1);
       await page.keyboard.press(back);
       await fromEnd(body).toBeGreaterThan(0);
+      await scrollStopped(body);
     }
 
     await page.keyboard.press("Tab");
