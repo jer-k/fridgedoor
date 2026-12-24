@@ -431,3 +431,22 @@ test("shows the selected snapshot when template names match", async ({
   await expect(await request.get(`${templatesUrl}/Boots`)).toBeOK();
   expect((await request.get(`${templatesUrl}/Coats`)).status()).toBe(404);
 });
+
+test("heads the page with the library's title beside its actions", async ({
+  page,
+  emptyHousehold,
+}) => {
+  const heading = page.getByRole("heading", { name: "Lists", level: 1, exact: true });
+  const actions = page.getByRole("button", { name: /^(?:New list|Templates)$/u });
+
+  for (const [query, width, size] of [
+    ["", 390, "36px"],
+    ["?density=wall", 1280, "48px"],
+    ["?density=wall", 1920, "61px"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${emptyHousehold}/lists${query}`);
+    await expect(heading).toHaveCSS("font-size", size);
+    await expect(actions).toHaveText(["New list", "Templates"]);
+  }
+});
