@@ -503,8 +503,10 @@ test.describe("Meals planner", () => {
     const plan = page.getByRole("dialog", { name: `Dinner for ${label}` });
 
     const dinnerType = plan.getByRole("combobox", { name: "Dinner type" });
-    await dinnerType.selectOption({ label: "Bean tacos" });
     expect((await dinnerType.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    await dinnerType.tap();
+    await page.getByRole("option", { name: "Bean tacos", exact: true }).tap();
+    await expect(dinnerType).toHaveText("Bean tacos");
     await plan.getByRole("button", { name: "Save dinner" }).tap();
     await expect(slot.getByText("Bean tacos")).toBeVisible();
     const sundayUrl = `${emptyHousehold}/api/dinners/${date}`;
@@ -646,7 +648,9 @@ test.describe("Meals planner", () => {
     await view.press("Enter");
     const reader = page.getByRole("dialog", { name, exact: true });
 
-    await expect(reader.locator(".recipe-reader-actions")).toHaveCSS("margin-bottom", "16px");
+    await expect(reader.getByRole("button", { name: "Close", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
     await reader.getByRole("button", { name: "Close", exact: true }).press("Enter");
     await expect(reader).toBeHidden();
     await expect(view).toBeFocused();
@@ -696,7 +700,7 @@ test.describe("Meals planner", () => {
     await expect(save).toBeHidden();
     await expect(review).toHaveAttribute("type", "submit");
     await expect(review).toHaveCSS("min-height", "56px");
-    await expect(review).not.toBeInViewport();
+    await expect(review).toBeInViewport({ ratio: 1 });
     await editor.getByRole("button", { name: "Add step", exact: true }).press("Tab");
     await expect(editor.getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.keyboard.press("Tab");

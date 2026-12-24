@@ -116,6 +116,7 @@ it.effect(
         .expectNone()
         .send(Message.KeptRecipeDraft())
         .resolve(HtmlCommand.Focus, { found: true })
+        .resolve(HtmlCommand.ScrollIntoView, { found: true })
         .send(Message.RetriedDinnerWrite())
         .expectExact(SaveDinnerWrite)
         .check(({ pending }) => expect(pending[0]?.command.args).toEqual(expected))
@@ -161,7 +162,8 @@ it.effect("reviews only a settled recipe revision and rebases untouched fields b
       .send(Message.ReviewedRecipeChange({ version: updatedBeanTacos.version, keepEdits: true }))
       .expectNone()
       .send(Message.ReviewedRecipeChange({ version: latest.version, keepEdits: true }))
-      .resolve(HtmlCommand.Focus, { found: true });
+      .resolve(HtmlCommand.Focus, { found: true })
+      .resolve(HtmlCommand.ScrollIntoView, { found: true });
 
     expect(story.model.draft).toMatchObject({
       recipe: {
@@ -215,7 +217,8 @@ it.effect(
 
       story
         .send(Message.ReviewedRecipeChange({ version: updatedBeanTacos.version, keepEdits: false }))
-        .resolve(HtmlCommand.Focus, { found: true });
+        .resolve(HtmlCommand.Focus, { found: true })
+        .resolve(HtmlCommand.ScrollIntoView, { found: true });
 
       expect(story.model.draft).toMatchObject({
         recipe: {
@@ -321,6 +324,7 @@ it.effect("rebases only edits made after a lost create and a peer update", () =>
       .send(changedField("portions", "2"))
       .send(Message.ReviewedRecipeChange({ version: updatedBeanTacos.version, keepEdits: true }))
       .resolve(HtmlCommand.Focus, { found: true })
+      .resolve(HtmlCommand.ScrollIntoView, { found: true })
       .send(Message.SubmittedDinnerEditor())
       .expectExact(SaveDinnerWrite)
       .check(({ pending }) =>

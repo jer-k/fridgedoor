@@ -125,8 +125,10 @@ test("reviews pantry exclusions and exact matches by keyboard at 320px", async (
         buttons.map((button) => {
           const box = button.getBoundingClientRect();
           const label = document.createRange();
-          label.selectNodeContents(button);
-          const title = button.previousElementSibling!.getBoundingClientRect();
+          label.selectNodeContents(
+            document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode()!,
+          );
+          const title = button.parentElement!.previousElementSibling!.getBoundingClientRect();
 
           return {
             x: box.x,

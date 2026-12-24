@@ -1,4 +1,7 @@
 import { SectionHeader } from "#components/section-header";
+import { Button } from "#components/ui/button";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
 import type { Meal } from "@fridgedoor/domain/dinners";
 import type { Html } from "effect/ui/html";
 import { MealsMessage as Message } from "./meal-draft.ts";
@@ -31,23 +34,32 @@ function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat) {
   const steps = meal.instructions?.length ?? 0;
   const count = meal.ingredients.length;
 
+  const edit = Button(h, {
+    label: "Edit meal",
+    accessibleLabel: `Edit meal ${meal.name}`,
+    id: editId,
+    opensDialog: true,
+    controls: mealEditorId(h),
+    onPress: Message.OpenedMealEditor({ meal, triggerId: editId }),
+  });
+
+  const view = Button(h, {
+    label: "View recipe",
+    accessibleLabel: `View recipe for ${meal.name}`,
+    variant: "primary",
+    id: triggerId,
+    opensDialog: true,
+    controls: mealEditorId(h),
+    onPress: Message.OpenedRecipe({ mealId: meal.id, triggerId }),
+  });
+
   return h.li
     .key(meal.id)
     .class("recipe-card")
     .children(
-      h.div.class("recipe-card-heading").children(
-        h.h3(meal.name),
-        h.button
-          .class("editor-button")
-          .attrs({
-            id: editId,
-            "aria-label": `Edit meal ${meal.name}`,
-            "aria-haspopup": "dialog",
-            "aria-controls": mealEditorId(h),
-          })
-          .on("click", Message.OpenedMealEditor({ meal, triggerId: editId }))
-          .children("Edit meal"),
-      ),
+      h.div
+        .class("recipe-card-heading")
+        .children(h.h3(meal.name), h.div.class("recipe-card-edit").children(edit)),
       (meal.prepMinutes !== undefined || meal.portions !== undefined) &&
         h.ul
           .class("recipe-card-meta")
@@ -65,37 +77,31 @@ function Card(h: Html.H<Message>, meal: Meal, number: Intl.NumberFormat) {
           `${number.format(count)} ${count === 1 ? "ingredient" : "ingredients"}`,
           steps > 0 && ` · ${number.format(steps)} ${steps === 1 ? "step" : "steps"}`,
         ),
-      h.div.class("recipe-card-actions").children(
-        h.button
-          .class("editor-button editor-primary")
-          .attrs({
-            id: triggerId,
-            "aria-label": `View recipe for ${meal.name}`,
-            "aria-haspopup": "dialog",
-            "aria-controls": mealEditorId(h),
-          })
-          .on("click", Message.OpenedRecipe({ mealId: meal.id, triggerId }))
-          .children("View recipe"),
-      ),
+      h.div.class("recipe-card-actions").children(view),
     );
 }
 
 export function RecipeLibraryHeader(h: Html.H<Message>) {
   const triggerId = mealLibraryTriggerId(h);
 
+  const button = Button(h, {
+    label: "New meal",
+    variant: "primary",
+    id: triggerId,
+    opensDialog: true,
+    controls: mealEditorId(h),
+  });
+
+  const add = h.div
+    .class("recipe-new-meal")
+    .on("click", () => Message.OpenedNewMeal({ mealId: newMealId(), triggerId }))
+    .children(button);
+
   return SectionHeader(h, {
     level: 2,
     title: "Saved meals",
     headingId: h.id("meals-library-heading"),
-    action: h.button
-      .class("editor-button editor-primary")
-      .attrs({
-        id: triggerId,
-        "aria-haspopup": "dialog",
-        "aria-controls": mealEditorId(h),
-      })
-      .on("click", () => Message.OpenedNewMeal({ mealId: newMealId(), triggerId }))
-      .children("New meal"),
+    action: add,
   });
 }
 
@@ -145,15 +151,22 @@ export function RecipeLibrary(
 }
 
 export function RecipeSearch(h: Html.H<Message>, search: string) {
-  return h.label
+  return h.div
     .key("recipe-search")
-    .class("editor-field recipe-search")
+    .class("recipe-search")
     .children(
-      "Search recipes",
-      h.input
-        .attrs({ type: "search", placeholder: "Name or ingredient" })
-        .value(search)
-        .on("input", ({ value }) => Message.SearchedRecipes({ search: value })),
+      Field(h, {
+        key: "recipe-search",
+        label: "Search recipes",
+        control: (field) =>
+          Input(h, {
+            field,
+            kind: "search",
+            value: search,
+            placeholder: "Name or ingredient",
+            onInput: (search) => Message.SearchedRecipes({ search }),
+          }),
+      }),
     );
 }
 

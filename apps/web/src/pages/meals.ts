@@ -5,7 +5,6 @@ import { Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { Meal, type DinnerDay } from "@fridgedoor/domain/dinners";
 import { GetDinnerDay, GetMeal, ListDinnerDays, ListMeals } from "#queries/dinners";
 import { DateNavigator } from "#components/date-navigator";
-import { EditorDialogHeading } from "#components/editor-dialog";
 import { SectionHeader } from "#components/section-header";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -39,6 +38,7 @@ import {
   DinnerConflictPanel,
   DinnerName,
   MealEditor,
+  MealPanel,
   MealWriteFailure,
   RecipeConflictPanel,
 } from "../meals/meal-editor.ts";
@@ -132,6 +132,13 @@ function currentResource<A, E>(result: AsyncResult.AsyncResult<A, E>) {
 }
 
 type Message = typeof Message.Type;
+
+const focusMealPanel = HtmlCommand.focus(MealPanel, () => Component.noop);
+
+/** Scrolls the dialog's content back to its top, under the title, as a focused heading did. */
+const showMealPanelTop = HtmlCommand.scrollIntoView(MealPanel, () => Component.noop, {
+  block: "start",
+});
 
 function dinnerEditorTriggerId(h: Html.H<Message>, date: string) {
   return h.id(`edit-dinner-${date}`);
@@ -393,7 +400,7 @@ export const MealsPageNoDeps = Html.component({
       return meal === undefined
         ? $.model
         : $.evolve({ reading: null, draft: draftMeal(meal.id, reading.triggerId, meal) }).run(
-            HtmlCommand.focus(EditorDialogHeading, () => Component.noop),
+            focusMealPanel,
           );
     },
     OpenedNewMeal: ($, { mealId, triggerId }) =>
@@ -491,7 +498,9 @@ export const MealsPageNoDeps = Html.component({
         draft: { ...draft, mealId, recipe: { ...draft.recipe, base: null } },
         attempt: null,
         recipeConflict: null,
-      }).run(HtmlCommand.focus(EditorDialogHeading, () => Component.noop));
+      })
+        .run(focusMealPanel)
+        .run(showMealPanelTop);
     },
     SubmittedDinnerEditor: ($) => {
       const { draft, attempt, discarding, recipeConflict } = $.model;
@@ -602,12 +611,12 @@ export const MealsPageNoDeps = Html.component({
         attempt: null,
         recipeConflict: null,
         invalid: $.model.invalid && validateRecipe(recipe).details === undefined,
-      }).run(HtmlCommand.focus(EditorDialogHeading, () => Component.noop));
+      })
+        .run(focusMealPanel)
+        .run(showMealPanelTop);
     },
     KeptRecipeDraft: ($) =>
-      $.evolve({ discarding: false }).run(
-        HtmlCommand.focus(EditorDialogHeading, () => Component.noop),
-      ),
+      $.evolve({ discarding: false }).run(focusMealPanel).run(showMealPanelTop),
     DiscardedRecipeDraft: ($) =>
       $.model.discarding
         ? $.evolve({
@@ -624,9 +633,7 @@ export const MealsPageNoDeps = Html.component({
       if (attempt?.status === "saving") return $.model;
 
       if (discarding)
-        return $.evolve({ discarding: false }).run(
-          HtmlCommand.focus(EditorDialogHeading, () => Component.noop),
-        );
+        return $.evolve({ discarding: false }).run(focusMealPanel).run(showMealPanelTop);
 
       if (
         MealDraft.guards.Meal(draft) &&
@@ -763,7 +770,6 @@ export const MealsPageNoDeps = Html.component({
           discarding,
           meals: mealList,
           locale,
-          density,
           triggerId: editorTrigger,
           reading:
             reading === null

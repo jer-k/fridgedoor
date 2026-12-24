@@ -62,13 +62,8 @@
   font-weight: 625;
 }
 
-.meals-page .editor-button,
-.meals-editor .editor-button {
+.meals-page .editor-button {
   min-inline-size: var(--fd-orchard-target-size);
-  min-block-size: var(--fd-orchard-target-size);
-}
-
-.meals-editor .editor-field :is(input, select, textarea) {
   min-block-size: var(--fd-orchard-target-size);
 }
 
@@ -79,47 +74,6 @@
 
 .meals-day-button {
   padding-inline: 0.4rem;
-}
-
-.meals-editor {
-  font-size: var(--fd-orchard-text-size);
-  overflow-wrap: anywhere;
-}
-
-.meals-editor .editor-field span {
-  color: var(--fd-orchard-muted);
-}
-
-.meals-editor .editor-field .editor-error {
-  color: var(--fd-orchard-warning);
-}
-
-.meals-editor textarea {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid var(--fd-orchard-control-border);
-  border-radius: 0.5rem;
-  background: var(--fd-orchard-canvas);
-  color: var(--fd-orchard-ink);
-  font: inherit;
-  resize: vertical;
-}
-
-.meals-editor textarea:focus-visible {
-  outline: 2px solid var(--fd-orchard-focus);
-  outline-offset: 2px;
-}
-
-.meals-conflict {
-  margin-block-start: 0.75rem;
-  border-inline-start: 3px solid var(--fd-orchard-warning);
-  padding-inline-start: 0.75rem;
-}
-
-.meals-conflict li {
-  white-space: pre-wrap;
 }
 
 @media (min-width: 72rem) {
