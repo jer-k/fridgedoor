@@ -2,13 +2,14 @@ import { ListId, ListName } from "@fridgedoor/domain/lists";
 import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
+import { Command, Component, Head, Router, Subscription, UiSchema, View } from "effect/ui";
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
 import { Alert } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Card } from "#components/ui/card";
 import { Field } from "#components/ui/field";
 import { Input } from "#components/ui/input";
+import { PageHeader } from "#components/ui/page-header";
 import { ListTemplatesDialog } from "../lists/list-templates-dialog.ts";
 import { EmptyLists, invalidListName, SharedListPanel } from "../lists/shared-list-panel.ts";
 import { ListTemplates } from "../queries/list-templates.ts";
@@ -261,17 +262,20 @@ export const ListsPageNoDeps = Html.component({
       action: retryLists,
     });
 
+    const templates = ListTemplatesDialog(h, {
+      props: { source: lists.find(({ id }) => id === selected) ?? null },
+      onEmit: { CreatedList: Message.CreatedListFromTemplate },
+    });
+
+    const templatesAction = View.build(h.div, [templates]);
+
+    const header = PageHeader(h, {
+      title: "Lists",
+      actions: [draft === null ? newListButton : null, templatesAction],
+    });
+
     return page.children(
-      h.header.class("lists-page-header").children(
-        h.h1("Lists"),
-        h.div.class("lists-actions lists-header-actions").children(
-          draft === null ? newListButton : null,
-          ListTemplatesDialog(h, {
-            props: { source: lists.find(({ id }) => id === selected) ?? null },
-            onEmit: { CreatedList: Message.CreatedListFromTemplate },
-          }),
-        ),
-      ),
+      header,
       disconnected || !online
         ? h.p
             .attr("role", "status")
