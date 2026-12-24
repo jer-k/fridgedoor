@@ -9,7 +9,7 @@ import { numberInputExamples, NumberInputExample } from "./number-input.cases.ts
 
 const box = (name: string) => HtmlLocator.role("textbox", { name });
 
-const increase = HtmlLocator.role("button", { name: "Increase" });
+const button = (name: string) => HtmlLocator.role("button", { name });
 
 const closedApi = <M>(h: Html.H<M>, field: FieldControl, onChange: (value: number | null) => M) => {
   const options = { field, value: null, onChange };
@@ -71,8 +71,41 @@ describe("NumberInput", () => {
       scene
         .expect(box("Minutes"))
         .toBeDisabled()
-        .expect(increase)
+        .expect(button("Increase Minutes"))
         .toHaveAttribute("aria-disabled", "true");
+    }),
+  );
+
+  it.effect("names its buttons for the label alone, not Optional, the hint or the error", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(NumberInputExample, {
+        label: "Sam's stars",
+        optional: true,
+        hint: "Every 3 days",
+        error: "Too often",
+      });
+
+      scene
+        .expect(button("Decrease Sam's stars"))
+        .toExist()
+        .expect(button("Increase Sam's stars"))
+        .toExist();
+    }),
+  );
+
+  it.effect("gives the buttons of two fields distinct names", () =>
+    Effect.gen(function* () {
+      const scene = yield* HtmlScene.make(NumberInputExample, numberInputExamples.pair.props);
+
+      scene
+        .expect(button("Decrease Minutes"))
+        .toExist()
+        .expect(button("Increase Minutes"))
+        .toExist()
+        .expect(button("Decrease Seconds"))
+        .toExist()
+        .expect(button("Increase Seconds"))
+        .toExist();
     }),
   );
 });

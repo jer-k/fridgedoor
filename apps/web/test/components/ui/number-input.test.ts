@@ -34,8 +34,11 @@ const mount = Effect.fnUntraced(function* (props: {
   const input = container.querySelector<HTMLInputElement>("input[type='text']");
   assert.isNotNull(input);
 
-  const button = (name: string) => {
-    const found = container.querySelector<HTMLButtonElement>(`button[aria-label='${name}']`);
+  const button = (name: "Decrease" | "Increase") => {
+    const found = container.querySelector<HTMLButtonElement>(
+      `button[aria-label='${name} Minutes']`,
+    );
+
     assert.isNotNull(found);
 
     return found;

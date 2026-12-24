@@ -46,7 +46,8 @@ export interface NumberInputOptions<M> {
 /**
  * A box for a small whole number, such as minutes, stars or "every 3 days",
  * with buttons that step it where there is no keyboard. Holding a button
- * repeats. Draw it as a `Field`'s control:
+ * repeats. The buttons are named for the field, with its label as written, as
+ * in "Increase Minutes". Draw it as a `Field`'s control:
  * `Field(h, { key, label, control: (field) => NumberInput(h, { field, value, onChange }) })`.
  */
 export const NumberInput = <M>(h: Html.H<M>, options: NumberInputOptions<M>): View.Node<M> => {
@@ -75,17 +76,21 @@ export const NumberInput = <M>(h: Html.H<M>, options: NumberInputOptions<M>): Vi
         part: typeof parts.decrement,
         side: keyof typeof controlButtonClasses,
         icon: IconGlyph,
-      ) =>
-        View.build(part({ element: h.button.class(controlButtonClasses[side]) }), [
-          Icon(h, { icon, size: 1.25 }),
-        ]);
+        verb: "Decrease" | "Increase",
+      ) => {
+        const element = h.button
+          .class(controlButtonClasses[side])
+          .attr("aria-label", `${verb} ${field.label}`);
+
+        return View.build(part({ element }), [Icon(h, { icon, size: 1.25 })]);
+      };
 
       const input = View.build(parts.input(field.part(h.input.class(classes))), []);
 
       return View.build(parts.root(h.div.class("relative grid w-full min-w-0 grid-cols-1")), [
-        button(parts.decrement, "start", minus),
+        button(parts.decrement, "start", minus, "Decrease"),
         input,
-        button(parts.increment, "end", plus),
+        button(parts.increment, "end", plus, "Increase"),
       ]);
     },
   });
