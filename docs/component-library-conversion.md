@@ -42,8 +42,8 @@ rules select by element, so they can reach library elements:
 - `household/named-displays.css`: `.named-display-content p`, `.named-displays p`, `.named-display-idle input`, `.named-displays :is(select, h3):focus-visible`
 - `household/rewards-settings.css`: `.rewards-settings .editor-field :is(input, select)`, `.rewards-settings :is(button, input, select):focus-visible`, `.rewards-settings :is(h3, h4, p, dl, dd, ol, ul)`, `.rewards-celebration > span`, `:is(.rewards-settings, .rewards-confirm) h2`
 - `lists/lists.css`: `.lists-page :is(h1, h2)`, `.lists-page h1`, `.lists-page h2`, `.lists-page p`, `.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"])`, `.lists-aisle h3`, `.lists-shopping :is(p, li, label)`
-- `meals/meals.css`: `.meals-day h3`, `.meals-day p`, `.meals-editor .editor-field :is(input, select, textarea)`, `.meals-editor .editor-field span`, `.meals-editor textarea`, `.meals-editor textarea:focus-visible`
-- `meals/recipes.css`: `.meals-library-panel .recipe-search input`, `.recipe-card h3`, `.meals-library-panel :is(button, input):focus-visible`, `.recipe-panel > h2`, `.recipe-content h3`, `.recipe-content h4`, `.recipe-panel .editor-field label`, `.recipe-panel legend`, `.recipe-step-fields > button`
+- `meals/meals.css`: `.meals-day h3`, `.meals-day p`
+- `meals/recipes.css`: `.recipe-card h3`, `.meals-read-error button:focus-visible`, `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`, `.meals-review :is(h3, p)`, `.recipe-content :is(h3, h4, p)`, `.recipe-step-fields legend`
 - `meals/weekly-groceries.css`: `.weekly-groceries .weekly-groceries-header h2`, `.weekly-groceries .weekly-groceries-header p`, `.weekly-groceries h3`, `.weekly-groceries h4`, `.weekly-groceries-line-actions input`, `.weekly-groceries-footer p`, `.weekly-groceries-footer > p`
 - `pages/settings.css`: `.admin-page h1`, `.admin-page :is(input, button):focus-visible`, `.admin-page button:is(:disabled, [aria-disabled="true"])`, `.setup-choice span`, `.setup-choice span + span`
 - `reminders/reminders.css`: `.reminder-toggle input`

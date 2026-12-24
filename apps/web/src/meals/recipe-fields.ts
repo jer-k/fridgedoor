@@ -1,7 +1,12 @@
+import { Button } from "#components/ui/button";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { Textarea } from "#components/ui/textarea";
 import { validateRecipe, type RecipeDraft, RecipeEdit } from "#domain/recipe-draft";
 import { Component } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { MealsMessage as Message } from "./meal-draft.ts";
+import { newMealId } from "./recipe-library.ts";
 
 type Message = typeof Message.Type;
 
@@ -48,55 +53,62 @@ function Edited(edit: typeof RecipeEdit.Type) {
   return Message.EditedRecipe({ edit });
 }
 
-function Field(
+/** A button that gives the draft a new ID at each press, which `onPress` can't. */
+export function SaveCopy(h: Html.H<Message>) {
+  return Button(h, {
+    key: "copy",
+    label: "Start a new copy",
+    part: (element) =>
+      element.on("click", () => Message.CopiedRecipeDraft({ mealId: newMealId() })),
+  });
+}
+
+function RecipeField(
   h: Html.H<Message>,
   draft: typeof RecipeDraft.Type,
   options: {
     readonly field: TextField;
     readonly label: string;
     readonly error: string | undefined;
+    readonly locked: boolean;
     readonly hint?: string;
   },
 ) {
-  const { field, label, error, hint } = options;
-  const inputId = h.id(`recipe-${field}`);
-  const helpId = h.id(`recipe-${field}-help`);
-  const help = error ?? hint;
+  const { field, label, error, hint, locked } = options;
+  const value = draft[field];
 
-  const attrs = {
-    id: inputId,
-    "aria-describedby": help === undefined ? undefined : helpId,
-    "aria-invalid": error === undefined ? undefined : "true",
-  } satisfies Html.Attributes;
+  const onInput = (value: string) => Edited(RecipeEdit.cases.ChangedField.make({ field, value }));
 
-  const onInput = ({ value }: { readonly value: string }) =>
-    Edited(RecipeEdit.cases.ChangedField.make({ field, value }));
-
-  const input =
-    field === "ingredientText"
-      ? h.textarea
-          .attrs({ ...attrs, rows: "5" })
-          .ref(fieldInput.ingredientText)
-          .value(draft[field])
-          .on("input", onInput)
-      : h.input
-          .attrs({
-            ...attrs,
-            ...(field === "name" ? { maxlength: "200" } : { inputmode: "numeric" }),
-          })
-          .ref(fieldInput[field])
-          .value(draft[field])
-          .on("input", onInput);
-
-  return h.div.class("editor-field").children(
-    h.label.attr("for", inputId).children(label),
-    input,
-    help !== undefined &&
-      h.span
-        .attr("id", helpId)
-        .attr("data-error", error === undefined ? undefined : "")
-        .children(help),
-  );
+  return h.div
+    .key(field)
+    .class(locked ? "meals-locked" : "")
+    .children(
+      Field(h, {
+        key: field,
+        label,
+        error,
+        hint: error === undefined ? hint : undefined,
+        control: (control) =>
+          field === "ingredientText"
+            ? Textarea(h, {
+                field: control,
+                ref: fieldInput.ingredientText,
+                value,
+                rows: 5,
+                readOnly: locked,
+                onInput,
+              })
+            : Input(h, {
+                field: control,
+                ref: fieldInput[field],
+                value,
+                kind: field === "name" ? "text" : "decimal",
+                maxLength: field === "name" ? 200 : undefined,
+                readOnly: locked,
+                onInput,
+              }),
+      }),
+    );
 }
 
 function CookingSteps(
@@ -104,8 +116,16 @@ function CookingSteps(
   draft: typeof RecipeDraft.Type,
   error: string | undefined,
   stepErrors: ReadonlyArray<string | undefined> | undefined,
+  locked: boolean,
 ) {
   const hint = h.id("recipe-steps-hint");
+
+  const add = Button(h, {
+    label: "Add step",
+    ref: AddCookingStep,
+    disabled: locked || draft.steps.length >= 100,
+    onPress: Edited(RecipeEdit.cases.AddedStep.make({})),
+  });
 
   return h.fieldset
     .class("recipe-step-fields")
@@ -114,7 +134,7 @@ function CookingSteps(
       h.legend("Cooking steps (optional)"),
       h.p
         .attr("id", hint)
-        .class(error === undefined ? "meals-empty" : "editor-error")
+        .class(error === undefined ? "meals-empty" : "recipe-steps-error")
         .children(
           error ??
             (draft.steps.length === 100
@@ -128,109 +148,105 @@ function CookingSteps(
           .children(
             draft.steps.map(({ id, text }, index) => {
               const position = index + 1;
-              const label = `Step ${position}`;
-              const error = stepErrors?.[index];
-              const inputId = h.id(`recipe-step-${id}`);
-              const errorId = h.id(`recipe-step-${id}-error`);
 
-              return h.li.key(String(id)).children(
-                h.div.class("editor-field").children(
-                  h.label.attr("for", inputId).children(label),
-                  h.textarea
-                    .attrs({
-                      id: inputId,
-                      rows: "2",
-                      maxlength: "2000",
-                      "aria-invalid": error === undefined ? undefined : "true",
-                      "aria-describedby": error === undefined ? undefined : errorId,
-                    })
-                    .ref(cookingStepInput(id))
-                    .value(text)
-                    .on("input", ({ value }) =>
-                      Edited(RecipeEdit.cases.ChangedStep.make({ id, text: value })),
-                    ),
-                  error !== undefined &&
-                    h.span.attrs({ id: errorId, "data-error": "" }).children(error),
-                ),
-                h.div
-                  .class("recipe-step-actions")
-                  .children(
-                    StepAction(
-                      h,
-                      `Move step ${position} up`,
-                      "Move up",
-                      index === 0,
-                      Edited(RecipeEdit.cases.MovedStep.make({ id, direction: -1 })),
-                    ).ref(moveCookingStepButton(id, -1)),
-                    StepAction(
-                      h,
-                      `Move step ${position} down`,
-                      "Move down",
-                      position === draft.steps.length,
-                      Edited(RecipeEdit.cases.MovedStep.make({ id, direction: 1 })),
-                    ).ref(moveCookingStepButton(id, 1)),
-                    StepAction(
-                      h,
-                      `Remove step ${position}`,
-                      "Remove",
-                      false,
-                      Edited(RecipeEdit.cases.RemovedStep.make({ id })),
-                    ),
-                  ),
-              );
+              const field = Field(h, {
+                key: `step-${id}`,
+                label: `Step ${position}`,
+                error: stepErrors?.[index],
+                control: (control) =>
+                  Textarea(h, {
+                    field: control,
+                    ref: cookingStepInput(id),
+                    value: text,
+                    rows: 2,
+                    maxLength: 2000,
+                    readOnly: locked,
+                    onInput: (text) => Edited(RecipeEdit.cases.ChangedStep.make({ id, text })),
+                  }),
+              });
+
+              const up = Button(h, {
+                label: "Move up",
+                accessibleLabel: `Move up step ${position}`,
+                ref: moveCookingStepButton(id, -1),
+                disabled: locked || index === 0,
+                onPress: Edited(RecipeEdit.cases.MovedStep.make({ id, direction: -1 })),
+              });
+
+              const down = Button(h, {
+                label: "Move down",
+                accessibleLabel: `Move down step ${position}`,
+                ref: moveCookingStepButton(id, 1),
+                disabled: locked || position === draft.steps.length,
+                onPress: Edited(RecipeEdit.cases.MovedStep.make({ id, direction: 1 })),
+              });
+
+              const remove = Button(h, {
+                label: "Remove",
+                accessibleLabel: `Remove step ${position}`,
+                disabled: locked,
+                onPress: Edited(RecipeEdit.cases.RemovedStep.make({ id })),
+              });
+
+              return h.li
+                .key(String(id))
+                .children(
+                  h.div.class(locked ? "meals-locked" : "").children(field),
+                  h.div
+                    .class("recipe-step-actions")
+                    .children(h.div.children(up), h.div.children(down), h.div.children(remove)),
+                );
             }),
           ),
-      h.button
-        .class("editor-button")
-        .attr("type", "button")
-        .ref(AddCookingStep)
-        .disabled(draft.steps.length >= 100)
-        .on("click", Edited(RecipeEdit.cases.AddedStep.make({})))
-        .children("Add step"),
+      h.div.class("recipe-step-add").children(add),
     );
 }
 
-function StepAction(
+export function RecipeFields(
   h: Html.H<Message>,
-  label: string,
-  text: string,
-  unavailable: boolean,
-  message: Message,
+  draft: typeof RecipeDraft.Type,
+  invalid: boolean,
+  locked: boolean,
 ) {
-  return h.button
-    .class("editor-button")
-    .attrs({
-      type: "button",
-      "aria-label": label,
-      "aria-disabled": unavailable ? "true" : undefined,
-    })
-    .on("click", () => (unavailable ? undefined : message))
-    .children(text);
-}
-
-export function RecipeFields(h: Html.H<Message>, draft: typeof RecipeDraft.Type, invalid: boolean) {
   const validation = invalid ? validateRecipe(draft) : undefined;
   const errors = validation?.errors;
 
+  const name = RecipeField(h, draft, {
+    field: "name",
+    label: "Meal name",
+    error: errors?.name,
+    locked,
+  });
+
+  const prepMinutes = RecipeField(h, draft, {
+    field: "prepMinutes",
+    label: "Prep time (minutes)",
+    error: errors?.prepMinutes,
+    locked,
+  });
+
+  const portions = RecipeField(h, draft, {
+    field: "portions",
+    label: "Portions",
+    error: errors?.portions,
+    locked,
+  });
+
+  const ingredients = RecipeField(h, draft, {
+    field: "ingredientText",
+    label: "Ingredients (optional)",
+    error: errors?.ingredientText,
+    hint: "Enter one ingredient per line. Include the quantity as you want it to appear.",
+    locked,
+  });
+
   return [
-    Field(h, draft, { field: "name", label: "Meal name", error: errors?.name }),
-    h.div.class("editor-grid").children(
-      Field(h, draft, {
-        field: "prepMinutes",
-        label: "Prep time (minutes)",
-        error: errors?.prepMinutes,
-      }),
-      Field(h, draft, { field: "portions", label: "Portions", error: errors?.portions }),
-    ),
+    name,
+    h.div.class("editor-grid").children(prepMinutes, portions),
     h.p
       .class("meals-empty recipe-field-hint")
       .children("Prep time and portions are optional. Leave either blank to clear it."),
-    Field(h, draft, {
-      field: "ingredientText",
-      label: "Ingredients (optional)",
-      error: errors?.ingredientText,
-      hint: "Enter one ingredient per line. Include the quantity as you want it to appear.",
-    }),
-    CookingSteps(h, draft, errors?.steps, validation?.stepErrors),
+    ingredients,
+    CookingSteps(h, draft, errors?.steps, validation?.stepErrors, locked),
   ];
 }

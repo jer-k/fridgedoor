@@ -30,9 +30,9 @@ it.effect("searches by ingredient, reads a recipe, and saves reordered cooking s
       .expect(textbox("Ingredients (optional)"))
       .toHaveValue(beanTacos.ingredients.join("\n"));
     yield* play.expect(textbox("Step 1")).toHaveValue(beanTacos.instructions?.[0] ?? "");
-    yield* play.click(button("Move step 2 up"));
+    yield* play.click(button("Move up step 2"));
     yield* play.expect(textbox("Step 1")).toHaveValue("Toast the tortillas on both sides.");
-    yield* play.expect(button("Move step 1 up")).toBeFocused();
+    yield* play.expect(button("Move up step 1")).toBeFocused();
     yield* play.click(button("Add step"));
     yield* play.expect(textbox("Step 4")).toBeFocused();
     yield* play.type(textbox("Step 4"), "Serve immediately.");

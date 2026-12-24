@@ -381,14 +381,17 @@ test.describe("Meals planner", () => {
     const clearDinner = dialog.getByRole("button", { name: "Clear dinner" });
     const saveDinner = dialog.getByRole("button", { name: "Save dinner" });
 
-    const [clear, cancel, save] = await Promise.all([
-      clearDinner.boundingBox(),
-      dialog.getByRole("button", { name: "Cancel", exact: true }).boundingBox(),
-      saveDinner.boundingBox(),
-    ]);
+    await expect
+      .poll(async () => {
+        const [clear, cancel, save] = await Promise.all([
+          clearDinner.boundingBox(),
+          dialog.getByRole("button", { name: "Cancel", exact: true }).boundingBox(),
+          saveDinner.boundingBox(),
+        ]);
 
-    expect(save).toMatchObject({ y: cancel?.y });
-    expect(clear?.y).toBeLessThan(cancel?.y ?? 0);
+        return save?.y === cancel?.y && (clear?.y ?? 0) < (cancel?.y ?? 0);
+      })
+      .toBe(true);
 
     await input.fill("Soup and bread");
     await saveDinner.press("Enter");
@@ -503,8 +506,10 @@ test.describe("Meals planner", () => {
     const plan = page.getByRole("dialog", { name: `Dinner for ${label}` });
 
     const dinnerType = plan.getByRole("combobox", { name: "Dinner type" });
-    await dinnerType.selectOption({ label: "Bean tacos" });
     expect((await dinnerType.boundingBox())?.height).toBeGreaterThanOrEqual(56);
+    await dinnerType.tap();
+    await page.getByRole("option", { name: "Bean tacos", exact: true }).tap();
+    await expect(dinnerType).toHaveText("Bean tacos");
     await plan.getByRole("button", { name: "Save dinner" }).tap();
     await expect(slot.getByText("Bean tacos")).toBeVisible();
     const sundayUrl = `${emptyHousehold}/api/dinners/${date}`;
@@ -556,6 +561,53 @@ test.describe("Meals planner", () => {
     await plannedRecipe.tap();
     const clearedReader = page.getByRole("dialog", { name: "Friday tacos", exact: true });
     await expect(clearedReader.getByText("No cooking steps saved.")).toBeVisible();
+  });
+
+  test("opens the editor at its top and saves nothing on a second tap on Edit meal", async ({
+    page,
+    request,
+    emptyHousehold,
+  }) => {
+    const name = "Thirty step stew";
+    const instructions = Array.from({ length: 30 }, (_, index) => `Do step ${index + 1}.`);
+
+    await expect(
+      await request.post(`${emptyHousehold}/api/meals`, {
+        data: { id: "stew", name, ingredients: ["water"], instructions },
+      }),
+    ).toBeOK();
+    let writes = 0;
+    page.on("request", (sent) => {
+      if (sent.method() !== "GET") writes += 1;
+    });
+    await page.setViewportSize({ width: 390, height: 700 });
+    await page.goto(`${emptyHousehold}/meals`);
+    const view = page.getByRole("button", { name: `View recipe for ${name}` });
+    const reader = page.getByRole("dialog", { name, exact: true });
+    const edit = reader.getByRole("button", { name: "Edit meal" });
+    const editor = page.getByRole("dialog", { name: "Edit meal" });
+    const nameField = editor.getByRole("textbox", { name: "Meal name" });
+
+    await view.tap();
+    await edit.tap({ trial: true });
+    const box = (await edit.boundingBox())!;
+    const point = [box.x + box.width / 2, box.y + box.height / 2] as const;
+
+    await page.touchscreen.tap(...point);
+    await expect(nameField).toBeVisible();
+    await page.touchscreen.tap(...point);
+    await editor.getByRole("button", { name: "Cancel" }).tap({ trial: true });
+    await expect(editor).toBeVisible();
+    expect(writes).toBe(0);
+
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    await view.tap();
+    await reader.getByText("Do step 30.").scrollIntoViewIfNeeded();
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await edit.press("Enter");
+    await expect(nameField).toBeInViewport({ ratio: 1 });
+    expect(writes).toBe(0);
   });
 
   test("keeps focus on failed reads and reviews recipe conflicts by keyboard at 320px wall", async ({
@@ -646,7 +698,9 @@ test.describe("Meals planner", () => {
     await view.press("Enter");
     const reader = page.getByRole("dialog", { name, exact: true });
 
-    await expect(reader.locator(".recipe-reader-actions")).toHaveCSS("margin-bottom", "16px");
+    await expect(reader.getByRole("button", { name: "Close", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
     await reader.getByRole("button", { name: "Close", exact: true }).press("Enter");
     await expect(reader).toBeHidden();
     await expect(view).toBeFocused();
@@ -696,7 +750,7 @@ test.describe("Meals planner", () => {
     await expect(save).toBeHidden();
     await expect(review).toHaveAttribute("type", "submit");
     await expect(review).toHaveCSS("min-height", "56px");
-    await expect(review).not.toBeInViewport();
+    await expect(review).toBeInViewport({ ratio: 1 });
     await editor.getByRole("button", { name: "Add step", exact: true }).press("Tab");
     await expect(editor.getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.keyboard.press("Tab");
