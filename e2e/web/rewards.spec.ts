@@ -44,6 +44,20 @@ async function earn(request: APIRequestContext, origin: string) {
   await expect(await request.put(url, { data: { ...review, starred: true } })).toBeOK();
 }
 
+/** Wait for a phone's sheet to finish sliding up before reading where a button is. */
+async function atRest(target: Locator) {
+  let last = "";
+
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = JSON.stringify(await target.boundingBox());
+
+      return last === before;
+    })
+    .toBe(true);
+}
+
 test("saves a goal, confirms once and replays a lost reply without spending twice @pg", async ({
   page,
   request,
@@ -86,8 +100,8 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await page.getByLabel("Star cost", { exact: true }).fill("1");
   await button("Save reward").tap();
   const goal = page.getByRole("combobox", { name: "Reward goal" });
-  await expect(goal).toContainText(title);
-  await goal.selectOption({ index: 1 });
+  await goal.click();
+  await page.getByRole("option", { name: `${title} · 1 star`, exact: true }).click();
   await expect(button("Set goal")).toBeEnabled();
   await button("Set goal").press("Enter");
   await expect(button("Clear goal")).toBeEnabled();
@@ -128,7 +142,7 @@ test("saves a goal, confirms once and replays a lost reply without spending twic
   await page.clock.fastForward(680);
   await retry.tap();
   await expect(page.getByText("Reward redeemed", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Reward redeemed" })).toBeFocused();
+  await expect(page.getByRole("group", { name: "Reward redeemed" })).toBeFocused();
   await expect(page.locator(".rewards-celebration span")).toHaveCSS("animation-name", "none");
   expect(writes).toHaveLength(2);
   expect(writes[0]).toBeTruthy();
@@ -401,42 +415,14 @@ test("requires a fresh confirmation after a second tap and a change during a dis
   const review = button("Review redemption");
   const spend = button("Spend stars");
   await expect(review).toBeEnabled();
-  await review.tap();
-  await expect(spend).toBeEnabled();
-
-  const tapPoint = await spend.evaluate((el) => {
-    const { left, top, width, height } = el.getBoundingClientRect();
-
-    return { x: left + width / 2, y: top + height / 2 };
-  });
-
-  await page.keyboard.press("Escape");
-  await expect(review).toBeFocused();
-  await review.evaluate((el, y) => {
-    const rect = el.getBoundingClientRect();
-    window.scrollBy({ top: rect.top + rect.height / 2 - y, behavior: "instant" });
-  }, tapPoint.y);
-
-  const point = await review.evaluate((el, point) => {
-    const box = el.getBoundingClientRect();
-    const x = Math.max(box.left + 5, Math.min(point.x, box.right - 5));
-
-    return { x, y: point.y };
-  }, tapPoint);
-
-  const atPoint = async (name: string) =>
-    expect(
-      await button(name).evaluate((el, { x, y }) => el === document.elementFromPoint(x, y), point),
-    ).toBe(true);
-
   const now = Date.now();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now + 1000);
-  await atPoint("Review redemption");
-  await page.touchscreen.tap(point.x, point.y);
-  await expect(spend).toBeEnabled();
-  await atPoint("Spend stars");
-  await page.touchscreen.tap(point.x, point.y);
+  await review.tap();
+  await page.clock.runFor(300);
+  await expect(spend).toBeInViewport({ ratio: 1 });
+  await atRest(spend);
+  await spend.tap();
   await expect(page.getByText(/press .*again/i)).toBeVisible();
   await page.clock.fastForward(650);
   expect(writes).toHaveLength(0);
@@ -499,6 +485,82 @@ test("requires a fresh confirmation after a second tap and a change during a dis
   expect(await (await request.get(history)).json()).toHaveLength(1);
 });
 
+test("ignores a second tap on the wall where Spend stars covers Review redemption", async ({
+  page,
+  request,
+  emptyHousehold: origin,
+}) => {
+  await earn(request, origin);
+  await expect(
+    await request.post(`${origin}/api/rewards`, {
+      data: { id: "picnic", name: "Picnic", starCost: 1 },
+    }),
+  ).toBeOK();
+  const history = `${origin}/api/reward-redemptions`;
+  let writes = 0;
+  await page.route(history, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    writes++;
+
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`${origin}/settings?density=wall`);
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Manage rewards").press("Enter");
+  const review = button("Review redemption");
+  const spend = button("Spend stars");
+  await expect(review).toBeEnabled();
+  await review.tap();
+  await expect(spend).toBeEnabled();
+  await atRest(spend);
+  const target = (await spend.boundingBox())!;
+  await page.keyboard.press("Escape");
+  await expect(review).toBeFocused();
+  await page.addStyleTag({ content: "body { padding-block: 100vh; }" });
+
+  const point = await review.evaluate((element, { x, y, width, height }) => {
+    const middle = y + height / 2;
+    const box = element.getBoundingClientRect();
+    window.scrollBy({ top: box.top + box.height / 2 - middle, behavior: "instant" });
+
+    return { x: Math.min(x + width / 2, box.right - 5), y: middle };
+  }, target);
+
+  const atPoint = (control: Locator) =>
+    expect
+      .poll(() =>
+        control.evaluate(
+          (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+          point,
+        ),
+      )
+      .toBe(true);
+
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await atPoint(review);
+  await page.touchscreen.tap(point.x, point.y);
+  await page.clock.runFor(300);
+  await expect(spend).toBeEnabled();
+  await atRest(spend);
+  await atPoint(spend);
+  const reviewing = (await spend.boundingBox())!;
+  const cancel = (await button("Cancel").boundingBox())!;
+  await page.touchscreen.tap(point.x, point.y);
+  await expect(page.getByText("Press Spend stars again to confirm.")).toBeVisible();
+  expect(writes).toBe(0);
+  expect((await spend.boundingBox())!.y).toBe(reviewing.y);
+
+  await page.clock.runFor(650);
+  await spend.tap();
+  await expect(button("Retry redemption")).toBeEnabled();
+  expect(writes).toBe(1);
+  expect((await button("Retry redemption").boundingBox())!.y).toBe(reviewing.y);
+  expect((await button("Retry later").boundingBox())!.y).toBe(cancel.y);
+});
+
 test("keeps a reviewed price pinned across a peer edit and refuses a recreated membership", async ({
   page,
   request,
@@ -529,9 +591,9 @@ test("keeps a reviewed price pinned across a peer edit and refuses a recreated m
 
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
-  for (const label of [review, dialog.getByRole("heading"), spend]) {
+  for (const label of [review, spend]) {
     const brokenWords = await label.evaluate((element) => {
-      const text = element.firstChild!;
+      const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
       const range = document.createRange();
 
       return Array.from((text.textContent ?? "").matchAll(/\S+/gu)).flatMap((word) => {

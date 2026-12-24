@@ -267,7 +267,7 @@ export const SettingsPageNoDeps = Html.component({
             props: { timeZone: h.props.timeZone },
           }),
           RewardsSettings(h, {
-            props: { locale, wall: h.props.wall === true, timeZone: h.props.timeZone },
+            props: { locale, timeZone: h.props.timeZone },
           }),
           AllowanceSettings(h, {
             props: {

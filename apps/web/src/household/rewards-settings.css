@@ -1,42 +1,29 @@
 .rewards-settings,
-.rewards-confirm {
+.rewards-review {
+  container-type: inline-size;
   overflow-wrap: anywhere;
 }
 
-.rewards-settings[data-density="wall"],
-.rewards-confirm[data-density="wall"] {
-  --fd-orchard-target-size: var(--fd-orchard-wall-target);
-  font-size: var(--fd-orchard-wall-text);
-}
-
-:is(.rewards-settings, .rewards-confirm) .editor-button,
-.rewards-settings .editor-field :is(input, select) {
-  min-block-size: var(--fd-orchard-target-size, 44px);
-  min-inline-size: min(100%, var(--fd-orchard-target-size, 44px));
-}
-
-:is(.rewards-settings, .rewards-confirm)
-  :is(.editor-button[aria-disabled="true"], .editor-field :is(input, select):disabled) {
-  border-color: var(--fd-orchard-line);
-  background: var(--fd-orchard-tint);
-  color: var(--fd-orchard-muted);
-  cursor: default;
-}
-
-.rewards-settings :is(button, input, select):focus-visible {
-  outline: 2px solid var(--fd-orchard-focus);
-  outline-offset: 2px;
+.rewards-settings:not(:has(> :not([hidden]))) {
+  display: none;
 }
 
 .rewards-layout,
 .rewards-area,
 .rewards-account,
-.rewards-card,
-.rewards-goal-progress,
-.rewards-list {
+.rewards-box,
+.rewards-conflict,
+.rewards-list,
+.rewards-review {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 0.75rem;
   min-inline-size: 0;
+}
+
+.rewards-settings > .rewards-actions + .rewards-layout {
+  margin-block-start: 0.75rem;
 }
 
 .rewards-layout[hidden] {
@@ -48,11 +35,60 @@
   border-block-start: 1px solid var(--fd-orchard-line);
 }
 
-.rewards-settings :is(h3, h4, p, dl, dd, ol, ul),
-.rewards-confirm :is(.rewards-celebration p, [role="status"]:empty) {
+.rewards-heading,
+.rewards-name,
+.rewards-text {
   margin: 0;
+  min-inline-size: 0;
 }
 
+.rewards-heading,
+.rewards-name,
+.rewards-text,
+.rewards-balance {
+  line-height: normal;
+}
+
+.rewards-heading {
+  font-size: 1.17em;
+  font-weight: 700;
+}
+
+[data-density="wall"] .rewards-heading {
+  font-size: var(--fd-ui-text-heading);
+}
+
+.rewards-name {
+  font-size: var(--fd-ui-text-body);
+  font-weight: 700;
+}
+
+.rewards-review {
+  font-size: 1.0625rem;
+}
+
+[data-density="wall"] .rewards-review {
+  font-size: var(--fd-ui-text-body);
+}
+
+.rewards-review .rewards-text {
+  line-height: 1.45;
+}
+
+.rewards-heading,
+.rewards-name,
+.rewards-review {
+  border-radius: 8px;
+}
+
+.rewards-heading:focus-visible,
+.rewards-name:focus-visible,
+.rewards-review:focus-visible {
+  outline: 3px solid var(--fd-orchard-focus);
+  outline-offset: 2px;
+}
+
+.rewards-title,
 .rewards-actions {
   display: flex;
   flex-wrap: wrap;
@@ -60,66 +96,82 @@
   gap: 0.5rem;
 }
 
-.rewards-confirm .rewards-actions {
-  margin-block-start: 1rem;
+.rewards-title > .rewards-heading {
+  flex: 1 0 auto;
+  max-inline-size: 100%;
 }
 
-.rewards-settings :is(.rewards-card, .rewards-goal-progress),
-.rewards-celebration {
+.rewards-box {
   padding: 0.75rem;
-  border-radius: var(--fd-orchard-control-radius);
   border: 1px solid var(--fd-orchard-line);
-  background: var(--fd-orchard-canvas);
+  border-radius: var(--fd-orchard-control-radius);
+}
+
+.rewards-conflict {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--fd-orchard-line);
 }
 
 .rewards-list {
-  list-style: none;
+  margin: 0;
   padding: 0;
+  list-style: none;
 }
 
 .rewards-balance {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: 0.5rem;
-}
-
-.rewards-balance > div {
-  padding: 0.625rem;
-  background: var(--fd-orchard-tint);
-  border-radius: var(--fd-orchard-control-radius);
-}
-
-.rewards-balance > div:nth-child(3) {
-  color: var(--fd-orchard-accent);
-  background: var(--fd-orchard-accent-surface);
+  margin: 0;
 }
 
 .rewards-balance dd {
+  margin: 0;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
-.rewards-goal-progress progress {
-  inline-size: 100%;
-  accent-color: var(--fd-orchard-accent);
+.rewards-balance > div {
+  min-inline-size: 0;
+  padding: 0.625rem;
+  border-radius: var(--fd-orchard-control-radius);
+  background: var(--fd-orchard-tint);
+}
+
+.rewards-balance > div:nth-child(3) {
+  background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
 }
 
 .rewards-muted {
   color: var(--fd-orchard-muted);
 }
 
-.rewards-warning,
-:is(.rewards-settings, .rewards-confirm) [role="alert"] {
+.rewards-warning {
   color: var(--fd-orchard-warning);
+}
+
+.rewards-review [role="status"]:empty {
+  display: none;
+}
+
+.rewards-main-action,
+.rewards-action,
+.rewards-spend {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
 }
 
 .rewards-celebration {
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
-  margin-block-start: 0.75rem;
-  color: var(--fd-orchard-accent);
+  padding: 0.75rem;
+  border: 1px solid var(--fd-orchard-line);
+  border-radius: var(--fd-orchard-control-radius);
   background: var(--fd-orchard-accent-surface);
+  color: var(--fd-orchard-accent);
 }
 
 .rewards-celebration > span {
@@ -145,37 +197,42 @@
   }
 }
 
-.settings-panel.rewards-settings,
-.editor-panel.rewards-confirm {
-  container-type: inline-size;
+@media (width >= 40rem) {
+  .rewards-review {
+    min-block-size: min(18em - 11rem, 100dvh - 16rem);
+  }
 }
 
-@container (width < 28em) {
-  .rewards-list .rewards-actions .editor-primary {
+@container (width < 31em) {
+  .rewards-main-action {
     flex-basis: 100%;
   }
 
-  .rewards-actions .editor-button {
-    flex-grow: 1;
+  .rewards-action {
+    flex: 1 0 auto;
+    max-inline-size: 100%;
   }
 }
 
 @container (width < 12em) {
-  .rewards-settings :is(.rewards-card, .rewards-goal-progress),
-  .rewards-confirm .rewards-celebration {
-    padding-inline: 0.375rem;
+  .rewards-box {
+    padding-inline: 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
   }
 
-  :is(.rewards-settings, .rewards-confirm) .editor-button {
-    padding-inline: 0.375rem;
+  .rewards-list .rewards-actions,
+  .rewards-settings > .rewards-actions {
+    margin-inline: -0.875rem;
   }
 
-  :is(.rewards-settings, .rewards-confirm) h2 {
-    font-size: 1.125em;
+  .rewards-settings > .rewards-actions > .rewards-text {
+    margin-inline: 0.875rem;
   }
 
-  .rewards-confirm .rewards-celebration {
+  .rewards-celebration {
     display: grid;
     gap: 0.25rem;
+    padding-inline: 0.375rem;
   }
 }

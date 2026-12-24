@@ -15,7 +15,7 @@ const meta: Meta<Args> = {
   component: componentStory(example.component),
   args: example.args,
   parameters: { effect: { layer: example.layer } },
-  argTypes: { locale: { control: false }, wall: { control: "boolean" } },
+  argTypes: { locale: { control: false } },
 };
 
 export default meta;

@@ -1,10 +1,14 @@
+const disabledSelector = '[aria-disabled="true"]';
+
 /**
  * Catch activation before Effect UI's delegated root capture listener.
  * A fresh pointer press can still have a multi-click count in Chromium.
  * WebKit can blur the button between a valid touch release and its click.
+ * `button` is the button itself, or the element around a library `Button`,
+ * which takes no listeners of its own.
  */
 export function guardConfirmationPress(
-  button: HTMLButtonElement,
+  button: HTMLElement,
   pointerReadyAt: number,
   onIgnored: () => void,
   signal: AbortSignal,
@@ -26,13 +30,17 @@ export function guardConfirmationPress(
   };
 
   const disabled = new MutationObserver(reset);
-  disabled.observe(button, { attributes: true, attributeFilter: ["aria-disabled"] });
+  disabled.observe(button, {
+    attributes: true,
+    attributeFilter: ["aria-disabled"],
+    subtree: true,
+  });
   signal.addEventListener("abort", () => disabled.disconnect(), { once: true });
 
   const enabled = () => {
     if (disabled.takeRecords().length > 0) reset();
 
-    return button.getAttribute("aria-disabled") !== "true";
+    return !button.matches(disabledSelector) && button.querySelector(disabledSelector) === null;
   };
 
   const ignore = (event: Event) => {

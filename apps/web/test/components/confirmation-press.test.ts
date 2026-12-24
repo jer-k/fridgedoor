@@ -106,3 +106,39 @@ it("suppresses repeated Enter and Space or a Space release started on another bu
     dispose();
   }
 });
+
+it("reads whether a wrapped button is disabled from the button inside", () => {
+  const wrapper = document.createElement("div");
+  const action = document.createElement("button");
+  const controller = new AbortController();
+  const events: string[] = [];
+
+  wrapper.append(action);
+  document.body.append(wrapper);
+  wrapper.addEventListener("click", () => events.push("activated"), { capture: true });
+  guardConfirmationPress(wrapper, 0, () => events.push("ignored"), controller.signal);
+
+  try {
+    action.setAttribute("aria-disabled", "true");
+    pointer(action, "pointerdown");
+    key(action, "keydown", " ");
+    action.removeAttribute("aria-disabled");
+    pointer(action, "pointerup");
+    expect(click(action, 1)).toBe(false);
+    expect(key(action, "keyup", " ")).toBe(false);
+
+    pointer(action, "pointerdown");
+    action.setAttribute("aria-disabled", "true");
+    action.removeAttribute("aria-disabled");
+    pointer(action, "pointerup");
+    expect(click(action, 1)).toBe(false);
+
+    pointer(action, "pointerdown");
+    pointer(action, "pointerup");
+    expect(click(action, 1)).toBe(true);
+    expect(events.at(-1)).toBe("activated");
+  } finally {
+    controller.abort();
+    wrapper.remove();
+  }
+});

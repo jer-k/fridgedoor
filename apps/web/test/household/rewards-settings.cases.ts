@@ -15,7 +15,7 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { Case } from "effect/ui/testing";
 import { RewardsSettings } from "../../src/household/rewards-settings.ts";
 
-export const rewardsProps = { locale: "en-US", timeZone: "America/Los_Angeles", wall: false };
+export const rewardsProps = { locale: "en-US", timeZone: "America/Los_Angeles" };
 
 const ada = Member.make({ id: "ada", name: "Ada", colour: "blue", version: "member-ada" });
 
