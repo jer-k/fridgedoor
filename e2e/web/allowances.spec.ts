@@ -342,6 +342,7 @@ test("explains both blocked removals, then requires fresh confirmation after dec
 
   await removeChore();
   await expect(editor.getByText(/Review Ada Rose in Settings → Allowances/)).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await editor.getByRole("button", { name: "Cancel", exact: true }).tap();
   await removeMember();
   await expect(page.getByText(/Review Ada Rose in Settings → Allowances/)).toBeVisible();

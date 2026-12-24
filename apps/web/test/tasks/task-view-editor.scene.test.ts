@@ -1,9 +1,29 @@
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Checkbox, CheckboxEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
 import { it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
+import { Component, Mount } from "effect/ui";
 import { TaskViewEditorNoDeps } from "../../src/tasks/task-view-editor.ts";
 import { viewEditorProps } from "./task-view-editor.cases.ts";
+
+/** Stands for one of the library's own mounts, which a scene matches by name. */
+const libraryMount = (name: string) =>
+  Mount.make(name, { args: {} }, () => Effect.succeed(Component.noop));
+
+const RevealNotice = Mount.make(
+  "RevealEditorNotice",
+  { args: { message: Schema.NullOr(Schema.String) } },
+  () => Effect.succeed(Component.noop),
+);
+
+/** One of the view's four list boxes, by the element that holds its mount. */
+const select = (index: number) =>
+  Locator.make(`select ${index}`, (root) =>
+    Locator.className("fd-popup-root")
+      .all(root)
+      .slice(index, index + 1),
+  );
 
 it.effect("shows selectable members when the member filter is enabled", () =>
   Effect.gen(function* () {
@@ -11,10 +31,18 @@ it.effect("shows selectable members when the member filter is enabled", () =>
     const member = HtmlLocator.role("button", { name: "Ada" });
     const hint = Locator.text("This view will show only up-for-grabs tasks.", { exact: true });
 
+    for (let index = 0; index < 4; index++) {
+      scene.expectMount(select(index), libraryMount("TrackSelectInput")());
+    }
+
     scene
+      .expectMount(libraryMount("TrackOverlayKeyboard")())
+      .expectMount(libraryMount("RevealDialogField")())
+      .expectMount(libraryMount("TrackOverlayScroll")())
+      .expectMount(RevealNotice({ message: null }))
       .expect(member)
       .toBeAbsent()
-      .change(HtmlLocator.role("checkbox", { name: "Only selected members" }), { checked: true })
+      .childEmit(Checkbox, "Only selected members", CheckboxEvents.Toggled({ checked: true }))
       .expect(member)
       .toExist()
       .expect(hint)

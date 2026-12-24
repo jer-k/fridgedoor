@@ -1,18 +1,26 @@
 import { ListTaskOccurrences, ListTasks, ReadTaskStreaks } from "#queries/task-board";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Drawer } from "effect/ui/kit";
+import { Button } from "#components/ui/button";
+import { Alert } from "#components/ui/alert";
+import { Chips, MultiChips } from "#components/ui/chips";
+import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import { DateInput } from "#components/ui/date-input";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { NumberInput } from "#components/ui/number-input";
+import { Select } from "#components/ui/select";
+import { Sheet } from "#components/ui/sheet";
+import { TimeInput } from "#components/ui/time-input";
 import { TimeZone, Weekday } from "@fridgedoor/calendar/model";
 import { Member } from "@fridgedoor/domain/members";
 import { PartOfDay, Task, TaskDetails } from "@fridgedoor/domain/tasks";
-import { Effect, Layer, Match, Result, Schema } from "effect";
+import { Effect, Layer, Match, Result, Schema, Stream } from "effect";
 import { TasksApi } from "../services/api.ts";
 import {
-  ConfirmDelete,
   EditorItemStatus,
+  EditorNotice,
   EditorWriteError,
-  EditorChip,
-  EditorSelect,
   MemberChoices,
   editorError,
   partsOfDay,
@@ -40,8 +48,8 @@ export const TaskEditorMessage = UiSchema.TaggedEnum({
     value: Schema.String,
   },
   PickedTiming: { timing: ScheduleDraft.fields.timing },
-  ToggledWeekday: { day: Weekday },
-  ToggledPartOfDay: { part: PartOfDay },
+  PickedWeekdays: { days: Schema.Array(Weekday) },
+  PickedPartsOfDay: { parts: Schema.Array(PartOfDay) },
   SubmittedTask: {},
   RequestedOpenDeleteDialog: {},
   RequestedCloseDeleteDialog: {},
@@ -125,7 +133,7 @@ const weekdays = [
 ] as const;
 
 const icons = [
-  ["", "No icon"],
+  ["", "None"],
   ["🪥", "Brush teeth"],
   ["🎒", "School bag"],
   ["🧸", "Toys"],
@@ -140,10 +148,64 @@ const icons = [
 
 type EditorHtml = Html.H<typeof TaskEditorMessage.Type>;
 
+/**
+ * Starts the editor in its title box. The sheet first focuses its close button,
+ * so this moves focus on once the sheet has taken it.
+ */
+export const StartInTitle = Mount.makeStream("StartInTitle", {}, (field: HTMLElement) =>
+  Stream.callback<never>(() =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const listeners = new AbortController();
+        const sheet = field.closest("[role=dialog]");
+
+        const start = () => {
+          const input = field.querySelector("input");
+
+          input?.focus();
+
+          if (input !== null) input.scrollLeft = 0;
+        };
+
+        if (sheet?.contains(field.ownerDocument.activeElement) === true) start();
+        else sheet?.addEventListener("focusin", start, { once: true, signal: listeners.signal });
+
+        return listeners;
+      }),
+      (listeners) => Effect.sync(() => listeners.abort()),
+    ),
+  ),
+);
+
+function picker<const Value extends string>(
+  h: EditorHtml,
+  label: string,
+  value: NoInfer<Value>,
+  choices: ReadonlyArray<readonly [Value, string]>,
+  disabled: boolean,
+  changed: (value: Value) => typeof TaskEditorMessage.Type,
+) {
+  return Field(h, {
+    key: label,
+    label,
+    disabled,
+    kind: "popup",
+    control: (field) =>
+      Select(h, {
+        field,
+        value,
+        options: choices.map(([value, label]) => ({ value, label })),
+        onSelect: changed,
+      }),
+  });
+}
+
 function ScheduleFields(
   h: EditorHtml,
   draft: typeof ScheduleDraft.Type,
   schedule: TaskDetails["schedule"] | undefined,
+  today: string,
+  busy: boolean,
 ) {
   const { preset, date, time, timeZone, timing, days, parts, everyDays } = draft;
 
@@ -156,15 +218,22 @@ function ScheduleFields(
         AfterCompletion: ({ start }) => start,
       });
 
-    return h.fieldset.children(
-      h.legend("Schedule"),
-      h.p(`Custom schedule${summary === undefined ? "" : ` · ${summary}`}`),
-      h.button
-        .class("editor-button")
-        .attr("type", "button")
-        .on("click", TaskEditorMessage.ClickedChangeSchedule())
-        .children("Replace schedule"),
-    );
+    const replace = Button(h, {
+      label: "Replace schedule",
+      disabled: busy,
+      onPress: TaskEditorMessage.ClickedChangeSchedule(),
+    });
+
+    return h.fieldset
+      .key("custom-schedule")
+      .class("task-editor-group")
+      .children(
+        h.legend("Schedule"),
+        h.p
+          .class("task-editor-note")
+          .children(`Custom schedule${summary === undefined ? "" : ` · ${summary}`}`),
+        h.div.children(replace),
+      );
   }
 
   const afterCompletion = preset === "afterCompletion";
@@ -175,83 +244,109 @@ function ScheduleFields(
   if (preset === "weekly" || preset === "weekdays") dateLabel = "Start on or after";
   const optionalDate = preset === "once" && timing !== "time";
 
-  return h.fieldset.children(
-    h.legend("Schedule"),
-    EditorSelect(h, "Repeat", preset, presets, (preset) =>
-      TaskEditorMessage.PickedPreset({ preset }),
-    ),
-    h.label.class("editor-field").children(
-      optionalDate ? "Due date (optional)" : dateLabel,
-      h.input
-        .attr("type", "date")
-        .value(date)
-        .on("input", ({ value }) =>
-          TaskEditorMessage.UpdatedScheduleField({ name: "date", value }),
-        ),
-    ),
-    preset === "weekly"
-      ? h.fieldset.children(
-          h.legend("Repeat on"),
-          h.div
-            .class("editor-choices")
-            .children(
-              weekdays.map(([day, name]) =>
-                EditorChip(
-                  h,
-                  day,
-                  name,
-                  days.includes(day),
-                  TaskEditorMessage.ToggledWeekday({ day }),
-                ),
-              ),
-            ),
-        )
-      : null,
-    afterCompletion
-      ? h.label.class("editor-field").children(
-          "Days after completion",
-          h.input
-            .attrs({ type: "number", min: "1", max: "365", step: "1" })
-            .value(everyDays)
-            .on("input", ({ value }) =>
-              TaskEditorMessage.UpdatedScheduleField({ name: "everyDays", value }),
-            ),
-        )
-      : null,
-    EditorSelect(
-      h,
-      "Time of day",
-      timing,
-      afterCompletion ? timings.slice(0, 2) : timings,
-      (timing) => TaskEditorMessage.PickedTiming({ timing }),
-    ),
-    timing === "time"
-      ? h.label.class("editor-field").children(
-          `Due time (${timeZone})`,
-          h.input
-            .attrs({ type: "time", step: time.endsWith(":00") || time.length < 8 ? "60" : "1" })
-            .value(time)
-            .on("input", ({ value }) =>
-              TaskEditorMessage.UpdatedScheduleField({ name: "time", value }),
-            ),
-        )
-      : null,
-    timing === "parts"
-      ? h.div
-          .class("editor-choices")
-          .children(
-            partsOfDay.map(([part, label]) =>
-              EditorChip(
-                h,
-                part,
-                label,
-                parts.includes(part),
-                TaskEditorMessage.ToggledPartOfDay({ part }),
-              ),
-            ),
-          )
-      : null,
+  const repeatField = picker(h, "Repeat", preset, presets, busy, (preset) =>
+    TaskEditorMessage.PickedPreset({ preset }),
   );
+
+  const dateField = Field(h, {
+    key: "date",
+    label: optionalDate ? "Due date (optional)" : dateLabel,
+    disabled: busy,
+    kind: "popup",
+    control: (field) =>
+      DateInput(h, {
+        field,
+        value: date === "" ? null : date,
+        today,
+        onChange: (value) =>
+          TaskEditorMessage.UpdatedScheduleField({ name: "date", value: value ?? "" }),
+      }),
+  });
+
+  const weekdaysField =
+    preset === "weekly" &&
+    Field(h, {
+      key: "weekdays",
+      label: "Repeat on",
+      disabled: busy,
+      kind: "group",
+      control: (field) =>
+        MultiChips(h, {
+          field,
+          values: days,
+          options: weekdays.map(([value, label]) => ({ value, label })),
+          onChange: (days) => TaskEditorMessage.PickedWeekdays({ days }),
+        }),
+    });
+
+  const everyDaysField =
+    afterCompletion &&
+    Field(h, {
+      key: "every-days",
+      label: "Days after completion",
+      disabled: busy,
+      control: (field) =>
+        NumberInput(h, {
+          field,
+          value: everyDays === "" ? null : Number(everyDays),
+          min: 1,
+          max: 365,
+          onChange: (value) =>
+            TaskEditorMessage.UpdatedScheduleField({
+              name: "everyDays",
+              value: value === null ? "" : String(value),
+            }),
+        }),
+    });
+
+  const timingField = picker(
+    h,
+    "Time of day",
+    timing,
+    afterCompletion ? timings.slice(0, 2) : timings,
+    busy,
+    (timing) => TaskEditorMessage.PickedTiming({ timing }),
+  );
+
+  const timeField =
+    timing === "time" &&
+    Field(h, {
+      key: "time",
+      label: `Due time (${timeZone})`,
+      disabled: busy,
+      kind: "popup",
+      control: (field) =>
+        TimeInput(h, {
+          field,
+          value: time === "" ? null : time,
+          onChange: (value) =>
+            TaskEditorMessage.UpdatedScheduleField({ name: "time", value: value ?? "" }),
+        }),
+    });
+
+  const partChips =
+    timing === "parts" &&
+    MultiChips(h, {
+      key: "parts",
+      label: "Parts of day",
+      values: parts,
+      options: partsOfDay.map(([value, label]) => ({ value, label, disabled: busy })),
+      onChange: (parts) => TaskEditorMessage.PickedPartsOfDay({ parts }),
+    });
+
+  return h.fieldset
+    .key("schedule")
+    .class("task-editor-group")
+    .children(
+      h.legend("Schedule"),
+      repeatField,
+      dateField,
+      weekdaysField,
+      everyDaysField,
+      timingField,
+      timeField,
+      partChips,
+    );
 }
 
 const TaskEditorProps = Schema.Struct({
@@ -315,7 +410,7 @@ export const TaskEditorNoDeps = Html.component({
   },
   update: {
     UpdatedTitle: ($, { value }) => $.evolve({ title: value }),
-    PickedIcon: ($, { icon }) => $.evolve({ icon: $.model.icon === icon ? "" : icon }),
+    PickedIcon: ($, { icon }) => $.evolve({ icon }),
     ToggledAssignee: ($, { id }) => $.evolve({ assignees: toggleChoice($.model.assignees, id) }),
     PickedCompletion: ($, { value }) => $.evolve({ completion: value }),
     PickedPreset: ($, { preset }) => {
@@ -336,10 +431,8 @@ export const TaskEditorNoDeps = Html.component({
     UpdatedScheduleField: ($, { name, value }) =>
       $.evolve({ draft: { ...$.model.draft, [name]: value } }),
     PickedTiming: ($, { timing }) => $.evolve({ draft: { ...$.model.draft, timing } }),
-    ToggledWeekday: ($, { day }) =>
-      $.evolve({ draft: { ...$.model.draft, days: toggleChoice($.model.draft.days, day) } }),
-    ToggledPartOfDay: ($, { part }) =>
-      $.evolve({ draft: { ...$.model.draft, parts: toggleChoice($.model.draft.parts, part) } }),
+    PickedWeekdays: ($, { days }) => $.evolve({ draft: { ...$.model.draft, days } }),
+    PickedPartsOfDay: ($, { parts }) => $.evolve({ draft: { ...$.model.draft, parts } }),
     RequestedCloseDrawer: ($) =>
       $.model.busy ? $.model : $.emit(TaskEditorEvents.RequestedClose()),
     RequestedOpenDeleteDialog: ($) => $.evolve({ confirming: true }),
@@ -477,125 +570,117 @@ export const TaskEditorNoDeps = Html.component({
           ? "Editing needs a fresh update."
           : (error ?? conflictNotice);
 
-    return Drawer(h, {
-      props: { open: true, virtualKeyboard: true },
-      onEmit: {
-        RequestedOpen: () => undefined,
-        RequestedClose: () => TaskEditorMessage.RequestedCloseDrawer(),
-        Snapped: () => undefined,
-        Settled: () => undefined,
-      },
-      view: (drawer) =>
-        h.div(
-          drawer.portal(h.div)?.children(
-            drawer.backdrop(h.div.class("editor-backdrop")),
-            drawer.viewport(h.div.class("editor-viewport editor-drawer-viewport")).children(
-              drawer.popup(h.div.class("editor-panel editor-drawer")).children(
-                drawer.title(h.h2).children(current === null ? "Add task" : "Edit task"),
-                drawer.content(h.div).children(
-                  deleted
-                    ? h.div(
-                        h.p
-                          .attr("role", "alert")
-                          .children("This task was deleted on another device."),
-                        drawer.close(h.button.class("editor-button")).children("Close"),
-                      )
-                    : h.form
-                        .attr("novalidate", "")
-                        .on("submit", TaskEditorMessage.SubmittedTask())
-                        .children(
-                          h.fieldset.disabled(busy).children(
-                            h.label.class("editor-field").children(
-                              "Title",
-                              h.input
-                                .attrs({ type: "text", "aria-required": "true" })
-                                .value(title)
-                                .on("input", ({ value }) =>
-                                  TaskEditorMessage.UpdatedTitle({ value }),
-                                ),
-                            ),
-                            h.fieldset.children(
-                              h.legend("Icon"),
-                              h.div.class("editor-choices").children(
-                                icons.map(([emoji, label]) =>
-                                  h.button
-                                    .key(emoji || "none")
-                                    .class("editor-chip")
-                                    .attrs({
-                                      type: "button",
-                                      "aria-label": label,
-                                      "aria-pressed": icon === emoji ? "true" : "false",
-                                    })
-                                    .on("click", TaskEditorMessage.PickedIcon({ icon: emoji }))
-                                    .children(emoji || "None"),
-                                ),
-                                icon !== "" && !icons.some(([emoji]) => emoji === icon)
-                                  ? EditorChip(
-                                      h,
-                                      "current",
-                                      icon,
-                                      true,
-                                      TaskEditorMessage.PickedIcon({ icon }),
-                                    )
-                                  : null,
-                              ),
-                            ),
-                            h.fieldset.children(
-                              h.legend("Assignees"),
-                              MemberChoices(h, members, assignees, (id) =>
-                                TaskEditorMessage.ToggledAssignee({ id }),
-                              ),
-                              assignees.length === 0 ? h.p("Up for grabs") : null,
-                              assignees.length > 1
-                                ? EditorSelect(
-                                    h,
-                                    "Who completes it",
-                                    completion,
-                                    [
-                                      ["each", "Everyone does it"],
-                                      ["any", "Anyone can do it"],
-                                    ],
-                                    (value) => TaskEditorMessage.PickedCompletion({ value }),
-                                  )
-                                : null,
-                            ),
-                            ScheduleFields(h, draft, customSchedule?.schedule),
-                          ),
-                          notice === null
-                            ? null
-                            : h.p.class("editor-error").attr("role", "alert").children(notice),
-                          h.div.class("editor-actions editor-action-groups").children(
-                            task === null
-                              ? null
-                              : h.div.class("editor-destructive-actions").children(
-                                  ConfirmDelete(h, {
-                                    kind: "task",
-                                    name: task.title,
-                                    open: confirming,
-                                    busy: writeDisabled,
-                                    requested: TaskEditorMessage.RequestedOpenDeleteDialog(),
-                                    dismissed: TaskEditorMessage.RequestedCloseDeleteDialog(),
-                                    confirmed: TaskEditorMessage.ConfirmedDelete(),
-                                  }),
-                                ),
-                            h.div.class("editor-action-pair").children(
-                              drawer
-                                .close(h.button.class("editor-button"))
-                                .disabled(busy)
-                                .children("Cancel"),
-                              h.button
-                                .class("editor-button editor-primary")
-                                .attr("type", "submit")
-                                .disabled(writeDisabled)
-                                .children(busy ? "Saving…" : "Save task"),
-                            ),
-                          ),
-                        ),
-                ),
-              ),
+    const titleField = Field(h, {
+      key: "title",
+      label: "Title",
+      control: (field) =>
+        Input(h, {
+          field,
+          value: title,
+          required: true,
+          readOnly: busy,
+          onInput: (value) => TaskEditorMessage.UpdatedTitle({ value }),
+        }),
+    });
+
+    const custom = icon !== "" && !icons.some(([emoji]) => emoji === icon);
+
+    const iconField = Field(h, {
+      key: "icon",
+      label: "Icon",
+      disabled: busy,
+      kind: "group",
+      control: (field) =>
+        Chips(h, {
+          field,
+          value: icon,
+          options: [
+            ...icons.map(([value, name]) =>
+              value === ""
+                ? { value, label: name }
+                : { value, label: value, accessibleLabel: name },
             ),
-          ),
-        ),
+            ...(custom ? [{ value: icon, label: icon }] : []),
+          ],
+          onSelect: (icon) => TaskEditorMessage.PickedIcon({ icon }),
+        }),
+    });
+
+    const completionField =
+      assignees.length > 1 &&
+      picker(
+        h,
+        "Who completes it",
+        completion,
+        [
+          ["each", "Everyone does it"],
+          ["any", "Anyone can do it"],
+        ],
+        busy,
+        (value) => TaskEditorMessage.PickedCompletion({ value }),
+      );
+
+    const assigneeFields = h.fieldset
+      .key("assignees")
+      .class("task-editor-group task-editor-members")
+      .disabled(busy)
+      .children(
+        h.legend("Assignees"),
+        MemberChoices(h, members, assignees, (id) => TaskEditorMessage.ToggledAssignee({ id })),
+        assignees.length === 0 ? h.p.class("task-editor-note").children("Up for grabs") : null,
+      );
+
+    const scheduleFields = ScheduleFields(h, draft, customSchedule?.schedule, h.props.today, busy);
+
+    const deleteDialog =
+      !deleted &&
+      task !== null &&
+      ConfirmDialog(h, {
+        open: confirming,
+        title: "Delete task?",
+        message: `“${task.title}” will be removed from the household board.`,
+        confirm: { label: "Confirm delete", onPress: TaskEditorMessage.ConfirmedDelete() },
+        onCancel: TaskEditorMessage.RequestedCloseDeleteDialog(),
+        onOpen: TaskEditorMessage.RequestedOpenDeleteDialog(),
+        trigger: (part) =>
+          Button(h, { label: "Delete task", variant: "danger", disabled: writeDisabled, part }),
+      });
+
+    const deletedAlert =
+      deleted &&
+      Alert(h, { tone: "danger", live: true, message: "This task was deleted on another device." });
+
+    return Sheet(h, {
+      open: true,
+      title: current === null ? "Add task" : "Edit task",
+      focusTitle: false,
+      onClose: TaskEditorMessage.RequestedCloseDrawer(),
+      onSubmit: TaskEditorMessage.SubmittedTask(),
+      children: deleted
+        ? [deletedAlert]
+        : [
+            h.div.key("title").onMount(StartInTitle()).children(titleField),
+            iconField,
+            assigneeFields,
+            completionField,
+            scheduleFields,
+            EditorNotice(h, notice, busy),
+            ...(deleteDialog === false ? [] : [h.div.key("delete").children(deleteDialog)]),
+          ],
+      actions: (close) =>
+        deleted
+          ? [Button(h, { key: "close", label: "Close", part: close })]
+          : [
+              Button(h, { key: "cancel", label: "Cancel", disabled: busy, part: close }),
+              Button(h, {
+                key: "save",
+                label: "Save task",
+                variant: "primary",
+                type: "submit",
+                pending: busy,
+                disabled: writeDisabled,
+              }),
+            ],
     });
   },
 });

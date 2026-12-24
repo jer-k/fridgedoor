@@ -1,4 +1,4 @@
-# Task editor Drawer
+# Task editor sheet
 
 Use Add task to open a draft, then choose an assignee, icon, and schedule.
 Tap a task title to edit a saved task. Cancel closes the draft. Deletion
@@ -15,13 +15,17 @@ requires confirmation.
 ## Drive
 
 Use the [task recipe setup](README.md). The helpers below scope input to
-the Add task Drawer and record the actual SaveTask Command with its full args.
+the Add task sheet and record the actual SaveTask Command with its full args.
 
 ```sh
 open TaskBoardExample/editable
 add_editor='/TaskBoardExample/TaskBoard[]/TaskEditor[]'
 f() { b fill --within-role dialog --within-name 'Add task' --label "$1" --value "$2"; }
-s() { b select --within-role dialog --within-name 'Add task' --role combobox --name "$1" --value "$2"; }
+s() {
+  b tap --within-role dialog --within-name 'Add task' --role combobox --name "$1" &&
+    b tap --role option --name "$2"
+}
+c() { b tap --within-role dialog --within-name 'Add task' --role "$1" --name "$2"; }
 t() { b tap --within-role dialog --within-name 'Add task' --role button --name "$1"; }
 add() {
   b tap --role button --name 'Add task' &&
@@ -54,7 +58,7 @@ save() {
 b tap --role button --name 'Add task'
 invalid 'Enter a title.' missing-title
 f Title 'Wash towels'
-f 'Due date (optional)' 2026-12-02
+f 'Due date (optional)' 12/2/2026
 save 'Wash towels' '{"title":"Wash towels","assignees":[],"completion":"any","position":8,"partsOfDay":[],"schedule":{"_tag":"Once","due":{"_tag":"Date","value":"2026-12-02"}}}' once
 ```
 
@@ -63,15 +67,15 @@ task appears in Ada's column after a successful write.
 
 ```sh
 add 'Air the towels'
-s Repeat daily
+s Repeat Daily
 f 'Start date' ''
 invalid 'Enter a valid date.' missing-date
-f 'Start date' 2026-12-01
-s 'Time of day' parts
+f 'Start date' 12/1/2026
+s 'Time of day' 'Parts of day'
 invalid 'Choose at least one part of the day.' missing-part
-t Morning
+c checkbox Morning
 t Ada
-t Laundry
+c radio Laundry
 save 'Air the towels' '{"title":"Air the towels","assignees":["ada"],"completion":"any","position":9,"partsOfDay":["morning"],"icon":"🧺","schedule":{"_tag":"Repeating","start":{"_tag":"Date","value":"2026-12-01"},"rrule":{"freq":"DAILY"}}}' daily
 ```
 
@@ -80,31 +84,37 @@ a zoned start on the following Monday.
 
 ```sh
 add 'Water seedlings'
-s Repeat weekdays
-f 'Start on or after' 2026-12-05
-s 'Time of day' time
+s Repeat Weekdays
+f 'Start on or after' 12/5/2026
+s 'Time of day' 'Specific time'
 invalid 'Enter a valid time.' missing-time
-f 'Due time (UTC)' 07:15
+t 'Due time (UTC) Choose time'
+b tap --role radio --name 7
+b tap --role radio --name 15
+b tap --role radio --name AM
+b tap --role button --name Done
 save 'Water seedlings' '{"title":"Water seedlings","assignees":[],"completion":"any","position":10,"partsOfDay":[],"schedule":{"_tag":"Repeating","start":{"_tag":"ZonedDateTime","value":"2026-12-07T07:15:00","timeZone":"UTC"},"rrule":{"freq":"WEEKLY","byDay":[{"day":"MO"},{"day":"TU"},{"day":"WE"},{"day":"TH"},{"day":"FR"}]}}}' weekdays
 ```
 
-**Weekly.** Choose Friday. The first Friday on or after December 1 is
+**Weekly.** Choose Friday. The firsc checkbox Friday on or after December 1 is
 December 4.
 
 ```sh
 add 'Sweep the porch'
-s Repeat weekly
+s Repeat Weekly
 invalid 'Choose at least one weekday.' missing-weekday
-t Friday
+c checkbox Friday
 save 'Sweep the porch' '{"title":"Sweep the porch","assignees":[],"completion":"any","position":11,"partsOfDay":[],"schedule":{"_tag":"Repeating","start":{"_tag":"Date","value":"2026-12-04"},"rrule":{"freq":"WEEKLY","byDay":[{"day":"FR"}]}}}' weekly
 ```
 
 **After completion.** The interval accepts whole numbers from 1 through 365.
+A number typed outside that range is saved as the nearest limit, and an
+emptied box is rejected.
 
 ```sh
 add 'Change hand towels'
-s Repeat afterCompletion
-f 'Days after completion' 366
+s Repeat 'Every N days after it’s done'
+f 'Days after completion' ''
 invalid 'Enter a whole number of days from 1 to 365.' interval
 f 'Days after completion' 3
 save 'Change hand towels' '{"title":"Change hand towels","assignees":[],"completion":"any","position":12,"partsOfDay":[],"schedule":{"_tag":"AfterCompletion","start":"2026-12-01","everyDays":3}}' after-completion

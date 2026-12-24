@@ -375,22 +375,21 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await task.getByRole("button", { name: "Save task" }).tap();
   await expect(task.getByRole("alert")).toHaveText("Enter a title.");
   await task.getByRole("textbox", { name: "Title" }).fill(title);
-  await task.getByRole("button", { name: "Laundry" }).tap();
+  await task.getByRole("radio", { name: "Laundry" }).tap();
   const repeat = task.getByRole("combobox", { name: "Repeat" });
 
   expect((await repeat.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await repeat.selectOption("daily");
-  await task.getByRole("combobox", { name: "Time of day" }).selectOption("parts");
-  await task.getByRole("button", { name: "Evening" }).tap();
+  await repeat.tap();
+  await page.getByRole("option", { name: "Daily", exact: true }).tap();
+  await task.getByRole("combobox", { name: "Time of day" }).tap();
+  await page.getByRole("option", { name: "Parts of day", exact: true }).tap();
+  await task.getByRole("checkbox", { name: "Evening" }).tap();
   await task.getByRole("button", { name: "Save task" }).tap();
 
   await page.getByRole("button", { name: title, exact: true }).tap();
   const edit = page.getByRole("dialog", { name: "Edit task" });
-  await expect(edit.getByRole("combobox", { name: "Repeat" })).toHaveValue("daily");
-  await expect(edit.getByRole("button", { name: "Evening" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(edit.getByRole("combobox", { name: "Repeat" })).toHaveText("Daily");
+  await expect(edit.getByRole("checkbox", { name: "Evening" })).toBeChecked();
   await edit.getByRole("textbox", { name: "Title" }).fill(updated);
   await edit.getByRole("button", { name: "Save task" }).tap();
   await page.getByRole("button", { name: updated, exact: true }).tap();
@@ -398,7 +397,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   const confirm = page.getByRole("alertdialog", { name: "Delete task?" });
 
   await expect(confirm.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
-  await expect(page.locator(".editor-backdrop:visible")).toHaveCount(2);
+  await expect(page.getByRole("dialog", { name: "Edit task", includeHidden: true })).toBeVisible();
   await page.keyboard.press("Escape");
   const deleteTask = edit.getByRole("button", { name: "Delete task" });
 
@@ -412,10 +411,17 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await page.getByRole("menuitem", { name: "Add view" }).tap();
   const add = page.getByRole("dialog", { name: "Add view" });
   await add.getByRole("textbox", { name: "View name" }).fill(name);
-  await add.getByRole("combobox", { name: "Group by" }).selectOption("due");
-  await add.getByRole("combobox", { name: "Layout" }).selectOption("list");
-  await add.getByRole("combobox", { name: "Sort by" }).selectOption("title");
-  await add.getByRole("combobox", { name: "Date range" }).selectOption("week");
+
+  for (const [field, choice] of [
+    ["Group by", "Due date"],
+    ["Layout", "List"],
+    ["Sort by", "Title"],
+    ["Date range", "This week"],
+  ] as const) {
+    await add.getByRole("combobox", { name: field }).tap();
+    await page.getByRole("option", { name: choice, exact: true }).tap();
+  }
+
   await add.getByRole("checkbox", { name: "Show completed tasks" }).uncheck();
   await add.getByRole("button", { name: "Save view" }).tap();
 
@@ -436,7 +442,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   await page.getByRole("button", { name: /^Board view:/ }).tap();
   await page.getByRole("menuitem", { name: "Edit view" }).tap();
   const settings = page.getByRole("dialog", { name: "Edit view" });
-  await expect(settings.getByRole("combobox", { name: "Date range" })).toHaveValue("week");
+  await expect(settings.getByRole("combobox", { name: "Date range" })).toHaveText("This week");
   await settings.getByRole("textbox", { name: "View name" }).fill(renamed);
   await settings.getByRole("button", { name: "Save view" }).tap();
   await expect(
@@ -448,7 +454,7 @@ test("creates, edits and deletes tasks and saved views", async ({ page, request 
   const deleteView = page.getByRole("alertdialog", { name: "Delete view?" });
 
   await expect(deleteView.getByRole("button", { name: "Cancel" })).toBeFocused();
-  await expect(page.locator(".editor-backdrop:visible")).toHaveCount(2);
+  await expect(page.getByRole("dialog", { name: "Edit view", includeHidden: true })).toBeVisible();
   await deleteView.getByRole("button", { name: "Confirm delete" }).tap();
   await expect(settings).toHaveCount(0);
 
@@ -519,8 +525,9 @@ test("saves the draft on retry after another device edits the task", async ({
 
   expect(removed.ok()).toBe(true);
   await expect(editor.getByRole("alert")).toHaveText("This task was deleted on another device.");
-  await expect(editor.getByRole("button")).toHaveText(["Close"]);
-  await editor.getByRole("button", { name: "Close" }).tap();
+  await expect(editor.getByRole("button")).toHaveCount(2);
+  await expect(editor.getByRole("button", { name: "Close", exact: true })).toHaveCount(2);
+  await editor.getByRole("button", { name: "Close", exact: true }).last().tap();
   await expect(editor).toHaveCount(0);
 });
 

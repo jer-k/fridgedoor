@@ -402,7 +402,8 @@ it.effect(
       ]);
 
       yield* play.click(renamed);
-      yield* play.change(HtmlLocator.role("combobox", { name: "Who completes it" }), "any");
+      yield* play.click(HtmlLocator.role("combobox", { name: "Who completes it" }));
+      yield* play.click(HtmlLocator.role("option", { name: "Anyone can do it" }));
       yield* play.submit(save);
       expect(read()).toEqual([
         withTaskRevisions({

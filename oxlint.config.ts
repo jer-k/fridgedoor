@@ -48,8 +48,6 @@ export const rawControlFiles = [
   "apps/web/src/shell/app-shell.ts",
   "apps/web/src/tasks/editor-controls.ts",
   "apps/web/src/tasks/task-board.ts",
-  "apps/web/src/tasks/task-editor.ts",
-  "apps/web/src/tasks/task-view-editor.ts",
   "apps/web/src/today/today-dashboard.ts",
 ];
 

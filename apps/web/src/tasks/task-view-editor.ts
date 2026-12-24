@@ -1,17 +1,23 @@
 import { ListTaskViews } from "#queries/task-board";
 import { Command, Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Checkbox } from "#components/ui/checkbox";
+import { MultiChips } from "#components/ui/chips";
+import { ConfirmDialog } from "#components/ui/confirm-dialog";
+import { Dialog } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { Select } from "#components/ui/select";
 import { Member } from "@fridgedoor/domain/members";
 import { PartOfDay, TaskView, TaskViewDetails } from "@fridgedoor/domain/tasks";
 import { Effect, Layer, Match, Schema } from "effect";
 import { TasksApi } from "../services/api.ts";
 import {
-  ConfirmDelete,
   EditorItemStatus,
+  EditorNotice,
   EditorWriteError,
-  EditorChip,
-  EditorSelect,
   MemberChoices,
   editorError,
   partsOfDay,
@@ -32,7 +38,7 @@ export const TaskViewEditorMessage = UiSchema.TaggedEnum({
   ToggledMemberFilter: {},
   ToggledPartFilter: {},
   ToggledMember: { id: Schema.String },
-  ToggledPart: { part: PartOfDay },
+  PickedParts: { parts: Schema.Array(PartOfDay) },
   ToggledVisibility: {
     name: Schema.Literals(["includeUnassigned", "showCompleted", "showSkipped"]),
   },
@@ -133,29 +139,45 @@ const TaskViewEditorModel = Schema.Struct({
 
 type ViewEditorHtml = Html.H<typeof TaskViewEditorMessage.Type>;
 
-function Checkbox(
+function picker<const Value extends string>(
+  h: ViewEditorHtml,
+  label: string,
+  value: NoInfer<Value>,
+  choices: ReadonlyArray<readonly [Value, string]>,
+  disabled: boolean,
+  changed: (value: Value) => typeof TaskViewEditorMessage.Type,
+) {
+  return Field(h, {
+    key: label,
+    label,
+    disabled,
+    kind: "popup",
+    control: (field) =>
+      Select(h, {
+        field,
+        value,
+        options: choices.map(([value, label]) => ({ value, label })),
+        onSelect: changed,
+      }),
+  });
+}
+
+function tick(
   h: ViewEditorHtml,
   label: string,
   checked: boolean,
+  disabled: boolean,
   changed: typeof TaskViewEditorMessage.Type,
   hint?: string,
 ) {
-  return h.label
-    .key(label)
-    .class("editor-checkbox")
-    .children(
-      h.input
-        .attr("type", "checkbox")
-        .attr("aria-description", hint)
-        .checked(checked)
-        .on("change", changed),
-      h.span(
-        label,
-        hint === undefined
-          ? null
-          : h.small.class("editor-hint").attr("aria-hidden", "true").children(hint),
-      ),
-    );
+  return Field(h, {
+    key: label,
+    label,
+    hint,
+    disabled,
+    kind: "checkbox",
+    control: (field) => Checkbox(h, { field, key: label, checked, onToggle: () => changed }),
+  });
 }
 
 export const TaskViewEditorNoDeps = Html.component({
@@ -209,13 +231,7 @@ export const TaskViewEditorNoDeps = Html.component({
 
       return $.evolve({ filter: { ...filter, members: toggleChoice(filter.members ?? [], id) } });
     },
-    ToggledPart: ($, { part }) => {
-      const { filter } = $.model;
-
-      return $.evolve({
-        filter: { ...filter, partsOfDay: toggleChoice(filter.partsOfDay ?? [], part) },
-      });
-    },
+    PickedParts: ($, { parts }) => $.evolve({ filter: { ...$.model.filter, partsOfDay: parts } }),
     ToggledSettled: ($) =>
       $.model.settled
         ? $.evolve({ settled: false })
@@ -349,172 +365,181 @@ export const TaskViewEditorNoDeps = Html.component({
     const notice =
       current === "unavailable" ? "Couldn’t load this view." : (error ?? conflictNotice);
 
-    return Dialog(h, {
-      key: "editor",
-      props: { open: true },
-      onEmit: {
-        RequestedOpen: () => undefined,
-        RequestedClose: () => TaskViewEditorMessage.RequestedCloseDialog(),
-        Settled: () => undefined,
-      },
-      view: (dialog) =>
-        h.div(
-          dialog.portal(h.div)?.children(
-            dialog.backdrop(h.div.class("editor-backdrop")),
-            dialog.viewport(h.div.class("editor-viewport")).children(
-              dialog.popup(h.div.class("editor-panel")).children(
-                dialog.title(h.h2).children(current === null ? "Add view" : "Edit view"),
-                deleted
-                  ? h.div(
-                      h.p
-                        .attr("role", "alert")
-                        .children("This view was deleted on another device."),
-                      dialog.close(h.button.class("editor-button")).children("Close"),
-                    )
-                  : h.form.on("submit", TaskViewEditorMessage.SubmittedView()).children(
-                      h.fieldset.disabled(busy).children(
-                        h.label.class("editor-field").children(
-                          "View name",
-                          h.input
-                            .attrs({ type: "text", "aria-required": "true" })
-                            .value(name)
-                            .on("input", ({ value }) =>
-                              TaskViewEditorMessage.UpdatedName({ name: value }),
-                            ),
-                        ),
-                        h.div.class("editor-grid").children(
-                          EditorSelect(
-                            h,
-                            "Group by",
-                            groupBy,
-                            [
-                              ["member", "Person"],
-                              ["partOfDay", "Time of day"],
-                              ["due", "Due date"],
-                              ["none", "No grouping"],
-                            ],
-                            (groupBy) => TaskViewEditorMessage.PickedGrouping({ groupBy }),
-                          ),
-                          EditorSelect(
-                            h,
-                            "Layout",
-                            layout,
-                            [
-                              ["columns", "Columns"],
-                              ["list", "List"],
-                            ],
-                            (layout) => TaskViewEditorMessage.PickedLayout({ layout }),
-                          ),
-                          EditorSelect(
-                            h,
-                            "Sort by",
-                            sort,
-                            [
-                              ["manual", "Manual"],
-                              ["due", "Due date"],
-                              ["title", "Title"],
-                            ],
-                            (sort) => TaskViewEditorMessage.PickedSort({ sort }),
-                          ),
-                          EditorSelect(
-                            h,
-                            "Date range",
-                            range,
-                            [
-                              ["today", "Today"],
-                              ["week", "This week"],
-                            ],
-                            (range) => TaskViewEditorMessage.PickedRange({ range }),
-                          ),
-                        ),
-                        Checkbox(
-                          h,
-                          "Settle checked-off chores",
-                          model.settled,
-                          TaskViewEditorMessage.ToggledSettled(),
-                          "Checked-off chores move to the bottom",
-                        ),
-                        h.fieldset.children(
-                          h.legend("Filters"),
-                          Checkbox(
-                            h,
-                            "Only selected members",
-                            filter.members !== null,
-                            TaskViewEditorMessage.ToggledMemberFilter(),
-                          ),
-                          filter.members === null
-                            ? null
-                            : MemberChoices(h, members, filter.members, (id) =>
-                                TaskViewEditorMessage.ToggledMember({ id }),
-                              ),
-                          filter.members?.length === 0 && filter.includeUnassigned
-                            ? h.p("This view will show only up-for-grabs tasks.")
-                            : null,
-                          Checkbox(
-                            h,
-                            "Only selected parts of day",
-                            filter.partsOfDay !== null,
-                            TaskViewEditorMessage.ToggledPartFilter(),
-                          ),
-                          filter.partsOfDay === null
-                            ? null
-                            : h.div
-                                .class("editor-choices")
-                                .children(
-                                  partsOfDay.map(([part, label]) =>
-                                    EditorChip(
-                                      h,
-                                      part,
-                                      label,
-                                      filter.partsOfDay?.includes(part) ?? false,
-                                      TaskViewEditorMessage.ToggledPart({ part }),
-                                    ),
-                                  ),
-                                ),
-                          visibility.map(([name, label]) =>
-                            Checkbox(
-                              h,
-                              label,
-                              filter[name],
-                              TaskViewEditorMessage.ToggledVisibility({ name }),
-                            ),
-                          ),
-                        ),
-                      ),
-                      notice === null
-                        ? null
-                        : h.p.class("editor-error").attr("role", "alert").children(notice),
-                      h.div.class("editor-actions editor-action-groups").children(
-                        view === null
-                          ? null
-                          : h.div.class("editor-destructive-actions").children(
-                              ConfirmDelete(h, {
-                                kind: "view",
-                                name: view.name,
-                                open: confirming,
-                                busy: writeDisabled,
-                                requested: TaskViewEditorMessage.RequestedOpenDeleteDialog(),
-                                dismissed: TaskViewEditorMessage.RequestedCloseDeleteDialog(),
-                                confirmed: TaskViewEditorMessage.ConfirmedDelete(),
-                              }),
-                            ),
-                        h.div.class("editor-action-pair").children(
-                          dialog
-                            .close(h.button.class("editor-button"))
-                            .disabled(busy)
-                            .children("Cancel"),
-                          h.button
-                            .class("editor-button editor-primary")
-                            .attr("type", "submit")
-                            .disabled(writeDisabled)
-                            .children(busy ? "Saving…" : "Save view"),
-                        ),
-                      ),
-                    ),
+    const nameField = Field(h, {
+      key: "name",
+      label: "View name",
+      control: (field) =>
+        Input(h, {
+          field,
+          value: name,
+          required: true,
+          readOnly: busy,
+          onInput: (name) => TaskViewEditorMessage.UpdatedName({ name }),
+        }),
+    });
+
+    const groupField = picker(
+      h,
+      "Group by",
+      groupBy,
+      [
+        ["member", "Person"],
+        ["partOfDay", "Time of day"],
+        ["due", "Due date"],
+        ["none", "No grouping"],
+      ],
+      busy,
+      (groupBy) => TaskViewEditorMessage.PickedGrouping({ groupBy }),
+    );
+
+    const layoutField = picker(
+      h,
+      "Layout",
+      layout,
+      [
+        ["columns", "Columns"],
+        ["list", "List"],
+      ],
+      busy,
+      (layout) => TaskViewEditorMessage.PickedLayout({ layout }),
+    );
+
+    const sortField = picker(
+      h,
+      "Sort by",
+      sort,
+      [
+        ["manual", "Manual"],
+        ["due", "Due date"],
+        ["title", "Title"],
+      ],
+      busy,
+      (sort) => TaskViewEditorMessage.PickedSort({ sort }),
+    );
+
+    const rangeField = picker(
+      h,
+      "Date range",
+      range,
+      [
+        ["today", "Today"],
+        ["week", "This week"],
+      ],
+      busy,
+      (range) => TaskViewEditorMessage.PickedRange({ range }),
+    );
+
+    const settledField = tick(
+      h,
+      "Settle checked-off chores",
+      model.settled,
+      busy,
+      TaskViewEditorMessage.ToggledSettled(),
+      "Checked-off chores move to the bottom",
+    );
+
+    const memberFilter = tick(
+      h,
+      "Only selected members",
+      filter.members !== null,
+      busy,
+      TaskViewEditorMessage.ToggledMemberFilter(),
+    );
+
+    const partFilter = tick(
+      h,
+      "Only selected parts of day",
+      filter.partsOfDay !== null,
+      busy,
+      TaskViewEditorMessage.ToggledPartFilter(),
+    );
+
+    const partChips =
+      filter.partsOfDay !== null &&
+      MultiChips(h, {
+        key: "parts",
+        label: "Parts of day",
+        values: filter.partsOfDay,
+        options: partsOfDay.map(([value, label]) => ({ value, label, disabled: busy })),
+        onChange: (parts) => TaskViewEditorMessage.PickedParts({ parts }),
+      });
+
+    const visibilityFields = visibility.map(([name, label]) =>
+      tick(h, label, filter[name], busy, TaskViewEditorMessage.ToggledVisibility({ name })),
+    );
+
+    const filters = h.fieldset
+      .key("filters")
+      .class("task-editor-group")
+      .children(
+        h.legend("Filters"),
+        memberFilter,
+        filter.members === null
+          ? null
+          : h.fieldset
+              .key("members")
+              .class("task-editor-group task-editor-members")
+              .disabled(busy)
+              .children(
+                MemberChoices(h, members, filter.members, (id) =>
+                  TaskViewEditorMessage.ToggledMember({ id }),
+                ),
               ),
-            ),
-          ),
-        ),
+        filter.members?.length === 0 && filter.includeUnassigned
+          ? h.p.class("task-editor-note").children("This view will show only up-for-grabs tasks.")
+          : null,
+        partFilter,
+        partChips,
+        visibilityFields,
+      );
+
+    const deleteDialog =
+      !deleted &&
+      view !== null &&
+      ConfirmDialog(h, {
+        open: confirming,
+        title: "Delete view?",
+        message: `“${view.name}” will be removed from the household board.`,
+        confirm: { label: "Confirm delete", onPress: TaskViewEditorMessage.ConfirmedDelete() },
+        onCancel: TaskViewEditorMessage.RequestedCloseDeleteDialog(),
+        onOpen: TaskViewEditorMessage.RequestedOpenDeleteDialog(),
+        trigger: (part) =>
+          Button(h, { label: "Delete view", variant: "danger", disabled: writeDisabled, part }),
+      });
+
+    const deletedAlert =
+      deleted &&
+      Alert(h, { tone: "danger", live: true, message: "This view was deleted on another device." });
+
+    return Dialog(h, {
+      open: true,
+      title: current === null ? "Add view" : "Edit view",
+      onClose: TaskViewEditorMessage.RequestedCloseDialog(),
+      onSubmit: TaskViewEditorMessage.SubmittedView(),
+      children: deleted
+        ? [deletedAlert]
+        : [
+            nameField,
+            h.div.class("editor-grid").children(groupField, layoutField, sortField, rangeField),
+            settledField,
+            filters,
+            EditorNotice(h, notice, busy),
+            ...(deleteDialog === false ? [] : [h.div.key("delete").children(deleteDialog)]),
+          ],
+      actions: (close) =>
+        deleted
+          ? [Button(h, { key: "close", label: "Close", part: close })]
+          : [
+              Button(h, { key: "cancel", label: "Cancel", disabled: busy, part: close }),
+              Button(h, {
+                key: "save",
+                label: "Save view",
+                variant: "primary",
+                type: "submit",
+                pending: busy,
+                disabled: writeDisabled,
+              }),
+            ],
     });
   },
 });

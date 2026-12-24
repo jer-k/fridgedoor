@@ -1,10 +1,10 @@
-import { UiSchema } from "effect/ui";
+import { Component, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { AlertDialog } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
 import { Member } from "@fridgedoor/domain/members";
 import { AllowanceReviewRequired, Conflict, NotFound } from "@fridgedoor/domain/shared";
 import { InvalidTaskRequest, UnknownTaskMember } from "@fridgedoor/domain/tasks";
-import { Schema } from "effect";
+import { Effect, Schema, Stream } from "effect";
 
 export const partsOfDay = [
   ["morning", "Morning"],
@@ -45,26 +45,6 @@ export function editorError(error: { readonly _tag: string }) {
   }
 
   return EditorWriteError.Rejected({ reason: "Couldn’t save this change. Try again." });
-}
-
-export function EditorSelect<Msg, Value extends string>(
-  h: Html.H<Msg>,
-  label: string,
-  selected: Value,
-  choices: ReadonlyArray<readonly [Value, string]>,
-  changed: (value: Value) => Msg,
-) {
-  return h.label.class("editor-field").children(
-    label,
-    h.select
-      .value(selected)
-      .on("change", ({ value }) => {
-        const choice = choices.find(([key]) => key === value);
-
-        return choice === undefined ? undefined : changed(choice[0]);
-      })
-      .children(choices.map(([key, text]) => h.option.key(key).attr("value", key).children(text))),
-  );
 }
 
 export function EditorChip<Msg>(
@@ -108,69 +88,29 @@ export function MemberChoices<Msg>(
     );
 }
 
-export function ConfirmDelete<Msg>(
-  h: Html.H<Msg>,
-  {
-    kind,
-    name,
-    open,
-    busy,
-    requested,
-    dismissed,
-    confirmed,
-  }: {
-    readonly kind: "task" | "view";
-    readonly name: string;
-    readonly open: boolean;
-    readonly busy: boolean;
-    readonly requested: Msg;
-    readonly dismissed: Msg;
-    readonly confirmed: Msg;
-  },
-) {
-  return AlertDialog(h, {
-    key: "delete",
-    props: { open, forceRenderBackdrop: true },
-    onEmit: {
-      RequestedOpen: () => requested,
-      RequestedClose: () => dismissed,
-      Settled: () => undefined,
-    },
-    view: (alertDialog) =>
-      h.div(
-        alertDialog
-          .trigger(h.button.class("editor-button editor-danger"))
-          .disabled(busy)
-          .children(`Delete ${kind}`),
-        alertDialog
-          .portal(h.div)
-          ?.children(
-            alertDialog.backdrop(h.div.class("editor-backdrop")),
-            alertDialog
-              .viewport(h.div.class("editor-viewport"))
-              .children(
-                alertDialog
-                  .popup(h.div.class("editor-panel task-delete-confirmation"))
-                  .children(
-                    alertDialog.title(h.h2).children(`Delete ${kind}?`),
-                    alertDialog
-                      .description(h.p)
-                      .children(`“${name}” will be removed from the household board.`),
-                    h.div
-                      .class("editor-actions editor-confirm-actions")
-                      .children(
-                        alertDialog
-                          .initialFocus(alertDialog.close(h.button.class("editor-button")))
-                          .children("Cancel"),
-                        h.button
-                          .class("editor-button editor-danger")
-                          .attr("type", "button")
-                          .on("click", confirmed)
-                          .children("Confirm delete"),
-                      ),
-                  ),
-              ),
-          ),
-      ),
-  });
+/** Brings a new message into view, since the editor's buttons stay put while its content scrolls. */
+const RevealNotice = Mount.make(
+  "RevealEditorNotice",
+  { args: { message: Schema.NullOr(Schema.String) } },
+  (notice: HTMLElement, _, changes) =>
+    Stream.runForEach(changes, ({ message }) =>
+      Effect.sync(() => {
+        if (message !== null) notice.scrollIntoView({ block: "nearest" });
+      }),
+    ).pipe(Effect.as(Component.noop)),
+);
+
+/** What an editor says about its last write: why it needs attention, and that it is saving. */
+export function EditorNotice<Msg>(h: Html.H<Msg>, message: string | null, busy: boolean) {
+  return h.div
+    .key("notice")
+    .class(message === null && !busy ? "task-editor-quiet" : "")
+    .onMount(RevealNotice({ message }))
+    .children(
+      Alert(h, { tone: "danger", live: true, message: message ?? undefined }),
+      h.p
+        .class("task-editor-note")
+        .attr("role", "status")
+        .children(busy ? "Saving…" : ""),
+    );
 }
