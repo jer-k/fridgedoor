@@ -74,6 +74,12 @@ async function expectCompactNavigation(navigation: Locator) {
   }
 }
 
+/** Pick one choice from a library `Select`. */
+async function pick(box: Locator, name: string) {
+  await box.click();
+  await box.page().getByRole("option", { name, exact: true }).click();
+}
+
 test.describe("Shared lists", () => {
   test("holds the initial list and its draft when an earlier list arrives", async ({
     page,
@@ -3092,22 +3098,22 @@ test.describe("Calendar settings", () => {
     const subscribe = setup.getByRole("button", { name: "Subscribe", exact: true });
     await expect(feed).toBeFocused();
     await expect(setup.getByRole("textbox")).toHaveCount(0);
-    await expect(zone).toHaveValue(
+    await expect(zone).toHaveText(
       await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     );
     await expect(subscribe).toBeDisabled();
-    await feed.selectOption({ label: alias.label });
+    await pick(feed, alias.label);
     await expect(subscribe).toBeDisabled();
-    await owner.selectOption({ label: robin.name });
-    await zone.selectOption(payload.timeZone);
+    await pick(owner, robin.name);
+    await pick(zone, payload.timeZone);
     expect((await subscribe.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await expectNoPageOverflow(page);
 
     await subscribe.tap();
     await expect(setup.getByRole("alert")).toContainText("Couldn’t confirm the subscription.");
-    await expect(feed).toHaveValue(alias.id);
+    await expect(feed).toHaveText(alias.label);
     await expect(owner).toBeDisabled();
-    await expect(zone).toHaveValue(payload.timeZone);
+    await expect(zone).toHaveText(payload.timeZone);
     await setup.getByRole("button", { name: "Retry subscription" }).press("Enter");
 
     const feedback = calendars.getByText("Subscription added.");
@@ -3141,14 +3147,14 @@ test.describe("Calendar settings", () => {
     const zone = calendars.getByRole("combobox", { name: "Time zone" });
     const owner = calendars.getByRole("combobox", { name: "Owner" });
     await expect(name).toBeFocused();
-    await expect(zone).toHaveValue(
+    await expect(zone).toHaveText(
       await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
     );
-    await expect(owner).toHaveValue("");
+    await expect(owner).toHaveText("No owner");
     await name.fill("Family plans");
     await calendars.getByLabel("Colour").fill("#3979a8");
-    await zone.selectOption("Europe/Paris");
-    await owner.selectOption({ label: "Robin" });
+    await pick(zone, "Europe/Paris");
+    await pick(owner, "Robin");
 
     const create = calendars.getByRole("button", { name: "Create calendar" });
     const bounds = await create.boundingBox();
@@ -3177,12 +3183,12 @@ test.describe("Calendar settings", () => {
     await expect(row.getByText("Europe/Paris · Robin")).toBeVisible();
     await edit.tap();
     await expect(owner).toBeFocused();
-    await owner.selectOption({ label: "Kit" });
+    await pick(owner, "Kit");
     await save.press("Enter");
     await expect(row.getByText("Europe/Paris · Kit")).toBeVisible();
     await expect(edit).toBeFocused();
     await edit.tap();
-    await owner.selectOption({ label: "No owner" });
+    await pick(owner, "No owner");
     await save.tap();
     await expect(row.getByText("Europe/Paris · No owner")).toBeVisible();
 
@@ -3218,7 +3224,7 @@ test.describe("Calendar settings", () => {
     await calendars.getByRole("button", { name: "Change owner for Family plans" }).tap();
     const owner = calendars.getByRole("combobox", { name: "Owner" });
     const save = calendars.getByRole("button", { name: "Save owner" });
-    await owner.selectOption({ label: "Robin" });
+    await pick(owner, "Robin");
 
     const renamed = { ...value, name: "Shared plans", colour: "#3979a8", timeZone: "Europe/Paris" };
     await page.route(
@@ -3241,10 +3247,10 @@ test.describe("Calendar settings", () => {
     await save.tap();
     expect((await conflicted).status()).toBe(409);
     await expect(calendars.getByRole("alert")).toContainText("Current owner: Kit");
-    await expect(owner).toHaveValue(robin.id);
+    await expect(owner).toHaveText("Robin");
     await expect(save).toBeDisabled();
     await calendars.getByRole("button", { name: "Keep my selection on this version" }).tap();
-    await expect(owner).toHaveValue(robin.id);
+    await expect(owner).toHaveText("Robin");
     await save.tap();
     await expect(calendars.getByText("Europe/Paris · Robin")).toBeVisible();
 
@@ -3267,7 +3273,7 @@ test.describe("Calendar settings", () => {
     const name = calendars.getByRole("textbox", { name: "Calendar name" });
     const create = calendars.getByRole("button", { name: "Create calendar" });
     await name.fill("Holidays");
-    await calendars.getByRole("combobox", { name: "Time zone" }).selectOption("UTC");
+    await pick(calendars.getByRole("combobox", { name: "Time zone" }), "UTC");
 
     let dropped = false;
 
@@ -3287,7 +3293,7 @@ test.describe("Calendar settings", () => {
     await create.tap();
     await expect(calendars.getByRole("alert")).toContainText("Couldn’t confirm the save.");
     await expect(name).toHaveValue("Holidays");
-    await expect(calendars.getByRole("combobox", { name: "Time zone" })).toHaveValue("UTC");
+    await expect(calendars.getByRole("combobox", { name: "Time zone" })).toHaveText("UTC");
     await create.tap();
     await expect(calendars.getByText("Calendar created.")).toBeVisible();
 
@@ -3415,12 +3421,12 @@ test.describe("ICS calendar settings", () => {
 
       await edit.tap();
       await expect(owner).toBeFocused();
-      await owner.selectOption({ label: "Ada" });
+      await pick(owner, "Ada");
 
       snapshot = { etag: '"updated"', title: "Updated school assembly" };
       await observed.getByRole("button", { name: "Refresh now for School" }).tap();
       await expect(calendars.getByRole("alert")).toContainText("This calendar changed");
-      await expect(owner).toHaveValue("ada");
+      await expect(owner).toHaveText("Ada");
       await expect(save).toBeDisabled();
       await calendars
         .getByRole("button", { name: "Keep my selection on this version" })

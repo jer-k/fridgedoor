@@ -725,9 +725,9 @@ export const CalendarSettingsNoDeps = Html.component({
         }),
       );
 
-    let form: View.Element<typeof Message.Type> | null = null;
+    const editorForm = () => {
+      if (draft === null) return null;
 
-    if (draft !== null) {
       const nameError = !busy && alert === missingName ? alert : undefined;
 
       let remedy: View.Element<typeof Message.Type> | undefined;
@@ -810,7 +810,7 @@ export const CalendarSettingsNoDeps = Html.component({
               ...(missingOwner
                 ? [{ value: draft.ownerId ?? "", label: "Unavailable member" }]
                 : []),
-              ...members.map(({ id, name }) => ({ value: id as string, label: name })),
+              ...members.map(({ id, name }) => ({ value: id, label: name })),
             ],
             onSelect: (value) => Message.SelectedOwner({ ownerId: value || null }),
           }),
@@ -830,7 +830,7 @@ export const CalendarSettingsNoDeps = Html.component({
         disabled: unableToSave,
       });
 
-      form = h.form
+      return h.form
         .key("calendar-editor")
         .class("calendar-settings-form")
         .attr("novalidate", "")
@@ -864,7 +864,9 @@ export const CalendarSettingsNoDeps = Html.component({
           busy && h.p.class("settings-card-status").attr("role", "status").children("Saving…"),
           h.div.class("calendar-settings-actions").children(cancelButton, submitButton),
         );
-    }
+    };
+
+    const form = editorForm();
 
     const subscriptions = IcsFeedSetup(h, { props: { defaultTimeZone: h.props.timeZone } });
 
