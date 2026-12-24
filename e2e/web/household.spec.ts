@@ -3246,7 +3246,9 @@ test.describe("Calendar settings", () => {
 
     await save.tap();
     expect((await conflicted).status()).toBe(409);
-    await expect(calendars.getByRole("alert")).toContainText("Current owner: Kit");
+    await expect(
+      calendars.getByRole("alert").filter({ hasText: "Current owner: Kit" }),
+    ).toBeVisible();
     await expect(owner).toHaveText("Robin");
     await expect(save).toBeDisabled();
     await calendars.getByRole("button", { name: "Keep my selection on this version" }).tap();
@@ -3291,7 +3293,9 @@ test.describe("Calendar settings", () => {
       await route.abort();
     });
     await create.tap();
-    await expect(calendars.getByRole("alert")).toContainText("Couldn’t confirm the save.");
+    await expect(
+      calendars.getByRole("alert").filter({ hasText: "Couldn’t confirm the save." }),
+    ).toBeVisible();
     await expect(name).toHaveValue("Holidays");
     await expect(calendars.getByRole("combobox", { name: "Time zone" })).toHaveText("UTC");
     await create.tap();
@@ -3425,7 +3429,9 @@ test.describe("ICS calendar settings", () => {
 
       snapshot = { etag: '"updated"', title: "Updated school assembly" };
       await observed.getByRole("button", { name: "Refresh now for School" }).tap();
-      await expect(calendars.getByRole("alert")).toContainText("This calendar changed");
+      await expect(
+        calendars.getByRole("alert").filter({ hasText: "This calendar changed" }),
+      ).toBeVisible();
       await expect(owner).toHaveText("Ada");
       await expect(save).toBeDisabled();
       await calendars
