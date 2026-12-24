@@ -159,7 +159,7 @@ test("drops the stop while the content holds a control", async ({ page }) => {
     retry.textContent = "Retry";
     n.append(retry);
   });
-  await expect(body).toHaveAttribute("tabindex", "-1");
+  await expect(body).not.toHaveAttribute("tabindex");
   await expect(body).not.toHaveAttribute("role");
   await expect(overlay.getByRole("heading", { name: "Pool day" })).toBeFocused();
 
@@ -172,7 +172,7 @@ test("adds no stop to a form that scrolls", async ({ page }) => {
 
   const overlay = await open(page, "LibrarySheetExample/editor", "Edit swim lesson");
 
-  await expect(bodyOf(overlay)).toHaveAttribute("tabindex", "-1");
+  await expect(bodyOf(overlay)).not.toHaveAttribute("tabindex");
   await page.keyboard.press("Tab");
   await expect(overlay.getByRole("button", { name: "Close" })).toBeFocused();
   await page.keyboard.press("Tab");
@@ -190,7 +190,6 @@ test("scrolls a very short sheet by its frame", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 230 });
   await expect(body).not.toHaveAttribute("tabindex");
   await expect(overlay.getByRole("heading", { name: "Pool day" })).toBeFocused();
-  await expect(frame).toHaveAttribute("tabindex", "-1");
 
   await page.keyboard.press("End");
   await fromEnd(frame).toBeLessThan(1);

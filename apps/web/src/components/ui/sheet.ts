@@ -103,7 +103,8 @@ export type SheetOptions<M, RC, RA, RT> = {
  * editor. It can be swiped away. With `onSubmit` it is a form. Its title and
  * actions stay in place while the content scrolls above an on-screen keyboard,
  * except on a very short screen, where the actions scroll with the content.
- * The keyboard can scroll content that has nothing to focus. For one short, focused task, use `Dialog`.
+ * The keyboard can scroll content that has nothing to focus. For one short,
+ * focused task, use `Dialog`.
  */
 export const Sheet = <M, RC = never, RA = never, RT = never>(
   h: Html.H<M>,

@@ -78,12 +78,9 @@ const takesTab = (element: HTMLElement) =>
 
 /**
  * Makes an overlay's scrolling content a Tab stop while it overflows and holds
- * none, named by the overlay's title, so the keyboard can scroll it. While it
- * overflows and holds one, keeps it out of the Tab order, which some browsers
- * would otherwise put it in. Does the same for a sheet's frame, which is what
- * scrolls on a very short screen. Waits for the overlay to take focus, so the
- * stop never takes initial focus. A stop that goes away while focused hands
- * focus to the title. Returns how to stop.
+ * none, named by the overlay's title, so the keyboard can scroll it. Waits for
+ * the overlay to take focus, so the stop never takes initial focus. A stop that
+ * goes away while focused hands focus to the title. Returns how to stop.
  */
 const watchScroll = (content: HTMLElement): (() => void) => {
   const document = content.ownerDocument;
@@ -92,8 +89,6 @@ const watchScroll = (content: HTMLElement): (() => void) => {
 
   if (view === null || popup === null) return () => {};
 
-  const frame = content.closest<HTMLElement>(".fd-sheet-frame");
-  const scrollers = frame === null ? [content] : [frame, content];
   const listening = new AbortController();
   let entered = false;
 
@@ -120,35 +115,21 @@ const watchScroll = (content: HTMLElement): (() => void) => {
 
     if (!entered || title === null) return;
 
-    for (const scroller of scrollers) {
-      const overflows =
-        scroller.scrollHeight - scroller.clientHeight > 1 &&
-        /auto|scroll/u.test(getComputedStyle(scroller).overflowY);
+    const stop =
+      content.scrollHeight - content.clientHeight > 1 &&
+      /auto|scroll/u.test(getComputedStyle(content).overflowY) &&
+      !Array.from(content.querySelectorAll<HTMLElement>(controls)).some(takesTab);
 
-      const next = !overflows
-        ? null
-        : Array.from(scroller.querySelectorAll<HTMLElement>(controls)).some(takesTab)
-          ? "-1"
-          : "0";
+    if (stop === content.hasAttribute("tabindex")) return;
 
-      const current = scroller.getAttribute("tabindex");
+    if (stop) {
+      content.setAttribute("tabindex", "0");
+      content.setAttribute("role", "group");
+      content.setAttribute("aria-labelledby", title);
+    } else {
+      if (document.activeElement === content) focusTitle(title);
 
-      if (next === current) continue;
-
-      if (document.activeElement === scroller && (current === "0" || next === null)) {
-        focusTitle(title);
-      }
-
-      if (next === null) scroller.removeAttribute("tabindex");
-      else scroller.setAttribute("tabindex", next);
-
-      if (next === "0") {
-        scroller.setAttribute("role", "group");
-        scroller.setAttribute("aria-labelledby", title);
-      } else {
-        scroller.removeAttribute("role");
-        scroller.removeAttribute("aria-labelledby");
-      }
+      for (const name of ["tabindex", "role", "aria-labelledby"]) content.removeAttribute(name);
     }
   };
 
@@ -157,11 +138,9 @@ const watchScroll = (content: HTMLElement): (() => void) => {
   const measure = () => {
     sizes.disconnect();
 
-    for (const element of scrollers) {
-      sizes.observe(element);
+    sizes.observe(content);
 
-      for (const child of element.children) sizes.observe(child);
-    }
+    for (const child of content.children) sizes.observe(child);
   };
 
   const changes = new view.MutationObserver((records) => {
