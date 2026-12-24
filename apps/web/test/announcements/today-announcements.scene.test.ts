@@ -11,10 +11,15 @@ import { pinnedNote, regularNote } from "./today-announcements.cases.ts";
 
 const notes = [pinnedNote, regularNote];
 
-/** Stands for the library dialog's keyboard mount, which a scene matches by name. */
-const overlayKeyboard = Mount.make("TrackOverlayKeyboard", { args: {} }, () =>
-  Effect.succeed(Component.noop),
-);
+/** Stands for one of the library dialog's own mounts, which a scene matches by name. */
+const dialogMount = (name: string) =>
+  Mount.make(name, { args: {} }, () => Effect.succeed(Component.noop));
+
+const overlayKeyboard = dialogMount("TrackOverlayKeyboard");
+
+const overlayScroll = dialogMount("TrackOverlayScroll");
+
+const revealField = dialogMount("RevealDialogField");
 
 const dialog = HtmlLocator.role("dialog", { name: "Announcements" });
 
@@ -35,6 +40,8 @@ it.effect("previews the pinned note and shows both notes in the announcements di
     scene
       .click(button("View all (2)"))
       .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
       .expectMount(KeepFocusThroughMove());
     scene.expect(dialog).toExist();
     scene.expect(Locator.inside(dialog, pinned)).toExist();
@@ -71,6 +78,8 @@ it.effect("disables pinning and removing while the list refreshes", () =>
       .loaded("notes", [pinnedNote])
       .click(button("View all (1)"))
       .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
       .expectMount(KeepFocusThroughMove())
       .loaded("notes", [pinnedNote], { waiting: true });
     scene.expect(button(/^Unpin /)).toHaveAttribute("aria-disabled", "true");
@@ -102,6 +111,8 @@ it.effect("keeps the edit draft when a refreshed note needs review", () =>
       .loaded("notes", [pinnedNote])
       .click(button("View all (1)"))
       .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
       .expectMount(KeepFocusThroughMove())
       .click(button(/^Edit /))
       .resolve(HtmlCommand.Focus, { found: true })
@@ -134,6 +145,8 @@ it.effect("keeps a conflict visible through an unrelated refresh and a failed re
       .loaded("notes", [pinnedNote])
       .click(button("View all (1)"))
       .expectMount(overlayKeyboard())
+      .expectMount(overlayScroll())
+      .expectMount(revealField())
       .expectMount(KeepFocusThroughMove())
       .click(button(/^Edit /))
       .resolve(HtmlCommand.Focus, { found: true })
