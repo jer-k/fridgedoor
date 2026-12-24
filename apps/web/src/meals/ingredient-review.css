@@ -57,6 +57,10 @@
   white-space: pre-wrap;
 }
 
+.ingredient-review-line[data-noted] {
+  padding-block-end: 0.5rem;
+}
+
 .ingredient-review-selected {
   margin-block-start: 0;
 }

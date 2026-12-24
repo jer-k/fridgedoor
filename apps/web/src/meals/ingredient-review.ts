@@ -437,11 +437,17 @@ function picking(
         note(h, "Uncheck ingredients you already have."),
         h.ul.class("ingredient-review-lines").children(
           listRows.map(({ text, index, included, onList, repeated }) => {
+            const hint = onList
+              ? "Already on the list"
+              : repeated
+                ? "Repeated ingredient"
+                : undefined;
+
             const line = Field(h, {
               key: String(index),
               kind: "checkbox",
               label: text,
-              hint: onList ? "Already on the list" : repeated ? "Repeated ingredient" : undefined,
+              hint,
               disabled: onList || repeated,
               control: (field) =>
                 Checkbox(h, {
@@ -451,7 +457,11 @@ function picking(
                 }),
             });
 
-            return h.li.key(String(index)).class("ingredient-review-line").children(line);
+            return h.li
+              .key(String(index))
+              .class("ingredient-review-line")
+              .attr("data-noted", hint === undefined ? undefined : "")
+              .children(line);
           }),
         ),
         listRows.every(({ included }) => !included) && status(h, "No ingredients selected."),
