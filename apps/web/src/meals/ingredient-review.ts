@@ -1,3 +1,10 @@
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Checkbox } from "#components/ui/checkbox";
+import { Dialog, type DialogPart } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { LinkButton } from "#components/ui/link-button";
+import { Select } from "#components/ui/select";
 import { readWaiting } from "#queries/retry-failed-read";
 import {
   GetIngredientDestination,
@@ -15,9 +22,8 @@ import {
 } from "@fridgedoor/domain/lists";
 import { Effect, Layer, Option, Predicate, Result, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
-import { Html } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
+import { Command, Component, Subscription, UiSchema, type View } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { AppRoute } from "../routes.ts";
 import { ListsApi, MealsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
@@ -39,7 +45,7 @@ const Attempt = Schema.Struct({ review: Reviewed, payload: AddListItems });
 const Phase = UiSchema.TaggedEnum({
   Picking: {},
   Reviewing: { attempt: Attempt },
-  Sending: { attempt: Attempt },
+  Sending: { attempt: Attempt, retry: Schema.Boolean },
   Unconfirmed: { attempt: Attempt },
   Sent: { listName: SharedList.fields.name, result: AddListItemsResult },
 });
@@ -280,24 +286,54 @@ function isPending(phase: typeof Phase.Type) {
   return Phase.guards.Sending(phase) || Phase.guards.Unconfirmed(phase);
 }
 
-function button(
-  h: Html.H<typeof Message.Type>,
-  label: string,
-  message: typeof Message.Type,
-  options?: { primary?: boolean; disabled?: boolean },
-) {
-  return h.button
-    .attr("type", "button")
-    .class(options?.primary === true ? "editor-button editor-primary" : "editor-button")
-    .disabled(options?.disabled === true)
-    .on("click", message)
-    .children(label);
+/** The content under the dialog's title, which takes focus when a pressed button goes away. */
+const ReviewStep = Html.ref("IngredientReviewStep", "div");
+
+const ReviewButton = Html.ref("IngredientReviewButton", "button");
+
+const BackButton = Html.ref("IngredientBackButton", "button");
+
+/** Scrolls the dialog's content back to its top, under the title. */
+const showStepTop = HtmlCommand.scrollIntoView(ReviewStep, () => Component.noop, {
+  block: "start",
+});
+
+const focusStep = HtmlCommand.focus(ReviewStep, () => Component.noop);
+
+function note(h: Html.H<typeof Message.Type>, text: View.Input<typeof Message.Type>) {
+  return h.p.class("ingredient-review-note").children(text);
 }
 
-function readFailure(h: Html.H<typeof Message.Type>, text: string) {
-  return h.div(
-    h.p.attr("role", "alert").children(text),
-    button(h, "Retry loading", Message.ClickedRefresh()),
+function status(h: Html.H<typeof Message.Type>, ...text: ReadonlyArray<string | false>) {
+  return h.p
+    .class("ingredient-review-note")
+    .attr("role", "status")
+    .children(...text);
+}
+
+function problem(h: Html.H<typeof Message.Type>, message: string) {
+  return Alert(h, { tone: "danger", live: true, message });
+}
+
+function readFailure(h: Html.H<typeof Message.Type>, message: string) {
+  const retry = Button(h, { label: "Retry loading", onPress: Message.ClickedRefresh() });
+
+  return Alert(h, { tone: "danger", live: true, message, action: retry });
+}
+
+/** The list and ingredients can be chosen: the meal and lists loaded and have something to add. */
+function canPick(
+  model: typeof Model.Type,
+  props: typeof Props.Type,
+  { lists, meal }: ReviewQueries,
+) {
+  return (
+    model.mealId === props.initialMeal.id &&
+    AsyncResult.isSuccess(meal) &&
+    AsyncResult.isSuccess(lists) &&
+    meal.value.version === model.version &&
+    meal.value.ingredients.length > 0 &&
+    lists.value.length > 0
   );
 }
 
@@ -310,14 +346,12 @@ function picking(
   const { lists, meal, destination } = reads;
 
   if (model.mealId !== props.initialMeal.id) {
-    return h.p
-      .attr("role", "alert")
-      .children("The selected meal changed. Close this review and open the selected meal.");
+    return problem(h, "The selected meal changed. Close this review and open the selected meal.");
   }
 
   if (AsyncResult.isFailure(meal)) {
     return Option.contains(AsyncResult.error(meal), "missing")
-      ? h.p.attr("role", "alert").children("This meal is no longer available.")
+      ? problem(h, "This meal is no longer available.")
       : readFailure(h, "Couldn’t load this meal.");
   }
 
@@ -326,102 +360,220 @@ function picking(
   }
 
   if (!AsyncResult.isSuccess(lists) || !AsyncResult.isSuccess(meal)) {
-    return h.p.attr("role", "status").children("Loading meal and lists…");
+    return status(h, "Loading meal and lists…");
   }
 
   if (meal.value.version !== model.version) {
-    return h.div(
-      h.p
-        .attr("role", "status")
-        .children("This meal changed. Load its latest ingredients to continue."),
-      button(h, "Load latest ingredients", Message.ClickedLatestMeal(), { disabled: meal.waiting }),
-    );
+    const latest = Button(h, {
+      label: "Load latest ingredients",
+      disabled: meal.waiting,
+      onPress: Message.ClickedLatestMeal(),
+    });
+
+    return Alert(h, {
+      tone: "warning",
+      live: true,
+      message: "This meal changed. Load its latest ingredients to continue.",
+      action: latest,
+    });
   }
 
   if (meal.value.ingredients.length === 0) {
-    return h.p("This meal has no ingredients to add.");
+    return note(h, "This meal has no ingredients to add.");
   }
 
   if (lists.value.length === 0) {
-    return h.div(
-      h.p("Create a list before adding ingredients."),
-      h.a
-        .class("editor-button")
-        .attr(
-          "href",
-          AppRoute.Lists.href({
-            search: { view: props.view, density: props.density === "wall" ? "wall" : undefined },
-          }),
-        )
-        .children("Open Lists"),
-    );
+    const open = LinkButton(h, {
+      label: "Open Lists",
+      href: AppRoute.Lists.href({
+        search: { view: props.view, density: props.density === "wall" ? "wall" : undefined },
+      }),
+    });
+
+    return h.div
+      .class("ingredient-review-section")
+      .children(
+        note(h, "Create a list before adding ingredients."),
+        h.div.class("ingredient-review-inline").children(open),
+      );
   }
 
   const list = lists.value.find(({ id }) => id === model.listId);
-  const review = currentReview(model, props, reads);
 
   const listRows =
     list !== undefined && AsyncResult.isSuccess(destination) && destination.value.id === list.id
       ? ingredientRows(meal.value.ingredients, destination.value.items, model.excluded)
       : undefined;
 
-  return h.div(
-    h.label.class("editor-field").children(
-      "Destination list",
-      h.select
-        .value(list?.id ?? "")
-        .on("change", ({ value }) => Message.ChangedList({ listId: value || null }))
-        .children(
-          h.option.attr("value", "").children("Choose a list"),
-          lists.value.map(({ id, name }) => h.option.key(id).attr("value", id).children(name)),
-        ),
-    ),
+  const listField = Field(h, {
+    key: "destination-list",
+    label: "Destination list",
+    kind: "popup",
+    control: (field) =>
+      Select(h, {
+        field,
+        value: list?.id ?? null,
+        placeholder: "Choose a list",
+        options: lists.value.map(({ id, name }) => ({ value: id, label: name })),
+        onSelect: (listId) => Message.ChangedList({ listId }),
+      }),
+  });
+
+  return h.div.class("ingredient-review-section").children(
+    listField,
     model.listId !== null &&
       list === undefined &&
-      h.p
-        .attr("role", "alert")
-        .children("The selected list is no longer available. Choose another list."),
+      problem(h, "The selected list is no longer available. Choose another list."),
     list !== undefined &&
       AsyncResult.isFailure(destination) &&
       readFailure(h, "Couldn’t load the selected list."),
     list !== undefined &&
       listRows === undefined &&
       readWaiting(destination) &&
-      h.p.attr("role", "status").children("Loading list…"),
+      status(h, "Loading list…"),
     listRows !== undefined &&
-      h.fieldset.children(
+      h.fieldset.class("ingredient-review-choices").children(
         h.legend("Ingredients to add"),
-        h.p("Uncheck ingredients you already have."),
+        note(h, "Uncheck ingredients you already have."),
         h.ul.class("ingredient-review-lines").children(
-          listRows.map(({ text, index, included, onList, repeated }) =>
-            h.li.key(String(index)).children(
-              h.label.class("editor-checkbox").children(
-                h.input
-                  .attrs({ type: "checkbox" })
-                  .checked(included)
-                  .disabled(onList || repeated)
-                  .on("change", ({ checked }) =>
-                    Message.ChangedIngredient({ index, included: checked }),
-                  ),
-                h.span(
-                  h.span.class("ingredient-review-line").children(text),
-                  onList && h.small(" Already on the list"),
-                  repeated && h.small(" Repeated ingredient"),
-                ),
-              ),
-            ),
-          ),
+          listRows.map(({ text, index, included, onList, repeated }) => {
+            const line = Field(h, {
+              key: String(index),
+              kind: "checkbox",
+              label: text,
+              hint: onList ? "Already on the list" : repeated ? "Repeated ingredient" : undefined,
+              disabled: onList || repeated,
+              control: (field) =>
+                Checkbox(h, {
+                  field,
+                  checked: included,
+                  onToggle: (included) => Message.ChangedIngredient({ index, included }),
+                }),
+            });
+
+            return h.li.key(String(index)).class("ingredient-review-line").children(line);
+          }),
         ),
-        listRows.every(({ included }) => !included) &&
-          h.p.attr("role", "status").children("No ingredients selected."),
+        listRows.every(({ included }) => !included) && status(h, "No ingredients selected."),
       ),
-    h.div.class("editor-actions").children(
-      button(h, "Review selected ingredients", Message.ClickedReview(), {
-        primary: true,
-        disabled: review === undefined || review.lines.length === 0,
-      }),
-    ),
   );
+}
+
+function reviewing(
+  h: Html.H<typeof Message.Type>,
+  model: typeof Model.Type,
+  props: typeof Props.Type,
+  reads: ReviewQueries,
+  review: typeof Reviewed.Type,
+) {
+  const latest = currentReview(model, props, reads);
+  const changed = latest !== undefined && !sameReview(latest, review);
+
+  const waiting =
+    readWaiting(reads.lists) || readWaiting(reads.destination) || readWaiting(reads.meal);
+
+  const needsReview = changed || (latest === undefined && !waiting);
+
+  const unavailable =
+    Option.contains(AsyncResult.error(reads.lists), "unavailable") ||
+    Option.contains(AsyncResult.error(reads.meal), "unavailable") ||
+    Option.contains(AsyncResult.error(reads.destination), "unavailable");
+
+  const back = Button(h, {
+    label: "Back to ingredients",
+    ref: BackButton,
+    onPress: Message.ClickedBack(),
+  });
+
+  return h.div
+    .class("ingredient-review-section")
+    .children(
+      h.div.class("ingredient-review-inline").children(back),
+      needsReview &&
+        problem(
+          h,
+          unavailable
+            ? "Couldn’t check the latest meal and list. Go back to try again."
+            : "The meal or list changed. Go back to review the latest ingredients.",
+        ),
+      note(h, `Add to ${review.list.name}`),
+      h.ul
+        .class("ingredient-review-lines ingredient-review-selected")
+        .children(
+          review.lines.map((text) => h.li.key(text).class("ingredient-review-line").children(text)),
+        ),
+      waiting && !needsReview && status(h, "Checking the latest meal and list…"),
+    );
+}
+
+/** The buttons of the current step. At most two, so they share one row. */
+function stepActions(
+  h: Html.H<typeof Message.Type>,
+  model: typeof Model.Type,
+  props: typeof Props.Type,
+  reads: ReviewQueries,
+  close: DialogPart<typeof Message.Type>,
+): ReadonlyArray<View.Element<typeof Message.Type>> {
+  const { phase } = model;
+
+  const dismiss = () => Button(h, { key: "close", label: "Close", part: close });
+
+  return Phase.match(phase, {
+    Picking: () => {
+      if (!canPick(model, props, reads)) return [dismiss()];
+
+      const review = currentReview(model, props, reads);
+
+      const next = Button(h, {
+        key: "review",
+        label: "Review selected ingredients",
+        variant: "primary",
+        ref: ReviewButton,
+        disabled: review === undefined || review.lines.length === 0,
+        onPress: Message.ClickedReview(),
+      });
+
+      return [next, dismiss()];
+    },
+    Reviewing: ({ attempt: { review } }) => {
+      const latest = currentReview(model, props, reads);
+
+      const add = Button(h, {
+        key: "add",
+        label: `Add ${review.lines.length} to list`,
+        variant: "primary",
+        disabled: latest === undefined || !sameReview(latest, review),
+        onPress: Message.ClickedAdd(),
+      });
+
+      return [add, dismiss()];
+    },
+    Sending: ({ attempt, retry }) => [
+      Button(h, {
+        key: "add",
+        label: retry ? "Retry add" : `Add ${attempt.review.lines.length} to list`,
+        variant: "primary",
+        pending: true,
+      }),
+    ],
+    Unconfirmed: () => {
+      const retry = Button(h, {
+        key: "add",
+        label: "Retry add",
+        variant: "primary",
+        onPress: Message.ClickedAdd(),
+      });
+
+      const abandon = Button(h, {
+        key: "abandon",
+        label: "Close without confirming",
+        onPress: Message.ClickedCloseUnconfirmed(),
+      });
+
+      return [retry, abandon];
+    },
+    Sent: () => [Button(h, { key: "done", label: "Done", part: close })],
+  });
 }
 
 /** Open for one reusable meal. Keep mounted while a send is being confirmed. */
@@ -470,7 +622,9 @@ export const IngredientReviewNoDeps = Html.component({
         return $.model;
       }
 
-      return $.evolve({ version: meal.value.version, excluded: [], rejection: null });
+      return $.evolve({ version: meal.value.version, excluded: [], rejection: null })
+        .run(focusStep)
+        .run(showStepTop);
     },
     ClickedRefresh: ($) => $.run(RefreshReview.make({})),
     ReceivedHouseholdChange: ($) => $.run(RefreshReview.make({})),
@@ -490,15 +644,21 @@ export const IngredientReviewNoDeps = Html.component({
         review !== undefined &&
         sameReview(review, attempt.review)
         ? $.evolve({ phase: Phase.Reviewing({ attempt }), rejection: null })
+            .run(HtmlCommand.focus(BackButton, () => Component.noop))
+            .run(showStepTop)
         : $.model;
     },
     ClickedBack: ($) =>
-      Phase.guards.Reviewing($.model.phase) ? $.evolve({ phase: Phase.Picking() }) : $.model,
+      Phase.guards.Reviewing($.model.phase)
+        ? $.evolve({ phase: Phase.Picking() })
+            .run(HtmlCommand.focus(ReviewButton, () => Component.noop))
+            .run(showStepTop)
+        : $.model,
     ClickedAdd: ($) => {
       const { phase } = $.model;
 
       if (Phase.guards.Unconfirmed(phase)) {
-        return $.evolve({ phase: Phase.Sending({ attempt: phase.attempt }) }).run(
+        return $.evolve({ phase: Phase.Sending({ attempt: phase.attempt, retry: true }) }).run(
           SendIngredients.make({ attempt: phase.attempt, retry: true }),
         );
       }
@@ -509,7 +669,7 @@ export const IngredientReviewNoDeps = Html.component({
 
       if (review === undefined || !sameReview(review, phase.attempt.review)) return $.model;
 
-      return $.evolve({ phase: Phase.Sending({ attempt: phase.attempt }) }).run(
+      return $.evolve({ phase: Phase.Sending({ attempt: phase.attempt, retry: false }) }).run(
         SendIngredients.make({ attempt: phase.attempt, retry: false }),
       );
     },
@@ -518,7 +678,10 @@ export const IngredientReviewNoDeps = Html.component({
         phase: Phase.Picking(),
         rejection: reason,
         listId: reason === "missing" ? null : $.model.listId,
-      }).run(RefreshReview.make({})),
+      })
+        .run(RefreshReview.make({}))
+        .run(focusStep)
+        .run(showStepTop),
     UnconfirmedSend: ($) => {
       const { phase } = $.model;
 
@@ -533,126 +696,50 @@ export const IngredientReviewNoDeps = Html.component({
 
       const { id, name } = phase.attempt.review.list;
 
-      return $.evolve({ phase: Phase.Sent({ listName: name, result }) }).emit(
-        IngredientReviewEvents.AddedIngredients({ listId: id, result }),
-      );
+      return $.evolve({ phase: Phase.Sent({ listName: name, result }) })
+        .run(focusStep)
+        .run(showStepTop)
+        .emit(IngredientReviewEvents.AddedIngredients({ listId: id, result }));
     },
   },
   view: (h, model) => {
     const { phase, rejection } = model;
-    const { initialMeal, triggerId, density } = h.props;
+    const { initialMeal, triggerId } = h.props;
+
+    const body = Phase.match(phase, {
+      Picking: () => picking(h, model, h.props, h.queries),
+      Reviewing: ({ attempt: { review } }) => reviewing(h, model, h.props, h.queries, review),
+      Sending: ({ attempt }) => status(h, `Adding to ${attempt.review.list.name}…`),
+      Unconfirmed: ({ attempt }) =>
+        problem(
+          h,
+          `Couldn’t confirm the add to ${attempt.review.list.name}. The items may already be on the list. Retry to confirm, or close and check the list before adding again.`,
+        ),
+      Sent: ({ listName, result }) =>
+        status(
+          h,
+          `${result.added.length} added to ${listName}.`,
+          result.skipped.length > 0 && ` ${result.skipped.length} already on the list or repeated.`,
+        ),
+    });
+
+    const content = h.div
+      .ref(ReviewStep)
+      .class("ingredient-review-step")
+      .attrs({ tabindex: "-1", role: "group", "aria-label": "Add ingredients" })
+      .children(rejection !== null && problem(h, rejectionText[rejection]), body);
 
     return Dialog(h, {
-      props: { open: true, triggerId: triggerId ?? null, disablePointerDismissal: true },
-      onEmit: {
-        RequestedOpen: () => undefined,
-        RequestedClose: () => Message.ClosedDialog(),
-        Settled: () => undefined,
-      },
-      view: (dialog) =>
-        dialog.portal(h.div)?.children(
-          dialog.backdrop(h.div.class("editor-backdrop")),
-          dialog.viewport(h.div.class("editor-viewport ingredient-review-viewport")).children(
-            dialog
-              .popup(h.div.class("editor-panel ingredient-review"))
-              .attr("data-density", density)
-              .children(
-                dialog.title(h.h2).children("Add ingredients"),
-                dialog
-                  .description(h.p)
-                  .class("ingredient-review-meal")
-                  .children(
-                    AsyncResult.isSuccess(h.queries.meal)
-                      ? h.queries.meal.value.name
-                      : initialMeal.name,
-                  ),
-                rejection !== null &&
-                  h.p
-                    .class("editor-error")
-                    .attr("role", "alert")
-                    .children(rejectionText[rejection]),
-                Phase.match(phase, {
-                  Picking: () => picking(h, model, h.props, h.queries),
-                  Reviewing: ({ attempt: { review } }) => {
-                    const latest = currentReview(model, h.props, h.queries);
-                    const changed = latest !== undefined && !sameReview(latest, review);
-
-                    const waiting =
-                      readWaiting(h.queries.lists) ||
-                      readWaiting(h.queries.destination) ||
-                      readWaiting(h.queries.meal);
-
-                    const needsReview = changed || (latest === undefined && !waiting);
-
-                    const unavailable =
-                      Option.contains(AsyncResult.error(h.queries.lists), "unavailable") ||
-                      Option.contains(AsyncResult.error(h.queries.meal), "unavailable") ||
-                      Option.contains(AsyncResult.error(h.queries.destination), "unavailable");
-
-                    return h.div(
-                      h.p(`Add to ${review.list.name}`),
-                      h.ul
-                        .class("ingredient-review-lines")
-                        .children(
-                          review.lines.map((text) =>
-                            h.li.key(text).class("ingredient-review-line").children(text),
-                          ),
-                        ),
-                      needsReview &&
-                        h.p
-                          .attr("role", "alert")
-                          .children(
-                            unavailable
-                              ? "Couldn’t check the latest meal and list. Go back to try again."
-                              : "The meal or list changed. Go back to review the latest ingredients.",
-                          ),
-                      waiting &&
-                        !needsReview &&
-                        h.p.attr("role", "status").children("Checking the latest meal and list…"),
-                      h.div.class("editor-actions").children(
-                        button(h, "Back to ingredients", Message.ClickedBack()),
-                        button(h, `Add ${review.lines.length} to list`, Message.ClickedAdd(), {
-                          primary: true,
-                          disabled: changed || latest === undefined,
-                        }),
-                      ),
-                    );
-                  },
-                  Sending: ({ attempt }) =>
-                    h.p.attr("role", "status").children(`Adding to ${attempt.review.list.name}…`),
-                  Unconfirmed: ({ attempt }) =>
-                    h.div(
-                      h.p
-                        .attr("role", "alert")
-                        .children(
-                          `Couldn’t confirm the add to ${attempt.review.list.name}. The items may already be on the list. Retry to confirm, or close and check the list before adding again.`,
-                        ),
-                      h.div
-                        .class("editor-actions")
-                        .children(
-                          button(h, "Retry add", Message.ClickedAdd(), { primary: true }),
-                          button(h, "Close without confirming", Message.ClickedCloseUnconfirmed()),
-                        ),
-                    ),
-                  Sent: ({ listName, result }) =>
-                    h.p
-                      .attr("role", "status")
-                      .children(
-                        `${result.added.length} added to ${listName}.`,
-                        result.skipped.length > 0 &&
-                          ` ${result.skipped.length} already on the list or repeated.`,
-                      ),
-                }),
-                !isPending(phase) &&
-                  h.div.class("editor-actions").children(
-                    dialog
-                      .close(h.button.class("editor-button"))
-                      .attr("type", "button")
-                      .children(Phase.guards.Sent(phase) ? "Done" : "Close"),
-                  ),
-              ),
-          ),
-        ) ?? View.text(""),
+      open: true,
+      title: "Add ingredients",
+      description: AsyncResult.isSuccess(h.queries.meal)
+        ? h.queries.meal.value.name
+        : initialMeal.name,
+      triggerId: triggerId ?? null,
+      keepOpenOnOutsidePress: true,
+      onClose: Message.ClosedDialog(),
+      children: [content],
+      actions: (close) => stepActions(h, model, h.props, h.queries, close),
     });
   },
 });

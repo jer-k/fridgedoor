@@ -99,3 +99,9 @@
     grid-row: 1 / span 2;
   }
 }
+
+@media (width >= 1280px) {
+  :where([data-density="wall"], .app[data-wall]) :is(.meals-day h3, .meals-day p, .meals-plan > p) {
+    font-size: var(--fd-ui-text-body);
+  }
+}
