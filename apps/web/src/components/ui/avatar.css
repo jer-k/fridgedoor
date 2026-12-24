@@ -8,6 +8,13 @@
     letter-spacing: normal;
   }
 
+  .fd-ui-avatar-medium {
+    --fd-ui-avatar-growth: max(0px, calc(56 / 22 * (var(--fd-ui-text-body) - 1.375rem)));
+
+    inline-size: calc(var(--fd-orchard-target-size) + var(--fd-ui-avatar-growth));
+    block-size: calc(var(--fd-orchard-target-size) + var(--fd-ui-avatar-growth));
+  }
+
   .fd-ui-avatar-small {
     inline-size: max(1.75em, 2.4 * var(--fd-ui-text-caption));
     block-size: max(1.75em, 2.4 * var(--fd-ui-text-caption));
