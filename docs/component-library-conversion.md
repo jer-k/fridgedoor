@@ -41,7 +41,7 @@ rules select by element, so they can reach library elements:
 - `lists/lists.css`: `.lists-page h2`, `.lists-page p`, `.lists-page :is(.lists-button, .lists-item):is(:disabled, [aria-disabled="true"])`, `.lists-aisle h3`, `.lists-shopping :is(p, li, label)`
 - `meals/meals.css`: `.meals-day h3`, `.meals-day p`
 - `meals/recipes.css`: `.recipe-card h3`, `.meals-dialog :is(summary, .meals-review, .meals-failure):focus-visible`, `.meals-review :is(h3, p)`, `.recipe-content :is(h3, h4, p)`, `.recipe-step-fields legend`
-- `meals/weekly-groceries.css`: `.weekly-groceries .weekly-groceries-header h2`, `.weekly-groceries .weekly-groceries-header p`, `.weekly-groceries h3`, `.weekly-groceries h4`, `.weekly-groceries-line-actions input`, `.weekly-groceries-footer p`, `.weekly-groceries-footer > p`
+- `meals/weekly-groceries.css`: `.weekly-groceries p`, `.weekly-groceries h3`, `.weekly-groceries h4`
 - `pages/settings.css`: `.admin-page :is(input, button):focus-visible`, `.admin-page button:is(:disabled, [aria-disabled="true"])`, `.setup-choice span`, `.setup-choice span + span`
 - `reminders/reminders.css`: `.reminder-toggle input`
 - `rewards/rewards-progress.css`: `.rewards-progress :is(h2, h3, p, ul)`, `.rewards-progress :is(h2, h3)`, `.rewards-progress-catalog li > span`, `.rewards-progress-reached span`, `.rewards-progress-reached[data-celebrating] span`

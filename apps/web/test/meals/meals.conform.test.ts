@@ -3,13 +3,18 @@ import { Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { HttpClient } from "effect/http";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import { conform, init, type Observation } from "everystate";
 import { readFileSync } from "node:fs";
 import { WeeklyGroceries } from "../../src/meals/weekly-groceries.ts";
 import { firstLime, secondLime, weekFixture, weekProps } from "./weekly-groceries.cases.ts";
 
 const button = (name: string) => HtmlLocator.role("button", { name });
+
+const box = (choice: "Add" | "In pantry", line: RegExp) =>
+  HtmlLocator.role("checkbox", { name: choice }).pipe(
+    Locator.inside(HtmlLocator.role("group", { name: line })),
+  );
 
 const directory = new URL("../../../../.agents/skills/verify-meals/", import.meta.url);
 
@@ -52,14 +57,11 @@ it.effect("conforms through confirmation, send timeout and exact weekly retry", 
       const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
       const trace: Observation[] = [{ action: null, state: { phase: "editing" } }];
       yield* play.click(button("Review week’s groceries"));
-      yield* play.change(HtmlLocator.role("combobox", { name: "Destination list" }), "groceries");
+      yield* play.click(HtmlLocator.role("combobox", { name: "Destination list" }));
+      yield* play.click(HtmlLocator.role("option", { name: "Groceries" }));
       trace.push({ action: "Choose", params: [1] });
-      yield* play.click(
-        HtmlLocator.role("checkbox", { name: /^Add 2 limes, .*December 14.*Line 1$/ }),
-      );
-      yield* play.click(
-        HtmlLocator.role("checkbox", { name: /^In pantry, 2 limes, .*December 14.*Line 2$/ }),
-      );
+      yield* play.click(box("Add", /^2 limes, .*December 14.*Line 1$/));
+      yield* play.click(box("In pantry", /^2 limes, .*December 14.*Line 2$/));
       trace.push({ action: "Exclude" });
       yield* play.click(button("Review selection"));
       yield* play.expect(HtmlLocator.role("heading", { name: "Add to Groceries" })).toExist();
@@ -123,10 +125,9 @@ it.effect("closes an unconfirmed review before the admitted server request finis
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(WeeklyGroceries, weekProps);
         yield* play.click(button("Review week’s groceries"));
-        yield* play.change(HtmlLocator.role("combobox", { name: "Destination list" }), "groceries");
-        yield* play.click(
-          HtmlLocator.role("checkbox", { name: /^Add 2 limes, .*December 14.*Line 1$/ }),
-        );
+        yield* play.click(HtmlLocator.role("combobox", { name: "Destination list" }));
+        yield* play.click(HtmlLocator.role("option", { name: "Groceries" }));
+        yield* play.click(box("Add", /^2 limes, .*December 14.*Line 1$/));
         yield* play.click(button("Review selection"));
         yield* play.fire(button("Add 1 item"), "click", { pointerType: "" });
 
