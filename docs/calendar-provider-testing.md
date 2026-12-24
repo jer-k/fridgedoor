@@ -77,7 +77,7 @@ mode, fixture selection and disposable database location. Provider
 controls use private IPC. The standalone suite starts no Vite or
 Cloudflare servers.
 
-The Google publication tests use synthetic secondary calendars with polling
+The manual Google publication tests use synthetic secondary calendars with polling
 off. One case exercises protected Settings approval for two links, verifies a
 specific destination when both names match, checks series edits and single
 occurrences on a peer, and revokes both links in turn while drafts are open.
@@ -110,3 +110,17 @@ occurrence at each project’s configured size.
 The [calendar verification skill](../.agents/skills/verify-calendar/SKILL.md)
 describes the bounded models and replay tests that run with the repository
 checks.
+
+A separate Google case enables a one-second synthetic polling interval,
+restarts the household and changes the fake provider after Agenda opens.
+It checks that the change arrives without a manual refresh or a provider
+write. The disposable series trials exercise independent Google readback,
+both kinds of dates, stale revisions and conditional cleanup with polling
+off. Lost responses and deliberate competing writes at cleanup are local
+fault injections only.
+
+The iCloud fixture still exercises inbound reads only. Its simulated
+discovery, recurrence, deletion and retry behavior cannot establish
+compatibility with an independent CalDAV server, Apple's authentication
+or real server scheduling. No live Apple credentials, CalDAV writes or
+native client checks are part of this suite.

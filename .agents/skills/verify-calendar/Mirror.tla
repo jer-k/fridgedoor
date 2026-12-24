@@ -1,9 +1,10 @@
 ---------------------------- MODULE Mirror ----------------------------
 EXTENDS Naturals
 CONSTANT Broken
-VARIABLES a, b, epoch, rev, rejected, stale, accurate, stable
+VARIABLES recovered, a, b, epoch, rev, rejected, stale, accurate, stable
 
 Init ==
+  /\ recovered = TRUE
   /\ a = 0 /\ b = 0 /\ epoch = 0 /\ rev = 0 /\ rejected = FALSE
   /\ stale = TRUE /\ accurate = TRUE /\ stable = TRUE
 
@@ -14,10 +15,11 @@ Apply(mode, value, calendarOK, cursorOK) ==
       other == IF mode = "full" THEN value ELSE b
       changed == first # a \/ other # b
   IN
-  /\ epoch < 4
+  /\ epoch < 5
   /\ rejected' = ~accept
   /\ epoch' = IF accept THEN epoch + 1 ELSE epoch
-  /\ a' = IF accept THEN first ELSE a
+  /\ a' = IF Broken = "skip" /\ accept /\ epoch > 1 /\ a = 0 /\ mode = "delta" THEN 0 ELSE IF accept THEN first ELSE a
+  /\ recovered' = (accept /\ a = 0 /\ mode = "delta" => a' = value)
   /\ b' = CASE ~accept -> b
             [] mode = "delta" /\ Broken = "wipe" -> 0
             [] mode = "full" /\ value = 0 /\ Broken = "retain" -> b
@@ -33,4 +35,5 @@ Next ==
 RejectStale == stale
 SnapshotAndDelta == accurate
 ContentRevision == stable
+Reappears == recovered
 ====

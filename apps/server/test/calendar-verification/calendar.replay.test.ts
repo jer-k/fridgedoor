@@ -106,6 +106,7 @@ it("replays two independent grants, stale and unauthorized requests, revocation 
     const granted = (await read(base)).googleLinkId;
 
     if (!granted || granted === linkId) throw new Error("Link did not rotate");
+    await grant("a", granted, false, false, true, true);
     await grant("b", other.googleLinkId, true, true, true, true);
 
     const post = async (id: string, fresh: boolean, role: boolean) => {
@@ -204,7 +205,9 @@ it("replays a lost insert, rejected retry, exact replay, peer conflict and revie
     const latest = await read();
     expect(latest.value.event.title).toBe("Peer");
     await record("Change", [4, 1, false], await remove(saved.version));
-    await record("Change", [4, 3, false], await remove(latest.version));
+    fake.loseNextWrite();
+    await record("Change", [4, 3, true], await remove(latest.version));
+    await record("Refresh", [], await app.request(base + "/refresh", "POST"));
     await replay("Delivery", trace, 4, { inserts: 2 });
   });
 });
@@ -242,7 +245,11 @@ it("replays a Google exception across DST, stale edit, whole-series refusal and 
         to: instant(high),
       });
 
-      const rows = await app.api("/api/occurrences?" + range, Schema.Array(TimedOccurrence));
+      const all = await app.api("/api/occurrences?" + range, Schema.Array(TimedOccurrence));
+
+      if (key === 2 && low === 13)
+        expect(all.map((row) => row.uid)).toEqual([options.pin.occurrence.uid]);
+      const rows = all.filter((row) => row.uid !== options.pin.occurrence.uid);
       trace.push({ action: "Window", params: [key, low, high], state: { count: rows.length } });
 
       return rows[0];
@@ -283,8 +290,22 @@ it("replays a Google exception across DST, stale edit, whole-series refusal and 
     trace.push({ action: "Whole", params: [0], state: { status: whole.status } });
     expect((await read()).version).toBe(moved.version);
     await window(2, 11, 12);
-    const removed = await remove(moved.version);
-    trace.push({ action: "Edit", params: [2, 0, 1], state: { status: removed.status } });
+
+    const resize = await app.request(endpoint, "PUT", {
+      ...slot,
+      version: moved.version,
+      event: { ...appt(day, 11), end: appt(day, 12).end },
+    });
+
+    const resized = await read();
+    expect(resized.version).not.toEqual(moved.version);
+    trace.push({ action: "Resize", params: [2, 1], state: { status: resize.status, revision: 2 } });
+    expect((await window(2, 12, 13))?.id).toEqual(original?.id);
+    await window(2, 13, 14);
+    await window(1, 10, 11);
+    await window(3, 10, 11);
+    const removed = await remove(resized.version);
+    trace.push({ action: "Edit", params: [2, 0, 2], state: { status: removed.status } });
     await window(2, 8, 12);
     await window(1, 9, 10);
     await window(3, 9, 10);

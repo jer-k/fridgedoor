@@ -35,11 +35,11 @@ and can change when the model changes.
 
 | Model     | Distinct states | Injected faults |
 | --------- | --------------: | --------------: |
-| Access    |              47 |               9 |
-| Delivery  |              44 |               6 |
-| Series    |             286 |               6 |
-| Following |              49 |               4 |
-| Mirror    |             118 |               5 |
+| Access    |              47 |              10 |
+| Delivery  |              44 |               7 |
+| Series    |             714 |               7 |
+| Following |              49 |               5 |
+| Mirror    |             191 |               6 |
 
 The replay tests compare model transitions with HTTP responses, the fake
 provider, recurrence expansion and SQL records. Each trace also has a
@@ -48,19 +48,19 @@ deliberately corrupted observation that must fail at the expected step.
 ## Check the boundaries
 
 - **Access** covers two Google links and up to three grant changes between
-  reconnects. Grant or revoke under protected administration, rotate the
+  reconnects. Rejected revocations leave existing permissions intact. Grant or revoke under protected administration, rotate the
   reviewed link, isolate its sibling and revoke both on reconnect. Publishing
   needs a current target, a grant, provider role and scope. Freshness and
   eligibility are abstract inputs. The API tests also check the positive
   secondary-calendar marker and reject a shared primary with writer access.
 - **Delivery** covers one request ID, an insert, an edit, a peer edit and
   deletion. Only a matching receipt may confirm a retry. Keep uncertainty
-  through a rejected retry. Both the reviewed revision and provider ETag
+  through a rejected retry and a lost deletion reply until refresh. Both the reviewed revision and provider ETag
   must agree before changing an event. Convergence assumes finite changes
   and weak fairness of a successful refresh. It makes no promise about
   outages, polling latency or retries after the editor closes.
 - **Series** covers three original slots and up to three revisions.
-  Move or cancel the intended slot, reject stale edits and preserve
+  Move, resize or cancel the intended slot, reject stale edits and preserve
   exceptions on unsafe master changes. Query half-open windows with no
   duplicates or revived cancellations. Replay the spring Pacific offset
   change using the original UTC key and both neighboring dates.
@@ -68,12 +68,12 @@ deliberately corrupted observation that must fail at the expected step.
   cancellation reply, EXRULE, an unmapped child and timed/all-day
   conversions. These provider details are outside the finite model.
 - **Following** covers four local daily slots. Split on each surviving
-  original key with one move and a separate cancellation. Replay all 36
+  original key with one moved and extended event and a separate cancellation. Replay all 36
   combinations across the autumn Pacific offset change. Compare both
   expanded halves, including their UIDs, titles, times and exceptions.
   This operation belongs to local calendars.
-- **Mirror** covers two UIDs, two content values plus absence and four
-  accepted syncs. Full snapshots can replace both UIDs, a delta changes
+- **Mirror** covers two UIDs, two content values plus absence and five
+  accepted syncs, including reappearance after removal. Full snapshots can replace both UIDs, a delta changes
   one and a metadata refresh preserves both. Reject stale calendar and
   cursor revisions without partial state. Replays use ICS snapshots and
   the SQL path shared by remote providers.

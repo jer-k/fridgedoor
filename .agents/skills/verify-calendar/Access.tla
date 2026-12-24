@@ -1,9 +1,10 @@
 ---------------------------- MODULE Access ----------------------------
 EXTENDS Naturals
 CONSTANT Broken
-VARIABLES a, b, generation, status, admitted, authorized, isolation, current
+VARIABLES refused, a, b, generation, status, admitted, authorized, isolation, current
 
 Init ==
+  /\ refused = TRUE
   /\ a = FALSE /\ b = FALSE /\ generation = 0 /\ status = 0
   /\ admitted = FALSE /\ authorized = FALSE /\ isolation = TRUE /\ current = TRUE
 
@@ -13,8 +14,9 @@ Grant(which, enabled, admin, fresh, eligible) ==
       first == which = "a"
   IN
   /\ generation < 3
-  /\ a' = IF accept /\ first THEN enabled ELSE a
+  /\ a' = IF accept /\ first THEN enabled ELSE IF Broken = "disable" /\ first /\ ~enabled THEN FALSE ELSE a
   /\ b' = IF accept /\ (~first \/ Broken = "leak") THEN enabled ELSE b
+  /\ refused' = (accept \/ (a' = a /\ b' = b))
   /\ generation' = IF accept THEN generation + 1 ELSE generation
   /\ status' = IF accept THEN 200 ELSE IF ~fresh /\ admin THEN 409 ELSE 403
   /\ admitted' = accept
@@ -25,7 +27,7 @@ Grant(which, enabled, admin, fresh, eligible) ==
 Publish(which, fresh, role, scope) ==
   LET enabled == IF which = "a" THEN a ELSE b
   IN
-  /\ UNCHANGED <<a,b,generation>>
+  /\ UNCHANGED <<refused,a,b,generation>>
   /\ admitted' = ((enabled \/ Broken = "bypass") /\ (fresh \/ Broken = "target")
                    /\ (role \/ Broken = "role") /\ (scope \/ Broken = "scope"))
   /\ status' = IF admitted' THEN 200 ELSE IF enabled /\ ~fresh THEN 409 ELSE 403
@@ -33,6 +35,7 @@ Publish(which, fresh, role, scope) ==
   /\ current' = (~admitted' \/ fresh) /\ isolation' = TRUE
 
 Reconnect ==
+  /\ refused' = TRUE
   /\ a' = IF Broken = "carry" THEN a ELSE FALSE
   /\ b' = FALSE /\ generation' = 0 /\ status' = 201
   /\ admitted' = FALSE /\ authorized' = FALSE /\ isolation' = TRUE /\ current' = TRUE
@@ -46,4 +49,5 @@ Permission == admitted => authorized
 Isolated == isolation
 ReviewedLink == current
 Revoked == generation = 0 => ~a /\ ~b
+NoRejectedMutation == refused
 ====

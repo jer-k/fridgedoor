@@ -3,6 +3,11 @@ import { check, init } from "everystate";
 import { fingerprint, recorded, models, spec } from "./calendar-spec.ts";
 
 const brokenCases = [
+  ["Delivery", "lost-delete", "RetainUnknownRemoval"],
+  ["Mirror", "skip", "Reappears"],
+  ["Access", "disable", "NoRejectedMutation"],
+  ["Following", "truncate", "KeepEnd"],
+  ["Series", "resize", "OnlyRequestedLength"],
   ["Following", "overlap", "NoOverlap"],
   ["Following", "restore", "NoRevival"],
   ["Following", "discard", "KeepMove"],

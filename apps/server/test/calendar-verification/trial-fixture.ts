@@ -10,8 +10,7 @@ import { Redacted } from "effect";
 import { join } from "node:path";
 import { trialApp } from "./google-trial.ts";
 
-export async function trialFixture(directory: string) {
-  const fake = makeFakeGoogle();
+export async function trialFixture(directory: string, fake = makeFakeGoogle()) {
   const remoteId = "practice@example.test";
   const calendarId = "practice";
   const timeZone = "America/Los_Angeles";

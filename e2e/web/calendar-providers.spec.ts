@@ -351,6 +351,52 @@ async function studio(calendarHarness: Harness, request: APIRequestContext, repe
 test.describe("Google writes", () => {
   test.use({ provider: "google", timezoneId: timeZone, serviceWorkers: "block" });
 
+  test("receives a scheduled Google change in an open Agenda after restart without manual refresh", async ({
+    calendarHarness,
+    request,
+    page,
+  }) => {
+    const { pin, calendar } = await googleLink(calendarHarness, request);
+    const linked = await json(await request.get(calendar()), StoredCalendar);
+    await json(
+      await request.put(calendar(), {
+        data: {
+          version: linked.version,
+          value: linked.value,
+          source: "google",
+          ownerId: null,
+          enabled: true,
+          pollIntervalSeconds: 1,
+          google: { accountId: pin.accountId, calendarId: pin.remoteId },
+        },
+      }),
+      StoredCalendar,
+    );
+    await calendarHarness.restart();
+    const { origin } = calendarHarness;
+    const manual: string[] = [];
+    await page.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+
+      if (url.pathname.endsWith("/refresh")) manual.push(url.pathname);
+
+      return url.origin === origin ? route.continue() : route.abort();
+    });
+
+    const stream = page.waitForResponse(
+      (response) => response.url() === origin + "/api/changes" && response.ok(),
+    );
+
+    await page.goto(origin + "/calendar?calendarView=agenda&date=" + movedDay);
+    await stream;
+    await expect(eventButton(page, titles.series)).toBeVisible();
+    await expect(eventButton(page, titles.scheduled)).toHaveCount(0);
+    await calendarHarness.apply("schedule");
+    await expect(eventButton(page, titles.scheduled)).toBeVisible();
+    expect(manual).toEqual([]);
+    expect((await calendarHarness.inventory()).attempts).toBe(0);
+  });
+
   test("requires a fresh confirmation after held Enter on a Google grant", async ({
     calendarHarness,
     request,
