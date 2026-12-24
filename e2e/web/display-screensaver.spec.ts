@@ -121,6 +121,47 @@ test("shows the number Enter saved", async ({ page, emptyHousehold: origin }) =>
   await expect(form.idle).toHaveValue("120");
 });
 
+test("stacks the two timings when a label would wrap beside the other", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`${origin}/settings?density=wall`);
+  const form = settings(page);
+  await expect(form.toggle).toBeEnabled();
+
+  const tops = async () => [
+    (await form.idle.boundingBox())?.y ?? 0,
+    (await form.slide.boundingBox())?.y ?? 0,
+  ];
+
+  for (const [size, stacked] of [
+    ["22px", false],
+    ["28px", true],
+  ] as const) {
+    await form.panel.evaluate((node, value) => {
+      node.style.setProperty("--fd-ui-text-body", value);
+    }, size);
+
+    const [idle = 0, slide = 0] = await tops();
+
+    const label = await form.panel
+      .getByText("Change every (seconds)", { exact: true })
+      .evaluate((node) => {
+        const range = document.createRange();
+
+        range.selectNodeContents(node);
+
+        return range.getBoundingClientRect().height;
+      });
+
+    expect(label).toBeLessThan(Number.parseInt(size, 10) * 1.6);
+
+    if (stacked) expect(slide).toBeGreaterThan(idle + 80);
+    else expect(slide).toBeCloseTo(idle, 0);
+  }
+});
+
 test("keeps the number buttons under the phone navigation bar", async ({
   page,
   emptyHousehold: origin,
