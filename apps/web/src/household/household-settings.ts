@@ -343,15 +343,12 @@ export const HouseholdSettingsNoDeps = Html.component({
       message: error === null || error === missingName ? undefined : error,
     });
 
-    const addButton =
-      draft === null &&
-      Button(h, {
-        key: "add",
-        label: "Add member",
-        variant: "primary",
-        part: (element) =>
-          element.on("click", () => Message.ClickedAddMember({ id: SecureRandom.uuidV4Unsafe() })),
-      });
+    const addButton = Button(h, {
+      label: "Add member",
+      variant: "primary",
+      part: (element) =>
+        element.on("click", () => Message.ClickedAddMember({ id: SecureRandom.uuidV4Unsafe() })),
+    });
 
     const nameField =
       draft !== null &&
@@ -455,7 +452,7 @@ export const HouseholdSettingsNoDeps = Html.component({
     return h.div.class("settings-card").children(
       Card(h, {
         title: "Household",
-        children: [list, loadAlert, errorAlert, addButton, form],
+        children: [list, loadAlert, errorAlert, form || h.div.key("add").children(addButton)],
       }),
     );
   },
