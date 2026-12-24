@@ -92,6 +92,9 @@ export const GuardReminderPress = Mount.make("GuardReminderPress", {}, (root: HT
       timeStamp - previous.at < 450 &&
       Math.hypot(previous.x - clientX, previous.y - clientY) < 20;
 
+    const identityOf = (button: Element) =>
+      button.closest("[data-reminder-action]")?.getAttribute("data-reminder-action") ?? null;
+
     const action = (event: MouseEvent) => {
       const target = event.target;
 
@@ -110,7 +113,7 @@ export const GuardReminderPress = Mount.make("GuardReminderPress", {}, (root: HT
             ? null
             : {
                 button,
-                identity: button.getAttribute("data-reminder-action"),
+                identity: identityOf(button),
                 enabled: event.isPrimary && button.getAttribute("aria-disabled") !== "true",
               };
       },
@@ -144,7 +147,7 @@ export const GuardReminderPress = Mount.make("GuardReminderPress", {}, (root: HT
           start !== null &&
           start.enabled &&
           button === start.button &&
-          button.getAttribute("data-reminder-action") === start.identity &&
+          identityOf(button) === start.identity &&
           button.getAttribute("aria-disabled") !== "true"
         ) {
           if (start.button.matches("button"))

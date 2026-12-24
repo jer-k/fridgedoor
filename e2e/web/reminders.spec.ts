@@ -1,5 +1,6 @@
 import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { UtcValue } from "../../packages/calendar/src/model.ts";
+import type { Reminder } from "../../packages/domain/src/reminders.ts";
 import { OnceSchedule } from "../../packages/domain/src/tasks.ts";
 import { failReadsUntilNextClick } from "../support/failed-reads.ts";
 import { keepHouseholdChangesAlive } from "../support/household-change-clock.ts";
@@ -18,6 +19,9 @@ const dismiss = (page: Page, title: string) =>
   page
     .getByRole("complementary", { name: "Reminders", exact: true })
     .getByRole("button", { name: `Dismiss ${title}` });
+
+/** The Reminders card's own wrapper, which takes focus when a focused control goes. */
+const card = (page: Page) => page.getByRole("group", { name: "Reminders", exact: true });
 
 async function chore(
   request: APIRequestContext,
@@ -56,9 +60,7 @@ async function enableReminders(page: Page, origin: string, leadMinutes?: number)
   await expect(toggle).toBeChecked();
 
   if (leadMinutes !== undefined)
-    await panel
-      .getByRole("spinbutton", { name: "Minutes before an event" })
-      .fill(String(leadMinutes));
+    await panel.getByRole("textbox", { name: "Minutes before an event" }).fill(String(leadMinutes));
 
   const saved = page.waitForResponse(
     (response) =>
@@ -213,7 +215,7 @@ test("keeps keyboard focus on settings retry while its response is pending", asy
     await expect(
       settings.getByRole("checkbox", { name: "Enable reminders on this display" }),
     ).toBeEnabled();
-    await expect(settings).toBeFocused();
+    await expect(card(page)).toBeFocused();
     const checkbox = settings.getByRole("checkbox", { name: "Enable reminders on this display" });
     const focused = await checkbox.boundingBox();
     await checkbox.focus();
@@ -244,24 +246,26 @@ test("keeps keyboard focus in settings when a focused field becomes disabled @ph
     await page.goto(`${origin}/settings`);
     const settings = page.getByRole("region", { name: "Reminders", exact: true });
     const enabled = settings.getByRole("checkbox", { name: "Enable reminders on this display" });
+    await expect(enabled).toBeEnabled();
     await enabled.focus();
+    await expect(enabled).toBeFocused();
     offline = true;
     await chore(request, origin, "peer-change", "Water seedlings");
     await expect(enabled).toBeDisabled();
-    await expect(settings).toBeFocused();
+    await expect(card(page)).toBeFocused();
     await failReadsUntilNextClick(page, "/reminders/settings");
     offline = false;
     await settings.getByRole("button", { name: "Retry loading reminders" }).press("Enter");
     await expect(enabled).toBeEnabled();
     await enabled.check();
-    const minutes = settings.getByRole("spinbutton", { name: "Minutes before an event" });
+    const minutes = settings.getByRole("textbox", { name: "Minutes before an event" });
     await minutes.fill("25");
     await minutes.press("Enter");
     await expect(minutes).toBeDisabled();
-    await expect(settings).toBeFocused();
+    await expect(card(page)).toBeFocused();
     resume.resolve();
     await expect(minutes).toBeEnabled();
-    await expect(settings).toBeFocused();
+    await expect(card(page)).toBeFocused();
     await minutes.focus();
     const url = (await load).url();
     await expect(
@@ -277,7 +281,7 @@ test("keeps keyboard focus in settings when a focused field becomes disabled @ph
       }),
     ).toBeOK();
     await expect(minutes).toHaveCount(0);
-    await expect(settings).toBeFocused();
+    await expect(card(page)).toBeFocused();
   } finally {
     resume.resolve();
   }
@@ -430,7 +434,10 @@ async function stackedChores(page: Page, request: APIRequestContext, origin: str
     await expect(first).toHaveCount(0);
     await expect(next).toBeEnabled();
     expect(
-      await next.evaluate((button, { x, y }) => document.elementFromPoint(x, y) === button, point),
+      await next.evaluate(
+        (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
+        point,
+      ),
     ).toBe(true);
   };
 
@@ -471,6 +478,48 @@ test("a native touch held while a peer replaces a reminder cannot dismiss the ne
     await next.tap();
     await expect(next).toHaveCount(0);
     expect(writes).toHaveLength(1);
+  } finally {
+    await input.detach();
+  }
+});
+
+test("a native touch held while its reminder gets a new version writes nothing @pg", async ({
+  page,
+  request,
+  browserName,
+  emptyHousehold: origin,
+}) => {
+  test.skip(browserName !== "chromium", "Requires a native CDP touch sequence");
+  let version: string | null = null;
+
+  await page.route(/\/api\/displays\/[^/]+\/reminders\?/u, async (route) => {
+    const response = await route.fetch();
+    const inbox = await response.json();
+
+    const items = inbox.items.map((item: typeof Reminder.Type) =>
+      version === null ? item : { ...item, version },
+    );
+
+    await route.fulfill({ response, json: { ...inbox, items } });
+  });
+
+  const { first, writes, point } = await stackedChores(page, request, origin);
+  const button = await first.elementHandle();
+  const input = await page.context().newCDPSession(page);
+
+  try {
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    version = "42181081-e714-4740-9ec5-12f16550bf95";
+    await chore(request, origin, "peer", "Water seedlings", 30);
+    await expect(page.getByRole("list", { name: "Due reminders" })).toContainText(
+      "Water seedlings",
+    );
+    expect(await button?.evaluate((element) => element.isConnected)).toBe(true);
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(page.locator("html")).toHaveAttribute("data-observed-release", "yes");
+    expect(writes).toEqual([]);
+    await first.tap();
+    await expect.poll(() => writes.length).toBe(1);
   } finally {
     await input.detach();
   }
