@@ -437,11 +437,11 @@ function picking(
         note(h, "Uncheck ingredients you already have."),
         h.ul.class("ingredient-review-lines").children(
           listRows.map(({ text, index, included, onList, repeated }) => {
-            const hint = onList
-              ? "Already on the list"
-              : repeated
-                ? "Repeated ingredient"
-                : undefined;
+            const notes = [onList && "Already on the list", repeated && "Repeated ingredient"]
+              .filter((text) => text !== false)
+              .join(". ");
+
+            const hint = notes === "" ? undefined : notes;
 
             const line = Field(h, {
               key: String(index),

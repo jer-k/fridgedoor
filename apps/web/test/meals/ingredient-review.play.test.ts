@@ -192,6 +192,25 @@ it.effect(
     }).pipe(Effect.provide(TestHost.layer())),
 );
 
+it.effect("notes a repeated ingredient that is also on the list", () =>
+  Effect.gen(function* () {
+    const { state, http } = yield* fixture();
+    state.meal = { ...meal, ingredients: ["3 limes", "3 limes"] };
+
+    yield* Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(IngredientReview, {
+        initialMeal: state.meal,
+        density: "wall",
+      });
+
+      yield* play.click(list);
+      yield* play.click(option("Groceries"));
+      yield* play.expect(nthCheckbox("3 limes", 1)).toBeDisabled();
+      yield* play.expect(Locator.text("Already on the list. Repeated ingredient")).toExist();
+    }).pipe(Effect.provide(http));
+  }).pipe(Effect.provide(TestHost.layer())),
+);
+
 it.effect("requires a new review after another device changes the selected list or meal", () =>
   Effect.gen(function* () {
     const { state, calls, changed, http } = yield* fixture();
