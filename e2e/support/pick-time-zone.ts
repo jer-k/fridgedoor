@@ -1,9 +1,17 @@
 import { expect, type Locator } from "@playwright/test";
 
-/** Pick a zone from the household time zone list, which is closed again on return. */
+/**
+ * Pick a zone from the household time zone list, which is closed again on return.
+ *
+ * The option is brought into view before the press. Scrolling to it can move the page too, and
+ * the list then changes height as it follows its box. A press that did its own scrolling could
+ * land on a neighboring zone, because it waits for the option to be still only before it scrolls.
+ */
 export async function pickTimeZone(zone: Locator, label: string) {
   await zone.click();
   const list = zone.page().getByRole("listbox", { name: "Time zone" });
-  await list.getByRole("option", { name: label, exact: true }).click();
+  const option = list.getByRole("option", { name: label, exact: true });
+  await option.scrollIntoViewIfNeeded();
+  await option.click();
   await expect(list).toBeHidden();
 }
