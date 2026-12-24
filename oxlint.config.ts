@@ -81,7 +81,6 @@ export const kitControlFiles = [
   "apps/web/src/components/preparation-items.ts",
   "apps/web/src/components/underline-tabs.ts",
   "apps/web/src/components/view-switcher.ts",
-  "apps/web/src/kitchen-timers/kitchen-timers.ts",
 ];
 
 export default defineConfig({

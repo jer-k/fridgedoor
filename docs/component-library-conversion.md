@@ -46,7 +46,6 @@ rules select by element, so they can reach library elements:
 - `household/named-displays.css`: `.named-display-content p`, `.named-displays p`, `.named-display-idle input`, `.named-displays :is(select, h3):focus-visible`
 - `household/recognition-settings.css`: `.recognition-header h2`, `.recognition-content h3`
 - `household/rewards-settings.css`: `.rewards-settings .editor-field :is(input, select)`, `.rewards-settings :is(button, input, select):focus-visible`, `.rewards-settings :is(h3, h4, p, dl, dd, ol, ul)`, `.rewards-celebration > span`, `:is(.rewards-settings, .rewards-confirm) h2`
-- `kitchen-timers/kitchen-timers.css`: `.kitchen-timer-form > button`
 - `lists/lists.css`: `.lists-page :is(h1, h2)`, `.lists-page h1`, `.lists-page h2`, `.lists-page p`, `.lists-form label`, `.lists-form :is(input, textarea, select)`, `.lists-form textarea`, `.lists-form textarea:focus-visible`, `.lists-page :is(button:disabled, button[aria-disabled="true"])`, `.lists-aisle h3`, `.lists-shopping :is(p, li, label)`
 - `meals/meals.css`: `.meals-day h3`, `.meals-day p`, `.meals-editor .editor-field :is(input, select, textarea)`, `.meals-editor .editor-field span`, `.meals-editor textarea`, `.meals-editor textarea:focus-visible`
 - `meals/recipes.css`: `.meals-library-panel .recipe-search input`, `.recipe-card h3`, `.meals-library-panel :is(button, input):focus-visible`, `.recipe-panel > h2`, `.recipe-content h3`, `.recipe-content h4`, `.recipe-panel .editor-field label`, `.recipe-panel legend`, `.recipe-step-fields > button`

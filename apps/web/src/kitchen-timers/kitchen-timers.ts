@@ -6,9 +6,13 @@ import { KitchenTimerId, StartKitchenTimer } from "@fridgedoor/domain/kitchen-ti
 import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Subscription, UiSchema } from "effect/ui";
-import { Html, HtmlSubscription } from "effect/ui/html";
-import { Button, Dialog } from "effect/ui/kit";
+import { Command, Component, Subscription, UiSchema, View } from "effect/ui";
+import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Dialog } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
 import { KitchenTimersApi } from "../services/api.ts";
 import { timerDisplay, timerTime } from "./timer-display.ts";
 import "./kitchen-timers.css";
@@ -22,6 +26,10 @@ const Draft = Schema.Struct({
 const DraftField = Schema.Literals(["name", "minutes", "seconds"]);
 
 const emptyDraft = { name: "", minutes: "5", seconds: "0" };
+
+const nameInput = Html.ref("KitchenTimerName", "input");
+
+const focusName = HtmlCommand.focus(nameInput, () => Component.noop);
 
 const StartDetails = Schema.Struct({
   name: StartKitchenTimer.fields.name,
@@ -63,6 +71,7 @@ const Message = UiSchema.TaggedEnum({
   OpenedTimers: {},
   ClosedTimers: {},
   FocusedDraftField: { field: DraftField },
+  RestoredNameFocus: {},
   ChangedDraft: { field: DraftField, value: Schema.String },
   SubmittedStart: {},
   ClickedAction: Action.fields,
@@ -189,16 +198,15 @@ function timerRows(h: Html.H<Message>, timers: ReturnType<typeof timerDisplay>, 
                       .children(timerTime(remaining)),
                   ),
             ),
-          h.div.class("editor-choices").children(
+          h.div.class("kitchen-timer-actions").children(
             availableActions(state).map((action) =>
               Button(h, {
-                element: h.button
-                  .key(action)
-                  .class("editor-button")
-                  .attr("aria-label", `${actionLabel[action]} ${timer.name}`),
-                props: { disabled, focusableWhenDisabled: true },
+                key: action,
+                label: actionLabel[action],
+                accessibleLabel: `${actionLabel[action]} ${timer.name}`,
+                disabled,
                 onPress: Message.ClickedAction({ action, id: timer.id, version: timer.version }),
-              }).children(actionLabel[action]),
+              }),
             ),
           ),
         ),
@@ -247,6 +255,7 @@ export const KitchenTimersNoDeps = Html.component({
     OpenedTimers: ($) => $.evolve({ open: true, focusedDraftField: null }),
     ClosedTimers: ($) => $.evolve({ open: false }),
     FocusedDraftField: ($, { field }) => $.evolve({ focusedDraftField: field }),
+    RestoredNameFocus: ($) => $.run(focusName),
     ChangedDraft: ($, { field, value }) =>
       $.evolve({
         draft: { ...$.model.draft, [field]: value },
@@ -349,29 +358,101 @@ export const KitchenTimersNoDeps = Html.component({
     const showTrigger = !alertsOnly || finished > 0;
     const triggerLabel = finished === 1 ? "1 timer finished" : `${finished} timers finished`;
 
-    const draftInput = (field: typeof DraftField.Type) =>
-      h.input
-        .attr("autofocus", field === focusedDraftField ? "" : undefined)
-        .value(draft[field])
-        .on("focus", Message.FocusedDraftField({ field }))
-        .on("input", ({ value }) => Message.ChangedDraft({ field, value }));
+    const startLocked = saving || Write.guards.Start(unconfirmed);
+
+    const nameField = Field(h, {
+      key: "name",
+      label: "Timer name",
+      disabled: startLocked,
+      control: (control) =>
+        Input(h, {
+          field: control,
+          value: draft.name,
+          maxLength: 120,
+          required: true,
+          ref: nameInput,
+          onInput: (value) => Message.ChangedDraft({ field: "name", value }),
+        }),
+    });
+
+    const durationInput = (field: "minutes" | "seconds", label: string, max: string) =>
+      h.label.class("editor-field").children(
+        label,
+        h.input
+          .attr("autofocus", field === focusedDraftField ? "" : undefined)
+          .value(draft[field])
+          .disabled(startLocked)
+          .attrs({ type: "number", min: "0", max, inputmode: "numeric" })
+          .on("focus", Message.FocusedDraftField({ field }))
+          .on("input", ({ value }) => Message.ChangedDraft({ field, value })),
+      );
+
+    const startButton = Button(h, {
+      label: "Start timer",
+      variant: "primary",
+      type: "submit",
+      disabled: locked,
+    });
+
+    const offlineAlert =
+      !online &&
+      Alert(h, { tone: "warning", message: "Offline. Timers will sync when you reconnect." });
+
+    const retryLoadingButton = Button(h, {
+      label: "Retry loading timers",
+      pending: readWaiting(result),
+      disabled: !online,
+      onPress: Message.ClickedRefresh(),
+    });
+
+    const unavailableAlert =
+      unavailable &&
+      Alert(h, {
+        tone: "warning",
+        message: "Couldn’t refresh timers.",
+        action: retryLoadingButton,
+      });
+
+    const writeAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: error === null ? undefined : writeErrorText[error],
+    });
+
+    const retryButton = Button(h, {
+      key: "retry",
+      label: "Retry timer change",
+      pending: saving,
+      disabled: !online,
+      onPress: Message.ClickedRetry(),
+    });
+
+    const stopButton = Button(h, {
+      key: "stop",
+      label: "Stop retrying",
+      disabled: saving || !current,
+      onPress: Message.StoppedRetrying(),
+    });
+
+    const timerList = timers.length > 0 && timerRows(h, timers, locked || !current);
 
     return Dialog(h, {
-      props: { id: h.props.dialogId, open, disablePointerDismissal: true },
-      onEmit: {
-        RequestedOpen: () => Message.OpenedTimers(),
-        RequestedClose: () => Message.ClosedTimers(),
-        Settled: () => undefined,
-      },
-      view: (dialog) =>
-        h.div
-          .class(showTrigger ? "kitchen-timers" : "kitchen-timers-hidden")
-          .attr("data-prevent-idle", saving ? "" : undefined)
-          .children(
+      id: h.props.dialogId,
+      open,
+      title: "Kitchen timers",
+      keepOpenOnOutsidePress: true,
+      focusTitle: focusedDraftField === null,
+      onOpen: Message.OpenedTimers(),
+      onClose: Message.ClosedTimers(),
+      trigger: (part) =>
+        View.build(
+          h.div
+            .class(showTrigger ? "kitchen-timers" : "kitchen-timers-hidden")
+            .attr("data-prevent-idle", saving ? "" : undefined),
+          [
             (showTrigger || open) && reportReadOutage(h, [result], open),
             showTrigger &&
-              dialog
-                .trigger(h.button.class("kitchen-timer-trigger"))
+              part(h.button.class("kitchen-timer-trigger"))
                 .attrs({
                   "aria-label": alertsOnly ? `${triggerLabel} · Kitchen timers` : "Kitchen timers",
                   "aria-describedby": open || alertsOnly ? undefined : statusId,
@@ -401,92 +482,45 @@ export const KitchenTimersNoDeps = Html.component({
               .id(statusId)
               .attrs({ role: "status", "aria-hidden": open ? "true" : undefined })
               .children(!open && (alertsOnly ? finished > 0 && triggerLabel : status)),
-            dialog.portal(h.div)?.children(
-              dialog.backdrop(h.div.class("editor-backdrop")),
-              dialog.viewport(h.div.class("editor-viewport")).children(
-                dialog.popup(h.div.class("editor-panel")).children(
-                  h.div
-                    .class("kitchen-timer-heading")
-                    .children(
-                      dialog.title(h.h2).children("Kitchen timers"),
-                      dialog.close(h.button.class("editor-button")).children("Close"),
-                    ),
-                  alertsOnly &&
-                    h.p
-                      .attr("role", "status")
-                      .children(
-                        "Kitchen timers are hidden on this display. Finished timers still appear on Today.",
-                      ),
-                  h.span
-                    .class("kitchen-timer-announcement")
-                    .attr("role", "status")
-                    .children(status),
-                  !online && h.p.children("Offline. Timers will sync when you reconnect."),
-                  unavailable && h.p.children("Couldn’t refresh timers."),
-                  unavailable &&
-                    h.button
-                      .class("editor-button")
-                      .disabled(!online || readWaiting(result))
-                      .on("click", Message.ClickedRefresh())
-                      .children("Retry loading timers"),
-                  timers.length > 0 && timerRows(h, timers, locked || !current),
-                  error !== null &&
-                    h.p.class("editor-error").attr("role", "alert").children(writeErrorText[error]),
-                  unconfirmed !== null &&
-                    h.div.class("editor-choices").children(
-                      h.button
-                        .class("editor-button")
-                        .disabled(!online || saving)
-                        .on("click", Message.ClickedRetry())
-                        .children("Retry timer change"),
-                      h.button
-                        .class("editor-button")
-                        .disabled(saving || !current)
-                        .on("click", Message.StoppedRetrying())
-                        .children("Stop retrying"),
-                    ),
-                  h.form
-                    .class("kitchen-timer-form")
-                    .on("submit", Message.SubmittedStart())
-                    .children(
-                      h.fieldset.disabled(saving || Write.guards.Start(unconfirmed)).children(
-                        h.label
-                          .class("editor-field")
-                          .children(
-                            "Timer name",
-                            draftInput("name").attrs({ required: "", maxlength: "120" }),
-                          ),
-                        h.div.class("kitchen-timer-duration").children(
-                          h.label.class("editor-field").children(
-                            "Minutes",
-                            draftInput("minutes").attrs({
-                              type: "number",
-                              min: "0",
-                              max: "1440",
-                              inputmode: "numeric",
-                            }),
-                          ),
-                          h.label.class("editor-field").children(
-                            "Seconds",
-                            draftInput("seconds").attrs({
-                              type: "number",
-                              min: "0",
-                              max: "59",
-                              inputmode: "numeric",
-                            }),
-                          ),
-                        ),
-                      ),
-                      h.button
-                        .class("editor-button editor-primary")
-                        .attr("type", "submit")
-                        .disabled(locked)
-                        .children("Start timer"),
-                    ),
-                ),
-              ),
+          ],
+        ),
+      children: [
+        alertsOnly &&
+          h.p
+            .class("kitchen-timer-note")
+            .attr("role", "status")
+            .children(
+              "Kitchen timers are hidden on this display. Finished timers still appear on Today.",
             ),
+        h.span.class("kitchen-timer-announcement").attr("role", "status").children(status),
+        offlineAlert,
+        unavailableAlert,
+        timerList,
+        writeAlert,
+        unconfirmed !== null &&
+          h.div.class("kitchen-timer-actions").children(retryButton, stopButton),
+        h.form
+          .class("kitchen-timer-form")
+          .on("submit", Message.SubmittedStart())
+          .children(
+            h.div
+              .attrs({
+                tabindex: "-1",
+                autofocus: focusedDraftField === "name" ? "" : undefined,
+              })
+              .on("focus", Message.RestoredNameFocus())
+              .on("focusin", Message.FocusedDraftField({ field: "name" }))
+              .children(nameField),
+            h.div
+              .class("kitchen-timer-duration")
+              .children(
+                durationInput("minutes", "Minutes", "1440"),
+                durationInput("seconds", "Seconds", "59"),
+              ),
+            h.div.class("kitchen-timer-start").children(startButton),
           ),
+      ],
+      actions: (close) => [Button(h, { label: "Close", part: close })],
     });
   },
 });
