@@ -93,4 +93,20 @@ describe("Dialog with the real kit", () => {
       yield* play.expect(trigger).toHaveAttribute("aria-expanded", "false");
     }).pipe(Effect.provide(TestHost.layer())),
   );
+
+  it.effect("keeps a form with a missing field open and marks it", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(DialogCases.required);
+      const field = HtmlLocator.role("textbox", { name: "Shelf name" });
+
+      yield* play.click(button("Name a shelf"));
+      yield* play.type(field, "");
+      yield* play.click(button("Save"));
+      yield* play.expect(field).toHaveAttribute("aria-invalid", "true");
+      yield* play.expect(status).toHaveText("Saved: 0, recipes: 0");
+      yield* play.type(field, "Jars");
+      yield* play.click(button("Save"));
+      yield* play.expect(status).toHaveText("Saved: 1, recipes: 0");
+    }).pipe(Effect.provide(TestHost.layer())),
+  );
 });

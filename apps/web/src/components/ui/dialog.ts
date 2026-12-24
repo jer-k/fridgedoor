@@ -28,7 +28,10 @@ export type DialogOptions<M, RC, RA, RT> = {
   /** Sent when the form is submitted, with Enter or a submit button. */
   readonly onSubmit?: NoInfer<M> | undefined;
   readonly children: ReadonlyArray<View.Input<M, RC>>;
-  /** The buttons that stay at the bottom. Use `close` on at least one of them. */
+  /**
+   * The buttons at the bottom, which stay there except on a very short screen.
+   * Use `close` on at least one of them.
+   */
   readonly actions: (close: DialogPart<M>) => ReadonlyArray<View.Input<M, RA>>;
   /** The `id` of the trigger drawn elsewhere that the dialog is open for. */
   readonly triggerId?: string | null | undefined;
@@ -49,8 +52,10 @@ export type DialogOptions<M, RC, RA, RT> = {
 
 /**
  * A modal for one focused task, such as adding a dinner or reading an event.
- * The title and actions stay in place while the content scrolls, at every size
- * and above an on-screen keyboard.
+ * The title and actions stay in place while the content scrolls above an
+ * on-screen keyboard, except on a very short screen, where the actions scroll
+ * with the content. A focused field's hint and error stay in view with it while
+ * the keyboard is up or the field is invalid.
  */
 export const Dialog = <M, RC = never, RA = never, RT = never>(
   h: Html.H<M>,
@@ -82,6 +87,7 @@ export const Dialog = <M, RC = never, RA = never, RT = never>(
           description: options.description,
           focusTitle: options.focusTitle,
           onSubmit: options.onSubmit,
+          actionsScrollWhenShort: true,
           children: options.children,
           actions: options.actions(parts.close),
         }),

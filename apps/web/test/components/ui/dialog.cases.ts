@@ -23,6 +23,8 @@ export const dialogKinds = [
   "refuses",
   "nested",
   "elsewhere",
+  "required",
+  "requiredLast",
 ] as const;
 
 const Kind = Schema.Literals(dialogKinds);
@@ -34,6 +36,7 @@ const Message = UiSchema.TaggedEnum({
   PressedElsewhere: { method: DialogInteraction },
   ClosedDialog: {},
   SubmittedDialog: {},
+  SubmittedRequired: { label: Schema.String, value: Schema.String },
   RefusedClose: {},
   DiscardedChanges: {},
   OpenedRecipe: {},
@@ -51,6 +54,7 @@ const model = Schema.Struct({
   refused: Schema.Int,
   saved: Schema.Int,
   recipes: Schema.Int,
+  tried: Schema.Boolean,
   values: Schema.Record(Schema.String, Schema.String),
 });
 
@@ -63,6 +67,7 @@ const init = (): Model => ({
   refused: 0,
   saved: 0,
   recipes: 0,
+  tried: false,
   values: {},
 });
 
@@ -77,14 +82,23 @@ const names: Record<Kind, string> = {
   refuses: "Edit note",
   nested: "Edit dinner",
   elsewhere: "Add chore",
+  required: "Name a shelf",
+  requiredLast: "Add a gift",
 };
 
 type Close = DialogPart<Message>;
 
-const field = (h: Html.H<Message>, values: Model["values"], label: string, initial = "") =>
+const field = (
+  h: Html.H<Message>,
+  values: Model["values"],
+  label: string,
+  initial = "",
+  error?: string,
+) =>
   Field(h, {
     key: label,
     label,
+    error,
     control: (control) =>
       Input(h, {
         field: control,
@@ -92,6 +106,37 @@ const field = (h: Html.H<Message>, values: Model["values"], label: string, initi
         onInput: (value) => Message.EditedField({ name: label, value }),
       }),
   });
+
+/** A form that refuses to save while its last field is empty. */
+const requiredDialog = (
+  h: Html.H<Message>,
+  state: Model,
+  opener: Omit<Parameters<typeof Dialog<Message>>[1], "title" | "children" | "actions">,
+  title: string,
+  others: ReadonlyArray<string>,
+  label: string,
+  initial: string,
+) => {
+  const value = state.values[label] ?? initial;
+  const missing = state.tried && value.trim() === "";
+
+  return Dialog(h, {
+    ...opener,
+    title,
+    onSubmit: Message.SubmittedRequired({ label, value }),
+    children: [
+      ...others.map((other) => field(h, state.values, other)),
+      field(
+        h,
+        state.values,
+        label,
+        initial,
+        missing ? "Write something here before saving." : undefined,
+      ),
+    ],
+    actions: cancelSave(h, "Save"),
+  });
+};
 
 const text = <M>(h: Html.H<M>, content: string) =>
   h.p.key(content).class("fd-dialog-text").children(content);
@@ -277,6 +322,18 @@ const dialog = (h: Html.H<Message>, kind: Kind, state: Model) => {
           actions: cancelSave(h, "Save"),
         }),
       );
+    case "required":
+      return requiredDialog(h, state, opener, "Name the shelf", [], "Shelf name", "Cupboard");
+    case "requiredLast":
+      return requiredDialog(
+        h,
+        state,
+        opener,
+        "Gift idea",
+        ["For whom", "Occasion", "Where to buy"],
+        "Gift",
+        "Kite",
+      );
   }
 };
 
@@ -292,10 +349,14 @@ export const DialogExample = Html.component({
 }).make({
   init,
   update: {
-    OpenedDialog: ($, { kind }) => $.evolve({ open: kind, refused: 0, values: {} }),
+    OpenedDialog: ($, { kind }) => $.evolve({ open: kind, refused: 0, tried: false, values: {} }),
     PressedElsewhere: ($, { method }) => $.evolve({ open: "elsewhere", method, values: {} }),
     ClosedDialog: ($) => $.evolve({ open: null }),
     SubmittedDialog: ($) => $.evolve({ open: null, saved: $.model.saved + 1 }),
+    SubmittedRequired: ($, { value }) =>
+      value.trim() === ""
+        ? $.evolve({ tried: true })
+        : $.evolve({ open: null, saved: $.model.saved + 1 }),
     RefusedClose: ($) => $.evolve({ refused: $.model.refused + 1 }),
     DiscardedChanges: ($) => $.evolve({ open: null }),
     OpenedRecipe: ($) =>
@@ -320,6 +381,8 @@ export const DialogExample = Html.component({
               draw("description"),
               draw("long"),
               draw("refuses"),
+              draw("required"),
+              draw("requiredLast"),
             ),
             ShowcaseRow(h, "Reading", draw("readOnly"), draw("longText")),
             ShowcaseRow(h, "Long text", draw("longLabels"), draw("longTitle")),
@@ -346,6 +409,8 @@ export const dialogExamples = {
   refuses: { props: { kind: "refuses" } },
   nested: { props: { kind: "nested" } },
   elsewhere: { props: { kind: "elsewhere" } },
+  required: { props: { kind: "required" } },
+  requiredLast: { props: { kind: "requiredLast" } },
 } as const;
 
 /** Dialog states as cases. */
