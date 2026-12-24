@@ -2,6 +2,8 @@ import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
 import { GetAdminAccess } from "#queries/get-admin-access";
 import { GetHealth } from "#queries/get-health";
+import { ListCalendars } from "#queries/calendar";
+import { ListIcsFeedAliases } from "#queries/list-ics-feed-aliases";
 import { GetReminderSettings } from "#queries/get-reminder-settings";
 import { ListMembers } from "#queries/list-members";
 import { GetWeatherSettings } from "#queries/weather";
@@ -33,7 +35,15 @@ import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { ReminderSettings } from "../reminders/reminder-settings.ts";
 import { AppRoute } from "../routes.ts";
-import { AdminApi, MembersApi, RemindersApi, SystemApi, WeatherApi } from "../services/api.ts";
+import {
+  AdminApi,
+  CalendarApi,
+  CalendarFeedsApi,
+  MembersApi,
+  RemindersApi,
+  SystemApi,
+  WeatherApi,
+} from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
 import "./settings.css";
 
@@ -115,6 +125,8 @@ export const SettingsPageNoDeps = Html.component({
       args: ({ props }) => (props.displayId ? { id: props.displayId } : undefined),
     },
     weather: { query: GetWeatherSettings, args: () => ({}) },
+    calendars: { query: ListCalendars, args: () => ({}) },
+    feeds: { query: ListIcsFeedAliases, args: () => ({}) },
   },
 }).make({
   init: () => ({
@@ -145,7 +157,13 @@ export const SettingsPageNoDeps = Html.component({
         ),
       !model.lowerCardsShown &&
         (!waiting || reads !== "waiting") &&
-        lowerCardReadsAnswered([props.displayId ? queries.reminders : null, queries.weather]) &&
+        lowerCardReadsAnswered([
+          props.displayId ? queries.reminders : null,
+          queries.weather,
+          queries.calendars,
+          queries.feeds,
+          queries.members,
+        ]) &&
         Subscription.make(
           "answered-lower-card-reads",
           Stream.succeed(Message.AnsweredLowerCardReads()),
@@ -202,6 +220,9 @@ export const SettingsPageNoDeps = Html.component({
         lowerCardReadsAnswered([
           h.props.displayId ? h.queries.reminders : null,
           h.queries.weather,
+          h.queries.calendars,
+          h.queries.feeds,
+          h.queries.members,
         ]));
 
     const describesAccess =
@@ -366,5 +387,7 @@ export const SettingsPage = SettingsPageNoDeps.pipe(
     ListMembers.layer.pipe(Layer.provide(MembersApi.layer)),
     GetReminderSettings.layer.pipe(Layer.provide(RemindersApi.layer)),
     GetWeatherSettings.layer.pipe(Layer.provide(WeatherApi.layer)),
+    ListCalendars.layer.pipe(Layer.provide(CalendarApi.layer)),
+    ListIcsFeedAliases.layer.pipe(Layer.provide(CalendarFeedsApi.layer)),
   ]),
 );

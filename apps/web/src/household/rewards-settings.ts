@@ -26,6 +26,7 @@ import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { ForwardToSelect } from "#components/forward-to-select";
 import { MembersApi, RewardsApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { guardConfirmationPress } from "#components/confirmation-press";
@@ -115,33 +116,6 @@ const AccountHeading = Html.ref("RewardAccountHeading", "h3");
 
 /** The library `Select` takes no ref, so the element around its field takes focus for it. */
 const GoalSelect = Html.ref("RewardGoalSelect", "div");
-
-/**
- * Passes focus on to the select. The library draws the box again when it turns
- * on or off, possibly after focus reached the wrapper, so this watches for it.
- */
-const ForwardToSelect = Mount.make("ForwardToRewardGoalSelect", { args: {} }, (node: HTMLElement) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const forward = () => {
-        if (node.ownerDocument.activeElement === node) node.querySelector("button")?.focus();
-      };
-
-      const drawn = new MutationObserver(forward);
-
-      node.addEventListener("focusin", forward);
-      drawn.observe(node, { childList: true, subtree: true, attributeFilter: ["disabled"] });
-      forward();
-
-      return { forward, drawn };
-    }),
-    ({ forward, drawn }) =>
-      Effect.sync(() => {
-        drawn.disconnect();
-        node.removeEventListener("focusin", forward);
-      }),
-  ).pipe(Effect.as(Component.noop)),
-);
 
 /** Library dialog titles take no ref, so the content under the title takes its focus. */
 const RedemptionPanel = Html.ref("RedemptionPanel", "div");

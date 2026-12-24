@@ -38,6 +38,22 @@ const showHousehold = (page: Page) => page.getByRole("button", { name: "Show hou
 
 const loading = (page: Page) => page.getByRole("status").filter({ hasText: "Loading settings" });
 
+/**
+ * Keep the page's 2 second card read limit from running out, for a test about reads that
+ * answer within it. However slow the machine is, the cards are then drawn only once every
+ * read they wait for has answered.
+ */
+async function holdReadLimit(page: Page) {
+  await page.addInitScript(() => {
+    const later = window.setTimeout.bind(window);
+
+    Object.assign(window, {
+      setTimeout: (run: TimerHandler, delay?: number, ...rest: unknown[]) =>
+        delay === 2000 ? 0 : later(run, delay, ...rest),
+    });
+  });
+}
+
 /** Wait until both household cards hold their data, drawn or not, and a frame has passed. */
 async function householdCardsLoaded(page: Page) {
   await expect(page.getByRole("button", { name: "Edit Ada", includeHidden: true })).toBeAttached();
@@ -509,6 +525,72 @@ const weatherOn = {
   canConfigure: true,
 };
 
+const feed = { id: "a8a8ebc0-9c9f-46c4-8ca4-c2a3c834023a", label: "School timetable" };
+
+const longOwner = {
+  id: "ada",
+  name: "Bartholomew Maximilian Featherstonehaugh",
+  colour: "#27634c",
+};
+
+const syncedCalendar = (id: string, name: string) => ({
+  value: { id, name, colour: "#27634c", timeZone: "America/Argentina/Buenos_Aires" },
+  source: "ics",
+  ownerId: longOwner.id,
+  version: "1",
+  sync: {
+    enabled: true,
+    pollIntervalSeconds: 600,
+    lastSyncAt: "2026-12-10T20:00:00Z",
+    lastError: null,
+    nextAttemptAt: null,
+  },
+});
+
+const calendarReads = {
+  calendars: {
+    path: "/api/calendars",
+    json: [
+      syncedCalendar("school", "School timetable"),
+      syncedCalendar("club", "Wednesday and Saturday rowing club fixtures"),
+    ],
+  },
+  "ICS feeds": { path: "/api/ics-feed-aliases", json: [feed] },
+  "member list": { path: "/api/members", json: [{ ...longOwner, version: "1" }] },
+};
+
+const calendarReadNames = ["calendars", "ICS feeds", "member list"] as const;
+
+/** What the hidden Calendars card holds once each of its reads has been drawn. */
+const drawnByCalendarRead = (page: Page) => {
+  const card = page.getByRole("region", { name: "Calendars", includeHidden: true });
+
+  return {
+    calendars: card.getByText("School timetable", { exact: true }),
+    "ICS feeds": card.getByRole("button", { name: "Add ICS subscription", includeHidden: true }),
+    "member list": card.getByText(longOwner.name).first(),
+  };
+};
+
+const twoFrames = (page: Page) =>
+  page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+
+/** Answer the Calendars card's reads, all but `held`, which waits for `release`. */
+async function answerCalendarReads(page: Page, origin: string, held?: keyof typeof calendarReads) {
+  const gate = Promise.withResolvers<void>();
+
+  for (const [name, { path, json }] of Object.entries(calendarReads)) {
+    await page.route(`${origin}${path}`, async (route) => {
+      if (name === held) await gate.promise;
+      await route.fulfill({ json });
+    });
+  }
+
+  return () => gate.resolve();
+}
+
 /** Record where the Reminders card is in every frame it is drawn in, from the first one. */
 async function recordReminderPlaces(page: Page) {
   await page.addInitScript(() => {
@@ -533,14 +615,25 @@ test("never moves the Reminders card when the Weather card's read answers last",
   page,
   emptyHousehold: origin,
 }) => {
+  await holdReadLimit(page);
   const places = await recordReminderPlaces(page);
+  await answerCalendarReads(page, origin);
+  const drawn = drawnByCalendarRead(page);
+  const gate = Promise.withResolvers<void>();
 
   await page.route(`${origin}${weatherSettings}`, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await gate.promise;
     await route.fulfill({ json: weatherOn });
   });
 
   await page.goto(`${origin}/settings`);
+
+  for (const read of Object.values(drawn)) await expect(read).toBeAttached();
+  await expect(
+    page.getByRole("checkbox", { name: "Enable reminders", includeHidden: true }),
+  ).toBeEnabled();
+  await twoFrames(page);
+  gate.resolve();
   await expect(page.getByRole("region", { name: "Weather" })).toBeVisible();
   const until = (await places()).length + 30;
   await expect.poll(async () => (await places()).length).toBeGreaterThan(until);
@@ -629,12 +722,16 @@ test("shows the lower cards with the household cards when display storage is una
   const frames = () =>
     page.evaluate<{ together: number; waiting: number }>("window.householdFrames");
 
+  await holdReadLimit(page);
   await page.route(`${origin}${weatherSettings}`, (route) => route.fulfill({ json: weatherOn }));
-  const members = await hold(page, origin, reads["member list"]);
+  const release = await answerCalendarReads(page, origin, "member list");
+  const drawn = drawnByCalendarRead(page);
 
   await page.goto(`${origin}/settings`);
   await expect(page.getByRole("region", { name: "Weather", includeHidden: true })).toBeAttached();
-  await members.release();
+  await expect(drawn.calendars).toBeAttached();
+  await expect(drawn["ICS feeds"]).toBeAttached();
+  release();
   await expect(reviewStars(page)).toBeVisible();
   await expect.poll(async () => (await frames()).together).toBeGreaterThan(0);
   expect((await frames()).waiting).toBe(0);
@@ -666,3 +763,151 @@ for (const width of [320, 390, 1920]) {
     await expect.poll(height).toBe(loadingHeight);
   });
 }
+
+/** Record where the Countdowns card, below Calendars, is in every frame it is drawn in. */
+async function recordCountdownPlaces(page: Page) {
+  await page.addInitScript(() => {
+    const places: number[] = [];
+    Object.assign(window, { countdownPlaces: places });
+
+    const sample = () => {
+      const card = document.querySelector('section[aria-label="Countdowns"]');
+
+      if (card?.checkVisibility()) places.push(card.getBoundingClientRect().top + scrollY);
+
+      requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
+  });
+
+  return () => page.evaluate<number[]>("window.countdownPlaces");
+}
+
+/**
+ * The installation is protected, since only there do the lower cards draw
+ * without the household cards having waited for the member list.
+ */
+const calendarReadWidths = [320, 390, 1920];
+
+for (const width of calendarReadWidths) {
+  for (const last of calendarReadNames) {
+    test(`never moves the card below Calendars when the ${last} answer last at ${width}px`, async ({
+      page,
+      emptyHousehold: origin,
+    }) => {
+      await holdReadLimit(page);
+      const places = await recordCountdownPlaces(page);
+      await page.setViewportSize({ width, height: 900 });
+      await page.route(`${origin}/api/admin/access`, (route) =>
+        route.fulfill({ json: { mode: "protected" } }),
+      );
+      await page.route(`${origin}${weatherSettings}`, (route) =>
+        route.fulfill({ json: weatherOn }),
+      );
+      const release = await answerCalendarReads(page, origin, last);
+      const drawn = drawnByCalendarRead(page);
+
+      await page.goto(`${origin}/settings`);
+      await expect(
+        page.getByRole("region", { name: "Weather", includeHidden: true }),
+      ).toBeAttached();
+      await expect(
+        page.getByRole("button", { name: "Add countdown", includeHidden: true }),
+      ).toBeAttached();
+
+      if (last !== "calendars") await expect(drawn.calendars).toBeAttached();
+
+      if (last !== "ICS feeds") await expect(drawn["ICS feeds"]).toBeAttached();
+      await twoFrames(page);
+      release();
+      await expect(page.getByRole("region", { name: "Countdowns" })).toBeVisible();
+
+      for (const read of Object.values(drawn)) await expect(read).toBeVisible();
+      const until = (await places()).length + 30;
+      await expect.poll(async () => (await places()).length).toBeGreaterThan(until);
+
+      expect([...new Set(await places())]).toHaveLength(1);
+    });
+  }
+
+  test(`keeps the Calendars card's height when the household time zone answers last at ${width}px`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await answerCalendarReads(page, origin);
+    const read = await hold(page, origin, reads["household time zone"]);
+
+    await page.goto(`${origin}/settings`);
+    const region = page.getByRole("region", { name: "Calendars" });
+    const add = region.getByRole("button", { name: "Add calendar" });
+    await expect(region).toBeVisible();
+    await expect(add).toBeDisabled();
+    await page.evaluate(() => document.fonts.ready);
+    const height = () => region.evaluate((node) => node.getBoundingClientRect().height);
+    const loadingHeight = await height();
+
+    await read.release();
+    await expect(add).toBeEnabled();
+    await expect(region.locator("time").first()).toBeVisible();
+    await twoFrames(page);
+    expect(await height()).toBe(loadingHeight);
+  });
+}
+
+for (const outcome of ["never answers", "fails"]) {
+  test(`draws the lower cards when the calendar read ${outcome}`, async ({
+    page,
+    emptyHousehold: origin,
+  }) => {
+    const gate = Promise.withResolvers<void>();
+
+    await page.route(`${origin}/api/calendars`, async (route) => {
+      if (outcome === "fails") return route.abort();
+
+      await gate.promise;
+      await route.continue();
+    });
+
+    await page.goto(`${origin}/settings`);
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(reviewStars(page)).toBeVisible();
+    const drawnAfter = await page.evaluate(() => performance.now());
+    const calendars = page.getByRole("region", { name: "Calendars" });
+
+    if (outcome === "fails") {
+      await expect(calendars.getByRole("alert")).toContainText("Couldn’t load calendars.");
+    } else {
+      await expect(calendars.getByText("Loading calendars…")).toBeVisible();
+      expect(drawnAfter).toBeGreaterThan(2000);
+    }
+
+    await expect(loading(page)).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: "Time zone" })).toBeVisible();
+    await expect(showHousehold(page)).toHaveCount(0);
+    gate.resolve();
+  });
+}
+
+test("waits once, not twice, when a household read and the calendar read never answer", async ({
+  page,
+  emptyHousehold: origin,
+}) => {
+  const zone = await hold(page, origin, reads["household time zone"]);
+  const gate = Promise.withResolvers<void>();
+
+  await page.route(`${origin}/api/calendars`, async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+
+  await page.goto(`${origin}/settings`);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(showHousehold(page)).toBeVisible();
+  expect(await reviewStars(page).count()).toBe(1);
+  expect(await page.evaluate(() => performance.now())).toBeGreaterThan(2000);
+  await expect(loading(page)).toHaveCount(0);
+  gate.resolve();
+  await zone.release();
+});
