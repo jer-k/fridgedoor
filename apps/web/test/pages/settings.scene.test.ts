@@ -64,6 +64,7 @@ it.effect("mounts display pairing only when administration is protected or in de
     const displayId = "60fceb7f-feba-47b6-9c3e-d90040d62bb4";
     const scene = yield* HtmlScene.make(SettingsPageNoDeps, { ...props, displayId });
     scene.keepPending("health").keepPending("access").keepPending("members");
+    scene.keepPending("reminders");
     expect(Scene.children(scene.view, PairingSettings)).toHaveLength(0);
 
     for (const mode of ["protected", "demo", "disabled", "misconfigured"] as const) {

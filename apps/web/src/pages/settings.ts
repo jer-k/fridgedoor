@@ -2,6 +2,7 @@ import { AllowanceSettings } from "../allowances/allowance-settings.ts";
 import { RewardsSettings } from "../household/rewards-settings.ts";
 import { GetAdminAccess } from "#queries/get-admin-access";
 import { GetHealth } from "#queries/get-health";
+import { GetReminderSettings } from "#queries/get-reminder-settings";
 import { ListMembers } from "#queries/list-members";
 import {
   defaultDisplayAppearance,
@@ -31,7 +32,7 @@ import { HouseholdSettings } from "../household/household-settings.ts";
 import { RecognitionSettings } from "../household/recognition-settings.ts";
 import { ReminderSettings } from "../reminders/reminder-settings.ts";
 import { AppRoute } from "../routes.ts";
-import { AdminApi, MembersApi, SystemApi } from "../services/api.ts";
+import { AdminApi, MembersApi, RemindersApi, SystemApi } from "../services/api.ts";
 import { WeatherSettings } from "../weather/weather-settings.ts";
 import "./settings.css";
 
@@ -44,6 +45,8 @@ const HouseholdCards = Schema.Literals(["waiting", "drawn", "held"]);
 
 const Message = UiSchema.TaggedEnum({
   StoppedWaitingForCards: { as: Schema.Literals(["drawn", "held"]) },
+  AnsweredLowerCardReads: {},
+  ReachedCardReadLimit: {},
   ClickedShowHouseholdSettings: {},
 });
 
@@ -72,6 +75,15 @@ const householdCardReads = (
   return AsyncResult.isSuccess(members) && !timeZone.failed ? "drawn" : "held";
 };
 
+/**
+ * Whether the reads that size a lower card have all answered, so the lower cards
+ * can draw at their final height. `null` stands for a read this device can't
+ * make. A failed read has answered too.
+ */
+const lowerCardReadsAnswered = (
+  reads: ReadonlyArray<AsyncResult.AsyncResult<unknown, unknown> | null>,
+) => reads.every((read) => read === null || !AsyncResult.isInitial(read));
+
 export const SettingsPageNoDeps = Html.component({
   name: "SettingsPage",
   props: Schema.Struct({
@@ -89,6 +101,7 @@ export const SettingsPageNoDeps = Html.component({
     locale: Schema.String,
     householdCards: HouseholdCards,
     accessKnown: Schema.Boolean,
+    lowerCardsShown: Schema.Boolean,
   }),
   message: Message,
   restore: false,
@@ -96,30 +109,45 @@ export const SettingsPageNoDeps = Html.component({
     access: { query: GetAdminAccess, args: () => ({}) },
     members: { query: ListMembers, args: () => ({}) },
     health: { query: GetHealth, args: () => ({}) },
+    reminders: {
+      query: GetReminderSettings,
+      args: ({ props }) => (props.displayId ? { id: props.displayId } : undefined),
+    },
   },
 }).make({
   init: () => ({
     locale: Intl.DateTimeFormat().resolvedOptions().locale,
     householdCards: "waiting",
     accessKnown: false,
+    lowerCardsShown: false,
   }),
   subscriptions: ({ model, props, queries }) => {
-    if (model.householdCards !== "waiting") return [];
+    const waiting = model.householdCards === "waiting";
+
+    if (!waiting && model.lowerCardsShown) return [];
 
     const reads = householdCardReads(queries.access, queries.members, props.householdTimeZone);
 
     return [
-      reads === "waiting"
-        ? Subscription.make(
-            "slow-household-reads",
-            Stream.fromEffect(Effect.sleep("2 seconds")).pipe(
-              Stream.as(Message.StoppedWaitingForCards({ as: "held" })),
-            ),
-          )
-        : Subscription.make(
-            "answered-household-reads",
-            Stream.succeed(Message.StoppedWaitingForCards({ as: reads })),
-          ),
+      Subscription.make(
+        "slow-card-reads",
+        Stream.fromEffect(Effect.sleep("2 seconds")).pipe(
+          Stream.as(Message.ReachedCardReadLimit()),
+        ),
+      ),
+      waiting &&
+        reads !== "waiting" &&
+        Subscription.make(
+          "answered-household-reads",
+          Stream.succeed(Message.StoppedWaitingForCards({ as: reads })),
+        ),
+      !model.lowerCardsShown &&
+        (!waiting || reads !== "waiting") &&
+        lowerCardReadsAnswered([props.displayId ? queries.reminders : null]) &&
+        Subscription.make(
+          "answered-lower-card-reads",
+          Stream.succeed(Message.AnsweredLowerCardReads()),
+        ),
     ];
   },
   update: {
@@ -127,13 +155,29 @@ export const SettingsPageNoDeps = Html.component({
       $.model.householdCards === "waiting"
         ? $.evolve({ householdCards: as, accessKnown: AsyncResult.isSuccess($.queries.access) })
         : $.model,
+    AnsweredLowerCardReads: ($) => $.evolve({ lowerCardsShown: true }),
+    ReachedCardReadLimit: ($) => {
+      if ($.model.householdCards !== "waiting") return $.evolve({ lowerCardsShown: true });
+
+      const reads = householdCardReads(
+        $.queries.access,
+        $.queries.members,
+        $.props.householdTimeZone,
+      );
+
+      return $.evolve({
+        householdCards: reads === "waiting" ? "held" : reads,
+        accessKnown: AsyncResult.isSuccess($.queries.access),
+        lowerCardsShown: true,
+      });
+    },
     ClickedShowHouseholdSettings: ($) =>
       $.evolve({ householdCards: "drawn" }).run(
         HtmlCommand.focus(AdministrationHeading, () => Component.noop),
       ),
   },
   head: () => [Head.title("Settings · fridgedoor")],
-  view: (h, { locale, householdCards, accessKnown }) => {
+  view: (h, { locale, householdCards, accessKnown, lowerCardsShown }) => {
     const page = h.div
       .class("settings-page")
       .attr("data-density", h.props.wall ? "wall" : undefined);
@@ -149,6 +193,11 @@ export const SettingsPageNoDeps = Html.component({
         : householdCards;
 
     const held = cards === "held";
+
+    const showsLowerCards =
+      lowerCardsShown ||
+      (cards !== "waiting" &&
+        lowerCardReadsAnswered([h.props.displayId ? h.queries.reminders : null]));
 
     const describesAccess =
       !held || (householdCards === "waiting" ? AsyncResult.isSuccess(access) : accessKnown);
@@ -207,7 +256,7 @@ export const SettingsPageNoDeps = Html.component({
       h.div
         .key("lower-cards")
         .class("settings-lower-cards")
-        .attr("hidden", cards === "waiting" ? "" : undefined)
+        .attr("hidden", showsLowerCards ? undefined : "")
         .children(
           RecognitionSettings(h, {
             props: { wall: h.props.wall === true, timeZone: h.props.timeZone },
@@ -288,7 +337,7 @@ export const SettingsPageNoDeps = Html.component({
             h.p(`App version ${webPackage.version}`),
           ),
         ),
-      cards === "waiting" &&
+      !showsLowerCards &&
         h.div
           .key("loading-cards")
           .class("settings-loading-cards")
@@ -306,5 +355,6 @@ export const SettingsPage = SettingsPageNoDeps.pipe(
     GetHealth.layer.pipe(Layer.provide(SystemApi.layer)),
     GetAdminAccess.layer.pipe(Layer.provide(AdminApi.layer)),
     ListMembers.layer.pipe(Layer.provide(MembersApi.layer)),
+    GetReminderSettings.layer.pipe(Layer.provide(RemindersApi.layer)),
   ]),
 );
