@@ -121,6 +121,10 @@ const visibility = [
 ] as const;
 
 const TaskViewEditorProps = Schema.Struct({
+  /** Set to false to close the editor. Keep it mounted, so it closes with its content. */
+  open: Schema.optionalKey(Schema.Boolean),
+  /** The control to focus after closing. */
+  triggerId: Schema.optional(Schema.String),
   view: Schema.Union([TaskView, Schema.Null, EditorItemStatus]),
   members: Schema.Array(Member),
   position: Schema.Int,
@@ -134,6 +138,8 @@ const TaskViewEditorModel = Schema.Struct({
   deleted: Schema.Boolean,
   busy: Schema.Boolean,
   confirming: Schema.Boolean,
+  /** The name of the view this editor is deleting, so it stays shown while closing. */
+  removing: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
 });
 
@@ -205,6 +211,7 @@ export const TaskViewEditorNoDeps = Html.component({
       deleted: false,
       busy: false,
       confirming: false,
+      removing: null,
       error: null,
     };
   },
@@ -319,7 +326,7 @@ export const TaskViewEditorNoDeps = Html.component({
 
       const version = conflictVersion === null ? (initialVersion ?? view.version) : view.version;
 
-      return $.evolve({ busy: true, confirming: false, error: null }).run(
+      return $.evolve({ busy: true, confirming: false, removing: view.name, error: null }).run(
         DeleteView.make({ id: view.id, version }).pipe(
           Command.match({
             onSuccess: () => TaskViewEditorMessage.SucceededDeleteView({ viewId: view.id }),
@@ -338,9 +345,9 @@ export const TaskViewEditorNoDeps = Html.component({
     SucceededDeleteView: ($, { viewId }) => $.emit(TaskViewEditorEvents.Deleted({ viewId })),
     FailedViewWrite: ($, { error, version }) =>
       Match.valueTags(error, {
-        Conflict: () => $.evolve({ busy: false, conflictVersion: version }),
-        Deleted: () => $.evolve({ busy: false, deleted: true }),
-        Rejected: ({ reason }) => $.evolve({ busy: false, error: reason }),
+        Conflict: () => $.evolve({ busy: false, removing: null, conflictVersion: version }),
+        Deleted: () => $.evolve({ busy: false, removing: null, deleted: true }),
+        Rejected: ({ reason }) => $.evolve({ busy: false, removing: null, error: reason }),
       }),
   },
   view: (h, model) => {
@@ -350,7 +357,8 @@ export const TaskViewEditorNoDeps = Html.component({
       model;
 
     const view = isItemStatus(current) ? null : current;
-    const deleted = model.deleted || current === "deleted";
+    const { removing } = model;
+    const deleted = model.deleted || (current === "deleted" && removing === null);
 
     const writeDisabled =
       busy ||
@@ -493,13 +501,15 @@ export const TaskViewEditorNoDeps = Html.component({
         visibilityFields,
       );
 
+    const removedName = view?.name ?? removing;
+
     const deleteDialog =
       !deleted &&
-      view !== null &&
+      removedName !== null &&
       ConfirmDialog(h, {
-        open: confirming,
+        open: confirming && h.props.open !== false,
         title: "Delete view?",
-        message: `“${view.name}” will be removed from the household board.`,
+        message: `“${removedName}” will be removed from the household board.`,
         confirm: { label: "Confirm delete", onPress: TaskViewEditorMessage.ConfirmedDelete() },
         onCancel: TaskViewEditorMessage.RequestedCloseDeleteDialog(),
         onOpen: TaskViewEditorMessage.RequestedOpenDeleteDialog(),
@@ -512,7 +522,8 @@ export const TaskViewEditorNoDeps = Html.component({
       Alert(h, { tone: "danger", live: true, message: "This view was deleted on another device." });
 
     return Dialog(h, {
-      open: true,
+      open: h.props.open !== false,
+      triggerId: h.props.triggerId,
       title: current === null ? "Add view" : "Edit view",
       onClose: TaskViewEditorMessage.RequestedCloseDialog(),
       onSubmit: TaskViewEditorMessage.SubmittedView(),

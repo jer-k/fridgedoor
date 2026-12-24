@@ -4,7 +4,13 @@ import { KeepPanelFocus } from "#components/keep-panel-focus";
 import { ZoneReview } from "#domain/zone-review";
 import { GetHouseholdTimeZone } from "#queries/household-time-zone";
 import { FirstRun } from "#components/first-run";
-import { UnderlineTabs } from "#components/underline-tabs";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { EmptyState } from "#components/ui/empty-state";
+import { IconButton } from "#components/ui/icon-button";
+import { x } from "#components/ui/icons/x";
+import { PageHeader } from "#components/ui/page-header";
+import { Tabs } from "#components/ui/tabs";
 import { ListMembers } from "#queries/list-members";
 import {
   GetTaskRoutine,
@@ -72,6 +78,18 @@ const BoardEditor = UiSchema.TaggedEnum({
   View: { id: TaskView.fields.id },
 });
 
+/** Where the open editor came from, so that focus can go back there or nearby. */
+const EditorOpener = UiSchema.TaggedEnum({
+  Add: { empty: Schema.Boolean },
+  Task: {
+    sectionId: Schema.String,
+    rowId: Schema.String,
+    taskId: Task.fields.id,
+    following: Schema.Array(Schema.String),
+  },
+  Views: {},
+});
+
 const nextPosition = (items: ReadonlyArray<{ readonly position: number }>) =>
   items.reduce((next, { position }) => Math.max(next, position + 1), 0);
 
@@ -131,8 +149,8 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   SavedTaskOrder: { destination: Schema.NullOr(MoveDestination) },
   RejectedTaskOrder: { reason: Schema.String },
   WaitedToSettle: { revision: Schema.Int },
-  ClickedAddTask: {},
-  ClickedTaskTitle: { taskId: Schema.String },
+  ClickedAddTask: { empty: Schema.Boolean },
+  ClickedTaskTitle: { taskId: Task.fields.id, sectionId: Schema.String, rowId: Schema.String },
   RequestedOpenViewsMenu: {},
   RequestedCloseViewsMenu: {},
   ClickedAddView: {},
@@ -143,7 +161,6 @@ export const TaskBoardMessage = UiSchema.TaggedEnum({
   FoundMissingView: { viewId: Schema.String },
   PickedBoardView: { viewId: Schema.String },
   SelectedTaskTab: { tab: TaskTab },
-  MeasuredTaskTabs: { vertical: Schema.Boolean },
   ChangedRoutinePending: { pending: Schema.Boolean },
   RequestedOpenTaskMenu: { menuId: Schema.String },
   RequestedCloseTaskMenu: { menuId: Schema.String },
@@ -333,9 +350,11 @@ const Board = Html.component({
     moveError: Schema.NullOr(Schema.String),
     announcement: Schema.String,
     editor: Schema.NullOr(BoardEditor),
+    editorOpen: Schema.Boolean,
+    editorRevision: Schema.Int,
+    opener: EditorOpener,
     viewsMenuOpen: Schema.Boolean,
     tab: TaskTab,
-    verticalTabs: Schema.Boolean,
     routinePending: Schema.Boolean,
   }),
   restore: false,
@@ -570,6 +589,21 @@ const writeOrder = Board.update("PickedMove", ($, message) => {
   return saveDrop($, source, target);
 });
 
+/** Shows an editor, closing the menu. A new revision gives it a fresh draft. */
+function openEditor(
+  $: BoardUpdate,
+  editor: typeof BoardEditor.Type,
+  opener: typeof EditorOpener.Type,
+) {
+  return $.evolve({
+    viewsMenuOpen: false,
+    editor,
+    editorOpen: true,
+    editorRevision: $.model.editorRevision + 1,
+    opener,
+  });
+}
+
 function saveDrop($: BoardUpdate, source: typeof DragSource.Type, target: DropTarget) {
   const closed = $.evolve({ openMenu: null });
 
@@ -620,7 +654,7 @@ function saveDrop($: BoardUpdate, source: typeof DragSource.Type, target: DropTa
 const pickTouchedItem = Board.update("ReleasedTaskMenuTouch", ($, { choice }) => {
   const picked = Option.getOrUndefined(readTaskMenuTouch(choice));
 
-  if (picked === undefined || $.model.editor !== null) return $.model;
+  if (picked === undefined || $.model.editorOpen) return $.model;
 
   const { viewId, sectionId, slot, action } = picked;
 
@@ -911,6 +945,103 @@ const SlotControls = (
     );
 };
 
+/**
+ * A dialog only returns focus to a control that was there while it was open. A
+ * save or delete can replace that control as the editor closes, which leaves
+ * focus on the page. The dialog may still hold focus at first, so wait for that
+ * to end.
+ */
+const returnLostFocus = (header: HTMLElement, targetId: string) =>
+  Effect.callback<void>((resume, signal) => {
+    const doc = header.ownerDocument;
+
+    const attempt = () => {
+      if (signal.aborted) return;
+
+      const active = doc.activeElement;
+
+      if (active?.closest("[role=dialog], [role=alertdialog]")) return;
+
+      if (header.isConnected && active === doc.body) {
+        const target = doc.getElementById(targetId);
+
+        if (target !== null && target.closest("[inert]") !== null) return;
+        target?.focus();
+      }
+
+      observer.disconnect();
+      resume(Effect.void);
+    };
+
+    const observer = new MutationObserver(attempt);
+
+    observer.observe(doc, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["inert"],
+    });
+    signal.addEventListener("abort", () => observer.disconnect());
+    queueMicrotask(attempt);
+  });
+
+/** Mounted on the board's header, which outlasts every editor. */
+export const ReturnEditorFocus = Mount.make(
+  "ReturnEditorFocus",
+  { args: { open: Schema.Boolean, targetId: Schema.NullOr(Schema.String) } },
+  (header: HTMLDivElement, _, changes) =>
+    changes.pipe(
+      Stream.changesWith((previous, next) => previous.open === next.open),
+      Stream.switchMap(({ open, targetId }) =>
+        open || targetId === null
+          ? Stream.empty
+          : Stream.fromEffect(returnLostFocus(header, targetId)),
+      ),
+      Stream.runDrain,
+      Effect.as(Component.noop),
+    ),
+);
+
+const addTaskId = (h: BoardHtml) => h.id("add-task");
+
+const addFirstTaskId = (h: BoardHtml) => h.id("add-first-task");
+
+const titleId = (h: BoardHtml, sectionId: string, rowId: string) =>
+  h.id(`task-title:${JSON.stringify([sectionId, rowId])}`);
+
+/**
+ * The control a closing editor returns focus to. A saved task's row may have
+ * moved and a deleted task's row is gone, so it follows the board.
+ */
+function returnTargetId(h: BoardHtml, opener: typeof EditorOpener.Type, board: BoardState | null) {
+  return EditorOpener.match(opener, {
+    Views: () => undefined,
+    Add: ({ empty }) => (empty && board?.tasks.length === 0 ? addFirstTaskId(h) : addTaskId(h)),
+    Task: ({ sectionId, rowId, taskId, following }) => {
+      if (board === null) return titleId(h, sectionId, rowId);
+
+      const section = board.sections.find(({ id }) => id === sectionId);
+      const rows = section?.rows ?? [];
+
+      if (rows.some(({ occurrence }) => occurrence.id === rowId))
+        return titleId(h, sectionId, rowId);
+
+      const moved = [...(section === undefined ? [] : [section]), ...board.sections].flatMap(
+        ({ id, rows }) =>
+          rows.flatMap(({ occurrence }) =>
+            occurrence.taskId === taskId ? [titleId(h, id, occurrence.id)] : [],
+          ),
+      )[0];
+
+      if (moved !== undefined) return moved;
+
+      const next = following.find((id) => rows.some(({ occurrence }) => occurrence.id === id));
+
+      return next === undefined ? addTaskId(h) : titleId(h, sectionId, next);
+    },
+  });
+}
+
 const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: string): BoardNode => {
   const { occurrence, slots, late } = row;
   const { title, icon } = occurrence;
@@ -922,6 +1053,7 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
   const id = JSON.stringify(source);
   const marked = landing?.sectionId === context.sectionId && landing.rowId === occurrence.id;
   const item = h.li.key(occurrence.id);
+  const { sectionId } = context;
 
   const rowElement =
     dragArea === undefined || source === null
@@ -953,12 +1085,20 @@ const TaskRow = (h: BoardHtml, row: BoardRow, context: RowContext, timeZone: str
     .children(
       h.div.attr("data-part", "task-description").children(
         h.button
+          .id(titleId(h, sectionId, occurrence.id))
           .attrs({
             "data-part": "task-title",
             "aria-haspopup": "dialog",
             type: "button",
           })
-          .on("click", TaskBoardMessage.ClickedTaskTitle({ taskId: occurrence.taskId }))
+          .on(
+            "click",
+            TaskBoardMessage.ClickedTaskTitle({
+              taskId: occurrence.taskId,
+              sectionId,
+              rowId: occurrence.id,
+            }),
+          )
           .children(title),
         h.div
           .attr("data-part", "task-notes")
@@ -1007,15 +1147,16 @@ export const TaskBoardNoDeps = Board.make({
     moveError: null,
     announcement: "",
     editor: null,
+    editorOpen: false,
+    editorRevision: 0,
+    opener: EditorOpener.Views(),
     viewsMenuOpen: false,
     tab: "board",
-    verticalTabs: false,
     routinePending: false,
   }),
   update: {
-    MeasuredTaskTabs: ($, { vertical }) => $.evolve({ verticalTabs: vertical }),
     SelectedTaskTab: ($, { tab }) =>
-      boardBusy($.model) || $.model.editor !== null
+      boardBusy($.model) || $.model.editorOpen
         ? $.model
         : $.evolve({ tab, openMenu: null, viewsMenuOpen: false }),
     ChangedRoutinePending: ($, { pending }) => $.evolve({ routinePending: pending }),
@@ -1059,44 +1200,51 @@ export const TaskBoardNoDeps = Board.make({
       revision === $.model.settleRevision
         ? $.evolve({ heldStatuses: [], animatedRevision: revision })
         : $.model,
-    ClickedAddTask: ($) =>
-      $.evolve({
-        editor: BoardEditor.NewTask({
-          position: nextPosition(getValue($.queries.tasks) ?? []),
-        }),
-      }),
-    ClickedTaskTitle: ($, { taskId }) => {
+    ClickedAddTask: ($, { empty }) =>
+      openEditor(
+        $,
+        BoardEditor.NewTask({ position: nextPosition(getValue($.queries.tasks) ?? []) }),
+        EditorOpener.Add({ empty }),
+      ),
+    ClickedTaskTitle: ($, { taskId, sectionId, rowId }) => {
       const task = shownReadValue($.queries.tasks)?.find(({ id }) => id === taskId);
 
-      return task === undefined
-        ? $.model
-        : $.evolve({
-            editor: BoardEditor.Task({ id: task.id }),
-          });
+      if (task === undefined) return $.model;
+
+      const board = readBoard($.queries, $.props, $.model, shownReadValue);
+      const rows = board?.sections.find(({ id }) => id === sectionId)?.rows ?? [];
+      const index = rows.findIndex(({ occurrence }) => occurrence.id === rowId);
+
+      const following = rows
+        .slice(index + 1)
+        .filter(({ occurrence }) => occurrence.taskId !== taskId)
+        .map(({ occurrence }) => occurrence.id);
+
+      return openEditor(
+        $,
+        BoardEditor.Task({ id: task.id }),
+        EditorOpener.Task({ sectionId, rowId, taskId, following }),
+      );
     },
     RequestedOpenViewsMenu: ($) => $.evolve({ viewsMenuOpen: true }),
     RequestedCloseViewsMenu: ($) => $.evolve({ viewsMenuOpen: false }),
     ClickedAddView: ($) =>
-      $.evolve({
-        viewsMenuOpen: false,
-        editor: BoardEditor.NewView({
-          position: nextPosition(getValue($.queries.views) ?? []),
-        }),
-      }),
+      openEditor(
+        $,
+        BoardEditor.NewView({ position: nextPosition(getValue($.queries.views) ?? []) }),
+        EditorOpener.Views(),
+      ),
     ClickedEditView: ($, { viewId }) => {
       const view = getValue($.queries.views)?.find(({ id }) => id === viewId);
 
       return view === undefined
         ? $.model
-        : $.evolve({
-            viewsMenuOpen: false,
-            editor: BoardEditor.View({ id: view.id }),
-          });
+        : openEditor($, BoardEditor.View({ id: view.id }), EditorOpener.Views());
     },
-    RequestedCloseTaskEditor: ($) => $.evolve({ editor: null }),
-    RequestedCloseTaskViewEditor: ($) => $.evolve({ editor: null }),
+    RequestedCloseTaskEditor: ($) => $.evolve({ editorOpen: false }),
+    RequestedCloseTaskViewEditor: ($) => $.evolve({ editorOpen: false }),
     CreatedTaskViewEditor: ($, { viewId }) =>
-      $.evolve({ editor: null }).emit(TaskBoardEvents.RequestedView({ viewId })),
+      $.evolve({ editorOpen: false }).emit(TaskBoardEvents.RequestedView({ viewId })),
     FoundMissingView: ($, { viewId }) => {
       const views = getValue($.queries.views);
 
@@ -1253,15 +1401,14 @@ export const TaskBoardNoDeps = Board.make({
         requestedViewMissing ||
         boardReads.some((result) => presentRead(result).state === "error")
       ) {
-        return h.div
-          .attr("role", "status")
-          .children(
-            h.p("The task board couldn’t load."),
-            h.button
-              .attr("type", "button")
-              .on("click", TaskBoardMessage.ClickedRetry())
-              .children("Retry"),
-          );
+        const retry = Button(h, { label: "Retry", onPress: TaskBoardMessage.ClickedRetry() });
+
+        return Alert(h, {
+          tone: "warning",
+          live: true,
+          message: "The task board couldn’t load.",
+          action: retry,
+        });
       }
 
       if (shownReadValue(views)?.length === 0) return h.p("No saved task views.");
@@ -1274,18 +1421,20 @@ export const TaskBoardNoDeps = Board.make({
       if (board === null) return h.p.attr("role", "status").children("Loading tasks…");
 
       if (board.tasks.length === 0) {
-        return h.div
-          .class("onboarding")
-          .children(
-            h.h2("Add your first task"),
-            h.p("Start with a chore or routine you want the household to see."),
-            h.button
-              .class("editor-button editor-primary")
-              .attr("type", "button")
-              .disabled(readOnly)
-              .on("click", TaskBoardMessage.ClickedAddTask())
-              .children("Add first task"),
-          );
+        const addFirst = Button(h, {
+          id: addFirstTaskId(h),
+          label: "Add first task",
+          variant: "primary",
+          opensDialog: true,
+          disabled: readOnly,
+          onPress: TaskBoardMessage.ClickedAddTask({ empty: true }),
+        });
+
+        return EmptyState(h, {
+          title: "Add your first task",
+          message: "Start with a chore or routine you want the household to see.",
+          action: addFirst,
+        });
       }
 
       const { sections, today, view } = board;
@@ -1404,7 +1553,7 @@ export const TaskBoardNoDeps = Board.make({
             props: {
               labels,
               pressDelay: 180,
-              disabled: readOnly || orderBusy || busySlots.size > 0 || model.editor !== null,
+              disabled: readOnly || orderBusy || busySlots.size > 0 || model.editorOpen,
             },
             onEmit: {
               Dropped: ({ item, zone, placement }) =>
@@ -1439,15 +1588,22 @@ export const TaskBoardNoDeps = Board.make({
     };
 
     const memberList = shownReadValue(members) ?? [];
-    const { editor } = model;
+    const { editor, editorOpen, editorRevision, opener } = model;
     const editingTask = Predicate.isTagged("Task")(editor);
     const editingView = Predicate.isTagged("View")(editor);
+
+    const returnTarget =
+      editingTask || Predicate.isTagged("NewTask")(editor)
+        ? (returnTargetId(h, opener, readBoard(h.queries, h.props, model, shownReadValue)) ?? null)
+        : null;
 
     const taskEditor =
       (editingTask || Predicate.isTagged("NewTask")(editor)) && model.now !== null
         ? TaskEditorNoDeps(h, {
-            key: editingTask ? editor.id : undefined,
+            key: `task-${editorRevision}`,
             props: {
+              open: editorOpen,
+              triggerId: returnTarget ?? undefined,
               task: editingTask ? editorItem(tasks, editor.id) : null,
               readOnly: editingTask && !AsyncResult.isSuccess(tasks),
               position: editingTask ? 0 : editor.position,
@@ -1462,8 +1618,9 @@ export const TaskBoardNoDeps = Board.make({
     const viewEditor =
       editingView || Predicate.isTagged("NewView")(editor)
         ? TaskViewEditorNoDeps(h, {
-            key: editingView ? editor.id : undefined,
+            key: `view-${editorRevision}`,
             props: {
+              open: editorOpen,
               view:
                 editingView && !AsyncResult.isSuccess(views)
                   ? "unavailable"
@@ -1490,7 +1647,7 @@ export const TaskBoardNoDeps = Board.make({
       );
 
     const busy = boardBusy(model);
-    const tabLocked = busy || editor !== null;
+    const tabLocked = busy || editorOpen;
 
     if (
       !tabLocked &&
@@ -1498,9 +1655,11 @@ export const TaskBoardNoDeps = Board.make({
       shownReadValue(members)?.length === 0 &&
       shownReadValue(tasks)?.length === 0
     ) {
+      const header = PageHeader(h, { title: "Tasks" });
+
       return board.children(
         reportReadOutage(h, [members, tasks]),
-        h.header.attr("data-part", "task-header").children(h.h1("Tasks")),
+        h.div.attr("data-part", "task-header").children(header),
         FirstRun(h, { props: { settingsHref: h.props.settingsHref } }),
       );
     }
@@ -1600,6 +1759,106 @@ export const TaskBoardNoDeps = Board.make({
           ),
       });
 
+    const addTask = Button(h, {
+      id: addTaskId(h),
+      label: "Add task",
+      variant: "primary",
+      opensDialog: true,
+      disabled:
+        model.routinePending ||
+        model.now === null ||
+        !AsyncResult.isSuccess(tasks) ||
+        !AsyncResult.isSuccess(members),
+      onPress: TaskBoardMessage.ClickedAddTask({ empty: false }),
+    });
+
+    const header = PageHeader(h, {
+      title: "Tasks",
+      subtitle:
+        dateText === undefined
+          ? undefined
+          : dateText.length === 1
+            ? dateText[0]
+            : `${dateText[0]} – ${dateText.at(-1)}`,
+      actions: [addTask],
+    });
+
+    const renderStreaks = () => {
+      if (presentRead(members).state !== "error")
+        return TaskStreaksNoDeps(h, {
+          props: {
+            target: TaskStreakAudience.Household({ members: memberList }),
+            day:
+              boardNow === null || shownReadValue(members) === undefined
+                ? null
+                : localDay(boardNow, timeZone),
+            timeZone,
+            zoneVersion: h.props.zoneReview?.version,
+            density,
+          },
+        });
+
+      const retry = Button(h, { label: "Retry", onPress: TaskBoardMessage.ClickedRetry() });
+
+      return Alert(h, {
+        tone: "warning",
+        live: true,
+        message: "Couldn’t load household members.",
+        action: retry,
+      });
+    };
+
+    const renderPanel = (tab: typeof TaskTab.Type) =>
+      h.div.class("task-panel").children(
+        tab === "board" && renderBoard(),
+        tab === "routine" &&
+          TaskRoutineNoDeps(h, {
+            props: { zoneReview: h.props.zoneReview, now: boardNow, timeZone, density },
+            onEmit: {
+              ChangedPending: ({ pending }) => TaskBoardMessage.ChangedRoutinePending({ pending }),
+            },
+          }),
+        tab === "streaks" &&
+          h.div
+            .attrs({ role: "group", "aria-label": "Household streaks", tabindex: "-1" })
+            .onMount(
+              KeepPanelFocus({
+                controls: presentRead(members).state === "error" ? ["retry"] : [],
+              }),
+            )
+            .children(renderStreaks()),
+      );
+
+    const tabs = Tabs(h, {
+      key: "task-tabs",
+      label: "Tasks",
+      value: model.tab,
+      onSelect: (tab) => TaskBoardMessage.SelectedTaskTab({ tab }),
+      tabs: [
+        { value: "board", label: "Board", disabled: tabLocked && model.tab !== "board" },
+        { value: "routine", label: "My routine", disabled: tabLocked && model.tab !== "routine" },
+        { value: "streaks", label: "Streaks", disabled: tabLocked && model.tab !== "streaks" },
+      ],
+      action: model.tab === "board" ? viewPicker() : null,
+      panel: renderPanel,
+    });
+
+    const failure =
+      model.moveError ?? (model.error === null ? null : completionErrors[model.error]);
+
+    const dismiss = IconButton(h, {
+      label: "Dismiss error",
+      icon: x,
+      onPress: TaskBoardMessage.DismissedError(),
+    });
+
+    const failureAlert = Alert(h, {
+      tone: "danger",
+      live: true,
+      message: failure ?? undefined,
+      action: dismiss,
+    });
+
     return board.attr("aria-busy", busy ? "true" : undefined).children(
       reportReadOutage(
         h,
@@ -1610,31 +1869,14 @@ export const TaskBoardNoDeps = Board.make({
           : [members],
         true,
       ),
-      h.header.attr("data-part", "task-header").children(
-        h.div
-          .class("task-heading")
-          .children(
-            h.h1("Tasks"),
-            dateText === undefined
-              ? null
-              : h.p
-                  .attr("data-part", "task-date")
-                  .children(
-                    dateText.length === 1 ? dateText[0] : `${dateText[0]} – ${dateText.at(-1)}`,
-                  ),
+      h.div
+        .attr("data-part", "task-header")
+        .onMount(
+          ReturnEditorFocus({ open: editorOpen, targetId: returnTarget }).pipe(
+            Mount.map(() => Component.noop),
           ),
-        h.button
-          .class("editor-button editor-primary")
-          .attrs({ type: "button", "aria-haspopup": "dialog" })
-          .disabled(
-            model.routinePending ||
-              model.now === null ||
-              !AsyncResult.isSuccess(tasks) ||
-              !AsyncResult.isSuccess(members),
-          )
-          .on("click", TaskBoardMessage.ClickedAddTask())
-          .children("Add task"),
-      ),
+        )
+        .children(header),
       h.props.settingsHref !== undefined &&
         memberList.length === 0 &&
         AsyncResult.isSuccess(members)
@@ -1642,63 +1884,7 @@ export const TaskBoardNoDeps = Board.make({
         : null,
       taskEditor,
       viewEditor,
-      UnderlineTabs(h, {
-        key: "task-tabs",
-        label: "Tasks",
-        value: model.tab,
-        vertical: model.verticalTabs,
-        onLayout: (vertical) => TaskBoardMessage.MeasuredTaskTabs({ vertical }),
-        actions: model.tab === "board" ? viewPicker() : null,
-        onSelect: (tab) => TaskBoardMessage.SelectedTaskTab({ tab }),
-        items: [
-          { value: "board", label: "Board", disabled: tabLocked && model.tab !== "board" },
-          { value: "routine", label: "My routine", disabled: tabLocked && model.tab !== "routine" },
-          { value: "streaks", label: "Streaks", disabled: tabLocked && model.tab !== "streaks" },
-        ],
-        renderPanel: (tab) =>
-          h.div(
-            tab === "board" && renderBoard(),
-            tab === "routine" &&
-              TaskRoutineNoDeps(h, {
-                props: { zoneReview: h.props.zoneReview, now: boardNow, timeZone, density },
-                onEmit: {
-                  ChangedPending: ({ pending }) =>
-                    TaskBoardMessage.ChangedRoutinePending({ pending }),
-                },
-              }),
-            tab === "streaks" &&
-              h.div
-                .attrs({ role: "group", "aria-label": "Household streaks", tabindex: "-1" })
-                .onMount(
-                  KeepPanelFocus({
-                    controls: presentRead(members).state === "error" ? ["retry"] : [],
-                  }),
-                )
-                .children(
-                  presentRead(members).state === "error"
-                    ? h.div(
-                        h.p.attr("role", "status").children("Couldn’t load household members."),
-                        h.button
-                          .class("editor-button")
-                          .attr("type", "button")
-                          .on("click", TaskBoardMessage.ClickedRetry())
-                          .children("Retry"),
-                      )
-                    : TaskStreaksNoDeps(h, {
-                        props: {
-                          target: TaskStreakAudience.Household({ members: memberList }),
-                          day:
-                            boardNow === null || shownReadValue(members) === undefined
-                              ? null
-                              : localDay(boardNow, timeZone),
-                          timeZone,
-                          zoneVersion: h.props.zoneReview?.version,
-                          density,
-                        },
-                      }),
-                ),
-          ),
-      }),
+      tabs,
       h.span
         .attrs({
           "data-part": "task-announcement",
@@ -1707,21 +1893,10 @@ export const TaskBoardNoDeps = Board.make({
           "aria-atomic": "true",
         })
         .children(model.announcement),
-      model.error === null && model.moveError === null
-        ? null
-        : h.div
-            .attr("data-part", "task-toast")
-            .children(
-              h.p
-                .attr("role", "alert")
-                .children(
-                  model.moveError ?? (model.error === null ? null : completionErrors[model.error]),
-                ),
-              h.button
-                .attrs({ type: "button", "aria-label": "Dismiss error" })
-                .on("click", TaskBoardMessage.DismissedError())
-                .children("×"),
-            ),
+      h.div
+        .attr("data-part", "task-toast")
+        .attr("data-empty", failure === null ? "" : undefined)
+        .children(failureAlert),
     );
   },
 });

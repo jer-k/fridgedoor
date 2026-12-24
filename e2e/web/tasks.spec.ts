@@ -1908,3 +1908,64 @@ test.describe("timed routine steps", () => {
     await expect(page.getByText("Do now · Morning · 10:45 AM")).toBeVisible();
   });
 });
+
+test("returns focus near the edited task and leaves it where the person moved on @landscape", async ({
+  page,
+  request,
+  emptyHousehold,
+}) => {
+  const api = `${emptyHousehold}/api`;
+  await addHouseholdMember(request, emptyHousehold);
+
+  for (const [position, title] of ["Feed cat", "Water plants"].entries()) {
+    const response = await request.post(`${api}/tasks`, {
+      data: {
+        id: randomUUID(),
+        title,
+        assignees: [],
+        completion: "any",
+        // oxlint-disable-next-line anti-slop-effect/no-manual-tagged-construction -- Send the public API wire format.
+        schedule: { _tag: "Once" },
+        partsOfDay: [],
+        position,
+      },
+    });
+
+    expect(response.ok()).toBe(true);
+  }
+
+  await page.goto(`${emptyHousehold}/tasks?view=by-person`);
+  const first = page.getByRole("button", { name: "Feed cat", exact: true });
+  const second = page.getByRole("button", { name: "Water plants", exact: true });
+  const editor = page.getByRole("dialog", { name: "Edit task" });
+  const board = page.getByRole("tab", { name: "Board" });
+
+  await first.press("Enter");
+  await expect(editor.getByRole("textbox", { name: "Title" })).toBeFocused();
+  await page.evaluate(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => {
+      window.setTimeout(() => frame(callback), 240);
+
+      return 0;
+    };
+  });
+  await editor.getByRole("button", { name: "Cancel" }).press("Enter");
+  await board.focus();
+  await expect(editor).toHaveCount(0);
+  await page.evaluate(() => new Promise((resolve) => window.setTimeout(resolve, 600)));
+  await expect(board).toBeFocused();
+
+  await page.reload();
+
+  for (const [task, next] of [
+    [first, second],
+    [second, page.getByRole("button", { name: "Add task", exact: true })],
+  ] as const) {
+    await task.press("Enter");
+    await editor.getByRole("button", { name: "Delete task" }).press("Enter");
+    await page.getByRole("button", { name: "Confirm delete" }).press("Enter");
+    await expect(editor).toHaveCount(0);
+    await expect(next).toBeFocused();
+  }
+});
