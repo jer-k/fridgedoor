@@ -264,7 +264,7 @@ export const SettingsPageNoDeps = Html.component({
         .attr("hidden", showsLowerCards ? undefined : "")
         .children(
           RecognitionSettings(h, {
-            props: { wall: h.props.wall === true, timeZone: h.props.timeZone },
+            props: { timeZone: h.props.timeZone },
           }),
           RewardsSettings(h, {
             props: { locale, wall: h.props.wall === true, timeZone: h.props.timeZone },

@@ -110,7 +110,7 @@ it.effect("queries only during review and retries the exact award after a lost r
     state.completions = [];
 
     yield* Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(RecognitionSettings, { wall: false, timeZone: "UTC" });
+      const play = yield* HtmlPlay.make(RecognitionSettings, { timeZone: "UTC" });
 
       expect(state.reads).toBe(0);
       expect(state.streams).toBe(0);
@@ -165,13 +165,14 @@ it.effect(
       state.response = Response.json(new Conflict({ id: task.id }), { status: 409 });
 
       yield* Effect.gen(function* () {
-        const play = yield* HtmlPlay.make(RecognitionSettings, { wall: true, timeZone: "UTC" });
+        const play = yield* HtmlPlay.make(RecognitionSettings, { timeZone: "UTC" });
         yield* play.click(button("Review stars"));
         yield* play.click(review);
         yield* play.click(button("Remove star"));
         yield* play.expect(alert).toHaveText(/Go back and review/);
         yield* play.expect(button("Remove star")).toHaveAttribute("aria-disabled", "true");
         yield* play.click(button("Remove star"));
+        yield* play.expectIgnored();
         expect(writes).toHaveLength(1);
         expect(readBody(writes[0])).toMatchObject({
           completionVersion: credited.completionVersion,
@@ -191,6 +192,7 @@ it.effect(
         yield* changed;
         yield* play.expect(button("Award 1 star")).toHaveAttribute("aria-disabled", "true");
         yield* play.click(button("Award 1 star"));
+        yield* play.expectIgnored();
         yield* play.click(button("Back"));
 
         state.members = [];
