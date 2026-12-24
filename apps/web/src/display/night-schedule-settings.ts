@@ -238,7 +238,10 @@ export const NightScheduleSettingsNoDeps = Html.component({
           conflictAlert,
           unconfirmedAlert,
           AsyncResult.isInitial(result) &&
-            h.p.class("settings-card-note").children("Loading night schedule…"),
+            h.p
+              .class("settings-card-status")
+              .attr("role", "status")
+              .children("Loading night schedule…"),
           loadAlert,
         ],
       }),

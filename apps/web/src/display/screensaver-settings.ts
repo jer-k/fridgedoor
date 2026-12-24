@@ -409,7 +409,7 @@ export const ScreensaverSettingsNoDeps = Html.component({
           AsyncResult.isInitial(result) &&
             !h.props.unavailable &&
             h.p
-              .class("settings-card-note")
+              .class("settings-card-status")
               .attr("role", "status")
               .children("Loading screensaver settings…"),
           loadAlert,
