@@ -224,7 +224,7 @@ export const SettingsPageNoDeps = Html.component({
           }),
           CalendarSettings(h, { props: { live: true, timeZone: h.props.timeZone } }),
           CountdownSettings(h, { props: { locale } }),
-          DisplaySettings(h, {}),
+          DisplaySettings(h, { props: { id: h.props.displayId ?? null } }),
           AppearanceSettings(h, {
             key: h.props.displayId ?? "loading-appearance",
             props: {

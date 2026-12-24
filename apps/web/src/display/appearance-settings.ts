@@ -363,7 +363,10 @@ export const AppearanceSettingsNoDeps = Html.component({
             h.p.class("settings-card-note").attr("role", "status").children("Saving appearance…"),
           AsyncResult.isInitial(result) &&
             !h.props.unavailable &&
-            h.p.class("settings-card-note").children("Loading appearance…"),
+            h.p
+              .class("settings-card-status")
+              .attr("role", "status")
+              .children("Loading appearance…"),
           loadAlert,
         ],
       }),
