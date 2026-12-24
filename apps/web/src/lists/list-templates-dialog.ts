@@ -8,9 +8,14 @@ import {
 import { Effect, Layer, Predicate, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, UiSchema, type View } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { Dialog } from "effect/ui/kit";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Dialog, type DialogPart } from "#components/ui/dialog";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { Select } from "#components/ui/select";
 import { ListSharedLists } from "../queries/lists.ts";
 import { GetListTemplate, ListTemplates } from "../queries/list-templates.ts";
 import { ListsApi } from "../services/api.ts";
@@ -52,7 +57,14 @@ const Message = UiSchema.TaggedEnum({
 
 const Events = UiSchema.TaggedEnum({ CreatedList: { listId: ListId } });
 
-const TemplateHeading = Html.ref("TemplateHeading", "h2");
+/**
+ * What a panel says before it saves or deletes. It scrolls with the content,
+ * which the library dialog's own `description` does not.
+ */
+const explanationId = "lists-template-explanation";
+
+/** Library dialog titles take no ref, so the content under the title takes its focus. */
+const TemplatePanel = Html.ref("TemplatePanel", "div");
 
 const TemplateName = Html.ref("TemplateName", "input");
 
@@ -63,6 +75,10 @@ const BackButton = Html.ref("TemplateBack", "button");
 const RetryButton = Html.ref("TemplateRetry", "button");
 
 const isListName = Schema.is(ListName);
+
+const invalidTemplateName = "Enter a template name of 1–120 characters.";
+
+const invalidCopyName = "Enter a list name of 1–120 characters.";
 
 const deleteDescription =
   "The original list and all lists created from this template will be kept.";
@@ -175,21 +191,25 @@ function selectedTemplate(
     : undefined;
 }
 
-function button(h: Html.H<typeof Message.Type>, label: string, message: typeof Message.Type) {
-  return h.button.class("lists-button").attr("type", "button").on("click", message).children(label);
-}
-
 function templatePreview(
   h: Html.H<typeof Message.Type>,
   result: AsyncResult.AsyncResult<typeof ListTemplateDetail.Type, string>,
 ) {
   return AsyncResult.match(result, {
     onInitial: () => h.p("Loading items…"),
-    onFailure: () =>
-      h.div.children(
-        h.p.attr("role", "alert").children("Couldn’t load template items."),
-        button(h, "Retry items", Message.ClickedRefreshTemplates()),
-      ),
+    onFailure: () => {
+      const retry = Button(h, {
+        label: "Retry items",
+        onPress: Message.ClickedRefreshTemplates(),
+      });
+
+      return Alert(h, {
+        tone: "danger",
+        live: true,
+        message: "Couldn’t load template items.",
+        action: retry,
+      });
+    },
     onSuccess: ({ value: { items } }) =>
       h.div.children(
         h.p(items.length === 1 ? "1 saved item" : `${items.length} saved items`),
@@ -204,7 +224,7 @@ function templatePreview(
 
 function chooseTemplate(
   h: Html.H<typeof Message.Type>,
-  { selectedId, listName }: typeof Model.Type,
+  { selectedId, listName, error }: typeof Model.Type,
   result: AsyncResult.AsyncResult<readonly ListTemplate[], string>,
   detail: AsyncResult.AsyncResult<typeof ListTemplateDetail.Type, string>,
 ) {
@@ -214,78 +234,88 @@ function chooseTemplate(
 
   const selected = selectedTemplate(result, selectedId);
 
-  return h.div(
-    AsyncResult.isInitial(result) && h.p.attr("role", "status").children("Loading templates…"),
+  const retryTemplates = Button(h, {
+    label: "Retry templates",
+    onPress: Message.ClickedRefreshTemplates(),
+  });
+
+  const loadFailure =
     AsyncResult.isFailure(result) &&
-      h.div
-        .class("lists-notice")
-        .children(
-          h.p.attr("role", "alert").children("Couldn’t load templates."),
-          button(h, "Retry templates", Message.ClickedRefreshTemplates()),
-        ),
+    Alert(h, {
+      tone: "danger",
+      live: true,
+      message: "Couldn’t load templates.",
+      action: retryTemplates,
+    });
+
+  const options = [
+    { value: "", label: "Choose a template" },
+    ...(selectedId !== null && selected === undefined
+      ? [{ value: selectedId, label: "Selected template unavailable" }]
+      : []),
+    ...templates.map(({ id, name }) => ({ value: id, label: name })),
+  ];
+
+  const template =
+    (templates.length > 0 || selectedId !== null) &&
+    Field(h, {
+      key: "template",
+      label: "Template",
+      kind: "popup",
+      disabled: templates.length === 0,
+      control: (field) =>
+        Select(h, {
+          field,
+          value: selectedId ?? "",
+          options,
+          onSelect: (id) => Message.ChangedTemplate({ id: id || null }),
+        }),
+    });
+
+  const copyName =
+    (templates.length > 0 || listName !== "") &&
+    Field(h, {
+      key: "copy-name",
+      label: "New list name",
+      error: error === invalidCopyName ? error : undefined,
+      control: (field) =>
+        Input(h, {
+          field,
+          ref: CopyName,
+          value: listName,
+          maxLength: 120,
+          onInput: (name) => Message.UpdatedListName({ name }),
+        }),
+    });
+
+  const create = Button(h, {
+    label: "Create list from template",
+    variant: "primary",
+    type: "submit",
+    disabled: selected === undefined,
+  });
+
+  const remove = Button(h, {
+    label: "Delete template",
+    disabled: selected === undefined,
+    onPress: Message.ClickedDeleteTemplate(),
+  });
+
+  return [
+    AsyncResult.isInitial(result) && h.p.attr("role", "status").children("Loading templates…"),
+    loadFailure,
     AsyncResult.isSuccess(result) && templates.length === 0 && h.p("No saved templates yet."),
-    (templates.length > 0 || selectedId !== null || listName !== "") &&
-      h.form
-        .class("lists-form")
-        .on("submit", Message.SubmittedTemplateForm())
-        .children(
-          (templates.length > 0 || selectedId !== null) &&
-            h.label.children(
-              "Template",
-              h.select
-                .disabled(templates.length === 0)
-                .value(selectedId ?? "")
-                .on("change", ({ value }) => Message.ChangedTemplate({ id: value || null }))
-                .children(
-                  h.option.attr("value", "").children("Choose a template"),
-                  selectedId !== null &&
-                    selected === undefined &&
-                    h.option.attr("value", selectedId).children("Selected template unavailable"),
-                  templates.map(({ id, name }) =>
-                    h.option.key(id).attr("value", id).children(name),
-                  ),
-                ),
-            ),
-          selected !== undefined && templatePreview(h, detail),
-          (templates.length > 0 || listName !== "") &&
-            h.label.children(
-              "New list name",
-              h.input
-                .ref(CopyName)
-                .attr("maxlength", "120")
-                .value(listName)
-                .on("input", ({ value }) => Message.UpdatedListName({ name: value })),
-            ),
-          templates.length > 0 &&
-            h.div.class("lists-actions").children(
-              h.button
-                .class("lists-button lists-primary")
-                .attr("type", "submit")
-                .disabled(selected === undefined)
-                .children("Create list from template"),
-              button(h, "Delete template", Message.ClickedDeleteTemplate()).disabled(
-                selected === undefined,
-              ),
-            ),
-        ),
-  );
+    template,
+    selected !== undefined && templatePreview(h, detail),
+    copyName,
+    templates.length > 0 && h.div.class("lists-actions").children(create, remove),
+  ];
 }
 
-function retryWrite(h: Html.H<typeof Message.Type>, { write }: typeof Attempt.Type) {
-  return h.div(
-    h.p
-      .attrs({ role: "alert", id: "lists-template-unconfirmed" })
-      .children(unconfirmedText[write._tag]),
-    h.div
-      .class("lists-actions")
-      .children(
-        button(h, "Retry", Message.ClickedRetryWrite()).ref(RetryButton).class("lists-primary"),
-        button(h, "Close without confirming", Message.ClickedCloseUnconfirmed()).attr(
-          "aria-describedby",
-          "lists-template-unconfirmed",
-        ),
-      ),
-  );
+function unconfirmedWrite(h: Html.H<typeof Message.Type>, { write }: typeof Attempt.Type) {
+  const failure = Alert(h, { tone: "danger", live: true, message: unconfirmedText[write._tag] });
+
+  return h.div.id("lists-template-unconfirmed").children(failure);
 }
 
 export const ListTemplatesDialogNoDeps = Html.component({
@@ -337,7 +367,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
       locked($.model)
         ? $.model
         : $.evolve({ panel: Panel.Choosing(), error: null, notice: null }).run(
-            HtmlCommand.focus(TemplateHeading, () => Component.noop),
+            HtmlCommand.focus(TemplatePanel, () => Component.noop),
           ),
     ChangedTemplate: ($, { id }) =>
       locked($.model) ? $.model : $.evolve({ selectedId: id, error: null, notice: null }),
@@ -372,9 +402,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
 
       if (!isListName(name)) {
         return $.evolve({
-          error: saving
-            ? "Enter a template name of 1–120 characters."
-            : "Enter a list name of 1–120 characters.",
+          error: saving ? invalidTemplateName : invalidCopyName,
         }).run(HtmlCommand.focus(saving ? TemplateName : CopyName, () => Component.noop));
       }
 
@@ -402,7 +430,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
         panel: Panel.Choosing(),
         selectedId: id,
         notice: `Saved “${name}”.`,
-      }).run(HtmlCommand.focus(TemplateHeading, () => Component.noop)),
+      }).run(HtmlCommand.focus(TemplatePanel, () => Component.noop)),
     CreatedCopy: ($, { listId }) => $.set(closedModel()).emit(Events.CreatedList({ listId })),
     RemovedTemplate: ($) =>
       $.evolve({
@@ -410,7 +438,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
         panel: Panel.Choosing(),
         selectedId: null,
         notice: "Template removed.",
-      }).run(HtmlCommand.focus(TemplateHeading, () => Component.noop)),
+      }).run(HtmlCommand.focus(TemplatePanel, () => Component.noop)),
     RejectedWrite: ($, { missing }) => {
       const { panel } = $.model;
 
@@ -419,7 +447,7 @@ export const ListTemplatesDialogNoDeps = Html.component({
           busy: false,
           panel: Panel.Choosing(),
           error: "The template changed. Review it again before deleting.",
-        }).run(HtmlCommand.focus(TemplateHeading, () => Component.noop));
+        }).run(HtmlCommand.focus(TemplatePanel, () => Component.noop));
       }
 
       const error = Panel.guards.Saving(panel)
@@ -447,111 +475,157 @@ export const ListTemplatesDialogNoDeps = Html.component({
     const { source } = h.props;
     const open = !Panel.guards.Closed(panel);
 
-    return Dialog(h, {
-      props: { open, disablePointerDismissal: true },
-      onEmit: {
-        RequestedOpen: () => Message.OpenedTemplates(),
-        RequestedClose: () => Message.RequestedCloseTemplates(),
-        Settled: () => undefined,
-      },
-      view: (dialog) =>
-        h.div.attr("data-prevent-idle", open ? "" : undefined).children(
-          dialog.trigger(h.button.class("lists-button")).children("Templates"),
-          dialog.portal(h.div)?.children(
-            dialog.backdrop(h.div.class("editor-backdrop")),
-            dialog.viewport(h.div.class("editor-viewport lists-template-viewport")).children(
-              dialog.popup(h.div.class("editor-panel lists-template-dialog")).children(
-                dialog
-                  .title(h.h2)
-                  .ref(TemplateHeading)
-                  .attr("tabindex", "-1")
-                  .children(
-                    Panel.match(panel, {
-                      Closed: () => "List templates",
-                      Choosing: () => "List templates",
-                      Saving: () => "Save as template",
-                      Confirming: () => "Delete template?",
-                    }),
-                  ),
-                error && h.p.class("lists-error").attr("role", "alert").children(error),
-                notice && h.p.attr("role", "status").children(notice),
-                busy
-                  ? h.p.attr("role", "status").children(pendingText[panel._tag])
-                  : retry !== null
-                    ? retryWrite(h, retry)
-                    : Panel.match(panel, {
-                        Closed: () => null,
-                        Choosing: () =>
-                          h.div
-                            .class("lists-template-content")
-                            .children(
-                              chooseTemplate(h, model, h.queries.templates, h.queries.detail),
-                              h.div
-                                .class("lists-actions")
-                                .children(
-                                  source !== null &&
-                                    button(h, "Save as template", Message.ClickedSaveAsTemplate()),
-                                  dialog
-                                    .close(h.button.class("lists-button").attr("type", "button"))
-                                    .children("Close"),
-                                ),
-                            ),
-                        Saving: ({ source, name }) =>
-                          h.form
-                            .class("lists-form")
-                            .on("submit", Message.SubmittedTemplateForm())
-                            .children(
-                              dialog
-                                .description(h.p)
-                                .children(
-                                  `Save the items already on “${source.name}”, including checked items.`,
-                                ),
-                              h.label.children(
-                                "Template name",
-                                h.input
-                                  .ref(TemplateName)
-                                  .attr("maxlength", "120")
-                                  .value(name)
-                                  .on("input", ({ value }) =>
-                                    Message.UpdatedTemplateName({ name: value }),
-                                  ),
-                              ),
-                              h.div
-                                .class("lists-actions")
-                                .children(
-                                  h.button
-                                    .class("lists-button lists-primary")
-                                    .attr("type", "submit")
-                                    .children("Save template"),
-                                  button(h, "Back", Message.ClickedBack()),
-                                ),
-                            ),
-                        Confirming: ({ template }) =>
-                          h.form
-                            .class("lists-form")
-                            .on("submit", Message.SubmittedTemplateForm())
-                            .children(
-                              dialog
-                                .description(h.p)
-                                .children(`Delete “${template.name}”? ${deleteDescription}`),
-                              templatePreview(h, h.queries.detail),
-                              h.div
-                                .class("lists-actions")
-                                .children(
-                                  button(h, "Cancel", Message.ClickedBack()).ref(BackButton),
-                                  h.button
-                                    .class("lists-button lists-template-delete")
-                                    .disabled(!AsyncResult.isSuccess(h.queries.detail))
-                                    .attr("type", "submit")
-                                    .children("Confirm delete"),
-                                ),
-                            ),
-                      }),
-              ),
-            ),
-          ),
-        ),
+    const title = Panel.match(panel, {
+      Closed: () => "List templates",
+      Choosing: () => "List templates",
+      Saving: () => "Save as template",
+      Confirming: () => "Delete template?",
     });
+
+    const failure =
+      error !== null && error !== invalidTemplateName && error !== invalidCopyName
+        ? Alert(h, { tone: "danger", live: true, message: error })
+        : null;
+
+    const explanation = (text: string) => h.p.id(explanationId).children(text);
+
+    const body = () => {
+      if (busy) return h.p.attr("role", "status").children(pendingText[panel._tag]);
+
+      if (retry !== null) return unconfirmedWrite(h, retry);
+
+      return Panel.match(panel, {
+        Closed: () => null,
+        Choosing: () =>
+          h.div
+            .class("lists-template-fields")
+            .children(chooseTemplate(h, model, h.queries.templates, h.queries.detail)),
+        Saving: ({ source, name }) => {
+          const field = Field(h, {
+            key: "template-name",
+            label: "Template name",
+            error: error === invalidTemplateName ? error : undefined,
+            control: (field) =>
+              Input(h, {
+                field,
+                ref: TemplateName,
+                value: name,
+                maxLength: 120,
+                onInput: (name) => Message.UpdatedTemplateName({ name }),
+              }),
+          });
+
+          return h.div
+            .class("lists-template-fields")
+            .children(
+              explanation(`Save the items already on “${source.name}”, including checked items.`),
+              field,
+            );
+        },
+        Confirming: ({ template }) =>
+          h.div
+            .class("lists-template-fields")
+            .children(
+              explanation(`Delete “${template.name}”? ${deleteDescription}`),
+              templatePreview(h, h.queries.detail),
+            ),
+      });
+    };
+
+    const content = h.div
+      .ref(TemplatePanel)
+      .class("lists-template-content")
+      .attrs({ tabindex: "-1", role: "group", "aria-label": title })
+      .children(failure, notice && h.p.attr("role", "status").children(notice), body());
+
+    const actions = (close: DialogPart<typeof Message.Type>) => {
+      if (busy) return [];
+
+      if (retry !== null) {
+        const again = Button(h, {
+          label: "Retry",
+          variant: "primary",
+          ref: RetryButton,
+          onPress: Message.ClickedRetryWrite(),
+        });
+
+        const abandon = Button(h, {
+          label: "Close without confirming",
+          describedBy: "lists-template-unconfirmed",
+          onPress: Message.ClickedCloseUnconfirmed(),
+        });
+
+        return [again, abandon];
+      }
+
+      return Panel.match(panel, {
+        Closed: (): ReadonlyArray<View.Element<typeof Message.Type>> => [],
+        Choosing: () => {
+          const save =
+            source !== null
+              ? Button(h, {
+                  label: "Save as template",
+                  key: "save-as",
+                  onPress: Message.ClickedSaveAsTemplate(),
+                })
+              : null;
+
+          const done = Button(h, { label: "Close", key: "close", part: close });
+
+          return save === null ? [done] : [save, done];
+        },
+        Saving: () => {
+          const save = Button(h, {
+            label: "Save template",
+            key: "save",
+            variant: "primary",
+            type: "submit",
+            describedBy: explanationId,
+          });
+
+          const back = Button(h, {
+            label: "Back",
+            key: "back",
+            onPress: Message.ClickedBack(),
+          });
+
+          return [save, back];
+        },
+        Confirming: () => {
+          const cancel = Button(h, {
+            label: "Cancel",
+            key: "cancel",
+            ref: BackButton,
+            describedBy: explanationId,
+            onPress: Message.ClickedBack(),
+          });
+
+          const confirm = Button(h, {
+            label: "Confirm delete",
+            key: "confirm",
+            variant: "danger",
+            type: "submit",
+            disabled: !AsyncResult.isSuccess(h.queries.detail),
+          });
+
+          return [cancel, confirm];
+        },
+      });
+    };
+
+    const dialog = Dialog(h, {
+      open,
+      title,
+      keepOpenOnOutsidePress: true,
+      trigger: (part) => Button(h, { label: "Templates", part }),
+      onOpen: Message.OpenedTemplates(),
+      onClose: Message.RequestedCloseTemplates(),
+      onSubmit: Message.SubmittedTemplateForm(),
+      children: [content],
+      actions,
+    });
+
+    return h.div.attr("data-prevent-idle", open ? "" : undefined).children(dialog);
   },
 });
 

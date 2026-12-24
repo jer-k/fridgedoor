@@ -1034,8 +1034,7 @@ body {
   font: inherit;
 }
 
-:is(.editor-field, .event-editor-field, .event-preparation-editor, .lists-form)
-  select:not([multiple], [size]) {
+:is(.editor-field, .event-editor-field, .event-preparation-editor) select:not([multiple], [size]) {
   block-size: max(2em, var(--fd-orchard-target-size));
   padding-block: 0;
 }

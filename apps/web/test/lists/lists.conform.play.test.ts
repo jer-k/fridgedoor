@@ -357,11 +357,13 @@ it.effect(
 it.effect("retries a copy and a delete with the original template inputs", () => {
   const http = transport();
   const picker = HtmlLocator.role("combobox", { name: "Template" });
+  const option = HtmlLocator.role("option", { name: template.name });
 
   return Effect.gen(function* () {
     const play = yield* HtmlPlay.make(ListTemplatesDialog, { source: groceries });
     yield* play.click(button("Templates"));
-    yield* play.change(picker, template.id);
+    yield* play.click(picker);
+    yield* play.click(option);
     yield* play.type(box("New list name"), "Camping");
     yield* play.click(button("Create list from template"));
     play.root.setProps({ source: errands });
@@ -375,7 +377,8 @@ it.effect("retries a copy and a delete with the original template inputs", () =>
 
     http.state.hideTemplate = false;
     yield* play.click(button("Templates"));
-    yield* play.change(picker, template.id);
+    yield* play.click(picker);
+    yield* play.click(option);
     yield* play.click(button("Delete template"));
     yield* play.click(button("Confirm delete"));
     yield* TestClock.adjust("8 seconds");

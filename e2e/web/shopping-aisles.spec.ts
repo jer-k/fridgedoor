@@ -43,7 +43,9 @@ async function moveItem(page: Page, text: string, name: string) {
   const select = page.getByRole("combobox", { name: "Destination aisle" });
 
   await expect(select).toBeFocused();
-  await select.selectOption({ label: name });
+  await select.click();
+  await page.getByRole("option", { name, exact: true }).click();
+  await expect(page.getByRole("listbox")).toBeHidden();
   await button(page, "Move item").press("Enter");
 
   const item = group(page, name).getByRole("checkbox", { name: text, exact: true });

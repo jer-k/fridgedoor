@@ -10,8 +10,13 @@ import {
 import { Effect, Layer, Match, Option, Predicate, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiSchema } from "effect/ui";
+import { Command, Component, Mount, UiSchema } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { Alert } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Field } from "#components/ui/field";
+import { Input } from "#components/ui/input";
+import { Select } from "#components/ui/select";
 import { GetGroupedList } from "../queries/lists.ts";
 import { ListsApi } from "../services/api.ts";
 import { itemControl, listItems } from "./list-items.ts";
@@ -76,7 +81,25 @@ const ManageButton = Html.ref("ManageAisles", "button");
 
 const NameInput = Html.ref("AisleName", "input");
 
-const Destination = Html.ref("AisleDestination", "select");
+/** The library `Select` takes no ref, so the element around its field takes focus for it. */
+const Destination = Html.ref("AisleDestination", "div");
+
+/** Passes focus on to the select, whether it arrived before or after this Mount. */
+const ForwardToSelect = Mount.make("ForwardToAisleSelect", { args: {} }, (node: HTMLElement) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const forward = () => {
+        if (node.ownerDocument.activeElement === node) node.querySelector("button")?.focus();
+      };
+
+      node.addEventListener("focusin", forward);
+      forward();
+
+      return forward;
+    }),
+    (forward) => Effect.sync(() => node.removeEventListener("focusin", forward)),
+  ).pipe(Effect.as(Component.noop)),
+);
 
 const CancelButton = Html.ref("CancelAisleEditor", "button");
 
@@ -89,6 +112,8 @@ const moveButton = (id: string) => Html.ref(`move-item:${id}`, "button");
 const hasWork = (view: ShoppingView) => view.editor !== null || view.busy;
 
 const isListName = Schema.is(ListName);
+
+const invalidAisleName = "Enter an aisle name of 1–120 characters.";
 
 function replaceView(views: readonly ShoppingView[], view: ShoppingView) {
   return views.map((current) => (current.listId === view.listId ? view : current));
@@ -291,11 +316,12 @@ function focusEditor(editor: Editor) {
   });
 }
 
-function aisleButton(
+/** A raw button, for what the library's `Button` cannot say yet. */
+function rawButton(
   h: Html.H<typeof Message.Type>,
   name: string,
   message: typeof Message.Type,
-  blocked = false,
+  blocked: boolean,
 ) {
   return h
     .button(name)
@@ -340,70 +366,88 @@ function editorForm(
     Move: () => "Move item",
   });
 
+  const nameError = error === invalidAisleName ? error : undefined;
+
+  const name =
+    "name" in editor &&
+    Field(h, {
+      key: "aisle-name",
+      label: "Aisle name",
+      error: nameError,
+      control: (field) =>
+        Input(h, {
+          field,
+          ref: NameInput,
+          value: editor.name,
+          maxLength: 120,
+          readOnly: busy || retryCreate,
+          onInput: (name) => Message.ChangedName({ name }),
+        }),
+    });
+
+  const destination =
+    move &&
+    Field(h, {
+      key: "aisle-destination",
+      label: "Destination aisle",
+      kind: "popup",
+      disabled: busy || missingSubject,
+      control: (field) =>
+        Select(h, {
+          field,
+          value: move.aisleId ?? "",
+          options: [
+            { value: "", label: "Unassigned" },
+            ...(destinationMissing
+              ? [{ value: move.aisleId ?? "", label: "Aisle no longer available", disabled: true }]
+              : []),
+            ...(list?.aisles.map(({ id }) => ({ value: id, label: labels.get(id) ?? "" })) ?? []),
+          ],
+          onSelect: (id) => Message.ChangedDestination({ aisleId: id || null }),
+        }),
+    });
+
+  const problem = missingSubject
+    ? "This aisle or item is no longer on the list."
+    : nameError === undefined
+      ? error
+      : null;
+
+  const failure = problem && Alert(h, { tone: "danger", live: true, message: problem });
+
+  const save = Button(h, {
+    label: submit,
+    variant: Editor.is("Delete")(editor) ? "danger" : "primary",
+    type: "submit",
+    disabled: !fresh || missingSubject || destinationMissing === true,
+    pending: busy,
+  });
+
+  const cancel = Button(h, {
+    label: retryCreate ? "Discard aisle draft" : "Cancel",
+    ref: CancelButton,
+    disabled: busy,
+    onPress: Message.ClickedCancel(),
+  });
+
   return h.form
-    .class("lists-form lists-aisle-editor")
+    .class("lists-fields lists-aisle-editor")
     .on("submit", Message.SubmittedEditor())
     .children(
       context && h.p(context),
-      "name" in editor &&
-        h.label.children(
-          "Aisle name",
-          h.input
-            .ref(NameInput)
-            .attrs({
-              maxlength: "120",
-              readonly: busy || retryCreate ? "" : undefined,
-            })
-            .value(editor.name)
-            .on("input", ({ value }) => Message.ChangedName({ name: value })),
-        ),
-      move &&
-        h.label.children(
-          "Destination aisle",
-          h.select
-            .ref(Destination)
-            .disabled(busy || missingSubject)
-            .value(move.aisleId ?? "")
-            .on("change", ({ value }) => Message.ChangedDestination({ aisleId: value || null }))
-            .children(
-              h.option.attr("value", "").children("Unassigned"),
-              destinationMissing &&
-                h.option
-                  .attr("value", move.aisleId ?? "")
-                  .disabled(true)
-                  .children("Aisle no longer available"),
-              list?.aisles.map(({ id }) =>
-                h.option.key(id).attr("value", id).children(labels.get(id)),
-              ),
-            ),
-        ),
-      missingSubject
-        ? h.p
-            .class("lists-error")
-            .attr("role", "alert")
-            .children("This aisle or item is no longer on the list.")
-        : error && h.p.class("lists-error").attr("role", "alert").children(error),
-      h.div.class("lists-actions").children(
-        h.button
-          .class(
-            Editor.is("Delete")(editor)
-              ? "lists-button lists-danger"
-              : "lists-button lists-primary",
-          )
-          .attrs({
-            type: "submit",
-            "aria-disabled":
-              busy || !fresh || missingSubject || destinationMissing ? "true" : undefined,
-          })
-          .children(busy ? "Saving…" : submit),
-        h.button
-          .ref(CancelButton)
-          .class("lists-button")
-          .attr("type", "button")
-          .disabled(busy)
-          .on("click", Message.ClickedCancel())
-          .children(retryCreate ? "Discard aisle draft" : "Cancel"),
-      ),
+      name,
+      destination &&
+        h.div
+          .ref(Destination)
+          .attr("tabindex", "-1")
+          .onMount(ForwardToSelect())
+          .children(destination),
+      failure,
+      h.p
+        .class("lists-progress")
+        .attr("role", "status")
+        .children(busy ? "Saving…" : ""),
+      h.div.class("lists-actions").children(save, cancel),
     );
 }
 
@@ -421,7 +465,7 @@ function manageAisles(
         const label = labels.get(id) ?? name;
 
         const reorder = (direction: typeof Direction.Type, boundary: boolean) =>
-          aisleButton(
+          rawButton(
             h,
             direction === "up" ? "Move up" : "Move down",
             Message.ClickedReorder({
@@ -433,35 +477,41 @@ function manageAisles(
             blocked || boundary,
           ).attr("aria-label", `Move ${label} ${direction}`);
 
-        return h.li.key(id).children(
-          h.span(label),
-          h.div.class("lists-actions").children(
-            reorder("up", index === 0),
-            reorder("down", index === list.aisles.length - 1),
-            aisleButton(
-              h,
-              "Rename",
-              Message.OpenedEditor({
-                listId: list.id,
-                editor: Editor.Rename({ id, version, name }),
-              }),
-              blocked,
-            )
-              .ref(renameButton(id))
-              .attr("aria-label", `Rename ${label}`),
-            aisleButton(
-              h,
-              "Delete",
-              Message.OpenedEditor({
-                listId: list.id,
-                editor: Editor.Delete({ id, version }),
-              }),
-              blocked,
-            )
-              .ref(deleteButton(id))
-              .attr("aria-label", `Delete ${label}`),
-          ),
-        );
+        const rename = Button(h, {
+          label: "Rename",
+          accessibleLabel: `Rename ${label}`,
+          ref: renameButton(id),
+          disabled: blocked,
+          onPress: Message.OpenedEditor({
+            listId: list.id,
+            editor: Editor.Rename({ id, version, name }),
+          }),
+        });
+
+        const remove = Button(h, {
+          label: "Delete",
+          accessibleLabel: `Delete ${label}`,
+          ref: deleteButton(id),
+          disabled: blocked,
+          onPress: Message.OpenedEditor({
+            listId: list.id,
+            editor: Editor.Delete({ id, version }),
+          }),
+        });
+
+        return h.li
+          .key(id)
+          .children(
+            h.span(label),
+            h.div
+              .class("lists-actions")
+              .children(
+                reorder("up", index === 0),
+                reorder("down", index === list.aisles.length - 1),
+                rename,
+                remove,
+              ),
+          );
       }),
     );
 }
@@ -505,10 +555,12 @@ function groupedItems(
                 (item) => Message.ClickedItem({ listId: list.id, item }),
                 list.aisles.length > 0
                   ? (item) =>
-                      aisleButton(
-                        h,
-                        "Move",
-                        Message.OpenedEditor({
+                      Button(h, {
+                        label: "Move",
+                        accessibleLabel: `Move ${item.text}`,
+                        ref: moveButton(item.id),
+                        disabled: placementBlocked,
+                        onPress: Message.OpenedEditor({
                           listId: list.id,
                           editor: Editor.Move({
                             itemId: item.id,
@@ -516,10 +568,7 @@ function groupedItems(
                             assignmentVersion: item.assignmentVersion,
                           }),
                         }),
-                        placementBlocked,
-                      )
-                        .ref(moveButton(item.id))
-                        .attr("aria-label", `Move ${item.text}`)
+                      })
                   : undefined,
               ),
         ),
@@ -657,7 +706,7 @@ export const ShoppingAislesNoDeps = Html.component({
           if (!editor || view.busy || !fresh || !grouped) return $.model;
 
           if ("name" in editor && !isListName(editor.name)) {
-            return patch({ error: "Enter an aisle name of 1–120 characters." }).run(
+            return patch({ error: invalidAisleName }).run(
               HtmlCommand.focus(NameInput, () => Component.noop),
             );
           }
@@ -715,71 +764,112 @@ export const ShoppingAislesNoDeps = Html.component({
     const blocked = !fresh || (view !== undefined && hasWork(view));
     const labels = aisleLabels(list?.aisles ?? []);
 
+    const removedDrafts = views.flatMap((current) => {
+      if (!hasWork(current) || availableIds?.includes(current.listId) !== false) return [];
+
+      const { editor: draft } = current;
+
+      const name =
+        draft &&
+        "name" in draft &&
+        Field(h, {
+          key: `removed-aisle:${current.listId}`,
+          label: "Draft aisle name",
+          control: (field) =>
+            Input(h, {
+              field,
+              value: draft.name,
+              readOnly: true,
+              onInput: (name) => Message.ChangedName({ name }),
+            }),
+        });
+
+      const discard = Button(h, {
+        label: "Discard removed aisle draft",
+        disabled: current.busy,
+        onPress: Message.DiscardedRemovedDraft({ listId: current.listId }),
+      });
+
+      return [
+        h.div
+          .key(current.listId)
+          .class("lists-fields")
+          .children(
+            h.p.attr("role", "status").children("A list with an aisle draft was removed."),
+            name,
+            h.div.class("lists-actions").children(discard),
+          ),
+      ];
+    });
+
+    const toolbar = () => {
+      const grouping = rawButton(
+        h,
+        "Shop by aisle",
+        Message.ClickedGrouping(),
+        view !== undefined && hasWork(view),
+      ).attr("aria-pressed", view ? "true" : "false");
+
+      const add =
+        view &&
+        Button(h, {
+          label: "Add aisle",
+          key: "add",
+          ref: AddButton,
+          disabled: blocked,
+          onPress: Message.OpenedEditor({
+            listId,
+            editor: Editor.Create({ name: "", id: null }),
+          }),
+        });
+
+      const manage =
+        view &&
+        list &&
+        list.aisles.length > 0 &&
+        Button(h, {
+          label: "Manage aisles",
+          key: "manage",
+          ref: ManageButton,
+          disabled: blocked,
+          expanded: view.managing,
+          onPress: Message.ClickedManage(),
+        });
+
+      return h.div.class("lists-actions").children(grouping, add, manage);
+    };
+
+    const retryAisles = Button(h, { label: "Retry aisles", onPress: Message.ClickedRetry() });
+
+    const readFailure =
+      AsyncResult.isFailure(result) &&
+      Alert(h, {
+        tone: "danger",
+        live: true,
+        message: "Couldn’t refresh the aisles.",
+        action: retryAisles,
+      });
+
+    const writeFailure =
+      view && !view.editor && view.error !== null
+        ? Alert(h, { tone: "danger", live: true, message: view.error })
+        : null;
+
     return h.div
       .class("lists-shopping")
       .attr("data-prevent-idle", views.some(hasWork) ? "" : undefined)
       .children(
-        views.flatMap((current) =>
-          hasWork(current) && availableIds?.includes(current.listId) === false
-            ? [
-                h.div
-                  .key(current.listId)
-                  .class("lists-form")
-                  .children(
-                    h.p.attr("role", "status").children("A list with an aisle draft was removed."),
-                    current.editor &&
-                      "name" in current.editor &&
-                      h.label.children(
-                        "Draft aisle name",
-                        h.input.attr("readonly", "").value(current.editor.name),
-                      ),
-                    aisleButton(
-                      h,
-                      "Discard removed aisle draft",
-                      Message.DiscardedRemovedDraft({ listId: current.listId }),
-                      current.busy,
-                    ),
-                  ),
-              ]
-            : [],
-        ),
-        visible &&
-          h.div.class("lists-actions").children(
-            aisleButton(
-              h,
-              "Shop by aisle",
-              Message.ClickedGrouping(),
-              view !== undefined && hasWork(view),
-            ).attr("aria-pressed", view ? "true" : "false"),
-            view &&
-              aisleButton(
-                h,
-                "Add aisle",
-                Message.OpenedEditor({ listId, editor: Editor.Create({ name: "", id: null }) }),
-                blocked,
-              ).ref(AddButton),
-            view &&
-              list &&
-              list.aisles.length > 0 &&
-              aisleButton(h, "Manage aisles", Message.ClickedManage(), blocked)
-                .ref(ManageButton)
-                .attr("aria-expanded", view.managing ? "true" : "false"),
-          ),
+        removedDrafts,
+        visible && toolbar(),
         visible && view
           ? [
               AsyncResult.isInitial(result) &&
                 h.p.attr("role", "status").children("Loading aisles…"),
-              AsyncResult.isFailure(result) &&
-                h.div
-                  .class("lists-notice")
-                  .children(
-                    h.p.attr("role", "alert").children("Couldn’t refresh the aisles."),
-                    aisleButton(h, "Retry aisles", Message.ClickedRetry()),
-                  ),
+              readFailure,
               view.status && h.p.attr("role", "status").children(view.status),
               view.editor
                 ? editorForm(h, view.editor, view.busy, fresh, list, labels, view.error)
-                : view.error && h.p.class("lists-error").attr("role", "alert").children(view.error),
+                : writeFailure,
               list && view.managing && manageAisles(h, list, labels, blocked),
               list &&
                 groupedItems(h, list, labels, pendingItems, AsyncResult.isSuccess(result), blocked),
