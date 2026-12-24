@@ -430,6 +430,9 @@ test.describe("Google writes", () => {
     const done = page.getByRole("dialog", { name: "Schedule saved" });
     await expect(done).toBeVisible();
     await done.getByRole("button", { name: "Done" }).press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Calendar", level: 1, exact: true }),
+    ).toBeFocused();
     const again = await edit("18:30");
     await calendarHarness.apply("fail-token");
     await again.press("Enter");
