@@ -24,12 +24,17 @@ export const librarySections = showcaseGroups
   .filter((section) => section.showcases.length > 0);
 
 const types = [
-  { name: "display", sample: "Dinner", sizes: "56px, wall 76px", serif: true },
-  { name: "title", sample: "Meals", sizes: "36px, wall 48px", serif: true },
-  { name: "subtitle", sample: "This week", sizes: "24px, wall 34px", serif: true },
-  { name: "heading", sample: "Tonight", sizes: "20px, wall 28px", serif: true },
-  { name: "body", sample: "Sheet-pan chicken and greens", sizes: "16px, wall 22px", serif: false },
-  { name: "caption", sample: "Kit · Evening", sizes: "14px, wall 18px", serif: false },
+  { name: "display", sample: "Dinner", sizes: "56px, wall 76–97px", serif: true },
+  { name: "title", sample: "Meals", sizes: "36px, wall 48–61px", serif: true },
+  { name: "subtitle", sample: "This week", sizes: "24px, wall 34–43px", serif: true },
+  { name: "heading", sample: "Tonight", sizes: "20px, wall 28–36px", serif: true },
+  {
+    name: "body",
+    sample: "Sheet-pan chicken and greens",
+    sizes: "16px, wall 22–28px",
+    serif: false,
+  },
+  { name: "caption", sample: "Kit · Evening", sizes: "14px, wall 18–23px", serif: false },
 ];
 
 const colors = [
