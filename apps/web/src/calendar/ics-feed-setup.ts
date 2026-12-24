@@ -17,7 +17,7 @@ import { Field } from "#components/ui/field";
 import { Select } from "#components/ui/select";
 import { CalendarFeedsApi, MembersApi } from "../services/api.ts";
 import { calendarTimeZones } from "./calendar-time-zones.ts";
-import { ForwardToSelect } from "./forward-to-select.ts";
+import { ForwardToSelect } from "../components/forward-to-select.ts";
 
 const Draft = Schema.Struct({
   aliasId: Schema.NullOr(IcsFeedAliasId),

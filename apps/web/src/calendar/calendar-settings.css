@@ -14,10 +14,6 @@
   overflow-wrap: anywhere;
 }
 
-.calendar-settings-row:first-child {
-  padding-block-start: 0;
-}
-
 .calendar-settings-details {
   flex: 1 1 14em;
   min-inline-size: 0;

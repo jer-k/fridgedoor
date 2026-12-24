@@ -22,7 +22,7 @@ import { Select } from "#components/ui/select";
 import { CalendarApi, MembersApi } from "../services/api.ts";
 import { HouseholdChanges } from "../services/household-changes.ts";
 import { calendarTimeZones } from "./calendar-time-zones.ts";
-import { ForwardToSelect } from "./forward-to-select.ts";
+import { ForwardToSelect } from "../components/forward-to-select.ts";
 import { GoogleWriteSettings } from "./google-write-settings.ts";
 import { IcsFeedSetup } from "./ics-feed-setup.ts";
 import "./calendar-settings.css";
