@@ -717,7 +717,11 @@ function removalError(failure: EditorFailure) {
   return saveError(failure, true);
 }
 
-/** Let the dialog finish closing so the kit can restore focus to the marked editor control. */
+/**
+ * Let the dialog finish closing so the kit can restore focus to the marked editor control.
+ * A removal closes this dialog and the editor together, in either order. Whichever releases the
+ * page last can focus it, so both return focus to `afterRemovalId`.
+ */
 function removalConfirmation(
   h: Html.H<typeof Message.Type>,
   removal: NonNullable<typeof EditorModel.Type.removal>,
@@ -727,6 +731,7 @@ function removalConfirmation(
   saving: boolean,
   google: boolean,
   destinationLost: boolean,
+  afterRemovalId: string,
 ) {
   const { scope, open, failure } = removal;
 
@@ -765,12 +770,15 @@ function removalConfirmation(
     props: {
       open,
       id: h.id("event-removal-confirmation"),
-      triggerId: h.id(
-        destinationLost || freezesSave(failure) ? "close-event-editor" : `remove-event-${scope}`,
-      ),
+      triggerId: saving
+        ? afterRemovalId
+        : h.id(
+            destinationLost || freezesSave(failure)
+              ? "close-event-editor"
+              : `remove-event-${scope}`,
+          ),
       disablePointerDismissal: true,
       forceRenderBackdrop: true,
-      finalFocus: !saving,
     },
     onEmit: {
       RequestedOpen: () => undefined,
@@ -1483,6 +1491,7 @@ export const LocalEventEditorNoDeps = Html.component({
                   saving,
                   google,
                   destinationLost,
+                  addTriggerId ?? triggerId,
                 ),
             ),
           ),

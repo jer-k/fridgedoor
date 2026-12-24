@@ -93,6 +93,32 @@ test("confirms a one-off deletion and restores focus to Calendar @pg-tablet", as
   expect((await request.get(storedUrl)).status()).toBe(404);
 });
 
+test("restores focus after a deletion when the page is released late", async ({
+  page,
+  request,
+  calendar,
+}) => {
+  const title = "Garden visit";
+  await seed(request, calendar.eventsUrl, {
+    event: { uid: "garden-visit", calendarId: calendar.id, title, start: date(day) },
+    overrides: [],
+  });
+  await page.goto(calendar.pageUrl);
+  const editor = await openEditor(page, title);
+  await editor.getByRole("button", { name: "Delete event" }).click();
+
+  const remove = page.getByRole("button", { name: "Delete this event" });
+  await expect(remove).toBeEnabled();
+  const add = page.locator(".calendar-add-event");
+  await add.evaluate((button: HTMLElement) => {
+    button.focus = () => Reflect.deleteProperty(button, "focus");
+  });
+  await remove.click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Garden visit/ })).toHaveCount(0);
+  await expect(add).toBeFocused();
+});
+
 test("cancels the selected moved occurrence with its original key", async ({
   page,
   request,
