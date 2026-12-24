@@ -497,6 +497,38 @@ isolatedTest(
 );
 
 isolatedTest(
+  "keeps a typed timer field focused when its widget first leaves the header",
+  async ({ page, request, emptyHousehold }) => {
+    const id = "176259a7-da71-45b2-b406-f84add101bc9";
+    const endpoint = `${emptyHousehold}/api/displays/${id}/today-layout`;
+    await page.addInitScript((id) => localStorage.setItem("fridgedoor.display-id", id), id);
+    const dialog = page.getByRole("dialog", { name: "Kitchen timers" });
+
+    const heading = page.getByRole("heading", { name: "Today", level: 1, includeHidden: true });
+
+    const customized = () =>
+      heading.evaluate((title) => title.closest("[data-custom-layout]") !== null);
+
+    for (const [version, label] of ["Timer name", "Minutes", "Seconds"].entries()) {
+      await page.goto(`${emptyHousehold}/today`);
+      await page.getByRole("button", { name: "Kitchen timers", exact: true }).tap();
+      const field = dialog.getByLabel(label, { exact: true });
+      await field.fill("7");
+      await expect(field).toBeFocused();
+
+      const change = { version: version * 2, widgets: defaultTodayWidgets };
+      await expect(await request.put(endpoint, { data: change })).toBeOK();
+      await expect.poll(customized).toBe(true);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue("7");
+
+      const reset = { version: version * 2 + 1, widgets: null };
+      await expect(await request.put(endpoint, { data: reset })).toBeOK();
+    }
+  },
+);
+
+isolatedTest(
   "keeps announcement and timer dialogs usable when a peer moves or hides their widgets",
   async ({ page, request, emptyHousehold }) => {
     const id = "176259a7-da71-45b2-b406-f84add101bc9";
@@ -542,7 +574,7 @@ isolatedTest(
     await timers.tap();
     const timer = page.getByRole("dialog", { name: "Kitchen timers" });
     const name = timer.getByRole("textbox", { name: "Timer name" });
-    const minutes = timer.getByRole("spinbutton", { name: "Minutes" });
+    const minutes = timer.getByRole("textbox", { name: "Minutes" });
     await name.fill("Rice");
     await minutes.fill("12");
     await expect(minutes).toBeFocused();

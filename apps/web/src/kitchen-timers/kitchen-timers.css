@@ -68,7 +68,6 @@
   white-space: nowrap;
 }
 
-.kitchen-timer-heading,
 .kitchen-timer-reading {
   display: flex;
   flex-wrap: wrap;
@@ -78,9 +77,15 @@
   overflow-wrap: anywhere;
 }
 
-.kitchen-timer-list {
-  margin-block: 0.75rem;
+.kitchen-timer-list,
+.kitchen-timer-note {
+  margin: 0;
   padding: 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+.kitchen-timer-list {
   list-style: none;
 }
 
@@ -94,15 +99,22 @@
 .kitchen-timer-form {
   display: grid;
   gap: 0.65rem;
-  margin-block-start: 0.75rem;
 }
 
-.kitchen-timer-form > button {
-  justify-self: start;
+.kitchen-timer-actions,
+.kitchen-timer-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
 .kitchen-timer-duration {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(2 * var(--fd-orchard-target-size) + 4em)), 1fr)
+  );
+  align-items: start;
   gap: 0.6rem;
+  font-size: var(--fd-ui-text-body);
 }

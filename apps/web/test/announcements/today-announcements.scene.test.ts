@@ -5,7 +5,7 @@ import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Dialog, DialogEvents } from "effect/ui/kit";
 import { Locator } from "effect/ui/testing";
-import { KeepFocusThroughMove } from "../../src/announcements/keep-focus-through-move.ts";
+import { KeepFocusThroughMove } from "../../src/components/keep-focus-through-move.ts";
 import { TodayAnnouncementsNoDeps } from "../../src/announcements/today-announcements.ts";
 import { pinnedNote, regularNote } from "./today-announcements.cases.ts";
 
