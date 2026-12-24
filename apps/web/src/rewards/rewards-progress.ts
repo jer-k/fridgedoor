@@ -323,6 +323,9 @@ export const RewardsProgressNoDeps = Html.component({
           ? retry("account", "Refresh rewards")
           : h.p(online ? "Checking your stars…" : "You’re offline. Connect to see your stars.");
 
+      const starsTowardGoal =
+        goal == null ? 0 : Math.min(account.balance.available, goal.reward.starCost);
+
       return h.div
         .class("rewards-progress-read")
         .attr("aria-busy", readWaiting(accountRead) ? "true" : undefined)
@@ -346,9 +349,9 @@ export const RewardsProgressNoDeps = Html.component({
                             key: "rewards-goal",
                             label: "Stars toward your reward goal",
                             labelHidden: true,
-                            value: Math.min(account.balance.available, goal.reward.starCost),
+                            value: starsTowardGoal,
                             max: goal.reward.starCost,
-                            valueText: `${Math.min(account.balance.available, goal.reward.starCost)} of ${stars(goal.reward.starCost)}`,
+                            valueText: `${starsTowardGoal} of ${stars(goal.reward.starCost)}`,
                           }),
                           reached
                             ? h.p
