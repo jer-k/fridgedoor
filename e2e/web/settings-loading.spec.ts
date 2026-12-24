@@ -575,6 +575,22 @@ async function answerCalendarReads(page: Page, origin: string, held?: keyof type
   return () => gate.resolve();
 }
 
+/**
+ * Keep the page's 2 second card read limit from running out, for a test about reads that
+ * answer within it. However slow the machine is, the cards are then drawn only once every
+ * read they wait for has answered.
+ */
+async function holdReadLimit(page: Page) {
+  await page.addInitScript(() => {
+    const later = window.setTimeout.bind(window);
+
+    Object.assign(window, {
+      setTimeout: (run: TimerHandler, delay?: number, ...rest: unknown[]) =>
+        delay === 2000 ? 0 : later(run, delay, ...rest),
+    });
+  });
+}
+
 /** Record where the Reminders card is in every frame it is drawn in, from the first one. */
 async function recordReminderPlaces(page: Page) {
   await page.addInitScript(() => {
@@ -599,6 +615,7 @@ test("never moves the Reminders card when the Weather card's read answers last",
   page,
   emptyHousehold: origin,
 }) => {
+  await holdReadLimit(page);
   const places = await recordReminderPlaces(page);
   await answerCalendarReads(page, origin);
   const drawn = drawnByCalendarRead(page);
@@ -778,6 +795,7 @@ for (const width of calendarReadWidths) {
       page,
       emptyHousehold: origin,
     }) => {
+      await holdReadLimit(page);
       const places = await recordCountdownPlaces(page);
       await page.setViewportSize({ width, height: 900 });
       await page.route(`${origin}/api/admin/access`, (route) =>
