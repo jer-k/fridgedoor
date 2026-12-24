@@ -42,15 +42,37 @@
   min-inline-size: 0;
 }
 
+.rewards-heading,
+.rewards-name,
+.rewards-text,
+.rewards-balance {
+  line-height: normal;
+}
+
 .rewards-heading {
-  font-size: 1.125em;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: 1.17em;
+  font-weight: 700;
+}
+
+[data-density="wall"] .rewards-heading {
+  font-size: var(--fd-ui-text-heading);
 }
 
 .rewards-name {
   font-size: var(--fd-ui-text-body);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.rewards-review {
+  font-size: 1.0625rem;
+}
+
+[data-density="wall"] .rewards-review {
+  font-size: var(--fd-ui-text-body);
+}
+
+.rewards-review .rewards-text {
+  line-height: 1.45;
 }
 
 .rewards-heading,
@@ -105,7 +127,7 @@
 
 .rewards-balance dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
