@@ -74,6 +74,7 @@ const appSpecs = [
   "settings-loading.spec.ts",
   "meal-groceries.spec.ts",
   "weekly-groceries.spec.ts",
+  "wall-text.spec.ts",
 ];
 
 const suites = ["all", "components", "app", "cloudflare", "calendar"] as const;

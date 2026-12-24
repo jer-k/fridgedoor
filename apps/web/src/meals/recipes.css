@@ -315,3 +315,35 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   }
 }
+
+@media (width >= 1280px) {
+  :where([data-density="wall"], .app[data-wall])
+    :is(
+      .recipe-search-count,
+      .recipe-card-meta,
+      .recipe-card-summary,
+      .meals-library-panel .meals-empty,
+      .meals-dialog,
+      .recipe-content li,
+      .recipe-facts dd
+    ) {
+    font-size: var(--fd-ui-text-body);
+  }
+
+  :where([data-density="wall"], .app[data-wall])
+    :is(.recipe-facts dt, .recipe-step-fields > p, .meals-fields p.recipe-field-hint) {
+    font-size: var(--fd-ui-text-caption);
+  }
+
+  :where([data-density="wall"], .app[data-wall]) .meals-library-panel .section-header__title {
+    font-size: max(1.625em, var(--fd-ui-text-subtitle));
+  }
+
+  :where([data-density="wall"], .app[data-wall]) .recipe-card h3 {
+    font-size: max(1.4em, var(--fd-ui-text-heading));
+  }
+
+  :where([data-density="wall"], .app[data-wall]) .recipe-content :is(h3, h4) {
+    font-size: var(--fd-ui-text-heading);
+  }
+}

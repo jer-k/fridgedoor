@@ -118,3 +118,9 @@
   gap: 0.6rem;
   font-size: var(--fd-ui-text-body);
 }
+
+@media (width >= 1280px) {
+  :where([data-density="wall"], .app[data-wall]) :is(.kitchen-timer-list, .kitchen-timer-note) {
+    font-size: var(--fd-ui-text-body);
+  }
+}
