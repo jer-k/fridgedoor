@@ -101,3 +101,14 @@ it.effect("switches model size and resolution without losing the photo, prompt o
     });
   }),
 );
+
+it.effect("opens on OCR after a 500M interruption and clears the notice on the next scan", () =>
+  Effect.gen(function* () {
+    const interrupted = "Loading decoder · 347 MB";
+    const story = yield* Story.make(Playground, { sample: "sample", gpu: true, interrupted });
+
+    expect(story.model).toMatchObject({ engine: "ocr", interrupted, busy: false });
+    story.send(Message.ClickedScan());
+    expect(story.model).toMatchObject({ interrupted: "", busy: true });
+  }),
+);

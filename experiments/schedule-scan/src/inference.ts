@@ -6,7 +6,7 @@ import {
   env,
   type ProgressInfo,
 } from "@huggingface/transformers";
-import { fetchModelFile } from "./model-fetch.ts";
+import { fetchModelFile, prepareWeights } from "./model-fetch.ts";
 
 const models = {
   "256m": {
@@ -28,7 +28,7 @@ export interface Request {
 }
 
 export type Report =
-  | { phase: "loading"; bytes: number }
+  | { phase: "loading"; bytes: number; stage: string }
   | { phase: "reading"; bytes: number; loadMs: number }
   | { phase: "generated"; text: string }
   | { phase: "done"; text: string; inferenceMs: number }
@@ -50,6 +50,17 @@ async function scan({ engine, tiled, image, prompt, device }: Request) {
   const files = new Map<string, number>();
   let bytes = 0;
   let lastReport = 0;
+  let lastStage = "";
+
+  function loading(stage: string, count: number) {
+    bytes = count;
+
+    if (stage !== lastStage || performance.now() - lastReport > 150) {
+      report({ phase: "loading", bytes, stage });
+      lastReport = performance.now();
+      lastStage = stage;
+    }
+  }
 
   function progress(info: ProgressInfo) {
     if (info.status !== "progress") return;
@@ -57,19 +68,56 @@ async function scan({ engine, tiled, image, prompt, device }: Request) {
     bytes += info.loaded - (files.get(info.file) ?? 0);
     files.set(info.file, info.loaded);
 
-    if (performance.now() - lastReport > 100) {
-      report({ phase: "loading", bytes });
-      lastReport = performance.now();
-    }
+    loading("Loading model", bytes);
   }
 
   const options = { revision, progress_callback: progress };
   const processor = await AutoProcessor.from_pretrained(modelId, options);
 
+  const large = engine === "500m";
+
+  const storage = large
+    ? await navigator.storage?.getDirectory?.().catch(() => undefined)
+    : undefined;
+
+  const staged =
+    storage &&
+    "FileSystemFileHandle" in globalThis &&
+    "createWritable" in FileSystemFileHandle.prototype;
+
+  if (staged) {
+    const directory = await storage.getDirectoryHandle("schedule-scan-" + revision, {
+      create: true,
+    });
+
+    const processorBytes = bytes;
+
+    env.useBrowserCache = false;
+    env.fetch = await prepareWeights(
+      "https://huggingface.co/" + modelId + "/resolve/" + revision + "/onnx/",
+      directory,
+      (stage, loaded) => loading(stage, processorBytes + loaded),
+    );
+    loading("Opening model files", bytes);
+  }
+
   const model = await AutoModelForImageTextToText.from_pretrained(modelId, {
-    ...options,
+    revision,
     device,
-    dtype: "q4",
+    ...(!staged && { progress_callback: progress }),
+    ...(large
+      ? {
+          session_options: {
+            graphOptimizationLevel: "disabled" as const,
+            extra: { session: { disable_prepacking: "1" } },
+          },
+          dtype: {
+            embed_tokens: "int8",
+            vision_encoder: "q4",
+            decoder_model_merged: "q4",
+          } as const,
+        }
+      : { dtype: "q4" as const }),
   });
 
   const ready = performance.now();

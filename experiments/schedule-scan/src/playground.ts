@@ -3,6 +3,7 @@ import { Command, Mount, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import type { Report, Request } from "./inference.ts";
 import { preparePhoto } from "./photo.ts";
+import { rememberStage } from "./scan-interruption.ts";
 
 const Device = Schema.Literals(["webgpu", "wasm"]);
 
@@ -28,7 +29,7 @@ export const Message = UiSchema.TaggedEnum({
   ClickedScan: {},
   ClickedRetryLayout: {},
   ClickedStop: {},
-  LoadedBytes: { bytes: Schema.Finite },
+  LoadedBytes: { bytes: Schema.Finite, stage: Schema.String },
   StartedReading: { bytes: Schema.Finite, loadMs: Schema.Finite },
   GeneratedText: { text: Schema.String },
   FinishedScan: { text: Schema.String, inferenceMs: Schema.Finite },
@@ -51,7 +52,7 @@ const Prepare = Command.make(
 function received(report: Report) {
   switch (report.phase) {
     case "loading":
-      return Message.LoadedBytes({ bytes: report.bytes });
+      return Message.LoadedBytes({ bytes: report.bytes, stage: report.stage });
     case "reading":
       return Message.StartedReading({ bytes: report.bytes, loadMs: report.loadMs });
     case "generated":
@@ -72,9 +73,39 @@ const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElemen
           ? new Worker(new URL("./ocr.ts", import.meta.url), { type: "module" })
           : new Worker(new URL("./inference.ts", import.meta.url), { type: "module" });
 
-      signal.addEventListener("abort", () => worker.terminate(), { once: true });
-      worker.onmessage = (event: MessageEvent<Report>) =>
-        Queue.offerUnsafe(queue, received(event.data));
+      const large = args.engine === "500m";
+
+      let leaving = false;
+
+      if (large) {
+        rememberStage("Preparing model");
+        window.addEventListener(
+          "beforeunload",
+          () => {
+            leaving = true;
+          },
+          { signal },
+        );
+      }
+
+      signal.addEventListener(
+        "abort",
+        () => {
+          worker.terminate();
+
+          if (large && !leaving) rememberStage("");
+        },
+        { once: true },
+      );
+      worker.onmessage = ({ data }: MessageEvent<Report>) => {
+        if (large && data.phase === "loading")
+          rememberStage(data.stage + " · " + Math.round(data.bytes / 1_000_000) + " MB");
+
+        if (large && data.phase === "reading") rememberStage("Reading schedule");
+
+        Queue.offerUnsafe(queue, received(data));
+      };
+
       worker.onerror = (event) =>
         Queue.offerUnsafe(
           queue,
@@ -93,6 +124,8 @@ const Scan = Mount.makeStream("scan/Scan", { args: request }, (_node: HTMLElemen
 
 const empty = {
   singleBlock: false,
+  stage: "",
+  interrupted: "",
   bytes: 0,
   loadMs: 0,
   inferenceMs: 0,
@@ -105,9 +138,15 @@ const seconds = (ms: number) => (ms ? (ms / 1000).toFixed(2) + " s" : "—");
 
 export const Playground = Html.component({
   name: "ScheduleScan",
-  props: Schema.Struct({ sample: Schema.String, gpu: Schema.Boolean }),
+  props: Schema.Struct({
+    sample: Schema.String,
+    gpu: Schema.Boolean,
+    interrupted: Schema.optional(Schema.String),
+  }),
   model: Schema.Struct({
     ...request,
+    stage: Schema.String,
+    interrupted: Schema.String,
     bytes: Schema.Finite,
     loadMs: Schema.Finite,
     inferenceMs: Schema.Finite,
@@ -120,6 +159,7 @@ export const Playground = Html.component({
   init: ($) => ({
     ...empty,
     image: $.props.sample,
+    interrupted: $.props.interrupted ?? "",
     engine: "ocr",
     device: $.props.gpu ? "webgpu" : "wasm",
     tiled: false,
@@ -139,7 +179,7 @@ export const Playground = Html.component({
     ClickedRetryLayout: ($) =>
       $.evolve({ ...empty, busy: true, singleBlock: !$.model.singleBlock }),
     ClickedStop: ($) => $.evolve(empty),
-    LoadedBytes: ($, { bytes }) => $.evolve({ bytes }),
+    LoadedBytes: ($, { bytes, stage }) => $.evolve({ bytes, stage }),
     StartedReading: ($, { bytes, loadMs }) => $.evolve({ bytes, loadMs }),
     GeneratedText: ($, { text }) => $.evolve({ text }),
     FinishedScan: ($, { text, inferenceMs }) => $.evolve({ busy: false, text, inferenceMs }),
@@ -201,6 +241,15 @@ export const Playground = Html.component({
         .children(
           "Read dates from a photo on this device. Nothing gets uploaded or added to your calendar.",
         ),
+      model.interrupted &&
+        h.p
+          .class("error")
+          .attr("role", "status")
+          .children(
+            "The last 500M scan was interrupted at “" +
+              model.interrupted +
+              "”. Try Tesseract OCR or SmolVLM 256M on this device.",
+          ),
       h.div.class("layout").children(
         h.section.class("source").children(
           h.div
@@ -302,7 +351,7 @@ export const Playground = Html.component({
                     : ocr
                       ? "Loading OCR…"
                       : bytes
-                        ? "Loading model · " + size
+                        ? model.stage + " · " + size
                         : "Starting model…",
                 )
             : h.p
@@ -311,7 +360,7 @@ export const Playground = Html.component({
                   ocr
                     ? "First scan downloads about 7 MB."
                     : "First scan downloads about " +
-                        (engine === "500m" ? "500" : "300") +
+                        (engine === "500m" ? "350" : "300") +
                         " MB. Wi-Fi recommended.",
                 ),
           error && h.div.class("error").attr("role", "alert").children(error),
